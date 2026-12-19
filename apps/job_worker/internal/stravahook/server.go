@@ -157,6 +157,13 @@ func (p StravaEventPayload) isAthleteDeauthorization() bool {
 	return false
 }
 
+// IsPrivacyChange mirrors internal.StravaEventPayload's method of the same
+// name (this package stays a leaf).
+func (p StravaEventPayload) IsPrivacyChange() bool {
+	_, ok := p.Updates["private"]
+	return ok && p.ObjectType == "activity" && p.AspectType == "update"
+}
+
 // WebhookSecretHeader is the request header a caller may carry the
 // shared secret in instead of the URL query string. A query-string
 // secret is written verbatim into every request log line; a header is
@@ -309,11 +316,11 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Aspect filter: we only ingest create events. Update / delete
-	// are 200-no-op (the backfill EF handles edits on the next manual
-	// sync; deletes are not surfaced in the runs UI yet). Skipping
-	// here keeps the dedupe table from filling with rows for noise.
-	if event.AspectType != "create" {
+	// Aspect filter: a create is ingested, and an update that says the
+	// activity's privacy changed narrows the run here. Other updates and
+	// deletes are 200-no-op. Skipping here keeps the dedupe table from
+	// filling with rows for noise.
+	if event.AspectType != "create" && !event.IsPrivacyChange() {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "skipped": "non_create"})
 		return
 	}

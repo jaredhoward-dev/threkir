@@ -35,6 +35,11 @@ class _FakeApi extends ApiClient {
         ),
       ];
 
+  int owed = 0;
+
+  @override
+  Future<int> countStravaTracksOwed() async => owed;
+
   @override
   Future<StravaSyncResult> syncStrava({int lookbackDays = 90}) async {
     lookbacks.add(lookbackDays);
@@ -195,6 +200,29 @@ void main() {
     );
     await _tapSync(tester, l10n);
     expect(find.text(l10n.integrationsSyncPartialNoteResumable), findsNothing);
+
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('runs still owed their maps are counted on the tile until a sync fetches them',
+      (tester) async {
+    // A throttled sync leaves them marked on the runs (decisions § 3018), so
+    // the count is read on opening the screen, not only after a sync.
+    final api = _FakeApi(const StravaSyncResult(
+      imported: 0,
+      skipped: 4,
+      failed: 0,
+      rateLimited: false,
+      complete: true,
+      resumable: false,
+    ))
+      ..owed = 3;
+    final l10n = await _pump(tester, api.result, api: api);
+    expect(find.text(l10n.integrationsStravaTracksOwed(3)), findsOneWidget);
+
+    api.owed = 0;
+    await _tapSync(tester, l10n);
+    expect(find.byKey(const ValueKey('strava-tracks-owed')), findsNothing);
 
     await tester.pump(const Duration(seconds: 4));
   });

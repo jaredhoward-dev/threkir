@@ -122,6 +122,20 @@ test.describe('/settings/integrations', () => {
 			page.locator('section.bulk-import').filter({ hasText: 'Bulk import from a Strava export' })
 		).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('integration-strava')).toHaveCount(0);
+		// Nor does any sentence on the page offer what it cannot do.
+		await expect(page.getByText(/connect an account/i)).toHaveCount(0);
+		await expect(page.getByText('No integrations connected')).toHaveCount(0);
+	});
+
+	test('the Strava archive comes before the account cards', async ({ page }) => {
+		await page.goto('/settings/integrations');
+		const archive = page
+			.locator('section.bulk-import')
+			.filter({ hasText: 'Bulk import from a Strava export' });
+		const account = page.getByTestId('integration-strava');
+		await expect(archive).toBeVisible({ timeout: 10_000 });
+		const [first, second] = [await archive.boundingBox(), await account.boundingBox()];
+		expect(first!.y).toBeLessThan(second!.y);
 	});
 
 	test('connected integration shows a last-sync timestamp', async ({ page }) => {

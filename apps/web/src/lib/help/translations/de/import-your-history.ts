@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Importierte Läufe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]].',
+					text: 'Läufe aus einem Strava-Archiv sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Andere Importe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]].',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '69e6cfdbe0110cea',
+		's4.b1': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

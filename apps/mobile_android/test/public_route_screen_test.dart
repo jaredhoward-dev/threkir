@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppInsets, MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/run_stop_dock.dart' show RunStartRequest;
 import '../lib/screens/public_route_screen.dart';
+import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/loading_skeletons.dart';
+import '../lib/widgets/pinned_action_bar.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
 import 'shell_harness.dart';
@@ -194,7 +197,7 @@ void main() {
       await pumpUntil(
           tester, () => find.byType(MapDetailSkeleton).evaluate().isEmpty,
           describe: 'the route to load');
-      await tester.tap(find.widgetWithText(FloatingActionButton, 'Start run'));
+      await tester.tap(find.byKey(const Key('public-route-start-run')));
       await settleShell(tester);
       expect(find.byType(PublicRouteScreen), findsNothing);
       expect(shellNavigator(tester).canPop(), isFalse);
@@ -208,20 +211,49 @@ void main() {
     testWidgets('Start run wears the theme\'s start colour, not success green',
         (tester) async {
       await _pumpLoaded(tester, _OwnerApi());
-      final fab = tester.widget<FloatingActionButton>(
-          find.widgetWithText(FloatingActionButton, 'Start run'));
-      expect(fab.backgroundColor, isNull,
-          reason: 'the FAB theme (Home\'s Start) supplies the colour');
-      expect(fab.foregroundColor, isNull);
+      final start = tester.widget<FilledButton>(
+          find.byKey(const Key('public-route-start-run')));
+      expect(start.style, isNull,
+          reason: 'the filled-button theme (Home\'s Start) supplies the '
+              'colour');
+      await _drain(tester);
+    });
+
+    testWidgets('the map\'s stack takes the one seat and Start run is pinned '
+        'above the navigation bar, not floating', (tester) async {
+      await _pumpLoaded(tester, _OwnerApi(),
+          size: const Size(400, 800),
+          inset: const FakeViewPadding(top: 24, bottom: 48));
+      final map = tester.getRect(find.byType(LiveRunMap));
+      final zoomOut = tester
+          .getRect(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      final foot = LiveRunMap.controlStackBase(
+          tester.element(find.byType(LiveRunMap)), map.width);
+      expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
+      expect(foot, greaterThanOrEqualTo(MapControlSeat.gap));
+      expect(map.bottom - zoomOut.bottom, closeTo(foot, 0.5));
+      final start =
+          tester.getRect(find.byKey(const Key('public-route-start-run')));
+      expect(start.bottom, lessThanOrEqualTo(800 - 48));
+      expect(start.left, closeTo(AppInsets.gutter, 0.5));
+      expect(400 - start.right, closeTo(AppInsets.gutter, 0.5));
+      expect(tester.getRect(find.byType(PinnedActionBar)).bottom, 800);
+      expect(start.top, greaterThanOrEqualTo(map.bottom),
+          reason: 'nothing of the page floats over its map');
+      expect(find.byType(FloatingActionButton), findsNothing);
       await _drain(tester);
     });
   });
 }
 
 Future<void> _pumpLoaded(WidgetTester tester, _OwnerApi api,
-    {Size size = const Size(800, 3000)}) async {
+    {Size size = const Size(800, 3000), FakeViewPadding? inset}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
+  if (inset != null) {
+    tester.view.padding = inset;
+    tester.view.viewPadding = inset;
+  }
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(

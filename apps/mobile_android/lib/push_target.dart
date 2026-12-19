@@ -79,8 +79,8 @@ enum PushTargetKind {
   /// the alert is on, as web's resolver page does.
   courseAlert,
 
-  /// the Account page (web `/settings/account`, the You tab on mobile), where a finished Art 20
-  /// export is collected. Carries no id: the export lives in
+  /// Download my data (web `/settings/account/data`, under Account in the You
+  /// tab on mobile), where a finished Art 20 export is collected. Carries no id: the export lives in
   /// `data_export_jobs` and the screen reads the subject's latest one.
   settingsAccount,
 }
@@ -196,10 +196,14 @@ PushTarget pushTargetFromUrl(String? url) {
           ? PushTarget.inbox
           : PushTarget(PushTargetKind.profile, id);
     case 'settings':
-      // Only the Account screen is a push destination today. Any other
-      // settings path degrades to the inbox rather than dumping the runner
-      // on a screen the notification was not about.
-      return id == 'account'
+      // Only Download my data is a push destination today, at
+      // `/settings/account/data`, or `/settings/account` in a mail sent
+      // before it moved there (decisions § 3083). Any other settings path
+      // degrades to the inbox rather than dumping the runner on a screen the
+      // notification was not about.
+      return id == 'account' &&
+              (segments.length == 2 ||
+                  (segments.length == 3 && segments[2] == 'data'))
           ? const PushTarget(PushTargetKind.settingsAccount)
           : PushTarget.inbox;
     case 'plans':

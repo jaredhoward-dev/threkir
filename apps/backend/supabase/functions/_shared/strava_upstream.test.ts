@@ -18,6 +18,8 @@ import {
 	type StravaActivity,
 	gzipBytes,
 	isAlreadyImported,
+	narrowRunToStrava,
+	fetchAndStoreStravaTrack,
 	uploadTrack,
 } from './strava.ts';
 
@@ -106,7 +108,7 @@ function countingClient(count: number | null) {
 	let table = '';
 	// deno-lint-ignore no-explicit-any
 	const builder: any = {};
-	for (const fn of ['select', 'eq']) {
+	for (const fn of ['select', 'eq', 'or']) {
 		builder[fn] = (...args: unknown[]) => {
 			filters.push({ fn, args });
 			return builder;
@@ -133,7 +135,13 @@ Deno.test('isAlreadyImported — the dedupe is scoped to this user, this source 
 	// id suppress the Strava one; losing the id would suppress everything.
 	assertEquals(
 		new Set(filters.filter((f) => f.fn === 'eq').map((f) => `${f.args[0]}=${f.args[1]}`)),
-		new Set(['user_id=u-1', 'source=strava', 'metadata->>strava_id=12345']),
+		new Set(['user_id=u-1', 'source=strava']),
+	);
+	// Either key: a phone archive import has no metadata.strava_id, an older web
+	// one has no external_id.
+	assertEquals(
+		filters.filter((f) => f.fn === 'or').map((f) => f.args[0]),
+		['external_id.eq.strava:12345,metadata->>strava_id.eq.12345'],
 	);
 	// A head-only exact count, so the check costs no rows.
 	const select = filters.find((f) => f.fn === 'select');
@@ -153,16 +161,30 @@ Deno.test('isAlreadyImported — an unknown count is read as not-imported, never
 	assertEquals(await isAlreadyImported(client, 'u-1', 1), true);
 });
 
-Deno.test('isAlreadyImported — the activity id is compared as text, because the jsonb key is text', async () => {
-	// `metadata->>strava_id` yields text. Passing the number would compare a
-	// text column against a number and match nothing, so every activity would
-	// re-import on every sync.
-	const { client, filters } = countingClient(0);
-	await isAlreadyImported(client, 'u-1', 987654321);
-	const idFilter = filters.find((f) => f.args[0] === 'metadata->>strava_id');
-	assert(idFilter, 'the activity-id predicate is gone');
-	assertEquals(typeof idFilter.args[1], 'string');
-	assertEquals(idFilter.args[1], '987654321');
+Deno.test('a Strava privacy change narrows the run here and never widens it', async () => {
+	const cases: Array<[[boolean, boolean], Partial<StravaActivity>, [boolean, boolean] | null]> = [
+		[[true, false], { private: true, visibility: 'only_me' }, [false, false]],
+		[[true, false], { private: false, visibility: 'followers_only' }, [false, true]],
+		[[false, true], { private: true, visibility: 'only_me' }, [false, false]],
+		[[false, true], { private: false, visibility: 'everyone' }, null],
+		[[false, false], { private: false, visibility: 'everyone' }, null],
+		[[true, false], { private: false, visibility: 'everyone' }, null],
+	];
+	for (const [have, act, want] of cases) {
+		const updates: Record<string, unknown>[] = [];
+		// deno-lint-ignore no-explicit-any
+		const b: any = { eq: () => b, or: () => b, limit: () => b, select: () => b };
+		b.maybeSingle = () =>
+			Promise.resolve({ data: { id: 'r', is_public: have[0], followers_only: have[1] }, error: null });
+		b.update = (p: Record<string, unknown>) => {
+			updates.push(p);
+			return { eq: () => Promise.resolve({ error: null }) };
+		};
+		// deno-lint-ignore no-explicit-any
+		const changed = await narrowRunToStrava({ from: () => b } as any, 'u', { id: 5, ...act } as StravaActivity);
+		assertEquals(changed, want !== null, JSON.stringify([have, act]));
+		assertEquals(updates, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }]);
+	}
 });
 
 Deno.test('gzipBytes — the bytes round-trip through a real gunzip', async () => {
@@ -201,7 +223,6 @@ Deno.test('uploadTrack — the object lands on the owner-scoped path the CHECK e
 	// download. A writer that used a different shape would store an object
 	// neither reader could ever reach.
 	const uploads: Array<{ path: string; opts: unknown }> = [];
-	const updates: Array<{ payload: Record<string, unknown>; id: unknown }> = [];
 	// deno-lint-ignore no-explicit-any
 	const supabase: any = {
 		storage: {
@@ -212,28 +233,13 @@ Deno.test('uploadTrack — the object lands on the owner-scoped path the CHECK e
 				},
 			}),
 		},
-		from: () => {
-			let payload: Record<string, unknown> = {};
-			// deno-lint-ignore no-explicit-any
-			const b: any = {};
-			b.update = (p: Record<string, unknown>) => {
-				payload = p;
-				return b;
-			};
-			b.eq = (_col: string, id: unknown) => {
-				updates.push({ payload, id });
-				return Promise.resolve({ error: null });
-			};
-			return b;
-		},
 	};
-	await uploadTrack(supabase, 'user-9', 'run-7', [{ lat: 1, lng: 2 }]);
+	const stored = await uploadTrack(supabase, 'user-9', 'run-7', [{ lat: 1, lng: 2 }]);
 	assertEquals(uploads.length, 1);
 	assertEquals(uploads[0].path, 'user-9/run-7.json.gz');
 	assertEquals(uploads[0].opts, { contentType: 'application/gzip', upsert: true });
-	// And the row is pointed at the same path, keyed on the run — a writer
-	// that stored the object but not the pointer loses the track silently.
-	assertEquals(updates, [{ payload: { track_url: 'user-9/run-7.json.gz' }, id: 'run-7' }]);
+	// The caller points the row at what this answers, so it must be that path.
+	assertEquals(stored, 'user-9/run-7.json.gz');
 });
 
 Deno.test('uploadTrack — a failed upload throws rather than pointing the row at nothing', async () => {
@@ -258,33 +264,40 @@ Deno.test('uploadTrack — a failed upload throws rather than pointing the row a
 	assertEquals(updated, false);
 });
 
-Deno.test('uploadTrack — a failed POINTER write throws too, or the object is orphaned', async () => {
-	// The mirror of the case above, and the one nothing asked. The upload
-	// succeeds, the `track_url` update fails, and the error used to be
-	// discarded: the gzipped trace sits in Storage under the owner's prefix
-	// with no row naming it, so every reader shows a run with no GPS trace.
-	// There is no self-healing path — `isAlreadyImported` matches on
-	// `metadata.strava_id`, so the next sync skips the activity entirely and
-	// the pointer is never retried.
-	let attempted = false;
+Deno.test('a failed POINTER write reads as a track still owed, or the object is orphaned', async () => {
+	// The upload succeeds and the statement pointing the run at it does not.
+	// The gzipped trace then sits in Storage with no row naming it, so the run
+	// must stay owed its track: the next sync stores the same path again and
+	// points the row at it.
+	let settled = 0;
 	// deno-lint-ignore no-explicit-any
 	const supabase: any = {
-		storage: {
-			from: () => ({ upload: () => Promise.resolve({ error: null }) }),
-		},
-		from: () => {
-			// deno-lint-ignore no-explicit-any
-			const b: any = {};
-			b.update = () => b;
-			b.eq = () => {
-				attempted = true;
-				return Promise.resolve({ error: { code: '40001', message: 'serialization failure' } });
-			};
-			return b;
+		storage: { from: () => ({ upload: () => Promise.resolve({ error: null }) }) },
+		rpc: () => {
+			settled++;
+			return Promise.resolve({ error: { code: '40001', message: 'serialization failure' } });
 		},
 	};
-	const err = await uploadTrack(supabase, 'u', 'r', [{ lat: 1, lng: 2 }])
-		.then(() => null, (e: unknown) => e);
-	assert(attempted, 'the pointer write must have been attempted at all');
-	assert(err !== null, 'a failed pointer write must not resolve as a success');
+	const original = globalThis.fetch;
+	const originalError = console.error;
+	console.error = () => {};
+	globalThis.fetch = (() =>
+		Promise.resolve(
+			new Response(JSON.stringify({ latlng: { data: [[1, 2], [1.0001, 2]] }, time: { data: [0, 1] } })),
+		)) as typeof fetch;
+	try {
+		const outcome = await fetchAndStoreStravaTrack(supabase, 'tok', {
+			runId: 'r',
+			userId: 'u',
+			stravaId: '1',
+			activityType: 'run',
+			startIso: '2026-06-01T06:00:00Z',
+			keepHeartRate: false,
+		});
+		assertEquals(settled, 1, 'the pointer write must have been attempted');
+		assertEquals(outcome, 'failed');
+	} finally {
+		globalThis.fetch = original;
+		console.error = originalError;
+	}
 });

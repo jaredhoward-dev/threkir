@@ -34,16 +34,16 @@ import { readCount, readRows } from '../fixtures/db-read';
  *      one run-type row with a unique `Activity ID`. importStravaZip
  *      writes it through saveRun with `external_id = strava:<id>` AND
  *      `metadata.strava_id = <id>` (strava-zip.ts:importOne). The in-page
- *      progress reads "1 / 1 · 1 imported · 0 skipped" and a success toast.
+ *      result reads "1 run added".
  *   2. THREADS the run surfaces: it appears on /runs (All-time) and its
  *      /runs/[id] detail page renders (title from the CSV Activity Name).
  *      Backend cross-check: exactly one source='strava' row carries this
  *      external_id, with the matching metadata.strava_id.
  *   3. RE-IMPORT the SAME ZIP → DE-DUPED. importStravaZip pre-fetches the
- *      user's existing strava ids (buildStravaDedupeSet pulls from BOTH
+ *      user's existing strava ids (`toExistingRun` reads BOTH
  *      metadata.strava_id and the external_id `strava:` prefix), so the
- *      row is SKIPPED, not re-inserted. The progress reads "1 / 1 ·
- *      0 imported · 1 skipped"; the backend row count for this
+ *      row is SKIPPED, not re-inserted. The result reads "1 run
+ *      was already here"; the backend row count for this
  *      external_id stays exactly 1 (the dedupe contract threaded, not
  *      asserted as a raw 23505 like runs-external-id-dedupe does).
  *
@@ -57,7 +57,7 @@ const uniqueText = (prefix: string) =>
 /**
  * Render a Date as Strava's documented "Activity Date" cell shape — the
  * no-zone, UTC-wall-clock "Mon D, YYYY, h:mm:ss AM" string that
- * parseStravaCsvDateToIso reads back as a UTC instant (strava-zip-date.ts).
+ * the importer reads back as a UTC instant (strava_export_csv.ts).
  * Built from UTC getters so the round-trip lands on the exact instant we
  * passed in, independent of the test machine's local zone.
  */
@@ -83,7 +83,7 @@ function stravaActivityDate(d: Date): string {
  * Distance column is km, Moving Time is seconds (strava-zip.ts).
  *
  * The `Activity Date` cell becomes the run's `started_at` (via
- * importOne → parseStravaCsvDateToIso). It is dated at `opts.startedAt`
+ * importOne → parseStravaExportDate). It is dated at `opts.startedAt`
  * — passed as NOW by the caller so the imported run sorts to the TOP of
  * the desc-sorted /runs All-time list (which paginates newest-first in
  * 50-row pages); a far-past date would bury it below page 1 on USER_A's
@@ -100,7 +100,7 @@ async function buildStravaZip(opts: {
 	const zip = new JSZip();
 	// One header row + one run-type data row, no Filename → trackless.
 	// Column names match the case-insensitive lookups in
-	// strava-zip-header.ts (Activity ID / Activity Name / Activity Type /
+	// strava_export_csv.ts (Activity ID / Activity Name / Activity Type /
 	// Activity Date / Filename / Distance / Moving Time).
 	const csv = [
 		'Activity ID,Activity Date,Activity Name,Activity Type,Filename,Distance,Moving Time,Elevation Gain',
@@ -157,21 +157,14 @@ test.describe('third-party import journey', () => {
 					buffer: zip
 				});
 
-				// importStravaZip drives the .zip-progress block: "1 / 1"
-				// done, 1 imported, 0 skipped. Assert the import landed (the
-				// success summary), then the toast as a second signal.
-				const progress = stravaBulkCard.locator('.zip-status');
-				await expect(progress).toContainText('1 / 1', { timeout: 15_000 });
-				await expect(progress).toContainText('1 imported');
-				await expect(progress).toContainText('0 skipped');
-				await expect(page.locator('.toast-success')).toContainText(
-					/1 new/i,
-					{ timeout: 10_000 }
+				await expect(stravaBulkCard.getByTestId('strava-import-result')).toContainText(
+					'1 run added',
+					{ timeout: 15_000 }
 				);
 
 				// Backend: exactly one strava run landed with this dedupe
 				// key + the canonical metadata.strava_id (both written by
-				// importOne — the two keys buildStravaDedupeSet later reads).
+				// importOne — the two keys `toExistingRun` later reads).
 				const rows = await readRows(
 					'runs by user_id+external_id',
 					admin
@@ -219,9 +212,8 @@ test.describe('third-party import journey', () => {
 				await expect(stravaBulkCard).toBeVisible({ timeout: 10_000 });
 
 				// Identical ZIP: same Activity ID → same strava_id /
-				// external_id. importStravaZip's pre-fetch dedupe Set
-				// (buildStravaDedupeSet over the user's existing rows) now
-				// contains this id, so the row is SKIPPED.
+				// external_id. The runs importStravaZip reads first now
+				// include this id, so the row is SKIPPED.
 				const zip = await buildStravaZip({ stravaId, name: activityName, startedAt });
 				await stravaBulkCard.locator('input[type="file"]').setInputFiles({
 					name: 'strava_export.zip',
@@ -229,15 +221,9 @@ test.describe('third-party import journey', () => {
 					buffer: zip
 				});
 
-				// Progress: 1 / 1 done, 0 imported, 1 skipped.
-				const progress = stravaBulkCard.locator('.zip-status');
-				await expect(progress).toContainText('1 / 1', { timeout: 15_000 });
-				await expect(progress).toContainText('0 imported');
-				await expect(progress).toContainText('1 skipped');
-				await expect(page.locator('.toast-success')).toContainText(
-					/0 new/i,
-					{ timeout: 10_000 }
-				);
+				const result = stravaBulkCard.getByTestId('strava-import-result');
+				await expect(result).toContainText('0 runs added', { timeout: 15_000 });
+				await expect(result).toContainText('1 run was already here');
 
 				// UI: still exactly one matching row in the list.
 				await page.goto('/runs');

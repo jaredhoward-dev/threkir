@@ -90,6 +90,12 @@ class UpcomingEventCard extends StatelessWidget {
           ),
           if (event.row.meetLabel case final label?)
             DetailMeta(icon: Icons.place, text: label),
+          if (event.parkCourse case final course?)
+            DetailMeta(
+              key: const ValueKey('upcoming-event-course'),
+              icon: Icons.park_outlined,
+              text: l10n.eventCourseRuns(course.name),
+            ),
         ],
       ),
     );

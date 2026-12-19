@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:core_models/core_models.dart' show Run;
+import 'package:core_models/core_models.dart' show Run, RunSource;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
@@ -14,6 +14,7 @@ import '../lib/import_failures.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_run_store.dart';
 import '../lib/screens/import_screen.dart';
+import '../lib/strava_import_service.dart';
 import 'pump_until.dart';
 
 /// Behavioural cover for the three file-picked import paths — Strava export
@@ -65,8 +66,8 @@ const _gpx = '''<?xml version="1.0" encoding="UTF-8"?>
 Uint8List _stravaZip({String? csv, bool withTrack = true}) {
   final archive = Archive();
   final body = csv ??
-      'Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Filename\n'
-          '778899,"Apr 9, 2026, 7:30:00 AM",Morning Run,Run,1800,activities/778899.gpx\n';
+      'Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Filename\n'
+          '778899,"Apr 9, 2026, 7:30:00 AM",Morning Run,Run,1800,2,activities/778899.gpx\n';
   final csvBytes = utf8.encode(body);
   archive.addFile(ArchiveFile('activities.csv', csvBytes.length, csvBytes));
   if (withTrack) {
@@ -181,15 +182,17 @@ void main() {
       await _pump(tester, store, _write('strava.zip', _stravaZip()));
 
       await _tapUntil(tester, _stravaButton,
-          until: () => tester.any(find.text(l10n.importStatusImported(1, 'Strava'))),
+          until: () => tester.any(find.text(l10n.importResultAdded(1))),
           describe: 'the Strava import to report one activity imported');
 
       expect(store.summaryRuns, hasLength(1));
-      final saved = await store.runById(store.summaryRuns.single.id);
+      // An imported run is not held in memory, so this reads its file.
+      final saved = await tester
+          .runAsync(() => store.runById(store.summaryRuns.single.id));
       expect(saved!.externalId, 'strava:778899');
       expect(saved.track, hasLength(3));
       expect(saved.metadata?['title'], 'Morning Run');
-      expect(find.text(l10n.importStatusImported(1, 'Strava')), findsOneWidget);
+      expect(find.text(l10n.importResultAdded(1)), findsOneWidget);
       expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
 
@@ -215,7 +218,7 @@ void main() {
       final card = find.ancestor(
           of: _stravaButton, matching: find.byType(ListCard));
       final status = find.descendant(
-          of: card, matching: find.byKey(const Key('import-status')));
+          of: card, matching: find.byKey(const Key('strava-import-result')));
       expect(status, findsOneWidget);
       expect(find.descendant(of: status, matching: find.byIcon(Icons.error_outline)),
           findsOneWidget);
@@ -249,13 +252,12 @@ void main() {
           tester, store, _write('strava.zip', _stravaZip(withTrack: false)));
 
       await _tapUntil(tester, _stravaButton,
-          until: () => tester.any(find.text(l10n.importStatusImportedWithErrors(0, 1))),
+          until: () => tester.any(find.text(l10n.importFailuresHeading(1))),
           describe: 'the missing track file to be reported as an error');
 
       expect(store.summaryRuns, isEmpty);
       expect(find.text(l10n.importFailuresHeading(1)), findsOneWidget);
-      expect(
-          find.text(l10n.importStatusImportedWithErrors(0, 1)), findsOneWidget);
+      expect(find.text(l10n.importResultAdded(0)), findsOneWidget);
     });
 
     testWidgets('a manual activity with no track file still imports',
@@ -279,16 +281,18 @@ void main() {
       );
 
       await _tapUntil(tester, _stravaButton,
-          until: () => tester.any(find.text(l10n.importStatusImported(1, 'Strava'))),
+          until: () => tester.any(find.text(l10n.importResultAdded(1))),
           describe: 'the track-less manual activity to import');
 
       expect(store.summaryRuns, hasLength(1));
-      final saved = await store.runById(store.summaryRuns.single.id);
+      // An imported run is not held in memory, so this reads its file.
+      final saved = await tester
+          .runAsync(() => store.runById(store.summaryRuns.single.id));
       expect(saved!.externalId, 'strava:4242');
       expect(saved.track, isEmpty);
       expect(saved.distanceMetres, 8000);
       expect(saved.duration, const Duration(seconds: 2400));
-      expect(find.text(l10n.importStatusImported(1, 'Strava')), findsOneWidget);
+      expect(find.text(l10n.importResultAdded(1)), findsOneWidget);
     });
 
     testWidgets('a short row missing its Filename cell still imports',
@@ -307,11 +311,11 @@ void main() {
       );
 
       await _tapUntil(tester, _stravaButton,
-          until: () => tester.any(find.text(l10n.importStatusImported(1, 'Strava'))),
+          until: () => tester.any(find.text(l10n.importResultAdded(1))),
           describe: 'the Strava import to report one activity imported');
 
       expect(store.summaryRuns, hasLength(1));
-      expect(find.text(l10n.importStatusImported(1, 'Strava')), findsOneWidget);
+      expect(find.text(l10n.importResultAdded(1)), findsOneWidget);
     });
 
     testWidgets('a cancelled pick changes nothing', (tester) async {
@@ -322,6 +326,57 @@ void main() {
 
       expect(store.summaryRuns, isEmpty);
       expect(find.text(l10n.importStatusReadingExport), findsNothing);
+    });
+  
+    testWidgets('leaving the screen does not stop the import, and coming back '
+        'shows the result until it is closed', (tester) async {
+      final store = await _makeStore();
+      await _pump(tester, store, _write('strava.zip', _stravaZip()));
+      final service = StravaImportService.of(store);
+      await tester.ensureVisible(_stravaButton);
+      await tester.runAsync(() async {
+        await tester.tap(_stravaButton);
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(service.progress.phase, isNot(StravaImportPhase.done));
+        await service.debugRunning;
+      });
+      expect(store.summaryRuns, hasLength(1));
+
+      await _pump(tester, store, null);
+      expect(find.text(l10n.importResultAdded(1)), findsOneWidget);
+      expect(find.text(l10n.importResultPrivate), findsOneWidget);
+      expect(find.text(l10n.importResultToUpload(1)), findsOneWidget);
+      await tester.ensureVisible(find.text(l10n.importResultClose));
+      await tester.runAsync(() => tester.tap(find.text(l10n.importResultClose)));
+      await tester.pump();
+      expect(find.byKey(const Key('strava-import-result')), findsNothing);
+    });
+
+    testWidgets('what was left out is counted by kind', (tester) async {
+      final store = await _makeStore();
+      await _pump(
+        tester,
+        store,
+        _write(
+            'mixed.zip',
+            _stravaZip(
+                csv:
+                    'Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Filename\n'
+                    '1,"Apr 9, 2026, 6:00:00 AM",Run,Run,1200,5,\n'
+                    '2,"Apr 10, 2026, 6:00:00 AM",Ride,Ride,1200,9,\n'
+                    '3,"Apr 11, 2026, 6:00:00 AM",Ride,E-Bike Ride,1200,9,\n'
+                    '4,"Apr 12, 2026, 6:00:00 AM",Swim,Swim,1200,1,\n',
+                withTrack: false)),
+      );
+      await _tapUntil(tester, _stravaButton,
+          until: () => tester.any(find.text(l10n.importResultAdded(1))),
+          describe: 'the Strava import to finish');
+      expect(
+          find.text(l10n.importResultLeftOut(
+              '${l10n.importLeftOutRide(2)}, ${l10n.importLeftOutSwim(1)}')),
+          findsOneWidget);
+      expect(store.summaryRuns, hasLength(1));
     });
   });
 
@@ -344,6 +399,37 @@ void main() {
 
       expect(store.summaryRuns, hasLength(2));
       expect(find.text(l10n.importStatusImported(2, 'CSV')), findsOneWidget);
+    });
+
+    testWidgets('a run already here is skipped, and the screen says so',
+        (tester) async {
+      final store = await _makeStore();
+      final mine = Run(
+        id: 'mine',
+        startedAt: DateTime.utc(2026, 4, 9, 7, 30),
+        duration: const Duration(seconds: 1800),
+        distanceMetres: 5000.4,
+        track: const [],
+        source: RunSource.app,
+        metadata: const {'activity_type': 'cycle'},
+      );
+      await tester.runAsync(() => store.save(mine));
+      await _pump(
+        tester,
+        store,
+        _write(
+            'again.csv',
+            utf8.encode('date,distance_m,duration_s,pace_s_per_km,source\n'
+                '2026-04-09T07:30:00Z,5000,1800,360,app\n'
+                '2026-04-10T07:30:00Z,10000,3600,360,app\n')),
+      );
+
+      await _tapUntil(tester, _csvButton,
+          until: () => tester
+              .any(find.textContaining(l10n.importStatusAlreadyHere(1))),
+          describe: 'the CSV import to report the run it skipped');
+
+      expect(store.summaryRuns, hasLength(2));
     });
 
     testWidgets('a header missing required columns is reported',

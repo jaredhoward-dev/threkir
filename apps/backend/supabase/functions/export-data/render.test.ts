@@ -11,7 +11,7 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/export-data/render.test.ts`.
 
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
 	buildGpx,
 	canonicalHrUrl,
@@ -21,6 +21,7 @@ import {
 	CSV_OMIT,
 	csvRow,
 	GPX_MANIFEST_OMIT,
+	gpxManifest,
 	hrCoverageCell,
 	omitKeys,
 	type RenderRunRow,
@@ -367,7 +368,7 @@ Deno.test('buildGpx writes heart rate as the integer the element requires', () =
 Deno.test('buildGpx frames a well-formed document around an empty track', () => {
 	const gpx = buildGpx(GPX_REF, []);
 	assert(gpx.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n'));
-	assert(gpx.includes('<gpx version="1.1" creator="Runonward"'));
+	assert(gpx.includes('<gpx version="1.1" creator="Threkir"'));
 	assert(gpx.includes('<trkseg>') && gpx.includes('</trkseg>'));
 	assert(gpx.trimEnd().endsWith('</gpx>'));
 	assertEquals(gpx.match(/<trkpt /g), null);
@@ -446,4 +447,33 @@ Deno.test('buildGpx leaves out an off-track fix, as the run line does', () => {
 	assertEquals(gpx.match(/<trkpt /g)?.length, 2);
 	assert(!gpx.includes('lat="1.5"'), 'the off-track fix reached the GPX');
 	assert(gpx.includes('<trkpt lat="3" lon="4">'));
+});
+
+Deno.test('buildGpx names the activity, so a ride does not arrive as a run', () => {
+	const ref = { id: 'r', startedAt: '2026-06-01T06:00:00Z', title: 'Out', key: 'k' };
+	const ride = buildGpx({ ...ref, activityType: 'cycle' }, [{ lat: 1, lng: 2 }]);
+	assertStringIncludes(ride, '<type>cycling</type>\n    <trkseg>');
+	assertStringIncludes(ride, 'creator="Threkir"');
+	assertEquals(buildGpx(ref, []).includes('<type>'), false);
+});
+
+Deno.test('a GPX archive that lacks a track names it and is not complete (Go twin: WriteGpxZip)', () => {
+	const now = new Date('2026-12-18T10:00:00.123Z');
+	const missing = [{ file: 'runs/r1.gpx', run_id: 'r1', started_at: '2026-01-01T07:00:00Z', title: 'Hill' }];
+	assertEquals(gpxManifest({ runs: 3, gpx: 1 }, [], missing, now), {
+		format: 'threkir-gpx',
+		version: 1,
+		exported_at: '2026-12-18T10:00:00Z',
+		counts: { runs: 3, gpx: 1 },
+		complete: false,
+		incomplete: ['tracks'],
+		missing,
+	});
+});
+
+Deno.test('a GPX archive with every track is complete, and a cut-short one still says so', () => {
+	assertEquals(gpxManifest({ runs: 2, gpx: 2 }, [], []).complete, true);
+	const late = gpxManifest({ runs: 2, gpx: 1 }, ['tracks'], []);
+	assertEquals(late.complete, false);
+	assertEquals(late.incomplete, ['tracks']);
 });

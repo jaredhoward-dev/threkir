@@ -10,16 +10,17 @@
 ///     Some entries are themselves `.zip`-wrapped FIT files; we open
 ///     those one level deep.
 ///
-/// GPX / TCX entries inside the bundle are routed to the existing
-/// `parseRouteFile` so a Garmin export that contains user-uploaded
-/// `.gpx` originals still hydrates a track.
+/// GPX / TCX entries inside the bundle, loose or wrapped in a per-activity
+/// `.zip`, are read by `parseActivityFile`, so a user-uploaded `.gpx`
+/// original still hydrates a track and a treadmill `.tcx` with no positions
+/// still becomes a run.
 ///
 /// Dedupe is keyed on `metadata.garmin_id = '<time_created>-<serial>'`
 /// pulled from the FIT `file_id` message. Falls back to a
 /// `started_at + distance` composite for non-FIT entries.
 
 import { openZip } from '../core/zip_archive';
-import { parseRouteFile } from './import';
+import { parseActivityFile, type TcxIndoorSummary } from './import';
 import { saveRun } from '../core/data';
 import type { JsonObject } from '../types';
 import { supabase } from '../core/supabase';
@@ -249,17 +250,25 @@ export async function importGarminBundle(
 				// fall-through the pre-throw disposition gave us.
 				let innerError: unknown = new Error('Archive member contains no FIT file');
 				for (const name of inner.paths) {
-					if (!name.toLowerCase().endsWith('.fit')) continue;
-					const buf = (await inner.bytes(name))!;
+					const lower = name.toLowerCase();
+					const isFit = lower.endsWith('.fit');
+					if (!isFit && !/\.(gpx|tcx)$/.test(lower)) continue;
 					try {
-						innerHandled = await importFitFile(
-							buf,
-							name,
-							seenIds,
-							seenComposite,
-							existingIdentities,
-							hrZoneCollector,
-						);
+						innerHandled = isFit
+							? await importFitFile(
+									(await inner.bytes(name))!,
+									name,
+									seenIds,
+									seenComposite,
+									existingIdentities,
+									hrZoneCollector,
+								)
+							: await importRouteFile(
+									new File([(await inner.blob(name))!], name.split('/').pop()!),
+									seenComposite,
+									existingIdentities,
+									hrZoneCollector,
+								);
 						break;
 					} catch (err) {
 						innerError = err;
@@ -385,18 +394,20 @@ async function importFitFile(
 }
 
 /// GPX / TCX fallback path — Garmin exports include user-uploaded
-/// originals in those formats. Reuses the existing `parseRouteFile`,
-/// then synthesises a Run with the basic distance/duration/track. No
-/// FIT file_id, so dedupe is composite-key only.
+/// originals in those formats. Synthesises a Run with the basic
+/// distance/duration/track, or, for a TCX recorded without GPS, from its
+/// laps. No FIT file_id, so dedupe is composite-key only.
 async function importRouteFile(
 	file: File,
 	seenComposite: Set<string>,
 	existingIdentities: RunIdentity[],
 	collector?: HrZoneCollector,
 ): Promise<'imported' | 'skipped'> {
-	const routes = await parseRouteFile(file);
-	if (!routes || routes.length === 0) return 'skipped';
-	const r = routes[0];
+	const { route: r, hrSeries, indoor } = await parseActivityFile(file);
+	if (r === null) {
+		if (indoor === null) throw new Error('File contains no track points');
+		return importIndoorTcx(file, indoor, hrSeries, seenComposite, existingIdentities, collector);
+	}
 	// A TCX's own distance stream, when it validates, is stamped on the track
 	// as `distM` and gives the run's distance, as on the FIT path (#1387).
 	const waypoints = withDeviceDistances(r.waypoints, r.distance_stream);
@@ -461,5 +472,48 @@ async function importRouteFile(
 	if (Number.isFinite(startMs)) {
 		existingIdentities.push({ startedAtMs: startMs, distanceM });
 	}
+	return 'imported';
+}
+
+/// A treadmill TCX: no positions, so the run is what its laps total. A
+/// `Biking` activity is an indoor ride, which is not a run here.
+async function importIndoorTcx(
+	file: File,
+	summary: TcxIndoorSummary,
+	hrSeries: { bpm: number; ts?: string }[],
+	seenComposite: Set<string>,
+	existingIdentities: RunIdentity[],
+	collector?: HrZoneCollector,
+): Promise<'imported' | 'skipped'> {
+	if (summary.sport === 'Biking') return 'skipped';
+	const startMs = summary.startedAt ? Date.parse(summary.startedAt) : NaN;
+	if (!Number.isFinite(startMs)) throw new Error('TCX activity has no start time');
+	if (summary.durationS <= 0 && summary.distanceM <= 0) throw new Error('TCX activity has no time or distance');
+	const startedAt = new Date(startMs).toISOString();
+	const distanceM = Math.max(0, Math.round(summary.distanceM));
+	if (isImportDuplicate(startedAt, [summary.distanceM], seenComposite, existingIdentities)) {
+		return 'skipped';
+	}
+	const saved = await saveRun({
+		embedded_bests: {},
+		started_at: startedAt,
+		distance_m: distanceM,
+		duration_s: summary.durationS,
+		elevation_m: null,
+		source: 'garmin',
+		activity_type: 'run',
+		metadata: {
+			[METADATA_KEYS.imported_from]: 'garmin',
+			[METADATA_KEYS.imported_at]: new Date().toISOString(),
+			[METADATA_KEYS.source_file]: file.name,
+			[METADATA_KEYS.indoor]: true,
+		},
+		// The heart-rate sidecar, as a treadmill FIT carries it (decisions § 116).
+		hrSeries: hrSeries.length > 0 ? hrSeries : undefined,
+		title: null,
+	});
+	if (saved.heartRateDropped && collector) collector.heartRateDropped++;
+	seenComposite.add(compositeKey(startedAt, summary.distanceM));
+	existingIdentities.push({ startedAtMs: startMs, distanceM });
 	return 'imported';
 }

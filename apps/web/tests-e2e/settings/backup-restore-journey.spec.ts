@@ -1,6 +1,7 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { expect, test } from '../fixtures/test';
+import { openOtherFormats } from '../fixtures/download-my-data';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteRun } from '../fixtures/simulate';
@@ -134,14 +135,15 @@ test.describe('backup & restore journey', () => {
 
 			// ── 2. Export the REAL full backup; the planted run is inside ─
 			await test.step('Download full backup, unpack it, and confirm the planted run + track are present', async () => {
-				await page.goto('/settings/account');
+				await page.goto('/settings/account/data');
+				await openOtherFormats(page);
 
 				const downloadPromise = page.waitForEvent('download');
 				await page
 					.getByRole('button', { name: /Download full backup/ })
 					.click();
 				const download = await downloadPromise;
-				expect(download.suggestedFilename()).toMatch(/^run-app-backup-.*\.zip$/);
+				expect(download.suggestedFilename()).toMatch(/^threkir-full-backup-\d{4}-\d{2}-\d{2}\.zip$/);
 
 				backupZip = await downloadToBuffer(download);
 				// ZIP local-file-header magic — the bytes are a real archive.
@@ -214,7 +216,7 @@ test.describe('backup & restore journey', () => {
 			await test.step('restore from the exported backup; the result line renders', async () => {
 				expect(backupZip, 'export must have produced a zip').not.toBeNull();
 
-				await page.goto('/settings/account');
+				await page.goto('/settings/integrations');
 				// The hidden file input behind the "Restore from backup" button.
 				await page
 					.locator('input[type="file"][accept=".zip"]')

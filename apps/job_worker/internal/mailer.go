@@ -328,7 +328,9 @@ var importantKinds = map[string]bool{
 	"plan_update":       true,
 	"message":           true,
 	"data_export_ready": true,
-	"refund_failed":     true,
+	// The other answer to the same question. Muted by the same preference.
+	"data_export_failed": true,
+	"refund_failed":      true,
 	// A seat held for the recipient that lapses to the next person if they
 	// don't act: the definition of something they are waiting on.
 	"event_waitlist_slot": true,
@@ -415,7 +417,8 @@ var pushOnlyKinds = map[string]bool{
 // silences the kind and no per-kind key can promote a kind past a channel
 // mute. See docs/backend/settings.md + decisions.md § 729.
 var kindMutePrefKey = map[string]string{
-	"data_export_ready": "notify_data_export_ready",
+	"data_export_ready":  "notify_data_export_ready",
+	"data_export_failed": "notify_data_export_ready",
 	// The social signals from decisions § 1971. A mention reaches the default
 	// "important" set, so a runner who wants every other message but not
 	// these needs a control narrower than the channel; reaction and
@@ -714,8 +717,8 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// it, the page is readable without a session, and it is the surface
 		// they'd share — matching notificationLinkFor on web.
 		return badgePath(base, n)
-	case "data_export_ready":
-		// Settings → Account, where the export card lives. The message
+	case "data_export_ready", "data_export_failed":
+		// Download my data (Settings → Account → Your data). The message
 		// carries no download URL of its own and must not: a signed URL
 		// minted when the worker finished would already be spending its
 		// ten minutes by the time the subject opened the mail, which is
@@ -723,7 +726,7 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// page mints it at the tap instead (decisions.md § 717 + § 729).
 		// No FK: the export lives in data_export_jobs, which the
 		// notifications row has no column for and does not need.
-		return base + "/settings/account"
+		return base + "/settings/account/data"
 	case "refund_failed":
 		// Two ledgers, two shapes. An event order carries event_id and lands
 		// on the page whose banner explains the same thing at length

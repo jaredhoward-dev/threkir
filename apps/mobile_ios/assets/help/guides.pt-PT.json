@@ -439,15 +439,15 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Na web, abra **Conta** nas Definições. A app do telemóvel tem as mesmas opções em **Conta**, no separador **Tu**."
+            "text": "Na web, abra **Conta** nas Definições e escolha **Transferir os meus dados** em **Os seus dados**. A app do telemóvel tem o mesmo ecrã em **Conta**, no separador **Tu**."
           },
           {
             "type": "list",
             "items": [
-              "**Transferir ficheiro completo da conta** (no telemóvel, **Exportação da conta**): tudo o que guardamos sobre si, incluindo conversas com o treinador, mensagens, integrações e contactos de segurança, num único zip. É gerado no nosso servidor, por isso pode fechar a página e voltar mais tarde para o obter. Uma exportação concluída é mantida durante 7 dias.",
-              "**Transferir cópia de segurança completa** (no telemóvel, **Cópia de segurança completa**): todas as corridas com o respetivo trajeto GPS, mais as suas rotas, perfil e preferências, num ficheiro que pode restaurar mais tarde com **Restaurar de uma cópia de segurança**.",
-              "**Exportação na nuvem (zip GPX)**: um ficheiro GPX por corrida, com frequência cardíaca, pronto a importar noutras apps. As contas gratuitas podem exportar duas vezes por hora; as contas Pro, oito vezes.",
-              "**Exportar todas as corridas (CSV)** (no telemóvel, **Exportar corridas como CSV**): uma linha por corrida para uma folha de cálculo, sem trajetos GPS."
+              "**Tudo**: um zip com uma lista das suas corridas para uma folha de cálculo, um ficheiro GPX por cada corrida com mapa que outras apps de corrida podem importar, e uma cópia completa da sua conta, com as conversas do coach e as mensagens, que pode restaurar. É criado no nosso servidor, por isso pode fechar a app; avisamos quando estiver pronto, e fica guardado 7 dias.",
+              "**Uma lista das minhas corridas**: um ficheiro de folha de cálculo com uma linha por corrida, nas suas unidades e na sua hora local.",
+              "**Outros formatos** tem as opções anteriores: uma cópia de segurança feita no seu dispositivo, as suas corridas em JSON na web e os ficheiros GPX sozinhos. As contas gratuitas podem pedir uma transferência ao nosso servidor duas vezes por hora; as contas Pro, oito vezes.",
+              "Para recuperar uma cópia, abra **Importar corridas** em **Os seus dados** e escolha **Restaurar uma cópia**."
             ]
           }
         ]
@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As corridas importadas seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
+            "text": "As corridas de uma exportação do Strava chegam privadas, e pode alterar isso em cada corrida. As outras importações seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
           }
         ]
       }
@@ -4084,6 +4084,26 @@
             "type": "note",
             "tone": "caution",
             "text": "Uma corrida é comparada com os percursos de parque nos nossos servidores pouco depois de ser guardada ou importada, a partir de qualquer dispositivo. Um novo tempo pode demorar alguns minutos a aparecer numa classificação."
+          }
+        ]
+      },
+      {
+        "heading": "Corridas de grupo num percurso",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Um clube pode fazer a sua corrida de grupo num percurso de parque, e o mesmo pode fazer quem publica uma corrida de grupo. Ao criar ou editar uma corrida em grupo ou um evento de ciclismo, use **Corre-se num percurso de parque** para encontrar um percurso aberto pelo nome dele ou do parque, e escolha-o. O percurso fica ligado ao evento, não é copiado para ele: deixe Distância em branco e o evento mostra o comprimento do percurso."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Ao escolher um percurso, vê também as regras do parque: correr em grupo ou fazer um evento num parque pode exigir uma autorização do parque, por isso informe-se junto do parque antes de ir.",
+              "Só pode escolher um percurso aberto. Se fechar mais tarde, o evento mantém a ligação e indica que o percurso está fechado, ou quando termina um encerramento sazonal.",
+              "A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
+              "Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
+              "A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**.",
+              "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento."
+            ]
           }
         ]
       }

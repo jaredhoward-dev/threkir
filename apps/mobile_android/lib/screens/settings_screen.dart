@@ -117,11 +117,10 @@ List<String> accountSearchRows(AppLocalizations l10n,
       ] else
         l10n.settingsAccountSignIn,
       if (hasRunStore) ...[
-        l10n.settingsAccountImport,
-        l10n.settingsAccountAccountExport,
-        l10n.settingsAccountFullBackup,
-        l10n.settingsAccountExportCsv,
-        l10n.settingsAccountRestoreTile,
+        l10n.settingsAccountImportRuns,
+        l10n.settingsAccountDownloadMyData,
+        // Its subtitle, so "export" finds it.
+        l10n.settingsAccountDownloadMyDataSubtitle,
       ],
       if (signedIn) ...[
         l10n.settingsAccountChangeEmail,
@@ -279,6 +278,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   settingsSync: widget.settingsSync,
                   runStore: widget.runStore,
                   routeStore: widget.routeStore,
+                  gymStore: widget.gymStore,
+                  foodStore: widget.foodStore,
                 ),
               ),
           ),

@@ -60,27 +60,67 @@
   "importHealthFailed": "{label}-Import fehlgeschlagen: {error}",
   "importStatusSavingLocally": "Wird lokal gespeichert…",
   "importStatusSkippedDuplicates": "{count, plural, one{{count} Duplikat} other{{count} Duplikate}} übersprungen, bereits aus einer anderen Quelle importiert",
+  "importStatusAlreadyHere": "{count, plural, one{{count} Lauf war schon da und wurde übersprungen.} other{{count} Läufe waren schon da und wurden übersprungen.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} von {total} lokal gespeichert",
   "importStatusSyncingToCloud": "Wird in die Cloud synchronisiert…",
   "importStatusSyncProgress": "{done} von {total} synchronisiert",
   "importStatusReadingCsv": "CSV wird gelesen…",
   "importCsvFailed": "CSV-Import fehlgeschlagen: {error}",
   "importFileUnreadable": "Diese Datei hat nicht das erwartete Format.",
-  "importRefusedTooLarge": "Diese Datei ist {sizeMb} MB groß und überschreitet das Limit von {limitMb} MB. Teile sie in kleinere Exporte auf und importiere jeden einzeln.",
   "importRefusedNotStravaExport": "Das ist kein Strava-Export: Er enthält keine activities.csv.",
   "importRefusedColumnsMissing": "Der Aktivitätenliste in diesem Export fehlen die benötigten Spalten.",
   "importRefusedNotBackup": "Das ist kein Backup, das mit dieser App erstellt wurde.",
   "importRefusedBackupTooNew": "Dieses Backup wurde mit einer neueren Version der App erstellt. Aktualisiere die App und stelle es dann wieder her.",
   "importStatusRestoringBackup": "Backup wird wiederhergestellt…",
   "importStatusBackupRestored": "{runs, plural, one{{runs} Lauf} other{{runs} Läufe}} · {tracks, plural, one{{tracks} Track} other{{tracks} Tracks}} · {routes, plural, one{{routes} Route} other{{routes} Routen}} wiederhergestellt",
+  "restoreLogsDone": "{gym, plural, one{{gym} Gym-Workout} other{{gym} Gym-Workouts}} und {food, plural, one{{food} Ernährungseintrag} other{{food} Ernährungseinträge}} wiederhergestellt.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Backup-Wiederherstellung fehlgeschlagen: {error}",
   "importStatusReadingExport": "Export wird gelesen…",
+  "importStravaReading": "{done} von {total, plural, one{{total} Aktivität} other{{total} Aktivitäten}} gelesen. Bisher {added} hinzugefügt.",
+  "importStravaUploading": "{done} von {total, plural, one{{total} Lauf} other{{total} Läufen}} hochgeladen.",
+  "importStravaCanLeave": "Du kannst diesen Bildschirm verlassen und die App weiter nutzen. Wird die App geschlossen, geht der Import beim nächsten Öffnen weiter.",
+  "importStravaStopped": "Der Import wurde vor dem Ende abgebrochen. Was schon hinzugefügt wurde, bleibt. Wähle die Datei erneut, um den Rest zu holen.",
+  "importResultAdded": "{count, plural, one{1 Lauf hinzugefügt} other{{count} Läufe hinzugefügt}}",
+  "importResultDates": "Vom {first} bis {last}",
+  "importResultAlreadyHere": "{count, plural, one{1 war schon da} other{{count} waren schon da}}",
+  "importResultLeftOut": "Ausgelassen: {kinds}. Importiert werden nur Läufe, Spaziergänge und Wanderungen.",
+  "importLeftOutRide": "{count, plural, one{1 Radfahrt} other{{count} Radfahrten}}",
+  "importLeftOutSwim": "{count, plural, one{1 Schwimmeinheit} other{{count} Schwimmeinheiten}}",
+  "importLeftOutGym": "{count, plural, one{1 Fitnesstraining} other{{count} Fitnesstrainings}}",
+  "importLeftOutYoga": "{count, plural, one{1 Yoga- oder Pilates-Einheit} other{{count} Yoga- oder Pilates-Einheiten}}",
+  "importLeftOutSnow": "{count, plural, one{1 Aktivität auf Schnee oder Eis} other{{count} Aktivitäten auf Schnee oder Eis}}",
+  "importLeftOutWater": "{count, plural, one{1 Wassersporteinheit} other{{count} Wassersporteinheiten}}",
+  "importLeftOutOther": "{count, plural, one{1 andere Aktivität} other{{count} andere Aktivitäten}}",
+  "importResultPhotos": "{count, plural, one{1 Foto wurde nicht importiert} other{{count} Fotos wurden nicht importiert}}",
+  "importResultToUpload": "{count, plural, one{1 Lauf ist auf diesem Handy und muss noch hochgeladen werden. Das passiert von selbst, sobald du angemeldet und online bist.} other{{count} Läufe sind auf diesem Handy und müssen noch hochgeladen werden. Das passiert von selbst, sobald du angemeldet und online bist.}}",
+  "importResultPrivate": "Importierte Läufe siehst nur du. Auf der Seite eines Laufs kannst du ihn teilen.",
+  "importResultSeeRuns": "Deine Läufe ansehen",
+  "importResultClose": "Schließen",
   "importStravaFailed": "Import fehlgeschlagen: {error}",
   "importTitle": "Läufe importieren",
   "importStravaCardTitle": "Strava",
   "importStravaCardSubtitle": "Importiere jeden Lauf aus einem Strava-Datenexport-ZIP",
   "importStravaHowToHeader": "So erhältst du deinen Strava-Export:",
-  "importStravaHowToSteps": "1. Öffne Strava → Einstellungen → Mein Konto\n2. Scrolle zu „Konto herunterladen oder löschen“\n3. Tippe auf „Erste Schritte“ → „Archiv anfordern“\n4. In einigen Stunden erhältst du eine E-Mail mit einem Download-Link\n5. Lade die .zip-Datei herunter und tippe unten auf Importieren",
+  "importStravaHowToSteps": "1. Melde dich im Browser auf strava.com an und öffne Einstellungen → Mein Konto\n2. Wähle unter „Konto herunterladen oder löschen“ die Option „Erste Schritte“\n3. Wähle „Archiv anfordern“\n4. Strava schickt dir einen Link per E-Mail, meist innerhalb weniger Stunden\n5. Lade die .zip-Datei auf dieses Handy und tippe unten auf die Schaltfläche. Jede Größe geht, entpacken ist nicht nötig",
   "importStravaButton": "Strava-ZIP importieren",
   "importHealthButton": "Aus {label} importieren",
   "healthPlatformNameIos": "Apple Health",
@@ -1594,6 +1634,10 @@
   "profileNotifEffortOffBoard": "Eine deiner Zeiten steht nicht mehr in der Bestenliste. Öffne den Lauf, um zu sehen, warum.",
   "profileNotifEffortBackOnBoard": "Deine Zeit steht wieder in der Bestenliste.",
   "profileNotifDataExportReady": "Dein Datenexport steht zum Download bereit",
+  "profileNotifDataExportFailed": "Dein Datenexport konnte nicht erstellt werden",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
   "profileNotifGeneric": "{name} hat mit deiner Aktivität interagiert",
   "socialTabFeed": "Feed",
@@ -2351,8 +2395,35 @@
   "settingsAccountNoRunsToExport": "Keine Läufe zum Exportieren.",
   "settingsAccountCsvShareText": "Run-App — Läufe-Export",
   "settingsAccountCsvExportFailed": "CSV-Export fehlgeschlagen: {error}",
+  "settingsAccountCsvReadFailed": "Nicht alle Läufe deines Kontos konnten gelesen werden, daher wurde keine Datei erstellt. Prüfe deine Verbindung und versuche es erneut.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Melde dich zuerst an, um deine Läufe zu sichern.",
-  "settingsAccountBackupPreparing": "Backup wird vorbereitet…",
+  "settingsAccountBackupWorking": "Dein Backup wird erstellt. Du kannst diesen Bildschirm verlassen, aber lass die App geöffnet.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Dein Backup wird erstellt: {done} von {total} GPS-Dateien. Du kannst diesen Bildschirm verlassen, aber lass die App geöffnet.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Backup speichern oder teilen",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "In diesem Backup fehlt ein Teil deiner Gym- oder Ernährungsprotokolle. Erstelle es mit einer stabileren Verbindung erneut.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Threkir-Backup",
   "settingsAccountBackupFailed": "Backup fehlgeschlagen: {error}",
   "settingsAccountBackupPartial": "Export unvollständig — {count} von {total, plural, one{{total} Lauf} other{{total} Läufen}}.",
@@ -2364,6 +2435,10 @@
   "settingsAccountRestoreTitle": "Aus Backup wiederherstellen?",
   "settingsAccountRestoreBodyOffline": "Du bist nicht angemeldet. Läufe werden auf diesem Gerät wiederhergestellt und beim nächsten Anmelden mit deinem Konto synchronisiert.",
   "settingsAccountRestoreBodyOnline": "Dies fügt Läufe und Routen hinzu oder überschreibt sie anhand übereinstimmender IDs im Backup. Läufe oder Routen, die nicht im Backup enthalten sind, werden nicht gelöscht.",
+  "settingsAccountRestoreBodyCopy": "Dieses Backup stammt aus einem anderen Konto. Seine Läufe und Routen werden hier als Kopien hinzugefügt.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Wiederherstellen",
   "settingsAccountRestoring": "Wird wiederhergestellt…",
   "settingsAccountRestoreDone": "{runs, plural, one{{runs} Lauf} other{{runs} Läufe}} · {tracks, plural, one{{tracks} Track} other{{tracks} Tracks}} · {routes, plural, one{{routes} Route} other{{routes} Routen}} wiederhergestellt{warnings}",
@@ -2398,6 +2473,38 @@
   "settingsAccountErrorReportingDisabled": "Fehlerberichte deaktiviert — App neu starten, um sie anzuwenden.",
   "settingsAccountImport": "Aus einer anderen App importieren",
   "settingsAccountSectionData": "Deine Daten",
+  "settingsAccountImportRuns": "Läufe importieren",
+  "settingsAccountImportRunsSubtitle": "Aus Strava, Garmin oder einer gespeicherten Kopie",
+  "settingsAccountDownloadMyData": "Meine Daten herunterladen",
+  "settingsAccountDownloadMyDataSubtitle": "Alles exportieren oder nur eine Liste deiner Läufe",
+  "dataDownloadTitle": "Meine Daten herunterladen",
+  "dataDownloadSubtitle": "Eine Kopie dessen, was Threkir über dich speichert.",
+  "dataDownloadEverything": "Alles",
+  "dataDownloadEverythingHint": "Eine ZIP-Datei: eine Liste deiner Läufe, Dateien für andere Lauf-Apps und eine vollständige Kopie, die du wiederherstellen kannst.",
+  "dataDownloadList": "Eine Liste meiner Läufe",
+  "dataDownloadListHint": "Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit.",
+  "dataDownloadDownload": "Herunterladen",
+  "dataDownloadGettingReadyUncounted": "Dein Download wird vorbereitet",
+  "dataDownloadGettingReadyHint": "Du kannst Threkir schließen. Wir sagen dir Bescheid, wenn er fertig ist.",
+  "dataDownloadReady": "Dein Download ist fertig",
+  "dataDownloadShare": "Teilen",
+  "dataDownloadInsideHeading": "Was drin ist",
+  "dataDownloadInsideStart": "Eine Startseite, die den Rest erklärt",
+  "dataDownloadInsideList": "Eine Liste deiner Läufe für eine Tabellenkalkulation",
+  "dataDownloadInsideGpx": "Dateien für andere Lauf-Apps",
+  "dataDownloadInsideCopy": "Eine vollständige Kopie, die du in Threkir wiederherstellen kannst",
+  "dataDownloadStravaStep1": "Entpacke den Download.",
+  "dataDownloadStravaStep2": "Wähle auf strava.com Aktivität hochladen, dann Datei.",
+  "dataDownloadFailed": "Dein Download konnte nicht erstellt werden. In deinem Konto hat sich nichts geändert.",
+  "dataDownloadTryAgain": "Erneut versuchen",
+  "dataDownloadMakeNew": "Einen neuen erstellen",
+  "dataDownloadOtherFormats": "Andere Formate",
+  "dataDownloadSize": "Größe: {size}",
+  "dataDownloadKeptUntil": "Gespeichert bis {date}",
+  "dataDownloadGettingReady": "{count, plural, one{{count} Lauf wird} other{{count} Läufe werden}} vorbereitet",
+  "dataDownloadStravaStep3": "Wähle bis zu {count, plural, one{{count} Datei} other{{count} Dateien}} aus dem Ordner gpx, dann die nächsten, bis alle drin sind.",
+  "dataDownloadSavePhone": "Auf meinem Handy speichern",
+  "dataDownloadSaved": "Gespeichert.",
   "settingsAccountSectionSignIn": "Anmeldung",
   "settingsAccountImportSubtitle": "Strava-Export, Gesundheits-App, CSV oder Backup",
   "settingsAccountAccountExport": "Kontoexport",
@@ -2405,22 +2512,54 @@
   "settingsAccountExportQueued": "Dein Export wird erstellt. Du kannst die App schließen — komm zum Herunterladen hierher zurück.",
   "settingsAccountExportBuildingNotice": "Dein Kontoexport wird erstellt. Du kannst die App schließen; er läuft ohne dich weiter.",
   "settingsAccountExportReadyNotice": "Dein Kontoexport ist fertig.",
+  "settingsAccountExportReadyDated": "Dein Kontoexport vom {date} ist fertig.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Herunterladen und teilen",
-  "settingsAccountExportFailedNotice": "Dein letzter Kontoexport ist fehlgeschlagen ({error}). Es wurde nichts gelöscht — fordere einen neuen an.",
+  "settingsAccountExportFresh": "Neuen erstellen",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Dein letzter Kontoexport konnte nicht erstellt werden. Es wurde nichts gelöscht. Fordere einen neuen an.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Dein letzter Export war zu groß zum Speichern und wurde daher nicht erstellt. Das vollständige Backup enthält weiterhin jeden Lauf mit GPS-Spur.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Dein letzter Export enthält jeden Lauf, aber einige Dateien konnten nicht gelesen werden. Die Liste steht in manifest.json in der ZIP-Datei.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "Dein letzter Kontoexport antwortet nicht mehr. Es wurde nichts gelöscht — fordere einen neuen an.",
   "settingsAccountExportExpiredNotice": "Dein letzter Kontoexport ist abgelaufen. Exporte werden nach 7 Tagen gelöscht — fordere einen neuen an.",
   "settingsAccountExportStatusUnavailable": "Der Exportdienst ist nicht erreichbar, um den Status zu prüfen. Der Export läuft möglicherweise noch.",
   "settingsAccountExportUnavailable": "Der Kontoexport-Dienst ist in diesem Build nicht eingerichtet. Das vollständige Backup unten wird auf diesem Gerät erstellt und enthält deine Kontodaten nicht.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} Lauf ist noch nicht synchronisiert. Der Kontoexport wird auf dem Server erstellt und enthält ihn daher nicht — nutze das vollständige Backup, um ihn zu sichern.} other{{count} Läufe sind noch nicht synchronisiert. Der Kontoexport wird auf dem Server erstellt und enthält sie daher nicht — nutze das vollständige Backup, um sie zu sichern.}}",
-  "settingsAccountBackupOnDeviceNotice": "Dein letztes vollständiges Backup wurde auf diesem Gerät erstellt. Es enthält deine Läufe, Routen, dein Profil, Einstellungen sowie Gym- und Ernährungsprotokolle — aber nicht deine Kontodaten. Nutze den Kontoexport für die vollständige Kopie.",
-  "settingsAccountExportRateLimited": "Exportlimit erreicht — versuche es in {seconds, plural, one{{seconds} Sekunde} other{{seconds} Sekunden}} erneut.",
+  "settingsAccountExportRateLimited": "Du hast die Exporte dieser Stunde aufgebraucht. Versuche es in {minutes, plural, one{{minutes} Minute} other{{minutes} Minuten}} erneut.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupOnDeviceNotice": "Dein letztes vollständiges Backup wurde auf diesem Gerät erstellt. Es enthält deine Läufe, Routen, dein Profil, Einstellungen sowie Gym- und Ernährungsprotokolle — aber nicht deine Kontodaten. Wähle für die vollständige Kopie oben „Alles“.",
   "settingsAccountExportRequestFailed": "Export konnte nicht angefordert werden: {error}",
   "settingsAccountExportDownloadFailed": "Export konnte nicht heruntergeladen werden: {error}",
   "settingsAccountExportReadyBanner": "Dein Kontoexport ist fertig — {count, plural, one{{count} Lauf} other{{count} Läufe}}.",
   "settingsAccountFullBackup": "Vollständiges Backup",
-  "settingsAccountFullBackupSubtitle": "Jeder Lauf mit GPS-Track sowie Routen, Profil und Einstellungen. Wiederherstellbar im Web oder auf Android.",
+  "settingsAccountFullBackupSubtitle": "Jeder Lauf mit GPS-Track sowie Routen, Gym- und Ernährungsprotokolle, Profil und Einstellungen. Wiederherstellbar im Web, auf Android und iPhone.",
   "settingsAccountExportCsv": "Läufe als CSV exportieren",
-  "settingsAccountExportCsvSubtitle": "Datum, Distanz, Dauer, Tempo, Quelle — eine Zeile pro Lauf. Gleiche Form wie der DSGVO-Export im Web.",
+  "settingsAccountExportCsvSubtitle": "Jeder Lauf in einer Zeile, für eine Tabelle: Datum, Distanz, Zeit, Titel, Art, Anstieg. Ohne GPS-Spuren.",
   "settingsAccountRestoreTile": "Aus Backup wiederherstellen",
   "settingsAccountRestoreTileSubtitle": "Wähle ein zuvor gespeichertes .zip-Backup.",
   "settingsAccountDeleteAccount": "Konto löschen",
@@ -2498,6 +2637,7 @@
   "integrationsStravaLookback365": "Letztes Jahr",
   "integrationsSyncPartialNoteResumable": "Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen. Eine erneute Synchronisierung macht dort weiter, wo sie aufgehört hat.",
   "integrationsSyncPartialNote": "Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen und hat keinen Fortsetzungspunkt gespeichert. Synchronisiere erneut, um es noch einmal zu versuchen.",
+  "integrationsStravaTracksOwed": "{count, plural, one{{count} Strava-Lauf wartet noch auf seine Karte.} other{{count} Strava-Läufe warten noch auf ihre Karten.}} Strava hat die letzte Synchronisierung begrenzt; eine spätere Synchronisierung holt sie nach.",
   "integrationsSyncNow": "Jetzt synchronisieren",
   "integrationsSignInTitle": "Anmelden, um Dienste zu verbinden",
   "integrationsSignInSubtitle": "Strava erfordert ein Konto, damit synchronisierte Aktivitäten in deiner Historie landen.",
@@ -6961,9 +7101,42 @@
   "runRouteLapRemainingApprox": "Runde {lap}, noch etwa {distance}",
   "runRouteOnHold": "Angehalten: schwaches GPS",
   "runResumedRouteLost": "Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.",
+  "eventCourseRuns": "Strecke: {course}",
+  "eventCourseDistance": "Streckenlänge {distance}",
+  "eventCourseClosed": "Diese Strecke ist zurzeit gesperrt. Sieh vor dem Start auf der Streckenseite nach.",
+  "eventCourseSeasonalReopens": "Diese Strecke ist saisonal geschlossen. Wieder geöffnet ab {date}.",
+  "eventCourseSeasonal": "Diese Strecke ist zurzeit saisonal geschlossen.",
+  "parksGroupRunsCourseTitle": "Gruppenläufe auf dieser Strecke",
+  "parksGroupRunsParkTitle": "Gruppenläufe in diesem Park",
+  "parksGroupRunsHostedBy": "Veranstaltet von {name}",
+  "parksGroupRunsPostedBy": "Eingetragen von {name}",
+  "parksGroupRunsOnCourse": "Strecke: {course}",
+  "eventCourseTimesTitle": "Streckenzeiten von diesem Lauf",
+  "eventCourseTimesLoading": "Streckenzeiten werden geladen…",
+  "eventCourseTimesEmpty": "Noch keine Streckenzeiten von diesem Lauf. Eine Zeit erscheint hier, sobald jemand, der zugesagt hat, die Strecke beim Lauf läuft.",
+  "eventCourseTimesFailed": "Die Streckenzeiten konnten nicht geladen werden.",
+  "eventCoursePickerLabel": "Läuft auf einer Parkstrecke",
+  "eventCoursePickerSearchPlaceholder": "Nach Strecke oder Park suchen",
+  "eventCoursePickerHint": "Gib mindestens zwei Buchstaben ein, um eine offene Parkstrecke zu finden. Die Strecke wird mit dem Event verknüpft, sodass ihre Sperrungen und die Parkregeln dort angezeigt werden.",
+  "eventCoursePickerSearching": "Suche läuft…",
+  "eventCoursePickerNoMatches": "Keine offene Parkstrecke passt dazu.",
+  "eventCoursePickerSearchFailed": "Die Parkstrecken konnten nicht durchsucht werden. Prüfe deine Verbindung und versuche es erneut.",
+  "eventCoursePickerLoading": "Strecke wird geladen…",
+  "eventCoursePickerLinkedUnreadable": "Dieses Event nennt eine Parkstrecke, die gerade nicht angezeigt werden kann.",
+  "eventCoursePickerClear": "Strecke entfernen",
+  "eventCoursePickerDistanceHint": "Lass die Distanz leer, dann zeigt der Eintrag die {distance} der Strecke.",
+  "eventCoursePickerNotLive": "Diese Strecke ist derzeit nicht für Läufer geöffnet und kann deshalb nicht verknüpft werden. Wähle eine andere Strecke oder entferne sie.",
+  "eventCoursePickerNotLiveSummary": "Das Event wurde nicht gespeichert: Die gewählte Parkstrecke ist derzeit nicht für Läufer geöffnet.",
+  "eventCoursePickerClosedNow": "Diese Strecke ist derzeit gesperrt. Das Event bleibt mit ihr verknüpft, und solange sie gesperrt ist, werden keine Streckenzeiten erfasst.",
   "sessionCheckinTitle": "Check-in",
   "sessionCheckinLastTime": "Letztes Mal: {score}",
   "sessionCheckinStart": "Starten",
   "sessionCheckinSkip": "Überspringen",
-  "sessionCheckinScoreSemantics": "{score} von 10"
+  "sessionCheckinScoreSemantics": "{score} von 10",
+  "eventEditTitle": "Event bearbeiten",
+  "eventEditSave": "Änderungen speichern",
+  "eventEditUpdated": "Event aktualisiert",
+  "eventEditCategoryChangeTitle": "Event-Typ ändern?",
+  "eventEditCategoryChangeWarning": "Dieses Event hat aufgezeichnete Rennsitzungen oder Ergebnisse. Wenn du es in einen Kurs oder ein Treffen änderst, werden die Bestenliste und die Rennsteuerung ausgeblendet, und diese Datensätze bleiben verwaist zurück. Fortfahren?",
+  "eventEditCategoryChangeConfirm": "Typ ändern"
 }

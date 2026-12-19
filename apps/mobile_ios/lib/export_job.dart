@@ -53,6 +53,9 @@ class ExportJob {
   final bool? complete;
   final String? errorCode;
 
+  /// When a ready archive was built; it is kept seven days from here.
+  final String? finishedAt;
+
   const ExportJob({
     required this.status,
     this.jobId,
@@ -64,6 +67,7 @@ class ExportJob {
     this.total,
     this.complete,
     this.errorCode,
+    this.finishedAt,
   });
 
   static const ExportJob none = ExportJob(status: ExportJobStatus.none);
@@ -124,6 +128,7 @@ ExportJob exportJobFromResponse(Object? raw) {
     total: _int(raw['total']),
     complete: raw['complete'] is bool ? raw['complete'] as bool : null,
     errorCode: _str(raw['error_code']),
+    finishedAt: _str(raw['finished_at']),
   );
 }
 

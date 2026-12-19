@@ -13,7 +13,7 @@ import 'route_parser.dart' show importedElevationGain;
 /// recorded on these devices.
 ///
 /// This parser reads just enough of the FIT spec to extract lat/lng/altitude/
-/// timestamp from "record" messages (global message number 20). It ignores
+/// timestamp/heart rate from "record" messages (global message number 20). It ignores
 /// every other message type (session, lap, device info, etc.).
 class FitParser {
   /// FIT epoch: December 31, 1989, 00:00:00 UTC.
@@ -29,6 +29,7 @@ class FitParser {
   static const _fieldPositionLat = 0;
   static const _fieldPositionLng = 1;
   static const _fieldAltitude = 2;
+  static const _fieldHeartRate = 3;
   static const _fieldDistance = 5;
   static const _fieldTimestamp = 253;
   static const _fieldEnhancedAltitude = 78;
@@ -180,6 +181,7 @@ class FitParser {
     int? rawAltitude;
     int? rawEnhancedAlt;
     int? rawTimestamp;
+    int? bpm;
 
     var offset = startOffset;
     for (final field in def.fields) {
@@ -214,6 +216,10 @@ class FitParser {
                 : _readUint32LE(bytes, offset);
             if (v != 0xFFFFFFFF) rawEnhancedAlt = v;
           }
+        case _fieldHeartRate:
+          // 0xFF is FIT's "no reading", and falls outside the bounds.
+          final v = bytes[offset];
+          if (v >= 30 && v <= 230) bpm = v;
         case _fieldDistance:
           if (field.size >= 4) {
             final v = def.bigEndian
@@ -262,6 +268,7 @@ class FitParser {
         lng: lng,
         elevationMetres: elevation,
         timestamp: timestamp,
+        bpm: bpm,
       ),
       rawDistance == null ? null : rawDistance / 100.0,
     );

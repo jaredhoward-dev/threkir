@@ -32,14 +32,15 @@ function dbStub(opts: DbStubOptions = {}): DbClient {
 		then: (res: any, rej: any) => Promise.resolve(result).then(res, rej),
 	});
 	return {
+		rpc: () => Promise.resolve({ data: [], error: null }),
 		from(table: string) {
 			if (table === 'user_settings') return chain({ data: null, error: null });
 			if (table === 'runs') {
 				return {
 					select: (cols: string) =>
 						chain({
-							data: cols.includes('metadata')
-								? (opts.stravaIds ?? []).map((id) => ({ metadata: { strava_id: id } }))
+							data: cols.includes('strava_id')
+								? (opts.stravaIds ?? []).map((id) => ({ id: `run-${id}`, started_at: '', strava_id: id }))
 								: [],
 							error: null,
 						}),

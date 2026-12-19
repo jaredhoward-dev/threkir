@@ -83,20 +83,56 @@ bool isCrossSourceDuplicate(
         !kAggregatorSources.contains(candidate.source)) {
       continue;
     }
-    final dt = r.startedAt.difference(candidate.startedAt).abs();
-    if (dt > kCrossSourceTimeWindow) continue;
-    final existingDist = r.distanceMetres;
-    if (existingDist <= 0) continue;
-    for (final candidateDist in distances) {
-      if (candidateDist <= 0) continue;
-      final larger = candidateDist.abs() > existingDist.abs()
-          ? candidateDist.abs()
-          : existingDist.abs();
-      final diff = (candidateDist - existingDist).abs();
-      if (diff <= larger * kCrossSourceDistanceFraction) return true;
+    for (final distance in distances) {
+      if (_sameEffort(candidate.startedAt, distance, r.startedAt,
+          r.distanceMetres)) {
+        return true;
+      }
     }
   }
   return false;
+}
+
+bool _sameEffort(
+    DateTime startA, double metresA, DateTime startB, double metresB) {
+  if (startA.difference(startB).abs() > kCrossSourceTimeWindow) return false;
+  if (metresA <= 0 || metresB <= 0) return false;
+  final larger = metresA > metresB ? metresA : metresB;
+  return (metresA - metresB).abs() <= larger * kCrossSourceDistanceFraction;
+}
+
+/// The starts and distances already here, for an archive of thousands of
+/// rows: [contains] looks only at the runs that start near the candidate.
+///
+/// Unlike [isCrossSourceDuplicate] it does not ask where a run came from. One
+/// archive can hold the same run twice, uploaded by a watch and by a phone,
+/// and two runs cannot start within the window of each other.
+class KnownEfforts {
+  KnownEfforts(Iterable<({DateTime startedAt, double distanceMetres})> runs) {
+    runs.forEach(add);
+  }
+
+  final _byWindow =
+      <int, List<({DateTime startedAt, double distanceMetres})>>{};
+
+  static int _windowOf(DateTime at) =>
+      at.millisecondsSinceEpoch ~/ kCrossSourceTimeWindow.inMilliseconds;
+
+  void add(({DateTime startedAt, double distanceMetres}) run) =>
+      (_byWindow[_windowOf(run.startedAt)] ??= []).add(run);
+
+  bool contains(DateTime startedAt, double distanceMetres) {
+    final at = _windowOf(startedAt);
+    for (var w = at - 1; w <= at + 1; w++) {
+      for (final r in _byWindow[w] ?? const []) {
+        if (_sameEffort(
+            startedAt, distanceMetres, r.startedAt, r.distanceMetres)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 }
 
 /// The hop-sum of [track]'s raw positions, metres: what the Strava ZIP

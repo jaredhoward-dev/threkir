@@ -1425,32 +1425,6 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_locateNote case final note?)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Material(
-                key: const Key('route-builder-locate-note'),
-                color: theme.colorScheme.surface,
-                elevation: 2,
-                borderRadius: BorderRadius.circular(12),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(note, style: theme.textTheme.bodyMedium),
-                      ),
-                      if (_locateOffersSettings)
-                        TextButton(
-                          onPressed: () =>
-                              unawaited(Geolocator.openAppSettings()),
-                          child: Text(l10n.runOpenSettings),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
           if (_drawing || _artFidelity != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -1509,6 +1483,27 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         ),
       ],
       attribution: MapAttribution(darkBasemap: darkBasemap),
+      panel: switch (_locateNote) {
+        final note? => Padding(
+            key: const Key('route-builder-locate-note'),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(note, style: theme.textTheme.bodyMedium),
+                ),
+                if (_locateOffersSettings)
+                  TextButton(
+                    onPressed: () => unawaited(Geolocator.openAppSettings()),
+                    child: Text(l10n.runOpenSettings),
+                  )
+                else
+                  const SizedBox(width: 12),
+              ],
+            ),
+          ),
+        null => null,
+      },
     );
     // Any placed waypoint is unsaved work (Save pops directly after
     // persisting, which bypasses the guard).

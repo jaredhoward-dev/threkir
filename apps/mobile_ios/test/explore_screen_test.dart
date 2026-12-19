@@ -863,7 +863,8 @@ void main() {
   testWidgets('the Events layer is off by default; on, a club pin is a card '
       'listing its upcoming events (issue #1596)', (tester) async {
     final soon = DateTime.now().toUtc().add(const Duration(days: 2));
-    cm.PublicEventPin ev(String id, String title, DateTime at) =>
+    cm.PublicEventPin ev(String id, String title, DateTime at,
+            {Object? parkCourse}) =>
         cm.PublicEventPin(
           id: id,
           title: title,
@@ -874,10 +875,22 @@ void main() {
           clubSlug: 'riverside',
           lat: 20,
           lng: 5,
+          parkCourse: parkCourse,
         );
     final api = _Api(events: [
       ev('e2', 'Track night', soon.add(const Duration(days: 1))),
-      ev('e1', 'Saturday long run', soon),
+      ev('e1', 'Saturday long run', soon, parkCourse: const {
+        'id': 'pc1',
+        'slug': 'lake-loop',
+        'status': 'open',
+        'season_reopens_on': null,
+        'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+        'parks': {
+          'name': 'Pocahontas State Park',
+          'slug': 'pocahontas',
+          'region_code': 'US-VA',
+        },
+      }),
     ]);
     await _pump(tester, api, layers: defaultLayers);
     await tester.pump(const Duration(milliseconds: 500));
@@ -900,6 +913,17 @@ void main() {
             .getTopLeft(find.byKey(const ValueKey('explore-card-event-e2')))
             .dy),
         reason: 'soonest first');
+    // An event on a park course names it (issue #1627).
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('explore-card-event-e1')),
+            matching: find.textContaining('Runs Lake Loop 5 km')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('explore-card-event-e2')),
+            matching: find.textContaining('Runs ')),
+        findsNothing);
     expect(find.byKey(const ValueKey('explore-card-zoom')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 5));

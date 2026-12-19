@@ -1688,6 +1688,11 @@
 						<span class="event-when">
 							{whenLabel}{#if upcomingEvent.meet_label} &middot; {upcomingEvent.meet_label}{/if}
 						</span>
+						{#if upcomingEvent.park_course}
+							<span class="event-when" data-testid="dash-upcoming-event-course">
+								{m('eventCourse.page.runs', { course: upcomingEvent.park_course.name })}
+							</span>
+						{/if}
 					</div>
 					<span class="material-symbols event-arrow">chevron_right</span>
 				</a>

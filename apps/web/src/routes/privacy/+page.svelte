@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-18';
+	const lastUpdated = '2026-12-19';
 
 	let { data } = $props();
 </script>
@@ -532,11 +532,11 @@
 	<h2>8. Your rights</h2>
 	<p>Under the GDPR / UK GDPR / CCPA / LGPD you have the right to:</p>
 	<ul>
-		<li><strong>Access</strong> your personal data (Art 15) — ask for a full account archive: <strong>Download full account archive</strong> under Data Export on the Account page on the web (Settings → Account), or <strong>Account export</strong> on the Account page in the app's You tab. We build it on our servers from everything on your account, health data included, and keep it for you to download for 7 days.</li>
+		<li><strong>Access</strong> your personal data (Art 15) — ask for a full account archive: choose <strong>Everything</strong> under <strong>Download my data</strong>, in Your data on the Account page (Settings → Account on the web, Account in the app's You tab). We build it on our servers from everything on your account, health data included, and keep it for you to download for 7 days.</li>
 		<li><strong>Rectify</strong> inaccurate data (Art 16) — edit your profile on the Account page (Settings → Account on the web, Account in the app's You tab).</li>
 		<li><strong>Erase</strong> your data (Art 17) — use Settings → Account → Delete account on the web, or Account → Delete account in the app's You tab. Deletion cascades through our database, drains your uploaded files from storage, and disconnects or deletes linked third-party resources (for example Strava authorisation and any connected Stripe account). Step-by-step instructions, including what to do if you can no longer sign in, are on the <a href="/delete-account">Delete your account</a> page.</li>
 		<li><strong>Restrict</strong> or <strong>object to</strong> processing (Arts 18 + 21) — email <a href="mailto:privacy@threkir.com">privacy@threkir.com</a>. There is no self-service toggle yet; we action these manually and confirm within one month.</li>
-		<li><strong>Portability</strong> (Art 20) — the same full account archive is a zip of machine-readable JSON files, one for each kind of data, with each activity's GPS track and heart-rate series as compressed JSON and your run photos as image files. On the web, <strong>Cloud export (GPX zip)</strong> under Data Export also gives you one GPX file per activity, for importing into other apps. The other export and backup buttons give narrower copies (runs only, or what is on your device).</li>
+		<li><strong>Portability</strong> (Art 20) — the same full account archive is a zip of machine-readable JSON files, one for each kind of data, with each activity's GPS track and heart-rate series as compressed JSON and your run photos as image files. It also holds one GPX file per activity with a map, for importing into other apps, and a list of your activities for a spreadsheet. <strong>A list of my runs</strong> and the choices under Other formats give narrower copies (runs only, or what is on your device).</li>
 		<li><strong>Withdraw consent</strong> at any time without affecting the lawfulness of prior processing. Each consent is withdrawable self-service.
 			<strong>AI features</strong>: <strong>Withdraw consent</strong> on the Account page (Settings → Account on the web, Account in the app's You tab); the AI Coach and the other AI features stop at once and stay off until you consent again.
 			<strong>AI assistants you connect</strong>: disconnect the assistant under Settings → Integrations → Connected apps; its access ends at once.

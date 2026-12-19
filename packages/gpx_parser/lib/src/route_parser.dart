@@ -261,6 +261,12 @@ class RouteParser {
         lng: lng!,
         elevationMetres: ele,
         timestamp: time,
+        bpm: _plausibleBpm(pt
+            .findElements('HeartRateBpm')
+            .firstOrNull
+            ?.findElements('Value')
+            .firstOrNull
+            ?.innerText),
       ));
       final distNode = pt.findElements('DistanceMeters').firstOrNull;
       final dist = _finiteOrNull(
@@ -441,7 +447,25 @@ class RouteParser {
       lng: lng!,
       elevationMetres: ele,
       timestamp: time,
+      bpm: _gpxBpm(node),
     );
+  }
+
+  /// Garmin's `TrackPointExtension` puts `<hr>` under `<extensions>`; the
+  /// prefix varies by exporter, so match the local name, as web does.
+  static int? _gpxBpm(XmlElement node) {
+    final ext = node.findElements('extensions', namespace: '*').firstOrNull;
+    if (ext == null) return null;
+    final hr = ext.findAllElements('hr', namespace: '*').firstOrNull ??
+        ext.findAllElements('heartrate', namespace: '*').firstOrNull;
+    return _plausibleBpm(hr?.innerText);
+  }
+
+  /// A heart rate a person can have, or null. The bounds are web's and the
+  /// Strava importers'.
+  static int? _plausibleBpm(String? text) {
+    final v = text == null ? null : double.tryParse(text.trim())?.round();
+    return v != null && v >= 30 && v <= 230 ? v : null;
   }
 
   static Route _buildRoute(String name, List<Waypoint> points) {

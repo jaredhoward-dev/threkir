@@ -35,6 +35,7 @@ final class ScreenName {
   static const coaching = ScreenName._('coaching');
   static const coachingAthlete = ScreenName._('coaching/athlete');
   static const courseDrive = ScreenName._('course_drive');
+  static const downloadMyData = ScreenName._('download_my_data');
   static const checkpointCheckin = ScreenName._('event/checkpoint_checkin');
   static const courseLinesMap = ScreenName._('event/course_lines_map');
   static const eventDetail = ScreenName._('event/detail');

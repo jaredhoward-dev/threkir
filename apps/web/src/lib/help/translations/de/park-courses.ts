@@ -86,6 +86,23 @@ export const translation: GuideTranslation = {
 				{ type: 'note', tone: 'caution', text: "Ein Lauf wird kurz nach dem Speichern oder Importieren auf unseren Servern mit den Parkstrecken abgeglichen, egal von welchem Gerät. Bis eine neue Zeit auf einer Liste erscheint, kann es ein paar Minuten dauern." },
 			],
 		},
+		{
+			heading: "Gruppenläufe auf einer Strecke",
+			blocks: [
+				{ type: 'p', text: "Ein Club kann seinen Gruppenlauf auf einer Parkstrecke abhalten, und das kann auch jeder, der einen Gruppenlauf veröffentlicht. Wenn du einen Gruppenlauf oder ein Event vom Typ Radfahren erstellst oder bearbeitest, such mit **Läuft auf einer Parkstrecke** eine geöffnete Strecke nach ihrem Namen oder dem Namen ihres Parks und wähle sie aus. Die Strecke wird mit dem Event verknüpft, nicht in das Event kopiert: Lass Distanz leer, und das Event zeigt die Länge der Strecke." },
+				{
+					type: 'list',
+					items: [
+						"Wenn du eine Strecke auswählst, siehst du dazu die Regeln des Parks: Für einen Gruppenlauf oder ein Event in einem Park brauchst du vielleicht eine Genehmigung des Parks, also frag vorher beim Park nach.",
+						"Nur eine geöffnete Strecke lässt sich auswählen. Wird sie später gesperrt, bleibt das Event mit ihr verknüpft und sagt, dass die Strecke gesperrt ist, oder wann eine saisonale Sperrung endet.",
+						"Die Eventseite nennt die Strecke und öffnet ihre Seite. **Streckenzeiten von diesem Lauf** listet die Zeiten, die Teilnehmende des Laufs auf der Strecke gelaufen sind, von 30 Minuten vor dem Start bis 2 Stunden danach. Es sind Zeiten, keine Platzierungen, und du siehst nur Zeiten aus Läufen, die du sehen darfst.",
+						"Bei einem wöchentlichen Lauf behält die Liste die Zeiten des letzten Laufs noch einen Tag lang und geht dann zur nächsten Woche über.",
+						"Eine Streckenseite listet die nächsten fünf Gruppenläufe auf ihr unter **Gruppenläufe auf dieser Strecke**, und eine Parkseite listet die im Park unter **Gruppenläufe in diesem Park**.",
+						"Um die Strecke später zu ändern, bearbeite das Event, oder wähle **Strecke entfernen**, um sie zu entfernen. In der App findet ein Organisator **Event bearbeiten** auf dem Bildschirm des Events.",
+					],
+				},
+			],
+		},
 	],
 	sources: {
 		title: "80ff9e4c22672c3e",
@@ -123,5 +140,13 @@ export const translation: GuideTranslation = {
 		"s6.b0.i1": "25229437ce8179b8",
 		"s6.b0.i2": "c95241619d2e3582",
 		"s6.b1": "f0b47eeb5f542fe4",
+		"s7.heading": "ca2114b702b37595",
+		"s7.b0": "ac39ab249e465be7",
+		"s7.b1.i0": "94e5f1344e425f79",
+		"s7.b1.i1": "d8d448d6b0029205",
+		"s7.b1.i2": "ffe0c2cbcc6240ad",
+		"s7.b1.i3": "d9ebdfe0790f24f8",
+		"s7.b1.i4": "e5ce28ac0207cf51",
+		"s7.b1.i5": "abb69fa4b69d6701",
 	},
 };

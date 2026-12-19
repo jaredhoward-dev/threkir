@@ -18,6 +18,7 @@ cm.PublicEventPin _row({
   double lat = 40.7,
   double lng = -73.9,
   bool hostRun = false,
+  Object? parkCourse,
 }) =>
     cm.PublicEventPin(
       id: id,
@@ -34,13 +35,28 @@ cm.PublicEventPin _row({
       lat: lat,
       lng: lng,
       hostRun: hostRun,
+      parkCourse: parkCourse,
     );
 
 void main() {
   test('one pin per club at the club point, its events soonest first', () {
     final pins = groupClubEvents([
       _row(id: 'late', startsAt: DateTime.utc(2026, 12, 20, 9)),
-      _row(id: 'soon', startsAt: DateTime.utc(2026, 12, 13, 9)),
+      _row(
+          id: 'soon',
+          startsAt: DateTime.utc(2026, 12, 13, 9),
+          parkCourse: const {
+            'id': 'pc1',
+            'slug': 'lake-loop',
+            'status': 'open',
+            'season_reopens_on': null,
+            'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+            'parks': {
+              'name': 'Pocahontas State Park',
+              'slug': 'pocahontas',
+              'region_code': 'US-VA',
+            },
+          }),
       _row(
           id: 'other',
           clubId: 'c2',
@@ -56,6 +72,9 @@ void main() {
     expect(pins.last.lng, -74);
     // A posted group run's host club (decisions § 2982) keeps its mark.
     expect([for (final p in pins) p.hostRun], [false, true]);
+    // An event on a park course names it (issue #1627); one naming none does not.
+    expect([for (final e in pins.first.events) e.courseName],
+        ['Lake Loop 5 km', null]);
   });
 
   test('a weekly series shows as its next occurrence on its own clock', () {

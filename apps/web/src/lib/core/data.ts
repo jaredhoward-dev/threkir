@@ -27,6 +27,7 @@ import { isEntityId } from './entity_id';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
+import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
 	literalSubstringPattern,
@@ -69,6 +70,7 @@ import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
+import { EVENT_PARK_COURSE_EMBED, parseEventParkCourse, type EventParkCourse } from '../social/event_park_course';
 import { lastSessionCheckin, type SessionCheckin } from '../social/session_checkin';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
@@ -1943,9 +1945,7 @@ export async function saveRun(input: {
 	/// Promoted embedded-best columns (20270325_001) — seconds of the fastest
 	/// rolling window per canonical distance, from computeEmbeddedBests.
 	/// Written as real runs columns, never metadata keys.
-	embedded_bests?: Partial<
-		Record<'fastest_5k_s' | 'fastest_10k_s' | 'fastest_half_marathon_s' | 'fastest_marathon_s', number>
-	>;
+	embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 	metadata: JsonObject | null;
 	track?: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 	/// Per-point HR for a trackless (indoor / treadmill) run. Uploaded as the
@@ -2020,32 +2020,9 @@ export async function saveRun(input: {
 	let trackUploaded = false;
 	let trackError: string | undefined;
 	if (input.track && input.track.length >= 2) {
-		try {
-			const path = `${userId}/${runId}.json.gz`;
-			const encoded = new TextEncoder().encode(JSON.stringify(input.track));
-			const gzipped = await gzipBytes(encoded);
-			const { error: upErr } = await supabase.storage
-				.from(BUCKETS.runs)
-				.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-					contentType: 'application/gzip',
-					upsert: true,
-				});
-			if (upErr) {
-				trackError = upErr.message;
-			} else {
-				const { error: linkErr } = await supabase
-					.from(TABLES.runs)
-					.update({ track_url: path })
-					.eq('id', runId);
-				if (linkErr) {
-					trackError = linkErr.message;
-				} else {
-					trackUploaded = true;
-				}
-			}
-		} catch (e) {
-			trackError = thrownMessage(e);
-		}
+		const err = await uploadRunTrack(userId, runId, input.track);
+		if (err === null) trackUploaded = true;
+		else trackError = err;
 	}
 
 	// HR sidecar for a trackless run (indoor / treadmill). Only when the track
@@ -2095,6 +2072,78 @@ export async function saveRun(input: {
 	await recomputeChallengesForRun(input.started_at);
 
 	return { id: runId, trackUploaded, trackError, heartRateDropped };
+}
+
+/// Upload a run's track and link it on the row, with any columns computed from
+/// that track in the same write. Answers the failure's message, or null.
+async function uploadRunTrack(
+	userId: string,
+	runId: string,
+	track: Array<{ lat: number; lng: number }>,
+	columns: Pick<Updatable<'runs'>, EmbeddedBestColumn> = {},
+): Promise<string | null> {
+	try {
+		const path = `${userId}/${runId}.json.gz`;
+		const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
+		const { error: upErr } = await supabase.storage
+			.from(BUCKETS.runs)
+			.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+				contentType: 'application/gzip',
+				upsert: true,
+			});
+		if (upErr) return upErr.message;
+		const { error: linkErr } = await supabase
+			.from(TABLES.runs)
+			.update({ ...columns, track_url: path })
+			.eq('id', runId);
+		return linkErr ? linkErr.message : null;
+	} catch (e) {
+		return thrownMessage(e);
+	}
+}
+
+/// Give a run that was saved without its map the track an import found for it
+/// later. Heart rate is kept only with consent, as in `saveRun`. Throws when
+/// the track did not land, so the importer reports it and tries again next time.
+export async function attachRunTrack(
+	runId: string,
+	input: {
+		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
+		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
+	},
+): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) throw new Error('Not authenticated');
+	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
+	markListsStale('runs', 'history', 'routes');
+	const err = await uploadRunTrack(userId, runId, track, input.embedded_bests);
+	if (err !== null) throw new Error(err);
+}
+
+/// Record which of an imported run's photos are still to be uploaded, or clear
+/// the record when none are. A compare-and-swap on `updated_at`, so it never
+/// writes over a title or note saved at the same moment.
+export async function setImportPendingPhotos(runId: string, paths: readonly string[]): Promise<void> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const { data: row, error } = await supabase
+			.from(TABLES.runs)
+			.select('metadata, updated_at')
+			.eq('id', runId)
+			.maybeSingle();
+		if (error) throw dbError(error);
+		if (!row) return;
+		const metadata: JsonObject = { ...((row.metadata as JsonObject | null) ?? {}) };
+		if (paths.length > 0) metadata[METADATA_KEYS.import_pending_photos] = [...paths];
+		else delete metadata[METADATA_KEYS.import_pending_photos];
+		markListsStale('runs', 'history', 'routes');
+		const update = supabase.from(TABLES.runs).update({ metadata }).eq('id', runId);
+		const { data: saved, error: saveErr } = await (
+			row.updated_at === null ? update.is('updated_at', null) : update.eq('updated_at', row.updated_at)
+		).select('id');
+		if (saveErr) throw dbError(saveErr);
+		if (saved && saved.length > 0) return;
+	}
+	throw new Error('run_update_contended');
 }
 
 async function gzipBytes(data: Uint8Array): Promise<Uint8Array> {
@@ -2997,7 +3046,12 @@ const CLUB_SELECT_COLS =
 // enumerates these safe columns; the two coords are write-only
 // today (no UI consumer).
 const EVENT_SELECT_COLS =
-	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
+	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, park_course_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
+
+// The event READS also embed the park course an event says it runs (issue
+// #1627), so a card can say "Runs <course>" without a second round trip.
+// Writes keep `EVENT_SELECT_COLS`: what they return is re-read by the page.
+const EVENT_READ_COLS = `${EVENT_SELECT_COLS}, ${EVENT_PARK_COURSE_EMBED}` as const;
 
 /** Browse public clubs. Most recently created first. A host club (the
  * hidden container of a posted group run, decisions § 2982) is not a club
@@ -3133,6 +3187,9 @@ export interface PublicEventResult {
 	/// A runner's posted group run (decisions § 2982): `club_name` is then the
 	/// host's name, and the row links to `/events/<id>`, never to a club.
 	host_run: boolean;
+	/// The park course the event runs (issue #1627), parsed from the read's
+	/// `park_course` column; null when it names none or the reader can't see it.
+	park_course: EventParkCourse | null;
 }
 
 /// Cross-club activity discovery (migration 20270110_001). Searches PUBLIC
@@ -3156,7 +3213,7 @@ export async function searchPublicEvents(
 	if (error) {
 		throw dbError(error);
 	}
-	return (data ?? []) as PublicEventResult[];
+	return (data ?? []).map((row) => ({ ...row, park_course: parseEventParkCourse(row.park_course) }));
 }
 
 // ── Race calendar + results import (race_calendar.md, migration 20270214_001) ──
@@ -4577,6 +4634,7 @@ export async function fetchNextRsvpedEvent(
 	club_kind: ClubKind;
 	title: string;
 	meet_label: string | null;
+	park_course: EventParkCourse | null;
 } | null> {
 	const { data: { user } } = await supabase.auth.getUser();
 	if (!user) return null;
@@ -4585,7 +4643,7 @@ export async function fetchNextRsvpedEvent(
 	const { data } = await supabase
 		.from(TABLES.event_attendees)
 		.select(
-			'event_id, instance_start, events(title, meet_label, clubs(slug, kind))',
+			`event_id, instance_start, events(title, meet_label, clubs(slug, kind), ${EVENT_PARK_COURSE_EMBED})` as const,
 		)
 		.eq('user_id', user.id)
 		.eq('status', 'going')
@@ -4620,6 +4678,7 @@ export async function fetchNextRsvpedEvent(
 					title: string;
 					meet_label: string | null;
 					clubs: { slug: string; kind: string } | { slug: string; kind: string }[] | null;
+					park_course?: unknown;
 			  }
 			| null;
 		if (!ev) continue;
@@ -4635,6 +4694,7 @@ export async function fetchNextRsvpedEvent(
 			club_kind: parseClubKind(club.kind),
 			title: ev.title,
 			meet_label: ev.meet_label ?? null,
+			park_course: parseEventParkCourse(ev.park_course),
 		};
 	}
 	return null;
@@ -4662,7 +4722,7 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 	const nowIso = new Date().toISOString();
 	const { data } = await supabase
 		.from('events')
-		.select(EVENT_SELECT_COLS)
+		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
 		.or(
 			`starts_at.gte.${nowIso},` +
@@ -4686,7 +4746,7 @@ export async function fetchPastEvents(clubId: string, limit = 12): Promise<Event
 	const nowIso = new Date().toISOString();
 	const { data } = await supabase
 		.from('events')
-		.select(EVENT_SELECT_COLS)
+		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
 		.lt('starts_at', nowIso)
 		.order('starts_at', { ascending: false })
@@ -4734,13 +4794,13 @@ export async function fetchHostRunEventId(clubId: string): Promise<string | null
 }
 
 export async function fetchEventById(id: string): Promise<EventWithMeta | null> {
-	const { data } = await supabase.from('events').select(EVENT_SELECT_COLS).eq('id', id).maybeSingle();
+	const { data } = await supabase.from('events').select(EVENT_READ_COLS).eq('id', id).maybeSingle();
 	if (!data) return null;
 	const [enriched] = await enrichEvents([data as Event]);
 	return enriched ?? null;
 }
 
-async function enrichEvents(events: Event[]): Promise<EventWithMeta[]> {
+async function enrichEvents(events: (Event & { park_course?: unknown })[]): Promise<EventWithMeta[]> {
 	if (events.length === 0) return [];
 
 	const ids = events.map((e) => e.id);
@@ -4825,6 +4885,7 @@ async function enrichEvents(events: Event[]): Promise<EventWithMeta[]> {
 
 	return events.map((e) => ({
 		...normaliseEvent(e),
+		park_course: parseEventParkCourse(e.park_course),
 		attendee_count: counts.get(e.id) ?? 0,
 		viewer_rsvp: rsvps.get(e.id) ?? null,
 		next_instance_start: liveMap.get(e.id) ?? null
@@ -4872,6 +4933,9 @@ export async function createEvent(input: {
 	meet_lat?: number;
 	meet_lng?: number;
 	route_id?: string | null;
+	// The park course the event runs (decisions § 3023): linked, never copied
+	// into route_id or distance_m.
+	park_course_id?: string | null;
 	distance_m?: number;
 	pace_target_sec?: number;
 	capacity?: number;
@@ -4912,6 +4976,7 @@ export async function createEvent(input: {
 			meet_lat: input.meet_lat ?? null,
 			meet_lng: input.meet_lng ?? null,
 			route_id: input.route_id ?? null,
+			park_course_id: input.park_course_id ?? null,
 			distance_m: input.distance_m ?? null,
 			pace_target_sec: input.pace_target_sec ?? null,
 			capacity: input.capacity ?? null,
@@ -4944,6 +5009,7 @@ export async function updateEvent(
 		duration_min: number | null;
 		meet_label: string | null;
 		route_id: string | null;
+		park_course_id: string | null;
 		distance_m: number | null;
 		pace_target_sec: number | null;
 		capacity: number | null;
@@ -5080,6 +5146,8 @@ export interface PostGroupRunInput {
 	publicPlaceAck: boolean;
 	distanceM: number | null;
 	paceSecPerKm: number | null;
+	/** The park course the run is on (issue #1627); the server refuses one that is not live. */
+	parkCourseId: string | null;
 }
 
 /// Posts a public group run without a club (`post_group_run`, migration
@@ -5100,6 +5168,7 @@ export async function postGroupRun(input: PostGroupRunInput): Promise<string> {
 		p_public_place_ack: input.publicPlaceAck,
 		p_distance_m: input.distanceM ?? undefined,
 		p_pace_target_sec: input.paceSecPerKm ?? undefined,
+		p_park_course_id: input.parkCourseId ?? undefined,
 	});
 	if (error) {
 		const limited = rateLimitAppError(m, error);
@@ -5110,8 +5179,8 @@ export async function postGroupRun(input: PostGroupRunInput): Promise<string> {
 	return data;
 }
 
-/// The host's edit of their posted run: its name, day and time, meeting point
-/// and distance or pace. The ordinary event update path (the host owns the
+/// The host's edit of their posted run: its name, day and time, meeting point,
+/// distance or pace, and the park course it is on. The ordinary event update path (the host owns the
 /// run's host club, so `is_event_organiser` passes); a trigger moves the host
 /// club's public point with the meeting point, and refuses clearing it
 /// (`host_run_meeting_point_required`). `starts_at` and `recurrence_byday`
@@ -5126,6 +5195,7 @@ export async function updateGroupRun(
 		lng: number;
 		distanceM: number | null;
 		paceSecPerKm: number | null;
+		parkCourseId: string | null;
 		moved: { startsAt: string; weekday: Weekday; recurring: boolean } | null;
 	}
 ): Promise<void> {
@@ -5136,6 +5206,7 @@ export async function updateGroupRun(
 		meet_lng: patch.lng,
 		distance_m: patch.distanceM,
 		pace_target_sec: patch.paceSecPerKm,
+		park_course_id: patch.parkCourseId,
 	};
 	if (patch.moved) {
 		fields.starts_at = patch.moved.startsAt;
@@ -9893,6 +9964,9 @@ export async function addRunPhoto(input: {
 	/// INSERT policy requires the uploader can see the event.
 	event_id?: string | null;
 	event_instance_start?: string | null;
+	/// An id the caller derives, so a photo an interrupted import already
+	/// uploaded is recognised rather than added twice.
+	photo_id?: string;
 }): Promise<RunPhoto> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not signed in');
@@ -9909,7 +9983,7 @@ export async function addRunPhoto(input: {
 	const ext = PHOTO_MIME_TO_EXT[file.type];
 	if (!ext) throw new AppError('errorCopy.imageType', { message: 'Unsupported image type — JPEG, PNG, or WebP only' });
 
-	const photoId = crypto.randomUUID();
+	const photoId = input.photo_id ?? crypto.randomUUID();
 	const storagePath = `${userId}/${photoId}.${ext}`;
 
 	const { error: upErr } = await supabase.storage
@@ -9918,7 +9992,9 @@ export async function addRunPhoto(input: {
 			contentType: file.type,
 			upsert: false,
 		});
-	if (upErr) throw dbError(upErr);
+	const alreadyStored =
+		input.photo_id !== undefined && (upErr as { statusCode?: unknown } | null)?.statusCode === '409';
+	if (upErr && !alreadyStored) throw dbError(upErr);
 
 	let nextIdx = 0;
 	if (input.run_id) {
@@ -9947,8 +10023,11 @@ export async function addRunPhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		// Best-effort cleanup of the uploaded blob if metadata insert fails.
-		await supabase.storage.from(BUCKETS.run_photos).remove([storagePath]);
+		// Best-effort cleanup of the uploaded blob if metadata insert fails,
+		// except when the row is already there and the blob is its picture.
+		if (!isDuplicateKeyError(error)) {
+			await supabase.storage.from(BUCKETS.run_photos).remove([storagePath]);
+		}
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage

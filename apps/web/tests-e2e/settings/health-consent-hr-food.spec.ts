@@ -126,7 +126,7 @@ test.describe('heart rate and the food log need health-data consent', () => {
 				mimeType: 'application/zip',
 				buffer: await zipWithHeartRate(secondId, new Date(Date.now() - 3_600_000)),
 			});
-			await expect(page.locator('.toast-success')).toContainText(/1 new/i, { timeout: 15_000 });
+			await expect(page.getByTestId('strava-import-result')).toContainText('1 run added', { timeout: 15_000 });
 			await expect(page.getByTestId('strava-zip-hr-dropped')).toHaveCount(0);
 			const rows = await readRows(
 				'imported run with consent',

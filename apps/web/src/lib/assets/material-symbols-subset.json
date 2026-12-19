@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75732,
-		"sha256": "53755dacc6c04c6fe8ac45bef878e31ef3d855ab91428ae5a9c4fad50ae42185",
-		"glyphs": 343,
-		"ligatures": 461
+		"bytes": 75624,
+		"sha256": "20441ff545990cf3c740781d0c3fc82a630110fef277e58af4521dcb0ed64cc5",
+		"glyphs": 344,
+		"ligatures": 463
 	},
 	"icons": [
 		"10k",
@@ -358,6 +358,7 @@
 		"upcoming",
 		"update",
 		"upgrade",
+		"upload",
 		"upload_file",
 		"verified",
 		"verified_user",

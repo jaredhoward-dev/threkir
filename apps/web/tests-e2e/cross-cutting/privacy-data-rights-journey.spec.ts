@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { openOtherFormats } from '../fixtures/download-my-data';
 
 import { isInAnyZone } from '../../src/lib/routes/privacy';
 import { getAdminClient, loadSupabaseEnv } from '../fixtures/local-supabase';
@@ -201,7 +202,8 @@ test.describe('privacy + data-rights journey', () => {
 					.then((c) => c.newPage());
 				try {
 					await acceptCookieConsent(page);
-					await page.goto('/settings/account');
+					await page.goto('/settings/account/data');
+					await openOtherFormats(page);
 
 					// The signed-URL response carries the run count + format; we
 					// also follow the URL to read the zip bytes. Capture the EF
@@ -212,9 +214,7 @@ test.describe('privacy + data-rights journey', () => {
 							r.request().method() === 'POST',
 						{ timeout: 30_000 }
 					);
-					await page
-						.getByRole('button', { name: /Cloud export \(GPX zip\)/ })
-						.click();
+					await page.getByRole('button', { name: /Cloud export \(GPX zip\)/ }).click();
 					const exportResp = await exportRespPromise;
 					expect(exportResp.status()).toBe(200);
 					const exportJson = (await exportResp.json()) as {

@@ -82,6 +82,70 @@ export const ROUTE_RESTORE_COLUMNS = {
 	waypoints: true,
 } as const satisfies Record<keyof Insertable<'routes'>, true>;
 
+// `set_count` and `volume_kg` are the server's own totals over the sets, so
+// they are left out and counted again as the sets land.
+export const GYM_WORKOUT_RESTORE_COLUMNS = {
+	created_at: true,
+	duration_s: true,
+	external_id: true,
+	id: true,
+	is_public: true,
+	last_modified_at: true,
+	metadata: true,
+	notes: true,
+	started_at: true,
+	title: true,
+	user_id: true,
+} as const satisfies Record<
+	Exclude<keyof Insertable<'gym_workouts'>, 'set_count' | 'volume_kg'>,
+	true
+>;
+
+export const GYM_SET_RESTORE_COLUMNS = {
+	duration_s: true,
+	exercise_id: true,
+	exercise_name: true,
+	id: true,
+	reps: true,
+	rpe: true,
+	set_index: true,
+	set_type: true,
+	weight_kg: true,
+	workout_id: true,
+} as const satisfies Record<Exclude<keyof Insertable<'gym_sets'>, 'exercise_key'>, true>;
+
+export const FOOD_LOG_RESTORE_COLUMNS = {
+	calories: true,
+	carbs_g: true,
+	cholesterol_mg: true,
+	created_at: true,
+	external_id: true,
+	fat_g: true,
+	fiber_g: true,
+	id: true,
+	is_public: true,
+	item_name: true,
+	last_modified_at: true,
+	meal_slot: true,
+	protein_g: true,
+	saturated_fat_g: true,
+	sodium_mg: true,
+	started_at: true,
+	sugar_g: true,
+	user_id: true,
+} as const satisfies Record<keyof Insertable<'food_log'>, true>;
+
+/// What a route copied into another account leaves behind: its public address
+/// and its club belong to the original, and the rest is the server's own.
+export const ROUTE_COPY_LEFT_BEHIND = [
+	'club_id',
+	'featured_at',
+	'is_featured',
+	'run_count',
+	'shadow_hidden',
+	'slug',
+] as const;
+
 export const PROFILE_RESTORE_COLUMNS = {
 	age_confirmed_at: true,
 	ai_disclosure_version: true,

@@ -57,6 +57,7 @@ type fakeBackend struct {
 	profileErr    error
 	prefs         map[string]interface{}
 	prefsErr      error
+	trackErr      map[string]error
 	rawTrackBytes map[string][]byte
 	rawTrackErr   map[string]error
 	// audit/data-export-completeness extras (format=backup only).
@@ -94,7 +95,7 @@ func (f *fakeBackend) StreamExportRuns(ctx context.Context, _ string, emit func(
 }
 
 func (f *fakeBackend) DownloadTrackBytes(_ context.Context, path string) ([]TrackPoint, error) {
-	return f.trackByPath[path], nil
+	return f.trackByPath[path], f.trackErr[path]
 }
 
 func (f *fakeBackend) OpenExportArtifact(_ context.Context, path, contentType string) ArtifactSink {
@@ -521,10 +522,10 @@ func TestBuildGpxZip_ManifestAndPerRunFiles(t *testing.T) {
 		if n == "runs.json" {
 			wantManifest = true
 		}
-		if n == "runs/r1.gpx" {
+		if n == "gpx/2026-05-11-1000-run.gpx" {
 			wantR1 = true
 		}
-		if n == "runs/r2.gpx" {
+		if strings.Contains(n, "1100") {
 			t.Errorf("r2 had no track_url; per-run gpx should be omitted, got %q", n)
 		}
 	}
@@ -532,7 +533,7 @@ func TestBuildGpxZip_ManifestAndPerRunFiles(t *testing.T) {
 		t.Errorf("zip missing runs.json manifest; entries=%v", names)
 	}
 	if !wantR1 {
-		t.Errorf("zip missing runs/r1.gpx; entries=%v", names)
+		t.Errorf("zip missing the r1 gpx; entries=%v", names)
 	}
 }
 

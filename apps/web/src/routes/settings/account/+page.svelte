@@ -3,12 +3,12 @@
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
-	import { dbError, refusalCode } from '#lib/core/supabase_error.ts';
+	import { dbError } from '#lib/core/supabase_error.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { AppError } from '#lib/core/app_error.ts';
 	import { normalizeParkrunAthleteNumber } from '#lib/integrations/parkrun_barcode.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -39,19 +39,8 @@
 	import { PASSWORD_MIN_LENGTH } from '#lib/core/auth_rules.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
-	import { TABLES } from '#lib/core/schema.ts';
 	import { PUBLIC_SUPABASE_URL } from '$app/env/public';
-	import { downloadFile } from '#lib/routes/gpx.ts';
-	import { fetchRunsWithError, uploadAvatar, removeAvatar, forgetHealthDataConsent } from '#lib/core/data.ts';
-	import {
-		createBackup,
-		restoreBackup,
-		type BackupProgress,
-		type RestoreProgress,
-		type RestoreResult,
-	} from '#lib/backup/backup.ts';
-	import { transferStageKey } from '#lib/backup/stage_labels.ts';
-	import { backupShortfall as gradeBackupShortfall, type BackupShortfall } from '#lib/backup/shortfall.ts';
+	import { uploadAvatar, removeAvatar, forgetHealthDataConsent } from '#lib/core/data.ts';
 	import {
 		isPushSupported,
 		pushPermission,
@@ -59,23 +48,7 @@
 		unsubscribeFromPush,
 		getCurrentSubscription,
 	} from '#lib/util/push.ts';
-	import {
-		CloudExportError,
-		fetchCloudExportJob,
-		startCloudExport
-	} from '#lib/backup/cloud_export.ts';
-	import { rateLimitWait } from '#lib/i18n/rate_limit_message.ts';
-	import {
-		type CloudExportFormat,
-		type CloudExportJob,
-		type CloudExportResponse,
-		type CloudExportShortfall,
-		cloudExportPollDelayMs,
-		cloudExportShortfall,
-		isCloudExportJobActive,
-	} from '#lib/backup/cloud_export_helpers.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { formatList } from '#lib/i18n/list_format.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import PasswordInput from '#lib/components/PasswordInput.svelte';
 	import DateOfBirthInput from '#lib/components/DateOfBirthInput.svelte';
@@ -169,41 +142,6 @@
 	let aiConsentAccepting = $state(false);
 	let saving = $state(false);
 	let saved = $state(false);
-	let exporting = $state(false);
-	let exportingJson = $state(false);
-	let exportingGpx = $state(false);
-	let exportingArchive = $state(false);
-	/// Last server-built export that came back short of the account's run
-	/// history. Kept on the page rather than only toasted: a truncated
-	/// Art. 20 export is a claim the runner has to be able to re-read
-	/// after the toast has gone, and the archive itself only says so
-	/// inside manifest.json.
-	let exportShortfall = $state<CloudExportShortfall | null>(null);
-	/// State of the subject's most recent QUEUED export (decisions.md
-	/// § 717). The archive is built off a job now, so the page has to be
-	/// able to say what is happening across a reload — the status
-	/// endpoint answers for the latest export rather than by id, so
-	/// nothing has to be persisted here to find the way back to it.
-	/// Null on the legacy Edge Function transport, which still builds
-	/// inline and has no job to watch.
-	let exportJob = $state<CloudExportJob | null>(null);
-	let exportStatusUnreadable = $state(false);
-	let exportPollTimer: ReturnType<typeof setTimeout> | null = null;
-	let exportPollFailures = 0;
-	const exportJobBuilding = $derived(
-		exportJob !== null && isCloudExportJobActive(exportJob.status),
-	);
-
-	let backingUp = $state(false);
-	let backupProgress = $state<BackupProgress | null>(null);
-	let backupShortfall = $state<BackupShortfall | null>(null);
-	let restoring = $state(false);
-	let restoreProgress = $state<RestoreProgress | null>(null);
-	let restoreResult = $state<RestoreResult | null>(null);
-	let restoreError = $state<string | null>(null);
-	let restoreFileInput: HTMLInputElement;
-	let showRestoreConfirm = $state(false);
-	let pendingRestoreFile = $state<File | null>(null);
 
 	let currentPassword = $state('');
 	let newPassword = $state('');
@@ -280,7 +218,6 @@
 		await loadIdentities();
 		await showLinkRefusal();
 		await refreshPushState();
-		await resumeExportJob();
 	});
 
 	async function loadProfile() {
@@ -335,26 +272,6 @@
 			console.warn('Profile load failed', e);
 			profileLoadError = errorCopy(e, m, 'settings/account: profileLoadError');
 			profileLoad = 'failed';
-		}
-	}
-
-	/// Pick up an export that was already building (or has since
-	/// finished) when the page mounts. The whole point of the queued
-	/// rail is that the subject can close the tab, so the page has to be
-	/// able to find its way back with nothing stored locally — the
-	/// status endpoint answers for their LATEST export, so this is the
-	/// entire mechanism. A read that fails is silent here: a subject who
-	/// never asked for an export must not be shown an error about one.
-	async function resumeExportJob() {
-		try {
-			const job = await fetchCloudExportJob();
-			if (job.status === 'none') return;
-			exportJob = job;
-			if (job.status === 'ready') exportShortfall = cloudExportShortfall(job);
-			scheduleExportPoll(0);
-		} catch {
-			// Nothing to say. The subject learns of any real problem when
-			// they ask for an export.
 		}
 	}
 
@@ -767,281 +684,6 @@
 		resetLinkSending = false;
 		if (error) passwordError = errorCopy(error, m, 'settingsAccount.resetLinkFailed', 'settingsAccount.resetLinkFailed');
 		else passwordStatus = m('settingsAccount.resetLinkSent');
-	}
-
-	/// Reads through `fetchRunsWithError`, not the plain `fetchRuns`: the
-	/// latter returns `[]` on a read failure, which handed the user a
-	/// header-only `runs_export.csv` and no hint that anything went
-	/// wrong — a failed export is indistinguishable from an empty
-	/// history. The sibling exports all surface the failure; so does this.
-	async function handleExportCsv() {
-		exporting = true;
-		try {
-			const { runs, error } = await fetchRunsWithError();
-			if (error) throw dbError(error);
-			const header = 'date,distance_m,duration_s,pace_s_per_km,source\n';
-			const rows = runs.map((r) => {
-				const pace = r.distance_m > 0 ? Math.round(r.duration_s / (r.distance_m / 1000)) : 0;
-				return `${r.started_at},${r.distance_m},${r.duration_s},${pace},${r.source}`;
-			}).join('\n');
-			downloadFile(header + rows, 'runs_export.csv', 'text/csv');
-		} catch (e) {
-			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
-		} finally { exporting = false; }
-	}
-
-	/// Single-file `runs.json` download. Same row shape as the
-	/// `runs.json` entry inside a Full backup ZIP (and Android's
-	/// equivalent), so scripts that consume one consume the other.
-	/// `user_id` is stripped so the file is re-homeable; tracks aren't
-	/// included — use the Full backup for a lossless copy with GPS.
-	async function handleExportJson() {
-		const userId = auth.user?.id;
-		if (!userId) return;
-		exportingJson = true;
-		try {
-			const { data, error } = await supabase
-				.from(TABLES.runs)
-				.select('*')
-				.eq('user_id', userId)
-				.order('started_at', { ascending: false });
-			if (error) throw dbError(error);
-			const runs = (data ?? []).map((r) => {
-				const { user_id: _uid, ...rest } = r as Record<string, unknown>;
-				return rest;
-			});
-			const ts = new Date().toISOString().replace(/[:.]/g, '-');
-			downloadFile(JSON.stringify(runs, null, 2), `runs-${ts}.json`, 'application/json');
-		} catch (e) {
-			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
-		} finally {
-			exportingJson = false;
-		}
-	}
-
-	/// Report a finished server-built export. A whole archive gets the
-	/// success toast it always got; a short one says so instead of
-	/// claiming it is ready, and leaves the counts on the page.
-	function announceExport(res: CloudExportResponse) {
-		const short = cloudExportShortfall(res);
-		exportShortfall = short;
-		if (short) {
-			showToast(
-				m('settingsAccount.exportPartialReady', {
-					count: short.count,
-					total: short.total,
-				}),
-				'info',
-			);
-			return;
-		}
-		showToast(m('settingsAccount.exportReady', { count: res.count }), 'success');
-	}
-
-	/// Server-built GPX zip download. Enqueues a `data_export` job on
-	/// the Go service (or calls the legacy `export-data` Edge Function
-	/// when PUBLIC_EXPORT_HUB_URL is unset — the only synchronous
-	/// export rail left, decisions §724). The server streams the zip —
-	/// including GPX-with-HR-extensions per run — into Storage and the
-	/// status read mints a 10-minute signed URL. Different from
-	/// `handleBackup` (the in-page Full backup) in three ways: GPX
-	/// format instead of raw row JSON + gz tracks; server-side build
-	/// instead of client-heap; subject to the tiered rate limit
-	/// (free 2/hour, pro 8/hour).
-	async function handleCloudGpxExport() {
-		exportingGpx = true;
-		try {
-			await requestCloudExport('gpx');
-		} finally {
-			exportingGpx = false;
-		}
-	}
-
-	/// Comprehensive GDPR Art. 20 archive. Asks the server (the Go
-	/// queued rail, or the legacy `export-data` EF) to build the
-	/// `run-app-backup` zip that bundles EVERY personal-data table —
-	/// coach chat, direct messages, health / body metrics, the
-	/// financial ledger, integrations, social graph — not just runs.
-	/// This is the same `{format:'backup'}` path the mobile client
-	/// (`backup_server_client.dart`) uses, and the canonical
-	/// data-portability export (the in-page Full backup ZIP above is
-	/// client-built and runs/routes/profile only). Opens the returned
-	/// signed URL in a new tab to stream the download, mirroring the
-	/// GPX cloud-export idiom.
-	async function handleFullAccountArchive() {
-		exportingArchive = true;
-		try {
-			await requestCloudExport('backup');
-		} finally {
-			exportingArchive = false;
-		}
-	}
-
-	/// Ask for an export on whichever rail is configured.
-	///
-	/// The Go service enqueues and answers immediately, so nothing here
-	/// waits for the archive — the page starts watching the job instead,
-	/// and the subject may close the tab. The legacy Edge Function still
-	/// builds inline, so its finished archive comes straight back and
-	/// opens in a download tab exactly as before.
-	async function requestCloudExport(format: CloudExportFormat) {
-		try {
-			const started = await startCloudExport(format);
-			if (started.kind === 'ready') {
-				// Trigger the download via the signed URL. `target=_blank`
-				// preserves the user's settings tab — the browser swaps to
-				// a download tab, then auto-closes after the GET completes.
-				window.open(started.response.url, '_blank', 'noopener');
-				announceExport(started.response);
-				return;
-			}
-			exportStatusUnreadable = false;
-			exportPollFailures = 0;
-			exportJob = started.job;
-			showToast(m('settingsAccount.exportQueued'), 'info');
-			scheduleExportPoll(0);
-		} catch (e) {
-			// Both transports answer in one small vocabulary, so the reason is
-			// resolved to LOCALIZED copy rather than interpolated raw. This
-			// slot used to carry supabase-js's "Edge Function returned a
-			// non-2xx status code" — a sentence about our transport, in
-			// English, in front of a subject asking for their own data.
-			const code = refusalCode(e);
-			const reason =
-				code === 'unauthorized'
-					? m('settingsAccount.exportReasonSignedOut')
-					: code === 'rate_limited'
-						? m('settingsAccount.exportReasonRateLimited', {
-								wait: rateLimitWait(
-									m,
-									e instanceof CloudExportError ? e.retryAfterS : null,
-								),
-							})
-						: errorCopy(e, m, 'settingsAccount.exportFailed', 'settingsAccount.exportReasonServer');
-			showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
-		}
-	}
-
-	function clearExportPoll() {
-		if (exportPollTimer !== null) {
-			clearTimeout(exportPollTimer);
-			exportPollTimer = null;
-		}
-	}
-
-	/// One timer, two jobs. While the archive is building it backs off
-	/// from 2s to 15s; once it is ready it re-reads at half the signed
-	/// URL's lifetime, because the URL is minted per read and a download
-	/// link left on the page would otherwise expire under the subject
-	/// while they are looking at it.
-	function scheduleExportPoll(attempt: number) {
-		clearExportPoll();
-		const job = exportJob;
-		if (!job) return;
-		let delay: number;
-		if (isCloudExportJobActive(job.status)) {
-			delay = cloudExportPollDelayMs(attempt);
-		} else if (job.status === 'ready') {
-			delay = Math.max(((job.expires_in ?? 600) * 1000) / 2, 30_000);
-		} else {
-			return;
-		}
-		exportPollTimer = setTimeout(() => {
-			void readExportJob(attempt + 1);
-		}, delay);
-	}
-
-	async function readExportJob(attempt: number) {
-		exportPollTimer = null;
-		let job: CloudExportJob;
-		try {
-			job = await fetchCloudExportJob();
-		} catch {
-			// A status read that failed is not an export that failed. Try
-			// again a few times before saying anything, and never rewrite
-			// the job the page is already showing on the strength of a
-			// network blip.
-			exportPollFailures += 1;
-			if (exportPollFailures >= 5) {
-				exportStatusUnreadable = true;
-				return;
-			}
-			scheduleExportPoll(attempt);
-			return;
-		}
-		exportPollFailures = 0;
-		exportStatusUnreadable = false;
-		const wasBuilding = exportJob !== null && isCloudExportJobActive(exportJob.status);
-		exportJob = job;
-		if (wasBuilding && job.status === 'ready') {
-			// Deliberately no window.open: this runs on a timer, not a
-			// user gesture, so a popup would be blocked. The subject gets
-			// a real download link on the page instead, which also serves
-			// the reload case identically.
-			exportShortfall = cloudExportShortfall(job);
-			if (exportShortfall) {
-				showToast(
-					m('settingsAccount.exportPartialReady', {
-						count: exportShortfall.count,
-						total: exportShortfall.total,
-					}),
-					'info',
-				);
-			} else {
-				showToast(m('settingsAccount.exportReady', { count: job.count ?? 0 }), 'success');
-			}
-		}
-		scheduleExportPoll(attempt);
-	}
-
-	onDestroy(clearExportPoll);
-
-	async function handleBackup() {
-		backingUp = true; backupProgress = null; backupShortfall = null;
-		try {
-			const archive = await createBackup((p) => (backupProgress = p));
-			// A track whose download failed is skipped so one dead blob can't
-			// sink the file, and a row read that died half-way ships flagged
-			// rather than silently short. The archive's manifest says so, but
-			// nobody reads a manifest before trusting a backup — so the
-			// download surface says it too, and says WHICH of the two it was:
-			// reporting a short `runs` read as a track count read as an
-			// all-clear.
-			backupShortfall = gradeBackupShortfall(archive);
-			const url = URL.createObjectURL(archive.blob);
-			const a = document.createElement('a');
-			const ts = new Date().toISOString().replace(/[:.]/g, '-');
-			a.href = url; a.download = `run-app-backup-${ts}.zip`;
-			document.body.appendChild(a); a.click(); a.remove();
-			URL.revokeObjectURL(url);
-		} catch (e) { showToast(m('settingsAccount.backupFailed', { error: errorCopy(e, m, 'settingsAccount.backupFailed') }), 'error'); }
-		finally { backingUp = false; backupProgress = null; }
-	}
-
-	function handleRestoreFile(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
-		const file = input.files?.[0]; if (!file) return;
-		pendingRestoreFile = file;
-		showRestoreConfirm = true;
-	}
-
-	async function confirmRestore() {
-		showRestoreConfirm = false;
-		const file = pendingRestoreFile;
-		pendingRestoreFile = null;
-		if (!file) return;
-		restoring = true; restoreProgress = null; restoreResult = null; restoreError = null;
-		try {
-			const res = await restoreBackup(file, { onProgress: (p) => (restoreProgress = p) });
-			restoreResult = res;
-		} catch (err) { restoreError = errorCopy(err, m, 'settings/account: restoreError'); }
-		finally { restoring = false; restoreProgress = null; restoreFileInput.value = ''; }
-	}
-
-	function cancelRestore() {
-		showRestoreConfirm = false;
-		pendingRestoreFile = null;
-		restoreFileInput.value = '';
 	}
 
 	// ─── Sign-in methods (linked identities) ─────────────────────────────
@@ -1649,150 +1291,24 @@
 		{/if}
 	</section>
 
-	<!-- Backup & Restore -->
-	<section class="card">
-		<SectionHeader id={settingRowId('settingsAccount.backupHeading')} label={m('settingsAccount.backupHeading')} class="account-section-head" />
-		<p class="section-desc">
-			{m('settingsAccount.backupDesc')}
-		</p>
-		<div class="btn-row">
-			<button class="btn btn-primary" onclick={handleBackup} disabled={backingUp || restoring}>
-				<span class="material-symbols">archive</span>
-				{backingUp
-					? backupProgress
-						? m(transferStageKey(backupProgress.stage))
-						: m('settingsAccount.backingUp')
-					: m('settingsAccount.downloadBackup')}
-			</button>
-			<button class="btn btn-outline" onclick={() => restoreFileInput.click()} disabled={backingUp || restoring}>
-				<span class="material-symbols">unarchive</span>
-				{restoring
-					? restoreProgress
-						? m(transferStageKey(restoreProgress.stage))
-						: m('settingsAccount.restoring')
-					: m('settingsAccount.restoreBackup')}
-			</button>
-			<input bind:this={restoreFileInput} type="file" accept=".zip" onchange={handleRestoreFile} style="display: none" />
-		</div>
-		{#if backupShortfall}
-			<p class="warn-text" role="status" data-testid="backup-shortfall">
-				{#if backupShortfall.missingTracks > 0}
-					{m('settingsAccount.backupPartialNotice', {
-						missing: backupShortfall.missingTracks,
-						wanted: backupShortfall.wantedTracks,
-					})}
-				{/if}
-				{#if backupShortfall.sections.length > 0}
-					{m('settingsAccount.backupPartialSections', {
-						sections: formatList(backupShortfall.sections, 'plain'),
-					})}
-				{/if}
-			</p>
-		{/if}
-		{#if restoreResult?.archiveIncomplete}
-			<p class="warn-text" role="status" data-testid="restore-incomplete-archive">
-				{restoreResult.archiveIncompleteSections.length > 0
-					? m('settingsAccount.restoreArchiveIncomplete', {
-							sections: formatList(restoreResult.archiveIncompleteSections, 'plain'),
-						})
-					: m('settingsAccount.restoreArchiveIncompleteUnnamed')}
-			</p>
-		{/if}
-		{#if restoreResult}
-			<p class="ok-text">
-				{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
-				{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
-			</p>
-		{/if}
-		{#if restoreError !== null}<p class="error-text" role="alert">{m('settingsAccount.restoreFailed', { error: restoreError })}</p>{/if}
-	</section>
-
-	<!-- Data Export -->
-	<section class="card">
-		<SectionHeader id={settingRowId('settingsAccount.dataExportHeading')} label={m('settingsAccount.dataExportHeading')} class="account-section-head" />
-		<p class="section-desc">
-			{m('settingsAccount.dataExportDescPrefix')}<code>runs.json</code>{m('settingsAccount.dataExportDescBetween')}<code>runs.json</code>{m('settingsAccount.dataExportDescSuffix')}
-		</p>
-		<div class="btn-row">
-			<button class="btn btn-outline" onclick={handleExportCsv} disabled={exporting || exportingJson || exportingGpx || exportingArchive || exportJobBuilding}>
-				<span class="material-symbols">download</span>
-				{exporting ? m('settingsAccount.exporting') : m('settingsAccount.exportCsv')}
-			</button>
-			<button class="btn btn-outline" onclick={handleExportJson} disabled={exporting || exportingJson || exportingGpx || exportingArchive || exportJobBuilding}>
-				<span class="material-symbols">code</span>
-				{exportingJson ? m('settingsAccount.exporting') : m('settingsAccount.exportJson')}
-			</button>
-			<button
-				class="btn btn-outline"
-				onclick={handleCloudGpxExport}
-				disabled={exporting || exportingJson || exportingGpx || exportingArchive || exportJobBuilding}
-				title={m('settingsAccount.cloudExportTitle')}
-			>
-				<span class="material-symbols">cloud_download</span>
-				{exportingGpx || (exportJobBuilding && exportJob?.format === 'gpx')
-					? m('settingsAccount.buildingZip')
-					: m('settingsAccount.cloudExport')}
-			</button>
-		</div>
-		<p class="section-desc" style="margin-top: 0.5rem; font-size: 0.85rem;">
-			<strong>{m('settingsAccount.cloudExportFootnotePrefix')}</strong>{m('settingsAccount.cloudExportFootnoteSuffix')}
-		</p>
-
-		<div class="btn-row" style="margin-top: 0.75rem;">
-			<button
-				class="btn btn-outline"
-				onclick={handleFullAccountArchive}
-				disabled={exporting || exportingJson || exportingGpx || exportingArchive || exportJobBuilding}
-				title={m('settingsAccount.fullArchiveTitle')}
-				data-testid="full-account-archive"
-			>
-				<span class="material-symbols">database</span>
-				{exportingArchive || (exportJobBuilding && exportJob?.format === 'backup')
-					? m('settingsAccount.buildingZip')
-					: m('settingsAccount.fullArchive')}
-			</button>
-		</div>
-		<p class="section-desc" style="margin-top: 0.5rem; font-size: 0.85rem;">
-			<strong>{m('settingsAccount.fullArchiveFootnotePrefix')}</strong>{m('settingsAccount.fullArchiveFootnoteSuffix')}
-		</p>
-		{#if exportJob && exportJob.status !== 'none'}
-			<p class="section-desc" role="status" data-testid="export-job-state">
-				{#if exportJob.status === 'queued' || exportJob.status === 'running'}
-					{m('settingsAccount.exportBuildingNotice')}
-				{:else if exportJob.status === 'ready' && exportJob.url}
-					{m('settingsAccount.exportReadyNotice')}
-					<a
-						class="btn btn-outline"
-						href={exportJob.url}
-						target="_blank"
-						rel="noopener"
-						data-testid="export-job-download"
-					>
-						<span class="material-symbols">download</span>
-						{m('settingsAccount.exportDownload')}
-					</a>
-				{:else if exportJob.status === 'expired'}
-					{m('settingsAccount.exportExpiredNotice')}
-				{:else if exportJob.status === 'stalled'}
-					{m('settingsAccount.exportStalledNotice')}
-				{:else}
-					{m('settingsAccount.exportFailedNotice', { error: exportJob.error_code ?? 'unknown' })}
-				{/if}
-			</p>
-		{/if}
-		{#if exportStatusUnreadable}
-			<p class="warn-text" role="status" data-testid="export-status-unreadable">
-				{m('settingsAccount.exportStatusUnavailable')}
-			</p>
-		{/if}
-		{#if exportShortfall}
-			<p class="warn-text" role="status" data-testid="export-shortfall">
-				{m('settingsAccount.exportPartialNotice', {
-					count: exportShortfall.count,
-					total: exportShortfall.total,
-				})}
-			</p>
-		{/if}
+	<section class="card" data-testid="your-data">
+		<SectionHeader id={settingRowId('settingsAccount.yourDataHeading')} label={m('settingsAccount.yourDataHeading')} class="account-section-head" />
+		<a class="data-row" href="/settings/integrations" data-testid="your-data-import">
+			<span class="material-symbols" aria-hidden="true">upload</span>
+			<span class="data-row-text">
+				<strong>{m('settingsAccount.importRuns')}</strong>
+				<span>{m('settingsAccount.importRunsHint')}</span>
+			</span>
+			<span class="material-symbols" aria-hidden="true">chevron_right</span>
+		</a>
+		<a class="data-row" href="/settings/account/data" data-testid="your-data-download">
+			<span class="material-symbols" aria-hidden="true">download</span>
+			<span class="data-row-text">
+				<strong>{m('settingsAccount.downloadMyData')}</strong>
+				<span>{m('settingsAccount.downloadMyDataHint')}</span>
+			</span>
+			<span class="material-symbols" aria-hidden="true">chevron_right</span>
+		</a>
 	</section>
 
 	<section class="card" id="ai-consent" data-testid="ai-consent">
@@ -1862,16 +1378,6 @@
 				: m('settingsAccount.signoutEverywhere')}
 		</button>
 	</section>
-
-	<ConfirmDialog
-		open={showRestoreConfirm}
-		title={m('settingsAccount.restoreConfirmTitle')}
-		message={m('settingsAccount.restoreConfirmMessage', { file: pendingRestoreFile?.name ?? '' })}
-		confirmLabel={m('settingsAccount.restoreConfirmLabel')}
-		onconfirm={confirmRestore}
-		oncancel={cancelRestore}
-		danger
-	/>
 
 	<DangerZone
 		heading={m('settingsAccount.dangerZoneHeading')}
@@ -1951,6 +1457,18 @@
 	.page { padding: var(--page-padding-y) var(--page-padding-x); max-width: 64rem; }
 	:global(.account-section-head) { margin-bottom: var(--space-lg); }
 	.card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-lg); margin-bottom: var(--space-xl); }
+	.data-row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-md);
+		padding: var(--space-md) 0;
+		color: inherit;
+		text-decoration: none;
+		border-top: 1px solid var(--color-border);
+	}
+	.data-row:first-of-type { border-top: 0; }
+	.data-row-text { flex: 1; display: grid; gap: 0.15rem; }
+	.data-row-text span { font-size: 0.85rem; color: var(--color-text-secondary); }
 	.profile-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 	.load-error-banner {
 		display: flex;

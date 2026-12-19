@@ -16,14 +16,19 @@ import '../health_connect_importer.dart';
 import '../import_failures.dart';
 import '../import_refusal.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../local_food_store.dart';
+import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
+import '../missing_run_pull.dart';
 import '../preferences.dart';
 import '../restore_warning.dart';
 import '../settings_destination.dart';
 import '../settings_sync.dart';
-import '../strava_importer.dart';
+import '../fitness_surface_requests.dart';
+import '../strava_import_service.dart';
 import '../widgets/import_failure_report.dart';
+import '../widgets/strava_import_status.dart';
 
 /// Build the post-import status line. Appends a no-route note when the batch
 /// came in without any GPS geometry, so a map-less run detail reads as
@@ -58,6 +63,10 @@ class ImportScreen extends StatefulWidget {
   /// LocalRouteStore handy (smoke tests, share-target entry points) can
   /// still drive runs-only restore.
   final LocalRouteStore? routeStore;
+  /// Optional. Where a backup restored before signing in puts its gym and food
+  /// logs.
+  final LocalGymStore? gymStore;
+  final LocalFoodStore? foodStore;
   /// Optional. When supplied, a Health Connect import that finds a body
   /// weight seeds `body_weight_kg` (only when the user hasn't set one).
   final Preferences? preferences;
@@ -97,6 +106,8 @@ class ImportScreen extends StatefulWidget {
     this.apiClient,
     required this.runStore,
     this.routeStore,
+    this.gymStore,
+    this.foodStore,
     this.preferences,
     this.settingsSync,
     this.requestHealthPermissionFn,
@@ -113,7 +124,7 @@ class ImportScreen extends StatefulWidget {
 
 /// Which card an import was started from, so its progress and result show
 /// there rather than under four cards.
-enum _ImportSource { strava, health, csv, backup }
+enum _ImportSource { health, csv, backup }
 
 enum _ImportOutcome {
   done,
@@ -124,6 +135,8 @@ enum _ImportOutcome {
 }
 
 class _ImportScreenState extends State<ImportScreen> {
+  late final _stravaImport = StravaImportService.of(widget.runStore);
+
   bool _busy = false;
   _ImportSource? _source;
   _ImportOutcome _outcome = _ImportOutcome.done;
@@ -389,7 +402,7 @@ class _ImportScreenState extends State<ImportScreen> {
     }
   }
 
-  /// Common save loop used by both Strava and Health Connect imports.
+  /// Common save loop used by the Health Connect and CSV imports.
   /// Saves each run locally, then batch-pushes to the cloud if signed in.
   /// [failures] carries whatever the parse stage already recorded, so the
   /// report is one list rather than a parse list plus a save list.
@@ -465,11 +478,14 @@ class _ImportScreenState extends State<ImportScreen> {
     final api = widget.apiClient;
     final canSync = api != null && api.userId != null;
     var pushDeferredCount = 0;
+    var alreadyStoredCount = 0;
     if (canSync && savedRuns.isNotEmpty) {
       if (mounted) setState(() => _status = l10n.importStatusSyncingToCloud);
       var landed = const <Run>[];
       try {
-        final outcome = await api.saveRunsBatch(
+        // Adds only: a run the account already holds keeps its own title,
+        // notes and heart rate (decisions § 3019).
+        final outcome = await api.saveImportedRuns(
           savedRuns,
           onProgress: (saved) {
             if (mounted) {
@@ -485,6 +501,14 @@ class _ImportScreenState extends State<ImportScreen> {
           await widget.runStore.markBlocked(outcome.blocked);
         }
         final failed = outcome.failedIds;
+        // The server's copy of a run it already held is the one to keep, as
+        // the Strava queue does; the next refresh brings it here.
+        final stored = outcome.alreadyStored.keys.toSet();
+        if (stored.isNotEmpty) {
+          await widget.runStore.deleteMany(stored);
+          alreadyStoredCount = stored.length;
+          savedRuns.removeWhere((r) => stored.contains(r.id));
+        }
         // Mark only the runs that successfully uploaded — same
         // partial-success contract as SyncService / background_sync. The ones
         // left out are on disk and not on the server, which is the deferral
@@ -520,6 +544,9 @@ class _ImportScreenState extends State<ImportScreen> {
         noGpsNote: noGpsNote,
         l10n: l10n,
       );
+      if (alreadyStoredCount > 0) {
+        _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
+      }
     });
   }
 
@@ -539,12 +566,18 @@ class _ImportScreenState extends State<ImportScreen> {
     try {
       final content = await File(path).readAsString();
       final parsed = CsvRunImporter.parse(content);
+      final fresh = parsed.runsNotIn(await _runsAlreadyHere());
+      final skipped = parsed.runs.length - fresh.length;
       await _saveImportedRuns(
-        parsed.runs,
+        fresh,
         label: 'CSV',
         provider: 'csv',
         failures: parsed.failures,
       );
+      if (skipped > 0 && mounted) {
+        setState(() => _status =
+            '$_status\n${l10n.importStatusAlreadyHere(skipped)}');
+      }
     } catch (e) {
       debugPrint('[ImportScreen] CSV import failed: $e');
       if (!mounted) return;
@@ -554,6 +587,21 @@ class _ImportScreenState extends State<ImportScreen> {
         _status = l10n.importCsvFailed(importErrorText(l10n, e));
       });
     }
+  }
+
+  /// Every run the account already has. The phone can be behind the account, so
+  /// a signed-in runner's missing runs are fetched first; if that fails, what
+  /// the phone holds is still worth checking against.
+  Future<List<Run>> _runsAlreadyHere() async {
+    final api = widget.apiClient;
+    if (api != null && api.userId != null) {
+      try {
+        await pullMissingRuns(api, widget.runStore);
+      } catch (e) {
+        debugPrint('[ImportScreen] reading the account\'s runs failed: $e');
+      }
+    }
+    return widget.runStore.summaryRuns;
   }
 
   Future<void> _importBackupZip() async {
@@ -574,12 +622,17 @@ class _ImportScreenState extends State<ImportScreen> {
         zipFile: File(path),
         runStore: widget.runStore,
         routeStore: widget.routeStore,
+        gymStore: widget.gymStore,
+        foodStore: widget.foodStore,
       );
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _status = l10n.importStatusBackupRestored(
-            res.runsImported, res.tracksUploaded, res.routesImported);
+        _status = [
+          l10n.importStatusBackupRestored(
+              res.runsImported, res.tracksUploaded, res.routesImported),
+          ...restoreResultNotes(l10n, res),
+        ].join('\n');
         _errors = res.warnings;
       });
     } catch (e) {
@@ -594,7 +647,6 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   Future<void> _importStrava() async {
-    final l10n = AppLocalizations.of(context);
     final result = await _pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
@@ -604,24 +656,13 @@ class _ImportScreenState extends State<ImportScreen> {
     if (path == null) return;
 
     if (!mounted) return;
-    _begin(_ImportSource.strava, l10n.importStatusReadingExport);
+    _stravaImport.start(path, api: widget.apiClient);
+  }
 
-    try {
-      final parsed = await StravaImporter.importFromZip(File(path));
-      await _saveImportedRuns(
-        parsed.runs,
-        label: 'Strava',
-        provider: 'strava',
-        failures: parsed.failures,
-      );
-    } catch (e) {
-      debugPrint('[ImportScreen] Strava import failed: $e');
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _outcome = _ImportOutcome.failed;
-        _status = l10n.importStravaFailed(importErrorText(l10n, e));
-      });
+  /// A link to the Fitness hub's Runs tab, closing whatever is over it.
+  void _seeRuns() {
+    if (!fitnessSurfaceRequests.request(FitnessTab.runs)) {
+      Navigator.of(context).maybePop();
     }
   }
 
@@ -685,19 +726,40 @@ class _ImportScreenState extends State<ImportScreen> {
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _busy ? null : _importStrava,
-                    icon: const Icon(Icons.upload_file),
-                    label: Text(l10n.importStravaButton),
+                ListenableBuilder(
+                  listenable: _stravaImport,
+                  builder: (context, _) => SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy || _stravaImport.progress.running
+                          ? null
+                          : _importStrava,
+                      icon: const Icon(Icons.upload_file),
+                      label: Text(l10n.importStravaButton),
+                    ),
                   ),
                 ),
-                ..._statusFor(_ImportSource.strava, theme, l10n),
+                StravaImportStatus(
+                  service: _stravaImport,
+                  onSeeRuns: _seeRuns,
+                ),
               ],
             ),
           ),
-          ..._failuresFor(_ImportSource.strava),
+          ListenableBuilder(
+            listenable: _stravaImport,
+            builder: (context, _) => _stravaImport.progress.running ||
+                    _stravaImport.failures.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.lg),
+                    child: ImportFailureReport(
+                      log: _stravaImport.failures,
+                      provider: 'strava',
+                      onDismiss: _stravaImport.dismissFailures,
+                    ),
+                  ),
+          ),
           const SizedBox(height: 16),
           ListCard(
             child: Column(

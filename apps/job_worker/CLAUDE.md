@@ -450,6 +450,11 @@ apps/job_worker/
 
 ## Concurrency
 
+One worker runs two claim loops: one for any job, one for urgent jobs only
+(`urgentLaneFilter`), so a safety message or push never waits for a running
+job (decisions § 3018). Two handlers can therefore run at once: a handler must
+not rely on being alone in the process.
+
 Multiple workers can run side by side. `claim_next_job` does
 `for update skip locked` so two simultaneous claims each get a
 distinct job rather than blocking. No leader election or partitioning

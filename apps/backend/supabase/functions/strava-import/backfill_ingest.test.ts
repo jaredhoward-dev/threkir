@@ -28,13 +28,17 @@ interface FakeActivity {
   manual?: boolean;
   trainer?: boolean;
   flagged?: boolean;
+  private?: boolean;
+  visibility?: string;
+  gear_id?: string | null;
 }
 
 interface StubOptions {
   prefs?: Record<string, unknown> | null;
   prefsThrows?: boolean;
   stravaIds?: string[];
-  existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null }>;
+  existingRuns?: Array<{ id: string; started_at: string | null; distance_m: number | null } & Record<string, unknown>>;
+  rpc?: (name: string, args: Record<string, unknown>) => { data: unknown; error: unknown } | undefined;
   failInsertFor?: (row: Record<string, unknown>) => boolean;
 }
 
@@ -42,11 +46,13 @@ interface Stub {
   client: DbClient;
   inserted: Array<Record<string, unknown>>;
   integrationPatches: Array<Record<string, unknown>>;
+  rpcs: Array<{ name: string; args: Record<string, unknown> }>;
 }
 
 function dbStub(opts: StubOptions = {}): Stub {
   const inserted: Array<Record<string, unknown>> = [];
   const integrationPatches: Array<Record<string, unknown>> = [];
+  const rpcs: Stub['rpcs'] = [];
   let insertSeq = 0;
   // deno-lint-ignore no-explicit-any
   const chain = (result: unknown): any => ({
@@ -64,6 +70,11 @@ function dbStub(opts: StubOptions = {}): Stub {
     then: (res: any, rej: any) => Promise.resolve(result).then(res, rej),
   });
   const client = {
+    rpc: (name: string, args: Record<string, unknown>) => {
+      rpcs.push({ name, args });
+      return Promise.resolve(opts.rpc?.(name, args) ?? { data: name === 'strava_tracks_owed' ? [] : null, error: null });
+    },
+    storage: { from: () => ({ upload: () => Promise.resolve({ error: null }) }) },
     from(table: string) {
       if (table === 'user_settings') {
         if (opts.prefsThrows) {
@@ -81,9 +92,12 @@ function dbStub(opts: StubOptions = {}): Stub {
         return {
           select: (cols: string) =>
             chain({
-              data: cols.includes('metadata')
-                ? (opts.stravaIds ?? []).map((id) => ({ metadata: { strava_id: id } }))
-                : (opts.existingRuns ?? []),
+              data: cols.includes('strava_id')
+                ? [
+                  ...(opts.stravaIds ?? []).map((id) => ({ id: `run-${id}`, started_at: '', strava_id: id })),
+                  ...(opts.existingRuns ?? []),
+                ]
+                : [],
               error: null,
             }),
           insert: (row: Record<string, unknown>) => {
@@ -107,7 +121,7 @@ function dbStub(opts: StubOptions = {}): Stub {
       };
     },
   } as unknown as DbClient;
-  return { client, inserted, integrationPatches };
+  return { client, inserted, integrationPatches, rpcs };
 }
 
 const DAY_MS = 86400_000;
@@ -120,6 +134,8 @@ const activity = (over: Partial<FakeActivity> & { id: number }): FakeActivity =>
   distance: 5000,
   moving_time: 1800,
   elapsed_time: 1900,
+  private: false,
+  visibility: 'everyone',
   ...over,
 });
 
@@ -470,4 +486,198 @@ Deno.test('a service-role writer bound to another caller throws before any read 
   assertEquals(writer.inserted.length, 0, 'the service-role writer inserted nothing');
   assertEquals(reader.inserted.length, 0, "the caller's client inserted nothing");
   assertEquals(reader.integrationPatches.length + writer.integrationPatches.length, 0, 'no integration row was patched');
+});
+
+// ─────────────── owed tracks, shoes and visibility (decisions § 3018) ───────────────
+
+/// A 5 km run's streams, one fix a second.
+const streams = () => {
+  const n = 1500;
+  const latlng = Array.from({ length: n }, (_, i) => [10 + (i * 3.4) / 111195, 20]);
+  return {
+    latlng: { data: latlng },
+    time: { data: latlng.map((_, i) => i) },
+    distance: { data: latlng.map((_, i) => i * 3.5) },
+  };
+};
+
+async function withStrava(
+  answer: (url: string, streamCalls: number) => Response,
+  run: (urls: string[]) => Promise<void>,
+): Promise<void> {
+  const urls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    urls.push(url);
+    return Promise.resolve(answer(url, urls.filter((u) => u.includes('/streams')).length));
+  }) as typeof fetch;
+  try {
+    await run(urls);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+
+Deno.test('a throttled track stops the sync, keeps every listed run as owed, and is never complete', async () => {
+  // The reported loss: ten tracks in, Strava throttled the rest, and 39 runs
+  // stayed without a track under "complete".
+  const stub = dbStub({
+    rpc: (name) =>
+      name === 'strava_tracks_owed'
+        ? {
+          data: stub.inserted.slice(10).map((r, i) => ({
+            run_id: `run_${i + 11}`, strava_id: '1', activity_type: 'run', started_at: r.started_at, marked: true,
+          })),
+          error: null,
+        }
+        : undefined,
+  });
+  await withStrava(
+    (url, n) =>
+      url.includes('/streams')
+        ? n <= 10 ? reply(streams()) : reply({}, 429)
+        : reply(Array.from({ length: 49 }, (_, i) => activity({ id: i + 1 }))),
+    async (urls) => {
+      const r = await backfill(stub.client, 'u1', 'tok', 90);
+      assertEquals(r.imported, 49);
+      assertEquals(r.rate_limited, true);
+      assertEquals(r.complete, false);
+      assertEquals(r.resumable, true);
+      assertEquals(r.tracks_owed, 39);
+      assertEquals(urls.filter((u) => u.includes('/streams')).length, 11, 'nothing is asked for after the refusal');
+    },
+  );
+  for (const row of stub.inserted) {
+    assertEquals((row.metadata as Record<string, unknown>).strava_track, 'owed', 'marked before Strava is asked');
+  }
+  assertEquals(stub.rpcs.filter((r) => r.name === 'settle_strava_track').length, 10);
+  assertEquals(stub.integrationPatches, [{ sync_cursor: null }], 'the window is done, but the sync is not stamped');
+});
+
+Deno.test('the next sync fills owed tracks, marked or not, and then completes', async () => {
+  const owed = [
+    { run_id: 'a', strava_id: '11', activity_type: 'run', started_at: iso(0), marked: true },
+    { run_id: 'b', strava_id: '12', activity_type: 'run', started_at: iso(0), marked: false },
+    { run_id: 'c', strava_id: '13', activity_type: 'run', started_at: iso(0), marked: true },
+  ];
+  const stub = dbStub({ rpc: (name) => (name === 'strava_tracks_owed' ? { data: owed, error: null } : undefined) });
+  await withStrava(
+    (url) => url.includes('/13/streams') ? reply({}, 404) : url.includes('/streams') ? reply(streams()) : reply([]),
+    async () => {
+      const r = await backfill(stub.client, 'u1', 'tok', 90);
+      assertEquals(r.tracks_filled, 2);
+      assertEquals(r.tracks_owed, 0);
+      assertEquals(r.complete, true);
+    },
+  );
+  const settled = stub.rpcs.filter((r) => r.name === 'settle_strava_track').map((r) => r.args);
+  assertEquals(settled.map((a) => [a.p_run_id, a.p_track_url]), [
+    ['a', 'u1/a.json.gz'],
+    ['b', 'u1/b.json.gz'],
+    ['c', null],
+  ]);
+  assert((settled[0].p_bests as Record<string, number>).fastest_5k_s > 0, 'with the best inside the track');
+});
+
+Deno.test('a track that fails for another reason keeps the sync incomplete', async () => {
+  const owed = [{ run_id: 'a', strava_id: '11', activity_type: 'run', started_at: iso(0), marked: true }];
+  const stub = dbStub({ rpc: (name) => (name === 'strava_tracks_owed' ? { data: owed, error: null } : undefined) });
+  await withStrava((url) => url.includes('/streams') ? reply({}, 500) : reply([]), async () => {
+    const r = await backfill(stub.client, 'u1', 'tok', 90);
+    assertEquals([r.complete, r.rate_limited, r.tracks_owed, r.resumable], [false, false, 1, true]);
+  });
+});
+
+Deno.test('a sync out of time stops asking Strava and leaves a resume point', async () => {
+  const stub = dbStub();
+  let t = Date.now();
+  await withStrava(
+    (url) => {
+      if (url.includes('/streams')) {
+        t += 30_000;
+        return reply(streams());
+      }
+      return reply(Array.from({ length: 50 }, (_, i) => activity({ id: i + 1 })));
+    },
+    async (urls) => {
+      const r = await backfill(stub.client, 'u1', 'tok', 90, undefined, () => t);
+      assertEquals(urls.filter((u) => u.includes('/streams')).length, 4);
+      assertEquals(r.imported, 50, 'the page already listed is still imported');
+      assertEquals([r.complete, r.resumable, r.rate_limited], [false, true, false]);
+    },
+  );
+  assert(typeof stub.integrationPatches[0].sync_cursor === 'string');
+});
+
+Deno.test('a run is never open to more people here than on Strava', async () => {
+  const cases: Array<[string, Partial<FakeActivity>, [boolean, boolean]]> = [
+    ['public', { visibility: 'everyone' }, [true, false]],
+    ['public', { visibility: 'only_me', private: true }, [false, false]],
+    ['public', { visibility: undefined, private: true }, [false, false]],
+    ['public', { visibility: 'followers_only' }, [false, true]],
+    ['public', { visibility: undefined, private: false }, [false, true]],
+    ['public', { visibility: undefined, private: undefined }, [false, false]],
+    ['public', { visibility: 'a_new_value' }, [false, false]],
+    ['followers', { visibility: 'everyone' }, [false, true]],
+    ['followers', { visibility: 'only_me' }, [false, false]],
+    ['private', { visibility: 'everyone' }, [false, false]],
+    ['private', { visibility: 'followers_only' }, [false, false]],
+  ];
+  for (const [pref, over, want] of cases) {
+    const stub = dbStub({ prefs: { privacy_default: pref } });
+    await walk(stub, [activity({ id: 1, ...over })], () => {});
+    assertEquals([stub.inserted[0].is_public, stub.inserted[0].followers_only], want, `${pref} ${JSON.stringify(over)}`);
+  }
+});
+
+Deno.test('a run already public here that Strava calls private is counted and left alone', async () => {
+  const stub = dbStub({
+    existingRuns: [
+      { id: 'x', started_at: null, distance_m: 5000, external_id: 'strava:7', is_public: true, followers_only: false },
+      { id: 'y', started_at: null, distance_m: 5000, external_id: 'strava:8', is_public: false, followers_only: false },
+    ],
+  });
+  await walk(stub, [
+    activity({ id: 7, visibility: 'only_me', private: true }),
+    activity({ id: 8, visibility: 'only_me', private: true }),
+  ], (r) => {
+    assertEquals(r.skipped, 2, 'an archive import is known by its external_id');
+    assertEquals(r.wider_than_strava, 1);
+  });
+  assertEquals(stub.inserted.length, 0);
+});
+
+Deno.test('each shoe is looked up once, and a run here without one is linked', async () => {
+  const known = new Set<string>();
+  const stub = dbStub({
+    existingRuns: [
+      { id: 'old', started_at: null, distance_m: 5000, external_id: 'strava:9', run_gear: [] },
+      { id: 'has', started_at: null, distance_m: 5000, external_id: 'strava:10', run_gear: [{ gear_id: 'z' }] },
+    ],
+    rpc: (name, args) => {
+      if (name !== 'link_strava_gear') return undefined;
+      if (args.p_name) known.add(String(args.p_strava_gear_id));
+      return { data: known.has(String(args.p_strava_gear_id)), error: null };
+    },
+  });
+  await withStrava(
+    (url) =>
+      url.includes('/gear/') ? reply({ name: 'Daily', brand_name: 'Brand', model_name: 'One', retired: false })
+        : url.includes('/streams') ? reply({}, 404)
+        : reply([
+          activity({ id: 1, gear_id: 'g5' }),
+          activity({ id: 2, gear_id: 'g5' }),
+          activity({ id: 3, gear_id: 'b5' }),
+          activity({ id: 9, gear_id: 'g5' }),
+          activity({ id: 10, gear_id: 'g5' }),
+        ]),
+    async (urls) => {
+      await backfill(stub.client, 'u1', 'tok', 90, { client: stub.client, callerId: 'u1' });
+      assertEquals(urls.filter((u) => u.includes('/gear/')).length, 1);
+    },
+  );
+  const linked = stub.rpcs.filter((r) => r.name === 'link_strava_gear').map((r) => r.args.p_run_id);
+  assertEquals(linked, ['run_1', 'run_1', 'run_2', 'old']);
 });

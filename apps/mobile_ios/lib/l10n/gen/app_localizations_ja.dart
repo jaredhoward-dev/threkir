@@ -257,6 +257,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    return '$count件のランはすでにあるためスキップしました。';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$total件中$done件をローカルに保存しました';
   }
@@ -279,11 +284,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importFileUnreadable => 'このファイルは想定された形式ではありません。';
-
-  @override
-  String importRefusedTooLarge(int sizeMb, int limitMb) {
-    return 'このファイルは$sizeMb MBで、上限の$limitMb MBを超えています。小さなエクスポートに分けて、1つずつインポートしてください。';
-  }
 
   @override
   String get importRefusedNotStravaExport =>
@@ -323,12 +323,175 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    return '$gym件のジムワークアウトと$food件の食事記録を復元しました。';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'バックアップの復元に失敗しました：$error';
   }
 
   @override
   String get importStatusReadingExport => 'エクスポートを読み込み中…';
+
+  @override
+  String importStravaReading(int done, int total, int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total件',
+    );
+    return '$_temp0中$done件のアクティビティを読み込みました。これまでに$added件追加。';
+  }
+
+  @override
+  String importStravaUploading(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total件',
+    );
+    return '$_temp0中$done件のランをアップロードしました。';
+  }
+
+  @override
+  String get importStravaCanLeave =>
+      'この画面を離れてアプリを使えます。アプリが閉じても、次に開いたときにインポートの続きが始まります。';
+
+  @override
+  String get importStravaStopped =>
+      'インポートは途中で止まりました。追加済みのランは残っています。残りを取り込むには、もう一度ファイルを選んでください。';
+
+  @override
+  String importResultAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランを追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultDates(Object first, Object last) {
+    return '$firstから$lastまで';
+  }
+
+  @override
+  String importResultAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件はすでにありました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultLeftOut(Object kinds) {
+    return '取り込まなかったもの：$kinds。取り込むのはラン、ウォーキング、ハイキングだけです。';
+  }
+
+  @override
+  String importLeftOutRide(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ライド$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSwim(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '水泳$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutGym(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ジム$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutYoga(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ヨガ・ピラティス$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSnow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '雪・氷上$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutWater(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ウォータースポーツ$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'その他$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '写真$count枚は取り込まれませんでした',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultToUpload(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランはこのスマートフォンにあり、まだアップロードされていません。サインインしてオンラインになると自動でアップロードされます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultPrivate => '取り込んだランはあなただけに表示されます。各ランのページから共有できます。';
+
+  @override
+  String get importResultSeeRuns => 'ランを見る';
+
+  @override
+  String get importResultClose => '閉じる';
 
   @override
   String importStravaFailed(Object error) {
@@ -349,7 +512,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importStravaHowToSteps =>
-      '1. Stravaを開く → 設定 → マイアカウント\n2. 「アカウントのダウンロードまたは削除」までスクロール\n3. 「始める」→「アーカイブをリクエスト」をタップ\n4. 数時間後にダウンロードリンク付きのメールが届きます\n5. .zipをダウンロードし、下の「インポート」をタップ';
+      '1. ブラウザでstrava.comにログインし、設定 → マイアカウントを開く\n2. 「アカウントのダウンロードまたは削除」で「始める」を選ぶ\n3. 「アーカイブをリクエスト」を選ぶ\n4. 通常は数時間以内に、Stravaからリンク付きのメールが届きます\n5. .zipをこのスマートフォンにダウンロードし、下のボタンをタップ。サイズの制限はなく、解凍も不要です';
 
   @override
   String get importStravaButton => 'Strava ZIPをインポート';
@@ -5654,6 +5817,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます';
 
   @override
+  String get profileNotifDataExportFailed => 'データのエクスポートを作成できませんでした';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 
@@ -8404,10 +8570,27 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'アカウントのすべてのランを読み込めなかったため、ファイルは作成されませんでした。接続を確認してもう一度お試しください。';
+
+  @override
   String get settingsAccountBackupSignInFirst => 'ランをバックアップするには、まずサインインしてください。';
 
   @override
-  String get settingsAccountBackupPreparing => 'バックアップを準備しています…';
+  String get settingsAccountBackupWorking =>
+      'バックアップを作成しています。この画面を離れてもかまいませんが、アプリは開いたままにしてください。';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'バックアップを作成しています：GPSファイル $done/$total。この画面を離れてもかまいませんが、アプリは開いたままにしてください。';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'バックアップを保存または共有';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'このバックアップにはジムまたは食事の記録の一部が含まれていません。安定した接続でもう一度作成してください。';
 
   @override
   String get settingsAccountBackupShareText => 'Threkir バックアップ';
@@ -8460,6 +8643,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settingsAccountRestoreBodyOnline =>
       'バックアップ内のIDが一致するランとルートを追加または上書きします。バックアップに含まれていないランやルートは削除されません。';
+
+  @override
+  String get settingsAccountRestoreBodyCopy =>
+      'このバックアップは別のアカウントのものです。ランとルートはここにコピーとして追加されます。';
 
   @override
   String get settingsAccountRestore => '復元';
@@ -8605,6 +8792,113 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountSectionData => 'あなたのデータ';
 
   @override
+  String get settingsAccountImportRuns => 'ランを取り込む';
+
+  @override
+  String get settingsAccountImportRunsSubtitle => 'Strava、Garmin、または保存したコピーから';
+
+  @override
+  String get settingsAccountDownloadMyData => 'データをダウンロード';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle => 'すべてをエクスポート、またはランの一覧だけ';
+
+  @override
+  String get dataDownloadTitle => 'データをダウンロード';
+
+  @override
+  String get dataDownloadSubtitle => 'Threkir が保存しているあなたのデータのコピーです。';
+
+  @override
+  String get dataDownloadEverything => 'すべて';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      '1つの zip：ランの一覧、ほかのランニングアプリ用のファイル、復元できる完全なコピー。';
+
+  @override
+  String get dataDownloadList => 'ランの一覧';
+
+  @override
+  String get dataDownloadListHint => '表計算ファイル。あなたの単位と現地時刻で書かれます。';
+
+  @override
+  String get dataDownloadDownload => 'ダウンロード';
+
+  @override
+  String get dataDownloadGettingReadyUncounted => 'ダウンロードを準備しています';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Threkir を閉じても大丈夫です。準備ができたらお知らせします。';
+
+  @override
+  String get dataDownloadReady => 'ダウンロードの準備ができました';
+
+  @override
+  String get dataDownloadShare => '共有';
+
+  @override
+  String get dataDownloadInsideHeading => '中身';
+
+  @override
+  String get dataDownloadInsideStart => 'ほかのファイルを説明する「はじめに」のページ';
+
+  @override
+  String get dataDownloadInsideList => '表計算ソフト用のランの一覧';
+
+  @override
+  String get dataDownloadInsideGpx => 'ほかのランニングアプリ用のファイル';
+
+  @override
+  String get dataDownloadInsideCopy => 'Threkir で復元できる完全なコピー';
+
+  @override
+  String get dataDownloadStravaStep1 => 'ダウンロードしたファイルを展開します。';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'strava.com で「アクティビティをアップロード」、「ファイル」の順に選びます。';
+
+  @override
+  String get dataDownloadFailed => 'ダウンロードを作成できませんでした。アカウントには何の変更もありません。';
+
+  @override
+  String get dataDownloadTryAgain => 'もう一度試す';
+
+  @override
+  String get dataDownloadMakeNew => '新しく作成';
+
+  @override
+  String get dataDownloadOtherFormats => 'その他の形式';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'サイズ：$size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return '$dateまで保存されます';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    return '$count件のランを準備しています';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    return 'gpx フォルダーからファイルを$count件まで選び、すべて終わるまで次のファイルを続けて選びます。';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'スマートフォンに保存';
+
+  @override
+  String get dataDownloadSaved => '保存しました。';
+
+  @override
   String get settingsAccountSectionSignIn => 'サインイン';
 
   @override
@@ -8630,12 +8924,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountExportReadyNotice => 'アカウントのエクスポートの準備ができました。';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return '$dateのアカウントエクスポートの準備ができました。';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'ダウンロードして共有';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return '前回のアカウントエクスポートは失敗しました ($error)。データは削除されていません — もう一度リクエストしてください。';
-  }
+  String get settingsAccountExportFresh => '新しく作成';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      '前回のアカウントエクスポートを作成できませんでした。データは削除されていません。もう一度リクエストしてください。';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      '前回のエクスポートは大きすぎて保存できなかったため、作成されませんでした。完全バックアップにはGPSトラック付きのすべてのランが含まれます。';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      '前回のエクスポートにはすべてのランが含まれていますが、一部のファイルを読み込めませんでした。一覧はZIP内の manifest.json にあります。';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -8665,13 +8974,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。';
+  String settingsAccountExportRateLimited(int minutes) {
+    return 'この1時間のエクスポート回数を使い切りました。$minutes分後にもう一度お試しください。';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    return 'エクスポートの上限に達しました — $seconds秒後にもう一度お試しください。';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーは上の「すべて」を選んでください。';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -8693,14 +9002,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'GPSトラック付きの全ラン、ルート、プロフィール、設定。WebまたはAndroidで復元できます。';
+      'GPSトラック付きの全ラン、ルート、ジムと食事の記録、プロフィール、設定。Web、Android、iPhoneで復元できます。';
 
   @override
   String get settingsAccountExportCsv => 'ランをCSVでエクスポート';
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      '日付、距離、時間、ペース、ソース — 1ランにつき1行。WebのGDPRエクスポートと同じ形式です。';
+      '表計算用に1ラン1行：日付、距離、時間、タイトル、種類、獲得標高。GPSトラックは含まれません。';
 
   @override
   String get settingsAccountRestoreTile => 'バックアップから復元';
@@ -8959,6 +9268,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get integrationsSyncPartialNote =>
       '前回の同期は期間の終わりまで届かずに停止し、再開位置は記録されていません。もう一度同期してやり直してください。';
+
+  @override
+  String integrationsStravaTracksOwed(int count) {
+    return '地図がまだ届いていない Strava のランが$count件あります。前回の同期は Strava に制限されました。しばらくしてから再度同期すると取得されます。';
+  }
 
   @override
   String get integrationsSyncNow => '今すぐ同期';
@@ -24484,6 +24798,108 @@ class AppLocalizationsJa extends AppLocalizations {
       'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
 
   @override
+  String eventCourseRuns(String course) {
+    return 'コース：$course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'コースの距離 $distance';
+  }
+
+  @override
+  String get eventCourseClosed => 'このコースは現在閉鎖中です。出かける前にコースのページを確認してください。';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'このコースは季節閉鎖中です。$dateに再開します。';
+  }
+
+  @override
+  String get eventCourseSeasonal => 'このコースは現在、季節閉鎖中です。';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'このコースのグループラン';
+
+  @override
+  String get parksGroupRunsParkTitle => 'この公園のグループラン';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return '$name が主催';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return '$name が投稿';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'コース：$course';
+  }
+
+  @override
+  String get eventCourseTimesTitle => 'このランで出たコースタイム';
+
+  @override
+  String get eventCourseTimesLoading => 'コースタイムを読み込み中…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。';
+
+  @override
+  String get eventCourseTimesFailed => 'コースタイムを読み込めませんでした。';
+
+  @override
+  String get eventCoursePickerLabel => '公園コースを走る';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder => 'コース名または公園名で検索';
+
+  @override
+  String get eventCoursePickerHint =>
+      '2文字以上入力すると、開放中の公園コースを検索できます。コースはイベントにリンクされ、閉鎖情報や公園のルールも一緒に表示されます。';
+
+  @override
+  String get eventCoursePickerSearching => '検索中…';
+
+  @override
+  String get eventCoursePickerNoMatches => '該当する開放中の公園コースはありません。';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      '公園コースを検索できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get eventCoursePickerLoading => 'コースを読み込み中…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'このイベントに設定された公園コースは、現在表示できません。';
+
+  @override
+  String get eventCoursePickerClear => 'コースを外す';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return '距離を空欄にすると、コースの距離（$distance）が表示されます。';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'このコースは現在ランナーに開放されていないため、リンクできません。別のコースを選ぶか、コースを外してください。';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'イベントは保存されませんでした：選択した公園コースは現在ランナーに開放されていません。';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'このコースは現在閉鎖中です。イベントとのリンクは維持されますが、閉鎖中はコースタイムは計測されません。';
+
+  @override
   String get sessionCheckinTitle => 'チェックイン';
 
   @override
@@ -24501,4 +24917,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '10段階中$score';
   }
+
+  @override
+  String get eventEditTitle => 'イベントを編集';
+
+  @override
+  String get eventEditSave => '変更を保存';
+
+  @override
+  String get eventEditUpdated => 'イベントを更新しました';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'イベントの種類を変更しますか？';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？';
+
+  @override
+  String get eventEditCategoryChangeConfirm => '種類を変更';
 }

@@ -143,6 +143,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
         lng: point.lng,
         distanceM: e.row.distanceM,
         paceTargetSec: e.row.paceTargetSec,
+        parkCourseId: e.row.parkCourseId,
       ),
     );
     if (saved == null || !mounted) return;

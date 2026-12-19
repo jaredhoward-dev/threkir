@@ -6912,7 +6912,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           bottomClearance: foot + stackBase,
           endInset: side,
           stackClearance: LiveRunMap.controlStackRow +
-              (stackLift > 0 ? stackLift + 8 : 0),
+              LiveRunMap.controlStackLifted(stackLift),
           pinnedHeight:
               _selectedRoute == null ? 0 : NextTurnPill.heightOf(context),
           onBottom: _onTopOverlayBottom,

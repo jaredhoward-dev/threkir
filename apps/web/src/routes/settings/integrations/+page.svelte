@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import RestoreBackupCard from '#lib/components/RestoreBackupCard.svelte';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -22,15 +23,18 @@
 		storeStravaOAuthState,
 		syncStrava,
 		isStravaConfigured,
+		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
 		STRAVA_LOOKBACK_OPTIONS,
 	} from '#lib/integrations/strava_sync_result.ts';
-	import { importStravaZip, type StravaZipProgress } from '#lib/integrations/strava-zip.ts';
+	import { leftOutTotal } from '#lib/integrations/strava-zip.ts';
+	import { stravaImport } from '#lib/integrations/strava_import_session.svelte.ts';
 	import { importGarminBundle, type GarminZipProgress } from '#lib/integrations/garmin-zip.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import StravaImportResult from '#lib/components/StravaImportResult.svelte';
 	import ImportFailureReport from '#lib/components/ImportFailureReport.svelte';
 	import { newImportFailureLog, type ImportFailureLog } from '#lib/integrations/import_failures.ts';
 	import { importRefusalMessage } from '#lib/i18n/import_refusal_message.ts';
@@ -84,6 +88,9 @@
 	const visibleConnect = $derived(
 		visibleIntegrations(CONNECT_INTEGRATIONS, verdicts, connectedProviders)
 	);
+	// Whether an account can be connected from here at all. Every sentence that
+	// offers one hangs off this, so a deployment that offers none never says it.
+	const offersConnection = $derived(visibleConnect.some((g) => g.connected || g.actionable));
 	// The race cards are not connections — the import is a per-race act on
 	// /races — so none of them reads as "connected" here.
 	const visibleRace = $derived(visibleIntegrations(RACE_INTEGRATIONS, verdicts, []));
@@ -107,6 +114,9 @@
 			ui.connected = Boolean(match);
 			ui.lastSync = match?.last_sync_at ?? null;
 		}
+		const userId = auth.user?.id;
+		const stravaConnected = integrations.find((i) => i.provider === 'strava')?.connected;
+		stravaTracksOwed = userId && stravaConnected ? ((await countStravaTracksOwed(userId)) ?? 0) : 0;
 	}
 
 	onMount(async () => {
@@ -138,6 +148,7 @@
 				// leaving the card silent here is where "sync again" would
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
+				stravaTracksOwed = result.tracksOwed;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
 					result.complete
@@ -220,62 +231,31 @@
 
 	// --- Strava bulk-zip import ---
 
-	// Both bulk importers walk the archive serially on the main thread — a
-	// multi-year export is tens of minutes of parse + upload with no
-	// resume. Arm the browser's native "leave site?" confirmation for the
-	// duration of an in-flight import so a stray tab-close/reload doesn't
-	// silently abort it. The browser owns the dialog text (no i18n string).
-	function beforeUnloadGuard(event: BeforeUnloadEvent) {
-		event.preventDefault();
-		event.returnValue = '';
-	}
-
-	let zipProgress = $state<StravaZipProgress | null>(null);
-	let zipError = $state('');
-	// Runs the last import kept without heart rate, for want of health-data
-	// consent (decisions § 2514). Stays on screen with its consent link.
-	let zipHeartRateDropped = $state(0);
-	// Held separately from zipProgress, which self-clears after a few
-	// seconds — the "what didn't import" detail has to outlive the bar.
-	let zipFailures = $state<ImportFailureLog | null>(null);
 	let zipFileInput: HTMLInputElement | null = $state(null);
+	const zipProgress = $derived(stravaImport.progress);
+	const zipDone = $derived(
+		zipProgress === null
+			? 0
+			: zipProgress.imported + zipProgress.skipped + leftOutTotal(zipProgress) + zipProgress.failed,
+	);
 
 	async function handleZipSelect(e: Event) {
 		const input = e.target as HTMLInputElement;
 		const file = input.files?.[0];
 		if (!file) return;
-		zipError = '';
-		zipFailures = null;
-		zipHeartRateDropped = 0;
-		zipProgress = { total: 0, imported: 0, skipped: 0, droppedUnsupported: 0, droppedPhotos: 0, droppedHeartRate: 0, failed: 0, failures: newImportFailureLog(), currentName: m('settingsIntegrations.readingArchive') };
-		window.addEventListener('beforeunload', beforeUnloadGuard);
-		try {
-			const result = await importStravaZip(file, (p) => {
-				zipProgress = { ...p };
-			});
-			let msg = result.failed
-				? m('settingsIntegrations.stravaZipImportWithFailed', { imported: result.imported, skipped: result.skipped, failed: result.failed })
-				: m('settingsIntegrations.stravaZipImport', { imported: result.imported, skipped: result.skipped });
-			if (result.droppedUnsupported)
-				msg += ' ' + m('settingsIntegrations.stravaZipImportDropped', { dropped: result.droppedUnsupported });
-			if (result.droppedPhotos)
-				msg += ' ' + m('settingsIntegrations.stravaZipImportDroppedPhotos', { photos: result.droppedPhotos });
-			showToast(msg, 'success');
-			zipHeartRateDropped = result.droppedHeartRate;
-			if (result.failures.items.length > 0 || result.failures.truncated > 0) {
-				zipFailures = result.failures;
-			}
-		} catch (err) {
-			zipError = importRefusalMessage(m, err, 'settingsIntegrations.stravaZipImportFailed');
-		} finally {
-			window.removeEventListener('beforeunload', beforeUnloadGuard);
-			input.value = '';
-			// Leave the final summary visible for a moment, then clear.
-			setTimeout(() => (zipProgress = null), 4000);
-		}
+		await stravaImport.start(file, m('settingsIntegrations.readingArchive'));
+		input.value = '';
 	}
 
 	// --- Garmin bulk import (single .fit OR full Account Data .zip) ---
+
+	// The walk runs on the main thread for as long as the archive is, so the
+	// browser is asked to confirm a tab-close while one is in flight. The
+	// browser owns the dialog text (no i18n string).
+	function beforeUnloadGuard(event: BeforeUnloadEvent) {
+		event.preventDefault();
+		event.returnValue = '';
+	}
 
 	let garminProgress = $state<GarminZipProgress | null>(null);
 	let garminError = $state('');
@@ -329,6 +309,9 @@
 	// says it once and the runner dismisses it; this outlives that, so "sync
 	// again" is still on the card when they come back.
 	let stravaPartial = $state<{ resumable: boolean } | null>(null);
+	// Runs a throttled sync imported without their maps. Read from the runs
+	// themselves, so it is still said after a reload, until a sync fetches them.
+	let stravaTracksOwed = $state(0);
 
 	async function handleSyncStrava(item: IntegrationUI) {
 		item.loading = true;
@@ -336,6 +319,7 @@
 			const result = await syncStrava(stravaLookbackDays);
 			await refreshIntegrations();
 			stravaPartial = result.complete ? null : { resumable: result.resumable };
+			stravaTracksOwed = result.tracksOwed;
 			const counts = { imported: result.imported, skipped: result.skipped };
 			showToast(
 				!result.complete
@@ -363,7 +347,7 @@
 </script>
 
 <div class="page">
-	<PageHeader kicker={m('shell.settings')} title={m('settingsIntegrations.title')} subtitle={m('settingsIntegrations.tagline')}>
+	<PageHeader kicker={m('shell.settings')} title={m('settingsIntegrations.title')} subtitle={m(offersConnection ? 'settingsIntegrations.tagline' : 'settingsIntegrations.taglineFiles')}>
 		{#snippet help()}
 			<HelpLink route="/settings/integrations" />
 		{/snippet}
@@ -384,7 +368,82 @@
 		</div>
 		<p class="visually-hidden" role="status">{m('settingsIntegrations.loading')}</p>
 	{:else}
-		{#if integrations.every((i) => !i.connected)}
+		<section class="card bulk-import first-card">
+			<div class="title-row">
+				<h2 id={settingRowId('settingsIntegrations.stravaBulkHeading')}>{m('settingsIntegrations.stravaBulkHeading')}</h2>
+				<InfoTip
+					label={m('settingsIntegrations.infoAbout', { name: 'Strava' })}
+					title={m('settingsIntegrations.stravaBulkHeading')}
+					body={m('settingsIntegrations.stravaBulkInfo')}
+					testId="info-strava-bulk"
+				/>
+			</div>
+			<p class="card-sub">
+				{m('settingsIntegrations.stravaBulkPrefix')}<a href="https://www.strava.com/athlete/delete_your_account" target="_blank" rel="noopener noreferrer"
+					>{m('settingsIntegrations.stravaBulkLink')}</a
+				>{m('settingsIntegrations.stravaBulkSuffix')}
+			</p>
+			<!-- One import at a time: each reads the runs already here once, at its
+			     start, so a second one beside it would not see what the first adds. -->
+			<button
+				type="button"
+				class="zip-btn"
+				disabled={stravaImport.running || garminProgress !== null}
+				onclick={() => zipFileInput?.click()}
+			>
+				{m('settingsIntegrations.chooseStravaZip')}
+			</button>
+			<input
+				bind:this={zipFileInput}
+				type="file"
+				accept=".zip,application/zip"
+				onchange={handleZipSelect}
+				style="display: none"
+			/>
+			{#if stravaImport.error !== null}
+				<p class="zip-error" role="alert">
+					{importRefusalMessage(m, stravaImport.error, 'settingsIntegrations.stravaZipImportFailed')}
+				</p>
+			{/if}
+			{#if zipProgress}
+				<div class="zip-progress">
+					{#if zipProgress.total > 0}
+						<div class="zip-bar">
+							<div
+								class="zip-bar-fill"
+								style="width: {Math.min(
+									100,
+									Math.round(
+										(zipDone / zipProgress.total) * 100,
+									),
+								)}%"
+							></div>
+						</div>
+					{/if}
+					<p class="zip-status">
+						{#if zipProgress.total === 0}
+							{zipProgress.currentName ?? '…'}
+						{:else}
+							{m('settingsIntegrations.progressDone', { done: zipDone, total: zipProgress.total })} · {m('settingsIntegrations.progressImported', { imported: zipProgress.imported })} ·
+							{m('settingsIntegrations.progressSkipped', { skipped: zipProgress.skipped })}{leftOutTotal(zipProgress)
+								? ` · ${m('settingsIntegrations.progressDropped', { dropped: leftOutTotal(zipProgress) })}`
+								: ''}{zipProgress.failed
+								? ` · ${m('settingsIntegrations.progressFailed', { failed: zipProgress.failed })}`
+								: ''}
+							{#if zipProgress.currentName}
+								<br /><span class="zip-current">{zipProgress.currentName}</span>
+							{/if}
+						{/if}
+					</p>
+					<p class="zip-status">{m('settingsIntegrations.stravaImportResume')}</p>
+				</div>
+			{/if}
+			{#if stravaImport.result}
+				<StravaImportResult result={stravaImport.result} ondismiss={() => stravaImport.dismiss()} />
+			{/if}
+		</section>
+
+		{#if offersConnection && connectedProviders.length === 0}
 			<div class="integrations-empty">
 				<EmptyState icon="link" title={m('settingsIntegrations.emptyTitle')} text={m('settingsIntegrations.emptyText')} />
 			</div>
@@ -438,6 +497,11 @@
 									{stravaPartial.resumable
 										? m('settingsIntegrations.stravaSyncPartialNoteResumable')
 										: m('settingsIntegrations.stravaSyncPartialNote')}
+								</p>
+							{/if}
+							{#if stravaTracksOwed > 0}
+								<p class="sync-partial" role="status" data-testid="strava-tracks-owed">
+									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
 								</p>
 							{/if}
 						{/if}
@@ -496,95 +560,6 @@
 
 		<section class="card bulk-import">
 			<div class="title-row">
-				<h2 id={settingRowId('settingsIntegrations.stravaBulkHeading')}>{m('settingsIntegrations.stravaBulkHeading')}</h2>
-				<InfoTip
-					label={m('settingsIntegrations.infoAbout', { name: 'Strava' })}
-					title={m('settingsIntegrations.stravaBulkHeading')}
-					body={m('settingsIntegrations.stravaBulkInfo')}
-					testId="info-strava-bulk"
-				/>
-			</div>
-			<p class="card-sub">
-				{m('settingsIntegrations.stravaBulkPrefix')}<a href="https://www.strava.com/athlete/delete_your_account" target="_blank" rel="noopener noreferrer"
-					>{m('settingsIntegrations.stravaBulkLink')}</a
-				>{m('settingsIntegrations.stravaBulkSuffix')}
-			</p>
-			<!-- Both imports walk for tens of minutes with no resume, and each
-			     snapshots its dedupe set from the PRE-import database — so a
-			     second walk started mid-flight treats every activity as new and
-			     loses the insert race on the unique index, reporting hundreds of
-			     phantom failures. The first importer's `finally` also removes the
-			     shared beforeunload guard while the second is still running. One
-			     at a time. -->
-			<button
-				type="button"
-				class="zip-btn"
-				disabled={zipProgress !== null || garminProgress !== null}
-				onclick={() => zipFileInput?.click()}
-			>
-				{m('settingsIntegrations.chooseStravaZip')}
-			</button>
-			<input
-				bind:this={zipFileInput}
-				type="file"
-				accept=".zip,application/zip"
-				onchange={handleZipSelect}
-				style="display: none"
-			/>
-			{#if zipHeartRateDropped > 0}
-				<HealthConsentNotice
-					testid="strava-zip-hr-dropped"
-					message={m('healthConsent.importHeartRateDropped', { count: zipHeartRateDropped })}
-				/>
-			{/if}
-			{#if zipError}
-				<p class="zip-error" role="alert">{zipError}</p>
-			{/if}
-			{#if zipProgress}
-				<div class="zip-progress">
-					{#if zipProgress.total > 0}
-						<div class="zip-bar">
-							<div
-								class="zip-bar-fill"
-								style="width: {Math.min(
-									100,
-									Math.round(
-										((zipProgress.imported + zipProgress.skipped + zipProgress.droppedUnsupported + zipProgress.failed) /
-											zipProgress.total) *
-											100,
-									),
-								)}%"
-							></div>
-						</div>
-					{/if}
-					<p class="zip-status">
-						{#if zipProgress.total === 0}
-							{zipProgress.currentName ?? '…'}
-						{:else}
-							{m('settingsIntegrations.progressDone', { done: zipProgress.imported + zipProgress.skipped + zipProgress.droppedUnsupported + zipProgress.failed, total: zipProgress.total })} · {m('settingsIntegrations.progressImported', { imported: zipProgress.imported })} ·
-							{m('settingsIntegrations.progressSkipped', { skipped: zipProgress.skipped })}{zipProgress.droppedUnsupported
-								? ` · ${m('settingsIntegrations.progressDropped', { dropped: zipProgress.droppedUnsupported })}`
-								: ''}{zipProgress.failed
-								? ` · ${m('settingsIntegrations.progressFailed', { failed: zipProgress.failed })}`
-								: ''}
-							{#if zipProgress.currentName}
-								<br /><span class="zip-current">{zipProgress.currentName}</span>
-							{/if}
-						{/if}
-					</p>
-				</div>
-			{/if}
-			{#if zipFailures}
-				<ImportFailureReport
-					log={zipFailures}
-					provider="strava"
-					ondismiss={() => (zipFailures = null)}
-				/>
-			{/if}
-		</section>
-
-		<section class="card bulk-import">
-			<div class="title-row">
 				<h2 id={settingRowId('settingsIntegrations.garminBulkHeading')}>{m('settingsIntegrations.garminBulkHeading')}</h2>
 				<InfoTip
 					label={m('settingsIntegrations.infoAbout', { name: 'Garmin' })}
@@ -602,7 +577,7 @@
 			<button
 				type="button"
 				class="zip-btn"
-				disabled={zipProgress !== null || garminProgress !== null}
+				disabled={stravaImport.running || garminProgress !== null}
 				onclick={() => garminFileInput?.click()}
 			>
 				{m('settingsIntegrations.chooseGarminExport')}
@@ -663,6 +638,8 @@
 				/>
 			{/if}
 		</section>
+
+		<RestoreBackupCard />
 
 		{#each visibleRace as gated (gated.spec.provider)}
 			<section class="card runsignup-card" data-testid="{gated.spec.provider}-card">
@@ -883,6 +860,9 @@
 		border-radius: var(--radius-lg);
 		padding: var(--space-lg);
 		margin-top: var(--space-xl);
+	}
+	.card.first-card {
+		margin: 0 0 var(--space-xl);
 	}
 	.card h2 {
 		font-size: 1rem;

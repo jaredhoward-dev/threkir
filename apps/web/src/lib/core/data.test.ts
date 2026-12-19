@@ -397,12 +397,20 @@ test('api_client.dart round-trips runs.route_id on read and both write paths', (
 		/routeId:\s*run\.routeId/,
 		'runRowFromRun must set routeId: run.routeId — omitting it re-writes route_id = null on upsert.',
 	);
-	for (const writer of ['saveRun', 'saveRunsBatch']) {
+	// The two batch writers share `_saveRuns`, which builds the rows.
+	for (const [writer, through] of [
+		['saveRun', 'runRowFromRun('],
+		['_saveRuns', 'runRowFromRun('],
+		['saveRunsBatch', '_saveRuns('],
+		['saveImportedRuns', '_saveRuns('],
+	]) {
 		const start = source.search(new RegExp(`Future<[\\w<>, ]*>\\s+${writer}\\(`));
 		assert.ok(start >= 0, `Could not locate ${writer} in api_client.dart — rename?`);
+		const next = source.slice(start + 1).search(/\n {2}Future<[\w<>, ]*>\s+\w+\(/);
+		const body = source.slice(start + writer.length + 20, next < 0 ? undefined : start + 1 + next);
 		assert.ok(
-			source.slice(start, start + 4000).includes('runRowFromRun('),
-			`${writer} must build its row through runRowFromRun, or route_id stops round-tripping.`,
+			body.includes(through),
+			`${writer} must build its row through ${through}…), or route_id stops round-tripping.`,
 		);
 	}
 });

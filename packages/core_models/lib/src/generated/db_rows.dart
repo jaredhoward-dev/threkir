@@ -2607,6 +2607,7 @@ class EventRow {
   static const String colRaceWindowOpenOffsetS = 'race_window_open_offset_s';
   static const String colRaceWindowLengthS = 'race_window_length_s';
   static const String colRaceAutoApprove = 'race_auto_approve';
+  static const String colParkCourseId = 'park_course_id';
 
   final String id;
   final String clubId;
@@ -2641,6 +2642,7 @@ class EventRow {
   final int? raceWindowOpenOffsetS;
   final int? raceWindowLengthS;
   final bool? raceAutoApprove;
+  final String? parkCourseId;
 
   const EventRow({
     required this.id,
@@ -2676,6 +2678,7 @@ class EventRow {
     this.raceWindowOpenOffsetS,
     this.raceWindowLengthS,
     this.raceAutoApprove,
+    this.parkCourseId,
   });
 
   factory EventRow.fromJson(Map<String, dynamic> json) => EventRow(
@@ -2712,6 +2715,7 @@ class EventRow {
     raceWindowOpenOffsetS: (json['race_window_open_offset_s'] as num?)?.toInt(),
     raceWindowLengthS: (json['race_window_length_s'] as num?)?.toInt(),
     raceAutoApprove: json['race_auto_approve'] as bool?,
+    parkCourseId: json['park_course_id'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -2748,6 +2752,7 @@ class EventRow {
     colRaceWindowOpenOffsetS: raceWindowOpenOffsetS,
     colRaceWindowLengthS: raceWindowLengthS,
     colRaceAutoApprove: raceAutoApprove,
+    colParkCourseId: parkCourseId,
   };
 
   EventRow copyWith({
@@ -2784,6 +2789,7 @@ class EventRow {
     int? raceWindowOpenOffsetS,
     int? raceWindowLengthS,
     bool? raceAutoApprove,
+    String? parkCourseId,
   }) => EventRow(
     id: id ?? this.id,
     clubId: clubId ?? this.clubId,
@@ -2818,6 +2824,7 @@ class EventRow {
     raceWindowOpenOffsetS: raceWindowOpenOffsetS ?? this.raceWindowOpenOffsetS,
     raceWindowLengthS: raceWindowLengthS ?? this.raceWindowLengthS,
     raceAutoApprove: raceAutoApprove ?? this.raceAutoApprove,
+    parkCourseId: parkCourseId ?? this.parkCourseId,
   );
 }
 
@@ -3330,6 +3337,7 @@ class GearRow {
   static const String colCreatedAt = 'created_at';
   static const String colUpdatedAt = 'updated_at';
   static const String colIsDefault = 'is_default';
+  static const String colStravaGearId = 'strava_gear_id';
 
   final String id;
   final String ownerId;
@@ -3344,6 +3352,7 @@ class GearRow {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isDefault;
+  final String? stravaGearId;
 
   const GearRow({
     required this.id,
@@ -3359,6 +3368,7 @@ class GearRow {
     required this.createdAt,
     required this.updatedAt,
     required this.isDefault,
+    this.stravaGearId,
   });
 
   factory GearRow.fromJson(Map<String, dynamic> json) => GearRow(
@@ -3375,6 +3385,7 @@ class GearRow {
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     updatedAt: parseIsoStrictRequired(json['updated_at'], 'updated_at'),
     isDefault: (json['is_default'] as bool?) ?? false,
+    stravaGearId: json['strava_gear_id'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3391,6 +3402,7 @@ class GearRow {
     colCreatedAt: createdAt.toIso8601String(),
     colUpdatedAt: updatedAt.toIso8601String(),
     colIsDefault: isDefault,
+    colStravaGearId: stravaGearId,
   };
 
   GearRow copyWith({
@@ -3407,6 +3419,7 @@ class GearRow {
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? isDefault,
+    String? stravaGearId,
   }) => GearRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -3421,6 +3434,7 @@ class GearRow {
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     isDefault: isDefault ?? this.isDefault,
+    stravaGearId: stravaGearId ?? this.stravaGearId,
   );
 }
 

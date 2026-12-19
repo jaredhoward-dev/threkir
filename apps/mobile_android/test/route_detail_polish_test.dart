@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// Pins the visible UX changes so a refactor that reverts to the
 /// buried-at-bottom layout fails loud:
 ///
-///   1. "Start run" is a FloatingActionButton (always reachable)
-///      — not a `FilledButton` at the end of a 700-line ListView.
+///   1. "Start run" is pinned in the page's bottom bar (always
+///      reachable), not a `FilledButton` at the end of a 700-line
+///      ListView and not a button floating over the page's map
+///      (issue #1631).
 ///   2. The diagnostic `MissingMapTilesHint` is mounted under the
 ///      map so the "still not seeing the map" failure mode is
 ///      diagnosable from the device.
@@ -24,37 +26,25 @@ void main() {
     });
 
     test(
-        'Start run is a FloatingActionButton, gated on '
+        'Start run is pinned in the bottom bar, gated on '
         '`_displayWaypoints.length >= 2`',
         () {
-      // Pre-polish, Start Run lived at the END of the ListView —
-      // after every detail panel. The FAB is the right Material
-      // shape for the primary action; pin it so a refactor that
-      // re-buries it fails this test.
       expect(
-        src.contains('floatingActionButton: canStartRun'),
+        src.contains('bottomBar: canStartRun'),
         isTrue,
-        reason: 'Start Run must be the Scaffold FAB, not an inline '
-            'FilledButton.',
+        reason: 'Start run must be the page\'s pinned bottom bar, a tap '
+            'away wherever the page is scrolled.',
       );
       expect(
-        src.contains('FloatingActionButton.extended('),
-        isTrue,
-        reason: 'Must use the labelled (.extended) variant so the '
-            'green "play" CTA reads as the primary action.',
-      );
-      expect(
-        src.contains("heroTag: 'route_detail_start_run'"),
-        isTrue,
-        reason: 'heroTag pinned so a second Scaffold with another '
-            'FAB on the navigation stack can\'t collide.',
+        src.contains('floatingActionButton:'),
+        isFalse,
+        reason: 'No button floats over a page that draws a map.',
       );
       expect(
         src.contains('canStartRun = _displayWaypoints.length >= 2'),
         isTrue,
-        reason: 'FAB must hide when there\'s no polyline to run — '
-            'clipped-to-empty privacy outcome shouldn\'t offer the '
-            'CTA.',
+        reason: 'Start run must hide when there\'s no polyline to run: a '
+            'clipped-to-empty privacy outcome shouldn\'t offer it.',
       );
     });
 
@@ -64,13 +54,13 @@ void main() {
         () {
       // Negative assertion: the old "Start run with this route"
       // bottom-button must NOT exist anywhere — it would render
-      // a second CTA stacked under the FAB.
+      // a second CTA above the pinned bar.
       expect(
         src.contains("'Start run with this route'"),
         isFalse,
         reason: 'The old bottom-of-list "Start run with this route" '
             'FilledButton must be removed — leaving it duplicates '
-            'the FAB and visually competes with it.',
+            'the pinned Start run and visually competes with it.',
       );
     });
 
@@ -123,17 +113,14 @@ void main() {
     });
 
     test(
-        'bottom-of-list trailing padding leaves room for the FAB to float '
-        'above the last review card',
+        'the page owes no floating-button clearance: the pinned bar takes '
+        'its own room under the scroll view',
         () {
-      // Without trailing padding, the FAB sits on top of the last review
-      // card. The fixed 88 this used to assert ignored the system nav bar,
-      // which adds ~48 on 3-button navigation (issue #666 C5 / decisions
-      // § C20) — `fabScrollClearance` folds that in.
       expect(
-        src.contains('SizedBox(height: fabScrollClearance(context))'),
-        isTrue,
-        reason: 'Bottom-of-scroll padding must clear the FAB.',
+        src.contains('fabScrollClearance('),
+        isFalse,
+        reason: 'Nothing floats over the list, so its end needs no '
+            'button-sized gap.',
       );
     });
 

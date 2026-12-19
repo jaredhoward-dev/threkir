@@ -143,12 +143,12 @@ test('nonsense counts clamp instead of rendering a negative shortfall', () => {
 	assert.equal(nan.wantedTracks, 0);
 });
 
-test('the account page routes its disclosure through this grader', () => {
+test('Download my data routes its disclosure through this grader', () => {
 	// The template is the one place this repo cannot execute, so the
 	// binding between the graded shortfall and the two sentences is
 	// pinned at the source level.
 	const page = readFileSync(
-		resolve('src/routes/settings/account/+page.svelte'),
+		resolve('src/routes/settings/account/data/+page.svelte'),
 		'utf-8',
 	);
 	assert.match(

@@ -536,7 +536,38 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // reserved end-of-page height and main's later work (battery drain, #1649);
 // the largest chunk stayed 299 KB, no dependency changed. 2893 + the same 6 KB
 // of cover.
-export const MAX_CODE_KB = 2899;
+// Raised for park courses on events and posted group runs (PR #1641, issues
+// #1627 and the round's lanes): EventParkCoursePicker in the event editor and
+// the group run form, EventParkCourse on the event and run pages,
+// ParkCourseGroupRuns on a course page, and their read helpers in data.ts.
+// Route-level code only, no dependency change; the largest chunk reads 299 KB.
+// CI measured 2905 KB across 697 files on the branch (run 50494559200)
+// against 2893 across 694 on main (run 50491071946). Locally, against
+// origin/main 6794163e54 with the CI build's placeholder env, 2888 -> 2899 KB,
+// 11.0 KB exact by the client manifest: the three new components 9.4 with
+// 1.7 of stylesheet, the data chunk +0.7, localized.svelte +0.5 and the
+// English core in the store chunk +0.3, less EventMeetPoint's 1.6, which is
+// no longer a chunk of its own. Each new component is already its own
+// chunk, loaded only by the routes that show it, so there was no shell or
+// shared-chunk import to move. 2905 + the same 6 KB of cover.
+// Raised for the Strava archive import and export rework (PR #1639): the
+// multilingual activity-type table (strava_activity_kind.ts), the export CSV
+// reader that replaced strava-zip-header/-date, StravaImportResult, the
+// restore card now on /settings/integrations, and the new
+// /settings/account/data page with runs_csv and the backup writer changes.
+// Route-level code only, no dependency change; the largest chunk reads 299 KB.
+// Locally, against origin/main 6794163e54 with the CI build's placeholder env,
+// 2893 KB across 694 files -> 2912 across 697 (CI read 2912 on run
+// 50498558548), 17.5 KB exact by the client manifest: the integrations route
+// +10.4, the shared chunks +7.8 (the archive reader, activity table and
+// backup modules the integrations and data pages share), the data page 6.4
+// with 0.5 of stylesheet, less the account page's 7.2 that moved there.
+// Every chunk the code budget sums is a chunk a reader may download, so a
+// lazy import would not lower it, and nothing new reached the shell.
+// Stacked on #1641's 2911 after origin/main 95e9990b0e was merged in: a local
+// build of the merged tree reads 2923 KB across 700 files, largest chunk
+// 299 KB. 2923 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2929;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

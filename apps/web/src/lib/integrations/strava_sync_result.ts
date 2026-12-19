@@ -52,6 +52,9 @@ export interface StravaSyncResult {
 	/// the window again. Never true alongside `complete` — a finished window
 	/// leaves nothing to resume.
 	resumable: boolean;
+	/// Runs this walk or an earlier one imported without their GPS track,
+	/// because Strava throttled the request for it; a later sync fetches them.
+	tracksOwed: number;
 	/// Present on the `connect` response only.
 	athleteId: string | null;
 	/// An error the function embedded in an otherwise-2xx body. Forces
@@ -73,6 +76,7 @@ export function parseStravaSyncResult(data: unknown): StravaSyncResult {
 			rateLimited: false,
 			complete: false,
 			resumable: false,
+			tracksOwed: 0,
 			athleteId: null,
 			error: null,
 		};
@@ -87,6 +91,7 @@ export function parseStravaSyncResult(data: unknown): StravaSyncResult {
 		rateLimited: raw.rate_limited === true,
 		complete,
 		resumable: !complete && raw.resumable === true,
+		tracksOwed: importResponseCount(raw.tracks_owed),
 		athleteId: importResponseText(raw.athlete_id),
 		error,
 	};

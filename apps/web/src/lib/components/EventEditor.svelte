@@ -46,6 +46,8 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { WEEKDAY_CODES, weekdayLabel } from '#lib/social/recurrence.ts';
 	import { EVENT_CATEGORIES, isAthleticCategory } from '#lib/social/event_category.ts';
+	import EventParkCoursePicker from '#lib/components/EventParkCoursePicker.svelte';
+	import { isParkCourseNotLiveError, parkCourseIdForSave } from '#lib/social/event_park_course_picker.ts';
 	import { gymTemplateFromInputs } from '#lib/social/event_gym_template.ts';
 	import {
 		editorZone,
@@ -126,6 +128,8 @@
 	let durationMin = $state<number | null>(untrack(() => existing?.duration_min ?? null));
 	let meetLabel = $state(untrack(() => existing?.meet_label ?? ''));
 	let routeId = $state<string>(untrack(() => existing?.route_id ?? ''));
+	let parkCourseId = $state<string>(untrack(() => existing?.park_course_id ?? ''));
+	let parkCourseRefusal = $state<string | null>(null);
 	// `distanceInUnit` holds the value in the user's preferred unit
 	// (km or mi). Conversion to metres happens at save time.
 	let distanceInUnit = $state<number | null>(
@@ -212,6 +216,7 @@
 		durationMin,
 		meetLabel,
 		routeId,
+		parkCourseId,
 		distanceInUnit,
 		paceMin,
 		paceSec,
@@ -260,6 +265,7 @@
 		category = next;
 		if (!isAthleticCategory(next)) {
 			routeId = '';
+			parkCourseId = '';
 			distanceInUnit = null;
 			paceMin = null;
 			paceSec = null;
@@ -610,6 +616,7 @@
 		if (busy) return;
 		busy = true;
 		error = null;
+		parkCourseRefusal = null;
 		try {
 			const startsAt = startIsoFor({ date, time }, startZone);
 			// Pace input is per the user's unit; `pace_target_sec` is
@@ -634,6 +641,7 @@
 					duration_min: durationMin ?? null,
 					meet_label: meetLabel.trim() || null,
 					route_id: athletic ? routeId || null : null,
+					park_course_id: parkCourseIdForSave(category, parkCourseId),
 					distance_m:
 						athletic && distanceInUnit != null ? distanceInUnit * metresPerUnit : null,
 					pace_target_sec: athletic ? paceSecPerKm : null,
@@ -665,6 +673,7 @@
 				duration_min: durationMin ?? undefined,
 				meet_label: meetLabel.trim() || undefined,
 				route_id: athletic ? routeId || null : null,
+				park_course_id: parkCourseIdForSave(category, parkCourseId),
 				distance_m:
 					athletic && distanceInUnit != null ? distanceInUnit * metresPerUnit : undefined,
 				pace_target_sec: athletic ? (paceSecPerKm ?? undefined) : undefined,
@@ -741,8 +750,13 @@
 			dirty.rebaseline();
 			oncreated?.(event);
 		} catch (e: unknown) {
-			const key = existing ? 'eventEditor.updateFailed' : 'eventEditor.createFailed';
-			error = errorCopy(e, m, key, key);
+			if (isParkCourseNotLiveError(e)) {
+				parkCourseRefusal = m('eventCourse.picker.notLive');
+				error = m('eventCourse.picker.notLiveSummary');
+			} else {
+				const key = existing ? 'eventEditor.updateFailed' : 'eventEditor.createFailed';
+				error = errorCopy(e, m, key, key);
+			}
 		} finally {
 			busy = false;
 		}
@@ -959,6 +973,8 @@
 				</div>
 			{/if}
 		</div>
+
+		<EventParkCoursePicker bind:courseId={parkCourseId} bind:refusal={parkCourseRefusal} />
 
 		<fieldset class="courses" data-testid="event-courses" disabled={coursesLoadFailed}>
 			<legend>{m('eventEditor.coursesLegend')} <span class="optional">{m('eventEditor.optional')}</span></legend>

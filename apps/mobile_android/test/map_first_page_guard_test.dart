@@ -38,16 +38,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _handPlaced = <String, int>{
-  'lib/screens/public_route_screen.dart': 1,
-  'lib/screens/route_detail_screen.dart': 1,
   'lib/screens/run_screen.dart': 6,
 };
 
 /// Labelled buttons floating over a map (rule 3) per screen, still owed.
 /// May only shrink.
-const _labelledOverMap = <String, int>{
-  'lib/screens/route_builder_screen.dart': 1,
-};
+const _labelledOverMap = <String, int>{};
 
 /// Map pages whose app bar holds something other than the page's name.
 const _barWithoutTitle = <String, String>{
