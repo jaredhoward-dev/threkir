@@ -1,8 +1,10 @@
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show PageHeading;
 import '../lib/event_gym_template.dart';
+import '../lib/event_park_course_picker.dart' show ParkCourseOption;
 import '../lib/social_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/event_form_sheet.dart';
@@ -17,8 +19,61 @@ class _CapturingSocialService extends SocialService {
     this.plans = const [],
     this.routines = const [],
     this.throwOnPricing,
+    this.throwOnUpdate,
+    this.athleticData = false,
   });
   final Object? throwOnCreate;
+  final Object? throwOnUpdate;
+  final bool athleticData;
+  Map<String, Object?>? capturedUpdate;
+  int athleticDataReads = 0;
+
+  @override
+  Future<void> updateEvent(
+    String id, {
+    required String title,
+    required String category,
+    String? discipline,
+    EventGymTemplate? gymTemplate,
+    String? description,
+    DateTime? startsAt,
+    int? durationMin,
+    String? meetLabel,
+    double? distanceM,
+    String? parkCourseId,
+    int? capacity,
+    required bool isPublic,
+  }) async {
+    capturedUpdate = {
+      'id': id,
+      'title': title,
+      'category': category,
+      'discipline': discipline,
+      'startsAt': startsAt,
+      'durationMin': durationMin,
+      'meetLabel': meetLabel,
+      'distanceM': distanceM,
+      'parkCourseId': parkCourseId,
+      'capacity': capacity,
+      'isPublic': isPublic,
+    };
+    if (throwOnUpdate != null) throw throwOnUpdate!;
+  }
+
+  @override
+  Future<bool> eventHasAthleticData(String eventId) async {
+    athleticDataReads++;
+    return athleticData;
+  }
+
+  @override
+  Future<ParkCourseOption?> fetchParkCourseOption(String id) async =>
+      ParkCourseOption(
+          id: id,
+          name: 'Lake loop',
+          parkName: 'Riverside Park',
+          distanceM: 5000,
+          status: 'live');
   final bool chargesEnabled;
   final List<({String id, String title})> plans;
   final List<({String id, String title})> routines;
@@ -87,6 +142,7 @@ class _CapturingSocialService extends SocialService {
   bool? capturedIsPublic;
   String? capturedTimezone;
   DateTime? capturedStartsAt;
+  String? capturedParkCourseId;
 
   @override
   Future<EventRow> createEvent({
@@ -111,8 +167,10 @@ class _CapturingSocialService extends SocialService {
     int? recurrenceCount,
     bool isPublic = true,
     String? timezone,
+    String? parkCourseId,
   }) async {
     createCalled = true;
+    capturedParkCourseId = parkCourseId;
     capturedTimezone = timezone;
     capturedStartsAt = startsAt;
     capturedTitle = title;
@@ -143,10 +201,12 @@ class _CapturingSocialService extends SocialService {
 class _Launcher extends StatefulWidget {
   final SocialService social;
   final bool clubIsPublic;
+  final EventRow? existing;
   final Future<String?> Function() deviceTimeZone;
   const _Launcher({
     required this.social,
     this.clubIsPublic = true,
+    this.existing,
     this.deviceTimeZone = _noZone,
   });
 
@@ -171,6 +231,7 @@ class _LauncherState extends State<_Launcher> {
                   social: widget.social,
                   clubId: 'club-1',
                   clubIsPublic: widget.clubIsPublic,
+                  existing: widget.existing,
                   deviceTimeZone: widget.deviceTimeZone,
                 );
                 setState(() => _result = r ?? '<cancelled>');
@@ -191,6 +252,7 @@ Future<void> _openSheet(
   WidgetTester tester, {
   bool clubIsPublic = true,
   SocialService? social,
+  EventRow? existing,
   Future<String?> Function() deviceTimeZone = _noZone,
 }) async {
   // Larger viewport so the scrollable form actually paints all rows.
@@ -202,6 +264,7 @@ Future<void> _openSheet(
       home: _Launcher(
           social: social ?? SocialService(),
           clubIsPublic: clubIsPublic,
+          existing: existing,
           deviceTimeZone: deviceTimeZone)));
   await tester.tap(find.text('Open'));
   await tester.pumpAndSettle();
@@ -276,6 +339,15 @@ void main() {
       expect(find.text('Discipline'), findsNothing);
     });
 
+    testWidgets('a run event offers the park course picker; a class does not '
+        '(issue #1627)', (tester) async {
+      await _openSheet(tester);
+      expect(find.byKey(const Key('event-park-course-search')), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Class'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('event-park-course-search')), findsNothing);
+    });
+
     testWidgets('picking Class reveals the discipline field and hides the '
         'athletic distance field', (tester) async {
       await _openSheet(tester);
@@ -301,7 +373,9 @@ void main() {
       expect(toggle, findsOneWidget);
       // Default is public → the members-only switch is off.
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
-      // It's interactive.
+      // It's interactive. The park course field above it (issue #1627) can
+      // push it past the first screen.
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
@@ -687,6 +761,130 @@ void main() {
             'This club has no routine templates yet. Publish a routine to the club first.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('showEventFormSheet — editing an event (issue #1627)', () {
+    // 07:30 UTC on a fixed day, in a zone the tz database knows, so the form
+    // shows the event's own wall clock wherever the test runs.
+    EventRow existingRun({String category = 'run'}) => EventRow(
+          raceStartMode: 'host_go',
+          id: 'event-1',
+          clubId: 'club-1',
+          title: 'Saturday 5k',
+          description: 'Bring water',
+          startsAt: DateTime.utc(2030, 6, 1, 7, 30),
+          timezone: 'UTC',
+          authorId: 'author-1',
+          category: category,
+          isPublic: true,
+          distanceM: 5000,
+          durationMin: 45,
+          meetLabel: 'North gate',
+          capacity: 20,
+          recurrenceFreq: 'weekly',
+          parkCourseId: 'pc1',
+        );
+
+    Future<void> tapSave(WidgetTester tester) async {
+      final btn = find.widgetWithText(FilledButton, 'Save changes');
+      await tester.ensureVisible(btn);
+      await tester.tap(btn);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens filled from the event, with the course linked and no '
+        'recurrence, price or plan fields', (tester) async {
+      final fake = _CapturingSocialService();
+      await _openSheet(tester, social: fake, existing: existingRun());
+      expect(find.widgetWithText(PageHeading, 'Edit event'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Saturday 5k'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '5'), findsOneWidget);
+      expect(find.byKey(const Key('event-park-course-chosen')), findsOneWidget);
+      expect(find.text('Lake loop'), findsOneWidget);
+      expect(find.byKey(const Key('event-form-charge')), findsNothing);
+      expect(find.byKey(const Key('event-form-count')), findsNothing);
+      expect(find.text('Weekly'), findsNothing);
+    });
+
+    testWidgets('an untouched save keeps the start and the course and pops ok',
+        (tester) async {
+      final fake = _CapturingSocialService();
+      await _openSheet(tester, social: fake, existing: existingRun());
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Saturday 5k'), 'Sunday 5k');
+      await tapSave(tester);
+      final u = fake.capturedUpdate!;
+      expect(u['id'], 'event-1');
+      expect(u['title'], 'Sunday 5k');
+      expect(u['category'], 'run');
+      expect(u['startsAt'], isNull);
+      expect(u['parkCourseId'], 'pc1');
+      expect(u['distanceM'], 5000);
+      expect(u['capacity'], 20);
+      expect(fake.createCalled, isFalse);
+      expect(fake.athleticDataReads, 0);
+      expect(find.text('result=ok'), findsOneWidget);
+    });
+
+    testWidgets('clearing the course saves the event with none',
+        (tester) async {
+      final fake = _CapturingSocialService();
+      await _openSheet(tester, social: fake, existing: existingRun());
+      final clear = find.byKey(const Key('event-park-course-clear'));
+      await tester.ensureVisible(clear);
+      await tester.tap(clear);
+      await tester.pump();
+      await tapSave(tester);
+      expect(fake.capturedUpdate!['parkCourseId'], isNull);
+    });
+
+    testWidgets('turning a run with race results into a class asks first; '
+        'Cancel saves nothing, Change type saves the class without the course',
+        (tester) async {
+      final fake = _CapturingSocialService(athleticData: true);
+      await _openSheet(tester, social: fake, existing: existingRun());
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Class'));
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      expect(find.text('Change event type?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(fake.capturedUpdate, isNull);
+
+      await tapSave(tester);
+      await tester
+          .tap(find.byKey(const Key('event-form-category-change-confirm')));
+      await tester.pumpAndSettle();
+      final u = fake.capturedUpdate!;
+      expect(u['category'], 'class');
+      expect(u['parkCourseId'], isNull);
+      expect(u['distanceM'], isNull);
+      expect(find.text('result=ok'), findsOneWidget);
+    });
+
+    testWidgets('a run with no race data becomes a class without the warning',
+        (tester) async {
+      final fake = _CapturingSocialService();
+      await _openSheet(tester, social: fake, existing: existingRun());
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Social'));
+      await tester.pumpAndSettle();
+      await tapSave(tester);
+      expect(fake.athleticDataReads, 1);
+      expect(find.text('Change event type?'), findsNothing);
+      expect(fake.capturedUpdate!['category'], 'social');
+    });
+
+    testWidgets('the server refusing a course that is not live shows beside '
+        'the field and keeps the form open', (tester) async {
+      final fake = _CapturingSocialService(
+          throwOnUpdate: const PostgrestException(
+              message: 'event_park_course_not_live', code: '23514'));
+      await _openSheet(tester, social: fake, existing: existingRun());
+      await tapSave(tester);
+      expect(find.byKey(const Key('event-park-course-refusal')), findsOneWidget);
+      expect(find.textContaining("The event wasn't saved"), findsOneWidget);
+      expect(find.textContaining('result='), findsNothing);
     });
   });
 }

@@ -2023,6 +2023,7 @@ export type Database = {
           meet_lat: number | null
           meet_lng: number | null
           pace_target_sec: number | null
+          park_course_id: string | null
           race_auto_approve: boolean | null
           race_scheduled_offset_s: number | null
           race_start_mode: string
@@ -2058,6 +2059,7 @@ export type Database = {
           meet_lat?: number | null
           meet_lng?: number | null
           pace_target_sec?: number | null
+          park_course_id?: string | null
           race_auto_approve?: boolean | null
           race_scheduled_offset_s?: number | null
           race_start_mode?: string
@@ -2093,6 +2095,7 @@ export type Database = {
           meet_lat?: number | null
           meet_lng?: number | null
           pace_target_sec?: number | null
+          park_course_id?: string | null
           race_auto_approve?: boolean | null
           race_scheduled_offset_s?: number | null
           race_start_mode?: string
@@ -2136,6 +2139,13 @@ export type Database = {
             columns: ["gym_routine_id"]
             isOneToOne: false
             referencedRelation: "public_gym_routines"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_park_course_id_fkey"
+            columns: ["park_course_id"]
+            isOneToOne: false
+            referencedRelation: "park_courses"
             referencedColumns: ["id"]
           },
           {
@@ -8769,6 +8779,17 @@ export type Database = {
         Returns: boolean
       }
       escalate_run_off_route: { Args: { p_run_id: string }; Returns: boolean }
+      event_course_times: {
+        Args: { p_event_id: string; p_instance: string; p_limit?: number }
+        Returns: {
+          effort_id: string
+          run_id: string
+          started_at: string
+          time_seconds: number
+          user_id: string
+        }[]
+      }
+      event_distance_m: { Args: { p_event_id: string }; Returns: number }
       event_gallery_photos: {
         Args: { p_event_id: string; p_instance: string; p_limit?: number }
         Returns: {
@@ -9889,6 +9910,7 @@ export type Database = {
           p_meet_lat: number
           p_meet_lng: number
           p_pace_target_sec?: number
+          p_park_course_id?: string
           p_public_place_ack: boolean
           p_start_time: string
           p_timezone: string
@@ -9956,6 +9978,7 @@ export type Database = {
           id: string
           lat: number
           lng: number
+          park_course: Json
           recurrence_byday: string[]
           recurrence_count: number
           recurrence_freq: string
@@ -10658,6 +10681,7 @@ export type Database = {
           duration_min: number
           host_run: boolean
           id: string
+          park_course: Json
           price_cents: number
           recurrence_byday: string[]
           recurrence_freq: string

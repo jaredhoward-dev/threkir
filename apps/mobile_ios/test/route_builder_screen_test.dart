@@ -23,7 +23,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show AppMenuRow, AppTheme;
+import 'package:ui_kit/ui_kit.dart'
+    show AppMenuRow, AppTheme, MapControlSeat;
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
@@ -245,8 +246,8 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('a refused location is a note over the mode row with Open '
-      'settings, not a banner', (tester) async {
+  testWidgets('a refused location is a note in the panel under the map with '
+      'Open settings, not a banner or a button over the map', (tester) async {
     final store = await _store();
     await tester.pumpWidget(
       MaterialApp(
@@ -266,8 +267,19 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('route-builder-locate')));
     await tester.pump();
     await tester.pump(Duration.zero);
-    expect(find.byKey(const Key('route-builder-locate-note')), findsOneWidget);
+    final note = find.byKey(const Key('route-builder-locate-note'));
+    expect(note, findsOneWidget);
     expect(find.text('Open settings'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('map-first-panel')), matching: note),
+        findsOneWidget);
+    // The stack rides up with the panel, keeping its seat (rule 7).
+    final zoomOut =
+        tester.getRect(find.byKey(const ValueKey('route-builder-zoom-out')));
+    expect(zoomOut.bottom,
+        lessThan(tester.getTopLeft(find.byKey(const ValueKey('map-first-panel'))).dy));
+    expect(800 - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
   });
 
   // a11y: the loop-dialog distance field's only visible label is the
@@ -589,6 +601,33 @@ void main() {
           .map((r) => r.label)
           .toList();
       expect(items, ['Generate loop', 'Route points', 'Clear']);
+    });
+
+    testWidgets('the stack takes the one seat: the gutter in from the end '
+        'edge, the small gap above the mode row, the credit on the bar and '
+        'no labelled button over the map', (tester) async {
+      await pumpPhone(tester, 1);
+      final zoomOut =
+          tester.getRect(find.byKey(const ValueKey('route-builder-zoom-out')));
+      final modeRow = [
+        tester.getRect(find.byKey(const Key('route-builder-draw-toggle'))).top,
+        tester
+            .getRect(find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_ModeToggle'))
+            .top,
+      ].reduce(math.min);
+      expect(screen.width - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
+      expect(modeRow - zoomOut.bottom, closeTo(MapControlSeat.gap, 0.5));
+      expect(tester.getRect(find.byType(MapAttribution)).bottom,
+          closeTo(screen.height - navBar, 0.5));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('map-first-controls')),
+          matching: find.byWidgetPredicate((w) =>
+              w is FilledButton || w is OutlinedButton || w is TextButton),
+        ),
+        findsNothing,
+      );
     });
 
     // MapFirstPage stands the footer and the credit on the bar, and keeps

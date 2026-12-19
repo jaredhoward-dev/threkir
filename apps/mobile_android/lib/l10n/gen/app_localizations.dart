@@ -40787,6 +40787,168 @@ abstract class AppLocalizations {
   /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
   String get runResumedRouteLost;
 
+  /// Club event detail (issue #1627): the line naming the park course a group run runs, opening the course. Web key eventCourse.page.runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs {course}'**
+  String eventCourseRuns(String course);
+
+  /// Club event detail (issue #1627): the course's length, shown when the event gives no distance. Web key eventCourse.page.distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Course distance {distance}'**
+  String eventCourseDistance(String distance);
+
+  /// Club event detail (issue #1627): the event's park course is closed. Web key eventCourse.page.closed.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed right now. Check the course page before you go.'**
+  String get eventCourseClosed;
+
+  /// Club event detail (issue #1627): the event's park course is in a seasonal closure, with its park-local reopening day. Web key eventCourse.page.seasonalReopens.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is in a seasonal closure. It reopens {date}.'**
+  String eventCourseSeasonalReopens(String date);
+
+  /// Club event detail (issue #1627): the event's park course is in a seasonal closure with no reopening day. Web key eventCourse.page.seasonal.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is in a seasonal closure right now.'**
+  String get eventCourseSeasonal;
+
+  /// Park course screen (issue #1627): the heading over the upcoming group runs on this course. Web key parks.groupRuns.courseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group runs on this course'**
+  String get parksGroupRunsCourseTitle;
+
+  /// Park screen (issue #1627): the heading over the upcoming group runs on any of the park's courses. Web key parks.groupRuns.parkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group runs in this park'**
+  String get parksGroupRunsParkTitle;
+
+  /// Park and course screens (issue #1627): the club that hosts a listed group run. Web key parks.groupRuns.hostedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosted by {name}'**
+  String parksGroupRunsHostedBy(String name);
+
+  /// Park and course screens (issue #1627): the runner who posted a listed group run. Web key parks.groupRuns.postedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by {name}'**
+  String parksGroupRunsPostedBy(String name);
+
+  /// Park screen (issue #1627): which of the park's courses a listed group run is on. Web key parks.groupRuns.onCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'On {course}'**
+  String parksGroupRunsOnCourse(String course);
+
+  /// Club event detail (issue #1627): the heading over the going attendees' course times for the occurrence on screen. Web key eventCourse.page.timesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Course times from this run'**
+  String get eventCourseTimesTitle;
+
+  /// Club event detail (issue #1627): the course times are loading. Web key eventCourse.page.timesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading course times…'**
+  String get eventCourseTimesLoading;
+
+  /// Club event detail (issue #1627): no going attendee has a course time from this occurrence yet. Web key eventCourse.page.timesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No course times from this run yet. A time shows here when someone going runs the course at the run.'**
+  String get eventCourseTimesEmpty;
+
+  /// Club event detail (issue #1627): the course times could not be read. The first sentence of web key eventCourse.page.timesFailed; the phone has no page to reload.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the course times.'**
+  String get eventCourseTimesFailed;
+
+  /// "Runs a park course" picker (issue #1627): the field label. Web key eventCourse.picker.label.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs a park course'**
+  String get eventCoursePickerLabel;
+
+  /// "Runs a park course" picker (issue #1627): the search box placeholder. Web key eventCourse.picker.searchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by course or park name'**
+  String get eventCoursePickerSearchPlaceholder;
+
+  /// "Runs a park course" picker (issue #1627): the hint under the search box. Web key eventCourse.picker.hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type two or more letters to find an open park course. The course is linked to the event, so its closures and park rules show with it.'**
+  String get eventCoursePickerHint;
+
+  /// "Runs a park course" picker (issue #1627): the search is running. Web key eventCourse.picker.searching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get eventCoursePickerSearching;
+
+  /// "Runs a park course" picker (issue #1627): the search found no open course. Web key eventCourse.picker.noMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No open park course matches that.'**
+  String get eventCoursePickerNoMatches;
+
+  /// "Runs a park course" picker (issue #1627): the search read failed. Web key eventCourse.picker.searchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search the park courses. Check your connection and try again.'**
+  String get eventCoursePickerSearchFailed;
+
+  /// "Runs a park course" picker (issue #1627): the linked course is loading. Web key eventCourse.picker.loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the course…'**
+  String get eventCoursePickerLoading;
+
+  /// "Runs a park course" picker (issue #1627): the linked course can no longer be read. Web key eventCourse.picker.linkedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This event names a park course that can\'t be shown right now.'**
+  String get eventCoursePickerLinkedUnreadable;
+
+  /// "Runs a park course" picker (issue #1627): the button that removes the linked course. Web key eventCourse.picker.clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove course'**
+  String get eventCoursePickerClear;
+
+  /// "Runs a park course" picker (issue #1627): the hint that an empty Distance shows the course's length. Web key eventCourse.picker.distanceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Distance empty and the listing shows the course\'s {distance}.'**
+  String eventCoursePickerDistanceHint(String distance);
+
+  /// "Runs a park course" picker (issue #1627): the server refused the picked course, shown beside the field. Web key eventCourse.picker.notLive.
+  ///
+  /// In en, this message translates to:
+  /// **'This course isn\'t open to runners right now, so it can\'t be linked. Pick another course or remove it.'**
+  String get eventCoursePickerNotLive;
+
+  /// "Runs a park course" picker (issue #1627): the server refused the picked course, shown as the form error. Web key eventCourse.picker.notLiveSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'The event wasn\'t saved: the park course you picked isn\'t open to runners right now.'**
+  String get eventCoursePickerNotLiveSummary;
+
+  /// "Runs a park course" picker (issue #1627): the linked course has closed since it was linked. Web key eventCourse.picker.closedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed right now. The event keeps the link, and no course times are set while it is closed.'**
+  String get eventCoursePickerClosedNow;
+
   /// Title of the optional 0-10 check-in screen shown before a follow-along session starts
   ///
   /// In en, this message translates to:
@@ -40816,6 +40978,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{score} out of 10'**
   String sessionCheckinScoreSemantics(int score);
+
+  /// Club event detail, organiser only (issue #1627): the action that opens the event edit form, and that form's title. Web key clubEvent.editEventTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit event'**
+  String get eventEditTitle;
+
+  /// Club event edit form: the save button. Web key eventEditor.saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get eventEditSave;
+
+  /// Club event detail: banner after the edit form saved. Web key clubEvent.eventUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Event updated'**
+  String get eventEditUpdated;
+
+  /// Club event edit form: title of the warning before an athletic event with race sessions or results becomes a class or social event. Web key eventEditor.categoryChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change event type?'**
+  String get eventEditCategoryChangeTitle;
+
+  /// Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?'**
+  String get eventEditCategoryChangeWarning;
+
+  /// Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Change type'**
+  String get eventEditCategoryChangeConfirm;
 }
 
 class _AppLocalizationsDelegate

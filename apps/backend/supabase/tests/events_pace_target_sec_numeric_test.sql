@@ -57,8 +57,8 @@ select is(
    where n.nspname = 'public' and p.proname = 'post_group_run'),
   'p_title text, p_weekday text, p_start_time time without time zone, p_cadence text, p_timezone text, '
   'p_meet_label text, p_meet_lat double precision, p_meet_lng double precision, p_public_place_ack boolean, '
-  'p_distance_m numeric, p_pace_target_sec numeric',
-  'post_group_run has one signature, with a numeric pace');
+  'p_distance_m numeric, p_pace_target_sec numeric, p_park_course_id uuid',
+  'post_group_run has one signature, with a numeric pace (and, since 20280223100500, a park course)');
 
 insert into private.feature_flags (name, enabled) values ('clubless_group_runs', true)
 on conflict (name) do update set enabled = true;

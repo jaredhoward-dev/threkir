@@ -1174,6 +1174,166 @@ month is a filter on the same boards, not a stored period and not an entry.
   being the per-effort visibility check on fewer rows, and the close job 0.41 s
   for 20 courses. A `(global_segment_id, started_at)` index would not change
   either, so none was added (decisions § 2511).
+## Group runs on a course (issue #1627, decisions § 3023)
+
+A group run can name the park course it is run on. Backend shipped
+(migrations `20280223100000` .. `20280223100300`). On web the event editor
+links a course (*The picker* below), the event page, the group run page and
+the event cards show it with the course times, and the park page and the
+course page list the upcoming runs (below); the phone does not read the link
+yet.
+
+- **Linked, not copied.** `events.park_course_id` holds the course's id
+  (`on delete set null`). The event copies nothing: its `route_id` is left
+  alone, so the course's closures, staging and permit notice are read from
+  the course whenever the event is shown, and a redrawn line reaches every
+  event that named it.
+- **Only a live course can be chosen.** A trigger on `events` refuses
+  (`23514` `event_park_course_not_live`) a course whose park is not active,
+  whose catalogue segment is not active, or whose status is `closed`. A
+  `seasonal` course can be chosen: it reopens, and a run can be planned for
+  after it does. The check runs for every writer and only when the link is
+  set or changed, so a course that closes or is staged afterwards keeps its
+  events and their past times. What an event on a closed course shows is the
+  page's job, from the course's own status.
+- **Distance.** `event_distance_m(event)` is the event's own distance when
+  one was given, else the course's length. It is derived at read and never
+  written into `events.distance_m`. The web event page and group run page
+  call it (`fetchEventCourseDistanceM`) for an event with no distance of its
+  own and show the answer as "Course distance". The web event lists read the
+  same length from the course embed they already fetch
+  (`EVENT_PARK_COURSE_EMBED`), not one call per row. Mobile still reads
+  `events.distance_m` only.
+- **Course times from this run.** `event_course_times(event, occurrence)`
+  lists, for each person going to that occurrence, their fastest counted
+  time on the course that started between 30 minutes before the occurrence
+  and 2 hours after it. The window is on the effort's start (leaving the
+  start box), is named once in the database (`private.event_course_times_before`
+  / `_after`) and is applied only there. It is narrower than the photo
+  window (2 hours before to 24 hours after) on purpose: that one would count
+  a solo lap later the same day.
+- **Per occurrence.** Attendance is keyed by occurrence, so a weekly series
+  never pools its weeks.
+- **Who reads what.** The read runs as the caller. A reader who cannot read
+  the attendee list reads no times; a time is listed only if the reader can
+  see that run; only efforts the boards count are listed (`ok`, on foot,
+  recorded), for the runner too; blocked pairs do not see each other. A
+  signed-out visitor reads a public event's times on public runs, as they
+  read its attendee list.
+- **Times, not placings.** The read lists times from a run and writes
+  nothing. Official placings stay with club races; race mode is unchanged.
+- **The picker (web).** On a Group run or a Cycle the club event editor
+  has an optional "Runs a park course" field (`EventParkCoursePicker.svelte`
+  inside `EventEditor.svelte`; a Class or a Social has none, and switching to
+  one drops the pick). The host types two or more letters and gets up to 20
+  courses whose own name or whose park's name contains them, closed courses
+  left out, a name that starts with the text first
+  (`social/event_park_course_read.ts` reads, `social/event_park_course_picker.ts`
+  ranks). A staged park's courses and a pulled segment's course are hidden by
+  RLS and never offered. A picked course shows its name, park and length,
+  the park-permit line every course page carries (`parks.groupPermitNotice`,
+  the one string, not a second notice), and a hint that an empty Distance
+  shows the course's length. Create and update write `events.park_course_id`
+  and nothing else: no `route_id`, no `distance_m`. Remove course writes
+  null. The trigger's refusal is shown beside the field in the host's
+  language ("This course isn't open to runners right now…") rather than as a
+  failed save. An event whose course has closed since still shows it, with
+  "This course is closed right now. The event keeps the link, and no course
+  times are set while it is closed."; saving without touching the link is
+  not refused. Unit: `event_park_course_picker.test.ts`. Playwright:
+  `tests-e2e/clubs/event-park-course-picker.spec.ts`. Mobile's event form and
+  the posted group run form have no picker yet.
+  Copy for this list follows *Wording and safety* like every course surface.
+- **On the web event (shipped).** `EventParkCourse.svelte`, on the club
+  event page and the posted group run's page, says "Runs <course>" with a
+  link to the course page, the park's name, the course's length when the
+  event gives no distance, and "Course times from this run" for the
+  occurrence on screen, each time linking to its run. Until the reader
+  picks another occurrence that is the one that started in the last 24
+  hours, else the next, else the last (`courseTimesOccurrence`), so a
+  weekly run's times do not give way to next week's empty list the moment
+  it starts. A `closed` course and
+  a `seasonal` one each get a line on the event (the seasonal line carries
+  the reopening day from `seasonReopensLabel`, the course page's own
+  helper); the link stays. The club page's event rows and next-event card
+  and the dashboard's upcoming-event card say "Runs <course>" as text,
+  because the card is itself a link to the event. Every event read embeds
+  the course (`EVENT_PARK_COURSE_EMBED` in `social/event_park_course.ts`),
+  and an event whose course, segment or park the reader cannot see shows no
+  course block.
+- **On the phone's event screen (shipped, partial).** The club event screen
+  reads the same embed (`eventParkCourseEmbed` in `event_park_course.dart`,
+  a declared parity pair with the web module) and shows
+  `EventParkCourseBlock`: "Runs <course>" with the park's name, opening the
+  course screen by id, the course's length when the event gives no
+  distance, and the closed or seasonal-closure line. The club screen's
+  event rows and next-event card and the Run tab's upcoming-event card say
+  "Runs <course>" as text (the upcoming card's read embeds the course in
+  the RSVP join). The park and course screens list the next five group
+  runs on the phone too (`ParkCourseGroupRuns` over
+  `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
+  the pure part is the `course_group_runs` parity pair). The event screen
+  lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
+  over `event_course_times`, names through `fetchGroupProfiles`, a nameless
+  runner as their `Runner #XXXX` handle, each row opening the run), for the
+  occurrence `courseTimesPickedOccurrence` picks, as web does. The club
+  event form, creating and editing (an organiser's Edit event on the event
+  screen, decisions § 3072), and the posted run form (posting and editing)
+  carry the same picker (`EventParkCoursePicker` over
+  `SocialService.searchParkCoursesForEvent`, the pure half the
+  `event_park_course_picker` parity pair), with the permit line and the
+  not-live refusal beside the field.
+- **In the discovery reads (shipped, web and phone).** `happening_near`
+  (`details.park_course`), `public_events_in_bbox` and `search_public_events`
+  (a `park_course` column) return the course in the embed's shape (migration
+  `20280223100400`, decisions § 3053), so the Near you row, the Discover
+  event search and the Explore Events card say "Runs <course>" through the
+  same parser on each platform. A course whose park or segment is not
+  active is left out and the event is still listed.
+- **Posted group runs.** The host edits a posted run through its event row,
+  and the host-club freeze does not cover this column, so a host sets it
+  like any organiser. `post_group_run` takes the course as
+  `p_park_course_id` (migration `20280223100500`, decisions § 3054) and the
+  same trigger checks it; the form, posting and editing, carries the same
+  picker on web and on the phone.
+
+- **Upcoming group runs on the park and course pages** (web, decisions
+  § 3028). The course page lists the upcoming runs that name the course
+  ("Group runs on this course", in the side column before the notices); the
+  park page lists the runs on any of its courses ("Group runs in this park",
+  under the course cards), each row naming its course. A row is the run's
+  title, its next occurrence on the event's own clock in the reader's
+  locale, and "Hosted by <club>" or, for a posted run, "Posted by <host>"
+  with the Unverified tag; the whole row is a link to the event's page
+  (`/clubs/<slug>/events/<id>`, or `/events/<id>` for a posted run), so the
+  section adds no button. Soonest first, at most five
+  (`COURSE_GROUP_RUNS_SHOWN`), with no "see all" yet. No runs, or a failed
+  read, shows no section at all.
+  - *The read* (`apps/web/src/lib/parks/course_group_runs.ts`, shown by
+    `ParkCourseGroupRuns.svelte`) is a plain select on `events` under the
+    reader's own row security, filtered on `park_course_id`: a signed-out
+    reader gets public events of public clubs that are not hidden, a member
+    also their club's members-only events. No RPC or migration was added.
+    The candidates are a one-off not yet started or a series not past its
+    until-date, and a series is one row at its next occurrence not called
+    off (`nextLiveInstance` over `event_exceptions`), as the club Events tab
+    picks it. A one-off that has started is dropped.
+  - *Posted runs* follow the discovery rules in the client: they leave the
+    list while `clubless_group_runs_enabled()` is false, and a run whose
+    host the reader has blocked is left out. A failed flag or block read
+    hides posted runs. A host who has blocked the reader is not filtered
+    (the reader cannot read that row); that needs a server read and is open.
+  - The course's own status is not checked here: a course that closed after
+    a run named it still lists the run, under the page's own closed notice.
+  - Tests: `course_group_runs.test.ts`;
+    `tests-e2e/parks/park-course-group-runs.spec.ts`.
+
+Still to build: the course picker in the phone event editor and in the
+posting form, the course on the Near you row, the Discover event search and
+the Explore Events layer (each needs its server read to carry the course),
+the event surfaces and the list on the phone's park and course screens, and
+the phone pre-selecting the course when a runner starts recording from the
+event.
 
 ## Where courses are surfaced
 
@@ -3250,6 +3410,18 @@ These gate going live, not the code:
       `private.segment_matcher_version()`.
 
 ## Tests
+
+- Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
+- Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
+  (24 assertions): an open or seasonal course can be chosen and a closed or
+  staged one cannot, on insert and on update; a course that closes later
+  keeps its event and a deleted one detaches it; the distance comes from the
+  course only when the event gives none and is not copied; course times list
+  the going runners' visible, counted times that started in the window, and
+  leave out a later solo lap, a private run, an excluded or under-review
+  effort, a non-attendee, a blocked pair, another week of the same series
+  and a members-only event's attendees; a signed-out visitor reads a public
+  event's.
 
 - Map first (decisions § 2612): the `park_map` pair's shared table
   `fixtures/park_map_cases.json` (`parks/park_map.test.ts`, 65 tests;

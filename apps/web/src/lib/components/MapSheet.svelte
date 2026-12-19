@@ -58,7 +58,7 @@
 		max-height: var(--sheet-peek-max);
 		display: flex;
 		flex-direction: column;
-		padding: 0 var(--space-md) var(--space-md);
+		padding: 0 var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
 		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 		background: var(--color-surface);
 		box-shadow: var(--shadow-lg);
@@ -92,6 +92,7 @@
 		.sheet {
 			position: static;
 			max-height: none;
+			padding-block-end: var(--space-md);
 			border-radius: var(--radius-lg);
 			box-shadow: none;
 			border: 1px solid var(--color-border);

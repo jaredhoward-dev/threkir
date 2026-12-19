@@ -536,7 +536,21 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // reserved end-of-page height and main's later work (battery drain, #1649);
 // the largest chunk stayed 299 KB, no dependency changed. 2893 + the same 6 KB
 // of cover.
-export const MAX_CODE_KB = 2899;
+// Raised for park courses on events and posted group runs (PR #1641, issues
+// #1627 and the round's lanes): EventParkCoursePicker in the event editor and
+// the group run form, EventParkCourse on the event and run pages,
+// ParkCourseGroupRuns on a course page, and their read helpers in data.ts.
+// Route-level code only, no dependency change; the largest chunk reads 299 KB.
+// CI measured 2905 KB across 697 files on the branch (run 50494559200)
+// against 2893 across 694 on main (run 50491071946). Locally, against
+// origin/main 6794163e54 with the CI build's placeholder env, 2888 -> 2899 KB,
+// 11.0 KB exact by the client manifest: the three new components 9.4 with
+// 1.7 of stylesheet, the data chunk +0.7, localized.svelte +0.5 and the
+// English core in the store chunk +0.3, less EventMeetPoint's 1.6, which is
+// no longer a chunk of its own. Each new component is already its own
+// chunk, loaded only by the routes that show it, so there was no shell or
+// shared-chunk import to move. 2905 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2911;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

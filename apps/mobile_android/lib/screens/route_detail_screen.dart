@@ -15,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart'
         DetailPage,
         KeepAliveChild,
         ListCard,
+        MapChromeInsets,
         SectionHeader,
         SheetScaffold,
         StatGrid,
@@ -34,7 +35,6 @@ import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
-import '../fab_clearance.dart';
 import '../local_route_store.dart';
 import '../main.dart' show pendingStartRunWithRoute;
 import '../offline_tile_pack.dart';
@@ -81,6 +81,7 @@ import '../widgets/section_scroll_view.dart';
 import '../widgets/route_share_card.dart';
 import '../widgets/segments_panel.dart';
 import '../widgets/send_route_sheet.dart';
+import '../widgets/pinned_action_bar.dart';
 import '../widgets/pro_upsell_link.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
@@ -1096,13 +1097,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final l10n = AppLocalizations.of(context);
     final unit = widget.preferences.unit;
     final route = widget.route;
-    // Surface the primary "Start run" CTA as a floating action
-    // button so it's always reachable — pre-polish it lived at the
-    // very bottom of the ListView, after description / surface /
-    // tags / segments / reviews, so the user had to scroll past
-    // every detail panel to actually start a run with the route.
     // Hidden when the polyline is empty (clipped-to-empty privacy
-    // outcome) — nothing meaningful to start.
+    // outcome): nothing meaningful to start.
     final canStartRun = _displayWaypoints.length >= 2;
     final climbM = _reversed
         ? reverseClimbM(route.elevationGainMetres, _displayWaypoints,
@@ -1112,21 +1108,19 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     return DetailPage(
       title: route.name,
       moreTooltip: l10n.commonMore,
-      floatingActionButtonLocation: pageFabLocation(context),
-      floatingActionButton: canStartRun
-          ? FloatingActionButton.extended(
-              heroTag: 'route_detail_start_run',
-              // Hand off through the global notifier (HomeScreen listens and
-              // routes into the recorder + pops back to the shell) instead of
-              // popping the route back to the caller. The old pop relied on
-              // whoever pushed this screen handling the returned route, so
-              // Start silently did nothing from any pusher that didn't — the
-              // shared-file import landing, a deep push, etc.
-              onPressed: () => pendingStartRunWithRoute.value = _shownRoute,
-              icon: const Icon(Icons.play_arrow),
-              label: Text(
-                l10n.routeDetailStartRun,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+      bottomBar: canStartRun
+          ? PinnedActionBar(
+              child: FilledButton.icon(
+                key: const Key('route-detail-start-run'),
+                // Hand off through the global notifier (HomeScreen listens and
+                // routes into the recorder + pops back to the shell) instead of
+                // popping the route back to the caller. The old pop relied on
+                // whoever pushed this screen handling the returned route, so
+                // Start silently did nothing from any pusher that didn't — the
+                // shared-file import landing, a deep push, etc.
+                onPressed: () => pendingStartRunWithRoute.value = _shownRoute,
+                icon: const Icon(Icons.play_arrow),
+                label: Text(l10n.routeDetailStartRun),
               ),
             )
           : null,
@@ -1304,7 +1298,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 height: detailMapHeight(viewport.maxHeight),
                 child: _displayWaypoints.length < 2
                     ? _lineUnavailable(theme, l10n)
-                    : LiveRunMap(
+                    : MapChromeInsets(
+                      insets: EdgeInsets.zero,
+                      child: LiveRunMap(
                       track: const [],
                       plannedRoute: _shownLine,
                       showRouteEnds: true,
@@ -1328,6 +1324,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                               _scrubFraction,
                             )
                           : null,
+                    ),
                     ),
               ),
             ),
@@ -1800,9 +1797,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 ),
             ],
 
-            // Trailing bottom-of-scroll padding so the FAB doesn't
-            // sit on top of the last review card.
-            SizedBox(height: fabScrollClearance(context)),
+            const SizedBox(height: 24),
           ],
         ),
       ),

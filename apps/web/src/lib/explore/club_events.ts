@@ -9,6 +9,7 @@
 
 import type { Event } from '#lib/types.ts';
 import { nextLiveInstance } from '#lib/social/event_occurrence.ts';
+import { parseEventParkCourse } from '#lib/social/event_park_course.ts';
 import { compareFoldedNames } from '../segments/catalogue_browse';
 import { eventPath } from '../social/group_run';
 
@@ -32,6 +33,8 @@ export interface ClubEventRow {
 	lat: number;
 	/** A runner's posted group run (decisions § 2982): `club_name` is the host's name. */
 	host_run: boolean;
+	/** The park course the event names (issue #1627), in the event reads' embed shape. */
+	park_course?: unknown;
 }
 
 export interface ClubEvent {
@@ -41,6 +44,8 @@ export interface ClubEvent {
 	next: Date;
 	timezone: string | null;
 	recurring: boolean;
+	/** The park course the event runs (issue #1627); null when it names none or the read could not give it whole. */
+	courseName: string | null;
 }
 
 export interface ClubEventsPin {
@@ -94,7 +99,14 @@ export function groupClubEvents(rows: readonly ClubEventRow[], now: Date = new D
 			};
 			byClub.set(r.club_id, pin);
 		}
-		pin.events.push({ id: r.id, title: r.title, next, timezone: r.timezone, recurring: r.recurrence_freq != null });
+		pin.events.push({
+			id: r.id,
+			title: r.title,
+			next,
+			timezone: r.timezone,
+			recurring: r.recurrence_freq != null,
+			courseName: parseEventParkCourse(r.park_course)?.name ?? null,
+		});
 	}
 	const pins = [...byClub.values()];
 	for (const p of pins) p.events.sort((a, b) => a.next.getTime() - b.next.getTime() || (a.id === b.id ? 0 : a.id < b.id ? -1 : 1));

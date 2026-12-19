@@ -16,6 +16,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/group_run_form_screen.dart';
 import '../lib/screens/group_run_pin_screen.dart';
 import '../lib/screens/group_run_screen.dart';
+import '../lib/event_park_course_picker.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/near_you_section.dart';
 import '../lib/widgets/unverified_tag.dart';
@@ -71,6 +72,7 @@ class _Social extends SocialService {
     required bool publicPlaceAck,
     double? distanceM,
     double? paceSecPerKm,
+    String? parkCourseId,
   }) async {
     posted.add({
       'title': title,
@@ -79,10 +81,33 @@ class _Social extends SocialService {
       'cadence': cadence,
       'timezone': timezone,
       'ack': publicPlaceAck,
+      'parkCourseId': parkCourseId,
     });
     if (postError case final e?) throw e;
     return 'e-new';
   }
+
+  @override
+  Future<List<ParkCourseOption>> searchParkCoursesForEvent(String query) async =>
+      const [
+        ParkCourseOption(
+          id: 'pc1',
+          name: 'Lake Loop',
+          parkName: 'Pocahontas State Park',
+          distanceM: 5000,
+          status: 'open',
+        ),
+      ];
+
+  @override
+  Future<ParkCourseOption?> fetchParkCourseOption(String id) async =>
+      const ParkCourseOption(
+        id: 'pc1',
+        name: 'Lake Loop',
+        parkName: 'Pocahontas State Park',
+        distanceM: 5000,
+        status: 'open',
+      );
 
   @override
   Future<void> updateGroupRun(
@@ -91,12 +116,18 @@ class _Social extends SocialService {
     required String place,
     required double lat,
     required double lng,
+    required String? parkCourseId,
     double? distanceM,
     double? paceSecPerKm,
     DateTime? startsAt,
     String? weekday,
   }) async {
-    updated.add({'id': id, 'title': title, 'startsAt': startsAt});
+    updated.add({
+      'id': id,
+      'title': title,
+      'startsAt': startsAt,
+      'parkCourseId': parkCourseId,
+    });
   }
 }
 
@@ -205,6 +236,7 @@ void main() {
         'cadence': 'weekly',
         'timezone': 'America/New_York',
         'ack': true,
+        'parkCourseId': null,
       });
       // Posted: the form closed.
       expect(find.byKey(const ValueKey('group-run-title')), findsNothing);
@@ -230,6 +262,38 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('group-run-title')), findsOneWidget);
+    });
+
+    testWidgets('a park course picked in the form goes with the post, and a '
+        'course that is not live is refused beside the field (issue #1627)',
+        (tester) async {
+      final social = _Social(
+        postError: const PostgrestException(
+            message: 'event_park_course_not_live', code: '23514'),
+      );
+      await _openForm(tester, social);
+      await _fill(tester);
+      final search = find.byKey(const Key('event-park-course-search'));
+      await tester.ensureVisible(search);
+      await tester.enterText(search, 'lake');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('event-park-course-option-pc1')));
+      await tester.tap(find.byKey(const ValueKey('event-park-course-option-pc1')));
+      await tester.pump();
+      expect(find.byKey(const Key('event-park-course-permit')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('group-run-ack')));
+      await tester.tap(find.byKey(const ValueKey('group-run-ack')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('group-run-submit')));
+      await tester.pumpAndSettle();
+
+      expect(social.posted.single['parkCourseId'], 'pc1');
+      expect(find.byKey(const Key('event-park-course-refusal')), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-title')), findsOneWidget,
+          reason: 'a refused post keeps the form open');
     });
 
     testWidgets('a missing pin is named once Post is pressed', (tester) async {
@@ -272,8 +336,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // The day and time did not move, so the start keeps every RSVP.
-      expect(social.updated.single,
-          {'id': 'e1', 'title': 'Tuesday 10k', 'startsAt': null});
+      expect(social.updated.single, {
+        'id': 'e1',
+        'title': 'Tuesday 10k',
+        'startsAt': null,
+        'parkCourseId': null,
+      });
     });
   });
 

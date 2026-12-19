@@ -29,6 +29,8 @@ function partText(part: NearYouMetaPart): string {
 			return part.name;
 		case 'hosted_by':
 			return m('groupRun.hostedBy', { name: part.name });
+		case 'runs_course':
+			return m('eventCourse.page.runs', { course: part.name });
 		case 'starts':
 			return new Intl.DateTimeFormat(locale, {
 				weekday: 'short',

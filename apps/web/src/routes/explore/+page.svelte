@@ -512,6 +512,7 @@
 					name: run.title,
 					meta: [
 						m('groupRun.hostedBy', { name: c.clubName }),
+						...(run.courseName ? [m('eventCourse.page.runs', { course: run.courseName })] : []),
 						m('explore.eventNext', { when: formatClubEventStart(run, activeFormatLocale()) }),
 					].join(' · '),
 					href: clubEventHref(c, run.id),
@@ -1097,6 +1098,11 @@
 							<a class="row" href={clubEventHref(club, ev.id)} data-testid="explore-card-event-{ev.id}">
 								<span class="row-text">
 									<span class="row-name">{ev.title}</span>
+									{#if ev.courseName}
+										<span class="row-meta" data-testid="explore-card-event-course"
+											>{m('eventCourse.page.runs', { course: ev.courseName })}</span
+										>
+									{/if}
 									<span class="row-meta">{formatClubEventStart(ev, activeFormatLocale())}</span>
 								</span>
 							</a>

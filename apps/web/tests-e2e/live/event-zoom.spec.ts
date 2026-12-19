@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { insertEvent, insertRacePings, insertRaceSession } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { expectStackSeat } from '../fixtures/map-seat';
 
 const SYDNEY_RUN_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 
@@ -60,6 +61,7 @@ test.describe('/live/event/[id]/[instance] — the zoom pair is the control stac
 			await expect(zoomOut).toBeVisible();
 			await expect(page.locator('.race-map .maplibregl-ctrl-zoom-in')).toHaveCount(0);
 			await expect(page.locator('.race-map .maplibregl-ctrl-compass')).toHaveCount(0);
+			await expectStackSeat(page.getByTestId('live-event-controls'));
 
 			// Show everyone is the stack's round button, at its top, shown once the
 			// reader has moved the map (issue #1631 rule 3).

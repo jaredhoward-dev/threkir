@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:core_models/core_models.dart' hide Route;
+import '../lib/event_park_course.dart';
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/screens/group_run_screen.dart';
 import '../lib/social_service.dart';
@@ -14,6 +15,7 @@ EventView _event({
   String title = 'Saturday 5k',
   String? meetLabel,
   DateTime? nextInstanceStart,
+  EventParkCourse? parkCourse,
 }) {
   final when = nextInstanceStart ?? DateTime.now().add(const Duration(hours: 5));
   final row = EventRow(
@@ -33,6 +35,7 @@ EventView _event({
     attendeeCount: 10,
     viewerRsvp: 'going',
     nextInstanceStart: when,
+    parkCourse: parkCourse,
   );
 }
 
@@ -198,6 +201,28 @@ void main() {
     testWidgets('renders meet location label when provided', (tester) async {
       await _pump(tester, _event(meetLabel: 'Bandstand, Hyde Park'));
       expect(find.text('Bandstand, Hyde Park'), findsOneWidget);
+    });
+
+    testWidgets('names the park course the event runs (issue #1627)',
+        (tester) async {
+      await _pump(
+          tester,
+          _event(
+              parkCourse: parseEventParkCourse(const {
+            'id': 'pc1',
+            'slug': 'lake-loop',
+            'status': 'open',
+            'season_reopens_on': null,
+            'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+            'parks': {
+              'name': 'Pocahontas State Park',
+              'slug': 'pocahontas',
+              'region_code': 'US-VA',
+            },
+          })));
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      await _pump(tester, _event());
+      expect(find.byKey(const ValueKey('upcoming-event-course')), findsNothing);
     });
 
     testWidgets('omits meet location when meetLabel is null', (tester) async {

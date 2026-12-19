@@ -4086,6 +4086,26 @@
             "text": "Uma corrida é comparada com os percursos de parque nos nossos servidores pouco depois de ser guardada ou importada, a partir de qualquer dispositivo. Um novo tempo pode demorar alguns minutos a aparecer numa classificação."
           }
         ]
+      },
+      {
+        "heading": "Corridas de grupo num percurso",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Um clube pode fazer a sua corrida de grupo num percurso de parque, e o mesmo pode fazer quem publica uma corrida de grupo. Ao criar ou editar uma corrida em grupo ou um evento de ciclismo, use **Corre-se num percurso de parque** para encontrar um percurso aberto pelo nome dele ou do parque, e escolha-o. O percurso fica ligado ao evento, não é copiado para ele: deixe Distância em branco e o evento mostra o comprimento do percurso."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Ao escolher um percurso, vê também as regras do parque: correr em grupo ou fazer um evento num parque pode exigir uma autorização do parque, por isso informe-se junto do parque antes de ir.",
+              "Só pode escolher um percurso aberto. Se fechar mais tarde, o evento mantém a ligação e indica que o percurso está fechado, ou quando termina um encerramento sazonal.",
+              "A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
+              "Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
+              "A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**.",
+              "Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento."
+            ]
+          }
+        ]
       }
     ],
     "related": [

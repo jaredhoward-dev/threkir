@@ -8,9 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'challenge_list.dart';
 import 'challenge_progress.dart';
 import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
+import 'course_group_runs.dart';
 import 'event_category.dart';
 import 'event_host_cancel.dart';
 import 'event_occurrence.dart';
+import 'event_park_course.dart';
+import 'event_park_course_picker.dart';
 import 'event_photo_window.dart';
 import 'event_gym_template.dart';
 import 'geocoding.dart';
@@ -51,7 +54,8 @@ const String _eventSelectCols =
     'recurrence_byday, recurrence_until, recurrence_count, '
     'category, discipline, gym_template, session_plan_id, gym_routine_id, '
     'race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, '
-    'race_window_length_s, race_auto_approve';
+    'race_window_length_s, race_auto_approve, park_course_id, '
+    '$eventParkCourseEmbed';
 
 /// Parse the `events.recurrence_byday` jsonb array (a list of weekday
 /// short-codes like `['MO','WE']`) into a list of `Weekday`s. Returns
@@ -177,6 +181,10 @@ class EventView {
   /// cancelled occurrence.
   final bool hasLiveOccurrence;
 
+  /// The park course the event says it runs (issue #1627); null when it
+  /// names none or the reader cannot see all of it.
+  final EventParkCourse? parkCourse;
+
   const EventView({
     required this.row,
     required this.byday,
@@ -184,6 +192,7 @@ class EventView {
     required this.viewerRsvp,
     required this.nextInstanceStart,
     this.hasLiveOccurrence = true,
+    this.parkCourse,
   });
 
   RecurrenceFreq? get freq => recurrenceFromString(row.recurrenceFreq);
@@ -1654,6 +1663,7 @@ class SocialService extends ChangeNotifier {
     int? recurrenceCount,
     bool isPublic = true,
     String? timezone,
+    String? parkCourseId,
   }) async {
     final uid = _uid;
     if (uid == null) throw Exception('Not authenticated');
@@ -1680,6 +1690,7 @@ class SocialService extends ChangeNotifier {
       recurrenceCount: recurrenceCount,
       isPublic: isPublic,
       timezone: timezone,
+      parkCourseId: parkCourseId,
     );
     final inserted = await _c
         .from('events')
@@ -1717,6 +1728,7 @@ class SocialService extends ChangeNotifier {
     int? recurrenceCount,
     bool isPublic = true,
     String? timezone,
+    String? parkCourseId,
   }) {
     String? trimToNull(String? s) {
       final t = s?.trim();
@@ -1750,6 +1762,7 @@ class SocialService extends ChangeNotifier {
       'meet_lat': meetLat,
       'meet_lng': meetLng,
       'route_id': athletic ? routeId : null,
+      'park_course_id': athletic ? parkCourseId : null,
       'distance_m': athletic ? distanceM : null,
       'pace_target_sec': athletic ? paceTargetSec : null,
       'capacity': capacity,
@@ -1759,6 +1772,126 @@ class SocialService extends ChangeNotifier {
       'recurrence_until': recurrenceUntil?.toUtc().toIso8601String(),
       'recurrence_count': recurrenceCount,
     };
+  }
+
+  /// Saves the club event edit form. Mirrors web `updateEvent` as
+  /// `EventEditor.svelte` calls it; RLS `is_event_organiser` gates the write.
+  /// [startsAt] is written only when the host moved the start, so an
+  /// untouched start keeps every RSVP keyed to it.
+  Future<void> updateEvent(
+    String id, {
+    required String title,
+    required String category,
+    String? discipline,
+    EventGymTemplate? gymTemplate,
+    String? description,
+    DateTime? startsAt,
+    int? durationMin,
+    String? meetLabel,
+    double? distanceM,
+    String? parkCourseId,
+    int? capacity,
+    required bool isPublic,
+  }) async {
+    await _c
+        .from(EventRow.table)
+        .update(buildUpdateEventPatch(
+          title: title,
+          category: category,
+          discipline: discipline,
+          gymTemplate: gymTemplate,
+          description: description,
+          startsAt: startsAt,
+          durationMin: durationMin,
+          meetLabel: meetLabel,
+          distanceM: distanceM,
+          parkCourseId: parkCourseId,
+          capacity: capacity,
+          isPublic: isPublic,
+        ))
+        .eq(EventRow.colId, id);
+    notifyListeners();
+  }
+
+  /// The `events.update` patch the edit form writes. The phone's form has no
+  /// route, pace or race start fields, so an athletic event keeps those
+  /// columns as they are; a non-athletic one clears them as web's editor
+  /// does, so a category switch cannot leave a race timer on a class.
+  @visibleForTesting
+  static Map<String, dynamic> buildUpdateEventPatch({
+    required String title,
+    required String category,
+    String? discipline,
+    EventGymTemplate? gymTemplate,
+    String? description,
+    DateTime? startsAt,
+    int? durationMin,
+    String? meetLabel,
+    double? distanceM,
+    String? parkCourseId,
+    int? capacity,
+    required bool isPublic,
+  }) {
+    String? trimToNull(String? s) {
+      final t = s?.trim();
+      return (t == null || t.isEmpty) ? null : t;
+    }
+    final athletic = isAthleticEventCategory(category);
+    final isClass = category == 'class';
+    return <String, dynamic>{
+      EventRow.colTitle: title.trim(),
+      EventRow.colCategory: category,
+      EventRow.colDiscipline: isClass ? trimToNull(discipline) : null,
+      EventRow.colGymTemplate: isClass && gymTemplate != null
+          ? <String, dynamic>{
+              'discipline': gymTemplate.discipline,
+              'duration_min': gymTemplate.durationMin,
+            }
+          : null,
+      EventRow.colDescription: trimToNull(description),
+      if (startsAt != null)
+        EventRow.colStartsAt: startsAt.toUtc().toIso8601String(),
+      EventRow.colDurationMin: durationMin,
+      EventRow.colMeetLabel: trimToNull(meetLabel),
+      EventRow.colParkCourseId: athletic ? parkCourseId : null,
+      EventRow.colDistanceM: athletic ? distanceM : null,
+      EventRow.colCapacity: capacity,
+      EventRow.colIsPublic: isPublic,
+      if (!athletic) ...{
+        EventRow.colRouteId: null,
+        EventRow.colPaceTargetSec: null,
+        EventRow.colRaceStartMode: 'host_go',
+        EventRow.colRaceScheduledOffsetS: null,
+        EventRow.colRaceWindowOpenOffsetS: null,
+        EventRow.colRaceWindowLengthS: null,
+        EventRow.colRaceAutoApprove: null,
+      },
+    };
+  }
+
+  /// Whether an event carries any race session or finisher result, read
+  /// before the edit form turns an athletic event into a class or social one.
+  /// Fails safe: an unreadable answer is true, so the host is still warned.
+  /// Mirrors web `eventHasAthleticData`.
+  Future<bool> eventHasAthleticData(String eventId) async {
+    try {
+      final counts = await Future.wait([
+        _c
+            .from('event_results')
+            .select('event_id')
+            .eq('event_id', eventId)
+            .count(),
+        _c
+            .from('race_sessions')
+            .select('event_id')
+            .eq('event_id', eventId)
+            .count(),
+      ]);
+      return counts.any((r) => r.count > 0);
+    } catch (e) {
+      debugPrint('eventHasAthleticData failed: $e');
+      return true;
+    }
   }
 
   Future<List<EventView>> fetchUpcomingEvents(String clubId) async {
@@ -1876,6 +2009,7 @@ class SocialService extends ChangeNotifier {
     required bool publicPlaceAck,
     double? distanceM,
     double? paceSecPerKm,
+    String? parkCourseId,
   }) async {
     final res = await _c.rpc('post_group_run', params: {
       'p_title': title.trim(),
@@ -1889,6 +2023,7 @@ class SocialService extends ChangeNotifier {
       'p_public_place_ack': publicPlaceAck,
       if (distanceM != null) 'p_distance_m': distanceM,
       if (paceSecPerKm != null) 'p_pace_target_sec': paceSecPerKm,
+      'p_park_course_id': ?parkCourseId,
     });
     if (res is! String) throw StateError('post_group_run returned no id');
     notifyListeners();
@@ -1907,6 +2042,7 @@ class SocialService extends ChangeNotifier {
     required String place,
     required double lat,
     required double lng,
+    required String? parkCourseId,
     double? distanceM,
     double? paceSecPerKm,
     DateTime? startsAt,
@@ -1919,6 +2055,7 @@ class SocialService extends ChangeNotifier {
       EventRow.colMeetLng: lng,
       EventRow.colDistanceM: distanceM,
       EventRow.colPaceTargetSec: paceSecPerKm,
+      EventRow.colParkCourseId: parkCourseId,
       if (startsAt != null)
         EventRow.colStartsAt: startsAt.toUtc().toIso8601String(),
       if (weekday != null) EventRow.colRecurrenceByday: [weekday],
@@ -1978,6 +2115,7 @@ class SocialService extends ChangeNotifier {
         attendeeCount: 0, // not needed for the card
         viewerRsvp: 'going',
         nextInstanceStart: instance,
+        parkCourse: parseEventParkCourse(event['park_course']),
       );
     }
     return null;
@@ -2060,6 +2198,7 @@ class SocialService extends ChangeNotifier {
           viewerRsvp: myRsvps[r['id']],
           nextInstanceStart: nexts[r['id']]!,
           hasLiveOccurrence: live[r['id']] ?? true,
+          parkCourse: parseEventParkCourse(r['park_course']),
         ),
     ];
   }
@@ -2126,6 +2265,141 @@ class SocialService extends ChangeNotifier {
       'p_attendance': attendance,
     });
     notifyListeners();
+  }
+
+  /// Courses whose name or whose park's name contains [query], closed ones
+  /// left out, ranked by [mergeParkCourseOptions]; empty for a query too short
+  /// to search on. Throws on a failed read. Mirrors web
+  /// `searchParkCoursesForEvent`.
+  Future<List<ParkCourseOption>> searchParkCoursesForEvent(String query) async {
+    final term = parkCourseSearchTerm(query);
+    if (term == null) return const [];
+    final pattern = literalSubstringPattern(term);
+    final reads = await Future.wait([
+      _c
+          .from('park_courses')
+          .select(parkCourseOptionCols)
+          .neq('status', 'closed')
+          .imatchRegex('global_segments.name', pattern)
+          .limit(parkCourseSearchFetch),
+      _c
+          .from('park_courses')
+          .select(parkCourseOptionCols)
+          .neq('status', 'closed')
+          .imatchRegex('parks.name', pattern)
+          .limit(parkCourseSearchFetch),
+    ]);
+    List<ParkCourseOption> options(Object rows) => [
+          for (final r in (rows as List).cast<Map<String, dynamic>>())
+            if (parkCourseOptionFromRow(r) case final o?) o,
+        ];
+    return mergeParkCourseOptions(options(reads[0]), options(reads[1]), query);
+  }
+
+  /// The course an event names, whatever its status now, or null when the
+  /// reader can no longer see it. Throws on a failed read. Mirrors web
+  /// `fetchParkCourseOption`.
+  Future<ParkCourseOption?> fetchParkCourseOption(String id) async {
+    final row = await _c
+        .from('park_courses')
+        .select(parkCourseOptionCols)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : parkCourseOptionFromRow(row);
+  }
+
+  /// Course times from one occurrence of a run (`event_course_times`, issue
+  /// #1627). The server applies the window, the going list and the reader's
+  /// row security; [eventCourseTimesFromRows] orders and dedupes. Mirrors web
+  /// `fetchEventCourseTimes`, less the names, which the screen reads.
+  Future<List<EventCourseTime>> fetchEventCourseTimes(
+    String eventId,
+    DateTime instance,
+  ) async {
+    final res = await _c.rpc('event_course_times', params: {
+      'p_event_id': eventId,
+      'p_instance': instanceStartKey(instance),
+    }, get: true);
+    return eventCourseTimesFromRows(res is List ? res : const []);
+  }
+
+  /// The upcoming group runs on these park courses (issue #1627), for the
+  /// course and park screens. Mirrors web `fetchCourseGroupRuns`: the
+  /// candidates are a one-off still ahead or a series not past its
+  /// until-date, filtered on the server; throws on a failed events or
+  /// called-off read, and a failed flag or block read hides posted runs, so
+  /// the list shows fewer runs, never one it should not.
+  Future<List<CourseGroupRun>> fetchCourseGroupRuns(
+    List<String> courseIds, {
+    DateTime? now,
+    int limit = courseGroupRunsShown,
+  }) async {
+    if (courseIds.isEmpty) return const [];
+    final at = (now ?? DateTime.now()).toUtc();
+    final nowIso = at.toIso8601String();
+    final data = await _c
+        .from('events')
+        .select(courseGroupRunCols)
+        .inFilter('park_course_id', courseIds.take(kInFilterChunk).toList())
+        .or('starts_at.gte.$nowIso,'
+            'and(recurrence_freq.not.is.null,recurrence_until.is.null),'
+            'and(recurrence_freq.not.is.null,recurrence_until.gte.$nowIso)')
+        .order('starts_at', ascending: true)
+        .limit(kInFilterChunk);
+    final rows = (data as List).cast<Map<String, dynamic>>();
+    if (rows.isEmpty) return const [];
+
+    final hostOwnerIds = <String>{
+      for (final r in rows)
+        if (r['clubs'] case final Map<String, dynamic> c
+            when c['kind'] == 'host' && c['owner_id'] is String)
+          c['owner_id'] as String,
+    }.toList();
+
+    final ids = [for (final r in rows) r['id'] as String];
+    final exceptions = await _c
+        .from('event_exceptions')
+        .select('event_id, instance_start')
+        .inFilter('event_id', ids)
+        .gte('instance_start', nowIso);
+    final cancelled = <String, List<DateTime>>{};
+    for (final x in (exceptions as List)) {
+      final id = (x as Map)['event_id'];
+      final when = parseIsoStrictValue(x['instance_start']);
+      if (id is! String || when == null) continue;
+      (cancelled[id] ??= <DateTime>[]).add(when.toUtc());
+    }
+
+    var hostRunsShown = true;
+    Set<String>? blocked = <String>{};
+    if (hostOwnerIds.isNotEmpty) {
+      hostRunsShown = await fetchClublessGroupRunsEnabled();
+      final uid = _uid;
+      if (uid != null) {
+        try {
+          final b = await _c
+              .from('user_blocks')
+              .select('blocked_id')
+              .eq('blocker_id', uid)
+              .inFilter('blocked_id', hostOwnerIds);
+          blocked = {
+            for (final r in (b as List))
+              if ((r as Map)['blocked_id'] case final String id) id,
+          };
+        } catch (e) {
+          debugPrint('fetchCourseGroupRuns: block read failed: $e');
+          blocked = null;
+        }
+      }
+    }
+    return upcomingCourseGroupRuns(
+      rows,
+      at,
+      cancelled: cancelled,
+      hostRunsShown: hostRunsShown && blocked != null,
+      blockedHostIds: blocked,
+      limit: limit,
+    );
   }
 
   /// Cancelled instance starts for MANY events at once, keyed by event id.

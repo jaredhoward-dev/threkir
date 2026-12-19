@@ -26331,6 +26331,113 @@ class AppLocalizationsPt extends AppLocalizations {
       'Corrida retomada. Não foi possível recuperar a rota que seguia, por isso não há orientação de rota.';
 
   @override
+  String eventCourseRuns(String course) {
+    return 'Percurso: $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Distância do percurso: $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Este percurso está fechado neste momento. Consulte a página do percurso antes de ir.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Este percurso está em encerramento sazonal. Reabre a $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Este percurso está em encerramento sazonal neste momento.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Corridas de grupo neste percurso';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Corridas de grupo neste parque';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Organizado por $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Publicado por $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'Percurso: $course';
+  }
+
+  @override
+  String get eventCourseTimesTitle => 'Tempos no percurso nesta corrida';
+
+  @override
+  String get eventCourseTimesLoading => 'A carregar os tempos do percurso…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Ainda não há tempos no percurso nesta corrida. Aparece aqui um tempo quando alguém que vai corre o percurso durante a corrida.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Não foi possível carregar os tempos do percurso.';
+
+  @override
+  String get eventCoursePickerLabel => 'Corre-se num percurso de parque';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Procurar por nome do percurso ou do parque';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Escreva pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica ligado ao evento, por isso os seus encerramentos e as regras do parque aparecem com ele.';
+
+  @override
+  String get eventCoursePickerSearching => 'A procurar…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Nenhum percurso de parque aberto corresponde.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Não foi possível procurar os percursos de parque. Verifique a ligação e tente novamente.';
+
+  @override
+  String get eventCoursePickerLoading => 'A carregar o percurso…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Este evento indica um percurso de parque que não pode ser mostrado neste momento.';
+
+  @override
+  String get eventCoursePickerClear => 'Remover percurso';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Deixe a distância em branco e o anúncio mostra os $distance do percurso.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Este percurso não está aberto a corredores neste momento, por isso não pode ser ligado. Escolha outro percurso ou remova-o.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'O evento não foi guardado: o percurso de parque que escolheu não está aberto a corredores neste momento.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Este percurso está encerrado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver encerrado.';
+
+  @override
   String get sessionCheckinTitle => 'Check-in';
 
   @override
@@ -26348,6 +26455,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '$score em 10';
   }
+
+  @override
+  String get eventEditTitle => 'Editar evento';
+
+  @override
+  String get eventEditSave => 'Guardar alterações';
+
+  @override
+  String get eventEditUpdated => 'Evento atualizado';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Alterar o tipo de evento?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'Este evento tem sessões de prova ou resultados registados. Alterá-lo para um tipo de aula ou social oculta a classificação e os controlos de prova, deixando esses registos órfãos. Continuar?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Alterar tipo';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52653,6 +52779,113 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Corrida retomada. Não foi possível recuperar a rota que ela seguia, então não há orientação de rota.';
 
   @override
+  String eventCourseRuns(String course) {
+    return 'Percurso: $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Distância do percurso: $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Este percurso está fechado no momento. Confira a página do percurso antes de ir.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Este percurso está em fechamento sazonal. Reabre em $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Este percurso está em fechamento sazonal no momento.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Corridas em grupo neste percurso';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Corridas em grupo neste parque';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Organizado por $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Publicado por $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'Percurso: $course';
+  }
+
+  @override
+  String get eventCourseTimesTitle => 'Tempos no percurso nesta corrida';
+
+  @override
+  String get eventCourseTimesLoading => 'Carregando os tempos do percurso…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Ainda não há tempos no percurso nesta corrida. Um tempo aparece aqui quando alguém que vai corre o percurso durante a corrida.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Não foi possível carregar os tempos do percurso.';
+
+  @override
+  String get eventCoursePickerLabel => 'Acontece em um percurso de parque';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Buscar por nome do percurso ou do parque';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Digite pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica vinculado ao evento, então seus fechamentos e as regras do parque aparecem com ele.';
+
+  @override
+  String get eventCoursePickerSearching => 'Buscando…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Nenhum percurso de parque aberto corresponde.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Não foi possível buscar os percursos de parque. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get eventCoursePickerLoading => 'Carregando o percurso…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Este evento indica um percurso de parque que não pode ser exibido no momento.';
+
+  @override
+  String get eventCoursePickerClear => 'Remover percurso';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Deixe a distância em branco e o anúncio mostra os $distance do percurso.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Este percurso não está aberto a corredores no momento, então não pode ser vinculado. Escolha outro percurso ou remova-o.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'O evento não foi salvo: o percurso de parque que você escolheu não está aberto a corredores no momento.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Este percurso está fechado no momento. O evento mantém o vínculo e nenhum tempo do percurso é contado enquanto ele estiver fechado.';
+
+  @override
   String get sessionCheckinTitle => 'Check-in';
 
   @override
@@ -52670,4 +52903,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String sessionCheckinScoreSemantics(int score) {
     return '$score de 10';
   }
+
+  @override
+  String get eventEditTitle => 'Editar evento';
+
+  @override
+  String get eventEditSave => 'Salvar alterações';
+
+  @override
+  String get eventEditUpdated => 'Evento atualizado';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Alterar o tipo de evento?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'Este evento tem sessões de corrida ou resultados registrados. Alterá-lo para um tipo de aula ou social oculta sua classificação e os controles de corrida, deixando esses registros órfãos. Continuar?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Alterar tipo';
 }

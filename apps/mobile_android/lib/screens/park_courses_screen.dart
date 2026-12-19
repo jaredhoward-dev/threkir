@@ -61,6 +61,7 @@ import '../saved_copy_refresher.dart';
 import '../share_sheet.dart';
 import '../walk_in.dart' show DirectionsEnd, courseDirections, parseWalkIn;
 import '../watch_park_courses.dart' show WatchParkCourses;
+import '../widgets/park_course_group_runs.dart';
 import '../widgets/course_ends_card.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
@@ -1004,6 +1005,13 @@ class _ParkScreenState extends State<ParkScreen> {
             ],
           ),
         ),
+      ParkCourseGroupRuns(
+        parkScope: true,
+        courses: [
+          for (var i = 0; i < _courses.length; i++)
+            (id: _courses[i].course.id, name: names[i]),
+        ],
+      ),
       const SizedBox(height: 16),
       _AboutPark(listing: widget.listing),
     ];
@@ -2249,6 +2257,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                   ),
                   const SizedBox(height: 12),
                   _boardCard(l10n),
+                  ParkCourseGroupRuns(
+                    courses: [(id: course.id, name: segment.name)],
+                  ),
                   if (course.status == 'seasonal' &&
                       course.seasonReopensOn != null) ...[
                     const SizedBox(height: 8),
