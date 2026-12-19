@@ -1,0 +1,176 @@
+import { expect, test } from '../fixtures/test';
+import { USER_A } from '../fixtures/users';
+import { acceptCookieConsent } from '../fixtures/helpers';
+import { openExploreAt } from '../fixtures/heatmap';
+
+/**
+ * The list column of Explore under the Routes tab (issue #1642). On a wide
+ * screen the list beside the map is the page's content: its rows are cards
+ * (`ListCard`), a pick opens the same card the row opened, and an empty view
+ * is one short state naming the closest route or segment, with a way to show
+ * it on the map and "Build a route here". A phone keeps the map-first page
+ * and the sheet's plain rows, whatever the link says.
+ *
+ * The routes in view and the nearest read are stubbed, so nothing depends on
+ * what the seed has near the camera.
+ */
+
+const START: [number, number] = [-104.99, 39.74];
+const EMPTY_AT: [number, number] = [-45, 30];
+const ROUTES_VIEW = '/explore?show=routes&under=routes';
+const SEGMENTS_VIEW = '/explore?show=segments&under=routes';
+const IN_VIEW = /\/rest\/v1\/rpc\/discoverable_routes_in_bbox\b/;
+const NEAREST = /\/rest\/v1\/rpc\/explore_nearest\b/;
+
+const PINS = [
+	{
+		id: '00000000-0000-4000-8000-00000000e101',
+		name: 'Cherry Creek Trail',
+		slug: null,
+		is_featured: false,
+		distance_m: 12500,
+		elevation_m: 80,
+		surface: 'trail',
+		run_count: 9,
+		lng: START[0],
+		lat: START[1],
+		is_official: false,
+	},
+	{
+		id: '00000000-0000-4000-8000-00000000e102',
+		name: 'Wash Park Loop',
+		slug: null,
+		is_featured: false,
+		distance_m: 4200,
+		elevation_m: 12,
+		surface: 'road',
+		run_count: 2,
+		lng: START[0] + 0.008,
+		lat: START[1] - 0.006,
+		is_official: false,
+	},
+];
+
+const FAR_LOOP = [
+	{ layer: 'routes', id: '00000000-0000-4000-8000-00000000e103', name: 'Far Loop', lng: -44, lat: 30, distance_m: 96_000 },
+];
+
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+
+test.describe('Explore list column on a wide screen', () => {
+	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 1300, height: 900 } });
+
+	test.beforeEach(async ({ context }) => {
+		await acceptCookieConsent(context);
+	});
+
+	test('the routes in view are cards, and a card opens what the row opened', async ({ page, mockRoute }) => {
+		await mockRoute(page, IN_VIEW, (route) => route.fulfill(json(PINS)));
+		await mockRoute(page, /\/rest\/v1\/rpc\/clip_route_for_viewer/, (route) =>
+			route.fulfill(
+				json([
+					{ lat: START[1], lng: START[0] },
+					{ lat: START[1] + 0.01, lng: START[0] + 0.01 },
+				]),
+			),
+		);
+		await openExploreAt(page, ROUTES_VIEW, START, 13);
+		await expect(page.getByTestId('explore-run-surface')).toBeVisible({ timeout: 15_000 });
+
+		const cards = page.getByTestId('explore-cards');
+		await expect(cards.locator('.list-card')).toHaveCount(2, { timeout: 15_000 });
+		const wash = page.getByTestId(`explore-row-routes-${PINS[1].id}`);
+		await expect(wash.locator('.list-card-title')).toHaveText('Wash Park Loop');
+		await expect(wash.locator('.list-card-subtitle')).toContainText('Road');
+		await expect(page.getByTestId('explore-list').locator('button.row')).toHaveCount(0);
+
+		await wash.getByRole('button').click();
+		await expect(page.getByTestId('explore-card-title')).toHaveText('Wash Park Loop');
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `/routes/${PINS[1].id}?from=explore`);
+		await page.goBack();
+		await expect(page.getByTestId('explore-card')).toHaveCount(0);
+		await expect(cards.locator('.list-card')).toHaveCount(2);
+	});
+
+	test('an empty view names the closest route, shows it on the map, and offers to build a route here', async ({
+		page,
+		mockRoute,
+	}) => {
+		await mockRoute(page, IN_VIEW, (route) => route.fulfill(json([])));
+		await mockRoute(page, NEAREST, (route) => route.fulfill(json(FAR_LOOP)));
+		await openExploreAt(page, ROUTES_VIEW, EMPTY_AT, 9);
+
+		const empty = page.getByTestId('explore-list-empty');
+		await expect(empty).toBeVisible({ timeout: 15_000 });
+		await expect(empty.getByRole('heading', { level: 3 })).toHaveText('No routes in this part of the map');
+		await expect(empty).toContainText('The closest route is Far Loop');
+		await expect(page.getByTestId('explore-closest')).toHaveCount(0);
+
+		const build = page.getByTestId('explore-build-here');
+		await expect(build).toHaveAttribute('href', /^\/routes\/new\?at=30%2C-45%2C9$/);
+		// One filled primary on the page's content: the way to the closest route.
+		await expect(page.getByTestId('explore').locator('.btn-primary')).toHaveCount(1);
+		await expect(build).not.toHaveClass(/btn-primary/);
+
+		await page.getByTestId('explore-list-show-closest').click();
+		// The map goes to the route, so "Build a route here" now names that place.
+		await expect(build).toHaveAttribute('href', /^\/routes\/new\?at=30%2C-44%2C13$/, { timeout: 15_000 });
+	});
+
+	test('a failed nearest read leaves a plain empty message', async ({ page, mockRoute }) => {
+		await mockRoute(page, IN_VIEW, (route) => route.fulfill(json([])));
+		await mockRoute(page, NEAREST, (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ message: 'boom' }) }),
+		);
+		await openExploreAt(page, ROUTES_VIEW, EMPTY_AT, 9);
+
+		const empty = page.getByTestId('explore-list-empty');
+		await expect(empty).toBeVisible({ timeout: 15_000 });
+		await expect(empty).toContainText('Move the map or zoom out to see more.');
+		await expect(page.getByTestId('explore-list-show-closest')).toHaveCount(0);
+		await expect(page.getByTestId('explore').locator('.btn-primary')).toHaveCount(0);
+		await expect(page.getByTestId('explore-build-here')).toBeVisible();
+	});
+
+	test('the Segments view has the same empty state, worded for segments', async ({ page }) => {
+		await openExploreAt(page, SEGMENTS_VIEW, EMPTY_AT, 9);
+		await expect(page.getByTestId('routes-explore-segments')).toHaveAttribute('aria-current', 'page', { timeout: 15_000 });
+		const empty = page.getByTestId('explore-list-empty');
+		await expect(empty).toBeVisible({ timeout: 15_000 });
+		await expect(empty.getByRole('heading', { level: 3 })).toHaveText('No segments in this part of the map');
+		await expect(page.getByTestId('explore-build-here')).toBeVisible();
+	});
+});
+
+test.describe('Explore list at phone width is unchanged', () => {
+	test.use({ storageState: USER_A.storageStatePath, viewport: { width: 390, height: 844 } });
+
+	test.beforeEach(async ({ context }) => {
+		await acceptCookieConsent(context);
+	});
+
+	test('the Routes tab link still opens the map-first page with plain rows in the sheet', async ({ page, mockRoute }) => {
+		await mockRoute(page, IN_VIEW, (route) => route.fulfill(json(PINS)));
+		await openExploreAt(page, `${ROUTES_VIEW}&view=list`, START, 13);
+		await expect(page.getByTestId('explore-count')).toHaveText('2 in view', { timeout: 15_000 });
+
+		await expect(page.getByTestId('explore-run-surface')).toHaveCount(0);
+		await expect(page.getByTestId('explore-toolbar')).toHaveCount(0);
+		await expect(page.getByTestId('explore-cards')).toHaveCount(0);
+		const sheet = page.getByTestId('explore-sheet');
+		await expect(sheet.locator('.list-card')).toHaveCount(0);
+		await expect(sheet.locator('button.row')).toHaveCount(2);
+	});
+
+	test('an empty view keeps the sheet’s closest rows, not the column’s empty state', async ({ page, mockRoute }) => {
+		await mockRoute(page, IN_VIEW, (route) => route.fulfill(json([])));
+		await mockRoute(page, NEAREST, (route) => route.fulfill(json(FAR_LOOP)));
+		await openExploreAt(page, ROUTES_VIEW, EMPTY_AT, 9);
+
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
+		await expect(page.getByTestId('explore-closest-routes')).toContainText('Far Loop');
+		await expect(page.getByTestId('explore-list-empty')).toHaveCount(0);
+		await expect(page.getByTestId('explore-list-show-closest')).toHaveCount(0);
+		await expect(page.getByTestId('explore-build-here')).toBeVisible();
+	});
+});
