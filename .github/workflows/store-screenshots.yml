@@ -489,13 +489,25 @@ jobs:
             exit 1
           fi
           echo "anon_key=$ANON_KEY" >> "$GITHUB_OUTPUT"
+      # The two apps the simulator runs, built here, after the stack is up
+      # (they carry its anon key) and driven as prebuilt apps. In run
+      # 50125650687 flutter drive's own build timed out asking xcodebuild for the booted device's build settings, and its
+      # retry launched the plain app built above, which has no test in it:
+      # the driver waited 2 h 10 min until the job limit. build-ios-apps.sh
+      # and drive_env.sh carry the detail.
+      - name: Build the capture and preview apps
+        env:
+          SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
+          MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
+        run: bash assets/store/build-ios-apps.sh "$RUNNER_TEMP/store-apps"
       # The newest Pro Max the image offers, created fresh: the model names
       # rotate with every Xcode, and every Pro Max since the 16 is the 6.9"
       # class the App Store slot wants. The suite fails on any other size.
-      # Booted before the store apps build, so the first-boot indexing that
-      # had the host's load average at 500 to 788 for minutes (run
-      # 50509776558) overlaps the build, not the drive; the drive scripts
-      # still wait for the load to settle (drive_env.sh) before they start.
+      # Booted after the store apps build, not before: booted first, its
+      # first-boot indexing took the build from 10 minutes to 26 (run
+      # 50522649470) and then timed out the build's Xcode settings query
+      # (run 50537564701). The drive scripts wait for the load it leaves to
+      # settle before they launch anything (drive_env.sh).
       - name: Boot a 6.9-inch iPhone simulator
         id: sim
         run: |
@@ -514,23 +526,14 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "Booted $devtype on $runtime as $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
-      # The two apps the simulator runs, built here, after the stack is up
-      # (they carry its anon key) and driven as prebuilt apps. In run
-      # 50125650687 flutter drive's own build timed out asking xcodebuild for the booted device's build settings, and its
-      # retry launched the plain app built above, which has no test in it:
-      # the driver waited 2 h 10 min until the job limit. build-ios-apps.sh
-      # and drive_env.sh carry the detail.
-      - name: Build the capture and preview apps
-        env:
-          SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
-          MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
-        run: bash assets/store/build-ios-apps.sh "$RUNNER_TEMP/store-apps"
-      # The Android suite runs in about 4 minutes; 40 is room for a debug
-      # build on the slower simulator, and a ceiling so a stuck driver fails
-      # this step, not the whole job at its limit.
+      # The Android suite runs in about 4 minutes. 50 is room for the drive's
+      # wait for the simulator's first-boot load to settle (up to 20 minutes;
+      # about 18 measured in run 50509776558), the 10 the app has to connect,
+      # and the suite itself (7 in run 50522649470), and a ceiling so a stuck
+      # driver fails this step, not the whole job at its limit.
       - name: Capture the store screens
         id: screens
-        timeout-minutes: 40
+        timeout-minutes: 50
         env:
           STORE_APP: mobile_ios
           STORE_APP_BINARY: ${{ runner.temp }}/store-apps/capture/Runner.app

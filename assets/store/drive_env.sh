@@ -145,16 +145,17 @@ store_reap_previous_drive() {
 # simulator, and a new app install, set its App Intents indexing off
 # (BackgroundShortcutRunner): in run 50509776558 the runner's load average
 # was 506 to 788 for the first four minutes of the capture step and took
-# about 15 to fall below 30, and the drive never connected. Done when the
-# one-minute load stays under STORE_QUIET_LOAD (four per CPU) for three
-# samples in a row; after STORE_QUIET_MAX_S (900) it goes on with a warning,
-# since a drive under load can still pass (run 50496497623's connected).
+# about 15 to fall below 30, and the drive never connected; it stayed above
+# 16 (four per CPU there) for about 18. Done when the one-minute load stays
+# under STORE_QUIET_LOAD (four per CPU) for three samples in a row; after
+# STORE_QUIET_MAX_S (1200) it goes on with a warning, since a drive under
+# load can still pass (run 50496497623's connected).
 store_wait_for_quiet_host() {
   local cpus limit max poll waited=0 quiet=0 load
   [ "$STORE_APP" = mobile_ios ] || return 0
   cpus="$(sysctl -n hw.ncpu)"
   limit="${STORE_QUIET_LOAD:-$((cpus * 4))}"
-  max="${STORE_QUIET_MAX_S:-900}"
+  max="${STORE_QUIET_MAX_S:-1200}"
   poll="${STORE_QUIET_POLL_S:-10}"
   while true; do
     load="$(sysctl -n vm.loadavg | awk '{print $2}')"
