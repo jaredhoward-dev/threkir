@@ -48,7 +48,7 @@ The concern: **an MCP connector that lets a third-party AI client (Claude) act o
 | Tenancy | One user, no tenant | The tenant comes from the grant, chosen on the consent screen, never from a header |
 | Rate limit | Per user: 30 a minute and 1,000 a UTC day. A refused call spends nothing, an unreachable limiter refuses (fails closed), and the refusal is a tool result with `isError` and the wait. | `check_rate_limit` scope `mcp`, **per grant**; the windows aren't decided |
 | Feature gating | `MCP_CONNECTOR_ENABLED` makes every path, discovery included, a 404. Each tool group has a `private.feature_flags` row that is off when absent, read once per request, and leaves `tools/list` honest. Sensitive data also needs the user's own consent stamp. | A plan entitlement or new feature flag (a product decision still open) |
-| Audit | No audit log of grants or tool calls | `dispatch_audit` on grant, refresh, revoke and every tool call, recording argument shapes only |
+| Audit | Tool calls recorded with argument names only (§ 3051); grants, refreshes and revokes not yet | `dispatch_audit` on grant, refresh, revoke and every tool call, recording argument shapes only |
 | Consent screen | Client name and redirect host; a warning when a Claude/Anthropic-named client returns to another host; follows only `https:` or loopback redirects; plain-language can / change / cannot lists in seven locales | Client name, redirect host, an org picker and scopes |
 | Connected apps | A Settings card listing Auth's grants, removed behind a confirm dialog | An org settings list: admins see every grant, users see their own |
 
@@ -145,7 +145,7 @@ FeohLedger-specific: tenant selection on consent, segregation-of-duties gates pe
 
 Threkir built ahead of the standard (decision § 3050 records it) and already meets most of it. To close the rest:
 
-1. **Audit events** (§ 6): log grant use and every tool call with argument shapes only. Threkir has none today. Code, in the `mcp` function.
+1. **Audit events** (§ 6): **tool calls closed** (decisions § 3051, migration `20280222100000`): every `tools/call` writes one `mcp_tool_calls` row with the tool, the argument names only and the outcome, kept 90 days, readable by the runner and in their export. Grant, refresh and revoke are Supabase Auth's own events, which the `mcp` function never sees; whether Auth's audit log records them for OAuth clients on the hosted project is not yet checked.
 2. **Rate limit per principal**: already per user. No change.
 3. **Stays on Supabase Auth, as a recorded deviation** from § 2.4 (CIMD), § 2.5 (loopback on any port), § 2.8 (audience) and § 4 (scopes), each compensated as § 3036, § 3039 and § 3032 describe. Each deviation ends when its upstream item lands: supabase/auth#2895 (CIMD), #2871 (loopback), #2610 / PR #2894 (audience), #2977 (scopes). Then, in that order: advertise CIMD; bind `aud` to the MCP URL and check it in the `mcp` function, *keeping* the role and the refusals; split the writes into a `training:write` scope with step-up. Moving threkir to an in-house authorization server was rejected: it would add a second sign-in implementation beside Supabase Auth only to close gaps that upstream is already fixing, and the compensations are tested.
 4. **Re-check supabase/auth#2820** (400 on `resource` / public client) on the hosted project before it goes live. It is already a deployment checklist step.
