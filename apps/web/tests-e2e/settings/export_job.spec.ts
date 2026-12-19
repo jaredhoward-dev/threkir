@@ -175,11 +175,14 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
 	});
 
-	test('a failed download says so, and Try again asks for a new one', async ({ page }) => {
+	test('a failed download says so, and Try again asks for a new one', async ({
+		page,
+		mockRoute
+	}) => {
 		let status = 'failed';
 		const asked: unknown[] = [];
 		await latestExportIs(page, () => ({ status, format: 'backup', job_id: 'job-1' }));
-		await page.route(`${HUB_URL}/v1/export/jobs`, async (route) => {
+		await mockRoute(page, `${HUB_URL}/v1/export/jobs`, async (route) => {
 			if (route.request().method() === 'POST') {
 				asked.push(route.request().postDataJSON());
 				status = 'queued';
@@ -211,9 +214,9 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
 	});
 
-	test('a refused request stays on the screen with Try again', async ({ page }) => {
+	test('a refused request stays on the screen with Try again', async ({ page, mockRoute }) => {
 		await latestExportIs(page, () => ({ status: 'none' }));
-		await page.route(`${HUB_URL}/v1/export/jobs`, (route) => answer(route, 429, {}));
+		await mockRoute(page, `${HUB_URL}/v1/export/jobs`, (route) => answer(route, 429, {}));
 		await page.goto('/settings/account/data');
 		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
 
