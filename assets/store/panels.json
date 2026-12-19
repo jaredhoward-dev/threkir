@@ -9,13 +9,16 @@
   "panels": [
     { "id": "opener", "kind": "opener", "ground": "ramp", "numbers": [] },
     {
-      "id": "live-run",
-      "kind": "device",
-      "ground": "dark",
-      "theme": "dark",
-      "numbers": [],
-      "claims": ["live_run_map_trace"],
-      "screen": { "capture": "live-run" }
+      "id": "plan",
+      "ground": "light",
+      "theme": "light",
+      "numbers": ["plan"],
+      "claims": ["plan_is_half", "vdot_matches_goal"],
+      "crops": [
+        { "capture": "plan", "from": "plan-header", "to": "plan-week" },
+        { "capture": "plan", "from": "plan-progress", "to": "plan-progress", "optional": true }
+      ],
+      "valign": "center"
     },
     {
       "id": "slowest-km",
@@ -42,6 +45,17 @@
       "dim": ["split-row-"]
     },
     {
+      "id": "coach",
+      "ground": "dark",
+      "theme": "dark",
+      "numbers": [],
+      "valign": "center",
+      "crops": [
+        { "capture": "coach", "from": "coach-context", "to": "coach-context" },
+        { "capture": "coach", "from": "coach-last-exchange", "to": "coach-last-exchange", "gap_px": 24 }
+      ]
+    },
+    {
       "id": "wrist",
       "kind": "watches",
       "targets": ["play-phone"],
@@ -54,18 +68,6 @@
           { "frame": "round", "file": "wear/en-US/04-complication.png" }
         ]
       }
-    },
-    {
-      "id": "plan",
-      "ground": "light",
-      "theme": "light",
-      "numbers": ["plan"],
-      "claims": ["plan_is_half", "vdot_matches_goal"],
-      "crops": [
-        { "capture": "plan", "from": "plan-header", "to": "plan-week" },
-        { "capture": "plan", "from": "plan-progress", "to": "plan-progress", "optional": true }
-      ],
-      "valign": "center"
     },
     {
       "id": "predictor",
@@ -82,15 +84,13 @@
       "callout": { "kind": "predictor", "section": "predictor-row-half", "scale": 1.6 }
     },
     {
-      "id": "coach",
+      "id": "live-run",
+      "kind": "device",
       "ground": "dark",
       "theme": "dark",
       "numbers": [],
-      "valign": "center",
-      "crops": [
-        { "capture": "coach", "from": "coach-context", "to": "coach-context" },
-        { "capture": "coach", "from": "coach-last-exchange", "to": "coach-last-exchange", "gap_px": 24 }
-      ]
+      "claims": ["live_run_map_trace"],
+      "screen": { "capture": "live-run" }
     },
     {
       "id": "club",

@@ -86,7 +86,9 @@ INSERT INTO user_settings (user_id, prefs) VALUES (
     'resting_hr_bpm', 52,
     'max_hr_bpm', 188,
     'weekly_mileage_goal_m', 40000,
-    'coach_personality', 'supportive'
+    'coach_personality', 'supportive',
+    -- Answered, so a capture run after dark shows no live-link prompt.
+    'safety_nudge_dismissed_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
   )
 ) ON CONFLICT (user_id) DO UPDATE SET prefs = EXCLUDED.prefs;
 

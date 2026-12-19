@@ -26,6 +26,7 @@ import '../../lib/widgets/live_run_map.dart';
 import '../../lib/widgets/old_match_note.dart';
 import '../../lib/widgets/pending_sync_banner.dart';
 import '../../lib/widgets/race_predictor_card.dart' show raceLadderSlug;
+import '../../lib/widgets/safety_nudge_banner.dart';
 import 'demo_data.dart';
 
 /// Every place the store capture touches the app's layout, kept in one file so
@@ -273,6 +274,11 @@ abstract final class StoreSelectors {
   static Map<String, Finder> get parkBoardForbidden => {
     'old-match-note': find.descendant(
         of: find.byType(OldMatchNote), matching: find.byType(Text)),
+  };
+
+  /// The after-dark prompt to share a live link, over the recording map.
+  static Map<String, Finder> get liveRunForbidden => {
+    'safety-nudge': find.byType(SafetyNudgeBanner),
   };
 
   /// The banner over a routine that has not reached the server.

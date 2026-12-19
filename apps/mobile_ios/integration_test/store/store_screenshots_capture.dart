@@ -442,7 +442,8 @@ void main() {
           pixelRatio: deviceDpr,
           sections: {
             'live-stats': [StoreSelectors.liveStats],
-          }));
+          },
+          forbidden: StoreSelectors.liveRunForbidden));
       await close();
     } finally {
       location.dispose();
