@@ -33820,5 +33820,21 @@
         "type": "String"
       }
     }
+  },
+  "eventCourseTimesTitle": "Course times from this run",
+  "@eventCourseTimesTitle": {
+    "description": "Club event detail (issue #1627): the heading over the going attendees' course times for the occurrence on screen. Web key eventCourse.page.timesTitle."
+  },
+  "eventCourseTimesLoading": "Loading course times…",
+  "@eventCourseTimesLoading": {
+    "description": "Club event detail (issue #1627): the course times are loading. Web key eventCourse.page.timesLoading."
+  },
+  "eventCourseTimesEmpty": "No course times from this run yet. A time shows here when someone going runs the course at the run.",
+  "@eventCourseTimesEmpty": {
+    "description": "Club event detail (issue #1627): no going attendee has a course time from this occurrence yet. Web key eventCourse.page.timesEmpty."
+  },
+  "eventCourseTimesFailed": "Couldn't load the course times.",
+  "@eventCourseTimesFailed": {
+    "description": "Club event detail (issue #1627): the course times could not be read. The first sentence of web key eventCourse.page.timesFailed; the phone has no page to reload."
   }
 }

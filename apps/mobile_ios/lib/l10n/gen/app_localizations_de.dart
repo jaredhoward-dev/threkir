@@ -26287,4 +26287,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String parksGroupRunsOnCourse(String course) {
     return 'Strecke: $course';
   }
+
+  @override
+  String get eventCourseTimesTitle => 'Streckenzeiten von diesem Lauf';
+
+  @override
+  String get eventCourseTimesLoading => 'Streckenzeiten werden geladen…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Noch keine Streckenzeiten von diesem Lauf. Eine Zeit erscheint hier, sobald jemand, der zugesagt hat, die Strecke beim Lauf läuft.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Die Streckenzeiten konnten nicht geladen werden.';
 }

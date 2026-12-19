@@ -6951,5 +6951,9 @@
   "parksGroupRunsParkTitle": "Gruppenläufe in diesem Park",
   "parksGroupRunsHostedBy": "Veranstaltet von {name}",
   "parksGroupRunsPostedBy": "Eingetragen von {name}",
-  "parksGroupRunsOnCourse": "Strecke: {course}"
+  "parksGroupRunsOnCourse": "Strecke: {course}",
+  "eventCourseTimesTitle": "Streckenzeiten von diesem Lauf",
+  "eventCourseTimesLoading": "Streckenzeiten werden geladen…",
+  "eventCourseTimesEmpty": "Noch keine Streckenzeiten von diesem Lauf. Eine Zeit erscheint hier, sobald jemand, der zugesagt hat, die Strecke beim Lauf läuft.",
+  "eventCourseTimesFailed": "Die Streckenzeiten konnten nicht geladen werden."
 }

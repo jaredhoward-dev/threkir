@@ -6951,5 +6951,9 @@
   "parksGroupRunsParkTitle": "Quedadas en este parque",
   "parksGroupRunsHostedBy": "Organizado por {name}",
   "parksGroupRunsPostedBy": "Publicado por {name}",
-  "parksGroupRunsOnCourse": "Recorrido: {course}"
+  "parksGroupRunsOnCourse": "Recorrido: {course}",
+  "eventCourseTimesTitle": "Tiempos del recorrido en esta salida",
+  "eventCourseTimesLoading": "Cargando los tiempos del recorrido…",
+  "eventCourseTimesEmpty": "Todavía no hay tiempos del recorrido en esta salida. Aquí aparece un tiempo cuando alguien que asiste corre el recorrido durante la salida.",
+  "eventCourseTimesFailed": "No se pudieron cargar los tiempos del recorrido."
 }

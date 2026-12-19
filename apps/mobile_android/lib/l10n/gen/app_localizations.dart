@@ -40732,6 +40732,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On {course}'**
   String parksGroupRunsOnCourse(String course);
+
+  /// Club event detail (issue #1627): the heading over the going attendees' course times for the occurrence on screen. Web key eventCourse.page.timesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Course times from this run'**
+  String get eventCourseTimesTitle;
+
+  /// Club event detail (issue #1627): the course times are loading. Web key eventCourse.page.timesLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading course times…'**
+  String get eventCourseTimesLoading;
+
+  /// Club event detail (issue #1627): no going attendee has a course time from this occurrence yet. Web key eventCourse.page.timesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No course times from this run yet. A time shows here when someone going runs the course at the run.'**
+  String get eventCourseTimesEmpty;
+
+  /// Club event detail (issue #1627): the course times could not be read. The first sentence of web key eventCourse.page.timesFailed; the phone has no page to reload.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the course times.'**
+  String get eventCourseTimesFailed;
 }
 
 class _AppLocalizationsDelegate

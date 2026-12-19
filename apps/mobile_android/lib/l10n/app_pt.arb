@@ -6951,5 +6951,9 @@
   "parksGroupRunsParkTitle": "Corridas de grupo neste parque",
   "parksGroupRunsHostedBy": "Organizado por {name}",
   "parksGroupRunsPostedBy": "Publicado por {name}",
-  "parksGroupRunsOnCourse": "Percurso: {course}"
+  "parksGroupRunsOnCourse": "Percurso: {course}",
+  "eventCourseTimesTitle": "Tempos no percurso nesta corrida",
+  "eventCourseTimesLoading": "A carregar os tempos do percurso…",
+  "eventCourseTimesEmpty": "Ainda não há tempos no percurso nesta corrida. Aparece aqui um tempo quando alguém que vai corre o percurso durante a corrida.",
+  "eventCourseTimesFailed": "Não foi possível carregar os tempos do percurso."
 }

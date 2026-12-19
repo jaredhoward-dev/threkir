@@ -137,6 +137,16 @@ class _EventSocial extends SocialService {
   });
   /// The park course the event names (#1627), as the read parses it.
   EventParkCourse? parkCourse;
+  final courseTimesAsked = <DateTime>[];
+
+  @override
+  Future<List<EventCourseTime>> fetchEventCourseTimes(
+    String eventId,
+    DateTime instance,
+  ) async {
+    courseTimesAsked.add(instance);
+    return const [];
+  }
   /// The event's race start mode (#1306), copied onto its session.
   String startMode;
   int delayCalls = 0;
@@ -1546,6 +1556,8 @@ void main() {
 
     _tallTest('names the course and its park', (tester) async {
       await pumpWith(tester, course('open'));
+      // No going runner has a course time from the occurrence yet.
+      expect(find.byKey(const Key('event-course-times-empty')), findsOneWidget);
       expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
       expect(find.text('Pocahontas State Park'), findsOneWidget);
       expect(find.byKey(const Key('event-park-course-closure')), findsNothing);

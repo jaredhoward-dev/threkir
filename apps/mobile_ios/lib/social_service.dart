@@ -2138,6 +2138,21 @@ class SocialService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Course times from one occurrence of a run (`event_course_times`, issue
+  /// #1627). The server applies the window, the going list and the reader's
+  /// row security; [eventCourseTimesFromRows] orders and dedupes. Mirrors web
+  /// `fetchEventCourseTimes`, less the names, which the screen reads.
+  Future<List<EventCourseTime>> fetchEventCourseTimes(
+    String eventId,
+    DateTime instance,
+  ) async {
+    final res = await _c.rpc('event_course_times', params: {
+      'p_event_id': eventId,
+      'p_instance': instanceStartKey(instance),
+    }, get: true);
+    return eventCourseTimesFromRows(res is List ? res : const []);
+  }
+
   /// The upcoming group runs on these park courses (issue #1627), for the
   /// course and park screens. Mirrors web `fetchCourseGroupRuns`: the
   /// candidates are a one-off still ahead or a series not past its

@@ -26355,4 +26355,19 @@ class AppLocalizationsFr extends AppLocalizations {
   String parksGroupRunsOnCourse(String course) {
     return 'Parcours : $course';
   }
+
+  @override
+  String get eventCourseTimesTitle =>
+      'Temps sur le parcours lors de cette sortie';
+
+  @override
+  String get eventCourseTimesLoading => 'Chargement des temps du parcours…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Aucun temps sur le parcours pour cette sortie pour l\'instant. Un temps s\'affiche ici quand une personne inscrite court le parcours pendant la sortie.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Impossible de charger les temps du parcours.';
 }

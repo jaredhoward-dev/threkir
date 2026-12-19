@@ -4,23 +4,34 @@ import '../event_park_course.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
-import '../preferences.dart' show formatDistanceForPref;
+import '../preferences.dart' show formatDistanceForPref, formatEffortTime;
+import '../runner_handle.dart';
 
 /// The park course a group run says it runs (issue #1627) on the event
 /// screen: "Runs <course>" opening the course, the course's length when the
 /// event gives no distance, and its closure. Mirrors the link, length and
-/// closure lines of web `EventParkCourse.svelte`; the course times list is
-/// not on the phone yet.
+/// closure lines and the "Course times from this run" list of web
+/// `EventParkCourse.svelte`. The screen reads the times and passes them in:
+/// null while they load.
 class EventParkCourseBlock extends StatelessWidget {
   final EventParkCourse course;
   final double? ownDistanceM;
   final VoidCallback onOpen;
+
+  /// The occurrence's course times with each runner's name; null while they
+  /// load.
+  final List<({EventCourseTime time, String? name})>? times;
+  final bool timesFailed;
+  final void Function(String runId)? onOpenRun;
 
   const EventParkCourseBlock({
     super.key,
     required this.course,
     required this.ownDistanceM,
     required this.onOpen,
+    this.times = const [],
+    this.timesFailed = false,
+    this.onOpenRun,
   });
 
   @override
@@ -29,6 +40,8 @@ class EventParkCourseBlock extends StatelessWidget {
     final theme = Theme.of(context);
     final distance = eventCourseDistanceM(ownDistanceM, course.distanceM);
     final closure = eventCourseClosure(course);
+    final muted = theme.textTheme.bodyMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final closureText = switch (closure) {
       null => null,
       EventCourseClosed() => l10n.eventCourseClosed,
@@ -70,6 +83,40 @@ class EventParkCourseBlock extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: 12),
+        Semantics(
+          header: true,
+          child: Text(l10n.eventCourseTimesTitle,
+              style: theme.textTheme.titleSmall),
+        ),
+        const SizedBox(height: 4),
+        if (timesFailed)
+          Text(l10n.eventCourseTimesFailed,
+              key: const Key('event-course-times-failed'),
+              style: muted)
+        else if (times == null)
+          Text(l10n.eventCourseTimesLoading, style: muted)
+        else if (times!.isEmpty)
+          Text(l10n.eventCourseTimesEmpty,
+              key: const Key('event-course-times-empty'), style: muted)
+        else
+          for (final (:time, :name) in times!)
+            ListTile(
+              key: ValueKey('event-course-time-${time.effortId}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(
+                name ??
+                    runnerHandle(time.userId,
+                        handle: l10n.liveRunnerHandle,
+                        anonymous: l10n.liveRunnerAnonymous),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Text(formatEffortTime(time.seconds.roundToDouble()),
+                  style: theme.textTheme.titleSmall),
+              onTap: onOpenRun == null ? null : () => onOpenRun!(time.runId),
+            ),
       ],
     );
   }

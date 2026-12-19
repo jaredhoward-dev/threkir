@@ -24453,4 +24453,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String parksGroupRunsOnCourse(String course) {
     return 'コース：$course';
   }
+
+  @override
+  String get eventCourseTimesTitle => 'このランで出たコースタイム';
+
+  @override
+  String get eventCourseTimesLoading => 'コースタイムを読み込み中…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。';
+
+  @override
+  String get eventCourseTimesFailed => 'コースタイムを読み込めませんでした。';
 }

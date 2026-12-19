@@ -26302,6 +26302,20 @@ class AppLocalizationsPt extends AppLocalizations {
   String parksGroupRunsOnCourse(String course) {
     return 'Percurso: $course';
   }
+
+  @override
+  String get eventCourseTimesTitle => 'Tempos no percurso nesta corrida';
+
+  @override
+  String get eventCourseTimesLoading => 'A carregar os tempos do percurso…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Ainda não há tempos no percurso nesta corrida. Aparece aqui um tempo quando alguém que vai corre o percurso durante a corrida.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Não foi possível carregar os tempos do percurso.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52578,4 +52592,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String parksGroupRunsOnCourse(String course) {
     return 'Percurso: $course';
   }
+
+  @override
+  String get eventCourseTimesTitle => 'Tempos no percurso nesta corrida';
+
+  @override
+  String get eventCourseTimesLoading => 'Carregando os tempos do percurso…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Ainda não há tempos no percurso nesta corrida. Um tempo aparece aqui quando alguém que vai corre o percurso durante a corrida.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Não foi possível carregar os tempos do percurso.';
 }

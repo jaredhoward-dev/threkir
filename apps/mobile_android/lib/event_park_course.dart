@@ -1,6 +1,11 @@
+import 'package:core_models/core_models.dart' show parseIsoStrictValue;
+
+import 'recurrence.dart' show EventRecurrence, expandInstances;
+
 /// The park course an event says it runs (issue #1627), as the event reads
 /// embed it. Mirrors web `social/event_park_course.ts` (`parseEventParkCourse`,
-/// `eventCourseClosure`, `eventCourseDistanceM`).
+/// `eventCourseClosure`, `eventCourseDistanceM`, `eventCourseTimesFromRows`,
+/// `courseTimesOccurrence`, `courseTimesPickedOccurrence`).
 class EventParkCourse {
   final String id;
   final String slug;
@@ -124,4 +129,91 @@ double? eventCourseDistanceM(double? ownDistanceM, Object? derived) {
       ? derived.toDouble()
       : (derived is String ? double.tryParse(derived) : null);
   return metres != null && metres.isFinite && metres > 0 ? metres : null;
+}
+
+class EventCourseTime {
+  final String effortId;
+  final String runId;
+  final String userId;
+  final DateTime startedAt;
+  final double seconds;
+
+  const EventCourseTime({
+    required this.effortId,
+    required this.runId,
+    required this.userId,
+    required this.startedAt,
+    required this.seconds,
+  });
+}
+
+/// `event_course_times` rows as the list shows them: fastest first, the
+/// earlier start first on a tie, one line per runner, malformed rows dropped.
+List<EventCourseTime> eventCourseTimesFromRows(List<Object?>? rows) {
+  final out = <EventCourseTime>[];
+  for (final raw in rows ?? const <Object?>[]) {
+    final row = _one(raw);
+    if (row == null) continue;
+    final effortId = _text(row['effort_id']);
+    final runId = _text(row['run_id']);
+    final userId = _text(row['user_id']);
+    final startedAt = parseIsoStrictValue(row['started_at']);
+    final t = row['time_seconds'];
+    final seconds = t is num ? t.toDouble() : (t is String ? double.tryParse(t) : null);
+    if (effortId == null || runId == null || userId == null || startedAt == null) {
+      continue;
+    }
+    if (seconds == null || !seconds.isFinite || seconds <= 0) continue;
+    out.add(EventCourseTime(
+      effortId: effortId,
+      runId: runId,
+      userId: userId,
+      startedAt: startedAt,
+      seconds: seconds,
+    ));
+  }
+  out.sort((a, b) {
+    final c = a.seconds.compareTo(b.seconds);
+    return c != 0 ? c : a.startedAt.compareTo(b.startedAt);
+  });
+  final seen = <String>{};
+  return [for (final t in out) if (seen.add(t.userId)) t];
+}
+
+/// How long after an occurrence starts a screen keeps showing its course
+/// times.
+const Duration courseTimesRecent = Duration(hours: 24);
+
+/// The occurrence whose course times a screen shows with no occurrence
+/// picked: the one that started in the last day, so the times from this
+/// morning's run are not replaced by next week's empty list the moment it
+/// starts; else [next] (null once no occurrence is left); else, for a run
+/// that has ended, its last.
+DateTime courseTimesOccurrence(
+  EventRecurrence event,
+  DateTime? next,
+  DateTime now,
+) {
+  final recent = expandInstances(event, now.subtract(courseTimesRecent), now);
+  if (recent.isNotEmpty) return recent.last;
+  if (next != null) return next;
+  final past = expandInstances(event, event.startsAt, now, max: 5000);
+  return past.isNotEmpty ? past.last : event.startsAt;
+}
+
+/// The occurrence whose course times a screen with an occurrence picker
+/// shows. The picker offers only occurrences still ahead, so until the
+/// reader picks one that is not the next, the screen falls back to
+/// [courseTimesOccurrence].
+DateTime courseTimesPickedOccurrence(
+  EventRecurrence event,
+  DateTime? next,
+  DateTime? picked,
+  DateTime now,
+) {
+  final isNext =
+      picked != null && next != null && picked.isAtSameMomentAs(next);
+  return picked == null || isNext
+      ? courseTimesOccurrence(event, next, now)
+      : picked;
 }

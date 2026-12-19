@@ -26280,4 +26280,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String parksGroupRunsOnCourse(String course) {
     return 'Recorrido: $course';
   }
+
+  @override
+  String get eventCourseTimesTitle => 'Tiempos del recorrido en esta salida';
+
+  @override
+  String get eventCourseTimesLoading => 'Cargando los tiempos del recorrido…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Todavía no hay tiempos del recorrido en esta salida. Aquí aparece un tiempo cuando alguien que asiste corre el recorrido durante la salida.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'No se pudieron cargar los tiempos del recorrido.';
 }

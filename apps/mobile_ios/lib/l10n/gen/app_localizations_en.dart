@@ -25988,4 +25988,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String parksGroupRunsOnCourse(String course) {
     return 'On $course';
   }
+
+  @override
+  String get eventCourseTimesTitle => 'Course times from this run';
+
+  @override
+  String get eventCourseTimesLoading => 'Loading course times…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'No course times from this run yet. A time shows here when someone going runs the course at the run.';
+
+  @override
+  String get eventCourseTimesFailed => 'Couldn\'t load the course times.';
 }
