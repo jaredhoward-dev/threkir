@@ -7,7 +7,7 @@
 --
 -- notifications_kind_check is the full list from 20280108170000 plus one kind.
 -- notifications is a high-volume table (docs/backend/migration_locks.md), so
--- the widened CHECK is added NOT VALID and validated alone in 20280220100001.
+-- the widened CHECK is added NOT VALID and validated alone in 20280223100001.
 
 alter table notifications drop constraint notifications_kind_check;
 alter table notifications

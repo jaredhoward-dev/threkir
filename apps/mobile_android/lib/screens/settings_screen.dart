@@ -295,6 +295,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   api: widget.apiClient,
                   settingsSync: widget.settingsSync,
                   preferences: widget.preferences,
+                  gymStore: widget.gymStore,
                 ),
               ),
           ),

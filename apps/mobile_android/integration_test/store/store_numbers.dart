@@ -261,7 +261,14 @@ Future<Map<String, Object?>> sessionPlanNumbers(
   final steps = expandSessionSteps(SessionPlanInput(
     blocks: [
       for (final b in data.blocks)
-        SessionPlanBlockInput(id: b.id, position: b.position, name: b.name),
+        SessionPlanBlockInput(
+          id: b.id,
+          position: b.position,
+          name: b.name,
+          rounds: b.rounds,
+          restBetweenS: b.restBetweenS,
+          restBetweenRoundsS: b.restBetweenRoundsS,
+        ),
     ],
     items: [
       for (final it in data.items)

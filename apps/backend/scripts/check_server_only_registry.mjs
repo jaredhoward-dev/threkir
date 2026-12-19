@@ -80,6 +80,7 @@ export const SUITE_FILE = join(
 const CREATE_ROUTINE =
   /^create\s+(?:or\s+replace\s+)?(?:function|procedure)\s+([a-z_0-9."]+)\s*\(/i;
 const RETURNS_TRIGGER = /\)\s*returns\s+trigger\b/i;
+const DROP_ROUTINE = /^drop\s+(?:function|procedure|routine)\s+(?:if\s+exists\s+)?([a-z_0-9."]+)/i;
 const GRANT_OR_REVOKE =
   /^(grant|revoke)\s+(?:grant\s+option\s+for\s+)?(.+?)\s+on\s+(all\s+(?:functions|procedures|routines)\s+in\s+schema|function|procedure|routine)\s+(.+?)\s+(?:to|from)\s+(.+)$/is;
 const ALTER_DEFAULT_ROUTINES =
@@ -191,6 +192,16 @@ export function serverOnlyFamily(migrations) {
       const created = CREATE_ROUTINE.exec(statement);
       if (created) {
         returnsTrigger.set(qualify(created[1]), RETURNS_TRIGGER.test(statement));
+        continue;
+      }
+
+      // A dropped routine has no privileges left to assert; a later create
+      // and revoke puts it back in the family.
+      const dropped = DROP_ROUTINE.exec(statement);
+      if (dropped) {
+        const routine = qualify(dropped[1]);
+        revoked.delete(routine);
+        returnsTrigger.delete(routine);
         continue;
       }
 

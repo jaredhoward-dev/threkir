@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { pressDone } from '../fixtures/session-runner';
 
 /**
  * Session follow-along player — the two control paths a yoga / pilates
@@ -41,7 +42,7 @@ test.describe('/sessions/[id] — follow-along skip + pause', () => {
 		const title = `e2e-skippause ${discipline} ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline })
 			.select('id')
 			.single();
 		if (error) throw error;
@@ -119,9 +120,9 @@ test.describe('/sessions/[id] — follow-along skip + pause', () => {
 		await expect(band.getByTestId('session-step-name')).toHaveText('Warrior II');
 		await band.getByTestId('session-skip').click();
 		await expect(band.getByTestId('session-step-name')).toHaveText('Triangle');
-		await band.getByTestId('session-done').click();
+		await pressDone(runner);
 		await expect(band.getByTestId('session-step-name')).toHaveText('Tree');
-		await band.getByTestId('session-done').click();
+		await pressDone(runner);
 
 		await expect(runner).toBeHidden({ timeout: 10_000 });
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });

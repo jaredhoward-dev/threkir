@@ -9350,6 +9350,9 @@ class ApiClient {
             SessionPlanBlockRow.colPlanId: plan.id,
             SessionPlanBlockRow.colPosition: b.position,
             SessionPlanBlockRow.colName: b.name,
+            SessionPlanBlockRow.colRounds: b.rounds,
+            SessionPlanBlockRow.colRestBetweenS: b.restBetweenS,
+            SessionPlanBlockRow.colRestBetweenRoundsS: b.restBetweenRoundsS,
           },
       ], onConflict: SessionPlanBlockRow.colId);
     }
@@ -12510,14 +12513,21 @@ typedef FoodLogInput = ({
 
 /// One block in a [ApiClient.createSessionPlan] call. `id` is client-minted so
 /// an item can reference it in the same insert without a server round-trip.
+/// [rounds] is 1-10; [restBetweenS] is the rest between the moves of a round
+/// and [restBetweenRoundsS] the rest between rounds (null falls back to
+/// [restBetweenS], 0 means none), the `session_plan_blocks` CHECKs of
+/// migration 20280218120000.
 typedef SessionPlanBlockInput = ({
   String id,
   int position,
   String? name,
+  int rounds,
+  int? restBetweenS,
+  int? restBetweenRoundsS,
 });
 
 /// One movement item in a [ApiClient.createSessionPlan] call. [kind] is the raw
-/// `'hold' | 'reps' | 'flow'` wire value; [blockId] references a
+/// `'hold' | 'reps' | 'flow' | 'rest'` wire value; [blockId] references a
 /// [SessionPlanBlockInput.id] (or null for a flat, blockless plan).
 typedef SessionPlanItemInput = ({
   String id,

@@ -178,7 +178,7 @@ func (c *SupabaseClient) NotifyDataExportReady(ctx context.Context, exportJobID 
 }
 
 // NotifyDataExportFailed announces an export that could not be made, with the
-// same one-time stamp (migration 20280220100000).
+// same one-time stamp (migration 20280223100000).
 func (c *SupabaseClient) NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error) {
 	params := map[string]any{"p_export_job_id": exportJobID}
 	var announced bool

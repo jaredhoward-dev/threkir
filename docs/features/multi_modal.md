@@ -1081,7 +1081,14 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   day's goal rises instead of leaving you under-fuelled. Avoids the
   double-count the old activity-multiplier-only target would create
   (decisions §134). *(Shipped on web and mobile — `exercise_calories.dart`'s
-  `exerciseCaloriesForDay` is wired into `nutrition_screen.dart`.)*
+  `exerciseCaloriesForDay` is wired into `nutrition_screen.dart`.)* A run is
+  1.036 kcal per kg per km; a gym session is MET x kg x hours, 5.0 MET for
+  lifting (2024 Adult Compendium 02052) but, for a follow-along session (a
+  workout naming `session_plan_id`), the MET of its logged
+  `session_discipline` (yoga 2.3, Pilates 2.8, stretching 2.3, power yoga
+  4.0, ...; 3.5 when unknown), so an hour of yoga no longer adds a lifting
+  session's calories to the goal (decisions § 3047,
+  [session_planner.md](session_planner.md)).
 
 ```
   Nutrition                              Wed 4 Jun

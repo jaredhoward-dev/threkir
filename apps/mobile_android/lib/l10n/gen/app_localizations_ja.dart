@@ -1459,7 +1459,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bodyMetricsConsentSubtitle =>
-      'このオプションがオンの間に限り、Threkirはあなたの性別、身長、体重の履歴、月経周期や妊娠に関する情報（ある場合）、アクティビティとともに記録された心拍数、プランの心拍数目標、心拍数に影響する服薬の設定、食事記録を保存し、これらと生年月日を健康データとして（GDPR 第9条(2)(a)）、トレーニングと栄養目標のパーソナライズ、および性別・年齢区分別のセグメントのランキングへの振り分けに使用します。オフにして保存すると同意が撤回され、これらのデータが削除されます。生年月日は年齢の記録として残ります。';
+      'このオプションがオンの間に限り、Threkirはあなたの性別、身長、体重の履歴、月経周期や妊娠に関する情報（ある場合）、アクティビティとともに記録された心拍数、プランの心拍数目標、心拍数に影響する服薬の設定、食事記録、セッション前のチェックインのスコア、セッション前のチェックインのスコアを保存し、これらと生年月日を健康データとして（GDPR 第9条(2)(a)）、トレーニングと栄養目標のパーソナライズ、および性別・年齢区分別のセグメントのランキングへの振り分けに使用します。オフにして保存すると同意が撤回され、これらのデータが削除されます。生年月日は年齢の記録として残ります。';
 
   @override
   String get bodyMetricsHeight => '身長';
@@ -1499,7 +1499,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get bodyMetricsWithdrawBody =>
-      '性別、身長、体重の履歴、月経周期や妊娠に関する情報（ある場合）、アクティビティとともに記録された心拍数、プランの心拍数目標、心拍数に影響する服薬の設定、食事記録が完全に削除されます。アクティビティ自体は残ります。生年月日は年齢の記録として残りますが、健康データとしては使われなくなります。この操作は元に戻せません。';
+      '性別、身長、体重の履歴、月経周期や妊娠に関する情報（ある場合）、アクティビティとともに記録された心拍数、プランの心拍数目標、心拍数に影響する服薬の設定、食事記録、セッション前のチェックインのスコア、セッション前のチェックインのスコアが完全に削除されます。アクティビティ自体は残ります。生年月日は年齢の記録として残りますが、健康データとしては使われなくなります。この操作は元に戻せません。';
 
   @override
   String get bodyMetricsWithdrawConfirm => '撤回して削除';
@@ -2168,7 +2168,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get setupHealthConsent =>
-      'Threkirが私の性別、身長、体重の履歴、月経周期や妊娠に関する情報（ある場合）、アクティビティとともに記録された心拍数、プランの心拍数目標、心拍数に影響する服薬の設定、食事記録を保存し、これらと生年月日を健康データとして（GDPR 第9条(2)(a)）、トレーニングと栄養目標のパーソナライズ、および性別・年齢区分別のセグメントのランキングへの振り分けに使用することに同意します。この同意はいつでも撤回できます。';
+      'Threkirが私の性別、身長、体重の履歴、月経周期や妊娠に関する情報（ある場合）、アクティビティとともに記録された心拍数、プランの心拍数目標、心拍数に影響する服薬の設定、食事記録、セッション前のチェックインのスコア、セッション前のチェックインのスコアを保存し、これらと生年月日を健康データとして（GDPR 第9条(2)(a)）、トレーニングと栄養目標のパーソナライズ、および性別・年齢区分別のセグメントのランキングへの振り分けに使用することに同意します。この同意はいつでも撤回できます。';
 
   @override
   String get setupPrivacyTitle => 'ランは誰が見られる？';
@@ -14216,6 +14216,44 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunSaved => 'セッションを保存しました';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return '$planをステップ$stepから再開しますか？';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return '$planは12時間以上前に途中で終了しています。ここまでの内容を途中までのワークアウトとして保存しますか？';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$planはその後変更されたため再開できません。ここまでの内容を途中までのワークアウトとして保存しますか？';
+  }
+
+  @override
+  String sessionResumeFinishPrompt(String plan) {
+    return '$planは完了しましたが、保存されていません。今すぐ保存しますか？';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => '保存を完了';
+
+  @override
+  String get sessionResumeResume => '再開';
+
+  @override
+  String get sessionResumeSavePartial => '途中まで保存';
+
+  @override
+  String get sessionResumeDiscard => '破棄';
+
+  @override
+  String get sessionResumeDiscarded => '未完了のセッションを破棄しました';
+
+  @override
+  String get sessionResumePartialSaved => '途中までのワークアウトを保存しました';
+
+  @override
   String get sessionRunSaveFailed => 'セッションを保存できませんでした';
 
   @override
@@ -14243,6 +14281,39 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionRunSwitchSides => '反対側に切り替え';
+
+  @override
+  String get sessionRunStartStep => 'スタート';
+
+  @override
+  String get sessionRunGetReady => '準備して';
+
+  @override
+  String get sessionRunBack => '戻る';
+
+  @override
+  String get sessionRunRestart => 'ステップをやり直す';
+
+  @override
+  String get sessionRunGo => 'はじめ';
+
+  @override
+  String get sessionRest => '休憩';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name・$seconds秒';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'ラウンド $round / $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return '次：$step';
+  }
 
   @override
   String get coachingTitle => 'アスリートとコーチ';
@@ -24613,4 +24684,23 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
+
+  @override
+  String get sessionCheckinTitle => 'チェックイン';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return '前回：$score';
+  }
+
+  @override
+  String get sessionCheckinStart => '開始';
+
+  @override
+  String get sessionCheckinSkip => 'スキップ';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '10段階中$score';
+  }
 }

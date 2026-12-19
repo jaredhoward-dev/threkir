@@ -2390,6 +2390,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// signed in, kept for the new-device alert. Observed data about the
 		// subject, so it ships; it holds no User-Agent and no IP to redact.
 		{name: "sign_in_devices.json", table: schema.TableSignInDevices, filter: uidEq, sel: "*"},
+		// mcp_tool_calls — which tools a connected assistant called, the
+		// argument names and the outcome, never the values (90-day record).
+		{name: "mcp_tool_calls.json", table: schema.TableMcpToolCalls, filter: uidEq, sel: "*"},
 		// live_run_pings — short-TTL but in-flight rows may exist
 		// when an export is taken.
 		{name: "live_run_pings.json", table: schema.TableLiveRunPings, filter: uidEq, sel: "*"},

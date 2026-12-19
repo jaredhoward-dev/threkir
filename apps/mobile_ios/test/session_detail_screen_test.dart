@@ -83,6 +83,7 @@ class _PlanFakeApi extends ApiClient {
           authorId: 'me',
           title: _longTitle,
           isPublic: false,
+          waitBetweenSteps: false,
           createdAt: DateTime.utc(2026, 1, 1),
           updatedAt: DateTime.utc(2026, 1, 1),
         ),
@@ -97,6 +98,100 @@ class _PlanFakeApi extends ApiClient {
             reps: 10,
             perSide: false,
             cue: 'Move with the breath, slowly and evenly',
+          ),
+        ],
+        isOfficial: false,
+      );
+}
+
+/// A two-round circuit of reps moves with a 15 s rest between them, so the
+/// runner shows the round and a rest previews the next move.
+class _CircuitFakeApi extends ApiClient {
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<({
+    SessionPlanRow plan,
+    List<SessionPlanBlockRow> blocks,
+    List<SessionPlanItemRow> items,
+    bool isOfficial,
+  })?> fetchSessionPlan(String id) async => (
+        plan: SessionPlanRow(
+          id: id,
+          authorId: 'me',
+          title: 'Circuit',
+          isPublic: false,
+          waitBetweenSteps: false,
+          createdAt: DateTime.utc(2026, 1, 1),
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+        blocks: [
+          SessionPlanBlockRow(
+            id: 'b0',
+            planId: id,
+            position: 0,
+            rounds: 2,
+            restBetweenS: 15,
+          ),
+        ],
+        items: [
+          for (final (i, name) in const ['Squat', 'Lunge'].indexed)
+            SessionPlanItemRow(
+              id: 'i$i',
+              planId: id,
+              blockId: 'b0',
+              position: i,
+              movementName: name,
+              kind: 'reps',
+              reps: 10,
+              perSide: false,
+            ),
+        ],
+        isOfficial: false,
+      );
+}
+
+/// A per-side hold then a plain hold, on a plan that waits between steps.
+class _PacingFakeApi extends ApiClient {
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<({
+    SessionPlanRow plan,
+    List<SessionPlanBlockRow> blocks,
+    List<SessionPlanItemRow> items,
+    bool isOfficial,
+  })?> fetchSessionPlan(String id) async => (
+        plan: SessionPlanRow(
+          id: id,
+          authorId: 'me',
+          title: 'Floor',
+          isPublic: false,
+          waitBetweenSteps: true,
+          createdAt: DateTime.utc(2026, 1, 1),
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+        blocks: const <SessionPlanBlockRow>[],
+        items: [
+          SessionPlanItemRow(
+            id: 'i0',
+            planId: id,
+            position: 0,
+            movementName: 'Pigeon',
+            kind: 'hold',
+            durationS: 2,
+            perSide: true,
+          ),
+          SessionPlanItemRow(
+            id: 'i1',
+            planId: id,
+            position: 1,
+            movementName: 'Child pose',
+            kind: 'hold',
+            durationS: 2,
+            perSide: false,
           ),
         ],
         isOfficial: false,
@@ -213,6 +308,27 @@ void main() {
     }
   });
 
+  testWidgets('the read view lists a circuit under one heading per round',
+      (tester) async {
+    await tester.pumpWidget(
+        _wrap(SessionDetailScreen(api: _CircuitFakeApi(), planId: 'p1')));
+    await tester.pumpAndSettle();
+
+    final round1 = find.text('Round 1 of 2');
+    final round2 = find.text('Round 2 of 2');
+    expect(round1, findsOneWidget);
+    expect(round2, findsOneWidget);
+    expect(find.text('Squat · 10 reps'), findsNWidgets(2));
+    expect(find.text('Rest · 15s'), findsNWidgets(3));
+
+    final lunges = find.text('Lunge · 10 reps');
+    expect(lunges, findsNWidgets(2));
+    final y = (Finder f) => tester.getTopLeft(f).dy;
+    expect(y(round1), lessThan(y(lunges.first)));
+    expect(y(lunges.first), lessThan(y(round2)));
+    expect(y(round2), lessThan(y(lunges.last)));
+  });
+
   group('follow-along runner', () {
     late Directory dir;
     late LocalGymStore gym;
@@ -242,6 +358,118 @@ void main() {
       expect(find.text('Start session'), findsOneWidget,
           reason: 'back on the plan page');
       expect(gym.workouts, isEmpty, reason: 'a discarded run is not logged');
+    });
+
+    testWidgets('a circuit shows its round, and a rest previews the next move',
+        (tester) async {
+      var now = 1000000;
+      final realClock = sessionRunnerClock;
+      sessionRunnerClock = () => now;
+      addTearDown(() => sessionRunnerClock = realClock);
+      await tester.pumpWidget(_wrap(SessionDetailScreen(
+          api: _CircuitFakeApi(), gymStore: gym, planId: 'p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('Round 1 of 2'), findsOneWidget);
+
+      now += 800;
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pump();
+      expect(find.text('Rest'), findsOneWidget);
+      expect(find.textContaining('Next: Lunge'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+      await tester.pump();
+      expect(find.text('Lunge'), findsOneWidget);
+      now += 800;
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pump();
+      expect(find.textContaining('Next: Squat'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+      await tester.pump();
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('Round 2 of 2'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Abandon'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets(
+        'waits for Start, leads in, ignores a double tap, and pauses to switch sides',
+        (tester) async {
+      var now = 1000000;
+      final realClock = sessionRunnerClock;
+      sessionRunnerClock = () => now;
+      addTearDown(() => sessionRunnerClock = realClock);
+      Future<void> advance(int ms) async {
+        now += ms;
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await tester.pumpWidget(_wrap(SessionDetailScreen(
+          api: _PacingFakeApi(), gymStore: gym, planId: 'p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+
+      final startStep = find.byKey(const Key('session-start-step'));
+      expect(find.textContaining('Pigeon'), findsOneWidget);
+      expect(startStep, findsOneWidget);
+      expect(find.text('Get ready'), findsNothing);
+
+      await advance(5000);
+      expect(startStep, findsOneWidget, reason: 'nothing counts before Start');
+
+      await tester.tap(startStep);
+      await tester.pump();
+      expect(find.text('Get ready'), findsOneWidget);
+      expect(find.byKey(const Key('session-lead-in-count')), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+
+      await advance(1000);
+      expect(find.text('2'), findsOneWidget);
+
+      final pause = find.widgetWithText(OutlinedButton, 'Pause');
+      await tester.ensureVisible(pause);
+      await tester.tap(pause);
+      await tester.pump();
+      final resume = find.widgetWithText(OutlinedButton, 'Resume');
+      expect(resume, findsOneWidget);
+      await tester.tap(resume);
+      await tester.pump();
+      expect(resume, findsOneWidget,
+          reason: 'a second tap inside the guard window is ignored');
+
+      await advance(800);
+      await tester.tap(resume);
+      await tester.pump();
+      expect(find.widgetWithText(OutlinedButton, 'Pause'), findsOneWidget);
+
+      await advance(2000);
+      expect(find.text('Get ready'), findsNothing);
+      expect(find.text('2s'), findsOneWidget);
+
+      await advance(2000);
+      expect(find.text('Switch sides'), findsOneWidget);
+      expect(startStep, findsNothing,
+          reason: 'the right side follows a switch pause, not a wait');
+
+      await advance(3000);
+      expect(find.text('Switch sides'), findsNothing);
+      await advance(2000);
+      expect(find.text('Child pose'), findsOneWidget);
+      expect(startStep, findsOneWidget);
+
+      await tester.tap(find.byTooltip('Abandon'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Child pose'), findsNothing);
     });
 
     testWidgets('the system back asks too', (tester) async {

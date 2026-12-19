@@ -1356,6 +1356,10 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'mcp_tool_calls.outcome',
+		clients: [{ file: 'apps/backend/supabase/functions/mcp/audit.ts', decl: 'ToolCallOutcome', shape: 'union' }],
+	},
+	{
 		tableColumn: 'sign_in_devices.browser',
 		clients: [],
 		note: 'written only by the record_sign_in_device trigger from sign_in_browser_class(); no TS or Dart client reads it. The Go worker labels the value in the new-device email (deviceBrowserLabel, mailer.go), outside this guard.',

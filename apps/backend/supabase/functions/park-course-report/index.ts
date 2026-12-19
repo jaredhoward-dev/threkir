@@ -17,6 +17,7 @@ import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import { makeParkCourseReportHandler } from './handler.ts';
 import { addressBucket } from './lib.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 /// Per signed-in user, and per client address for a signed-out caller, each
 /// an hour. A land manager reporting several courses of one park in one
@@ -74,4 +75,4 @@ const handler = makeParkCourseReportHandler({
   },
 });
 
-Deno.serve(withCors(withSentry('park-course-report', handler)));
+Deno.serve(withCors(refuseConnectorTokens(withSentry('park-course-report', handler))));

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dropSessionResumeCheckin } from '#lib/social/session_resume_store.ts';
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
@@ -619,6 +620,8 @@
 			}
 			forgetHealthDataConsent();
 			healthDataConsentAt = null;
+			// The unfinished session's check-in score is health data too (§ 3041).
+			if (auth.user) dropSessionResumeCheckin(auth.user.id);
 		}
 		const profileUpdate: Updatable<'user_profiles'> = {
 			display_name: displayName || null,

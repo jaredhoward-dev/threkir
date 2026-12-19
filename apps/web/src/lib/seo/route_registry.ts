@@ -128,6 +128,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/nutrition/plans/[id]': signedIn,
 	'/nutrition/plans/new': signedIn,
 	'/nutrition/targets': signedIn,
+	'/oauth/consent': { kind: 'disallowed', reason: 'a one-time OAuth consent request (decisions § 3032)' },
 	'/onboarding': signedIn,
 	'/plans': signedIn,
 	'/plans/[id]': signedIn,

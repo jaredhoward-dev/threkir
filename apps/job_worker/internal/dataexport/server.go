@@ -485,6 +485,9 @@ func (s *Server) extractUserID(r *http.Request) (string, error) {
 		return "", errors.New("missing_bearer")
 	}
 	sub, err := s.Verifier.Subject(raw)
+	if errors.Is(err, supajwt.ErrConnectorToken) {
+		return "", err
+	}
 	if err != nil {
 		return "", errors.New("invalid_token")
 	}

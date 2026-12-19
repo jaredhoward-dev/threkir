@@ -13,6 +13,7 @@ void main() {
   SessionStep step(SessionItemKind kind,
           {String name = 'Pigeon', int? durationS, int? reps, SessionSide? side}) =>
       SessionStep(
+        key: 'i1:1',
         itemId: 'i1',
         movementName: name,
         kind: kind,
@@ -42,6 +43,17 @@ void main() {
         sessionStepLabel(
             en, step(SessionItemKind.reps, reps: 8, side: SessionSide.right)),
         'Pigeon (Right) · 8 reps');
+  });
+
+  test('an inserted rest reads as Rest; a named rest keeps its name', () {
+    expect(
+        sessionStepLabel(
+            en, step(SessionItemKind.rest, name: '', durationS: 15)),
+        'Rest · 15s');
+    expect(
+        sessionStepLabel(
+            en, step(SessionItemKind.rest, name: 'Breathe', durationS: 20)),
+        'Breathe · 20s');
   });
 
   test('a missing measure reads as zero rather than throwing', () {

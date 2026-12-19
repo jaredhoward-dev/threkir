@@ -109,6 +109,9 @@ func (s *Server) wrap(h func(http.ResponseWriter, *http.Request, string)) http.H
 			return
 		}
 		userID, err := s.extractUserID(r)
+		if supajwt.RefuseConnector(w, err) {
+			return
+		}
 		if err != nil {
 			http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusUnauthorized)
 			return
@@ -141,6 +144,9 @@ func (s *Server) extractUserID(r *http.Request) (string, error) {
 		return "", errors.New("missing_bearer")
 	}
 	sub, err := s.Verifier.Subject(raw)
+	if errors.Is(err, supajwt.ErrConnectorToken) {
+		return "", err
+	}
 	if err != nil {
 		return "", errors.New("invalid_token")
 	}

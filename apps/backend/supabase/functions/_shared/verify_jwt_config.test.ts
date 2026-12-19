@@ -19,6 +19,9 @@ const ANON_REACHABLE = [
   'club-verification-recheck',
   'donations-checkout',
   'events-refund-sweep',
+  // Claude's connector: the first call has no token and must get the 401 +
+  // WWW-Authenticate challenge; handler.ts verifies every token with Auth.
+  'mcp',
   // A subscribed calendar app sends no header at all; the 96-hex URL token
   // is checked in-handler against a stored SHA-256 (plan-calendar/handler.ts).
   'plan-calendar',

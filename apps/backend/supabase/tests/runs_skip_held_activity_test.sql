@@ -1,4 +1,4 @@
--- Pins 20280220100300 (issue #1638, decisions § 3018): a phone's copy of a
+-- Pins 20280223100300 (issue #1638, decisions § 3018): a phone's copy of a
 -- held activity cannot come back into runs under its id, and the restore
 -- still can.
 

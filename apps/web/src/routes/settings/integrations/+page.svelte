@@ -49,6 +49,7 @@
 	import InfoTip from '#lib/components/InfoTip.svelte';
 	import ParkrunBarcodeCard from '#lib/components/ParkrunBarcodeCard.svelte';
 	import PlanCalendarFeedCard from '#lib/components/PlanCalendarFeedCard.svelte';
+	import ConnectedAppsCard from '#lib/components/ConnectedAppsCard.svelte';
 
 	interface IntegrationUI {
 		provider: string;
@@ -537,6 +538,10 @@
 		<ParkrunBarcodeCard storedNumber={auth.user?.parkrun_number ?? null} />
 
 		<PlanCalendarFeedCard />
+
+		<div id={settingRowId('connectedApps.heading')}>
+			<ConnectedAppsCard />
+		</div>
 
 		<section class="card bulk-import">
 			<div class="title-row">

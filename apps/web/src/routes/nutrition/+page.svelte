@@ -309,7 +309,7 @@
 			weightKg = weight;
 			exerciseKcal = exerciseCaloriesForDay({
 				runs: dayRuns.map((r) => ({ distanceM: r.distance_m })),
-				gymSessions: dayGym.map((w) => ({ durationS: w.duration_s })),
+				gymSessions: dayGym.map((w) => ({ durationS: w.duration_s, metadata: w.metadata })),
 				weightKg: weight,
 			});
 			// Active minutes that day = run + gym duration, for the hydration

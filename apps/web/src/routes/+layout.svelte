@@ -33,7 +33,7 @@
 	} from '#lib/stores/modality_visibility.svelte.ts';
 	import type { Modality } from '#lib/settings/modality_visibility.ts';
 	import { strayConfirmationTarget } from '#lib/core/auth_confirmation.ts';
-	import { CONSENT_PATH, ONBOARDING_PATH, holdAppShell } from '#lib/core/post_auth_route.ts';
+	import { CONSENT_PATH, ONBOARDING_PATH, gateUrl, holdAppShell } from '#lib/core/post_auth_route.ts';
 	import { browserSessionStore, captureFirstTouch } from '#lib/core/signup_source.ts';
 	import { PUBLIC_SUPABASE_URL } from '$app/env/public';
 	import { trackDepartures } from '#lib/util/nav_departure.ts';
@@ -430,7 +430,9 @@
 	// tab closed on the gate, a stale deep link, or a row that was never
 	// stamped (issue #1065). Runs ahead of the onboarding gate, which
 	// waits for it. Anon-allowed surfaces (legal pages included) stay
-	// reachable so the terms can be read before accepting them.
+	// reachable so the terms can be read before accepting them. Both gates
+	// carry the requested page as return_to, so an /oauth/consent request
+	// from Claude or a club invite survives a brand-new account's detour.
 	$effect(() => {
 		if (!browser) return;
 		if (auth.loading || !auth.loggedIn || !auth.user) return;
@@ -438,7 +440,7 @@
 		const path = page.url.pathname;
 		if (path === CONSENT_PATH) return;
 		if (isAnonAllowed(path)) return;
-		goto(CONSENT_PATH, { replaceState: true });
+		goto(gateUrl(CONSENT_PATH, path + page.url.search), { replaceState: true });
 	});
 
 	// Onboarding gate — a signed-in user whose `user_profiles.onboarded_at`
@@ -457,7 +459,7 @@
 		const path = page.url.pathname;
 		if (path === ONBOARDING_PATH) return;
 		if (isAnonAllowed(path)) return;
-		goto(ONBOARDING_PATH, { replaceState: true });
+		goto(gateUrl(ONBOARDING_PATH, path + page.url.search), { replaceState: true });
 	});
 
 	// The two gates above only run once the profile has hydrated, which is

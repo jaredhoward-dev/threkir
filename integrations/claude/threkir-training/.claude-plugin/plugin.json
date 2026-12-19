@@ -1,0 +1,21 @@
+{
+  "name": "threkir-training",
+  "displayName": "Threkir Training",
+  "version": "0.1.0",
+  "description": "Plain-language check-ins on your Threkir running: a short weekly training review and a race-week taper check, read from your own Threkir runs and training plan.",
+  "author": {
+    "name": "Threkir",
+    "url": "https://threkir.com"
+  },
+  "homepage": "https://threkir.com",
+  "privacyPolicyUrl": "https://threkir.com/privacy",
+  "license": "MIT",
+  "keywords": [
+    "running",
+    "training",
+    "training plan",
+    "taper",
+    "race"
+  ],
+  "icon": ".claude-plugin/icon.png"
+}

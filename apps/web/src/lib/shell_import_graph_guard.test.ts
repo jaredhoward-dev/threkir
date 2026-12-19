@@ -37,6 +37,18 @@ const SHELL_TRAINING_MODULES = new Set([
 	'lib/training/relink_candidates.ts',
 ]);
 
+/// The follow-along session runner's engine. The auth store clears the
+/// runner's saved record on every sign-out, so it sits one import away from
+/// the shell; that import reached the resume parser and the pacing engine
+/// once (PR #1651, ~2 KB gzipped for every reader) and goes through
+/// `social/session_resume_key.ts` now.
+const SESSION_RUNNER_MODULES = [
+	'lib/social/session_resume.ts',
+	'lib/social/session_resume_store.ts',
+	'lib/social/session_pacing.ts',
+	'lib/social/session_steps.ts',
+];
+
 const STATIC_IMPORT =
 	/(?:^|[\n;])\s*(import|export)\s+(type\s+)?([^'"`;]*?)\s*from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]/g;
 
@@ -120,4 +132,11 @@ test('every allowlisted training module is still reached, so the list cannot go 
 	const reached = new Set([...graph.keys()].map((f) => relative(SRC, f)));
 	const stale = [...SHELL_TRAINING_MODULES].filter((m) => !reached.has(m));
 	assert.deepEqual(stale, [], 'remove these from SHELL_TRAINING_MODULES');
+});
+
+test('the session runner engine is not statically reachable from the root layout', () => {
+	const offenders = [...graph.keys()]
+		.filter((f) => SESSION_RUNNER_MODULES.includes(relative(SRC, f)))
+		.map((f) => chain(graph, f));
+	assert.deepEqual(offenders, [], `session runner code in every route's download:\n  ${offenders.join('\n  ')}`);
 });

@@ -8227,17 +8227,26 @@ class SessionPlanBlockRow {
   static const String colPlanId = 'plan_id';
   static const String colPosition = 'position';
   static const String colName = 'name';
+  static const String colRounds = 'rounds';
+  static const String colRestBetweenS = 'rest_between_s';
+  static const String colRestBetweenRoundsS = 'rest_between_rounds_s';
 
   final String id;
   final String planId;
   final int position;
   final String? name;
+  final int rounds;
+  final int? restBetweenS;
+  final int? restBetweenRoundsS;
 
   const SessionPlanBlockRow({
     required this.id,
     required this.planId,
     required this.position,
     this.name,
+    required this.rounds,
+    this.restBetweenS,
+    this.restBetweenRoundsS,
   });
 
   factory SessionPlanBlockRow.fromJson(Map<String, dynamic> json) => SessionPlanBlockRow(
@@ -8245,6 +8254,9 @@ class SessionPlanBlockRow {
     planId: json['plan_id'] as String,
     position: (json['position'] as num).toInt(),
     name: json['name'] as String?,
+    rounds: (json['rounds'] as num).toInt(),
+    restBetweenS: (json['rest_between_s'] as num?)?.toInt(),
+    restBetweenRoundsS: (json['rest_between_rounds_s'] as num?)?.toInt(),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8252,6 +8264,9 @@ class SessionPlanBlockRow {
     colPlanId: planId,
     colPosition: position,
     colName: name,
+    colRounds: rounds,
+    colRestBetweenS: restBetweenS,
+    colRestBetweenRoundsS: restBetweenRoundsS,
   };
 
   SessionPlanBlockRow copyWith({
@@ -8259,11 +8274,17 @@ class SessionPlanBlockRow {
     String? planId,
     int? position,
     String? name,
+    int? rounds,
+    int? restBetweenS,
+    int? restBetweenRoundsS,
   }) => SessionPlanBlockRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
     position: position ?? this.position,
     name: name ?? this.name,
+    rounds: rounds ?? this.rounds,
+    restBetweenS: restBetweenS ?? this.restBetweenS,
+    restBetweenRoundsS: restBetweenRoundsS ?? this.restBetweenRoundsS,
   );
 }
 
@@ -8378,6 +8399,8 @@ class SessionPlanRow {
   static const String colIsPublic = 'is_public';
   static const String colCreatedAt = 'created_at';
   static const String colUpdatedAt = 'updated_at';
+  static const String colWaitBetweenSteps = 'wait_between_steps';
+  static const String colCheckinLabel = 'checkin_label';
 
   final String id;
   final String authorId;
@@ -8389,6 +8412,8 @@ class SessionPlanRow {
   final bool isPublic;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool waitBetweenSteps;
+  final String? checkinLabel;
 
   const SessionPlanRow({
     required this.id,
@@ -8401,6 +8426,8 @@ class SessionPlanRow {
     required this.isPublic,
     required this.createdAt,
     required this.updatedAt,
+    required this.waitBetweenSteps,
+    this.checkinLabel,
   });
 
   factory SessionPlanRow.fromJson(Map<String, dynamic> json) => SessionPlanRow(
@@ -8414,6 +8441,8 @@ class SessionPlanRow {
     isPublic: (json['is_public'] as bool?) ?? false,
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     updatedAt: parseIsoStrictRequired(json['updated_at'], 'updated_at'),
+    waitBetweenSteps: (json['wait_between_steps'] as bool?) ?? false,
+    checkinLabel: json['checkin_label'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8427,6 +8456,8 @@ class SessionPlanRow {
     colIsPublic: isPublic,
     colCreatedAt: createdAt.toIso8601String(),
     colUpdatedAt: updatedAt.toIso8601String(),
+    colWaitBetweenSteps: waitBetweenSteps,
+    colCheckinLabel: checkinLabel,
   };
 
   SessionPlanRow copyWith({
@@ -8440,6 +8471,8 @@ class SessionPlanRow {
     bool? isPublic,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool? waitBetweenSteps,
+    String? checkinLabel,
   }) => SessionPlanRow(
     id: id ?? this.id,
     authorId: authorId ?? this.authorId,
@@ -8451,6 +8484,8 @@ class SessionPlanRow {
     isPublic: isPublic ?? this.isPublic,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    waitBetweenSteps: waitBetweenSteps ?? this.waitBetweenSteps,
+    checkinLabel: checkinLabel ?? this.checkinLabel,
   );
 }
 

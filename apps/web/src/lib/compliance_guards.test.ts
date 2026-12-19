@@ -144,3 +144,63 @@ test('no web source invokes a scraping leg', () => {
 		);
 	}
 });
+
+/**
+ * The Claude connector (issue #1650) hands training data to an assistant the
+ * runner chose, which is not our sub-processor, so the Privacy Policy is the
+ * only place the runner learns what crosses and what never does. Each phrase
+ * below is a promise the consent screen and the `mcp` function also make; if
+ * one goes, the published scope has drifted from the code.
+ */
+test('the Privacy Policy discloses the AI assistant connection, its limits and its revocation', () => {
+	const privacy = readFileSync(resolve(repoRoot, 'apps/web/src/routes/privacy/+page.svelte'), 'utf-8')
+		.replace(/\s+/g, ' ');
+	assert.ok(privacy.includes('<h3 id="ai-connectors">'), 'no #ai-connectors section on /privacy');
+	for (const phrase of [
+		'This is off until you connect it yourself',
+		"approve it on Threkir's consent screen",
+		'whether you finished or did not finish (DNF)',
+		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'It can change only the following, each only once we switch it on, and only when you ask it to',
+		'it can log a run, walk, hike or ride you tell it you did, with its date, distance, time and climb but no GPS track or heart rate, saved with your default visibility for new runs',
+		'it can move one of your planned workouts to another day of the same plan week',
+		'It cannot delete or edit a run',
+		'only if you have given health-data consent: it can log a meal',
+		'It cannot edit or delete entries already in your food log',
+		'Without that consent, or once you withdraw it, it cannot add anything to your food log',
+		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
+		'Deleting a plan does not delete the follow-along sessions you already did with it',
+		'is not one of our sub-processors',
+		'we do not send it anything on our own initiative',
+		'Settings → Integrations → Connected apps',
+		'Your food log, only if you have given health-data consent',
+		'without that consent, or once you withdraw it, the assistant cannot read it',
+		'Your session check-in scores, only if you have given health-data consent',
+		'A check-in score is health data; without that consent, or once you withdraw it, the assistant cannot read it',
+		'We keep a record of which tools a connected assistant used and when, and whether each call worked, for 90 days',
+		'never what it read or what you asked it',
+		'The record is in your data export and is deleted with your account',
+	]) {
+		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
+	}
+	const notice = readFileSync(resolve(repoRoot, 'apps/web/src/routes/health-data-notice/+page.svelte'), 'utf-8')
+		.replace(/\s+/g, ' ');
+	assert.ok(notice.includes('href="/privacy#ai-connectors"'), '/health-data-notice does not point at the connector section');
+	assert.ok(
+		notice.includes('only if you have given health-data consent, your food log'),
+		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
+	);
+	assert.ok(
+		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries)'),
+		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
+	);
+	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
+	assert.ok(
+		notice.includes('and the check-in scores you gave before a follow-along session, and only after'),
+		'/health-data-notice no longer says session check-in scores reach a connected assistant only with health-data consent',
+	);
+	assert.ok(
+		notice.includes('Settings → Integrations → Connected apps'),
+		'/health-data-notice no longer names where the Connected apps card lives',
+	);
+});

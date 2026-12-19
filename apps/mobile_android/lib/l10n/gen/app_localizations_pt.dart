@@ -1591,7 +1591,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get bodyMetricsConsentSubtitle =>
-      'A Threkir armazena o seu género, a sua altura, o seu histórico de peso, quaisquer dados do ciclo menstrual ou de gravidez, a frequência cardíaca gravada com as suas atividades, as metas de frequência cardíaca dos seus planos, a sua definição de medicação que afeta a frequência cardíaca e o seu registo alimentar, e utiliza-os com a sua data de nascimento como dados de saúde (art. 9, n.º 2, alínea a), do RGPD) para personalizar o seu treino e as suas metas de nutrição e para o colocar nas classificações de segmentos por género e faixa etária, apenas enquanto esta opção estiver ativa. Desative e guarde para retirar o consentimento e apagar estes dados; a sua data de nascimento fica guardada como registo da sua idade.';
+      'A Threkir armazena o seu género, a sua altura, o seu histórico de peso, quaisquer dados do ciclo menstrual ou de gravidez, a frequência cardíaca gravada com as suas atividades, as metas de frequência cardíaca dos seus planos, a sua definição de medicação que afeta a frequência cardíaca, o seu registo alimentar e as suas notas de check-in antes das sessões, e utiliza-os com a sua data de nascimento como dados de saúde (art. 9, n.º 2, alínea a), do RGPD) para personalizar o seu treino e as suas metas de nutrição e para o colocar nas classificações de segmentos por género e faixa etária, apenas enquanto esta opção estiver ativa. Desative e guarde para retirar o consentimento e apagar estes dados; a sua data de nascimento fica guardada como registo da sua idade.';
 
   @override
   String get bodyMetricsHeight => 'Altura';
@@ -1637,7 +1637,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get bodyMetricsWithdrawBody =>
-      'Isto apaga permanentemente o seu género, a sua altura, o seu histórico de peso, quaisquer dados do ciclo menstrual ou de gravidez, a frequência cardíaca gravada com as suas atividades, as metas de frequência cardíaca dos seus planos, a sua definição de medicação que afeta a frequência cardíaca e o seu registo alimentar. As suas atividades em si mantêm-se, e a sua data de nascimento fica guardada como registo da sua idade, mas deixa de ser usada como dado de saúde. Isto não pode ser desfeito.';
+      'Isto apaga permanentemente o seu género, a sua altura, o seu histórico de peso, quaisquer dados do ciclo menstrual ou de gravidez, a frequência cardíaca gravada com as suas atividades, as metas de frequência cardíaca dos seus planos, a sua definição de medicação que afeta a frequência cardíaca, o seu registo alimentar e as suas notas de check-in antes das sessões. As suas atividades em si mantêm-se, e a sua data de nascimento fica guardada como registo da sua idade, mas deixa de ser usada como dado de saúde. Isto não pode ser desfeito.';
 
   @override
   String get bodyMetricsWithdrawConfirm => 'Retirar e apagar';
@@ -2332,7 +2332,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get setupHealthConsent =>
-      'Consinto que a Threkir armazene o meu género, a minha altura, o meu histórico de peso, quaisquer dados do ciclo menstrual ou de gravidez, a frequência cardíaca gravada com as minhas atividades, as metas de frequência cardíaca dos meus planos, a minha definição de medicação que afeta a frequência cardíaca e o meu registo alimentar, e que os utilize com a minha data de nascimento como dados de saúde (art. 9, n.º 2, alínea a), do RGPD) para personalizar o meu treino e as minhas metas de nutrição e para me colocar nas classificações de segmentos por género e faixa etária. Posso retirar este consentimento a qualquer momento.';
+      'Consinto que a Threkir armazene o meu género, a minha altura, o meu histórico de peso, quaisquer dados do ciclo menstrual ou de gravidez, a frequência cardíaca gravada com as minhas atividades, as metas de frequência cardíaca dos meus planos, a minha definição de medicação que afeta a frequência cardíaca, o meu registo alimentar e as minhas notas de check-in antes das sessões, e que os utilize com a minha data de nascimento como dados de saúde (art. 9, n.º 2, alínea a), do RGPD) para personalizar o meu treino e as minhas metas de nutrição e para me colocar nas classificações de segmentos por género e faixa etária. Posso retirar este consentimento a qualquer momento.';
 
   @override
   String get setupPrivacyTitle => 'Quem vê as suas corridas?';
@@ -15379,6 +15379,44 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunSaved => 'Sessão guardada';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Retomar $plan no passo $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Deixou $plan por terminar há mais de 12 horas. Guardar o que fez como treino parcial?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan foi alterada desde que saiu e não pode ser retomada. Guardar o que fez como treino parcial?';
+  }
+
+  @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Terminou $plan, mas não ficou guardado. Guardar agora?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Concluir gravação';
+
+  @override
+  String get sessionResumeResume => 'Retomar';
+
+  @override
+  String get sessionResumeSavePartial => 'Guardar como parcial';
+
+  @override
+  String get sessionResumeDiscard => 'Descartar';
+
+  @override
+  String get sessionResumeDiscarded => 'Sessão por terminar descartada';
+
+  @override
+  String get sessionResumePartialSaved => 'Treino parcial guardado';
+
+  @override
   String get sessionRunSaveFailed => 'Não foi possível guardar a sessão';
 
   @override
@@ -15407,6 +15445,39 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get sessionRunSwitchSides => 'Troque de lado';
+
+  @override
+  String get sessionRunStartStep => 'Começar';
+
+  @override
+  String get sessionRunGetReady => 'Prepare-se';
+
+  @override
+  String get sessionRunBack => 'Voltar';
+
+  @override
+  String get sessionRunRestart => 'Reiniciar passo';
+
+  @override
+  String get sessionRunGo => 'Já';
+
+  @override
+  String get sessionRest => 'Descanso';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Ronda $round de $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'A seguir: $step';
+  }
 
   @override
   String get coachingTitle => 'Atletas e treinadores';
@@ -26494,6 +26565,25 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Corrida retomada. Não foi possível recuperar a rota que seguia, por isso não há orientação de rota.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Da última vez: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Começar';
+
+  @override
+  String get sessionCheckinSkip => 'Saltar';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score em 10';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -28080,7 +28170,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get bodyMetricsConsentSubtitle =>
-      'A Threkir armazena seu gênero, sua altura, seu histórico de peso, quaisquer dados de ciclo ou gravidez, a frequência cardíaca gravada com suas atividades, as metas de frequência cardíaca dos seus planos, sua configuração de medicação que afeta a frequência cardíaca e seu registro alimentar, e os usa com sua data de nascimento como dados de saúde (art. 9(2)(a) do GDPR) para personalizar seu treino e suas metas de nutrição e colocar você nas classificações de segmentos por gênero e faixa etária, apenas enquanto esta opção estiver ativada. Desative esta opção e salve para retirar o consentimento e apagar esses dados; sua data de nascimento continua salva como registro da sua idade.';
+      'A Threkir armazena seu gênero, sua altura, seu histórico de peso, quaisquer dados de ciclo ou gravidez, a frequência cardíaca gravada com suas atividades, as metas de frequência cardíaca dos seus planos, sua configuração de medicação que afeta a frequência cardíaca, seu registro alimentar e suas notas de check-in antes das sessões, e os usa com sua data de nascimento como dados de saúde (art. 9(2)(a) do GDPR) para personalizar seu treino e suas metas de nutrição e colocar você nas classificações de segmentos por gênero e faixa etária, apenas enquanto esta opção estiver ativada. Desative esta opção e salve para retirar o consentimento e apagar esses dados; sua data de nascimento continua salva como registro da sua idade.';
 
   @override
   String get bodyMetricsHeight => 'Altura';
@@ -28126,7 +28216,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get bodyMetricsWithdrawBody =>
-      'Isso apaga permanentemente seu gênero, sua altura, seu histórico de peso, quaisquer dados de ciclo ou gravidez, a frequência cardíaca gravada com suas atividades, as metas de frequência cardíaca dos seus planos, sua configuração de medicação que afeta a frequência cardíaca e seu registro alimentar. Suas atividades em si continuam salvas, e sua data de nascimento continua salva como registro da sua idade, mas deixa de ser usada como dado de saúde. Não pode ser desfeito.';
+      'Isso apaga permanentemente seu gênero, sua altura, seu histórico de peso, quaisquer dados de ciclo ou gravidez, a frequência cardíaca gravada com suas atividades, as metas de frequência cardíaca dos seus planos, sua configuração de medicação que afeta a frequência cardíaca, seu registro alimentar e suas notas de check-in antes das sessões. Suas atividades em si continuam salvas, e sua data de nascimento continua salva como registro da sua idade, mas deixa de ser usada como dado de saúde. Não pode ser desfeito.';
 
   @override
   String get bodyMetricsWithdrawConfirm => 'Retirar e apagar';
@@ -28823,7 +28913,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get setupHealthConsent =>
-      'Consinto que a Threkir armazene meu gênero, minha altura, meu histórico de peso, quaisquer dados de ciclo ou gravidez, a frequência cardíaca gravada com minhas atividades, as metas de frequência cardíaca dos meus planos, minha configuração de medicação que afeta a frequência cardíaca e meu registro alimentar, e que os use com minha data de nascimento como dados de saúde (art. 9(2)(a) do GDPR) para personalizar meu treino e minhas metas de nutrição e me colocar nas classificações de segmentos por gênero e faixa etária. Posso retirar este consentimento a qualquer momento.';
+      'Consinto que a Threkir armazene meu gênero, minha altura, meu histórico de peso, quaisquer dados de ciclo ou gravidez, a frequência cardíaca gravada com minhas atividades, as metas de frequência cardíaca dos meus planos, minha configuração de medicação que afeta a frequência cardíaca, meu registro alimentar e minhas notas de check-in antes das sessões, e que os use com minha data de nascimento como dados de saúde (art. 9(2)(a) do GDPR) para personalizar meu treino e minhas metas de nutrição e me colocar nas classificações de segmentos por gênero e faixa etária. Posso retirar este consentimento a qualquer momento.';
 
   @override
   String get setupPrivacyTitle => 'Quem vê suas corridas?';
@@ -41856,6 +41946,44 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunSaved => 'Sessão salva';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Retomar $plan na etapa $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Você deixou $plan incompleta há mais de 12 horas. Salvar o que fez como treino parcial?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan mudou desde que você saiu e não pode ser retomada. Salvar o que fez como treino parcial?';
+  }
+
+  @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Você terminou $plan, mas não foi salvo. Salvar agora?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Concluir salvamento';
+
+  @override
+  String get sessionResumeResume => 'Retomar';
+
+  @override
+  String get sessionResumeSavePartial => 'Salvar como parcial';
+
+  @override
+  String get sessionResumeDiscard => 'Descartar';
+
+  @override
+  String get sessionResumeDiscarded => 'Sessão incompleta descartada';
+
+  @override
+  String get sessionResumePartialSaved => 'Treino parcial salvo';
+
+  @override
   String get sessionRunSaveFailed => 'Não foi possível salvar a sessão';
 
   @override
@@ -41884,6 +42012,39 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunSwitchSides => 'Troque de lado';
+
+  @override
+  String get sessionRunStartStep => 'Começar';
+
+  @override
+  String get sessionRunGetReady => 'Prepare-se';
+
+  @override
+  String get sessionRunBack => 'Voltar';
+
+  @override
+  String get sessionRunRestart => 'Reiniciar etapa';
+
+  @override
+  String get sessionRunGo => 'Vai';
+
+  @override
+  String get sessionRest => 'Descanso';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Rodada $round de $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'A seguir: $step';
+  }
 
   @override
   String get coachingTitle => 'Atletas e treinadores';
@@ -52962,4 +53123,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runResumedRouteLost =>
       'Corrida retomada. Não foi possível recuperar a rota que ela seguia, então não há orientação de rota.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Última vez: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Começar';
+
+  @override
+  String get sessionCheckinSkip => 'Pular';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score de 10';
+  }
 }

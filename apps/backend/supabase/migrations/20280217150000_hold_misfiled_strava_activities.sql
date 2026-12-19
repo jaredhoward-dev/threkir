@@ -295,7 +295,7 @@ declare
   v_restored uuid[];
   v_left integer;
 begin
-  -- runs_a_skip_held_activity (20280220100300) skips the insert of a held id
+  -- runs_a_skip_held_activity (20280223100300) skips the insert of a held id
   -- unless this is set, for this transaction only.
   perform set_config('threkir.restoring_held_activities', 'on', true);
   with back as (

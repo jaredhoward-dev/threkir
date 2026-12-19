@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/exercise_calories.dart';
 import '../lib/exercise_day.dart';
 
 /// The day reduction behind the nutrition exercise add-on. Moved here with the
@@ -27,6 +28,19 @@ void main() {
       expect(day.gym.single.durationS, 3600);
       expect(day.seconds, 3600);
       expect(day.runs, isEmpty);
+    });
+
+    test('a follow-along session carries its discipline to the MET', () {
+      final day = exerciseInputsForDay([
+        row(ActivityRow.kindLift, DateTime(2026, 7, 24, 18), {
+          'duration_s': 3600,
+          'session_plan_id': 'p1',
+          'session_discipline': 'Hatha yoga',
+        }),
+      ], start, end);
+
+      expect(gymWorkoutMet(day.gym.single.metadata), sessionDisciplineMet('yoga'));
+      expect(gymWorkoutMet(day.gym.single.metadata), lessThan(gymMet));
     });
 
     test("'gym' is not a kind the view emits and must not be matched", () {

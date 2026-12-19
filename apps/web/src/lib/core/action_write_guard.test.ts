@@ -32,14 +32,30 @@ test('linkRunToRoute error-checks the runs.route_id update (#236)', () => {
 	assert.match(body, /if \(error\) throw dbError\(error\);/, 'must throw on a resolved error');
 });
 
-test('replaceSessionPlanChildren error-checks both child deletes (#236)', () => {
+test('replaceSessionPlanChildren error-checks every child write (#236)', () => {
 	const body = fnBody(data, 'async function replaceSessionPlanChildren(');
-	assert.match(body, /itemsError\) throw dbError\(itemsError\)/, 'items delete must throw on error');
-	assert.match(body, /blocksError\) throw dbError\(blocksError\)/, 'blocks delete must throw on error');
+	const writes = body.match(/\.(insert|upsert|delete)\(/g) ?? [];
+	const checks = body.match(/if \(error\) throw dbError\(error\);/g) ?? [];
+	assert.ok(writes.length >= 5, 'blocks + items are upserted, inserted and deleted');
+	assert.equal(checks.length, writes.length, 'every child write throws on a resolved error');
 	assert.doesNotMatch(
 		body,
-		/^\s*await supabase\.from\('session_plan_(items|blocks)'\)\.delete\(\)/m,
-		'no bare-awaited child delete — a resolved error would duplicate children',
+		/^\s*await supabase\.from\('session_plan_(items|blocks)'\)/m,
+		'no bare-awaited child write — a resolved error would duplicate or lose children',
+	);
+});
+
+test('replaceSessionPlanChildren keeps existing ids instead of re-creating every child (§ 3040)', () => {
+	const body = fnBody(data, 'async function replaceSessionPlanChildren(');
+	assert.doesNotMatch(
+		body,
+		/\.delete\(\)\s*\.eq\('plan_id'/,
+		'a plan-wide delete re-creates every block and item under new ids, which breaks resume by step key',
+	);
+	assert.ok(
+		body.indexOf("from('session_plan_items').upsert") <
+			body.indexOf("from('session_plan_blocks').delete()"),
+		'items move off a removed block before it is deleted (the delete cascades)',
 	);
 });
 
