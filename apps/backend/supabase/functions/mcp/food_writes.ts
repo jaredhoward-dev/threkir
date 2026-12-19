@@ -10,6 +10,7 @@
 
 import { type FoodMacros, type MealSlot, sumMacros } from './nutrition.ts';
 import { addDays, localDate, localDayStart } from './training.ts';
+import { REQUEST_ID_SCHEMA, TIMESTAMP_WITH_OFFSET_PATTERN } from './training_writes.ts';
 
 export const FOOD_WRITE_MAX_ENTRIES = 20;
 export const FOOD_WRITE_MAX_CALORIES = 10000;
@@ -31,6 +32,7 @@ export type FoodWritePayload = {
   started_at?: string | null;
   meal_slot?: MealSlot | null;
   entries: FoodWriteEntry[];
+  request_id?: string | null;
 };
 
 /// A row as mcp_log_food returns it: numerics arrive as numbers.
@@ -48,6 +50,9 @@ export type DayTotals = { date: string; time_zone: string; totals: FoodMacros };
 
 export type LogFoodResult = {
   logged: LoggedFood[];
+  /// True when an earlier call with the same request_id logged these entries
+  /// and this one wrote nothing.
+  repeated: boolean;
   /// The day the meal landed on, in the runner's zone, with every entry of
   /// that day counted; null when it could not be read after the write.
   day: DayTotals | null;
@@ -94,6 +99,7 @@ export function foodPayload(args: FoodWritePayload): FoodWritePayload {
   return {
     started_at: args.started_at ?? null,
     meal_slot: args.meal_slot ?? null,
+    request_id: args.request_id ?? null,
     entries: args.entries.map((e) => ({
       item_name: e.item_name,
       meal_slot: e.meal_slot ?? null,
@@ -143,7 +149,9 @@ export const dayTotals = (
 /// One line for Claude: what went in, and the day's new totals when known.
 export function logFoodText(r: LogFoodResult): string {
   const names = r.logged.map((e) => e.item_name).join(', ');
-  const head = `Logged ${r.logged.length} food entr${r.logged.length === 1 ? 'y' : 'ies'}: ${names}.`;
+  const head = r.repeated
+    ? `These ${r.logged.length} food entr${r.logged.length === 1 ? 'y was' : 'ies were'} already logged by an earlier call with this request_id; nothing new was added: ${names}.`
+    : `Logged ${r.logged.length} food entr${r.logged.length === 1 ? 'y' : 'ies'}: ${names}.`;
   if (!r.day) return `${head} The day's totals could not be read; call list_food_log to see them.`;
   const t = r.day.totals;
   return `${head} ${r.day.date} now totals ${t.calories} kcal, ${t.proteinG} g protein, ${t.carbsG} g carbs, ${t.fatG} g fat.`;
@@ -172,7 +180,7 @@ export const FOOD_WRITE_SCHEMA = {
   properties: {
     started_at: {
       type: 'string',
-      minLength: 1,
+      pattern: TIMESTAMP_WITH_OFFSET_PATTERN,
       description:
         'When it was eaten, an ISO 8601 date and time with its offset, e.g. 2026-12-18T12:30:00-05:00 (default now). At most a day ahead and 30 days back.',
     },
@@ -184,6 +192,7 @@ export const FOOD_WRITE_SCHEMA = {
       items: ENTRY_SCHEMA,
       description: 'The foods of one meal, one entry each.',
     },
+    request_id: REQUEST_ID_SCHEMA,
   },
   required: ['entries'],
   additionalProperties: false,

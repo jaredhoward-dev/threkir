@@ -123,6 +123,7 @@ import {
   MANUAL_RUNS_A_DAY,
   type ManualRunPayload,
   type ManualRunResult,
+  REQUEST_ID_SCHEMA,
   manualRunPayload,
   manualRunText,
   type MoveWorkoutResult,
@@ -206,7 +207,9 @@ export interface McpDeps {
 export interface FoodWriteDeps {
   /// Calls public.mcp_log_food as the user and throws a FoodWriteError
   /// (food_writes.ts) for a refusal the function raised.
-  logFood: (token: string, payload: FoodWritePayload) => Promise<LoggedFood[]>;
+  /// `repeated` is true when an earlier call with the payload's request_id
+  /// logged these rows and nothing new was written.
+  logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: LoggedFood[]; repeated: boolean }>;
 }
 
 export interface TrainingWriteDeps {
@@ -744,15 +747,19 @@ function registerFoodWriteTools(
     {
       title: 'Log food',
       description:
-        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries (food name, and calories and grams of protein, carbs and fat when known) eaten at one time, default now, at most a day ahead and 30 days back. Entries are private to you. Returns what was logged and the day's new totals. Each call adds new entries, so do not repeat a call that succeeded. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
+        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries (food name, and calories and grams of protein, carbs and fat when known) eaten at one time, default now, at most a day ahead and 30 days back. Entries are private to you. Returns what was logged and the day's new totals. Each call adds new entries, so do not repeat a call that succeeded; send a fresh request_id with every meal, so that retrying a call whose reply was lost returns the first result instead of logging the meal twice. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
       annotations: WRITE,
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
+      if (args.started_at != null && !isTimestampWithOffset(args.started_at)) {
+        return toolError('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
+      }
       let logged: LoggedFood[];
+      let repeated: boolean;
       try {
-        logged = await writes.logFood(auth.token, foodPayload(args));
+        ({ logged, repeated } = await writes.logFood(auth.token, foodPayload(args)));
       } catch (err) {
         const refusal = foodWriteErrorText(err);
         if (refusal === null) throw err;
@@ -771,7 +778,7 @@ function registerFoodWriteTools(
         });
         return dayTotals(w.date, tz, rows);
       })().catch(() => null);
-      const result: LogFoodResult = { logged, day };
+      const result: LogFoodResult = { logged, repeated, day };
       return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
   );
@@ -798,7 +805,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
     {
       title: 'Log a run',
       description:
-        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, and counts toward their weekly totals, records and plan like any run they add. Claude can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
+        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, and counts toward their weekly totals, records, challenges and plan like any run they add. Send a fresh request_id with every run, so that retrying a call whose reply was lost returns the first run instead of logging it twice. A pace faster than any world record is refused as a unit mistake. Claude can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
       inputSchema: fromJsonSchema<ManualRunPayload>({
         type: 'object',
         properties: {
@@ -821,7 +828,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
           duration_s: {
             type: 'integer',
             minimum: 1,
-            maximum: MANUAL_RUN_MAX_DURATION_S,
+            exclusiveMaximum: MANUAL_RUN_MAX_DURATION_S,
             description: 'Elapsed time in seconds.',
           },
           elevation_gain_m: {
@@ -830,6 +837,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
             maximum: MANUAL_RUN_MAX_ELEVATION_M,
             description: 'Elevation gain in metres, if the runner gave it.',
           },
+          request_id: REQUEST_ID_SCHEMA,
         },
         required: ['started_at', 'distance_m', 'duration_s'],
         additionalProperties: false,
@@ -854,7 +862,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
     {
       title: 'Move a planned workout',
       description:
-        'Moves one planned workout of the runner\'s own training plan to another day of the same plan week, as the app\'s move does: if that day already holds a workout or rest day, the two trade days. Call get_training_plan first for the workout_id and the week\'s days, and ask the runner before moving anything. A workout that is done or skipped keeps its day, and so does a race or a done workout on the day asked for; a workout cannot move to a day already past.',
+        'Moves one planned workout of the runner\'s own training plan to another day of the same plan week, as the app\'s move does: if that day already holds a workout or rest day, the two trade days. Call get_training_plan first for the workout_id and the week\'s days, and ask the runner before moving anything. A workout that is done keeps its day, and so does a race or a done workout on the day asked for; a workout cannot move to a day already past. A skipped workout can move, and stays skipped on its new day, as in the app.',
       inputSchema: fromJsonSchema<{ workout_id: string; new_date: string }>({
         type: 'object',
         properties: {
