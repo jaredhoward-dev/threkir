@@ -4544,6 +4544,104 @@ jobs:
             exit 1
           fi
 
+  # The Claude connector end to end (issue #1650, decisions § 3048): Supabase
+  # Auth's OAuth 2.1 server, the `mcp` function and the `mcp_connector` role,
+  # driven the way Claude's connector client drives them. Its own job rather
+  # than steps in `edge-functions`: the OAuth server needs an Auth image newer
+  # than the CLI pin's, and pinning that here leaves every other stack job on
+  # the image it was measured against.
+  mcp-connector-e2e:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    name: Claude connector end to end
+    runs-on: ubuntu-latest
+    # Steady state is the stack start plus ~1 min; the start's retry can spend
+    # up to 2 x 8 min on a slow image pull (start_stack.sh).
+    timeout-minutes: 25
+    env:
+      # The OAuth server (and the consent lookup supabase/auth#2820 broke) needs
+      # Auth v2.200.0 or later; CLI 2.84.2 ships v2.188.1. The CLI reads this
+      # per-service override file on `supabase start`, as start_stack.sh does
+      # for the edge runtime.
+      MCP_E2E_AUTH_VERSION: v2.200.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
+        with:
+          persist-credentials: false
+      - name: Cache the Deno binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.tool_cache }}/deno
+          key: deno-bin-${{ runner.os }}-x64-2.9.6
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        id: deno
+        with:
+          deno-version: v2.9.6
+      - name: Cache Deno dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/deno
+          key: deno-${{ runner.os }}-${{ hashFiles('deno.lock') }}
+          restore-keys: |
+            deno-${{ runner.os }}-
+      - uses: ./.github/actions/setup-supabase-cli
+        id: supabase_cli
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        with:
+          version: 2.84.2
+      - name: Pin the Auth image
+        id: auth_pin
+        if: ${{ !cancelled() && steps.supabase_cli.outcome == 'success' }}
+        working-directory: apps/backend
+        run: |
+          mkdir -p supabase/.temp
+          printf '%s' "$MCP_E2E_AUTH_VERSION" > supabase/.temp/gotrue-version
+          if [ "$(cat supabase/.temp/gotrue-version)" != "$MCP_E2E_AUTH_VERSION" ]; then
+            echo "::error::Could not pin the Auth image to $MCP_E2E_AUTH_VERSION in supabase/.temp/gotrue-version. Nothing here involves the connector or its test: the stack has not started."
+            exit 1
+          fi
+      # Retry + port-cleanup rationale lives in the composite action.
+      - name: Start local Supabase stack
+        id: supabase_stack
+        if: ${{ !cancelled() && steps.auth_pin.outcome == 'success' }}
+        uses: ./.github/actions/start-supabase
+      - name: Confirm the stack runs the pinned Auth
+        id: auth_check
+        if: ${{ !cancelled() && steps.supabase_stack.outcome == 'success' }}
+        run: |
+          image=$(docker ps --filter "name=supabase_auth" --format '{{.Image}}' | head -n1)
+          if [ "${image##*:}" != "$MCP_E2E_AUTH_VERSION" ]; then
+            echo "::error::The stack's Auth container runs '${image:-nothing}', not the pinned $MCP_E2E_AUTH_VERSION: the CLI ignored supabase/.temp/gotrue-version, so the OAuth server the connector test signs in through is not the one it was written against. Nothing here involves the connector code."
+            exit 1
+          fi
+          echo "auth image: $image"
+      - name: Read the stack's anon key
+        id: sb
+        if: ${{ !cancelled() && steps.auth_check.outcome == 'success' }}
+        working-directory: apps/backend
+        run: |
+          anon=$(supabase status -o env | sed -n 's/^ANON_KEY="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
+          if [ -z "$anon" ]; then
+            echo "::error::Could not read ANON_KEY from supabase status. Nothing here involves the connector or its test."
+            exit 1
+          fi
+          echo "MCP_E2E_ANON_KEY=$anon" >> "$GITHUB_ENV"
+      # The auto-started edge runtime serves `mcp` with supabase/functions/.env
+      # (MCP_CONNECTOR_ENABLED=true), and seed.sql turns every connector flag
+      # on, so tools/list is the full set.
+      - name: Run the connector end-to-end test
+        if: ${{ !cancelled() && steps.sb.outcome == 'success' && steps.deno.outcome == 'success' }}
+        working-directory: apps/backend
+        env:
+          MCP_E2E_URL: http://127.0.0.1:24321
+        run: |
+          if ! deno test --no-check --allow-net --allow-env supabase/functions/mcp/connector_e2e.test.ts; then
+            echo "::error::The Claude connector end-to-end test failed against the live stack: the failing step above names the OAuth step, the tool or the refused door. Nothing here is the pure-helper suite (handler.test.ts stubs every dependency) or the typecheck."
+            echo "Reproduce locally (docs/testing/testing.md): write $MCP_E2E_AUTH_VERSION to apps/backend/supabase/.temp/gotrue-version, bin/supabase start, then from apps/backend: MCP_E2E_ANON_KEY=<ANON_KEY from bin/supabase status -o env> deno test --no-check --allow-net --allow-env supabase/functions/mcp/connector_e2e.test.ts"
+            exit 1
+          fi
+
   pgtap-rls:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -5427,6 +5525,7 @@ jobs:
       - api-client-integration
       - cross-client-roundtrip
       - edge-functions
+      - mcp-connector-e2e
       - pgtap-rls
       - e2e-web
       - e2e-web-livehub
