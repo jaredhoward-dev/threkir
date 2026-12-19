@@ -90,3 +90,55 @@ store_wait_within() {
   done
   wait "$pid" 2>/dev/null || true
 }
+
+# Run `flutter drive` with the arguments given, and frame its output for
+# store_read_drive: its pid first, its exit status last. Run inside the
+# process substitution store_read_drive reads.
+store_run_drive() {
+  local pid rc=0
+  "$@" 2>&1 &
+  pid=$!
+  echo "THREKIR_DRIVE_PID=$pid"
+  wait "$pid" || rc=$?
+  printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc"
+}
+
+# Read store_run_drive's output from stdin, echo each line for the job log,
+# and pass it to [on_line]. Sets drive_exit from the exit marker and stops
+# there, not at the end of the stream, which a process the drive leaves
+# behind can hold open. flutter drive can also outlive its own test: in run
+# 50496497623 the iOS preview printed "Some tests failed." and the drive
+# never exited, so the step sat until its 20-minute limit. Once the suite has
+# printed its result, the drive gets STORE_DRIVE_EXIT_S (120) seconds to
+# exit, then it is killed and drive_exit reads "hung".
+store_read_drive() {
+  local on_line="$1" line pid="" result_at="" gone=0
+  local limit="${STORE_DRIVE_EXIT_S:-120}"
+  drive_exit=""
+  while true; do
+    if IFS= read -r -t 5 line; then
+      case "$line" in
+        THREKIR_DRIVE_PID=*) pid="${line#*=}"; continue ;;
+        THREKIR_DRIVE_EXIT=*) printf '%s\n' "$line"; drive_exit="${line#*=}"; return 0 ;;
+        *"Some tests failed."*|*"All tests passed!"*) [ -n "$result_at" ] || result_at=$SECONDS ;;
+      esac
+      printf '%s\n' "$line"
+      "$on_line" "$line"
+    else
+      # macOS's bash 3.2 returns 1 on a read timeout as well as at the end of
+      # the stream, so the end is read from the drive instead: gone, and no
+      # marker after three more tries.
+      sleep 0.2
+      if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+        gone=$((gone + 1))
+        [ "$gone" -lt 3 ] || return 0
+      fi
+    fi
+    if [ -n "$result_at" ] && [ $((SECONDS - result_at)) -ge "$limit" ]; then
+      echo "error: flutter drive did not exit within $limit s of the suite's result; killing it" >&2
+      [ -z "$pid" ] || kill -TERM "$pid" 2>/dev/null || true
+      drive_exit=hung
+      return 0
+    fi
+  done
+}

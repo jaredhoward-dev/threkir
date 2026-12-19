@@ -34,6 +34,12 @@ sleep 0.5
 for i in $(seq 1 200); do echo "I/flutter: frame $i"; done
 for f in $THREKIR_STUB_FILES; do printf x > "$out/$f"; done
 printf 'All tests passed.'
+# A drive that prints the suite's result and then never exits, as the iOS
+# preview's did in run 50496497623.
+if [ -n "${THREKIR_STUB_HANG:-}" ]; then
+  echo "flutter: 04:52 +1 -1: Some tests failed."
+  sleep 60
+fi
 # A child left behind with the drive's output still open, as a log reader
 # flutter drive starts can be.
 [ -n "${THREKIR_STUB_LINGER:-}" ] && sleep "$THREKIR_STUB_LINGER" &
@@ -126,6 +132,20 @@ class DriveScriptTest(unittest.TestCase):
                                     THREKIR_STUB_LINGER="40")
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertLess(time.monotonic() - started, 20)
+
+    def test_a_drive_that_outlives_its_result_is_killed(self):
+        for script, marker, files in (
+                ("record-preview.sh", "THREKIR_PREVIEW_READY", ["marks.json"]),
+                ("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS", CAPTURE_FILES)):
+            with self.subTest(script=script):
+                started = time.monotonic()
+                r = self.run_script(script, marker, files,
+                                    THREKIR_STUB_HANG="1",
+                                    STORE_DRIVE_EXIT_S="2")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("did not exit within 2 s", r.stderr)
+                self.assertIn("flutter drive exited hung", r.stderr)
+                self.assertLess(time.monotonic() - started, 30)
 
 
 CAPTURE_FILES = ["run-zones.png", "run-splits.png", "run-pacing.png",

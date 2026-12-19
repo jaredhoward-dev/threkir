@@ -87,31 +87,24 @@ cd "$REPO_ROOT/apps/$STORE_APP"
 store_clear_stale_ios_app
 store_grant_ios_permissions "$DEVICE"
 ready_at=""
-drive_exit=""
 # flutter drive's output is read line by line so the recorder starts on the
-# suite's READY line; every line is echoed for the job log. The loop ends on
-# the exit marker, not at the end of the stream, which a process the drive
-# leaves behind can hold open.
-# The substitution inherits set -e, so its status is taken with || and not
-# read from $? afterwards: a failed drive would end it before the marker.
-while IFS= read -r line; do
-  printf '%s\n' "$line"
-  if [[ "$line" == THREKIR_DRIVE_EXIT=* ]]; then
-    drive_exit="${line#*=}"
-    break
-  fi
-  if [ -z "$ready_at" ] && [[ "$line" == *THREKIR_PREVIEW_READY* ]]; then
+# suite's READY line; every line is echoed for the job log (store_read_drive
+# in drive_env.sh).
+on_drive_line() {
+  if [ -z "$ready_at" ] && [[ "$1" == *THREKIR_PREVIEW_READY* ]]; then
     ready_at=$(date +%s.%N)
     start_recording
     started_at=$(date +%s.%N)
     python3 -c "import json,sys; json.dump({'offset_s': round(float(sys.argv[2]) - float(sys.argv[1]), 3)}, open(sys.argv[3], 'w'))" \
       "$ready_at" "$started_at" "$OUT/recording.json" </dev/null
   fi
-done < <(STORE_PREVIEW_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
+}
+export STORE_PREVIEW_DIR="$OUT"
+store_read_drive on_drive_line < <(store_run_drive flutter drive "$MODE" -d "$DEVICE" \
   --driver integration_test/store/app_preview_driver.dart \
   --target integration_test/store/app_preview_capture.dart \
   ${STORE_BINARY_ARGS[@]+"${STORE_BINARY_ARGS[@]}"} \
-  "${STORE_DEFINES[@]}" 2>&1 && rc=0 || rc=$?; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc")
+  "${STORE_DEFINES[@]}")
 stop_recording
 
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the preview script failed (its log is above)" >&2; exit 1; }
