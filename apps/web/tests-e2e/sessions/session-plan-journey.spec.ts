@@ -267,6 +267,9 @@ test.describe('session plan journey', () => {
 					expect(logged.user_id).toBe(USER_C_PRO.id);
 					expect(logged.title).toBe(discipline);
 					expect(logged.metadata.session_adherence).toBe('completed');
+					// The discipline is copied onto the workout at log time, which is
+					// what the calorie estimate charges the session by (§ 3047).
+					expect(logged.metadata.session_discipline).toBe(discipline);
 					expect(Array.isArray(logged.metadata.session_step_results)).toBe(true);
 					// 4 expanded steps → 4 step results.
 					expect((logged.metadata.session_step_results as unknown[]).length).toBe(4);
