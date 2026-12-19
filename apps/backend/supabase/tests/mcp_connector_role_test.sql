@@ -180,6 +180,7 @@ select is(
     'adherence', '{"completed":3}'::jsonb, 'step_results', '[]'::jsonb,
     'checkin', '{"label":"Back?","score":4}'::jsonb),
   'mcp_session_workouts returns only the session keys of the bag, the check-in with consent');
+-- refusal: the token reads its own user's workouts only, whatever the row's is_public says
 select is((select count(*)::int from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000b05')), 0,
   'mcp_session_workouts does not return a public session workout of another user by id');
 select is((select count(*)::int from mcp_session_workouts(p_plan_id => 'nope')), 0,
@@ -254,6 +255,7 @@ reset role;
 delete from auth.sessions where id = '3c000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 
+-- refusal: a revoked grant is access control expressed as a lifecycle
 select is(
   (select count(*)::int from runs) + (select count(*)::int from training_plans)
   + (select count(*)::int from plan_weeks) + (select count(*)::int from plan_workouts)
@@ -261,7 +263,9 @@ select is(
   + (select count(*)::int from session_plans) + (select count(*)::int from session_plan_blocks)
   + (select count(*)::int from session_plan_items) + (select count(*)::int from food_log),
   0, 'every read is empty once the session row is gone');
+-- refusal: a revoked grant is access control expressed as a lifecycle
 select is((select count(*)::int from mcp_training_prefs()), 0, 'mcp_training_prefs is empty once the session row is gone');
+-- refusal: a revoked grant is access control expressed as a lifecycle
 select is((select count(*)::int from mcp_session_workouts()), 0, 'mcp_session_workouts is empty once the session row is gone');
 
 -- A token with no session_id claim is no better.

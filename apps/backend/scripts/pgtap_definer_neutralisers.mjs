@@ -2886,6 +2886,72 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'mcp_training_prefs',
+    {
+      why: 'drops `s.user_id = auth.uid()` and `private.mcp_session_live()`, the token-owner and live-grant checks that are the whole of its access control; the function takes no argument, so there is no subject selector to keep',
+      sql: `create or replace function public.mcp_training_prefs()
+ returns table(week_start_day text, time_zone text)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select s.prefs ->> 'week_start_day', s.prefs ->> 'time_zone'
+    from public.user_settings s
+   where ${mine('s')};
+$neutralised$;`,
+      subject: 'user_settings s',
+      witness: {
+        // No claims are set, so the real function's `auth.uid()` is null and
+        // its session check has no session to find.
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0f1', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-prefs@witness.local', '', now(), now());
+ insert into public.user_settings (user_id, prefs)
+   values ('00000000-0000-0000-0000-00000000c0f1', '{"week_start_day":"monday"}')
+   on conflict (user_id) do update set prefs = excluded.prefs;`,
+        probe: `select count(*) from public.mcp_training_prefs() where week_start_day = 'monday';`,
+      },
+    },
+  ],
+  [
+    'mcp_session_workouts',
+    {
+      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`, and returns the check-in without the `has_health_data_consent()` gate; keeps `session_plan_id is not null` (the function is about session-linked workouts only), the workout id, window and plan arguments the caller named, the ordering and the limit',
+      sql: `create or replace function public.mcp_session_workouts(
+   p_from timestamptz default null,
+   p_to timestamptz default null,
+   p_plan_id text default null,
+   p_workout_id uuid default null,
+   p_limit integer default 30)
+ returns table(id uuid, started_at timestamptz, title text, duration_s integer, plan_id text,
+               adherence jsonb, step_results jsonb, checkin jsonb)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select g.id, g.started_at, g.title, g.duration_s,
+         g.metadata ->> 'session_plan_id',
+         g.metadata -> 'session_adherence',
+         g.metadata -> 'session_step_results',
+         g.metadata -> 'session_checkin'
+    from public.gym_workouts g
+   where g.metadata ->> 'session_plan_id' is not null
+     and (p_workout_id is null or g.id = p_workout_id)
+     and (p_from is null or g.started_at >= p_from)
+     and (p_to is null or g.started_at < p_to)
+     and (p_plan_id is null or g.metadata ->> 'session_plan_id' = p_plan_id)
+     and ${mine('g')}
+   order by g.started_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100);
+$neutralised$;`,
+      subject: 'gym_workouts g',
+      witness: {
+        setup: `insert into gym_workouts (id, user_id, title, started_at, metadata)
+   values ('00000000-0000-0000-0000-00000000c0f2',
+           (select id from auth.users order by id limit 1), 'guard witness', now(),
+           '{"session_plan_id":"pgtap-guard-witness"}');`,
+        probe: `select count(*) from public.mcp_session_workouts(
+                  p_workout_id => '00000000-0000-0000-0000-00000000c0f2');`,
+      },
+    },
+  ],
 ]);
 
 // Definer relations a zero-or-empty assertion reads and that deliberately have
