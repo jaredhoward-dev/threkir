@@ -210,7 +210,7 @@ test.describe('OAuth consent and connected apps', () => {
 		// A listener, not a route mock: nothing is stubbed, and `.example` never
 		// resolves, so a followed off-site return_to can only show up here.
 		page.on('request', (req) => {
-			if (req.url().startsWith('https://evil.example')) offSite.push(req.url());
+			if (new URL(req.url()).hostname === 'evil.example') offSite.push(req.url());
 		});
 
 		await owesGates(newcomer.id, { consent: true });

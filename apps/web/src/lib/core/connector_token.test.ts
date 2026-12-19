@@ -52,7 +52,7 @@ function walk(dir: string, out: string[] = []): string[] {
 		if (name === 'node_modules' || name.startsWith('.')) continue;
 		const p = join(dir, name);
 		if (statSync(p).isDirectory()) walk(p, out);
-		else if (/\.(ts|js|mjs)$/.test(name) && !/\.test\.|\.d\.ts$/.test(name)) out.push(p);
+		else if (/\.(ts|js|mjs)$/.test(name) && !name.includes('.test.') && !name.endsWith('.d.ts')) out.push(p);
 	}
 	return out;
 }
