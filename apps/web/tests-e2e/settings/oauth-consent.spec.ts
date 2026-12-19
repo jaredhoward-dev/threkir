@@ -38,7 +38,14 @@ async function owesGates(userId: string, gates: { consent: boolean }): Promise<v
 	if (error) throw error;
 }
 
+// A gate page reached by page.goto is server-rendered, so its controls are on
+// screen before Svelte has bound their handlers: a click in that window lands
+// on inert markup and nothing happens. Run 50498558548 stopped on /onboarding
+// with "Skip onboarding" focused and no write, no toast and no navigation.
+// Both helpers wait for the page's own loading to finish first, as signIn
+// does (fixtures/helpers.ts).
 async function passConsentGate(page: Page): Promise<void> {
+	await page.waitForLoadState('networkidle');
 	const boxes = page.getByRole('checkbox');
 	await boxes.nth(0).check();
 	await boxes.nth(1).check();
@@ -46,6 +53,7 @@ async function passConsentGate(page: Page): Promise<void> {
 }
 
 async function skipOnboarding(page: Page): Promise<void> {
+	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: 'Skip onboarding' }).click();
 }
 
