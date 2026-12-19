@@ -158,6 +158,22 @@ void main() {
     expect(stravaSyncResultFromResponse(<String, Object?>{}).athleteId, isNull);
   });
 
+  test('tracks_owed is a count, and anything else is none owed', () {
+    expect(
+      stravaSyncResultFromResponse({'rate_limited': true, 'tracks_owed': 7})
+          .tracksOwed,
+      7,
+    );
+    for (final value in <Object?>[-1, 1.5, '7', null]) {
+      expect(
+        stravaSyncResultFromResponse({'tracks_owed': value}).tracksOwed,
+        0,
+        reason: '$value',
+      );
+    }
+    expect(stravaSyncResultFromResponse(null).tracksOwed, 0);
+  });
+
   test('resumable must be the boolean true to claim a resume point', () {
     // Same fail-closed direction as `complete`: telling a runner "sync again
     // to carry on" when nothing was recorded sends them back to a walk that

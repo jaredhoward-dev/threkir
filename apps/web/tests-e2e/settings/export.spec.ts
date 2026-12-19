@@ -1,9 +1,10 @@
 import { expect, test } from '../fixtures/test';
 
 import { USER_A } from '../fixtures/users';
+import { chooseRunsList, chooseEverything, openOtherFormats } from '../fixtures/download-my-data';
 
 /**
- * /settings/account — Data Export buttons.
+ * /settings/account/data — Download my data, and its Other formats.
  *
  * Two client-side download paths live on this page: "Export All Runs
  * (CSV)" and "Export All Runs (JSON)". Both fetch the user's runs
@@ -13,26 +14,24 @@ import { USER_A } from '../fixtures/users';
  *   - the click ends up as a real download event from Playwright's
  *     perspective (`page.waitForEvent('download')` resolves)
  *   - the saved file's filename matches the contract documented in
- *     handleExportCsv / handleExportJson (`runs_export.csv` and
- *     `runs-<ts>.json`)
+ *     handleExportCsv / handleExportJson (`threkir-runs-<date>.csv` and
+ *     `.json`)
  *   - the body actually contains the seeded runs, not just an empty
  *     header line
  */
 
-test.describe('/settings/account — data export', () => {
+test.describe('/settings/account/data — data export', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('Export All Runs (CSV) downloads a runs_export.csv with seed rows', async ({
+	test('Export All Runs (CSV) downloads a dated CSV with seed rows', async ({
 		page
 	}) => {
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
 		const downloadPromise = page.waitForEvent('download');
-		await page
-			.getByRole('button', { name: /Export All Runs \(CSV\)/ })
-			.click();
+		await chooseRunsList(page);
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toBe('runs_export.csv');
+		expect(download.suggestedFilename()).toMatch(/^threkir-runs-\d{4}-\d{2}-\d{2}\.csv$/);
 
 		// Read the body and check the header + at least one data row.
 		const stream = await download.createReadStream();
@@ -42,7 +41,9 @@ test.describe('/settings/account — data export', () => {
 		}
 		const body = Buffer.concat(chunks).toString('utf-8');
 		expect(body.split('\n')[0]).toBe(
-			'date,distance_m,duration_s,pace_s_per_km,source'
+			'\uFEFFdate,distance_m,duration_s,pace_s_per_km,source,activity_type,' +
+				'title,elevation_gain_m,avg_bpm,run_id,external_id,' +
+				'local_date,local_time,distance,unit,time,pace'
 		);
 		// Runner has 12+ seeded runs → at least one body row.
 		expect(body.split('\n').length).toBeGreaterThan(1);
@@ -64,11 +65,10 @@ test.describe('/settings/account — data export', () => {
 		// it.
 		const JSZip = (await import('jszip')).default;
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 		const downloadPromise = page.waitForEvent('download');
-		await page
-			.getByRole('button', { name: /Download full backup/ })
-			.click();
+		await openOtherFormats(page);
+		await page.getByRole('button', { name: /Download full backup/ }).click();
 		const download = await downloadPromise;
 
 		const stream = await download.createReadStream();
@@ -102,21 +102,19 @@ test.describe('/settings/account — data export', () => {
 	test('Download full backup → emits a non-empty .zip with the timestamped filename', async ({
 		page
 	}) => {
-		// The Backup & Restore card lives above Data Export. Clicking
-		// "Download full backup" calls createBackup() which builds a zip
+		// "Download full backup" sits under Other formats. Clicking it calls createBackup() which builds a zip
 		// (runs.json + per-run track json.gz files + routes/profile/
 		// settings) entirely client-side. Pin the file shape: filename
-		// matches `run-app-backup-<ts>.zip` and the body has the ZIP
+		// matches `threkir-full-backup-<date>.zip` and the body has the ZIP
 		// magic bytes (PK\x03\x04 == 0x504b0304). A regression that
 		// returned an empty Blob or a non-ZIP buffer would fail here.
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
 		const downloadPromise = page.waitForEvent('download');
-		await page
-			.getByRole('button', { name: /Download full backup/ })
-			.click();
+		await openOtherFormats(page);
+		await page.getByRole('button', { name: /Download full backup/ }).click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toMatch(/^run-app-backup-.*\.zip$/);
+		expect(download.suggestedFilename()).toMatch(/^threkir-full-backup-\d{4}-\d{2}-\d{2}\.zip$/);
 
 		const stream = await download.createReadStream();
 		const chunks: Buffer[] = [];
@@ -129,17 +127,16 @@ test.describe('/settings/account — data export', () => {
 		expect(body.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 	});
 
-	test('Export All Runs (JSON) downloads a runs-<ts>.json with seed rows + no user_id leak', async ({
+	test('Export All Runs (JSON) downloads a threkir-runs-<day>.json with seed rows + no user_id leak', async ({
 		page
 	}) => {
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
 		const downloadPromise = page.waitForEvent('download');
-		await page
-			.getByRole('button', { name: /Export All Runs \(JSON\)/ })
-			.click();
+		await openOtherFormats(page);
+		await page.getByRole('button', { name: /Export All Runs \(JSON\)/ }).click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toMatch(/^runs-.*\.json$/);
+		expect(download.suggestedFilename()).toMatch(/^threkir-runs-\d{4}-\d{2}-\d{2}\.json$/);
 
 		const stream = await download.createReadStream();
 		const chunks: Buffer[] = [];
@@ -204,12 +201,11 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
 		const popupPromise = context.waitForEvent('page');
-		await page
-			.getByRole('button', { name: /Cloud export \(GPX zip\)/ })
-			.click();
+		await openOtherFormats(page);
+		await page.getByRole('button', { name: /Cloud export \(GPX zip\)/ }).click();
 		const popup = await popupPromise;
 		await popup.waitForLoadState('domcontentloaded');
 		expect(popup.url()).toBe(fakeSignedUrl);
@@ -224,7 +220,7 @@ test.describe('/settings/account — data export', () => {
 		page
 	}) => {
 		// `fetchRuns` returns [] on a read failure, so the CSV path used to
-		// hand the user a header-only runs_export.csv and no error at all —
+		// hand the user a header-only CSV and no error at all —
 		// a failed export looked exactly like an empty history, on the
 		// surface whose whole job is getting your data out.
 		await page.route('**/rest/v1/runs*', async (route) => {
@@ -239,15 +235,13 @@ test.describe('/settings/account — data export', () => {
 			await route.fallback();
 		});
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
 		let downloaded = false;
 		page.on('download', () => {
 			downloaded = true;
 		});
-		await page
-			.getByRole('button', { name: /Export All Runs \(CSV\)/ })
-			.click();
+		await chooseRunsList(page);
 
 		await expect(page.locator('.toast-error')).toContainText(/Export failed:/, {
 			timeout: 5_000
@@ -270,10 +264,9 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
-		await page
-			.getByRole('button', { name: /Cloud export \(GPX zip\)/ })
-			.click();
+		await page.goto('/settings/account/data');
+		await openOtherFormats(page);
+		await page.getByRole('button', { name: /Cloud export \(GPX zip\)/ }).click();
 		await expect(page.getByText(/Export failed:/)).toBeVisible({
 			timeout: 5_000
 		});
@@ -317,12 +310,10 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
 		const popupPromise = context.waitForEvent('page');
-		await page
-			.getByRole('button', { name: /Download full account archive/ })
-			.click();
+		await chooseEverything(page);
 		const popup = await popupPromise;
 		await popup.waitForLoadState('domcontentloaded');
 
@@ -346,10 +337,8 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
-		await page
-			.getByRole('button', { name: /Download full account archive/ })
-			.click();
+		await page.goto('/settings/account/data');
+		await chooseEverything(page);
 		await expect(page.getByText(/Export failed:/)).toBeVisible({
 			timeout: 5_000
 		});
@@ -389,8 +378,9 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 		const popupPromise = context.waitForEvent('page');
+		await openOtherFormats(page);
 		await page.getByRole('button', { name: /Cloud export \(GPX zip\)/ }).click();
 		const popup = await popupPromise;
 		await popup.waitForLoadState('domcontentloaded');
@@ -438,11 +428,9 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 		const popupPromise = context.waitForEvent('page');
-		await page
-			.getByRole('button', { name: /Download full account archive/ })
-			.click();
+		await chooseEverything(page);
 		const popup = await popupPromise;
 		await popup.waitForLoadState('domcontentloaded');
 
@@ -481,8 +469,9 @@ test.describe('/settings/account — data export', () => {
 			})
 		);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 		const popupPromise = context.waitForEvent('page');
+		await openOtherFormats(page);
 		await page.getByRole('button', { name: /Cloud export \(GPX zip\)/ }).click();
 		const popup = await popupPromise;
 		await popup.waitForLoadState('domcontentloaded');

@@ -144,8 +144,9 @@ test.describe('Legal pages', () => {
 		// M3: the full copy is the server-built archive, named as each platform
 		// names it, and it is JSON, not GPX.
 		expect(privacy).toContain(
-			"Download full account archive under Data Export on the Account page on the web (Settings → Account), or Account export on the Account page in the app's You tab"
+			"choose Everything under Download my data, in Your data on the Account page (Settings → Account on the web, Account in the app's You tab)"
 		);
+		expect(privacy).not.toContain('under Data Export');
 		expect(privacy).not.toContain('JSON plus GPX');
 		expect(privacy).not.toContain('use Data Export on the Account page');
 		// M4: the marketing switches are the two optional emails, on both.
@@ -163,7 +164,7 @@ test.describe('Legal pages', () => {
 		expect(notice).toContain('turn off the switch at the top of the screen (in English it reads "Store health data"');
 		expect(notice).toContain('You are then asked to confirm, because withdrawing permanently erases');
 		expect(notice).not.toContain('blocks further collection');
-		expect(notice).toContain("Account export on the Account page in the app's You tab");
+		expect(notice).toContain("choose Everything under Download my data, in Your data on the Account page");
 		expect(notice).not.toContain("or Account in the app's You tab;");
 	});
 

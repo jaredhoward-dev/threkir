@@ -673,6 +673,13 @@ const NOT_A_GUARD = new Map([
 /// state, or a stale entry, fails below.
 const OFF_THE_GATE = new Map([
 	[
+		'scripts/export_hub_env.mjs',
+		'release-web.yml at tag time: it asks the LIVE site for its policy and writes one line of the ' +
+			'release env, and a PR has neither. What a PR can break, the policy in infra, the ' +
+			'step in release-web.yml and the decision between them, is its suite, which runs ' +
+			'in parity-types (decisions § 3017).',
+	],
+	[
 		'scripts/refresh_deno_lock_remote.mjs',
 		'audit.yml, weekly, as `--check` — on purpose off the merge gate, because the drift it ' +
 			'finds is esm.sh rebuilding a module in place, which no PR causes and no PR can ' +

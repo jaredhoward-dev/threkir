@@ -1,132 +1,44 @@
-// Pure tests for the Strava ZIP dedupe-set builder. Persona-hunt
-// Intermediate #1: pre-fix the dedup queried only metadata.strava_id
-// AND filtered by source='strava', so older rows from before the
-// strava_id tag was added — or rows that lost the metadata key in a
-// partial restore — slipped past and re-imported as duplicates.
+// How a stored run reads to the Strava archive import. Persona-hunt
+// Intermediate #1: rows from before the strava_id tag, or that lost it in a
+// partial restore, slipped past the dedupe and imported a second time.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildStravaDedupeSet, collectStravaDedupeSet, type StravaDedupeWalkRow } from './strava-zip-dedupe';
+import { toExistingRun, type StoredRunRow } from './strava-zip-dedupe';
 
-test('buildStravaDedupeSet — adds metadata.strava_id', () => {
-	const seen = buildStravaDedupeSet([
-		{ metadata: { strava_id: '12345' }, external_id: null },
-	]);
-	assert.equal(seen.size, 1);
-	assert.equal(seen.has('12345'), true);
+const row = (over: Partial<StoredRunRow>): StoredRunRow => ({
+	id: 'r1',
+	source: 'strava',
+	started_at: '2026-04-15T13:00:00+00:00',
+	distance_m: 5000,
+	external_id: null,
+	track_url: null,
+	metadata: null,
+	...over,
 });
 
-test('buildStravaDedupeSet — adds external_id starting with strava:', () => {
-	const seen = buildStravaDedupeSet([
-		{ metadata: null, external_id: 'strava:67890' },
-	]);
-	assert.equal(seen.size, 1);
-	assert.equal(seen.has('67890'), true);
+test('the Strava id is read from the metadata tag or from external_id', () => {
+	assert.equal(toExistingRun(row({ metadata: { strava_id: '12345' } })).stravaId, '12345');
+	assert.equal(toExistingRun(row({ external_id: 'strava:42', metadata: { title: 'x' } })).stravaId, '42');
+	assert.equal(toExistingRun(row({ external_id: 'strava:99', metadata: { strava_id: '99' } })).stravaId, '99');
+	assert.equal(toExistingRun(row({ metadata: { strava_id: 100 } })).stravaId, '100', 'a number is the same id');
 });
 
-test('buildStravaDedupeSet — coalesces same id from metadata + external_id', () => {
-	// A normal modern row has BOTH the tag and the external_id. Must
-	// not double-count.
-	const seen = buildStravaDedupeSet([
-		{ metadata: { strava_id: '99' }, external_id: 'strava:99' },
-	]);
-	assert.equal(seen.size, 1);
-	assert.equal(seen.has('99'), true);
+test('a run from anywhere else has no Strava id', () => {
+	for (const external_id of [null, '', 'strava:', 'parkrun:1234-2026-04-15', 'csv:2026-04-15-5000-1800', 'healthconnect:abc']) {
+		assert.equal(toExistingRun(row({ external_id })).stravaId, null, String(external_id));
+	}
+	assert.equal(toExistingRun(row({ metadata: {} })).stravaId, null);
 });
 
-test('buildStravaDedupeSet — catches pre-tag rows via external_id', () => {
-	// The original bug: a row with source='strava' + external_id set
-	// to 'strava:42' but NO metadata.strava_id. Pre-fix this slipped
-	// past the dedup; post-fix it lands in the set.
-	const seen = buildStravaDedupeSet([
-		{ metadata: { activity_type: 'run' }, external_id: 'strava:42' },
-	]);
-	assert.equal(seen.size, 1);
-	assert.equal(seen.has('42'), true);
-});
-
-test('buildStravaDedupeSet — skips non-strava external_ids', () => {
-	const seen = buildStravaDedupeSet([
-		{ metadata: null, external_id: 'parkrun:1234-2026-04-15' },
-		{ metadata: null, external_id: 'csv:2026-04-15-5000-1800' },
-		{ metadata: null, external_id: 'healthconnect:abc-123' },
-	]);
-	assert.equal(seen.size, 0);
-});
-
-test('buildStravaDedupeSet — ignores null/empty inputs', () => {
-	const seen = buildStravaDedupeSet([
-		{ metadata: null, external_id: null },
-		{ metadata: {}, external_id: '' },
-		{ metadata: { other_key: 'x' }, external_id: undefined as unknown as null },
-	]);
-	assert.equal(seen.size, 0);
-});
-
-test('buildStravaDedupeSet — stringifies numeric metadata.strava_id', () => {
-	// The csv stores activity IDs as strings, but a deserialiser
-	// could feed numbers through. The set keys are strings; both
-	// shapes must hash to the same bucket.
-	const seen = buildStravaDedupeSet([
-		{ metadata: { strava_id: 100 as unknown as string }, external_id: null },
-	]);
-	assert.equal(seen.has('100'), true);
-});
-
-test('buildStravaDedupeSet — handles mixed batch of new + legacy rows', () => {
-	// Realistic case: an established account with rows from several
-	// import generations. All Strava-derived rows must end up in the
-	// set regardless of which path imported them.
-	const seen = buildStravaDedupeSet([
-		// Modern import: both keys.
-		{ metadata: { strava_id: '1' }, external_id: 'strava:1' },
-		// Legacy import: external_id only.
-		{ metadata: null, external_id: 'strava:2' },
-		// Partial restore: metadata only.
-		{ metadata: { strava_id: '3' }, external_id: null },
-		// Native app run: neither.
-		{ metadata: { activity_type: 'run' }, external_id: null },
-		// parkrun: different external_id namespace.
-		{ metadata: null, external_id: 'parkrun:42-2026-04-01' },
-	]);
-	assert.equal(seen.size, 3);
-	assert.equal(seen.has('1'), true);
-	assert.equal(seen.has('2'), true);
-	assert.equal(seen.has('3'), true);
-});
-
-test('collectStravaDedupeSet — walks past the 1000-row PostgREST cap by cursor', async () => {
-	// A high-volume migrant with 2,500 existing Strava runs. A single
-	// unbounded read would return only ~1000, so ~1500 would be re-imported
-	// as duplicates. The walk must see every one, and must continue from the
-	// last row read rather than from an offset (§ 1936).
-	const TOTAL = 2500;
-	const all: StravaDedupeWalkRow[] = Array.from({ length: TOTAL }, (_, i) => ({
-		id: `r-${String(TOTAL - i).padStart(5, '0')}`,
-		started_at: new Date(Date.UTC(2026, 0, 1, 0, 0, TOTAL - i)).toISOString(),
-		metadata: { strava_id: String(i) },
-		external_id: `strava:${i}`,
-	}));
-	const afters: (string | null)[] = [];
-	const seen = await collectStravaDedupeSet(async (after, limit) => {
-		afters.push(after);
-		let from = 0;
-		if (after !== null) {
-			const id = /id\.lt\."([^"]+)"/.exec(after)?.[1];
-			from = all.findIndex((r) => r.id === id) + 1;
-			assert.ok(from > 0, `cursor names no row: ${after}`);
-		}
-		return { data: all.slice(from, from + limit), error: null };
-	});
-	assert.equal(seen.size, TOTAL, 'every existing run must be in the dedupe set');
-	assert.equal(seen.has('0'), true);
-	assert.equal(seen.has('2499'), true);
-	assert.equal(afters[0], null, 'the first page is unfiltered');
-	assert.equal(afters.length, 3, '2500 rows over a 1000-row page = 3 pages, the last short');
-});
-
-test('collectStravaDedupeSet — stops on an error page without throwing', async () => {
-	const seen = await collectStravaDedupeSet(() => Promise.resolve({ data: null, error: new Error('reset') }));
-	assert.equal(seen.size, 0);
+test('a run says whether it still lacks its map or photos', () => {
+	assert.equal(toExistingRun(row({})).hasTrack, false);
+	assert.equal(toExistingRun(row({ track_url: 'u/r1.json.gz' })).hasTrack, true);
+	assert.deepEqual(toExistingRun(row({})).pendingPhotos, []);
+	assert.deepEqual(
+		toExistingRun(row({ metadata: { import_pending_photos: ['media/a.jpg', 7] } })).pendingPhotos,
+		['media/a.jpg'],
+	);
+	assert.deepEqual(toExistingRun(row({ metadata: { import_pending_photos: 'media/a.jpg' } })).pendingPhotos, []);
 });

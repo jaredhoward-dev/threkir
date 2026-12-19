@@ -258,3 +258,25 @@ func embeddedBestsOver(pts []RecordedTrackPoint, cum []float64) map[string]*int 
 	}
 	return out
 }
+
+// importedEmbeddedBests is computeEmbeddedBests of the Edge Function ingest for
+// a track built by BuildTrackFromStreams: measured on Strava's own distance
+// when every point carries it, on the smoother otherwise.
+func importedEmbeddedBests(track []TrackPoint, activityType string) map[string]*int {
+	pts := make([]RecordedTrackPoint, len(track))
+	cum := make([]float64, len(track))
+	device := true
+	for i := range track {
+		p := &track[i]
+		pts[i] = RecordedTrackPoint{Lat: &p.Lat, Lng: &p.Lng, Timestamp: p.Timestamp}
+		if p.DistM == nil {
+			device = false
+		} else {
+			cum[i] = *p.DistM
+		}
+	}
+	if !device {
+		cum = replayRecordedTrack(pts, maxSpeedMpsForActivity(activityType)).SmoothedCumM
+	}
+	return embeddedBestsOver(pts, cum)
+}

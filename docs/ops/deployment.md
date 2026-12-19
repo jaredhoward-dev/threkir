@@ -877,6 +877,14 @@ PR #1271 changes `infra/modules/web-stack`, and the `web@*` release that carries
 
 Run `terraform plan` in `infra/envs/prod` (and `preview`), check that only these change, apply, then cut the `web@*` tag so the `share-entity` zip carries the plan and challenge dispatcher branches. The plan and challenge pages stay dark behind their own flags after the apply.
 
+### Data export on the job worker — `terraform apply` before the web release
+
+The website's exports still ran on the deprecated `export-data` Edge Function, because no release set `PUBLIC_EXPORT_HUB_URL` (decisions § 3017). `release-web.yml` now sets it from `PUBLIC_LIVE_HUB_URL` through `scripts/export_hub_env.mjs`; there is no new secret. The browser only reaches the worker if the site's `connect-src` lists `https://live.threkir.com`, which `infra/modules/web-stack/main.tf` now does.
+
+1. `terraform plan` in `infra/envs/prod` (and `preview`): the only change is the response headers policy. Apply.
+2. Cut the `web@*` release. The script reads the live policy first. If step 1 has not happened it warns, leaves the value empty and the site keeps the older export path, so the order cannot break exports.
+3. On the live site, Settings → Account → Cloud export answers "Building your export" instead of holding the button.
+
 ### Head-to-head read — release review item
 
 The `head_to_head(kind, target, friend?)` RPC (migration `20271104000003`, decisions § 2267) ships **without** a feature flag, because it returns only a subset of what the caller can already read: mutual follows, no block, a public non-hidden friend profile, and public, non-DNF runs on both sides, with every refusal the same empty result and no `personal_records`, track, age or gender read. It goes live with the `db push` and the web and mobile releases that carry it. The CISO / Security Analyst reviews it as a normal release item before those releases: the function's predicates, that its refusals are indistinguishable, and the pgTAP file that pins each rule.

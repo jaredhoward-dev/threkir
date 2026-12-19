@@ -221,7 +221,7 @@ export const MUTATIONS = [
   {
     id: 'strava-non-create-early-return-dropped',
     file: 'strava-webhook/index.ts',
-    from: "if (event.object_type !== 'activity' || event.aspect_type !== 'create') {",
+    from: "if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !privacyChanged)) {",
     to: 'if (false) {',
     probe: {
       fn: 'strava-webhook',

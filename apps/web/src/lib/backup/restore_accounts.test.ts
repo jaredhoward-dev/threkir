@@ -1,0 +1,236 @@
+// A whole backup through the real writer, reader and restore, into a stand-in
+// database that keeps the rules the real one does: a row id belongs to one
+// account, a run's route has to exist, and an `external_id` is used once per
+// account. Phone twin: `apps/mobile_android/test/backup_accounts_test.dart`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import type { JsonObject } from '../types';
+import { DbError } from '../core/supabase_error';
+import { buildBackupZip } from './backup_writer';
+import { isBackupFromAnotherAccount, parseBackupArchive } from './backup_reader';
+import { restoredCopyId } from './copy_id';
+import { restoreOrchestrate, type RestoreBackend } from './restore_orchestrator';
+
+const ALICE = '00000000-0000-4000-8000-00000000000a';
+const BEN = '00000000-0000-4000-8000-00000000000b';
+const ROUTE = '33333333-3333-4333-8333-000000000001';
+const run = (n: number) => `22222222-2222-4222-8222-00000000000${n}`;
+const WORKOUT = '44444444-4444-4444-8444-000000000001';
+const FOOD = '66666666-6666-4666-8666-000000000001';
+
+class Database {
+	runs = new Map<string, JsonObject>();
+	routes = new Map<string, JsonObject>();
+	gym = new Map<string, JsonObject>();
+	sets = new Map<string, JsonObject>();
+	food = new Map<string, JsonObject>();
+	files = new Map<string, Uint8Array>();
+
+	private put(table: Map<string, JsonObject>, row: JsonObject, uid: string) {
+		const held = table.get(row.id as string);
+		if (held && held.user_id !== uid) throw new DbError('new row violates row-level security', '42501');
+		table.set(row.id as string, { ...held, ...row });
+	}
+
+	owned(table: Map<string, JsonObject>, uid: string): JsonObject[] {
+		return [...table.values()].filter((r) => r.user_id === uid);
+	}
+
+	as(uid: string, consented = true): RestoreBackend {
+		const ids = (t: Map<string, JsonObject>) => new Set(this.owned(t, uid).map((r) => r.id as string));
+		return {
+			upsertProfile: async () => {},
+			upsertSettings: async () => {},
+			healthDataConsented: async () => consented,
+			uploadTrack: async (path, bytes) => void this.files.set(path, bytes),
+			uploadHeartRate: async (path, bytes) => void this.files.set(path, bytes),
+			fetchValidEventIds: async () => new Set(),
+			fetchOwned: async () => ({
+				runIds: ids(this.runs),
+				runIdByExternalId: new Map(
+					this.owned(this.runs, uid)
+						.filter((r) => typeof r.external_id === 'string')
+						.map((r) => [r.external_id as string, r.id as string])
+				),
+				routeIds: ids(this.routes),
+				gymWorkoutIds: ids(this.gym),
+				foodIds: ids(this.food)
+			}),
+			upsertRoute: async (row) => this.put(this.routes, row, uid),
+			upsertRun: async (row) => {
+				for (const link of ['route_id', 'race_listing_id']) {
+					if (row[link] && !(link === 'route_id' && this.routes.has(row[link] as string))) {
+						throw new DbError(
+							`insert or update on table "runs" violates foreign key constraint "runs_${link}_fkey"`,
+							'23503'
+						);
+					}
+				}
+				const clash = this.owned(this.runs, uid).find(
+					(r) => r.external_id && r.external_id === row.external_id && r.id !== row.id
+				);
+				if (clash) throw new DbError('duplicate key value', '23505');
+				this.put(this.runs, row, uid);
+			},
+			upsertGymWorkout: async (row) => this.put(this.gym, row, uid),
+			upsertGymSets: async (rows) => {
+				for (const r of rows) this.sets.set(r.id as string, r);
+			},
+			upsertFood: async (rows) => {
+				for (const r of rows) this.put(this.food, r, uid);
+			}
+		};
+	}
+}
+
+const GZ = new Uint8Array([0x1f, 0x8b, 1]);
+
+async function backupOf(uid = ALICE): Promise<Uint8Array> {
+	const row = (n: number, over: JsonObject = {}): JsonObject => ({
+		id: run(n),
+		started_at: `2026-06-0${n}T06:00:00Z`,
+		duration_s: 600,
+		distance_m: 1000,
+		source: 'app',
+		activity_type: 'run',
+		metadata: {},
+		...over
+	});
+	const archive = await buildBackupZip({
+		runsOut: [
+			row(1, { route_id: ROUTE, track_url: `${uid}/${run(1)}.json.gz` }),
+			row(2, { hr_series_url: `${uid}/${run(2)}.hr.json.gz` }),
+			row(3, { external_id: 'strava:3', race_listing_id: '99999999-9999-4999-8999-999999999999' })
+		],
+		routesOut: [
+			{
+				id: ROUTE,
+				name: 'Loop',
+				slug: 'loop',
+				waypoints: [
+					{ lat: 1, lng: 1 },
+					{ lat: 1, lng: 1.01 }
+				],
+				distance_m: 1000
+			}
+		],
+		gymWorkoutsOut: [{ id: WORKOUT, title: 'Legs', started_at: '2026-06-01T06:00:00Z', set_count: 2 }],
+		gymSetsOut: [
+			{ id: 's1', workout_id: WORKOUT, set_index: 0, exercise_name: 'Squat', reps: 5, weight_kg: 100 },
+			{ id: 's2', workout_id: WORKOUT, set_index: 1, exercise_name: 'Squat', reps: 5, weight_kg: 105 }
+		],
+		foodLogOut: [{ id: FOOD, item_name: 'Oats', started_at: '2026-06-01T06:00:00Z' }],
+		profile: null,
+		settingsPrefs: {},
+		userId: uid,
+		exportedFrom: 'web',
+		runsWithTracks: [{ id: run(1), track_url: `${uid}/${run(1)}.json.gz` }],
+		runsWithHeartRate: [{ id: run(2), hr_series_url: `${uid}/${run(2)}.hr.json.gz` }],
+		fetchTrackBytes: async () => GZ
+	});
+	assert.deepEqual(archive.incomplete, []);
+	return new Uint8Array(await archive.blob.arrayBuffer());
+}
+
+async function restoreInto(db: Database, uid: string, file: Uint8Array, consented = true) {
+	return restoreOrchestrate(await parseBackupArchive(file), uid, db.as(uid, consented));
+}
+
+test('into an empty account everything lands, runs on saved routes included', async () => {
+	const db = new Database();
+	const result = await restoreInto(db, ALICE, await backupOf());
+
+	assert.deepEqual(result.warnings, []);
+	assert.equal(result.copied, false);
+	assert.equal(result.runsImported, 3);
+	assert.equal(result.routesImported, 1);
+	assert.equal(db.runs.get(run(1))!.route_id, ROUTE);
+	assert.equal(db.runs.get(run(2))!.hr_series_url, `${ALICE}/${run(2)}.hr.json.gz`);
+	assert.ok(db.files.has(`${ALICE}/${run(2)}.hr.json.gz`));
+	assert.equal('race_listing_id' in db.runs.get(run(3))!, false, 'a race that is gone costs the link, not the run');
+	assert.equal(result.gymWorkoutsImported, 1);
+	assert.equal(result.foodLogImported, 1);
+	assert.deepEqual([...db.sets.values()].map((s) => s.weight_kg), [100, 105]);
+});
+
+test('into another account while the first still exists, the rows land as copies', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	await restoreInto(db, ALICE, file);
+	const result = await restoreInto(db, BEN, file);
+
+	assert.deepEqual(result.warnings, []);
+	assert.equal(result.copied, true);
+	assert.equal(result.runsImported, 3);
+	const route = db.owned(db.routes, BEN)[0];
+	assert.notEqual(route.id, ROUTE);
+	assert.equal('slug' in route, false, 'the public address stays with the original');
+	const copied = await restoredCopyId(BEN, run(1));
+	assert.equal(db.runs.get(copied)!.route_id, route.id, 'the run follows the copied route');
+	assert.equal(db.runs.get(copied)!.track_url, `${BEN}/${copied}.json.gz`);
+	assert.equal(db.owned(db.gym, BEN).length, 1);
+	assert.equal(db.sets.size, 4);
+	assert.equal(db.owned(db.food, BEN).length, 1);
+	assert.equal(db.runs.get(run(1))!.user_id, ALICE, 'the original is untouched');
+});
+
+test('restoring the same file twice adds nothing the second time', async () => {
+	const db = new Database();
+	const file = await backupOf();
+	for (const uid of [ALICE, ALICE, BEN, BEN]) await restoreInto(db, uid, file);
+	assert.equal(db.runs.size, 6);
+	assert.equal(db.routes.size, 2);
+	assert.equal(db.gym.size, 2);
+	assert.equal(db.sets.size, 4);
+	assert.equal(db.food.size, 2);
+});
+
+test('a run the account already imported itself is skipped, not refused', async () => {
+	const db = new Database();
+	db.runs.set('mine', { id: 'mine', user_id: BEN, external_id: 'strava:3' });
+	const result = await restoreInto(db, BEN, await backupOf());
+	assert.equal(result.runsAlreadyHere, 1);
+	assert.equal(result.runsImported, 2);
+	assert.deepEqual(result.warnings, []);
+});
+
+test('without health-data consent the heart-rate file and the food log stay out', async () => {
+	const db = new Database();
+	const result = await restoreInto(db, ALICE, await backupOf(), false);
+	assert.equal(result.runsImported, 3);
+	assert.equal('hr_series_url' in db.runs.get(run(2))!, false);
+	assert.equal(result.foodLogImported, 0);
+	assert.equal(result.gymWorkoutsImported, 1);
+});
+
+test('gym and food from an older phone backup restore too', async () => {
+	const { ZipWriter, BlobWriter, TextReader } = await import('@zip.js/zip.js');
+	const zip = new ZipWriter(new BlobWriter());
+	const add = (name: string, body: unknown) => zip.add(name, new TextReader(JSON.stringify(body)));
+	await add('manifest.json', { format: 'run-app-backup', version: 1, exported_by_user_id: ALICE });
+	await add('gym_workouts.json', [
+		{
+			row: { id: WORKOUT, title: 'Legs', started_at: '2026-06-01T06:00:00Z' },
+			sets: [{ exercise_name: 'Squat', reps: 5 }],
+			sync_state: 'synced'
+		}
+	]);
+	await add('food_log.json', [{ row: { id: FOOD, item_name: 'Oats' }, sync_state: 'synced' }]);
+	const db = new Database();
+	const result = await restoreInto(db, ALICE, new Uint8Array(await (await zip.close()).arrayBuffer()));
+	assert.deepEqual(result.warnings, []);
+	assert.equal(db.gym.get(WORKOUT)!.title, 'Legs');
+	assert.equal([...db.sets.values()][0].workout_id, WORKOUT);
+	assert.equal(db.food.get(FOOD)!.item_name, 'Oats');
+});
+
+test('the page can tell whose backup it is before asking', async () => {
+	const file = await backupOf();
+	assert.equal(await isBackupFromAnotherAccount(file, ALICE), false);
+	assert.equal(await isBackupFromAnotherAccount(file, BEN), true);
+});
+
+test('a copy id is the same on every device', async () => {
+	assert.equal(await restoredCopyId(BEN, run(1)), 'e313d526-1856-5c35-9acf-d6c21e100255');
+});

@@ -1,3 +1,4 @@
+import 'backup.dart' show RestoreResult;
 import 'import_refusal.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/list_format.dart';
@@ -104,6 +105,16 @@ class RestoreWarning {
         if (error != null) loggableMessage('$error'),
       ].join(' ');
 }
+
+/// What a finished restore says under its run, track and route counts.
+List<String> restoreResultNotes(AppLocalizations l10n, RestoreResult result) =>
+    [
+      if (result.gymWorkoutsImported + result.foodLogImported > 0)
+        l10n.restoreLogsDone(
+            result.gymWorkoutsImported, result.foodLogImported),
+      if (result.runsAlreadyHere > 0)
+        l10n.importStatusAlreadyHere(result.runsAlreadyHere),
+    ];
 
 /// The localized line for [w]. A caught failure reaches the sentence only
 /// through [importErrorText], which ends in `friendlyError`.

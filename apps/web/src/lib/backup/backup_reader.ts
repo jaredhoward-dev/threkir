@@ -30,8 +30,39 @@ export interface ParsedBackup {
 	profile: JsonObject | null;
 	/** Parsed `settings_prefs` field from `profile.json`. Empty when absent. */
 	settingsPrefs: JsonObject;
+	/** Gym workouts with their sets, whichever of the two layouts the archive used. */
+	gymWorkouts: ArchivedGymWorkout[];
+	/** Food log rows, whichever of the two layouts the archive used. */
+	foodLog: JsonObject[];
 	/** Lazy fetch of `tracks/<runId>.json.gz` as raw bytes; null when absent. */
 	getTrackBytes(runId: string): Promise<Uint8Array | null>;
+	/** Lazy fetch of `hr/<runId>.hr.json.gz`, an indoor run's heart rate. */
+	getHrBytes(runId: string): Promise<Uint8Array | null>;
+}
+
+export interface ArchivedGymWorkout {
+	row: JsonObject;
+	sets: JsonObject[];
+}
+
+/**
+ * The account the archive was taken from, or null when it does not say.
+ * A row id in the archive belongs to that account.
+ */
+export function backupOwner(manifest: { [k: string]: unknown }): string | null {
+	const id = manifest.exported_by_user_id;
+	return typeof id === 'string' && id !== '' ? id : null;
+}
+
+/** Whether `file` is a backup taken from an account other than `userId`. */
+export async function isBackupFromAnotherAccount(
+	file: File | Blob | Uint8Array | ArrayBuffer,
+	userId: string
+): Promise<boolean> {
+	const text = await (await openZip(file)).text('manifest.json');
+	const manifest: unknown = text === null ? null : JSON.parse(text);
+	const owner = isPlainObject(manifest) ? backupOwner(manifest) : null;
+	return owner !== null && owner !== userId;
 }
 
 /**
@@ -82,6 +113,11 @@ export async function parseBackupArchive(
 
 	const runs = await readRowList(zip, 'runs.json');
 	const routes = await readRowList(zip, 'routes.json');
+	const gymWorkouts = joinGymSets(
+		await readRowList(zip, 'gym_workouts.json'),
+		await readRowList(zip, 'gym_sets.json')
+	);
+	const foodLog = (await readRowList(zip, 'food_log.json')).filter(isPlainObject).map(storedRow);
 
 	let profile: JsonObject | null = null;
 	let settingsPrefs: JsonObject = {};
@@ -109,10 +145,40 @@ export async function parseBackupArchive(
 		routes,
 		profile,
 		settingsPrefs,
+		gymWorkouts,
+		foodLog,
 		async getTrackBytes(runId: string): Promise<Uint8Array | null> {
 			return zip.bytes(`tracks/${runId}.json.gz`);
+		},
+		async getHrBytes(runId: string): Promise<Uint8Array | null> {
+			return zip.bytes(`hr/${runId}.hr.json.gz`);
 		}
 	};
+}
+
+/**
+ * A row as the database holds it. Phone backups made before the layouts were
+ * one wrapped it as the phone's own store does: `{row, sync_state, …}`.
+ */
+function storedRow(entry: JsonObject): JsonObject {
+	return isPlainObject(entry.row) ? (entry.row as JsonObject) : entry;
+}
+
+function joinGymSets(workouts: JsonObject[], sets: JsonObject[]): ArchivedGymWorkout[] {
+	const byWorkout = new Map<unknown, JsonObject[]>();
+	for (const set of sets) {
+		if (!isPlainObject(set)) continue;
+		const of = byWorkout.get(set.workout_id);
+		if (of) of.push(set);
+		else byWorkout.set(set.workout_id, [set]);
+	}
+	return workouts.filter(isPlainObject).map((entry) => {
+		const row = storedRow(entry);
+		const own = Array.isArray(entry.sets)
+			? (entry.sets as unknown[]).filter(isPlainObject).map((x) => x as JsonObject)
+			: (byWorkout.get(row.id) ?? []);
+		return { row, sets: own };
+	});
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {

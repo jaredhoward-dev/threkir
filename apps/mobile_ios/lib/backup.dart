@@ -11,11 +11,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import 'import_refusal.dart';
+import 'imported_run_id.dart';
 import 'local_food_store.dart';
 import 'loggable_message.dart';
 import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
+import 'offline_sync_store.dart' show SyncState, SyncStateWire;
 import 'restore_columns.dart';
 import 'restore_warning.dart';
 
@@ -194,7 +196,7 @@ class BackupService {
     final userId = api.userId;
     if (userId == null) throw Exception('Not authenticated');
 
-    final localOnly = runStore?.unsyncedRuns ?? const <cm.Run>[];
+    final localOnly = await runsOnlyHere(runStore);
 
     onProgress?.call(const BackupProgress.stage('runs'));
     final runs = await api.fetchRunRowsRaw();
@@ -229,6 +231,22 @@ class BackupService {
       localTracks[run.id] =
           Uint8List.fromList(ApiClient.encodeTrackBlob(run.track));
     }
+    // Imported runs still waiting to upload exist only here, and may be a
+    // whole history: each is read from disk again when its track is written,
+    // rather than held for the length of the backup (decisions § 3019).
+    final queuedTracks = <String, Future<Uint8List?> Function()>{};
+    for (final id in runStore?.queuedImportIds ?? const <String>[]) {
+      if (serverIds.contains(id) || localTracks.containsKey(id)) continue;
+      final run = await runStore!.runById(id);
+      if (run == null) continue;
+      runsOut.add(rawRunRowForBackup(run));
+      if (run.track.isEmpty) continue;
+      queuedTracks[id] = () async {
+        final again = await runStore.runById(id);
+        if (again == null || again.track.isEmpty) return null;
+        return Uint8List.fromList(ApiClient.encodeTrackBlob(again.track));
+      };
+    }
     final routesOut = routes.map((r) {
       final copy = Map<String, dynamic>.from(r);
       copy.remove('user_id');
@@ -252,6 +270,24 @@ class BackupService {
         (prefsRow != null && prefsRow['prefs'] is Map)
             ? Map<String, dynamic>.from(prefsRow['prefs'] as Map)
             : const <String, dynamic>{};
+    final incomplete = <String>[];
+    Future<List<Map<String, dynamic>>> logRows(
+        String section, Future<List<Map<String, dynamic>>> Function() read) async {
+      try {
+        return await read();
+      } catch (e) {
+        debugPrint('backup: $section unread: ${loggableMessage('$e')}');
+        incomplete.add(section);
+        return [];
+      }
+    }
+
+    final gym = await logRows('gym_workouts', api.fetchGymWorkoutRowsRaw);
+    final gymSets = await logRows('gym_sets', api.fetchGymSetRowsRaw);
+    final food = await logRows('food_log', api.fetchFoodLogRowsRaw);
+    _layPendingGym(gym, gymSets, gymStore);
+    _layPendingFood(food, foodStore);
+
     final written = await writeBackupZipStreaming(
       outputFile: outputFile,
       runsOut: runsOut,
@@ -263,13 +299,65 @@ class BackupService {
       runsWithTracks: runsWithTracks,
       runsWithHrSeries: runsWithHrSeries,
       localTracks: localTracks,
-      gymWorkoutsOut: gymStore?.backupRecords ?? const [],
-      foodLogOut: foodStore?.backupRecords ?? const [],
+      queuedTracks: queuedTracks,
+      gymWorkoutsOut: gym,
+      gymSetsOut: gymSets,
+      foodLogOut: food,
+      incompleteSections: incomplete,
       fetchTrackBytes: (path) => api.downloadTrackBytes(path),
       concurrency: _kTrackDownloadConcurrency,
       onProgress: onProgress,
     );
     return BackupOutcome(written.file, local: written);
+  }
+
+  /// The runs that are on this phone and not on the server: waiting to sync,
+  /// or refused by it (a trace too large to store, say). The refused ones are
+  /// not in `unsyncedRuns`, and no other copy of them exists.
+  @visibleForTesting
+  static Future<List<cm.Run>> runsOnlyHere(LocalRunStore? store) async {
+    if (store == null) return const [];
+    final out = [...store.unsyncedRuns];
+    final held = {for (final r in out) r.id};
+    for (final id in store.blockedRuns.keys) {
+      if (held.contains(id)) continue;
+      final run = await store.runById(id);
+      if (run != null) out.add(run);
+    }
+    return out;
+  }
+
+  /// Lay the gym workouts the phone has not sent yet over the server's rows.
+  static void _layPendingGym(
+    List<Map<String, dynamic>> workouts,
+    List<Map<String, dynamic>> sets,
+    LocalGymStore? store,
+  ) {
+    for (final w in store?.workouts ?? const <StoredGymWorkout>[]) {
+      if (w.syncState == SyncState.synced) continue;
+      workouts.removeWhere((r) => r['id'] == w.id);
+      sets.removeWhere((r) => r['workout_id'] == w.id);
+      workouts.add(Map<String, dynamic>.from(w.row)..remove('user_id'));
+      for (final (i, set) in w.sets.indexed) {
+        sets.add({...set, 'workout_id': w.id, 'set_index': i});
+      }
+    }
+    for (final r in workouts) {
+      r.remove('user_id');
+    }
+  }
+
+  static void _layPendingFood(
+      List<Map<String, dynamic>> rows, LocalFoodStore? store) {
+    for (final f in store?.backupRecords ?? const <Map<String, dynamic>>[]) {
+      if (f['sync_state'] == SyncState.synced.wire) continue;
+      final row = Map<String, dynamic>.from(f['row'] as Map);
+      rows.removeWhere((r) => r['id'] == row['id']);
+      rows.add(row);
+    }
+    for (final r in rows) {
+      r.remove('user_id');
+    }
   }
 
   /// Pure(-ish) writer extracted from [createBackup] so the streaming
@@ -300,8 +388,14 @@ class BackupService {
     /// run id. Server-backed tracks come down through [fetchTrackBytes]; these
     /// were never uploaded, so the caller hands the bytes over directly.
     Map<String, Uint8List> localTracks = const {},
+    /// Tracks of runs only on this device that are read one at a time as they
+    /// are written. Null means the run's track could not be read.
+    Map<String, Future<Uint8List?> Function()> queuedTracks = const {},
     List<Map<String, dynamic>> gymWorkoutsOut = const [],
+    List<Map<String, dynamic>> gymSetsOut = const [],
     List<Map<String, dynamic>> foodLogOut = const [],
+    /// Sections the caller already knows it could not read whole.
+    List<String> incompleteSections = const [],
     int concurrency = _kTrackDownloadConcurrency,
     void Function(BackupProgress)? onProgress,
   }) async {
@@ -319,12 +413,11 @@ class BackupService {
       // JSON metadata first — small + cheap.
       _writeJsonEntry(encoder, 'runs.json', runsOut);
       _writeJsonEntry(encoder, 'routes.json', routesOut);
-      // Phase 4 multi-modal stores. Sourced from the local gym/food stores
-      // (they're not server-synced yet), so they're only present on a
-      // mobile-built archive; an older/web restore that doesn't read these
-      // keys ignores them.
       if (gymWorkoutsOut.isNotEmpty) {
         _writeJsonEntry(encoder, 'gym_workouts.json', gymWorkoutsOut);
+      }
+      if (gymSetsOut.isNotEmpty) {
+        _writeJsonEntry(encoder, 'gym_sets.json', gymSetsOut);
       }
       if (foodLogOut.isNotEmpty) {
         _writeJsonEntry(encoder, 'food_log.json', foodLogOut);
@@ -378,6 +471,20 @@ class BackupService {
         );
         tracksAdded++;
       }
+      for (final entry in queuedTracks.entries) {
+        final Uint8List? bytes;
+        try {
+          bytes = await entry.value();
+        } catch (e) {
+          debugPrint('queued track unread ${entry.key}: ${loggableMessage('$e')}');
+          continue;
+        }
+        if (bytes == null) continue;
+        encoder.addArchiveFile(
+          ArchiveFile.bytes('tracks/${entry.key}.json.gz', bytes),
+        );
+        tracksAdded++;
+      }
 
       // HR sidecars (indoor/treadmill runs, decisions §116). Same gzipped
       // bytes that live in Storage, archived verbatim under `hr/` so restore
@@ -412,7 +519,8 @@ class BackupService {
       // archive, which is the right trade — but it is also the only way a
       // local archive can now come up short, so the shortfall has to leave
       // this function rather than stop at a `debugPrint`.
-      final tracksWanted = runsWithTracks.length + localTracks.length;
+      final tracksWanted =
+          runsWithTracks.length + localTracks.length + queuedTracks.length;
       final blobsWanted = tracksWanted + runsWithHrSeries.length;
       final blobsWritten = tracksAdded + hrAdded;
       // Section identifiers, sorted, matching the Go writer's manifest
@@ -421,7 +529,8 @@ class BackupService {
       final incomplete = <String>[
         if (hrAdded < runsWithHrSeries.length) 'hr_series',
         if (tracksAdded < tracksWanted) 'tracks',
-      ];
+        ...incompleteSections,
+      ]..sort();
 
       _writeJsonEntry(encoder, 'manifest.json', {
         'format': _format,
@@ -469,7 +578,9 @@ class BackupService {
   ///   upload once the user signs in. Profile + settings are skipped
   ///   with a warning — those keys don't apply to an anonymous user.
   ///
-  /// Additive either way — never deletes existing data.
+  /// Additive either way — never deletes existing data. [generateNewIds]
+  /// applies to the offline mode only; signed in, the manifest says whether
+  /// the rows need new ids.
   Future<RestoreResult> restore({
     required File zipFile,
     bool generateNewIds = false,
@@ -558,8 +669,7 @@ class BackupService {
     final profile = _readJson(archive, 'profile.json');
     // The consent-gated values are restored only into an account that has
     // consent (decisions § 2542); consent itself never comes from the archive.
-    final consented =
-        profile != null && await _restoreTargetConsented(apiNonNull);
+    final consented = await _restoreTargetConsented(apiNonNull);
     if (profile != null) {
       onProgress?.call(const RestoreProgress.stage('profile'));
       try {
@@ -593,8 +703,64 @@ class BackupService {
       }
     }
 
-    // Runs + tracks.
+    final gym = archivedGymWorkouts(archive);
+    final food = archivedFoodLog(archive);
+    final routes = _readJson(archive, 'routes.json') as List?;
     final runs = _readJson(archive, 'runs.json') as List?;
+
+    // An id in the archive belongs to the account it was taken from. Into that
+    // account it is the same row; into any other the database refuses it, so
+    // the row goes in as a copy under its own new id, and every link between
+    // rows follows. An id this account already holds stays as it is.
+    final foreign = isFromAnotherAccount(manifest, uid);
+    result.copied = foreign;
+    final hasRows = (runs ?? const []).isNotEmpty ||
+        (routes ?? const []).isNotEmpty ||
+        gym.isNotEmpty ||
+        food.isNotEmpty;
+    final owned =
+        hasRows ? await apiNonNull.fetchOwnedRows() : const OwnedRows();
+    String idFor(String original, Set<String> held) =>
+        foreign && !held.contains(original)
+            ? restoredCopyId(uid, original)
+            : original;
+
+    // Routes before runs: a run names the route it followed, and the database
+    // refuses a run whose route is not there yet.
+    final routeIds = <String, String>{};
+    if (routes != null) {
+      var i = 0;
+      final droppedRouteColumns = <String>{};
+      for (final entry in routes) {
+        onProgress?.call(RestoreProgress.routes(i, routes.length));
+        if (entry is! Map) { i++; continue; }
+        final r = Map<String, dynamic>.from(entry);
+        final origId = r['id'];
+        if (origId is! String || origId.isEmpty) {
+          result.warn(RestoreWarning(RestoreWarningKind.routeNoId, index: i));
+          i++;
+          continue;
+        }
+        final newId = idFor(origId, owned.routeIds);
+        r['id'] = newId;
+        r['user_id'] = uid;
+        if (newId != origId) kRouteCopyLeftBehind.forEach(r.remove);
+        final known = keepKnownColumns(r, kRouteRestoreColumns);
+        droppedRouteColumns.addAll(known.dropped);
+        try {
+          await apiNonNull.upsertRouteRowRaw(known.row);
+          result.routesImported++;
+          routeIds[origId] = newId;
+        } catch (e) {
+          result.warn(RestoreWarning(RestoreWarningKind.route,
+              itemId: origId, index: i, error: e));
+        }
+        i++;
+      }
+      noteDroppedColumns('routes', droppedRouteColumns.toList(), result);
+    }
+
+    // Runs + tracks.
     if (runs != null) {
       // Resolve incoming event_ids against the DB so we don't FK-fail.
       final incomingEventIds = runs
@@ -606,13 +772,8 @@ class BackupService {
           .toList();
       final validEventIds = <String>{};
       if (incomingEventIds.isNotEmpty) {
-        final data = await client
-            .from('events')
-            .select('id')
-            .inFilter('id', incomingEventIds);
-        for (final e in data as List) {
-          validEventIds.add((e as Map)['id'] as String);
-        }
+        validEventIds
+            .addAll(await apiNonNull.fetchExistingEventIds(incomingEventIds));
       }
 
       var i = 0;
@@ -633,7 +794,13 @@ class BackupService {
           i++;
           continue;
         }
-        final newId = generateNewIds ? _randomUuid() : origId;
+        final newId = idFor(origId, owned.runIds);
+        final holder = owned.runIdByExternalId[r['external_id']];
+        if (holder != null && holder != newId) {
+          result.runsAlreadyHere++;
+          i++;
+          continue;
+        }
 
         // Upload track from archive.
         String? trackUrl;
@@ -660,7 +827,7 @@ class BackupService {
         // uid/newId, so it never survives as-is.
         String? hrSeriesUrl;
         final hrFile = archive.findFile('hr/$origId.hr.json.gz');
-        if (hrFile != null) {
+        if (hrFile != null && consented) {
           try {
             final hrBytes = Uint8List.fromList(hrFile.content as List<int>);
             await apiNonNull.uploadHrSeriesBytes(
@@ -690,6 +857,8 @@ class BackupService {
         // column null, which is the truthful value there.
         _setOrDrop(r, 'track_url', trackUrl);
         _setOrDrop(r, 'hr_series_url', hrSeriesUrl);
+        final copiedRoute = routeIds[r['route_id']];
+        if (copiedRoute != null) r['route_id'] = copiedRoute;
 
         final known = keepKnownColumns(r, kRunRestoreColumns);
         droppedRunColumns.addAll(known.dropped);
@@ -706,38 +875,8 @@ class BackupService {
       noteDroppedColumns('runs', droppedRunColumns.toList(), result);
     }
 
-    // Routes.
-    final routes = _readJson(archive, 'routes.json') as List?;
-    if (routes != null) {
-      var i = 0;
-      final droppedRouteColumns = <String>{};
-      for (final entry in routes) {
-        onProgress?.call(RestoreProgress.routes(i, routes.length));
-        if (entry is! Map) { i++; continue; }
-        final r = Map<String, dynamic>.from(entry);
-        final origId = r['id'];
-        final newId = generateNewIds ? _randomUuid() : origId;
-        r['id'] = newId;
-        r['user_id'] = uid;
-        final known = keepKnownColumns(r, kRouteRestoreColumns);
-        droppedRouteColumns.addAll(known.dropped);
-        try {
-          await client.from('routes').upsert(known.row);
-          result.routesImported++;
-        } catch (e) {
-          result.warn(RestoreWarning(RestoreWarningKind.route,
-              itemId: origId is String ? origId : null, index: i, error: e));
-        }
-        i++;
-      }
-      noteDroppedColumns('routes', droppedRouteColumns.toList(), result);
-    }
-
-    // Gym + food hydrate into the local stores (Phase 4 multi-modal isn't
-    // server-synced from the restore path yet — the stores drain to Supabase
-    // on the next sign-in). No-op when the archive carries neither key or the
-    // caller didn't supply the stores.
-    await _restoreGymFood(archive, gymStore, foodStore, result, generateNewIds);
+    await _restoreLogsOnline(apiNonNull, uid, gym, food,
+        consented: consented, owned: owned, idFor: idFor, result: result);
 
     onProgress?.call(const RestoreProgress.done());
     noteIncompleteArchive(manifest, result);
@@ -794,10 +933,169 @@ class BackupService {
     );
   }
 
+  /// Whether [manifest] says the archive was taken from an account other than
+  /// [uid]. An archive that does not say is treated as the account's own.
+  @visibleForTesting
+  static bool isFromAnotherAccount(dynamic manifest, String uid) {
+    final owner = manifest is Map ? manifest['exported_by_user_id'] : null;
+    return owner is String && owner.isNotEmpty && owner != uid;
+  }
+
+  /// [isFromAnotherAccount] for a file not opened yet, so the question before
+  /// a restore can say it. False when the file cannot be read: the restore
+  /// itself refuses it, with the reason.
+  static Future<bool> fileIsFromAnotherAccount(File file, String uid) async {
+    final stream = InputFileStream(file.path);
+    try {
+      final manifest =
+          ZipDecoder().decodeStream(stream).findFile('manifest.json');
+      return manifest != null &&
+          isFromAnotherAccount(
+              jsonDecode(utf8.decode(manifest.content as List<int>)), uid);
+    } catch (e) {
+      debugPrint('backup owner unread: ${loggableMessage('$e')}');
+      return false;
+    } finally {
+      await stream.close();
+    }
+  }
+
+  /// The archive's gym workouts in the shape [LocalGymStore] keeps,
+  /// `{row, sets, …}`. The server's layout, which every writer uses now, has
+  /// the workouts and their sets in two files of plain rows; phone backups
+  /// made before that held the store's own records.
+  @visibleForTesting
+  static List<Map<String, dynamic>> archivedGymWorkouts(Archive archive) {
+    final setsOf = <Object?, List<Map<String, dynamic>>>{};
+    for (final set in _rowsOf(archive, 'gym_sets.json')) {
+      (setsOf[set['workout_id']] ??= []).add(set);
+    }
+    for (final sets in setsOf.values) {
+      sets.sort((a, b) => _index(a).compareTo(_index(b)));
+    }
+    return [
+      for (final entry in _rowsOf(archive, 'gym_workouts.json'))
+        if (entry['row'] is Map)
+          entry
+        else
+          {
+            'row': entry,
+            'sets': setsOf[entry['id']] ?? const <Map<String, dynamic>>[],
+            'last_modified_at': entry['last_modified_at'],
+          },
+    ];
+  }
+
+  static num _index(Map<String, dynamic> set) =>
+      set['set_index'] is num ? set['set_index'] as num : 0;
+
+  /// The archive's food log in the shape [LocalFoodStore] keeps.
+  @visibleForTesting
+  static List<Map<String, dynamic>> archivedFoodLog(Archive archive) => [
+        for (final entry in _rowsOf(archive, 'food_log.json'))
+          entry['row'] is Map
+              ? entry
+              : {'row': entry, 'last_modified_at': entry['last_modified_at']},
+      ];
+
+  static List<Map<String, dynamic>> _rowsOf(Archive archive, String path) {
+    final rows = _readJson(archive, path);
+    return [
+      if (rows is List)
+        for (final r in rows)
+          if (r is Map) Map<String, dynamic>.from(r),
+    ];
+  }
+
+  /// Gym workouts and the food log, straight to the account. Only what it does
+  /// not hold: a workout edited since the backup stays as it is now. The food
+  /// log is health data and is left out without consent, as the database would
+  /// refuse it.
+  Future<void> _restoreLogsOnline(
+    ApiClient api,
+    String uid,
+    List<Map<String, dynamic>> gym,
+    List<Map<String, dynamic>> food, {
+    required bool consented,
+    required OwnedRows owned,
+    required String Function(String original, Set<String> held) idFor,
+    required RestoreResult result,
+  }) async {
+    final dropped = {'gym': <String>{}, 'food': <String>{}};
+    Map<String, dynamic> known(
+        Map<String, dynamic> row, Set<String> columns, String section) {
+      final kept = keepKnownColumns(row, columns);
+      dropped[section]!.addAll(
+          kept.dropped.where((c) => !kServerDerivedLogColumns.contains(c)));
+      return kept.row;
+    }
+
+    for (final (i, record) in gym.indexed) {
+      final row = Map<String, dynamic>.from(record['row'] as Map);
+      final origId = row['id'];
+      if (origId is! String || origId.isEmpty) {
+        result.warn(RestoreWarning(RestoreWarningKind.gym, index: i));
+        continue;
+      }
+      final id = idFor(origId, owned.gymWorkoutIds);
+      if (owned.gymWorkoutIds.contains(id)) continue;
+      try {
+        await api.upsertGymWorkoutRowRaw(known(
+            {...row, 'id': id, 'user_id': uid},
+            kGymWorkoutRestoreColumns,
+            'gym'));
+        final sets = [
+          for (final (n, set)
+              in (record['sets'] as List? ?? const []).whereType<Map>().indexed)
+            known({
+              'set_index': n,
+              ...Map<String, dynamic>.from(set),
+              'id': id == origId && set['id'] is String
+                  ? set['id']
+                  : restoredCopyId(uid, '$id/$n'),
+              'workout_id': id,
+            }, kGymSetRestoreColumns, 'gym'),
+        ];
+        if (sets.isNotEmpty) await api.upsertGymSetRowsRaw(sets);
+        result.gymWorkoutsImported++;
+      } catch (e) {
+        result.warn(RestoreWarning(RestoreWarningKind.gym,
+            itemId: origId, error: e));
+      }
+    }
+
+    final foodRows = <Map<String, dynamic>>[];
+    for (final record in consented ? food : const <Map<String, dynamic>>[]) {
+      final row = Map<String, dynamic>.from(record['row'] as Map);
+      final origId = row['id'];
+      if (origId is! String || origId.isEmpty) {
+        result.warn(const RestoreWarning(RestoreWarningKind.food));
+        continue;
+      }
+      final id = idFor(origId, owned.foodIds);
+      if (owned.foodIds.contains(id)) continue;
+      foodRows.add(known(
+          {...row, 'id': id, 'user_id': uid}, kFoodLogRestoreColumns, 'food'));
+    }
+    for (var i = 0; i < foodRows.length; i += _kLogChunk) {
+      final chunk = foodRows.skip(i).take(_kLogChunk).toList();
+      try {
+        await api.upsertFoodLogRowsRaw(chunk);
+        result.foodLogImported += chunk.length;
+      } catch (e) {
+        result.warn(RestoreWarning(RestoreWarningKind.food, error: e));
+      }
+    }
+    for (final MapEntry(key: section, value: names) in dropped.entries) {
+      noteDroppedColumns(section, names.toList(), result);
+    }
+  }
+
+  static const _kLogChunk = 200;
+
   /// Hydrate the local gym + food stores from `gym_workouts.json` /
-  /// `food_log.json`. Shared by the online + offline restore paths because
-  /// these stores have no server-side restore-upload yet — both paths queue
-  /// the rows locally for the next sync drain.
+  /// `food_log.json`, for a restore made before signing in. They go up with
+  /// the next sync.
   Future<void> _restoreGymFood(
     Archive archive,
     LocalGymStore? gymStore,
@@ -806,14 +1104,11 @@ class BackupService {
     bool generateNewIds,
   ) async {
     if (gymStore != null) {
-      final gym = _readJson(archive, 'gym_workouts.json') as List?;
-      if (gym != null) {
+      final gym = archivedGymWorkouts(archive);
+      if (gym.isNotEmpty) {
         try {
           result.gymWorkoutsImported += await gymStore.restoreFromBackup(
-            gym
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList(),
+            gym,
             generateNewIds: generateNewIds,
           );
         } catch (e) {
@@ -822,14 +1117,11 @@ class BackupService {
       }
     }
     if (foodStore != null) {
-      final food = _readJson(archive, 'food_log.json') as List?;
-      if (food != null) {
+      final food = archivedFoodLog(archive);
+      if (food.isNotEmpty) {
         try {
           result.foodLogImported += await foodStore.restoreFromBackup(
-            food
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList(),
+            food,
             generateNewIds: generateNewIds,
           );
         } catch (e) {
@@ -1061,7 +1353,7 @@ class BackupService {
     }
   }
 
-  dynamic _readJson(Archive archive, String path) {
+  static dynamic _readJson(Archive archive, String path) {
     final file = archive.findFile(path);
     if (file == null) return null;
     final body = utf8.decode(file.content as List<int>);
@@ -1142,6 +1434,12 @@ class RestoreResult {
   int tracksUploaded = 0;
   int gymWorkoutsImported = 0;
   int foodLogImported = 0;
+
+  /// Runs the account already has under another id, left as they are.
+  int runsAlreadyHere = 0;
+
+  /// The archive came from another account, so its rows got new ids.
+  bool copied = false;
   bool profileRestored = false;
 
   /// Structured, never text: [restoreWarningText] renders each one.

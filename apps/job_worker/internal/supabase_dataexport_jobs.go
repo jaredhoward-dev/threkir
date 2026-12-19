@@ -177,6 +177,17 @@ func (c *SupabaseClient) NotifyDataExportReady(ctx context.Context, exportJobID 
 	return announced, nil
 }
 
+// NotifyDataExportFailed announces an export that could not be made, with the
+// same one-time stamp (migration 20280224100000).
+func (c *SupabaseClient) NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error) {
+	params := map[string]any{"p_export_job_id": exportJobID}
+	var announced bool
+	if err := c.rpc(ctx, "notify_data_export_failed", params, &announced); err != nil {
+		return false, err
+	}
+	return announced, nil
+}
+
 func (c *SupabaseClient) patchDataExportJob(ctx context.Context, exportJobID string, payload map[string]any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {

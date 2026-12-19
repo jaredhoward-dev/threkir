@@ -691,6 +691,20 @@ and install from there.
   Rolling the worker back later is safe for the same reason; rolling the
   `segment-match` function back is not, as its 400 is final, and needs
   `private.enqueue_route_coverage_backfill()` run again by a new ops task.
+- **The import changes of issue #1638 ship `worker@*`, then `backend@*`**
+  (migrations `20280217100000`–`…150000`, [decisions
+  § 3018](../architecture/decisions.md)). It is the order route coverage
+  already needs, so one worker release covers both. Either order is safe:
+  1. A new worker on the old database claims as before: its second loop asks
+     for `lane:urgent`, which matches no job. A Strava webhook run (neither
+     receiver is configured today) would keep its row and lose its track until
+     the runner's next sync, because `settle_strava_track` does not exist yet.
+  2. An old worker on the new database claims in lane order; a safety message
+     then waits at most for the job already running.
+
+  The release's ops step runs `20280217150000_preview_misfiled_strava_activities`,
+  which only counts. Read its numbers in the step summary before adding the
+  live task.
 - **Health Connect permission changes block the Android release.** If the
   diff since the last `mobile_android@*` tag adds or removes an
   `android.permission.health.*` entry in `AndroidManifest.xml` /

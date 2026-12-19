@@ -467,6 +467,12 @@ abstract class AppLocalizations {
   /// **'Skipped {count, plural, one{{count} duplicate} other{{count} duplicates}} already imported from another source'**
   String importStatusSkippedDuplicates(int count);
 
+  /// Second line under a CSV import's result: how many of the file's runs the account already had.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was already here and was skipped.} other{{count} runs were already here and were skipped.}}'**
+  String importStatusAlreadyHere(int count);
+
   /// Per-run progress status while saving imported runs locally
   ///
   /// In en, this message translates to:
@@ -502,12 +508,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This file isn\'t in the expected format.'**
   String get importFileUnreadable;
-
-  /// Error detail inside an import-failed status when the chosen file is over the importer's size limit
-  ///
-  /// In en, this message translates to:
-  /// **'This file is {sizeMb} MB, over the {limitMb} MB limit. Split it into smaller exports and import each one.'**
-  String importRefusedTooLarge(int sizeMb, int limitMb);
 
   /// Error detail inside an import-failed status when the chosen ZIP has no activities.csv, so it is not a Strava account export
   ///
@@ -545,6 +545,12 @@ abstract class AppLocalizations {
   /// **'Restored {runs, plural, one{{runs} run} other{{runs} runs}} · {tracks, plural, one{{tracks} track} other{{tracks} tracks}} · {routes, plural, one{{routes} route} other{{routes} routes}}'**
   String importStatusBackupRestored(int runs, int tracks, int routes);
 
+  /// Second line under a backup restore's result: gym workouts and food entries brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'{gym, plural, one{{gym} gym workout} other{{gym} gym workouts}} and {food, plural, one{{food} food entry} other{{food} food entries}} restored.'**
+  String restoreLogsDone(int gym, int food);
+
   /// Status when restoring from a backup ZIP fails
   ///
   /// In en, this message translates to:
@@ -556,6 +562,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reading export…'**
   String get importStatusReadingExport;
+
+  /// Progress while a Strava archive is read: activities gone through, and runs added so far
+  ///
+  /// In en, this message translates to:
+  /// **'Read {done} of {total, plural, one{{total} activity} other{{total} activities}}. {added} added so far.'**
+  String importStravaReading(int done, int total, int added);
+
+  /// Progress while the imported runs are uploaded: how many are up, out of how many added
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded {done} of {total, plural, one{{total} run} other{{total} runs}}.'**
+  String importStravaUploading(int done, int total);
+
+  /// Shown under a running Strava import
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this screen and use the app. If the app closes, the import carries on the next time you open it.'**
+  String get importStravaCanLeave;
+
+  /// A Strava import that ended before the end of the file. What it added is listed below it
+  ///
+  /// In en, this message translates to:
+  /// **'The import stopped before the end. What it added is kept. Choose the file again to get the rest.'**
+  String get importStravaStopped;
+
+  /// First line of a finished Strava import
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run added} other{{count} runs added}}'**
+  String importResultAdded(int count);
+
+  /// The earliest and latest day among the runs an import added
+  ///
+  /// In en, this message translates to:
+  /// **'From {first} to {last}'**
+  String importResultDates(Object first, Object last);
+
+  /// Activities an import skipped because the runner already has them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 was already here} other{{count} were already here}}'**
+  String importResultAlreadyHere(int count);
+
+  /// Activities an import left out because the app keeps only runs, walks and hikes. {kinds} is a list such as "12 rides, 3 swims"
+  ///
+  /// In en, this message translates to:
+  /// **'Left out: {kinds}. Only runs, walks and hikes are imported.'**
+  String importResultLeftOut(Object kinds);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 ride} other{{count} rides}}'**
+  String importLeftOutRide(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 swim} other{{count} swims}}'**
+  String importLeftOutSwim(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 gym session} other{{count} gym sessions}}'**
+  String importLeftOutGym(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 yoga or Pilates session} other{{count} yoga or Pilates sessions}}'**
+  String importLeftOutYoga(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 snow or ice activity} other{{count} snow or ice activities}}'**
+  String importLeftOutSnow(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 water sport} other{{count} water sports}}'**
+  String importLeftOutWater(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 other activity} other{{count} other activities}}'**
+  String importLeftOutOther(int count);
+
+  /// Photos in the Strava archive that were not imported
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 photo was not imported} other{{count} photos were not imported}}'**
+  String importResultPhotos(int count);
+
+  /// Runs an import saved on the phone that are not on the server yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}'**
+  String importResultToUpload(int count);
+
+  /// Says who can see the runs an import added
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see imported runs. You can share any of them from its page.'**
+  String get importResultPrivate;
+
+  /// Button from a finished import to the run list
+  ///
+  /// In en, this message translates to:
+  /// **'See your runs'**
+  String get importResultSeeRuns;
+
+  /// Button that puts a finished import's result away
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get importResultClose;
 
   /// Status when the Strava ZIP import fails
   ///
@@ -590,7 +716,7 @@ abstract class AppLocalizations {
   /// Step-by-step instructions for requesting a Strava data export
   ///
   /// In en, this message translates to:
-  /// **'1. Open Strava → Settings → My Account\n2. Scroll to \"Download or Delete Your Account\"\n3. Tap \"Get Started\" → \"Request your archive\"\n4. You\'ll get an email with a download link in a few hours\n5. Download the .zip and tap Import below'**
+  /// **'1. Sign in at strava.com in a browser and open Settings → My Account\n2. Under \"Download or Delete Your Account\", choose \"Get Started\"\n3. Choose \"Request Your Archive\"\n4. Strava emails you a link, usually within a few hours\n5. Download the .zip to this phone and tap the button below. Any size works, and it can stay zipped'**
   String get importStravaHowToSteps;
 
   /// Button to pick and import a Strava export ZIP
@@ -9445,6 +9571,12 @@ abstract class AppLocalizations {
   /// **'Your data export is ready to download'**
   String get profileNotifDataExportReady;
 
+  /// Inbox line when an account export could not be made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data export couldn\'t be made'**
+  String get profileNotifDataExportFailed;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:
@@ -13999,17 +14131,41 @@ abstract class AppLocalizations {
   /// **'CSV export failed: {error}'**
   String settingsAccountCsvExportFailed(Object error);
 
+  /// Banner when the CSV export could not read the account's runs from the server, so no file is made.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read all the runs on your account, so no file was made. Check your connection and try again.'**
+  String get settingsAccountCsvReadFailed;
+
   /// Banner shown when backup is requested while signed out
   ///
   /// In en, this message translates to:
   /// **'Sign in first to back up your runs.'**
   String get settingsAccountBackupSignInFirst;
 
-  /// Banner shown while the backup archive is being prepared
+  /// Line under Full backup while it is being made on the phone.
   ///
   /// In en, this message translates to:
-  /// **'Preparing backup…'**
-  String get settingsAccountBackupPreparing;
+  /// **'Making your backup. You can leave this screen, but keep the app open.'**
+  String get settingsAccountBackupWorking;
+
+  /// Line under Full backup while its GPS files are being collected.
+  ///
+  /// In en, this message translates to:
+  /// **'Making your backup: {done} of {total} GPS files. You can leave this screen, but keep the app open.'**
+  String settingsAccountBackupProgress(int done, int total);
+
+  /// Row that opens the share sheet for a finished full backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Save or share your backup'**
+  String get settingsAccountBackupSave;
+
+  /// Warning under a finished full backup whose gym or food log could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is missing some of your gym or food log. Make it again on a steadier connection.'**
+  String get settingsAccountBackupSectionsShort;
 
   /// Share-sheet caption for the full backup archive
   ///
@@ -14076,6 +14232,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren\'t in the backup.'**
   String get settingsAccountRestoreBodyOnline;
+
+  /// Extra line in the restore confirmation when the picked backup was made by a different account.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from another account, so its runs and routes are added here as copies.'**
+  String get settingsAccountRestoreBodyCopy;
 
   /// Confirm button on the restore dialog
   ///
@@ -14286,6 +14448,198 @@ abstract class AppLocalizations {
   /// **'Your data'**
   String get settingsAccountSectionData;
 
+  /// Account > Your data row: the import screen
+  ///
+  /// In en, this message translates to:
+  /// **'Import runs'**
+  String get settingsAccountImportRuns;
+
+  /// Subtitle of the Import runs row
+  ///
+  /// In en, this message translates to:
+  /// **'From Strava, Garmin, or a copy you saved'**
+  String get settingsAccountImportRunsSubtitle;
+
+  /// Account > Your data row: the download screen
+  ///
+  /// In en, this message translates to:
+  /// **'Download my data'**
+  String get settingsAccountDownloadMyData;
+
+  /// Subtitle of the Download my data row
+  ///
+  /// In en, this message translates to:
+  /// **'Export everything, or just a list of your runs'**
+  String get settingsAccountDownloadMyDataSubtitle;
+
+  /// Download my data screen title
+  ///
+  /// In en, this message translates to:
+  /// **'Download my data'**
+  String get dataDownloadTitle;
+
+  /// Download my data screen subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'A copy of what Threkir keeps about you.'**
+  String get dataDownloadSubtitle;
+
+  /// Choice: the whole account archive
+  ///
+  /// In en, this message translates to:
+  /// **'Everything'**
+  String get dataDownloadEverything;
+
+  /// What Everything holds
+  ///
+  /// In en, this message translates to:
+  /// **'One zip: a list of your runs, files for other running apps, and a full copy you can restore.'**
+  String get dataDownloadEverythingHint;
+
+  /// Choice: a spreadsheet of runs
+  ///
+  /// In en, this message translates to:
+  /// **'A list of my runs'**
+  String get dataDownloadList;
+
+  /// What A list of my runs is
+  ///
+  /// In en, this message translates to:
+  /// **'A spreadsheet file, in your units and your local time.'**
+  String get dataDownloadListHint;
+
+  /// The one button that starts a download
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get dataDownloadDownload;
+
+  /// Everything is being built, run count unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your download ready'**
+  String get dataDownloadGettingReadyUncounted;
+
+  /// While Everything builds: the app may be closed
+  ///
+  /// In en, this message translates to:
+  /// **'You can close Threkir. We\'ll tell you when it\'s ready.'**
+  String get dataDownloadGettingReadyHint;
+
+  /// Everything has been built
+  ///
+  /// In en, this message translates to:
+  /// **'Your download is ready'**
+  String get dataDownloadReady;
+
+  /// Hand a ready download to the share sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get dataDownloadShare;
+
+  /// Heading over what Everything holds
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s inside'**
+  String get dataDownloadInsideHeading;
+
+  /// Everything holds: START-HERE page
+  ///
+  /// In en, this message translates to:
+  /// **'A start here page that explains the rest'**
+  String get dataDownloadInsideStart;
+
+  /// Everything holds: runs.csv
+  ///
+  /// In en, this message translates to:
+  /// **'A list of your runs, for a spreadsheet'**
+  String get dataDownloadInsideList;
+
+  /// Everything holds: the gpx folder; opens the Strava steps
+  ///
+  /// In en, this message translates to:
+  /// **'Files for other running apps'**
+  String get dataDownloadInsideGpx;
+
+  /// Everything holds: the restorable copy
+  ///
+  /// In en, this message translates to:
+  /// **'A full copy you can restore in Threkir'**
+  String get dataDownloadInsideCopy;
+
+  /// Strava step 1
+  ///
+  /// In en, this message translates to:
+  /// **'Unzip the download.'**
+  String get dataDownloadStravaStep1;
+
+  /// Strava step 2
+  ///
+  /// In en, this message translates to:
+  /// **'On strava.com, choose Upload activity, then File.'**
+  String get dataDownloadStravaStep2;
+
+  /// Everything could not be built
+  ///
+  /// In en, this message translates to:
+  /// **'Your download could not be made. Nothing in your account changed.'**
+  String get dataDownloadFailed;
+
+  /// Retry a failed download
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get dataDownloadTryAgain;
+
+  /// Build another download
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new one'**
+  String get dataDownloadMakeNew;
+
+  /// Collapsed section with the on-device full backup
+  ///
+  /// In en, this message translates to:
+  /// **'Other formats'**
+  String get dataDownloadOtherFormats;
+
+  /// Size of a ready download
+  ///
+  /// In en, this message translates to:
+  /// **'Size: {size}'**
+  String dataDownloadSize(String size);
+
+  /// Date a ready download is removed
+  ///
+  /// In en, this message translates to:
+  /// **'Kept until {date}'**
+  String dataDownloadKeptUntil(String date);
+
+  /// Everything is being built for this many runs
+  ///
+  /// In en, this message translates to:
+  /// **'Getting {count, plural, one{{count} run} other{{count} runs}} ready'**
+  String dataDownloadGettingReady(int count);
+
+  /// Strava step 3: files per upload
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up to {count, plural, one{{count} file} other{{count} files}} from the gpx folder, then the next ones, until they are all in.'**
+  String dataDownloadStravaStep3(int count);
+
+  /// Save a ready download where the runner picks
+  ///
+  /// In en, this message translates to:
+  /// **'Save to my phone'**
+  String get dataDownloadSavePhone;
+
+  /// Banner after a download was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get dataDownloadSaved;
+
   /// Group heading on the Account page over email, password, sign out and delete account
   ///
   /// In en, this message translates to:
@@ -14328,17 +14682,41 @@ abstract class AppLocalizations {
   /// **'Your account export is ready.'**
   String get settingsAccountExportReadyNotice;
 
+  /// Notice over a finished export: the day it was asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account export from {date} is ready.'**
+  String settingsAccountExportReadyDated(String date);
+
   /// Button that downloads a ready account export and opens the share sheet
   ///
   /// In en, this message translates to:
   /// **'Download and share'**
   String get settingsAccountExportDownload;
 
-  /// Persistent notice naming why the last queued export failed
+  /// Row under a finished export that asks for a newer one.
   ///
   /// In en, this message translates to:
-  /// **'Your last account export failed ({error}). Nothing was deleted — ask for another one.'**
-  String settingsAccountExportFailedNotice(String error);
+  /// **'Make a new one'**
+  String get settingsAccountExportFresh;
+
+  /// Notice under the account export when the last one was not made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last account export couldn\'t be made. Nothing was deleted. Ask for another one.'**
+  String get settingsAccountExportFailedNotice;
+
+  /// Notice when the last export was refused for its size.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last export was too large for us to store, so it wasn\'t made. Full backup still holds every run with its GPS trace.'**
+  String get settingsAccountExportTooLargeNotice;
+
+  /// Notice when an export holds every run but some files could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last export has every run, but some of its files couldn\'t be read. The list is in manifest.json inside the zip.'**
+  String get settingsAccountExportMissingFilesNotice;
 
   /// Persistent notice when the export job went quiet for longer than the worker's retry budget
   ///
@@ -14370,17 +14748,17 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} run hasn\'t synced yet. The account export is built on the server, so it won\'t include it — use Full backup to keep it.} other{{count} runs haven\'t synced yet. The account export is built on the server, so it won\'t include them — use Full backup to keep those.}}'**
   String settingsAccountExportUnsyncedWarning(int count);
 
+  /// Banner when the hourly export limit is reached, with the whole minutes left.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve used this hour\'s exports. Try again in {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.'**
+  String settingsAccountExportRateLimited(int minutes);
+
   /// Persistent notice after a locally-built archive naming which archive the runner got
   ///
   /// In en, this message translates to:
-  /// **'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.'**
+  /// **'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Choose Everything above for the complete copy.'**
   String get settingsAccountBackupOnDeviceNotice;
-
-  /// Banner when the export quota refused the request
-  ///
-  /// In en, this message translates to:
-  /// **'Export limit reached — try again in {seconds, plural, one{{seconds} second} other{{seconds} seconds}}.'**
-  String settingsAccountExportRateLimited(int seconds);
 
   /// Banner when the enqueue call failed
   ///
@@ -14409,7 +14787,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Full backup tile
   ///
   /// In en, this message translates to:
-  /// **'Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.'**
+  /// **'Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.'**
   String get settingsAccountFullBackupSubtitle;
 
   /// Tile title for the CSV runs export
@@ -14421,7 +14799,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Export runs as CSV tile
   ///
   /// In en, this message translates to:
-  /// **'date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.'**
+  /// **'Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.'**
   String get settingsAccountExportCsvSubtitle;
 
   /// Tile title for restoring from a backup file
@@ -14826,6 +15204,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The last sync stopped before the end of the window and recorded no restart point. Sync again to retry it.'**
   String get integrationsSyncPartialNote;
+
+  /// Strava tile note: runs a throttled sync imported without their GPS track, which a later sync fetches
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} Strava run is still waiting for its map.} other{{count} Strava runs are still waiting for their maps.}} Strava limited the last sync; syncing again later fetches them.'**
+  String integrationsStravaTracksOwed(int count);
 
   /// Popup-menu item to trigger a Strava sync
   ///

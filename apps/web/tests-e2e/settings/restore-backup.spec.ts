@@ -4,7 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
 /**
- * /settings/account — Restore from backup.
+ * /settings/integrations — Restore a copy (moved from Settings → Account, decisions § 3083).
  *
  * Pins the full restore round-trip: build a small backup ZIP in the
  * test, upload it via the hidden file input on /settings/account,
@@ -124,7 +124,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 				})
 			]);
 
-			await page.goto('/settings/account');
+			await page.goto('/settings/integrations');
 			// The Restore button click triggers the hidden file input.
 			// setInputFiles drives the input directly — same pattern as
 			// `routes/import.spec.ts` for the route ZIP path.
@@ -175,7 +175,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 				})
 			]);
 
-			await page.goto('/settings/account');
+			await page.goto('/settings/integrations');
 			await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
 				name: 'e2e-restore-multi.zip',
 				mimeType: 'application/zip',
@@ -228,7 +228,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 				})
 			]);
 
-			await page.goto('/settings/account');
+			await page.goto('/settings/integrations');
 			await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
 				name: 'e2e-restore-cancel.zip',
 				mimeType: 'application/zip',
@@ -272,7 +272,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 		const arr = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 		const buf = Buffer.from(arr);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/integrations');
 		await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
 			name: 'no-manifest.zip',
 			mimeType: 'application/zip',
@@ -315,7 +315,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 		const arr = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 		const buf = Buffer.from(arr);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/integrations');
 		await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
 			name: 'wrong-format.zip',
 			mimeType: 'application/zip',
@@ -356,7 +356,7 @@ test.describe('/settings/account — restore-from-backup propagation', () => {
 			]);
 
 			async function importOnce(label: string) {
-				await page.goto('/settings/account');
+				await page.goto('/settings/integrations');
 				await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
 					name: `e2e-restore-${label}.zip`,
 					mimeType: 'application/zip',

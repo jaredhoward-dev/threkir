@@ -50,6 +50,8 @@ export 'src/run_row_shape.dart';
 export 'src/run_source.dart';
 export 'src/run_summary.dart';
 export 'src/social.dart';
+export 'src/strava_activity_kind.dart';
 export 'src/strava_clubs.dart';
+export 'src/strava_export_csv.dart';
 export 'src/strava_sync_result.dart';
 export 'src/waypoint.dart';

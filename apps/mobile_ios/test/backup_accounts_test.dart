@@ -1,0 +1,305 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' as cm;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../lib/backup.dart';
+import '../lib/imported_run_id.dart';
+import '../lib/local_food_store.dart';
+import '../lib/local_gym_store.dart';
+import '../lib/local_run_store.dart';
+import 'supabase_test_init.dart';
+
+/// A whole backup through the real writer and restore, into a stand-in
+/// database that keeps the rules the real one does: a row id belongs to one
+/// account, a run's route has to exist, and an `external_id` is used once per
+/// account. Web twin: `apps/web/src/lib/backup/restore_accounts.test.ts`.
+const _alice = '00000000-0000-4000-8000-00000000000a';
+const _ben = '00000000-0000-4000-8000-00000000000b';
+const _route = '33333333-3333-4333-8333-000000000001';
+const _workout = '44444444-4444-4444-8444-000000000001';
+const _food = '66666666-6666-4666-8666-000000000001';
+String _run(int n) => '22222222-2222-4222-8222-00000000000$n';
+
+typedef _Row = Map<String, dynamic>;
+
+class _Database {
+  final runs = <String, _Row>{};
+  final routes = <String, _Row>{};
+  final gym = <String, _Row>{};
+  final sets = <String, _Row>{};
+  final food = <String, _Row>{};
+  final files = <String>{};
+
+  void put(Map<String, _Row> table, _Row row, String uid) {
+    final held = table[row['id']];
+    if (held != null && held['user_id'] != uid) {
+      throw const PostgrestException(message: 'row-level security', code: '42501');
+    }
+    table[row['id'] as String] = {...?held, ...row};
+  }
+
+  List<_Row> owned(Map<String, _Row> table, String uid) =>
+      [for (final r in table.values) if (r['user_id'] == uid) r];
+}
+
+class _Account extends ApiClient {
+  _Account(this.db, this.uid, {this.consented = true});
+  final _Database db;
+  final String uid;
+  final bool consented;
+
+  Set<String> _ids(Map<String, _Row> t) =>
+      {for (final r in db.owned(t, uid)) r['id'] as String};
+
+  @override
+  String? get userId => uid;
+  @override
+  Future<bool> fetchHealthDataConsented() async => consented;
+  @override
+  Future<OwnedRows> fetchOwnedRows() async => OwnedRows(
+        runIds: _ids(db.runs),
+        runIdByExternalId: {
+          for (final r in db.owned(db.runs, uid))
+            if (r['external_id'] is String)
+              r['external_id'] as String: r['id'] as String,
+        },
+        routeIds: _ids(db.routes),
+        gymWorkoutIds: _ids(db.gym),
+        foodIds: _ids(db.food),
+      );
+  @override
+  Future<void> uploadTrackBytes(
+          {required String userId,
+          required String runId,
+          required Uint8List gzippedBytes}) async =>
+      db.files.add('$userId/$runId.json.gz');
+  @override
+  Future<void> uploadHrSeriesBytes(
+          {required String userId,
+          required String runId,
+          required Uint8List gzippedBytes}) async =>
+      db.files.add('$userId/$runId.hr.json.gz');
+  @override
+  Future<void> upsertRouteRowRaw(_Row row) async => db.put(db.routes, row, uid);
+  @override
+  Future<void> upsertRunRowRaw(_Row row) async {
+    final route = row['route_id'];
+    if (route != null && !db.routes.containsKey(route)) {
+      throw const PostgrestException(
+          message: 'violates "runs_route_id_fkey"', code: '23503');
+    }
+    db.put(db.runs, row, uid);
+  }
+
+  @override
+  Future<void> upsertGymWorkoutRowRaw(_Row row) async =>
+      db.put(db.gym, row, uid);
+  @override
+  Future<void> upsertGymSetRowsRaw(List<_Row> rows) async {
+    for (final r in rows) {
+      db.sets[r['id'] as String] = r;
+    }
+  }
+
+  @override
+  Future<void> upsertFoodLogRowsRaw(List<_Row> rows) async {
+    for (final r in rows) {
+      db.put(db.food, r, uid);
+    }
+  }
+}
+
+void main() {
+  late Directory dir;
+  late File zip;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await initializeTestSupabase();
+  });
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('backup_accounts_');
+    zip = File('${dir.path}/backup.zip');
+    _Row run(int n, [_Row over = const {}]) => {
+          'id': _run(n),
+          'started_at': '2026-06-0${n}T06:00:00Z',
+          'duration_s': 600,
+          'distance_m': 1000,
+          'source': 'app',
+          'activity_type': 'run',
+          'metadata': <String, dynamic>{},
+          ...over,
+        };
+    final runs = [
+      run(1, {'route_id': _route, 'track_url': '$_alice/${_run(1)}.json.gz'}),
+      run(2, {'hr_series_url': '$_alice/${_run(2)}.hr.json.gz'}),
+      run(3, {'external_id': 'strava:3'}),
+    ];
+    final written = await BackupService.writeBackupZipStreaming(
+      outputFile: zip,
+      runsOut: runs,
+      routesOut: [
+        {
+          'id': _route,
+          'name': 'Loop',
+          'slug': 'loop',
+          'distance_m': 1000,
+          'waypoints': [
+            {'lat': 1, 'lng': 1},
+            {'lat': 1, 'lng': 1.01},
+          ],
+        },
+      ],
+      profile: null,
+      settingsPrefs: const {},
+      userId: _alice,
+      exportedFrom: 'mobile_android',
+      runsWithTracks: [runs[0]],
+      runsWithHrSeries: [runs[1]],
+      gymWorkoutsOut: [
+        {'id': _workout, 'title': 'Legs', 'started_at': '2026-06-01T06:00:00Z', 'set_count': 2},
+      ],
+      gymSetsOut: [
+        {'id': 's2', 'workout_id': _workout, 'set_index': 1, 'exercise_name': 'Squat', 'weight_kg': 105},
+        {'id': 's1', 'workout_id': _workout, 'set_index': 0, 'exercise_name': 'Squat', 'weight_kg': 100},
+      ],
+      foodLogOut: [
+        {'id': _food, 'item_name': 'Oats', 'started_at': '2026-06-01T06:00:00Z'},
+      ],
+      fetchTrackBytes: (_) async => Uint8List.fromList(gzip.encode(utf8.encode('[]'))),
+    );
+    expect(written.complete, isTrue);
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<RestoreResult> into(_Database db, String uid, {bool consented = true}) =>
+      BackupService(api: _Account(db, uid, consented: consented))
+          .restore(zipFile: zip);
+
+  test('into an empty account everything lands, runs on saved routes included',
+      () async {
+    final db = _Database();
+    final res = await into(db, _alice);
+    expect(res.warnings, isEmpty);
+    expect(res.copied, isFalse);
+    expect(res.runsImported, 3);
+    expect(db.runs[_run(1)]!['route_id'], _route);
+    expect(db.runs[_run(2)]!['hr_series_url'], '$_alice/${_run(2)}.hr.json.gz');
+    expect(db.files, contains('$_alice/${_run(2)}.hr.json.gz'));
+    expect(res.gymWorkoutsImported, 1);
+    expect(res.foodLogImported, 1);
+    expect(db.sets.values.map((s) => s['weight_kg']), [100, 105]);
+  });
+
+  test('into another account while the first still exists, the rows land as copies',
+      () async {
+    final db = _Database();
+    await into(db, _alice);
+    final res = await into(db, _ben);
+    expect(res.warnings, isEmpty);
+    expect(res.copied, isTrue);
+    expect(res.runsImported, 3);
+    final route = db.owned(db.routes, _ben).single;
+    expect(route['id'], isNot(_route));
+    expect(route.containsKey('slug'), isFalse);
+    final copy = db.runs[restoredCopyId(_ben, _run(1))]!;
+    expect(copy['route_id'], route['id']);
+    expect(copy['track_url'], '$_ben/${copy['id']}.json.gz');
+    expect(db.owned(db.gym, _ben), hasLength(1));
+    expect(db.owned(db.food, _ben), hasLength(1));
+    expect(db.runs[_run(1)]!['user_id'], _alice);
+  });
+
+  test('restoring the same file twice adds nothing the second time', () async {
+    final db = _Database();
+    for (final uid in [_alice, _alice, _ben, _ben]) {
+      await into(db, uid);
+    }
+    expect(db.runs, hasLength(6));
+    expect(db.routes, hasLength(2));
+    expect(db.gym, hasLength(2));
+    expect(db.sets, hasLength(4));
+    expect(db.food, hasLength(2));
+  });
+
+  test('a run the account already imported itself is skipped, not refused',
+      () async {
+    final db = _Database();
+    db.runs['mine'] = {'id': 'mine', 'user_id': _ben, 'external_id': 'strava:3'};
+    final res = await into(db, _ben);
+    expect(res.runsAlreadyHere, 1);
+    expect(res.runsImported, 2);
+    expect(res.warnings, isEmpty);
+  });
+
+  test('without health-data consent the heart-rate file and food log stay out',
+      () async {
+    final db = _Database();
+    final res = await into(db, _alice, consented: false);
+    expect(res.runsImported, 3);
+    expect(db.runs[_run(2)]!.containsKey('hr_series_url'), isFalse);
+    expect(res.foodLogImported, 0);
+    expect(res.gymWorkoutsImported, 1);
+  });
+
+  test('before signing in, gym and food wait in the phone\'s own stores',
+      () async {
+    final runs = LocalRunStore();
+    final gym = LocalGymStore();
+    final food = LocalFoodStore();
+    await runs.init(overrideDirectory: Directory('${dir.path}/r')..createSync());
+    await gym.init(overrideDirectory: Directory('${dir.path}/g')..createSync());
+    await food.init(overrideDirectory: Directory('${dir.path}/f')..createSync());
+    final res = await BackupService().restore(
+        zipFile: zip, runStore: runs, gymStore: gym, foodStore: food);
+    expect(res.gymWorkoutsImported, 1);
+    expect(gym.workouts.single.sets.map((s) => s['weight_kg']), [100, 105]);
+    expect(food.rows.single['item_name'], 'Oats');
+  });
+
+  test('the screen can tell whose backup it is before asking', () async {
+    expect(await BackupService.fileIsFromAnotherAccount(zip, _alice), isFalse);
+    expect(await BackupService.fileIsFromAnotherAccount(zip, _ben), isTrue);
+    final junk = File('${dir.path}/junk.zip')..writeAsStringSync('no');
+    expect(await BackupService.fileIsFromAnotherAccount(junk, _ben), isFalse);
+  });
+
+  test('a copy id is the same on every device', () {
+    expect(restoredCopyId(_ben, _run(1)), 'e313d526-1856-5c35-9acf-d6c21e100255');
+  });
+
+  test('a refusal naming a dead link gives up that link alone', () {
+    PostgrestException e(String message, [String code = '23503']) =>
+        PostgrestException(message: message, code: code);
+    expect(ApiClient.deadRunLink(e('violates "runs_route_id_fkey"')), 'route_id');
+    expect(ApiClient.deadRunLink(e('violates "runs_race_listing_id_fkey"')),
+        'race_listing_id');
+    expect(ApiClient.deadRunLink(e('violates "runs_user_id_fkey"')), isNull);
+    expect(ApiClient.deadRunLink(e('runs_route_id_fkey', '42501')), isNull);
+  });
+
+  test('a run the server refused is in the full backup', () async {
+    final store = LocalRunStore();
+    await store.init(overrideDirectory: Directory('${dir.path}/s')..createSync());
+    final big = cm.Run(
+      id: _run(9),
+      startedAt: DateTime.utc(2026),
+      duration: const Duration(hours: 20),
+      distanceMetres: 160000,
+      track: const [],
+      source: cm.RunSource.app,
+      metadata: const {'activity_type': 'run'},
+    );
+    await store.save(big);
+    await store.markBlocked({big.id: cm.RunPushBlockReason.trackTooLarge});
+    expect(store.unsyncedRuns, isEmpty);
+    expect((await BackupService.runsOnlyHere(store)).map((r) => r.id), [big.id]);
+  });
+}

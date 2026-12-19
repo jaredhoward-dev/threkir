@@ -11,12 +11,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/backup_server_client.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
-import '../lib/screens/settings_account_screen.dart';
+import '../lib/screens/download_my_data_screen.dart';
 import 'supabase_test_init.dart';
 
-/// The queued Art 20 export on the Account screen (decisions.md § 724).
+/// The queued Art 20 export on Download my data (decisions.md § 724, § 3083).
 ///
 /// The case these pin is the ordinary one on a phone: the runner asks
 /// for an export and the screen goes dark. Nothing about the job lives
@@ -49,6 +50,7 @@ class _FakeExportService {
 
   final List<String> methods = <String>[];
   final List<Uri> urls = <Uri>[];
+  final List<Map<String, dynamic>?> bodies = <Map<String, dynamic>?>[];
   int downloads = 0;
   int _latestReads = 0;
 
@@ -59,6 +61,7 @@ class _FakeExportService {
         requestFetcher: (url, method, token, body) async {
           methods.add(method);
           urls.add(url);
+          bodies.add(body);
           if (method == 'POST') {
             final err = enqueueError;
             if (err != null) throw err;
@@ -77,6 +80,7 @@ class _FakeExportService {
           await file.writeAsBytes(<int>[0x50, 0x4B, 0x05, 0x06]);
           return 4;
         },
+        sizeFetcher: (url) async => 2340000,
       );
 }
 
@@ -125,12 +129,12 @@ Future<void> _pump(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: SettingsAccountScreen(
+      home: DownloadMyDataScreen(
         apiClient: _ExportApi(),
         preferences: Preferences(),
-        settingsSync: null,
         runStore: runStore ?? LocalRunStore(),
         exportClient: service.client,
+        saveFile: (name, file) async => true,
       ),
     ),
   );
@@ -194,7 +198,7 @@ void main() {
     expect(find.byKey(const Key('account-export-ready')), findsNothing);
     expect(find.byKey(const Key('account-export-building')), findsNothing);
     expect(find.byKey(const Key('account-export-failed')), findsNothing);
-    expect(find.byKey(const Key('account-export-tile')), findsOneWidget);
+    expect(find.byKey(const Key('download-my-data-button')), findsOneWidget);
   });
 
   testWidgets('asking enqueues and says the app can be closed', (tester) async {
@@ -212,7 +216,7 @@ void main() {
     );
     await _pump(tester, service);
 
-    await tester.tap(find.byKey(const Key('account-export-tile')));
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -237,11 +241,11 @@ void main() {
     );
     await _pump(tester, service);
 
-    await tester.tap(find.byKey(const Key('account-export-tile')));
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.textContaining('900 seconds'), findsOneWidget);
+    expect(find.textContaining('15 minutes'), findsOneWidget);
     expect(find.byKey(const Key('account-export-building')), findsNothing);
     expect(find.byKey(const Key('backup-on-device')), findsNothing);
     expect(service.downloads, 0);
@@ -330,10 +334,9 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsAccountScreen(
+        home: DownloadMyDataScreen(
           apiClient: _ExportApi(),
           preferences: Preferences(),
-          settingsSync: null,
           runStore: LocalRunStore(),
           exportClient: client,
         ),
@@ -345,7 +348,7 @@ void main() {
     expect(find.byKey(const Key('account-export-failed')), findsNothing);
     expect(find.byKey(const Key('account-export-status-unreadable')),
         findsNothing);
-    expect(find.byKey(const Key('account-export-tile')), findsOneWidget);
+    expect(find.byKey(const Key('download-my-data-button')), findsOneWidget);
   });
 
   testWidgets('a build with no export service says so, standing, and disables the tile',
@@ -358,10 +361,9 @@ void main() {
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsAccountScreen(
+        home: DownloadMyDataScreen(
           apiClient: _ExportApi(),
           preferences: Preferences(),
-          settingsSync: null,
           runStore: LocalRunStore(),
           exportClient: const BackupServerClient(baseUrl: ''),
         ),
@@ -371,10 +373,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byKey(const Key('account-export-unavailable')), findsOneWidget);
-    final tile = tester.widget<ListTile>(find.descendant(
-        of: find.byKey(const Key('account-export-tile')),
-        matching: find.byType(ListTile)));
-    expect(tile.enabled, isFalse);
+    final button = tester
+        .widget<FilledButton>(find.byKey(const Key('download-my-data-button')));
+    expect(button.onPressed, isNull);
   });
 
   testWidgets('the on-device disclosure names what that archive does not carry',
@@ -386,8 +387,7 @@ void main() {
     expect(l10n.settingsAccountBackupOnDeviceNotice, contains('this device'));
     expect(l10n.settingsAccountBackupOnDeviceNotice.toLowerCase(),
         contains('account records'));
-    expect(l10n.settingsAccountBackupOnDeviceNotice,
-        contains('Account export'));
+    expect(l10n.settingsAccountBackupOnDeviceNotice, contains('Everything'));
   });
 
   testWidgets('a queued job says the build survives the app', (tester) async {
@@ -486,20 +486,84 @@ void main() {
         reason: 'a failed job is finished; re-reading it changes nothing');
   });
 
-  testWidgets('a failed job names the reason it failed', (tester) async {
+  testWidgets('a failed job says so in words, and a too-large one says why',
+      (tester) async {
+    final l10n = AppLocalizationsEn();
+    for (final (code, text) in [
+      ('runs_fetch_failed', l10n.dataDownloadFailed),
+      ('too_large', l10n.settingsAccountExportTooLargeNotice),
+    ]) {
+      final service = _FakeExportService(latest: [
+        <String, dynamic>{'job_id': code, 'status': 'failed', 'error_code': code},
+      ]);
+      await _pump(tester, service);
+      expect(find.text(text), findsOneWidget);
+      expect(find.textContaining(code), findsNothing);
+      expect(find.byKey(const Key('account-export-download')), findsNothing);
+      expect(find.byKey(const Key('account-export-retry')), findsOneWidget,
+          reason: 'a failure offers Try again');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('while one is ready, the row hands it over and spends nothing',
+      (tester) async {
+    final ready = <String, dynamic>{
+      'job_id': 'exp-7',
+      'status': 'ready',
+      'format': 'backup',
+      'requested_at': '2026-06-03T12:00:00+00:00',
+      'url': 'https://signed.example/a',
+      'count': 3,
+      'total': 3,
+      'complete': true,
+    };
+    final service = _FakeExportService(latest: [ready]);
+    await _pump(tester, service);
+    expect(find.textContaining('Jun 3, 2026'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.downloads, 1);
+    expect(service.methods, isNot(contains('POST')),
+        reason: 'tapping the same row again must not spend an export');
+  });
+
+  testWidgets('asking for another while one is ready says so to the server',
+      (tester) async {
     final service = _FakeExportService(latest: [
       <String, dynamic>{
-        'job_id': 'exp-6',
-        'status': 'failed',
-        'error_code': 'storage_unavailable',
+        'job_id': 'exp-7',
+        'status': 'ready',
+        'format': 'backup',
+        'url': 'https://signed.example/a',
       },
     ]);
     await _pump(tester, service);
+    await tester.tap(find.byKey(const Key('account-export-fresh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.methods, contains('POST'));
+    expect(service.bodies.last, {'format': 'backup', 'fresh': true});
+  });
 
-    expect(find.byKey(const Key('account-export-failed')), findsOneWidget);
-    expect(find.textContaining('storage_unavailable'), findsOneWidget,
-        reason: 'the machine code is what a support conversation starts from');
-    expect(find.byKey(const Key('account-export-download')), findsNothing);
+  testWidgets('an export with every run but a missing file does not count runs',
+      (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{
+        'job_id': 'exp-8',
+        'status': 'ready',
+        'url': 'https://signed.example/a',
+        'count': 8,
+        'total': 8,
+        'complete': false,
+      },
+    ]);
+    await _pump(tester, service);
+    expect(
+        find.text(AppLocalizationsEn().settingsAccountExportMissingFilesNotice),
+        findsOneWidget);
   });
 
   testWidgets('an expired job is not offered as a download', (tester) async {
@@ -548,7 +612,36 @@ void main() {
     expect(find.byKey(const Key('account-export-unsynced')), findsOneWidget);
     expect(find.textContaining("1 run hasn't synced"), findsOneWidget);
     // Still an account export, not a switch to the on-device archive.
-    expect(find.byKey(const Key('account-export-tile')), findsOneWidget);
+    expect(find.byKey(const Key('download-my-data-button')), findsOneWidget);
+  });
+
+  testWidgets('counts imported runs still queued to upload as not synced',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('export_queued_');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final runStore = LocalRunStore();
+    await tester.runAsync(() async {
+      await runStore.init(overrideDirectory: dir);
+      await runStore.saveImportedRuns([
+        Run(
+          id: 'run-queued-1',
+          startedAt: DateTime.utc(2026, 5, 1, 7),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          source: RunSource.strava,
+        ),
+      ]);
+    });
+    expect(runStore.unsyncedRuns, isEmpty);
+    expect(runStore.queuedImportCount, 1);
+
+    final service = _FakeExportService(
+        latest: [<String, dynamic>{'status': 'none'}]);
+    await _pump(tester, service, runStore: runStore);
+
+    expect(find.textContaining("1 run hasn't synced"), findsOneWidget);
   });
 
   testWidgets('a fully synced account is told nothing about undrained runs',
@@ -572,7 +665,7 @@ void main() {
     );
     await _pump(tester, service);
 
-    await tester.tap(find.byKey(const Key('account-export-tile')));
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
@@ -584,5 +677,53 @@ void main() {
     expect(find.byKey(const Key('account-export-building')), findsNothing);
     expect(service.downloads, 0);
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('a ready Everything says its size, when it goes and what is inside, and shares',
+      (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{
+        'job_id': 'exp-9',
+        'status': 'ready',
+        'format': 'backup',
+        'url': 'https://signed.example/b',
+        'count': 3,
+        'total': 3,
+        'complete': true,
+        'finished_at': '2026-06-03T12:00:00Z',
+      },
+    ]);
+    await _pump(tester, service);
+    await tester.pump(const Duration(milliseconds: 50));
+    final ready = tester.widget<Text>(find.descendant(
+        of: find.byKey(const Key('account-export-ready')),
+        matching: find.byType(Text)));
+    expect(ready.data, contains('2.3'));
+    expect(ready.data, contains('Jun 10, 2026'),
+        reason: 'kept seven days from when it was built');
+    expect(find.byKey(const Key('account-export-inside')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('strava-steps')));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(find.textContaining('15 files'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-export-share')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.downloads, 1);
+  });
+
+  testWidgets('a list of runs is made on the phone and spends no export',
+      (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{'status': 'none'},
+    ]);
+    await _pump(tester, service);
+    await tester.tap(find.byKey(const Key('download-list')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.methods, isNot(contains('POST')));
   });
 }

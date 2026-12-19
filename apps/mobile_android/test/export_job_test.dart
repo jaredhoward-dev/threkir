@@ -27,9 +27,11 @@ void main() {
       'count': 5000,
       'total': 7412,
       'complete': false,
+      'finished_at': '2026-12-01T10:00:00Z',
     });
     expect(job.status, ExportJobStatus.ready);
     expect(job.url, 'https://signed.example/x');
+    expect(job.finishedAt, '2026-12-01T10:00:00Z');
     expect(job.jobId, 'exp-1');
     expect(job.format, 'backup');
     expect(job.expiresInS, 600);

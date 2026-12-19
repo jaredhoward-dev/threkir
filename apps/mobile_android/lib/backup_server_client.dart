@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'download_my_data.dart';
 import 'export_job.dart';
 
 /// HTTP transport for the Go service's QUEUED Art 20 export rail
@@ -56,6 +57,25 @@ typedef BackupDownloadFetcher = Future<int> Function(
   Uri url,
   File outputFile,
 );
+
+/// The `Content-Length` a HEAD of a signed URL answers, or null. Only for
+/// the download screen, which leaves a size it cannot read off.
+typedef BackupSizeFetcher = Future<int?> Function(Uri url);
+
+Future<int?> _defaultSizeFetcher(Uri url) async {
+  final client = HttpClient();
+  try {
+    final req = await client.headUrl(url);
+    final res = await req.close();
+    await res.drain<void>();
+    if (res.statusCode != 200) return null;
+    return contentLength(res.headers.value('content-length'));
+  } catch (_) {
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
 
 Future<ExportHttpResponse> _defaultRequestFetcher(
   Uri url,
@@ -126,13 +146,16 @@ class BackupServerClient {
   final String baseUrl;
   final BackupRequestFetcher requestFetcher;
   final BackupDownloadFetcher downloadFetcher;
+  final BackupSizeFetcher sizeFetcher;
 
   const BackupServerClient({
     required this.baseUrl,
     BackupRequestFetcher? requestFetcher,
     BackupDownloadFetcher? downloadFetcher,
+    BackupSizeFetcher? sizeFetcher,
   })  : requestFetcher = requestFetcher ?? _defaultRequestFetcher,
-        downloadFetcher = downloadFetcher ?? _defaultDownloadFetcher;
+        downloadFetcher = downloadFetcher ?? _defaultDownloadFetcher,
+        sizeFetcher = sizeFetcher ?? _defaultSizeFetcher;
 
   /// True when the Go-service base is non-empty. The export surface
   /// gates the server rail on this and DISCLOSES when it is false — an
@@ -140,7 +163,8 @@ class BackupServerClient {
   /// as if it were the complete one.
   bool get isConfigured => baseUrl.isNotEmpty;
 
-  /// Ask the server to build an archive. Returns as soon as the job is
+  /// Ask the server to build an archive. It may answer with one that is
+  /// already ready, unless [fresh] asks for another. Returns as soon as the job is
   /// queued: nothing here waits for the build, which is the entire
   /// point of the rail.
   ///
@@ -150,13 +174,14 @@ class BackupServerClient {
   Future<ExportJob> enqueueExport({
     required String accessToken,
     String format = 'backup',
+    bool fresh = false,
   }) async {
     _requireConfigured(accessToken);
     final res = await requestFetcher(
       Uri.parse(buildExportJobsUrl(baseUrl)),
       'POST',
       accessToken,
-      <String, dynamic>{'format': format},
+      <String, dynamic>{'format': format, if (fresh) 'fresh': true},
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw _errorFor('export request failed', res);
@@ -192,6 +217,9 @@ class BackupServerClient {
     required File outputFile,
   }) =>
       downloadFetcher(url, outputFile);
+
+  /// How big a ready export is, or null when the link does not say.
+  Future<int?> sizeOf(Uri url) => sizeFetcher(url);
 
   void _requireConfigured(String accessToken) {
     if (!isConfigured) {

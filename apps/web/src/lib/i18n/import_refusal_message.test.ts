@@ -25,7 +25,7 @@ import {
 /// One refusal per reason, carrying the data that reason travels with.
 const SAMPLE: Record<ImportRefusalReason, ImportRefusalData> = {
 	not_signed_in: {},
-	strava_zip_too_large: { megabytes: 812, limitMegabytes: 500 },
+	existing_runs_unread: {},
 	strava_zip_not_an_export: {},
 	strava_zip_no_rows: {},
 	strava_zip_missing_columns: { columns: ['Activity Type', 'Moving Time'] },
@@ -74,16 +74,8 @@ for (const loc of SUPPORTED_LOCALES) {
 		}
 	});
 
-	test(`${loc}: the figures and the column list reach the reader`, async () => {
+	test(`${loc}: the column list reaches the reader`, async () => {
 		const t = await translatorFor(loc);
-		const tooLarge = importRefusalMessage(
-			t,
-			new ImportRefusedError('strava_zip_too_large', SAMPLE.strava_zip_too_large),
-			FALLBACK,
-		);
-		assert.ok(tooLarge.includes('812'), `${loc} drops the archive's own size`);
-		assert.ok(tooLarge.includes('500'), `${loc} drops the cap it passed`);
-
 		const missing = importRefusalMessage(
 			t,
 			new ImportRefusedError('strava_zip_missing_columns', SAMPLE.strava_zip_missing_columns),

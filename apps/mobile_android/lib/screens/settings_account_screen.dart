@@ -1,13 +1,8 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:api_client/api_client.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppSemanticColors,
@@ -24,21 +19,22 @@ import '../auth_error.dart';
 import '../auth_validation.dart';
 import '../backup.dart';
 import '../backup_server_client.dart';
-import '../export_job.dart';
-import '../import_refusal.dart';
+import '../full_backup_job.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../local_food_store.dart';
+import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../password_change.dart';
 import '../preferences.dart';
 import '../settings_sync.dart';
-import '../share_sheet.dart';
 import '../sign_out.dart';
 import '../web_base_url.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/password_field.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
+import 'download_my_data_screen.dart';
 import 'edit_profile_screen.dart';
 import 'import_screen.dart';
 import 'sign_in_screen.dart';
@@ -49,12 +45,16 @@ class SettingsAccountScreen extends StatefulWidget {
   final Preferences preferences;
   final LocalRunStore? runStore;
   final LocalRouteStore? routeStore;
+  final LocalGymStore? gymStore;
+  final LocalFoodStore? foodStore;
   final SettingsSyncService? settingsSync;
 
-  /// Transport for the queued Art 20 export rail. Production resolves
-  /// it from `LIVE_HUB_URL`; tests inject a fake so the whole
-  /// enqueue → poll → resume path can be driven without sockets.
+  /// Passed on to Download my data: the export transport, and the backup in
+  /// progress with the build behind it. Production leaves all three null.
   final BackupServerClient? exportClient;
+  final FullBackupJob? backupJob;
+  final Future<BackupOutcome> Function(void Function(BackupProgress))?
+      createBackup;
 
   const SettingsAccountScreen({
     super.key,
@@ -63,7 +63,11 @@ class SettingsAccountScreen extends StatefulWidget {
     required this.settingsSync,
     this.runStore,
     this.routeStore,
+    this.gymStore,
+    this.foodStore,
     this.exportClient,
+    this.backupJob,
+    this.createBackup,
   });
 
   @override
@@ -90,38 +94,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// has somewhere to go.
   bool get _aiConsentCurrent =>
       checkAiDisclosure(_disclosure, kAiDisclosureCurrentVersion).ok;
-  // In-flight guard for the multi-second account actions (full backup,
-  // restore, CSV export, sign-out) so a double-tap can't fire two backup
-  // builds / two share sheets / two restore loops.
+  // In-flight guard for sign-out, so a double-tap can't fire it twice.
   bool _accountBusy = false;
-
-  /// Last server-built archive that came back short of the account's run
-  /// history. Held on the screen rather than only bannered: a truncated
-  /// Art. 20 export is a claim the runner has to be able to re-read after
-  /// the banner has gone, and the archive itself only says so inside
-  /// manifest.json.
-  LocalArchiveSummary? _backupLocalShortfall;
-  RestoreResult? _lastIncompleteRestore;
-
-  /// The subject's most recent queued Art 20 export, or null when they
-  /// have never asked for one. Nothing about it is persisted on the
-  /// device: the status endpoint answers for their LATEST export, so an
-  /// app killed between asking and finishing finds its way back with no
-  /// local state at all (decisions.md § 724).
-  ExportJob? _exportJob;
-  ExportShortfall? _exportShortfall;
-  bool _exportStatusUnreadable = false;
-  bool _exportBusy = false;
-  int _exportPollFailures = 0;
-  Timer? _exportPollTimer;
-  BackupServerClient? _resolvedExportClient;
-  bool _exportClientResolved = false;
-
-  /// The last archive this screen handed over came from the on-device
-  /// writer, which is narrower than the server export. Held so the
-  /// runner can re-read WHICH archive they got after the share sheet
-  /// and the banner have gone.
-  bool _lastBackupWasOnDevice = false;
 
   // Change-email flow: GoTrue's secure email change confirms from BOTH
   // the old and the new address, so the account email doesn't flip until
@@ -136,14 +110,11 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     super.initState();
     widget.preferences.addListener(_onChange);
     _loadAiDisclosure();
-    unawaited(_resumeExportJob());
   }
 
   @override
   void dispose() {
     widget.preferences.removeListener(_onChange);
-    _exportPollTimer?.cancel();
-    _exportPollTimer = null;
     super.dispose();
   }
 
@@ -156,250 +127,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// signed in now (the loaders no-op while signed out).
   @override
   void onAuthUserChanged(String? userId) {
-    // The export card is one subject's data-rights request; leaving it
-    // up across a sign-out would show the next account someone else's
-    // export state and offer them its download.
-    _exportPollTimer?.cancel();
-    _exportPollTimer = null;
-    setState(() {
-      _disclosure = const AiDisclosureRecord();
-      _exportJob = null;
-      _exportShortfall = null;
-      _exportStatusUnreadable = false;
-      _exportPollFailures = 0;
-      _lastBackupWasOnDevice = false;
-    });
+    setState(() => _disclosure = const AiDisclosureRecord());
     _loadAiDisclosure();
-    unawaited(_resumeExportJob());
-  }
-
-  /// Transport for the queued export rail, or null when this build has
-  /// no service configured. An unconfigured build says so on the
-  /// surface rather than quietly handing over the on-device archive as
-  /// though it were the Art 20 export.
-  ///
-  /// Resolved once and kept: `build` consults it to decide what the
-  /// export section may say, and neither the injected client nor the
-  /// env it falls back to can change under a mounted screen.
-  BackupServerClient? _resolveExportClient() {
-    if (_exportClientResolved) return _resolvedExportClient;
-    _exportClientResolved = true;
-    final injected = widget.exportClient;
-    if (injected != null) {
-      _resolvedExportClient = injected.isConfigured ? injected : null;
-      return _resolvedExportClient;
-    }
-    String base;
-    try {
-      base = dotenv.env['LIVE_HUB_URL']?.trim() ?? '';
-    } catch (e) {
-      debugPrint('SettingsAccountScreen export client unavailable: $e');
-      return null;
-    }
-    if (base.isNotEmpty) {
-      _resolvedExportClient = BackupServerClient(baseUrl: base);
-    }
-    return _resolvedExportClient;
-  }
-
-  String? get _exportToken {
-    final token = widget.apiClient?.currentAccessToken;
-    return (token == null || token.isEmpty) ? null : token;
-  }
-
-  /// Pick up an export that was already building — or has since
-  /// finished — when this screen mounts.
-  ///
-  /// A phone that queues an export and then goes to the lock screen is
-  /// the normal case, not the edge case, so this is the whole resume
-  /// mechanism: the status endpoint answers for the subject's LATEST
-  /// export, and the one-in-flight index makes that unambiguous, so
-  /// nothing has to survive on the device. A read that fails is silent
-  /// — a subject who never asked for an export must not be shown an
-  /// error about one.
-  Future<void> _resumeExportJob() async {
-    final client = _resolveExportClient();
-    final token = _exportToken;
-    if (client == null || token == null) return;
-    try {
-      final job = await client.fetchLatestExportJob(accessToken: token);
-      if (!mounted || job.status == ExportJobStatus.none) return;
-      setState(() {
-        _exportJob = job;
-        _exportShortfall = exportJobShortfall(job);
-      });
-      if (isExportJobActive(job.status)) _scheduleExportPoll(0);
-    } catch (e) {
-      debugPrint('SettingsAccountScreen export resume failed: $e');
-    }
-  }
-
-  /// Ask the server to build the Art 20 archive. Returns as soon as the
-  /// job is queued — the build no longer rides this phone's connection,
-  /// so the app may be backgrounded or killed from here on.
-  Future<void> _requestAccountExport() async {
-    final l10n = AppLocalizations.of(context);
-    final api = widget.apiClient;
-    if (api == null || api.userId == null) {
-      showTopBanner(context, l10n.settingsAccountBackupSignInFirst);
-      return;
-    }
-    final client = _resolveExportClient();
-    final token = _exportToken;
-    if (client == null || token == null) {
-      showTopBanner(context, l10n.settingsAccountExportUnavailable);
-      return;
-    }
-    if (_exportBusy) return;
-    setState(() => _exportBusy = true);
-    try {
-      final job = await client.enqueueExport(accessToken: token);
-      if (!mounted) return;
-      setState(() {
-        _exportJob = job;
-        _exportShortfall = null;
-        _exportStatusUnreadable = false;
-        _exportPollFailures = 0;
-      });
-      showTopBanner(context, l10n.settingsAccountExportQueued);
-      _scheduleExportPoll(0);
-    } on BackupServerError catch (e) {
-      debugPrint('[SettingsAccountScreen] export request failed: $e');
-      // Surfaced, never swallowed: the rail this replaced fell through
-      // to the on-device writer on any non-200, so a refused Art 20
-      // request reached the subject as a narrower archive they were
-      // never told was narrower.
-      if (!mounted) return;
-      final retry = e.retryAfterSeconds;
-      showTopBanner(
-        context,
-        e.isRateLimited && retry != null
-            ? l10n.settingsAccountExportRateLimited(retry)
-            : l10n.settingsAccountExportRequestFailed(friendlyError(l10n, e)),
-      );
-    } catch (e) {
-      if (mounted) {
-        debugPrint('export request failed: $e');
-        showTopBanner(
-          context,
-          l10n.settingsAccountExportRequestFailed(friendlyError(l10n, e)),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _exportBusy = false);
-    }
-  }
-
-  void _scheduleExportPoll(int attempt) {
-    _exportPollTimer?.cancel();
-    _exportPollTimer = null;
-    final job = _exportJob;
-    if (job == null || !isExportJobActive(job.status)) return;
-    _exportPollTimer = Timer(
-      Duration(milliseconds: exportPollDelayMs(attempt)),
-      () {
-        _exportPollTimer = null;
-        unawaited(_readExportJob(attempt + 1));
-      },
-    );
-  }
-
-  Future<void> _readExportJob(int attempt) async {
-    final client = _resolveExportClient();
-    final token = _exportToken;
-    if (client == null || token == null) return;
-    ExportJob job;
-    try {
-      job = await client.fetchLatestExportJob(accessToken: token);
-    } catch (e) {
-      // A status read that failed is not an export that failed. Try a
-      // few more times before saying anything, and never rewrite the
-      // job the screen is showing on the strength of one lost request.
-      if (!mounted) return;
-      _exportPollFailures += 1;
-      if (_exportPollFailures >= 5) {
-        setState(() => _exportStatusUnreadable = true);
-        return;
-      }
-      _scheduleExportPoll(attempt);
-      return;
-    }
-    if (!mounted) return;
-    final wasBuilding = isExportJobActive(
-      _exportJob?.status ?? ExportJobStatus.none,
-    );
-    setState(() {
-      _exportPollFailures = 0;
-      _exportStatusUnreadable = false;
-      _exportJob = job;
-      _exportShortfall = exportJobShortfall(job);
-    });
-    if (wasBuilding && job.status == ExportJobStatus.ready) {
-      // Deliberately no share sheet: this runs on a timer, not on a
-      // tap, and a share sheet that opens itself while the phone is in
-      // a pocket is worse than a card. The runner taps Download, which
-      // also makes the resume case and the finished-while-watching case
-      // the same code path.
-      showTopBanner(
-        context,
-        AppLocalizations.of(
-          context,
-        ).settingsAccountExportReadyBanner(job.count ?? 0),
-      );
-    }
-    _scheduleExportPoll(attempt);
-  }
-
-  /// Download a ready export and hand it to the share sheet.
-  ///
-  /// The URL is minted HERE rather than reused from the card: it is
-  /// signed for ten minutes from the read that produced it, and a card
-  /// left on screen outlives that window.
-  Future<void> _downloadAccountExport() async {
-    final l10n = AppLocalizations.of(context);
-    final client = _resolveExportClient();
-    final token = _exportToken;
-    if (client == null || token == null || _exportBusy) return;
-    setState(() => _exportBusy = true);
-    try {
-      final job = await client.fetchLatestExportJob(accessToken: token);
-      if (!mounted) return;
-      setState(() {
-        _exportJob = job;
-        _exportShortfall = exportJobShortfall(job);
-      });
-      final url = job.url;
-      if (job.status != ExportJobStatus.ready || url == null) return;
-      final tmp = await getTemporaryDirectory();
-      final ts =
-          DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-      final ext = job.format == 'csv' ? 'csv' : 'zip';
-      final file = File('${tmp.path}/run-app-export-$ts.$ext');
-      await client.downloadToFile(url: Uri.parse(url), outputFile: file);
-      if (!mounted) return;
-      await shareFilesFrom(
-        context,
-        files: [XFile(file.path)],
-        text: l10n.settingsAccountBackupShareText,
-      );
-      final short = _exportShortfall;
-      if (mounted && short != null) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountBackupPartial(short.count, short.total),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        debugPrint('export download failed: $e');
-        showTopBanner(
-          context,
-          l10n.settingsAccountExportDownloadFailed(friendlyError(l10n, e)),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _exportBusy = false);
-    }
   }
 
   Future<void> _loadAiDisclosure() async {
@@ -875,333 +604,6 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     }
   }
 
-  Future<void> _exportRunsCsv() async {
-    final l10n = AppLocalizations.of(context);
-    final store = widget.runStore;
-    final runs = store?.runs ?? const [];
-    if (runs.isEmpty) {
-      showTopBanner(context, l10n.settingsAccountNoRunsToExport);
-      return;
-    }
-    if (_accountBusy) return;
-    setState(() => _accountBusy = true);
-    try {
-      final buf = StringBuffer(
-        'date,distance_m,duration_s,pace_s_per_km,source\n',
-      );
-      for (final r in runs) {
-        final pace = r.distanceMetres > 0
-            ? (r.duration.inSeconds / (r.distanceMetres / 1000)).round()
-            : 0;
-        buf.writeln(
-          '${r.startedAt.toUtc().toIso8601String()},'
-          '${r.distanceMetres.round()},'
-          '${r.duration.inSeconds},'
-          '$pace,'
-          '${r.source.name}',
-        );
-      }
-      final tmp = await getTemporaryDirectory();
-      final ts =
-          DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-      final file = File('${tmp.path}/runs-$ts.csv');
-      await file.writeAsString(buf.toString());
-      if (!mounted) return;
-      await shareFilesFrom(
-        context,
-        files: [XFile(file.path, mimeType: 'text/csv')],
-        text: l10n.settingsAccountCsvShareText,
-      );
-    } catch (e) {
-      debugPrint('[SettingsAccountScreen] CSV export failed: $e');
-      if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
-    }
-  }
-
-  Future<void> _exportBackup() async {
-    final l10n = AppLocalizations.of(context);
-    final api = widget.apiClient;
-    if (api == null || api.userId == null) {
-      showTopBanner(context, l10n.settingsAccountBackupSignInFirst);
-      return;
-    }
-    if (_accountBusy) return;
-    setState(() => _accountBusy = true);
-    showTopBanner(context, l10n.settingsAccountBackupPreparing);
-    try {
-      final tmp = await getTemporaryDirectory();
-      final ts =
-          DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-      final file = File('${tmp.path}/run-app-backup-$ts.zip');
-      final outcome = await BackupService(
-        api: api,
-      ).createBackup(outputFile: file, runStore: widget.runStore);
-      final localShort = outcome.localShortfall;
-      if (!mounted) return;
-      setState(() {
-        _backupLocalShortfall = localShort;
-        _lastBackupWasOnDevice = true;
-      });
-      await shareFilesFrom(
-        context,
-        files: [XFile(file.path)],
-        text: l10n.settingsAccountBackupShareText,
-      );
-      // After the share sheet closes, not before — a banner raised
-      // underneath it is a disclosure nobody reads.
-      if (mounted && localShort != null) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountBackupTracksPartial(
-            localShort.blobsMissing,
-            localShort.blobsWanted,
-          ),
-        );
-      }
-    } catch (e) {
-      debugPrint('[SettingsAccountScreen] backup failed: $e');
-      if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountBackupFailed(friendlyError(l10n, e)),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
-    }
-  }
-
-  Future<void> _restoreBackup() async {
-    final l10n = AppLocalizations.of(context);
-    final api = widget.apiClient;
-    final store = widget.runStore;
-    if (store == null) {
-      showTopBanner(context, l10n.settingsAccountRestoreUnavailable);
-      return;
-    }
-    final picked = await FilePicker.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['zip'],
-    );
-    if (picked == null || picked.files.isEmpty) return;
-    final path = picked.files.first.path;
-    if (path == null || !mounted) return;
-    final offline = api == null || api.userId == null;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.settingsAccountRestoreTitle),
-        content: Text(
-          offline
-              ? l10n.settingsAccountRestoreBodyOffline
-              : l10n.settingsAccountRestoreBodyOnline,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.settingsAccountCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.settingsAccountRestore),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (!mounted || _accountBusy) return;
-    setState(() => _accountBusy = true);
-    showTopBanner(context, l10n.settingsAccountRestoring);
-    try {
-      final res = await BackupService(api: api).restore(
-        zipFile: File(path),
-        runStore: store,
-        routeStore: widget.routeStore,
-      );
-      if (!mounted) return;
-      setState(
-        () => _lastIncompleteRestore = res.archiveIncomplete ? res : null,
-      );
-      showTopBanner(
-        context,
-        l10n.settingsAccountRestoreDone(
-          res.runsImported,
-          res.tracksUploaded,
-          res.routesImported,
-          res.warnings.isNotEmpty
-              ? l10n.settingsAccountRestoreWarningsSuffix(res.warnings.length)
-              : '',
-        ),
-      );
-    } catch (e) {
-      debugPrint('[SettingsAccountScreen] restore failed: $e');
-      if (mounted) {
-        showTopBanner(
-          context,
-          l10n.settingsAccountRestoreFailed(importErrorText(l10n, e)),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
-    }
-  }
-
-  bool get _exportJobBuilding =>
-      isExportJobActive(_exportJob?.status ?? ExportJobStatus.none);
-
-  Widget _accountNotice({
-    required Key key,
-    required String text,
-    bool emphasis = true,
-  }) {
-    final theme = Theme.of(context);
-    final color = emphasis
-        ? theme.colorScheme.error
-        : theme.colorScheme.onSurfaceVariant;
-    return Padding(
-      key: key,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            emphasis ? Icons.warning_amber_rounded : Icons.info_outline,
-            size: 18,
-            color: color,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodySmall?.copyWith(color: color),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// What the screen may say about the subject's most recent export.
-  ///
-  /// Every branch is a claim about their data-rights request, so an
-  /// unrecognised state has already been turned into `failed` by
-  /// `exportJobFromResponse` — there is no branch here that renders a
-  /// download for a job with no URL, and none that leaves a job the
-  /// client cannot read looking like one still building.
-  List<Widget> _accountExportState(AppLocalizations l10n) {
-    final widgets = <Widget>[];
-    if (_resolveExportClient() == null) {
-      // Standing, not a banner on tap. A build with no export service
-      // has no complete Art 20 archive to offer, and the runner has to
-      // be able to read that rather than discover it by pressing a tile
-      // — the alternative is them taking the on-device backup below in
-      // the belief that it is the same thing.
-      widgets.add(
-        _accountNotice(
-          key: const Key('account-export-unavailable'),
-          text: l10n.settingsAccountExportUnavailable,
-        ),
-      );
-      return widgets;
-    }
-    final unsynced = widget.runStore?.unsyncedRuns.length ?? 0;
-    if (unsynced > 0) {
-      // The server builds from the cloud rows, so a run still sitting
-      // on this device cannot be in the archive. Standing fact about
-      // the account, so it is a notice rather than a banner.
-      widgets.add(
-        _accountNotice(
-          key: const Key('account-export-unsynced'),
-          text: l10n.settingsAccountExportUnsyncedWarning(unsynced),
-        ),
-      );
-    }
-    final job = _exportJob;
-    if (job != null && job.status != ExportJobStatus.none) {
-      switch (job.status) {
-        case ExportJobStatus.queued:
-        case ExportJobStatus.running:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-building'),
-              text: l10n.settingsAccountExportBuildingNotice,
-              emphasis: false,
-            ),
-          );
-        case ExportJobStatus.ready:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-ready'),
-              text: l10n.settingsAccountExportReadyNotice,
-              emphasis: false,
-            ),
-          );
-          widgets.add(
-            ListRow.action(
-              key: const Key('account-export-download'),
-              icon: Icons.download_outlined,
-              title: l10n.settingsAccountExportDownload,
-              enabled: !_exportBusy,
-              onTap: _downloadAccountExport,
-            ),
-          );
-        case ExportJobStatus.expired:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-expired'),
-              text: l10n.settingsAccountExportExpiredNotice,
-            ),
-          );
-        case ExportJobStatus.stalled:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-stalled'),
-              text: l10n.settingsAccountExportStalledNotice,
-            ),
-          );
-        case ExportJobStatus.failed:
-          widgets.add(
-            _accountNotice(
-              key: const Key('account-export-failed'),
-              text: l10n.settingsAccountExportFailedNotice(
-                job.errorCode ?? 'unknown',
-              ),
-            ),
-          );
-        case ExportJobStatus.none:
-          break;
-      }
-    }
-    if (_exportStatusUnreadable) {
-      widgets.add(
-        _accountNotice(
-          key: const Key('account-export-status-unreadable'),
-          text: l10n.settingsAccountExportStatusUnavailable,
-        ),
-      );
-    }
-    final short = _exportShortfall;
-    if (short != null) {
-      widgets.add(
-        _accountNotice(
-          key: const Key('account-export-shortfall'),
-          text: l10n.settingsAccountBackupPartialNotice(
-            short.count,
-            short.total,
-          ),
-        ),
-      );
-    }
-    return widgets;
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1280,9 +682,10 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                 label: l10n.settingsAccountSectionData,
                 rows: [
                   ListRow.nav(
+                    key: const Key('account-import-runs'),
                     icon: Icons.move_to_inbox,
-                    title: l10n.settingsAccountImport,
-                    subtitle: l10n.settingsAccountImportSubtitle,
+                    title: l10n.settingsAccountImportRuns,
+                    subtitle: l10n.settingsAccountImportRunsSubtitle,
                     onTap: () {
                       Navigator.push(
                         context,
@@ -1292,108 +695,53 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                             apiClient: widget.apiClient,
                             runStore: widget.runStore!,
                             routeStore: widget.routeStore,
+                            gymStore: widget.gymStore,
+                            foodStore: widget.foodStore,
                             preferences: widget.preferences,
                             settingsSync: widget.settingsSync,
-                            onMakeBackup: () => Navigator.pop(importContext),
+                            onMakeBackup: () => Navigator.pushReplacement(
+                              importContext,
+                              MaterialPageRoute<void>(
+                                settings: ScreenName.downloadMyData.settings,
+                                builder: (_) => DownloadMyDataScreen(
+                                  apiClient: widget.apiClient,
+                                  preferences: widget.preferences,
+                                  runStore: widget.runStore,
+                                  gymStore: widget.gymStore,
+                                  foodStore: widget.foodStore,
+                                  exportClient: widget.exportClient,
+                                  backupJob: widget.backupJob,
+                                  createBackup: widget.createBackup,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       );
                     },
                   ),
-                  ListRow.action(
-                    key: const Key('account-export-tile'),
-                    icon: Icons.cloud_download,
-                    title: l10n.settingsAccountAccountExport,
-                    subtitle: l10n.settingsAccountAccountExportSubtitle,
-                    enabled:
-                        !_exportBusy &&
-                        !_exportJobBuilding &&
-                        _resolveExportClient() != null,
-                    onTap: _requestAccountExport,
-                  ),
-                  ..._accountExportState(l10n),
-                  ListRow.action(
-                    icon: Icons.archive_outlined,
-                    title: l10n.settingsAccountFullBackup,
-                    subtitle: l10n.settingsAccountFullBackupSubtitle,
-                    enabled: !_accountBusy,
-                    onTap: _exportBackup,
-                  ),
-                  if (_lastBackupWasOnDevice)
-                    _accountNotice(
-                      key: const Key('backup-on-device'),
-                      text: l10n.settingsAccountBackupOnDeviceNotice,
-                      emphasis: false,
-                    ),
-                  if (_backupLocalShortfall != null)
-                    Padding(
-                      key: const Key('backup-tracks-shortfall'),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.settingsAccountBackupTracksPartialNotice(
-                                _backupLocalShortfall!.blobsMissing,
-                                _backupLocalShortfall!.blobsWanted,
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                            ),
-                          ),
-                        ],
+                  ListRow.nav(
+                    key: const Key('account-download-my-data'),
+                    icon: Icons.download_outlined,
+                    title: l10n.settingsAccountDownloadMyData,
+                    subtitle: l10n.settingsAccountDownloadMyDataSubtitle,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        settings: ScreenName.downloadMyData.settings,
+                        builder: (_) => DownloadMyDataScreen(
+                          apiClient: widget.apiClient,
+                          preferences: widget.preferences,
+                          runStore: widget.runStore,
+                          gymStore: widget.gymStore,
+                          foodStore: widget.foodStore,
+                          exportClient: widget.exportClient,
+                          backupJob: widget.backupJob,
+                          createBackup: widget.createBackup,
+                        ),
                       ),
                     ),
-                  ListRow.action(
-                    icon: Icons.table_chart_outlined,
-                    title: l10n.settingsAccountExportCsv,
-                    subtitle: l10n.settingsAccountExportCsvSubtitle,
-                    enabled: !_accountBusy,
-                    onTap: _exportRunsCsv,
                   ),
-                  ListRow.action(
-                    icon: Icons.unarchive_outlined,
-                    title: l10n.settingsAccountRestoreTile,
-                    subtitle: l10n.settingsAccountRestoreTileSubtitle,
-                    enabled: !_accountBusy,
-                    onTap: _restoreBackup,
-                  ),
-                  if (_lastIncompleteRestore != null)
-                    Padding(
-                      key: const Key('restore-incomplete-archive'),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.settingsAccountRestoreIncompleteArchive(
-                                _lastIncompleteRestore!.runsImported,
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                 ],
               ),
             if (signedIn)

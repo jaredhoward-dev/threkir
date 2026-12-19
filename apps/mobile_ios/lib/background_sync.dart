@@ -8,6 +8,7 @@ import 'package:workmanager/workmanager.dart';
 
 import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
+import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
@@ -174,6 +175,17 @@ Future<void> runBackgroundSyncCycle(
     await drainPendingDeletes(api, store);
   } catch (e) {
     debugPrint('Background sync delete drain failed: $e');
+  }
+  // After the runner's own runs. Android ends the task at ten minutes; the
+  // next wake carries on with what is left.
+  if (store.queuedImportCount > 0) {
+    final until = DateTime.now().add(const Duration(minutes: 7));
+    try {
+      await drainImportQueue(api, store,
+          stop: () => DateTime.now().isAfter(until));
+    } catch (e) {
+      debugPrint('Background sync import queue drain failed: $e');
+    }
   }
   try {
     await drainPendingRouteDeletes(api, routeStore);

@@ -1868,24 +1868,18 @@ void main() {
   });
 
   group('heavy parsers run in compute() isolates', () {
-    test('StravaImporter.importFromZip dispatches to compute()', () {
-      // Reason: a 5-year Strava export contains hundreds of activities,
-      // each requiring GZip decode + XML / FIT parse. Doing that on the
-      // UI thread freezes the foreground for tens of seconds. The whole
-      // sync-parse body must run inside compute() so the import progress
-      // dialog can keep rendering.
+    test('the Strava archive is read in an isolate, a batch at a time', () {
+      // Reason: a ten-year archive is thousands of XML / FIT parses, which
+      // would freeze the screen, and held whole it is gigabytes of track
+      // points, which ends the app before anything is saved (§ 3019).
       final src = File('lib/strava_importer.dart').readAsStringSync();
-      final body = _extractMethodBody(
-        src,
-        r'static Future<StravaImportResult> importFromZip\([^)]*\)\s*async\s*\{',
-      );
-      expect(
-        body,
-        contains('compute('),
-        reason: 'importFromZip must dispatch ZipDecoder + per-file parse '
-            'into compute() — the parsers run synchronously and would '
-            'otherwise block the UI for tens of seconds on a large export.',
-      );
+      expect(src, contains('Isolate.spawn('));
+      expect(src, contains('InputFileStream('),
+          reason: 'the zip is read from disk member by member');
+      expect(src, isNot(contains('readAsBytes')),
+          reason: 'the whole zip must never be in memory');
+      expect(src, contains('_maxBatchPoints'),
+          reason: 'a batch is bounded by its track points');
     });
 
     test('BackupService streams encode + decode to / from disk', () {
@@ -5811,9 +5805,6 @@ void main() {
       // Credential changes the user is performing on purpose.
       'screens/settings_account_screen.dart::l10n.settingsAccountChangeEmail': 1,
       'screens/settings_account_screen.dart::l10n.settingsAccountChangePassword': 1,
-      // Restore is an upsert — it never deletes a run or route absent from
-      // the backup, and the copy says so.
-      'screens/settings_account_screen.dart::l10n.settingsAccountRestoreTitle': 1,
       // The athlete-number form on the barcode screen: it opens prefilled with
       // the current number, so the same dialog puts back whatever it replaced.
       'screens/parkrun_barcode_screen.dart::l10n.parkrunBarcodeTitle': 1,

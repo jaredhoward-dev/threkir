@@ -1614,7 +1614,7 @@ defense in depth.
   capability).
 
 **Triggers.** AFTER INSERT on `safety_contacts` enqueues a `safety_email`
-`confirm` job; AFTER INSERT on `runs` enqueues a `safety_email` `finish` job
+`confirm` job; AFTER INSERT on `runs` enqueues a `safety_email` `finish` job (never for an import, `20280217110000`)
 per **confirmed** contact regardless of `is_public`, with the same 24h recency
 guard `run_completed` uses. See [email.md](../features/email.md).
 
@@ -1953,6 +1953,7 @@ create table jobs (
   last_error text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  lane smallint not null default 1,
   constraint jobs_status_check
     check (status in ('queued', 'running', 'done', 'failed', 'cancelled')),
   constraint jobs_attempts_nonneg check (attempts >= 0),
@@ -1968,6 +1969,11 @@ create index jobs_queued_v2
   on jobs (scheduled_at, id)
   where status = 'queued';
 
+-- What the claim reads since 20280217100100: the oldest row of one lane.
+create index jobs_queued_lane
+  on jobs (lane, scheduled_at, id)
+  where status = 'queued';
+
 create index jobs_running
   on jobs (locked_at)
   where status = 'running';
@@ -1981,6 +1987,7 @@ create unique index jobs_dedupe_map_match
 
 - **RLS**: deny everything — no policies, anon/authenticated cannot touch the table. Service role bypasses RLS for direct queries; the SECURITY DEFINER functions below are the typed surface for everything else.
 - **Worker API**: `claim_next_job(worker_id, kind_filter)`, `finish_job(job_id, result_status, err)`, `defer_job(job_id, delay_seconds, err)`. `service_role` only. None of the three carries an in-body auth check, and until `20270626000001` each was revoked `from public` alone — which removes nothing on an image that grants `anon` by name at create time (Cloud and CI, see § Who may EXECUTE one at the head of [Database functions (RPCs)](#database-functions-rpcs)), so both `anon` **and** `authenticated` could drain the queue there: claim a job's payload and burn an attempt, mark it succeeded, or defer it. Both are now revoked; `anon_execute_contract_test.sql` pins it. See [decisions.md § 799](../architecture/decisions.md).
+- **Lanes** (migration `20280217100000`, [decisions § 3018](../architecture/decisions.md)): `jobs.lane` is 0 urgent (`safety_email`, `safety_sms`, `security_email`, `web_push`, `native_push`), 1 normal, 2 bulk (`map_match`, `segment_match` and `photo_process` for an imported run that started over 24 hours ago). The `jobs_set_lane` BEFORE INSERT trigger sets it from `private.job_lane`, so an enqueuer names nothing, and a requeue keeps it. `claim_next_job` takes the lowest lane first, except that one claim in ten tries bulk first and one in ten tries normal first, so neither starves. `kind_filter => 'lane:urgent'` claims urgent jobs only; the worker's second loop uses it so a safety message never waits for a running job.
 - **Concurrency**: `claim_next_job` uses `for update skip locked` so multiple workers can drain in parallel without thrashing each other on the same row.
 - **Partial indexes**: the `jobs_queued_v2` and `jobs_running` indexes are partial so queue size scales with the *active* set, not the cumulative job count. The `jobs_dedupe_map_match` index is also partial — once a job finishes, its row is no longer in the unique constraint, so a re-match becomes possible.
 
@@ -2324,7 +2331,7 @@ These tables ship in the live schema but don't have a full column-by-column bloc
 | `exercises` | `20270222_001` | The exercise catalogue behind every gym autocomplete. `id, author_id, name, name_key, category, modality, external_id, last_modified_at, created_at`. **`author_id` null is a SEEDED GLOBAL** — readable by every authenticated user and not personal data; a non-null `author_id` is an owner-created custom entry, readable and writable only by that owner, and IS that subject's Art-20 data (`exercises_rls_test.sql` pins both halves, including that a user cannot forge an `author_id is null` row). **`name_key` is server-stamped** — `normalise_exercise_name(name)`, set unconditionally by the `exercises_stamp_name_key_trigger` BEFORE INSERT OR UPDATE trigger with a constant `''` default so no client computes it (`20270711000001`, decisions § 1284), and still held to the derivation by the validated CHECK `exercises_name_key_canonical` (`20270623000001`). Two PARTIAL unique indexes over it keep the namespaces independent — `(name_key) where author_id is null` and `(author_id, name_key) where author_id is not null` — so a user may shadow a global name with a custom one, and since the key is folded, uniqueness is over the FOLDED name. `gym_sets.exercise_id` is a nullable FK with `on delete set null`, so deleting a custom entry leaves the logged set intact on its free-text name; the row itself cascades from `auth.users`. |
 | `food_log` | `20261204_001` | Phase-4 nutrition entries. `id, user_id, started_at` (renamed from `logged_at` in `20261208_001`)`, item_name, meal_slot ('breakfast'/'lunch'/'dinner'/'snack'), calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g, cholesterol_mg, is_public, external_id, last_modified_at, created_at`. The five extended nutrients (`fiber_g / sugar_g / sodium_mg / saturated_fat_g / cholesterol_mg`) were added by `20270426_001` (issue #492) — all nullable with a `>= 0` CHECK; grams for fibre/sugar/saturated fat, milligrams for sodium/cholesterol. **Public reads go through the redacted `public_food_log` view, not the base table** (`20270313_001`): the base table is owner-only, and the view projects only `id, user_id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g, is_public, created_at` for `is_public` rows (the extended nutrients are **not** projected into the public view — owner-only, like `external_id` + `last_modified_at`). Mirrors the `public_runs` pattern. |
 | `gear` | `20260827_001` | Shoes / bikes for wear tracking. `id, owner_id, kind ('shoe'/'bike'), name, brand, model, purchased_at, retired_at, target_distance_m, notes, created_at, updated_at`. |
-| `run_gear` | `20260827_001` | Many-to-many run↔gear link. `run_id, gear_id, created_at`, PK `(run_id, gear_id)`. |
+| `run_gear` | `20260827_001` | Many-to-many run↔gear link. `run_id, gear_id, created_at`, PK `(run_id, gear_id)`. The owner's default gear is linked to a new run by `auto_tag_default_gear`, except to an import or a run that started over seven days ago (migration `20280217110000`). |
 | `gear_wear_logs` | `20270225_001` | Per-shoe wear-pattern observations (roadmap §7). `id, gear_id, owner_id, logged_on (date, default current_date), area ('outsole'/'midsole'/'upper'/'other', nullable), note, created_at, updated_at`. Owner-only RLS end to end (no public-visibility path — unlike `run_gear`, wear notes never leak via a public run); INSERT gated on owning both the row and the parent `gear`. Cascades on parent-gear delete. Complements the distance-based `gear_wear` classifier (the bar says how far; the log says what you noticed). |
 | `gear_rotations` | `20270227_001` | Named multi-pair gear groupings (roadmap §7; decisions §183). `id, owner_id, name, created_at, updated_at`. Owner-only RLS (4 policies, like `gear`). A rotation is a many-to-many named group ("Daily trainers"), distinct from and additive to the single `is_default` current pair — assigning a rotation never changes run auto-tagging. No public-visibility path. |
 | `gear_rotation_members` | `20270227_001` | Many-to-many rotation↔gear link. `rotation_id, gear_id, created_at`, PK `(rotation_id, gear_id)`. Owner-only RLS; INSERT gated on owning BOTH the parent rotation AND the parent `gear` (the `run_gear` double-gate). Cascades on either parent delete (a deleted gear leaves its other rotations intact). |
@@ -2556,9 +2563,9 @@ Either way Apple's response carries an `id_token` whose `sub` must equal the cal
 
 The queued Art 20 rail ([decisions § 717](../architecture/decisions.md)), and since [§ 724](../architecture/decisions.md) the **only** rail on the Go worker — the synchronous `POST /v1/export` is deleted, and both clients enqueue. Both endpoints take an `Authorization: Bearer <supabase access token>` and refuse with 503 when the worker has no JWT verification configured.
 
-**`POST /v1/export/jobs`** — body `{ "format": "csv" | "gpx" | "backup" }` (default `csv`). Answers **202** with `{ "job_id", "status", "format", "reused" }` and builds nothing on the caller's connection. An export already `queued` or `running` for the subject is returned with `reused: true` and **spends no rate-limit token** — a client retrying through a flaky connection would otherwise burn its whole hour's quota re-requesting the export it already has building. Rate limit otherwise unchanged: free 2/h, pro 8/h via `check_rate_limit_tiered`, fail-closed on an RPC error.
+**`POST /v1/export/jobs`** — body `{ "format": "csv" | "gpx" | "backup" }` (default `csv`). Answers **202** with `{ "job_id", "status", "format", "reused" }` and builds nothing on the caller's connection. An export of the same format that finished within the last hour is the answer too: **200** with the status body below, link included, and `reused: true`, unless the body says `"fresh": true` (decisions § 3017). An export already `queued` or `running` for the subject is returned with `reused: true` and **spends no rate-limit token** — a client retrying through a flaky connection would otherwise burn its whole hour's quota re-requesting the export it already has building. Rate limit otherwise unchanged: free 2/h, pro 8/h via `check_rate_limit_tiered`, fail-closed on an RPC error.
 
-**`GET /v1/export/jobs/latest`** — the subject's most recent export, so a page reloading mid-build needs nothing stored locally. Answers 200 with `{ "status", "job_id", "format", "requested_at" }` plus, when `status = "ready"`, `{ "url", "expires_in", "count", "total", "complete" }`. `status` is one of `none` (never asked), `queued`, `running`, `ready`, `failed` (with `error_code`), `expired` (the 7-day sweep collected the artifact), or `stalled` — a **read-time derivation**, never a stored state, for a row nothing has touched for longer than the worker's whole retry budget, which is what a crash between claim and result write looks like. The signed URL is minted **here**, not at build time, so its 10-minute clock starts when the subject asks. The two clients spend that differently and both are right for their surface: web holds a real `href` on the page and therefore re-reads at half the URL's lifetime so the link cannot expire under someone looking at it; mobile holds no link at all — its card carries a Download action that re-reads this endpoint at the tap, so the ten minutes start when the runner acts and a ready job needs no polling (§ 724).
+**`GET /v1/export/jobs/latest`** — the subject's most recent export, so a page reloading mid-build needs nothing stored locally. Answers 200 with `{ "status", "job_id", "format", "requested_at" }` plus, when `status = "ready"`, `{ "url", "expires_in", "count", "total", "complete" }`. `status` is one of `none` (never asked), `queued`, `running`, `ready`, `failed` (with `error_code`; `too_large` means Storage refused the archive for its size), `expired` (the 7-day sweep collected the artifact), or `stalled` — a **read-time derivation**, never a stored state, for a `running` row nothing has touched for longer than the worker's whole retry budget (a `queued` one gets 24 hours, since waiting is not stopping), which is what a crash between claim and result write looks like. The signed URL is minted **here**, with a `download` name of `threkir-<account|gpx|runs>-<date>`, not at build time, so its 10-minute clock starts when the subject asks. The two clients spend that differently and both are right for their surface: web holds a real `href` on the page and therefore re-reads at half the URL's lifetime so the link cannot expire under someone looking at it; mobile holds no link at all — its card carries a Download action that re-reads this endpoint at the tap, so the ten minutes start when the runner acts and a ready job needs no polling (§ 724).
 
 ### `POST /export-data`
 
@@ -2739,10 +2746,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 337 migrations write a function-level `from public, anon` revoke
-today (313 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 346 migrations write a function-level `from public, anon` revoke
+today (322 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 942 migrations in version order and fails the PR on
+keeps it — it replays all 956 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3061,7 +3068,7 @@ select * from claim_next_job('worker-1', null);
 
 **Parameters:**
 - `worker_id` — opaque identifier persisted on the row as `locked_by`. Useful for stuck-job debugging.
-- `kind_filter` — restrict the claim to one job type, or `null` for any.
+- `kind_filter` — restrict the claim to one job type, `'lane:urgent'` for urgent jobs of any type, or `null` for any. Lanes set the order ([`jobs`](#jobs)).
 
 **Returns:** zero or one row with `(id, kind, payload, attempts)`. Empty result means the queue is dry; the worker should sleep + retry. The claim uses `for update skip locked` so concurrent workers each get a distinct row instead of contending.
 

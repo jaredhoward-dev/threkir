@@ -30,6 +30,9 @@ enum SettingsDestination {
   privacy(PreferencesPage.privacy),
   notifications(PreferencesPage.notifications),
   account,
+
+  /// Download my data, under Account: where a finished export is collected.
+  downloadMyData,
   safety,
   integrations,
   gear,

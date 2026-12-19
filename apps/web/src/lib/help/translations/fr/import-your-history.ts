@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Les courses importées suivent la confidentialité par défaut de vos courses : vérifiez-la avant un gros import si vous ne voulez pas que des années de courses deviennent publiques d\'un coup. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]].',
+					text: 'Les courses d\'une archive Strava arrivent privées, et vous pouvez changer cela sur chaque course. Les autres imports suivent la confidentialité par défaut de vos courses : vérifiez-la avant un gros import si vous ne voulez pas que des années de courses deviennent publiques d\'un coup. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]].',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '69e6cfdbe0110cea',
+		's4.b1': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

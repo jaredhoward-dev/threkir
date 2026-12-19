@@ -1,308 +1,412 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import 'dart:isolate';
 
-import 'package:archive/archive.dart';
+import 'package:archive/archive_io.dart';
 import 'package:core_models/core_models.dart';
 import 'package:csv/csv.dart';
 import 'package:flutter/foundation.dart';
 import 'package:gpx_parser/gpx_parser.dart';
-import 'package:uuid/uuid.dart';
 
+import 'cross_source_dedup.dart';
 import 'embedded_bests.dart';
 import 'import_failures.dart';
 import 'import_refusal.dart';
 import 'imported_run_id.dart';
 
-/// Parse a Strava-formatted activity date string into a [DateTime].
-///
-/// Strava CSVs use `"Apr 9, 2026, 7:30:00 AM"` (with optional comma after
-/// the year and optional 12-hour AM/PM marker), or sometimes ISO 8601.
-/// Returns null when the input matches neither shape — callers fall back
-/// to the per-track-file timestamp.
-///
-/// Strava emits the no-zone wall-clock form in UTC but WITHOUT a zone
-/// designator, so we build the parsed-components result as a UTC [DateTime]
-/// (`DateTime.utc`) rather than a local one — a local parse would shift every
-/// imported run by the device offset, rolling a midnight run onto the wrong
-/// day/week/heatmap cell. An already-zoned / ISO value is left to
-/// `DateTime.tryParse` so we never corrupt a value that already carries an
-/// offset.
-DateTime? parseStravaDate(String raw) {
-  // ISO first — honours any embedded zone.
-  final iso = DateTime.tryParse(raw);
-  if (iso != null) return iso;
+/// Start and distance of a run already here, for the duplicate check.
+typedef RunEffort = ({DateTime startedAt, double distanceMetres});
 
-  // Try a few common formats by hand. We don't bring in intl just for this.
-  const months = {
-    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
-    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
-  };
-  final m = RegExp(
-          r'(\w+)\s+(\d{1,2}),?\s+(\d{4}),?\s+(\d{1,2}):(\d{2}):(\d{2})\s*([AP]M)?',
-          caseSensitive: false)
-      .firstMatch(raw);
-  if (m == null) return null;
-  final month = months[m.group(1)!.toLowerCase().substring(0, 3)];
-  if (month == null) return null;
-  final day = int.parse(m.group(2)!);
-  final year = int.parse(m.group(3)!);
-  var hour = int.parse(m.group(4)!);
-  final minute = int.parse(m.group(5)!);
-  final second = int.parse(m.group(6)!);
-  final ampm = m.group(7)?.toUpperCase();
-  if (ampm == 'PM' && hour < 12) hour += 12;
-  if (ampm == 'AM' && hour == 12) hour = 0;
-  return DateTime.utc(year, month, day, hour, minute, second);
-}
+/// What an added run brings from the archive besides itself: its Strava gear
+/// name and its photos, attached once the run is on the server.
+class StravaRunExtras {
+  final String runId;
 
-/// Resolve a Strava export row's distance to metres.
-///
-/// Strava's `activities.csv` carries two "Distance" columns: a summary-block
-/// one in the athlete's DISPLAY unit (km OR miles at export time — a documented
-/// Strava quirk) and a raw-block one (~col 18) that is always metres. Prefer
-/// the raw metric column so an imperial athlete's export imports the true
-/// distance instead of a ~1.6x-short one; fall back to the display column
-/// (explicit miles→metres, or the legacy km-assumption) only when the raw
-/// column is absent. [lowerHeader] must be lower-cased (as the importer keeps
-/// it). Mirrors web `stravaDistanceMetres` in strava-zip-header.ts.
-double stravaCsvDistanceMetres(List<String> lowerHeader, List<dynamic> row) {
-  // `?? 0` catches an UNPARSEABLE cell, which is not the same question as an
-  // unusable one: `double.tryParse` returns a value for the literals `NaN`,
-  // `Infinity` and `-Infinity`, so those three fell through to the imported
-  // run's `distance_m` — a `numeric(10, 2)` column with no CHECK, whose
-  // aggregates then read NaN. The web twin this function's doc names has
-  // guarded on `Number.isFinite` since it was written; this half only tested
-  // for null, which is the drift.
-  double parse(int i) {
-    if (i < 0 || i >= row.length) return 0;
-    final v = double.tryParse(row[i].toString().replaceAll(',', ''));
-    return v != null && v.isFinite ? v : 0;
-  }
-  int findAny(List<String> names) {
-    for (final n in names) {
-      final i = lowerHeader.indexWhere((h) => h.trim() == n);
-      if (i >= 0) return i;
-    }
-    return -1;
-  }
+  /// The `Activity Gear` cell, matched to a shoe at attach time.
+  final String gear;
 
-  final plain = <int>[];
-  for (var i = 0; i < lowerHeader.length; i++) {
-    if (lowerHeader[i].trim() == 'distance') plain.add(i);
-  }
-  if (plain.length >= 2) return parse(plain[1]);
+  /// Archive paths of the photos to upload, relative to `activities.csv`.
+  final List<String> photos;
 
-  final metresIdx =
-      findAny(['distance (m)', 'distance in meters', 'distance in metres']);
-  if (metresIdx >= 0) return parse(metresIdx);
-  if (plain.length == 1) return parse(plain.first) * 1000;
-  final kmIdx = findAny(
-      ['distance (km)', 'distance in kilometers', 'distance in kilometres']);
-  if (kmIdx >= 0) return parse(kmIdx) * 1000;
-  final miIdx = findAny(['distance (mi)', 'distance in miles']);
-  if (miIdx >= 0) return parse(miIdx) * 1609.344;
-  return 0;
-}
+  const StravaRunExtras({
+    required this.runId,
+    required this.gear,
+    required this.photos,
+  });
 
-/// Imports a Strava data export ZIP into [Run] objects.
-///
-/// Strava exports look like:
-///
-///   activities.csv               (metadata: id, date, name, type, distance, filename)
-///   activities/12345.gpx         (or .gpx.gz, .tcx.gz, .fit.gz)
-///   activities/12346.tcx.gz
-///   ...
-///
-/// We parse the CSV for activity metadata, then walk each referenced track
-/// file under `activities/` and convert it to a Run. FIT files are skipped
-/// (binary format, would need a separate parser); users with mostly FIT
-/// activities should re-export from Strava as GPX or TCX.
-class StravaImporter {
-  static const _uuid = Uuid();
+  Map<String, Object?> toJson() =>
+      {'run_id': runId, 'gear': gear, 'photos': photos};
 
-  /// Read and parse a Strava export zip from disk.
-  /// Returns the runs that could be successfully extracted, plus a
-  /// classified [ImportFailureLog] naming each activity that did not make
-  /// it and why — a bare count can't tell a migrant whether re-running the
-  /// import will land the missing runs or never will.
-  ///
-  /// Heavy lifting (ZipDecoder + per-file XML/FIT parsing) runs in a
-  /// background isolate via [compute] so the UI thread stays free during
-  /// large imports. A 5-year Strava export with hundreds of activities
-  /// would otherwise lock the foreground for tens of seconds.
-  static Future<StravaImportResult> importFromZip(File zipFile) async {
-    // audit/strava May 2026 Medium #1 — cap the archive size so a
-    // 5 GB export from a decade-of-multi-sport-activity power user
-    // doesn't OOM the app. 500 MB matches the web side.
-    const maxZipBytes = 500 * 1024 * 1024;
-    final size = await zipFile.length();
-    if (size > maxZipBytes) {
-      final mb = (size / (1024 * 1024)).round();
-      throw ImportRefused(
-        ImportRefusalKind.tooLarge,
-        'Strava ZIP too large ($mb MB). The 500 MB cap defends '
-        'against OOM on the parser. Split into yearly exports from '
-        'Strava → Settings → My Account → Download or Delete Your '
-        'Account.',
-        sizeMb: mb,
-        limitMb: maxZipBytes ~/ (1024 * 1024),
+  static StravaRunExtras fromJson(Map<String, dynamic> j) => StravaRunExtras(
+        runId: j['run_id'] as String,
+        gear: j['gear'] as String,
+        photos: (j['photos'] as List).cast<String>(),
       );
+}
+
+/// Photos uploaded per activity, as on web.
+const int kMaxStravaPhotosPerActivity = 10;
+
+/// The photos a `Media` cell names that can be uploaded: Strava separates them
+/// with `|`, older exports with `,`. Only formats the EXIF strip can clean, so
+/// a HEIC never uploads with its GPS. Mirrors web `parseStravaMediaPaths`.
+List<String> stravaMediaPaths(String cell) => [
+      for (final p in cell.split(RegExp(r'[|,]')))
+        if (RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false)
+            .hasMatch(p.trim()))
+          p.trim(),
+    ];
+
+/// Read [paths] (relative to `activities.csv`) out of the archive at
+/// [zipPath]. A path the archive lacks is absent from the result. Runs
+/// synchronously: call it in an isolate.
+Map<String, Uint8List> readStravaArchiveMembers(
+    String zipPath, List<String> paths) {
+  final input = InputFileStream(zipPath);
+  try {
+    final archive = ZipDecoder().decodeStream(input);
+    final list = StravaArchiveReader._findActivityList(archive);
+    final prefix = list == null
+        ? ''
+        : list.name.substring(
+            0, list.name.length - StravaArchiveReader._listName.length);
+    final wanted = {for (final p in paths) '$prefix$p': p};
+    final out = <String, Uint8List>{};
+    for (final f in archive.files) {
+      final rel = wanted[f.name];
+      if (rel == null || !f.isFile) continue;
+      final bytes = f.readBytes();
+      if (bytes != null) out[rel] = bytes;
+      f.clear();
     }
-    final bytes = await zipFile.readAsBytes();
-    return compute(_parseStravaZipBytes, bytes);
+    return out;
+  } finally {
+    input.closeSync();
+  }
+}
+
+/// What a stretch of `activities.csv` held.
+class StravaArchiveBatch {
+  final List<Run> runs;
+
+  /// Gear and photos of [runs], for the ones that have any.
+  final List<StravaRunExtras> extras;
+
+  /// Rows that are not a run, walk or hike, by kind.
+  final Map<StravaLeftOutKind, int> leftOut;
+
+  /// Rows for an activity that is already here.
+  final int alreadyHere;
+
+  /// Photos the rows of [runs] name that will not be imported: a format the
+  /// EXIF strip cannot clean, one the archive lacks, or past
+  /// [kMaxStravaPhotosPerActivity].
+  final int photos;
+  final List<ImportFailure> failures;
+
+  /// The first row not yet read, where a later [StravaArchive.open] can start.
+  final int nextRow;
+
+  const StravaArchiveBatch({
+    required this.runs,
+    this.extras = const [],
+    required this.leftOut,
+    required this.alreadyHere,
+    required this.photos,
+    required this.failures,
+    required this.nextRow,
+  });
+}
+
+/// A Strava archive, read a few activities at a time.
+///
+/// The zip is never in memory: its directory is read once and each member
+/// when its row comes up. A batch is bounded by its track points as well as
+/// its runs, and nothing read before it is kept, so the size of the archive
+/// and the years in it do not matter (decisions § 3019).
+///
+/// Everything runs in an isolate of its own, one [next] at a time, so a slow
+/// caller is never given more than it asked for.
+class StravaArchive {
+  StravaArchive._(this._isolate, this._commands, this._replies, this.rowCount);
+
+  final Isolate _isolate;
+  final SendPort _commands;
+  final StreamIterator<Object?> _replies;
+
+  /// Activities in the archive, of every kind.
+  final int rowCount;
+
+  /// Opens [zipFile] at [startRow]. Rows whose external id is in [knownIds],
+  /// or that match one of [efforts], are counted and their track is not read.
+  ///
+  /// Throws [ImportRefused] when it is not a Strava archive.
+  static Future<StravaArchive> open(
+    File zipFile, {
+    int startRow = 0,
+    Set<String> knownIds = const {},
+    List<RunEffort> efforts = const [],
+  }) async {
+    final port = ReceivePort();
+    final replies = StreamIterator<Object?>(port);
+    final isolate = await Isolate.spawn(
+      _serveArchive,
+      (
+        reply: port.sendPort,
+        path: zipFile.path,
+        startRow: startRow,
+        knownIds: knownIds,
+        efforts: efforts,
+      ),
+      onError: port.sendPort,
+      onExit: port.sendPort,
+      debugName: 'strava-archive',
+    );
+    try {
+      final opened = await _receive(replies);
+      final (commands, rows) = opened as (SendPort, int);
+      return StravaArchive._(isolate, commands, replies, rows);
+    } catch (_) {
+      isolate.kill(priority: Isolate.immediate);
+      await replies.cancel();
+      rethrow;
+    }
   }
 
-  /// Pure synchronous parse — runs in a background isolate so it can't
-  /// block the UI. The argument and return are [Uint8List] / standard
-  /// Dart objects (Run, Waypoint, Duration, DateTime are all
-  /// transferable across isolates).
-  static StravaImportResult _parseStravaZipBytes(Uint8List bytes) {
-    final archive = ZipDecoder().decodeBytes(bytes);
+  /// The next rows, or null once every row has been read.
+  Future<StravaArchiveBatch?> next() async {
+    _commands.send(null);
+    return await _receive(_replies) as StravaArchiveBatch?;
+  }
 
-    final csvFile = archive.files
-        .where((f) => f.name.endsWith('activities.csv'))
-        .firstOrNull;
-    if (csvFile == null) {
+  Future<void> close() async {
+    _isolate.kill(priority: Isolate.immediate);
+    await _replies.cancel();
+  }
+
+  static Future<Object?> _receive(StreamIterator<Object?> replies) async {
+    if (!await replies.moveNext()) throw StateError('strava archive closed');
+    return switch (replies.current) {
+      _Reply(:final value) => value,
+      _Refusal(:final error) => throw error,
+      // `onError` sends [error, stack] as strings; `onExit` sends null.
+      [final Object error, ...] => throw StateError('strava archive: $error'),
+      _ => throw StateError('strava archive ended'),
+    };
+  }
+}
+
+class _Reply {
+  final Object? value;
+  const _Reply(this.value);
+}
+
+class _Refusal {
+  final Object error;
+  const _Refusal(this.error);
+}
+
+typedef _ArchiveRequest = ({
+  SendPort reply,
+  String path,
+  int startRow,
+  Set<String> knownIds,
+  List<RunEffort> efforts,
+});
+
+Future<void> _serveArchive(_ArchiveRequest request) async {
+  final StravaArchiveReader reader;
+  try {
+    reader = StravaArchiveReader(
+      request.path,
+      startRow: request.startRow,
+      knownIds: request.knownIds,
+      efforts: request.efforts,
+    );
+  } catch (e) {
+    request.reply.send(_Refusal(
+        e is ImportRefused || e is FileSystemException ? e : StateError('$e')));
+    return;
+  }
+  final commands = ReceivePort();
+  request.reply.send(_Reply((commands.sendPort, reader.rowCount)));
+  await for (final _ in commands) {
+    request.reply.send(_Reply(reader.next()));
+  }
+}
+
+/// The synchronous half of [StravaArchive], which runs inside its isolate.
+@visibleForTesting
+class StravaArchiveReader {
+  StravaArchiveReader(
+    String path, {
+    int startRow = 0,
+    Set<String> knownIds = const {},
+    List<RunEffort> efforts = const [],
+  })  : _known = {...knownIds},
+        _efforts = KnownEfforts(efforts),
+        _nextRow = startRow {
+    final input = InputFileStream(path);
+    final archive = ZipDecoder().decodeStream(input);
+    final list = _findActivityList(archive);
+    if (list == null) {
       throw const ImportRefused(ImportRefusalKind.notStravaExport,
-          'Not a Strava export — no activities.csv found');
+          'Not a Strava export: no activities.csv found');
     }
-
-    final csvText = utf8.decode(csvFile.content);
-    final rows = const CsvDecoder().convert(csvText);
-    if (rows.isEmpty) {
-      return StravaImportResult(const [], newImportFailureLog());
+    _prefix = list.name.substring(0, list.name.length - _listName.length);
+    for (final f in archive.files) {
+      if (f.isFile) _members[f.name] = f;
     }
-
-    final header = rows.first.map((c) => c.toString().toLowerCase()).toList();
-    final idIdx = header.indexOf('activity id');
-    final dateIdx = header.indexOf('activity date');
-    final nameIdx = header.indexOf('activity name');
-    final typeIdx = header.indexOf('activity type');
-    final elapsedIdx = header.indexOf('elapsed time');
-    final filenameIdx = header.indexOf('filename');
-
-    if (filenameIdx < 0 || dateIdx < 0) {
-      throw const ImportRefused(ImportRefusalKind.stravaColumnsMissing,
-          'Strava CSV missing expected columns');
+    final rows = const CsvDecoder()
+        .convert(utf8.decode(_read(list), allowMalformed: true))
+        .map((r) => [for (final cell in r) cell.toString()])
+        .toList();
+    final header = readStravaExportHeader(
+        rows.firstOrNull ?? const [], rows.skip(1).take(50).toList());
+    final layout = header.layout;
+    if (layout == null) {
+      throw ImportRefused(ImportRefusalKind.stravaColumnsMissing,
+          'Strava CSV missing columns: ${header.missing.join(', ')}');
     }
+    _layout = layout;
+    // A trailing blank line is not an activity.
+    _rows = rows
+        .skip(1)
+        .where((r) => r.any((cell) => cell.trim().isNotEmpty))
+        .toList();
+  }
 
-    final byPath = {for (final f in archive.files) f.name: f};
+  static const _listName = 'activities.csv';
 
+  /// Stop a batch here. Twenty runs of an hour each are 72,000 points; one
+  /// 24-hour ultra is more than that alone and makes a batch by itself.
+  static const _maxBatchRuns = 20;
+  static const _maxBatchPoints = 60000;
+
+  final Set<String> _known;
+  final KnownEfforts _efforts;
+  final _members = <String, ArchiveFile>{};
+  late final String _prefix;
+  late final StravaExportLayout _layout;
+  late final List<List<String>> _rows;
+  int _nextRow;
+
+  int get rowCount => _rows.length;
+
+  /// At the root, or one folder down: unzipping the download and zipping the
+  /// folder again, which a Mac does, puts everything inside that folder.
+  static ArchiveFile? _findActivityList(Archive archive) {
+    ArchiveFile? nested;
+    for (final f in archive.files) {
+      if (f.name == _listName) return f;
+      final parts = f.name.split('/');
+      if (parts.length == 2 &&
+          parts.last == _listName &&
+          parts.first != '__MACOSX') {
+        nested ??= f;
+      }
+    }
+    return nested;
+  }
+
+  static Uint8List _read(ArchiveFile file) {
+    final bytes = file.readBytes();
+    if (bytes == null) {
+      throw FormatException('Malformed export: cannot read ${file.name}');
+    }
+    return bytes;
+  }
+
+  StravaArchiveBatch? next() {
+    if (_nextRow >= _rows.length) return null;
     final runs = <Run>[];
+    final extras = <StravaRunExtras>[];
+    final leftOut = <StravaLeftOutKind, int>{};
     final failures = newImportFailureLog();
-
-    for (var i = 1; i < rows.length; i++) {
-      final row = rows[i];
-      // Strava leaves `Filename` empty for a manually-entered or indoor
-      // activity — there is no track file to point at, and the row's own
-      // date / distance / elapsed time is the whole activity. Skipping those
-      // rows dropped every one of a migrating runner's manual activities with
-      // no count and no report; web's importer keeps them, trackless.
-      final filename =
-          filenameIdx < row.length ? row[filenameIdx].toString() : '';
-
-      // Read outside the try so a row that throws is still reported under
-      // the name and date the runner will recognise, not under the opaque
-      // archive path. Bounds-checked: a short row must record a failure,
-      // never throw past the per-row catch and abort the whole import.
-      final dateStr = dateIdx < row.length ? row[dateIdx].toString() : '';
-      final name = (nameIdx >= 0 && nameIdx < row.length)
-          ? row[nameIdx].toString()
-          : 'Strava activity';
-
+    var alreadyHere = 0;
+    var photos = 0;
+    var points = 0;
+    final from = _nextRow;
+    while (_nextRow < _rows.length &&
+        _nextRow - from < _maxBatchRuns * 10 &&
+        runs.length < _maxBatchRuns &&
+        points < _maxBatchPoints) {
+      final row = readStravaExportRow(_rows[_nextRow++], _layout);
+      final kind = classifyStravaActivity(row.type);
+      if (kind.leftOut case final k?) {
+        leftOut[k] = (leftOut[k] ?? 0) + 1;
+        continue;
+      }
+      final externalId = 'strava:${row.id}';
+      if (_known.contains(externalId)) {
+        alreadyHere++;
+        continue;
+      }
       try {
-        final activityId = idIdx >= 0 ? row[idIdx].toString() : _uuid.v4();
-        final typeStr = typeIdx >= 0 ? row[typeIdx].toString() : 'Run';
-        final csvElapsed = elapsedIdx >= 0
-            ? int.tryParse(row[elapsedIdx].toString()) ?? 0
-            : 0;
-
-        final run = _parseTrackFile(
-          archive: byPath,
-          path: filename,
-          stravaId: activityId,
-          name: name,
-          stravaType: typeStr,
-          startedAtRaw: dateStr,
-          csvDistanceMetres: stravaCsvDistanceMetres(header, row),
-          fallbackDurationSeconds: csvElapsed,
-        );
+        final startedAt = row.startedAt;
+        if (startedAt == null) {
+          throw FormatException(
+              'Could not parse the Activity Date "${row.rawDate}"');
+        }
+        if (row.id.isEmpty) {
+          throw const FormatException('Malformed export: no Activity ID');
+        }
+        if (_efforts.contains(startedAt, row.distanceM ?? 0)) {
+          alreadyHere++;
+          continue;
+        }
+        final run = _runFrom(row, startedAt, externalId, kind.activityType!);
         runs.add(run);
+        points += run.track.length;
+        final present = [
+          for (final p in stravaMediaPaths(row.media))
+            if (_members.containsKey('$_prefix$p')) p,
+        ];
+        final kept = present.take(kMaxStravaPhotosPerActivity).toList();
+        photos += _photoCount(row.media) - kept.length;
+        if (kept.isNotEmpty || row.gear.trim().isNotEmpty) {
+          extras.add(
+              StravaRunExtras(runId: run.id, gear: row.gear, photos: kept));
+        }
+        _known.add(externalId);
+        _efforts.add(
+            (startedAt: startedAt, distanceMetres: run.distanceMetres));
       } catch (e) {
         recordImportFailure(
           failures,
-          name: name,
-          startedAt: parseStravaDate(dateStr)?.toIso8601String(),
+          name: row.name,
+          startedAt: row.startedAt?.toIso8601String(),
           error: e,
         );
       }
     }
-
-    return StravaImportResult(runs, failures);
+    return StravaArchiveBatch(
+      runs: runs,
+      extras: extras,
+      leftOut: leftOut,
+      alreadyHere: alreadyHere,
+      photos: photos,
+      failures: failures.items,
+      nextRow: _nextRow,
+    );
   }
 
-  static Run _parseTrackFile({
-    required Map<String, ArchiveFile> archive,
-    required String path,
-    required String stravaId,
-    required String name,
-    required String stravaType,
-    required String startedAtRaw,
-    required double csvDistanceMetres,
-    required int fallbackDurationSeconds,
-  }) {
-    // An empty path is not a broken export: the row simply has no track file.
-    // A path that names one and is missing it, or names a format we can't
-    // read, still throws so the caller reports it — the export promised
-    // something it did not deliver.
-    Route? parsedRoute;
-    List<double?>? deviceDistances;
-    if (path.isNotEmpty) {
-      final file = archive[path];
-      if (file == null) {
-        // The wording is load-bearing, not decoration: classifyImportFailure
-        // buckets on the message, and neither the bare "not found" nor the
-        // bare "unknown format" matched any pattern — so the two refusals
-        // reached the report as `unknown`, which tells a migrating runner
-        // nothing about whether re-running the import can land the run. It
-        // cannot; the member is not in the file. Web throws the identical
-        // strings (decisions.md § 676).
-        throw FormatException(
-            'Malformed export: track file not found in zip: $path');
-      }
+  static final _photo = RegExp(r'\.(jpe?g|png|webp|heic)$', caseSensitive: false);
 
-      // Decompress if .gz
-      List<int> content = file.content as List<int>;
-      if (path.endsWith('.gz')) {
-        content = GZipDecoder().decodeBytes(content);
-      }
+  static int _photoCount(String media) => media
+      .split(RegExp(r'[|,]'))
+      .where((p) => _photo.hasMatch(p.trim()))
+      .length;
 
-      final lower = path.toLowerCase();
-      if (lower.contains('.gpx')) {
-        parsedRoute = RouteParser.fromGpx(utf8.decode(content));
-      } else if (lower.contains('.tcx')) {
-        final tcx = RouteParser.tcxWithDistances(utf8.decode(content));
-        parsedRoute = tcx.route;
-        deviceDistances = tcx.distancesMetres;
-      } else if (lower.contains('.fit')) {
-        final fit = FitParser.parseWithDistances(Uint8List.fromList(content));
-        parsedRoute = fit.route;
-        deviceDistances = fit.distancesMetres;
-      } else {
-        throw FormatException('Unsupported file format: $path');
-      }
-    }
-
-    // Use the parsed track; a file with no waypoints imports trackless.
-    final points = parsedRoute?.waypoints ?? const <Waypoint>[];
-    // A FIT's or TCX's own distance stream, when it is clean, is what the
-    // watch measured and auto-lapped on: every waypoint carries it, so the split
-    // table measures on it (gps_distance.md § Splits and moving time). The
-    // run's distance is Strava's own figure from the CSV, as the web importer
-    // and the Strava API ingest store it, else the stream's total, else the
-    // raw hop-sum of the positions (#1387).
-    final deviceCum = deviceCumulativeMetres(deviceDistances, points.length);
+  Run _runFrom(StravaExportRow row, DateTime startedAt, String externalId,
+      String activityType) {
+    final file = _parseTrack(row.filename);
+    final points = file?.route.waypoints ?? const <Waypoint>[];
+    final stream = file?.distancesMetres;
+    // The file's own distance stream, when clean, is what the watch measured
+    // and lapped on, so the split table reads it off every point (#1387).
+    final deviceCum = deviceCumulativeMetres(stream, points.length);
     final track = [
       for (var i = 0; i < points.length; i++)
         Waypoint(
@@ -310,65 +414,28 @@ class StravaImporter {
           lng: points[i].lng,
           elevationMetres: points[i].elevationMetres,
           timestamp: points[i].timestamp,
+          bpm: points[i].bpm,
           cumulativeDistanceMetres: deviceCum?[i],
         ),
     ];
-
+    // Strava's own figure, as web and the Strava link store it; the file's
+    // only when the row has none.
     final distance = importedDistanceMetres(
-      totalMetres: csvDistanceMetres,
-      stream: deviceDistances,
+      totalMetres: row.distanceM,
+      stream: stream,
       pointCount: points.length,
-      fallbackMetres: parsedRoute?.distanceMetres,
+      fallbackMetres: file?.route.distanceMetres,
     );
-
-    // Strava CSV date format: "Apr 9, 2026, 7:30:00 AM"
-    // audit/strava May 2026 Low #5 — a malformed date row used to
-    // silently fall back to DateTime.now() (importing the activity
-    // as "just happened"). That's a worse outcome than "drop the
-    // row + report it failed". Throw a FormatException so the
-    // caller's existing per-row try/catch buckets it into the
-    // failed count + the operator sees what went wrong.
-    final parsedDate = _parseStravaDate(startedAtRaw);
-    if (parsedDate == null) {
-      throw FormatException('Unparseable Strava CSV date: "$startedAtRaw"');
-    }
-    final startedAt = parsedDate;
-
-    final duration = fallbackDurationSeconds > 0
-        ? Duration(seconds: fallbackDurationSeconds)
-        : (track.length >= 2 &&
-                track.first.timestamp != null &&
-                track.last.timestamp != null
-            ? track.last.timestamp!.difference(track.first.timestamp!)
-            : Duration.zero);
-
-    // Embedded best efforts (fastest_{5k,10k,half_marathon,marathon}_s) so a
-    // fast sub-distance inside a long imported run reaches personal_records
-    // (the refresher reads the promoted runs columns, 20270325_001; the
-    // api_client save path lifts these bag keys onto them) — matching what
-    // the live recorder writes and what the web/EF Strava importers compute.
-    // Returns the map unchanged when the track has < 3 points or no per-point
-    // timestamps, so no fake bests are written.
-    final metadata = enrichMetadataWithEmbeddedBests(
-      track: track,
-      deviceDistancesMetres: deviceDistances,
-      metadata: {
-        MetadataKeys.title: name.isEmpty ? 'Strava import' : name,
-        // Match the web importer's derivation in apps/web/src/lib/
-        // strava-zip.ts so a Strava ZIP imported on either platform
-        // produces the same activity_type. Fallback is 'run'.
-        MetadataKeys.activityType: _activityTypeFromStrava(stravaType),
-        MetadataKeys.importedFrom: 'strava',
-        MetadataKeys.stravaActivityType: stravaType,
-        MetadataKeys.importedAt: DateTime.now().toUtc().toIso8601String(),
-      },
-    );
-
-    final externalId = 'strava:$stravaId';
+    final first = track.firstOrNull?.timestamp;
+    final last = track.lastOrNull?.timestamp;
+    final duration = row.durationS != null
+        ? Duration(seconds: row.durationS!.round())
+        : first != null && last != null
+            ? last.difference(first)
+            : Duration.zero;
+    final climb = row.elevationGainM;
+    final cadence = row.averageCadence;
     return Run(
-      // Stable id derived from external_id so a re-import of the same ZIP maps
-      // to the same local run (no duplicate) and the server upsert never
-      // rewrites the primary key — see imported_run_id.dart (#361).
       id: stableRunIdFromExternalId(externalId),
       startedAt: startedAt,
       duration: duration,
@@ -376,22 +443,67 @@ class StravaImporter {
       track: track,
       source: RunSource.strava,
       externalId: externalId,
-      metadata: metadata,
+      metadata: enrichMetadataWithEmbeddedBests(
+        track: track,
+        deviceDistancesMetres: stream,
+        metadata: {
+          MetadataKeys.title: row.name.isEmpty ? 'Strava import' : row.name,
+          if (row.description.isNotEmpty) MetadataKeys.notes: row.description,
+          MetadataKeys.activityType: activityType,
+          MetadataKeys.stravaId: row.id,
+          MetadataKeys.importedFrom: 'strava',
+          MetadataKeys.stravaActivityType: row.type,
+          MetadataKeys.importedAt: DateTime.now().toUtc().toIso8601String(),
+          if (climb != null && climb > 0) MetadataKeys.elevationM: climb.round(),
+          // Strava's cadence is of one foot.
+          if (cadence != null)
+            MetadataKeys.cadenceSpm: (cadence * 2).round(),
+          if (row.averageHeartRate != null)
+            MetadataKeys.avgBpm: row.averageHeartRate!.round(),
+          if (row.maxHeartRate != null)
+            MetadataKeys.maxBpm: row.maxHeartRate!.round(),
+        },
+      ),
     );
   }
 
-  static DateTime? _parseStravaDate(String raw) => parseStravaDate(raw);
-
-  static String _activityTypeFromStrava(String raw) {
-    final lower = raw.toLowerCase();
-    if (lower.contains('walk')) return 'walk';
-    if (lower.contains('hike')) return 'hike';
-    return 'run';
+  /// The track a row names, or null when it names none: a manual entry or an
+  /// indoor run is the row alone. A named file that is missing or unreadable
+  /// throws, because the archive promised something it does not hold.
+  ({Route route, List<double?>? distancesMetres})? _parseTrack(String path) {
+    if (path.isEmpty) return null;
+    final member = _members['$_prefix$path'];
+    if (member == null) {
+      throw FormatException(
+          'Malformed export: track file not found in zip: $path');
+    }
+    final name = path.toLowerCase().replaceFirst(RegExp(r'\.gz$'), '');
+    final format = name.split('.').last;
+    if (!const {'gpx', 'tcx', 'fit'}.contains(format)) {
+      throw FormatException('Unsupported file format: $path');
+    }
+    try {
+      var bytes = _read(member);
+      if (path.toLowerCase().endsWith('.gz') && bytes.isNotEmpty) {
+        bytes = Uint8List.fromList(gzip.decode(bytes));
+      }
+      if (bytes.isEmpty) throw const FormatException('the file is empty');
+      switch (format) {
+        case 'gpx':
+          return (
+            route: RouteParser.fromGpx(utf8.decode(bytes)),
+            distancesMetres: null,
+          );
+        case 'tcx':
+          return RouteParser.tcxWithDistances(utf8.decode(bytes));
+        default:
+          return FitParser.parseWithDistances(bytes);
+      }
+    } catch (e) {
+      throw FormatException('Could not parse $path: $e');
+    } finally {
+      // Not `closeSync`: every member shares the archive's one file handle.
+      member.clear();
+    }
   }
-}
-
-class StravaImportResult {
-  final List<Run> runs;
-  final ImportFailureLog failures;
-  const StravaImportResult(this.runs, this.failures);
 }

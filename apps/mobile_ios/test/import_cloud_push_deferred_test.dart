@@ -34,7 +34,15 @@ class _FakeApi extends ApiClient {
   /// has to be able to answer with one.
   List<Map<String, RunPushBlockReason>> blockedByCall = const [];
   Object? throwOnBatch;
+
+  /// Runs the server already holds under another id, per call, as
+  /// `saveImportedRuns` reports them: local id to the server's.
+  List<Map<String, String>> alreadyStoredByCall = const [];
   final List<List<String>> batches = [];
+
+  /// Which push each batch went through: an import adds only, and the route
+  /// backfill writes onto runs already there.
+  final List<String> methods = [];
 
   @override
   String? get userId => fakeUserId;
@@ -45,13 +53,26 @@ class _FakeApi extends ApiClient {
     int uploadConcurrency = 8,
     int rowChunkSize = 100,
     void Function(int saved)? onProgress,
-  }) async {
+  }) async =>
+      _answer('saveRunsBatch', runs);
+
+  @override
+  Future<RunPushOutcome> saveImportedRuns(
+    List<Run> runs, {
+    void Function(int saved)? onProgress,
+  }) async =>
+      _answer('saveImportedRuns', runs);
+
+  RunPushOutcome _answer(String method, List<Run> runs) {
     final call = batches.length;
     batches.add(runs.map((r) => r.id).toList());
+    methods.add(method);
     if (throwOnBatch != null) throw throwOnBatch!;
     return RunPushOutcome(
       retryable: call < failedByCall.length ? failedByCall[call] : const {},
       blocked: call < blockedByCall.length ? blockedByCall[call] : const {},
+      alreadyStored:
+          call < alreadyStoredByCall.length ? alreadyStoredByCall[call] : const {},
     );
   }
 }
@@ -203,6 +224,31 @@ void main() {
       // The count is the point: without it a runner cannot tell 1-of-3 from
       // 3-of-3, and the whole-batch case renders a different sentence.
       expect(find.text(l10n.importStatusCloudPushDeferred(3)), findsNothing);
+    });
+
+    testWidgets('adds only, and keeps the server\'s copy of a run it holds',
+        (tester) async {
+      // An upsert would write the import's values over the title, notes and
+      // heart rate another client gave the row (decisions § 3019).
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..alreadyStoredByCall = [
+          {'run-b': 'server-b'}
+        ];
+      await _pump(
+        tester,
+        store,
+        api,
+        workouts: _import([_hcRun('a', 0), _hcRun('b', 1)]),
+      );
+
+      await _tapAndDrain(tester, _importButton);
+
+      expect(api.methods, ['saveImportedRuns']);
+      expect(store.summaryRuns.map((r) => r.id), ['run-a']);
+      expect(store.unsyncedRuns, isEmpty);
+      expect(find.textContaining(l10n.importStatusAlreadyHere(1)),
+          findsOneWidget);
     });
 
     testWidgets('a fully landed push discloses nothing', (tester) async {

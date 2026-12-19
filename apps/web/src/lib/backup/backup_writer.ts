@@ -23,7 +23,7 @@ export const BACKUP_FORMAT = 'run-app-backup';
 export const BACKUP_VERSION = 1;
 
 export interface BackupProgress {
-	stage: 'runs' | 'tracks' | 'routes' | 'profile' | 'writing' | 'done';
+	stage: 'runs' | 'tracks' | 'routes' | 'logs' | 'profile' | 'writing' | 'done';
 	current: number;
 	total: number;
 }
@@ -65,6 +65,12 @@ export interface BuildBackupZipOptions {
 	userId: string;
 	exportedFrom: string;
 	runsWithTracks: { id: string; track_url: string }[];
+	/// Indoor runs, whose heart rate is a file beside the row instead of on a
+	/// track.
+	runsWithHeartRate?: { id: string; hr_series_url: string }[];
+	gymWorkoutsOut?: Record<string, unknown>[];
+	gymSetsOut?: Record<string, unknown>[];
+	foodLogOut?: Record<string, unknown>[];
 	fetchTrackBytes: (trackUrl: string) => Promise<Uint8Array>;
 	/// Sections the CALLER already knows came up short — a row read that
 	/// died half-way. Merged with the writer's own findings, mirroring the
@@ -106,48 +112,69 @@ export async function buildBackupZip(
 		)
 	);
 
-	// Tracks — parallel batches of `concurrency`. Each track's bytes
-	// flow `fetcher → ZipWriter.add → BlobWriter` and the JS-side
-	// `Uint8Array` is unreferenced by the time the next batch fires.
-	let tracksAdded = 0;
-	onProgress?.({ stage: 'tracks', current: 0, total: opts.runsWithTracks.length });
-	for (let i = 0; i < opts.runsWithTracks.length; i += concurrency) {
-		const batch = opts.runsWithTracks.slice(i, i + concurrency);
-		const pulls = await Promise.allSettled(
-			batch.map(async (r) => ({ id: r.id, bytes: await opts.fetchTrackBytes(r.track_url) }))
-		);
-		for (const result of pulls) {
-			if (result.status !== 'fulfilled') {
-				// One dead download must not sink the archive — the run
-				// row still ships in `runs.json` and restore lands it
-				// trackless. But that is also the only way this file can
-				// now be short of the account, so the shortfall leaves
-				// the function in the returned summary and in the
-				// manifest rather than stopping at a console line.
-				console.warn('track download failed', result.reason);
-				continue;
-			}
-			await zipWriter.add(
-				`tracks/${result.value.id}.json.gz`,
-				new Uint8ArrayReader(result.value.bytes),
-				// Tracks are already gzipped — STORE rather than
-				// DEFLATE means no wasted CPU on a re-compress that
-				// can't shrink the bytes further.
-				{ level: 0 }
-			);
-			tracksAdded++;
-		}
-		onProgress?.({
-			stage: 'tracks',
-			current: Math.min(i + batch.length, opts.runsWithTracks.length),
-			total: opts.runsWithTracks.length
-		});
+	const logs: [string, Record<string, unknown>[]][] = [
+		['gym_workouts.json', opts.gymWorkoutsOut ?? []],
+		['gym_sets.json', opts.gymSetsOut ?? []],
+		['food_log.json', opts.foodLogOut ?? []]
+	];
+	for (const [name, rows] of logs) {
+		if (rows.length > 0) await zipWriter.add(name, new TextReader(JSON.stringify(rows, null, 2)));
 	}
+
+	// Tracks and heart-rate files — parallel batches of `concurrency`. Each
+	// one's bytes flow `fetcher → ZipWriter.add → BlobWriter` and the JS-side
+	// `Uint8Array` is unreferenced by the time the next batch fires.
+	const addFiles = async (
+		files: { key: string; entry: string }[],
+		onBatch?: (done: number) => void
+	): Promise<number> => {
+		let added = 0;
+		for (let i = 0; i < files.length; i += concurrency) {
+			const batch = files.slice(i, i + concurrency);
+			const pulls = await Promise.allSettled(
+				batch.map(async (f) => ({ entry: f.entry, bytes: await opts.fetchTrackBytes(f.key) }))
+			);
+			for (const result of pulls) {
+				if (result.status !== 'fulfilled') {
+					// One dead download must not sink the archive — the run
+					// row still ships in `runs.json` and restore lands it
+					// without the file. But that is also the only way this file
+					// can now be short of the account, so the shortfall leaves
+					// the function in the returned summary and in the
+					// manifest rather than stopping at a console line.
+					console.warn('track download failed', result.reason);
+					continue;
+				}
+				await zipWriter.add(
+					result.value.entry,
+					new Uint8ArrayReader(result.value.bytes),
+					// Already gzipped — STORE rather than DEFLATE means no
+					// wasted CPU on a re-compress that can't shrink the bytes
+					// further.
+					{ level: 0 }
+				);
+				added++;
+			}
+			onBatch?.(Math.min(i + batch.length, files.length));
+		}
+		return added;
+	};
+	const total = opts.runsWithTracks.length;
+	onProgress?.({ stage: 'tracks', current: 0, total });
+	const tracksAdded = await addFiles(
+		opts.runsWithTracks.map((r) => ({ key: r.track_url, entry: `tracks/${r.id}.json.gz` })),
+		(current) => onProgress?.({ stage: 'tracks', current, total })
+	);
+	const withHeartRate = opts.runsWithHeartRate ?? [];
+	const hrAdded = await addFiles(
+		withHeartRate.map((r) => ({ key: r.hr_series_url, entry: `hr/${r.id}.hr.json.gz` }))
+	);
 
 	const incomplete = [
 		...new Set([
 			...(opts.incompleteSections ?? []),
-			...(tracksAdded < opts.runsWithTracks.length ? ['tracks'] : [])
+			...(tracksAdded < opts.runsWithTracks.length ? ['tracks'] : []),
+			...(hrAdded < withHeartRate.length ? ['hr_series'] : [])
 		])
 	].sort();
 	const manifest = {
@@ -160,7 +187,10 @@ export async function buildBackupZip(
 			runs: opts.runsOut.length,
 			routes: opts.routesOut.length,
 			goals: 0,
-			tracks: tracksAdded
+			tracks: tracksAdded,
+			hr_series: hrAdded,
+			gym_workouts: opts.gymWorkoutsOut?.length ?? 0,
+			food_log: opts.foodLogOut?.length ?? 0
 		},
 		complete: incomplete.length === 0,
 		incomplete

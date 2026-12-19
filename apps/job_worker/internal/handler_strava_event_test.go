@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +81,7 @@ func TestStravaEvent_DropsUnknownAthlete(t *testing.T) {
 func TestStravaEvent_SkipsAlreadyImported(t *testing.T) {
 	be := newFakeBackend()
 	be.integrationByAthlete[200] = "user-A"
-	be.alreadyImported[importedKey{"user-A", 100}] = true
+	be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100"}
 	st := &fakeStrava{}
 	be.jobs = []*Job{{
 		ID: 1, Kind: "strava_event",
@@ -156,12 +158,12 @@ func TestStravaEvent_HappyPathInsertsRunAndUploadsTrack(t *testing.T) {
 	if len(be.uploaded) != 1 {
 		t.Errorf("expected 1 Storage upload (gzipped track); got %d", len(be.uploaded))
 	}
-	if len(be.trackURLPatches) != 1 {
-		t.Errorf("expected 1 track_url PATCH; got %d", len(be.trackURLPatches))
+	if len(be.trackSettles) != 1 {
+		t.Errorf("expected the run settled once; got %d", len(be.trackSettles))
 	}
-	if !strings.HasSuffix(be.trackURLPatches[0].URL, "/run-100.json.gz") {
+	if !strings.HasSuffix(be.trackSettles[0].URL, "/run-100.json.gz") {
 		t.Errorf("track_url path=%q does not match {userId}/{runId}.json.gz",
-			be.trackURLPatches[0].URL)
+			be.trackSettles[0].URL)
 	}
 }
 
@@ -538,6 +540,150 @@ func TestStravaEventPayload_IsAthleteDeauthorization(t *testing.T) {
 	for i, c := range cases {
 		if got := c.p.IsAthleteDeauthorization(); got != c.want {
 			t.Errorf("case %d: got %v, want %v", i, got, c.want)
+		}
+	}
+}
+
+func stravaCreateJob(t *testing.T) *Job {
+	t.Helper()
+	return &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+		ObjectType: "activity", AspectType: "create",
+		ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+	})}
+}
+
+// sixKmStreams is an even 6 km run at 4 m/s, one fix every 10 s, with
+// Strava's own distance stream.
+func sixKmStreams() map[string]StravaStream {
+	var latlng, tm, dist []string
+	for s := 0; s <= 1500; s += 10 {
+		latlng = append(latlng, fmt.Sprintf("[%g,20]", 10+float64(s)*4/111195))
+		tm = append(tm, fmt.Sprint(s))
+		dist = append(dist, fmt.Sprint(s*4))
+	}
+	return map[string]StravaStream{
+		"latlng": {Data: rawNums(latlng...)}, "time": {Data: rawNums(tm...)}, "distance": {Data: rawNums(dist...)},
+	}
+}
+
+func connectedStrava(act *StravaActivity) (*fakeBackend, *fakeStrava) {
+	be := newFakeBackend()
+	be.integrationByAthlete[200] = "user-A"
+	be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A"}
+	return be, &fakeStrava{
+		byActivity:        map[int64]StravaActivityResult{100: {Status: StravaFetchOK, Activity: act}},
+		streamsByActivity: map[int64]map[string]StravaStream{100: sixKmStreams()},
+	}
+}
+
+func TestStravaEvent_StoresTheBestInsideTheTrackAndTheShoe(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{
+		ID: 100, Distance: 6000, MovingTime: 1500, StartDate: "2026-05-11T10:00:00Z", SportType: "TrailRun",
+		Gear: &StravaGear{ID: "g5", Name: "Daily"},
+	})
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaCreateJob(t)); err != nil {
+		t.Fatal(err)
+	}
+	if len(be.trackSettles) != 1 {
+		t.Fatalf("settles = %+v", be.trackSettles)
+	}
+	best := be.trackSettles[0].Bests["fastest_5k_s"]
+	if best == nil || *best != 1250 {
+		t.Errorf("fastest_5k_s = %v, want 1250", best)
+	}
+	if len(be.gearLinks) != 1 || be.gearLinks[0] != "run-100:g5:Daily" {
+		t.Errorf("gear links = %v", be.gearLinks)
+	}
+}
+
+// A throttled track request used to leave the run without a track for good.
+func TestStravaEvent_ThrottledTrackIsRetriedOnTheSameRun(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{
+		ID: 100, Distance: 6000, MovingTime: 1500, StartDate: "2026-05-11T10:00:00Z", SportType: "Run",
+	})
+	st.streamsErrs = map[int64]error{100: &HTTPError{StatusCode: 429}}
+	w := newStravaWorker(be, st)
+	if err := w.handleStravaEvent(context.Background(), stravaCreateJob(t)); err == nil || !isTransient(err) {
+		t.Fatalf("a throttled track must defer the job, got %v", err)
+	}
+	st.streamsErrs = nil
+	if err := w.handleStravaEvent(context.Background(), stravaCreateJob(t)); err != nil {
+		t.Fatal(err)
+	}
+	if len(be.insertedStravaRuns) != 1 {
+		t.Errorf("the retry inserted the run again: %d rows", len(be.insertedStravaRuns))
+	}
+	if len(be.trackSettles) != 1 || be.trackSettles[0].URL != "user-A/run-100.json.gz" {
+		t.Errorf("settles = %+v", be.trackSettles)
+	}
+}
+
+func TestStravaEvent_NoTrackAtStravaIsSettledAsNone(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{
+		ID: 100, Distance: 6000, MovingTime: 1500, StartDate: "2026-05-11T10:00:00Z", SportType: "Run",
+	})
+	st.streamsByActivity = nil
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaCreateJob(t)); err != nil {
+		t.Fatal(err)
+	}
+	if len(be.trackSettles) != 1 || be.trackSettles[0].URL != "" {
+		t.Errorf("settles = %+v", be.trackSettles)
+	}
+}
+
+func TestStravaEvent_PrivacyChangeNarrowsTheRunAndNeverWidensIt(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		name            string
+		public, follows bool
+		act             StravaActivity
+		want            []string
+	}{
+		{"public run made Only Me", true, false, StravaActivity{Private: &yes, Visibility: "only_me"}, []string{"run-100:false:false"}},
+		{"public run limited to followers", true, false, StravaActivity{Private: &no, Visibility: "followers_only"}, []string{"run-100:false:true"}},
+		{"private run opened on Strava", false, false, StravaActivity{Private: &no, Visibility: "everyone"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			act := c.act
+			act.ID, act.Distance, act.SportType = 100, 6000, "Run"
+			be, st := connectedStrava(&act)
+			be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: c.public, FollowersOnly: c.follows}
+			job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+				ObjectType: "activity", AspectType: "update", ObjectID: 100, OwnerID: 200,
+				EventTime: time.Now().Unix(), Updates: map[string]any{"private": "true"},
+			})}
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(be.audiences, c.want) {
+				t.Errorf("audiences = %v, want %v", be.audiences, c.want)
+			}
+			if len(be.insertedStravaRuns) != 0 {
+				t.Error("a privacy change must not import")
+			}
+		})
+	}
+}
+
+func TestAudienceWithinStrava(t *testing.T) {
+	yes, no := true, false
+	for _, c := range []struct {
+		public, follows bool
+		act             StravaActivity
+		wantP, wantF    bool
+	}{
+		{true, false, StravaActivity{Private: &no, Visibility: "everyone"}, true, false},
+		{true, false, StravaActivity{Private: &yes}, false, false},
+		{true, false, StravaActivity{Private: &no, Visibility: "only_me"}, false, false},
+		{true, false, StravaActivity{Private: &no, Visibility: "followers_only"}, false, true},
+		{true, false, StravaActivity{Private: &no}, false, true},
+		{true, false, StravaActivity{}, false, false},
+		{false, true, StravaActivity{Visibility: "everyone"}, false, true},
+		{false, false, StravaActivity{Visibility: "followers_only"}, false, false},
+	} {
+		p, f := AudienceWithinStrava(c.public, c.follows, &c.act)
+		if p != c.wantP || f != c.wantF {
+			t.Errorf("AudienceWithinStrava(%t, %t, %+v) = %t, %t", c.public, c.follows, c.act, p, f)
 		}
 	}
 }

@@ -9,8 +9,8 @@ import { USER_A } from '../fixtures/users';
  * close this tab' guard on a fully-serial ... import").
  *
  * importStravaZip walks the archive serially on the main thread — a
- * multi-year export is tens of minutes with no resume. handleZipSelect
- * arms a `beforeunload` listener for the duration of the in-flight import
+ * multi-year export is tens of minutes. The import session
+ * (strava_import_session.svelte.ts) arms a `beforeunload` listener for the duration of the in-flight import
  * (triggering the browser's native "leave site?" confirmation) and tears
  * it down in the finally block. We can't assert the browser's own native
  * dialog from Playwright, so we instrument add/removeEventListener before
@@ -112,7 +112,7 @@ test.describe('Strava bulk-import tab-close guard', () => {
 			await expect(stravaBulkCard).toBeVisible({ timeout: 10_000 });
 
 			// BASELINE: capture the net beforeunload count on a plain page view.
-			// Our guard is import-scoped (added in handleZipSelect, removed in its
+			// Our guard is import-scoped (added by the import session, removed in its
 			// finally), so any listeners present here are the framework's — the
 			// e2e server runs the Vite dev client, which registers its own
 			// beforeunload. We assert the guard's DELTA around the import against
@@ -139,10 +139,11 @@ test.describe('Strava bulk-import tab-close guard', () => {
 				.poll(netListeners, { timeout: 10_000 })
 				.toBeGreaterThan(baseline);
 
-			// The import completes (success toast) — the finally block ran.
-			await expect(page.locator('.toast-success')).toContainText(/1 new/i, {
-				timeout: 15_000
-			});
+			// The import completes and its result stands, so the finally block ran.
+			await expect(stravaBulkCard.getByTestId('strava-import-result')).toContainText(
+				'1 run added',
+				{ timeout: 15_000 }
+			);
 
 			// AFTER: the guard was torn down — the net count returns to the
 			// baseline (our one add balanced by its remove), so no listener leaks

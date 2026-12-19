@@ -439,15 +439,15 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Öffne im Web in den Einstellungen **Konto**. Die Handy-App bietet dieselben Optionen unter **Konto** im Tab **Du**."
+            "text": "Öffne im Web in den Einstellungen **Konto** und wähle unter **Deine Daten** die Option **Meine Daten herunterladen**. Die Handy-App hat denselben Bildschirm unter **Konto** im Tab **Du**."
           },
           {
             "type": "list",
             "items": [
-              "**Vollständiges Kontoarchiv herunterladen** (auf dem Handy **Kontoexport**): alles, was wir über dich speichern, einschließlich Coach-Chats, Nachrichten, Integrationen und Sicherheitskontakten, als eine ZIP-Datei. Es wird auf unserem Server erstellt, du kannst die Seite also schließen und später wiederkommen. Ein fertiger Export wird 7 Tage lang aufbewahrt.",
-              "**Vollständiges Backup herunterladen** (auf dem Handy **Vollständiges Backup**): jeder Lauf mit seinem GPS-Track sowie deine Routen, dein Profil und deine Einstellungen in einer Datei, die du später mit **Aus Backup wiederherstellen** zurückspielen kannst.",
-              "**Cloud-Export (GPX-ZIP)**: eine GPX-Datei pro Lauf, mit Herzfrequenz, bereit zum Import in andere Apps. Kostenlose Konten können zweimal pro Stunde exportieren, Pro-Konten achtmal.",
-              "**Alle Läufe exportieren (CSV)** (auf dem Handy **Läufe als CSV exportieren**): eine Zeile pro Lauf für eine Tabellenkalkulation, ohne GPS-Tracks."
+              "**Alles**: eine ZIP-Datei mit einer Liste deiner Läufe für eine Tabellenkalkulation, einer GPX-Datei für jeden Lauf mit Karte, die andere Lauf-Apps importieren können, und einer vollständigen Kopie deines Kontos samt Coach-Chats und Nachrichten, die du wiederherstellen kannst. Sie wird auf unserem Server erstellt, du kannst die App also schließen; wir sagen dir Bescheid, wenn sie fertig ist, und sie wird 7 Tage lang aufbewahrt.",
+              "**Eine Liste meiner Läufe**: eine Tabellendatei mit einer Zeile pro Lauf, in deinen Einheiten und deiner Ortszeit.",
+              "**Andere Formate** enthält die bisherigen Optionen: ein auf deinem Gerät erstelltes Backup, deine Läufe als JSON im Web und die GPX-Dateien für sich. Kostenlose Konten können unseren Server zweimal pro Stunde um einen Download bitten, Pro-Konten achtmal.",
+              "Um eine Kopie zurückzuholen, öffne unter **Deine Daten** die Option **Läufe importieren** und wähle **Eine Kopie wiederherstellen**."
             ]
           }
         ]
@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Importierte Läufe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
+            "text": "Läufe aus einem Strava-Archiv sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Andere Importe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
           }
         ]
       }

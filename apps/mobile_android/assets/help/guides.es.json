@@ -439,15 +439,15 @@
         "blocks": [
           {
             "type": "p",
-            "text": "En la web, abre **Cuenta** en Ajustes. La app móvil tiene las mismas opciones en **Cuenta**, en la pestaña **Tú**."
+            "text": "En la web, abre **Cuenta** en Ajustes y elige **Descargar mis datos** en **Tus datos**. La app del móvil tiene la misma pantalla en **Cuenta**, en la pestaña **Tú**."
           },
           {
             "type": "list",
             "items": [
-              "**Descargar archivo completo de la cuenta** (en el móvil, **Exportación de la cuenta**): todo lo que guardamos sobre ti, incluidos los chats con el Entrenador IA, los mensajes, las integraciones y los contactos de seguridad, en un único zip. Se genera en nuestro servidor, así que puedes cerrar la página y volver a por él. Una exportación terminada se conserva 7 días.",
-              "**Descargar copia completa** (en el móvil, **Copia de seguridad completa**): todas las carreras con su traza GPS, además de tus rutas, tu perfil y tus preferencias, en un archivo que puedes restaurar más tarde con **Restaurar desde copia**.",
-              "**Exportación en la nube (zip GPX)**: un archivo GPX por carrera, con frecuencia cardíaca, listo para importar en otras apps. Las cuentas gratuitas pueden exportar dos veces por hora; las cuentas Pro, ocho.",
-              "**Exportar todas las carreras (CSV)** (en el móvil, **Exportar carreras como CSV**): una fila por carrera para una hoja de cálculo, sin trazas GPS."
+              "**Todo**: un zip con una lista de tus carreras para una hoja de cálculo, un archivo GPX por cada carrera con mapa que otras apps de running pueden importar, y una copia completa de tu cuenta, con los chats del coach y los mensajes, que puedes restaurar. Se crea en nuestro servidor, así que puedes cerrar la app; te avisamos cuando esté lista y se guarda 7 días.",
+              "**Una lista de mis carreras**: un archivo de hoja de cálculo con una fila por carrera, en tus unidades y tu hora local.",
+              "**Otros formatos** tiene las opciones anteriores: una copia de seguridad hecha en tu dispositivo, tus carreras en JSON en la web y los archivos GPX por separado. Las cuentas gratuitas pueden pedir una descarga a nuestro servidor dos veces por hora; las cuentas Pro, ocho.",
+              "Para recuperar una copia, abre **Importar carreras** en **Tus datos** y elige **Restaurar una copia**."
             ]
           }
         ]
@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Las carreras importadas siguen tu privacidad predeterminada de las carreras, así que revísala antes de una importación grande si no quieres que años de carreras aparezcan en público de golpe. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]]."
+            "text": "Las carreras de un archivo de Strava llegan como privadas, y puedes cambiarlo en cada carrera. Las demás importaciones siguen tu privacidad predeterminada de las carreras, así que revísala antes de una importación grande si no quieres que años de carreras aparezcan en público de golpe. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]]."
           }
         ]
       }

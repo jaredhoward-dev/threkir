@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/linesurvey"
@@ -62,14 +63,19 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
-	IsStravaActivityImported(ctx context.Context, userID string, stravaActivityID int64) (bool, error)
+	// FindStravaRun is the run already here for a Strava activity, or nil.
+	FindStravaRun(ctx context.Context, userID string, stravaActivityID int64) (*StravaRunRef, error)
 	// FetchRunIdentitiesNear pulls the start + distance of every run within
 	// a time window of the candidate (across ALL sources) so the handler can
 	// skip an activity already present under another provider — the
 	// cross-provider near-duplicate guard the per-source strava_id key misses.
 	FetchRunIdentitiesNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) ([]RunIdentity, error)
 	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error)
-	UpdateRunTrackURL(ctx context.Context, runID, trackURL string) error
+	// SettleStravaTrack points a run at its stored track with the bests inside
+	// it, or, with an empty trackURL, records that Strava has no track.
+	SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error
+	LinkStravaGear(ctx context.Context, runID string, gear *StravaGear) error
+	SetRunAudience(ctx context.Context, runID string, isPublic, followersOnly bool) error
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".
@@ -192,6 +198,9 @@ type Backend interface {
 	// at-least-once redelivery; reports whether it was the caller that
 	// announced.
 	NotifyDataExportReady(ctx context.Context, exportJobID string) (bool, error)
+	// NotifyDataExportFailed is the same for an export that could not be
+	// made (migration 20280224100000, decisions § 3017).
+	NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error)
 	// Distance-recompute path — kind='distance_recompute', enqueued by the
 	// owner-only request_distance_recompute RPC. Replays the stored track
 	// through the spec-v1.2 smoother (internal/gpsdistance) and rewrites
@@ -297,9 +306,9 @@ type Config struct {
 }
 
 // Worker drains background jobs forever. Stops when ctx is
-// cancelled. Each iteration claims at most one job, dispatches, and
-// loops back — single-flight per worker keeps the per-job error
-// surface simple. Run multiple processes for horizontal scale; the
+// cancelled. Two loops run: one for everything, one for the urgent lane
+// only (urgentLaneFilter). Each claims at most one job, dispatches, and
+// loops back, so at most two handlers run at once. Run multiple processes for horizontal scale; the
 // SQL `for update skip locked` in claim_next_job makes that safe.
 //
 // Drains any kind the dispatcher knows about. Today: `map_match`
@@ -369,7 +378,7 @@ type Worker struct {
 	DeletionAuditKey string
 	Config           Config
 	Log              *slog.Logger
-	// OnPollTick fires after every claim attempt (whether or not a job
+	// OnPollTick fires after every claim attempt of the main loop (whether or not a job
 	// was returned). Used by the /health server to distinguish "queue
 	// empty" from "loop wedged" — see main.go. Safe to leave nil; the
 	// loop calls only when the hook is set.
@@ -393,23 +402,41 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	w.Log.Info("worker started", "id", w.Config.WorkerID)
 
-	for {
-		if err := ctx.Err(); err != nil {
-			w.Log.Info("worker shutting down", "reason", err)
-			return nil
-		}
+	// Safety messages and pushes get a loop of their own, so they wait behind
+	// no other job, however long it runs (a data export takes minutes). The
+	// main loop still claims them first when both are free.
+	var urgent sync.WaitGroup
+	urgent.Add(1)
+	go func() {
+		defer urgent.Done()
+		w.drain(ctx, w.Config.WorkerID+"/urgent", urgentLaneFilter, nil)
+	}()
+	// Empty filter → any kind the dispatcher knows about. New kinds plug into
+	// `dispatch` without touching this claim.
+	w.drain(ctx, w.Config.WorkerID, "", w.OnPollTick)
+	urgent.Wait()
+	w.Log.Info("worker shutting down", "reason", ctx.Err())
+	return nil
+}
 
-		// Empty kind filter → drain any kind the dispatcher knows
-		// about. Today: map_match + token_refresh. New kinds plug into
-		// `dispatch` without touching this claim.
-		job, err := w.Backend.ClaimNextJob(ctx, w.Config.WorkerID, "")
+// urgentLaneFilter makes claim_next_job take urgent-lane jobs only (migration
+// 20280217100000, decisions § 3018). A database without that migration reads
+// it as a kind no job has and answers no job, so the second loop idles and the
+// main loop drains everything, as before.
+const urgentLaneFilter = "lane:urgent"
+
+// drain claims and handles jobs matching filter until ctx ends. onTick fires
+// after every claim attempt; only the main loop reports to /health.
+func (w *Worker) drain(ctx context.Context, workerID, filter string, onTick func()) {
+	for ctx.Err() == nil {
+		job, err := w.Backend.ClaimNextJob(ctx, workerID, filter)
 		// Heartbeat fires after the claim returns — including the
 		// error and empty-queue paths. /health reads this; a stuck
 		// claim (DB down, network gone) won't bump it and the
 		// endpoint flips to 503 once the heartbeat ages past 5x
 		// PollInterval.
-		if w.OnPollTick != nil {
-			w.OnPollTick()
+		if onTick != nil {
+			onTick()
 		}
 		if err != nil {
 			// Claim failures are infrastructural — DB is down,
@@ -425,6 +452,31 @@ func (w *Worker) Run(ctx context.Context) error {
 			continue
 		}
 
+		w.handle(ctx, job)
+	}
+}
+
+// RunExports drains only `data_export` jobs, beside Run.
+//
+// The queue is first come, first served, and one Strava import puts a job per
+// run in front of whatever is asked for next. Somebody waiting on their own
+// archive then watched it sit for as long as the import took, and past
+// ExportJobStaleAfter was told it had stopped responding. Run still claims
+// exports too; SKIP LOCKED keeps the two from taking the same one.
+func (w *Worker) RunExports(ctx context.Context) {
+	poll := w.Config.PollInterval
+	if poll <= 0 {
+		poll = 2 * time.Second
+	}
+	for ctx.Err() == nil {
+		job, err := w.Backend.ClaimNextJob(ctx, w.Config.WorkerID, "data_export")
+		if err != nil && ctx.Err() == nil {
+			w.Log.Error("claim_next_job failed", "err", err, "kind", "data_export")
+		}
+		if err != nil || job == nil {
+			sleep(ctx, poll)
+			continue
+		}
 		w.handle(ctx, job)
 	}
 }

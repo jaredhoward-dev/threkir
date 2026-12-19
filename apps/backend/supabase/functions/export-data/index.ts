@@ -84,7 +84,9 @@ import {
 	canonicalTrackUrl,
 	CSV_COLS,
 	csvRow,
+	type GpxMissing,
 	type GpxRef,
+	gpxManifest,
 	GPX_MANIFEST_OMIT,
 	omitKeys,
 	type RenderRunRow,
@@ -130,7 +132,8 @@ interface BuildResult {
 	runs: SectionSummary;
 	/// Sections that are systematically short (a failed page, or the
 	/// wall clock). A single failed object download is tolerated by
-	/// contract and does not land here.
+	/// contract: the backup does not list it here, and the GPX archive
+	/// costs only that file, names it in manifest.json and lists `tracks`.
 	incomplete: string[];
 }
 
@@ -244,7 +247,7 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('export-data', async (req: 
 
 	const { data: signed, error: signErr } = await adminSupabase.storage
 		.from(EXPORT_BUCKET)
-		.createSignedUrl(path, SIGNED_URL_TTL_S);
+		.createSignedUrl(path, SIGNED_URL_TTL_S, { download: downloadName(format) });
 	if (signErr || !signed) {
 		// Log message only — the full error object can carry storage
 		// path / internal codes into the shared log aggregator.
@@ -271,6 +274,13 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('export-data', async (req: 
 		format,
 	});
 }))));
+
+/// What the browser saves the archive as. Go twin: `downloadName`.
+function downloadName(format: 'csv' | 'gpx' | 'backup'): string {
+	const day = new Date().toISOString().slice(0, 10);
+	const what = { csv: 'runs', gpx: 'gpx', backup: 'account' }[format];
+	return `threkir-${what}-${day}.${format === 'csv' ? 'csv' : 'zip'}`;
+}
 
 async function writeCsv(
 	upload: ResumableUpload,
@@ -326,6 +336,7 @@ async function writeGpxZip(
 				startedAt: r.started_at,
 				title: ((r.metadata ?? {}).title as string | undefined) ?? `Run ${r.id}`,
 				key,
+				activityType: r.activity_type,
 			});
 		},
 		shape: (r) => omitKeys(r as unknown as Record<string, unknown>, GPX_MANIFEST_OMIT),
@@ -339,7 +350,10 @@ async function writeGpxZip(
 	await zip.add('runs.json', section.opened ? section.body : new TextReader('[]\n'));
 
 	// Runs without a track never entered `gpxRefs`, so no round trip is
-	// spent on them; they still appear in runs.json.
+	// spent on them; they still appear in runs.json. One whose track cannot
+	// be fetched or read is named in manifest.json rather than dropped.
+	const missing: GpxMissing[] = [];
+	let gpxAdded = 0;
 	await pooledPipeline(
 		gpxRefs,
 		EXPORT_FETCH_CONCURRENCY,
@@ -349,19 +363,37 @@ async function writeGpxZip(
 		// decode happens on the single-threaded consume side.
 		budgeted(budget, 'tracks', (r: GpxRef) => downloadBlob(supabase, 'runs', r.key)),
 		async (r, blob) => {
-			let track: TrackPoint[];
+			const file = `runs/${r.id}.gpx`;
+			let track: TrackPoint[] | null = null;
 			try {
-				track = await decodeTrack(blob);
+				track = blob ? await decodeTrack(blob) : null;
 			} catch (_) {
+				track = null;
+			}
+			if (!track || track.length < 2) {
+				missing.push({ file, run_id: r.id, started_at: r.startedAt, title: r.title });
 				return;
 			}
-			if (!track || track.length < 2) return;
-			await zip.add(`runs/${r.id}.gpx`, new TextReader(buildGpx(r, track)));
+			await zip.add(file, new TextReader(buildGpx(r, track)));
+			gpxAdded++;
 		},
 	);
 
+	const incomplete = [
+		...new Set([...budget.deadlineSkipped(), ...(missing.length > 0 ? ['tracks'] : [])]),
+	];
+	await zip.add(
+		'manifest.json',
+		new TextReader(
+			JSON.stringify(
+				gpxManifest({ runs: section.summary.written, gpx: gpxAdded }, incomplete, missing),
+				null,
+				2,
+			),
+		),
+	);
 	await zip.close();
-	return { runs: section.summary, incomplete: budget.deadlineSkipped() };
+	return { runs: section.summary, incomplete };
 }
 
 async function downloadBlob(
@@ -417,6 +449,7 @@ import {
 	type BackupTableSpec,
 	buildBackupManifest,
 	buildBackupSpecs,
+	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	orderForTable,
 	orphanStorageEntries,
@@ -513,6 +546,14 @@ async function writeBackupZip(
 		if (section.opened) await zip.add('run_gear.json', section.body);
 		note('run_gear', section.summary);
 	}
+
+	const heldSpec = heldStravaActivitiesSpec(userId);
+	const heldSection = await openJsonSection<Record<string, unknown>>(
+		backupTablePage(heldSpec),
+		{ budget, label: 'held_strava_activities' },
+	);
+	if (heldSection.opened) await zip.add(heldSpec.entry, heldSection.body);
+	note('held_strava_activities', heldSection.summary);
 
 	// jobs summary — count by kind. Audit's preferred shape over the
 	// raw payload (which would leak internal retry state). Aggregation
@@ -828,7 +869,7 @@ function backupTablePage(spec: BackupTableSpec): PageFetcher<Record<string, unkn
 	// another. Only the first page asks for `count=exact`, so the
 	// authoritative total costs one COUNT per table rather than one per
 	// page.
-	const order = orderForTable(spec.table);
+	const order = spec.order ?? orderForTable(spec.table);
 	return async (offset: number, limit: number) => {
 		const url = `${Deno.env.get('SUPABASE_URL')!}/rest/v1/${spec.table}` +
 			`?select=${encodeURIComponent(spec.select)}&order=${order}` +

@@ -1,4 +1,5 @@
 import { expect, test } from '../fixtures/test';
+import { openOtherFormats } from '../fixtures/download-my-data';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
@@ -69,7 +70,8 @@ test.describe('backup completeness disclosure', () => {
 		});
 		expect(insErr, 'planted run insert must succeed').toBeNull();
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
+		await openOtherFormats(page);
 		const downloadPromise = page.waitForEvent('download');
 		await page.getByRole('button', { name: /Download full backup/ }).click();
 		const download = await downloadPromise;
@@ -133,7 +135,7 @@ test.describe('backup completeness disclosure', () => {
 			await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })
 		);
 
-		await page.goto('/settings/account');
+		await page.goto('/settings/integrations');
 		await page.locator('input[type="file"][accept=".zip"]').setInputFiles({
 			name: 'e2e-short-archive.zip',
 			mimeType: 'application/zip',
@@ -161,11 +163,11 @@ test.describe('backup completeness disclosure', () => {
 		//
 		// The profile read is the cheapest of those to fail honestly — one
 		// RPC, no dependence on how much history the seed happens to carry.
-		await page.goto('/settings/account');
-		// The route goes on AFTER the page has loaded: /settings/account
-		// reads the same RPC to render the profile form, and failing that
-		// boot read tests the page's error handling rather than the
-		// archive's shortfall grading.
+		await page.goto('/settings/account/data');
+		await openOtherFormats(page);
+		// The route goes on AFTER the page has loaded, so the only read it
+		// meets is the backup's own: failing a page's boot read would test
+		// that page's error handling rather than the archive's grading.
 		await expect(page.getByRole('button', { name: /Download full backup/ })).toBeVisible();
 		await page.route('**/rest/v1/rpc/get_my_profile*', (route) =>
 			route.fulfill({

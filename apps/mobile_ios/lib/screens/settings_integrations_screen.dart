@@ -106,6 +106,11 @@ class _SettingsIntegrationsScreenState
   /// so the record of "there is more to fetch" has to outlive it or the rest
   /// ages out unnoticed. Null once a walk has reached the end of the window.
   bool? _stravaResumable;
+
+  /// Runs a throttled sync imported without their maps. Read from the runs
+  /// themselves, so it is still said after the screen is reopened, until a
+  /// sync fetches them.
+  int _stravaTracksOwed = 0;
   late final RaceService _raceService = widget.raceService ?? RaceService();
 
   /// Resolved gate answers, keyed by provider. Starts EMPTY, which every gate
@@ -151,6 +156,17 @@ class _SettingsIntegrationsScreenState
       setState(() => _integrations = list);
     } catch (e) {
       debugPrint('settings: integrations refresh failed: $e');
+      return;
+    }
+    if (_strava() == null) {
+      setState(() => _stravaTracksOwed = 0);
+      return;
+    }
+    try {
+      final owed = await api.countStravaTracksOwed();
+      if (mounted) setState(() => _stravaTracksOwed = owed);
+    } catch (e) {
+      debugPrint('settings: owed Strava tracks not read: $e');
     }
   }
 
@@ -295,7 +311,10 @@ class _SettingsIntegrationsScreenState
     try {
       final res = await api.syncStrava(lookbackDays: lookbackDays);
       if (!mounted) return;
-      setState(() => _stravaResumable = res.complete ? null : res.resumable);
+      setState(() {
+        _stravaResumable = res.complete ? null : res.resumable;
+        _stravaTracksOwed = res.tracksOwed;
+      });
       showTopBanner(
         context,
         !res.complete
@@ -479,6 +498,15 @@ class _SettingsIntegrationsScreenState
               resumable
                   ? l10n.integrationsSyncPartialNoteResumable
                   : l10n.integrationsSyncPartialNote,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          if (connected && _stravaTracksOwed > 0)
+            Text(
+              l10n.integrationsStravaTracksOwed(_stravaTracksOwed),
+              key: const ValueKey('strava-tracks-owed'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.error,
                 fontWeight: FontWeight.w600,

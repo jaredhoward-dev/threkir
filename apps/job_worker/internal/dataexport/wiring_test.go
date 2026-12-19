@@ -99,7 +99,7 @@ func TestWiring_FailedBuildAbortsBeforeAnswering(t *testing.T) {
 
 	jobs := readSource(t, "jobs.go")
 	ready := strings.Index(jobs, `case row.Status == "ready":`)
-	jobSign := strings.Index(jobs, "CreateSignedURL(r.Context(), row.ObjectPath")
+	jobSign := strings.Index(jobs, "CreateSignedURL(ctx, row.ObjectPath")
 	if ready == -1 || jobSign == -1 || ready > jobSign {
 		t.Error("the queued rail must sign only inside the ready arm: a queued, running, " +
 			"failed or expired row has no artifact to hand over")

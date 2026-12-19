@@ -27,6 +27,7 @@ import { isEntityId } from './entity_id';
 import { saveRunEdit, type RunEditFields, type RunEditOutcome } from './run_edit_cas';
 import { markListsStale } from './list_freshness';
 import { stripHeartRate } from './heart_rate_consent';
+import type { EmbeddedBestColumn } from '../integrations/garmin-fit';
 import {
 	keysetAfter,
 	literalSubstringPattern,
@@ -1944,9 +1945,7 @@ export async function saveRun(input: {
 	/// Promoted embedded-best columns (20270325_001) — seconds of the fastest
 	/// rolling window per canonical distance, from computeEmbeddedBests.
 	/// Written as real runs columns, never metadata keys.
-	embedded_bests?: Partial<
-		Record<'fastest_5k_s' | 'fastest_10k_s' | 'fastest_half_marathon_s' | 'fastest_marathon_s', number>
-	>;
+	embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
 	metadata: JsonObject | null;
 	track?: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
 	/// Per-point HR for a trackless (indoor / treadmill) run. Uploaded as the
@@ -2021,32 +2020,9 @@ export async function saveRun(input: {
 	let trackUploaded = false;
 	let trackError: string | undefined;
 	if (input.track && input.track.length >= 2) {
-		try {
-			const path = `${userId}/${runId}.json.gz`;
-			const encoded = new TextEncoder().encode(JSON.stringify(input.track));
-			const gzipped = await gzipBytes(encoded);
-			const { error: upErr } = await supabase.storage
-				.from(BUCKETS.runs)
-				.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
-					contentType: 'application/gzip',
-					upsert: true,
-				});
-			if (upErr) {
-				trackError = upErr.message;
-			} else {
-				const { error: linkErr } = await supabase
-					.from(TABLES.runs)
-					.update({ track_url: path })
-					.eq('id', runId);
-				if (linkErr) {
-					trackError = linkErr.message;
-				} else {
-					trackUploaded = true;
-				}
-			}
-		} catch (e) {
-			trackError = thrownMessage(e);
-		}
+		const err = await uploadRunTrack(userId, runId, input.track);
+		if (err === null) trackUploaded = true;
+		else trackError = err;
 	}
 
 	// HR sidecar for a trackless run (indoor / treadmill). Only when the track
@@ -2096,6 +2072,78 @@ export async function saveRun(input: {
 	await recomputeChallengesForRun(input.started_at);
 
 	return { id: runId, trackUploaded, trackError, heartRateDropped };
+}
+
+/// Upload a run's track and link it on the row, with any columns computed from
+/// that track in the same write. Answers the failure's message, or null.
+async function uploadRunTrack(
+	userId: string,
+	runId: string,
+	track: Array<{ lat: number; lng: number }>,
+	columns: Pick<Updatable<'runs'>, EmbeddedBestColumn> = {},
+): Promise<string | null> {
+	try {
+		const path = `${userId}/${runId}.json.gz`;
+		const gzipped = await gzipBytes(new TextEncoder().encode(JSON.stringify(track)));
+		const { error: upErr } = await supabase.storage
+			.from(BUCKETS.runs)
+			.upload(path, new Blob([gzipped as BlobPart], { type: 'application/gzip' }), {
+				contentType: 'application/gzip',
+				upsert: true,
+			});
+		if (upErr) return upErr.message;
+		const { error: linkErr } = await supabase
+			.from(TABLES.runs)
+			.update({ ...columns, track_url: path })
+			.eq('id', runId);
+		return linkErr ? linkErr.message : null;
+	} catch (e) {
+		return thrownMessage(e);
+	}
+}
+
+/// Give a run that was saved without its map the track an import found for it
+/// later. Heart rate is kept only with consent, as in `saveRun`. Throws when
+/// the track did not land, so the importer reports it and tries again next time.
+export async function attachRunTrack(
+	runId: string,
+	input: {
+		track: Array<{ lat: number; lng: number; ele?: number; ts?: string; bpm?: number }>;
+		embedded_bests?: Partial<Record<EmbeddedBestColumn, number>>;
+	},
+): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) throw new Error('Not authenticated');
+	const { track } = (await fetchHealthDataConsented()) ? input : stripHeartRate({ track: input.track });
+	markListsStale('runs', 'history', 'routes');
+	const err = await uploadRunTrack(userId, runId, track, input.embedded_bests);
+	if (err !== null) throw new Error(err);
+}
+
+/// Record which of an imported run's photos are still to be uploaded, or clear
+/// the record when none are. A compare-and-swap on `updated_at`, so it never
+/// writes over a title or note saved at the same moment.
+export async function setImportPendingPhotos(runId: string, paths: readonly string[]): Promise<void> {
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const { data: row, error } = await supabase
+			.from(TABLES.runs)
+			.select('metadata, updated_at')
+			.eq('id', runId)
+			.maybeSingle();
+		if (error) throw dbError(error);
+		if (!row) return;
+		const metadata: JsonObject = { ...((row.metadata as JsonObject | null) ?? {}) };
+		if (paths.length > 0) metadata[METADATA_KEYS.import_pending_photos] = [...paths];
+		else delete metadata[METADATA_KEYS.import_pending_photos];
+		markListsStale('runs', 'history', 'routes');
+		const update = supabase.from(TABLES.runs).update({ metadata }).eq('id', runId);
+		const { data: saved, error: saveErr } = await (
+			row.updated_at === null ? update.is('updated_at', null) : update.eq('updated_at', row.updated_at)
+		).select('id');
+		if (saveErr) throw dbError(saveErr);
+		if (saved && saved.length > 0) return;
+	}
+	throw new Error('run_update_contended');
 }
 
 async function gzipBytes(data: Uint8Array): Promise<Uint8Array> {
@@ -9916,6 +9964,9 @@ export async function addRunPhoto(input: {
 	/// INSERT policy requires the uploader can see the event.
 	event_id?: string | null;
 	event_instance_start?: string | null;
+	/// An id the caller derives, so a photo an interrupted import already
+	/// uploaded is recognised rather than added twice.
+	photo_id?: string;
 }): Promise<RunPhoto> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not signed in');
@@ -9932,7 +9983,7 @@ export async function addRunPhoto(input: {
 	const ext = PHOTO_MIME_TO_EXT[file.type];
 	if (!ext) throw new AppError('errorCopy.imageType', { message: 'Unsupported image type — JPEG, PNG, or WebP only' });
 
-	const photoId = crypto.randomUUID();
+	const photoId = input.photo_id ?? crypto.randomUUID();
 	const storagePath = `${userId}/${photoId}.${ext}`;
 
 	const { error: upErr } = await supabase.storage
@@ -9941,7 +9992,9 @@ export async function addRunPhoto(input: {
 			contentType: file.type,
 			upsert: false,
 		});
-	if (upErr) throw dbError(upErr);
+	const alreadyStored =
+		input.photo_id !== undefined && (upErr as { statusCode?: unknown } | null)?.statusCode === '409';
+	if (upErr && !alreadyStored) throw dbError(upErr);
 
 	let nextIdx = 0;
 	if (input.run_id) {
@@ -9970,8 +10023,11 @@ export async function addRunPhoto(input: {
 		.select('*')
 		.single();
 	if (error || !data) {
-		// Best-effort cleanup of the uploaded blob if metadata insert fails.
-		await supabase.storage.from(BUCKETS.run_photos).remove([storagePath]);
+		// Best-effort cleanup of the uploaded blob if metadata insert fails,
+		// except when the row is already there and the blob is its picture.
+		if (!isDuplicateKeyError(error)) {
+			await supabase.storage.from(BUCKETS.run_photos).remove([storagePath]);
+		}
 		throw error ? dbError(error) : new Error('Insert failed');
 	}
 	const { data: signed } = await supabase.storage

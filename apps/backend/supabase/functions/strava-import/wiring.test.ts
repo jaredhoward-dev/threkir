@@ -76,15 +76,19 @@ Deno.test('only an end-of-window exit may report the backfill as complete', () =
 	// a truncated import as a finished one. `complete` is the field that says
 	// otherwise, and it may only be raised on the two exits that reached the
 	// end of the window — an empty page and a short page.
-	const raises = WALK.match(/complete = true;/g) ?? [];
+	const raises = WALK.match(/windowDone = true;/g) ?? [];
 	assert(
 		raises.length === 2,
-		`exactly two exits may set \`complete = true\` (an empty page and a short ` +
-			`page); found ${raises.length}. A new \`complete = true\` on an error or ` +
+		`exactly two exits may set \`windowDone = true\` (an empty page and a short ` +
+			`page); found ${raises.length}. A new \`windowDone = true\` on an error or ` +
 			`cap path re-opens the bug: a truncated import reported as a finished one.`,
 	);
 	assert(
-		/resumable: !complete && \(nextCursor !== null \|\| resumedFrom !== null\),/.test(WALK),
+		/const complete = windowDone && !rateLimited && owed\.remaining === 0;/.test(WALK),
+		'a throttled sync, or one that leaves a track owed, must not report itself complete',
+	);
+	assert(
+		/resumable: !complete &&/.test(WALK),
 		'`backfill` must return `resumable` alongside `complete` — a client cannot ' +
 			'fail closed on a field the function never sends',
 	);
@@ -115,11 +119,11 @@ Deno.test('last_sync_at is stamped, and the resume point cleared, only on a fini
 	// window subsumes any point inside it, and a cursor left behind would
 	// narrow every later sync to a window that is already done.
 	assert(
-		/if \(complete\) \{\s*\n\s*patch\.last_sync_at = new Date\(\)\.toISOString\(\);/.test(WALK),
+		/if \(complete\) patch\.last_sync_at = new Date\(now\(\)\)\.toISOString\(\);/.test(WALK),
 		'the `last_sync_at` stamp must sit inside an `if (complete)` guard',
 	);
 	assert(
-		/if \(complete\) \{[^}]*patch\.sync_cursor = null;/s.test(WALK),
+		/if \(windowDone\) \{[^}]*patch\.sync_cursor = null;/s.test(WALK),
 		'a finished window must clear `sync_cursor`',
 	);
 	assert(
@@ -261,7 +265,7 @@ Deno.test('both backfill call sites hand the walk a service-role writer for the 
 		/if \(writer\) assertServiceWriteForCaller\(userId, writer\.callerId\);/.test(WALK),
 		"backfill must check the writer's caller before any read or write",
 	);
-	assert(/await ingestActivity\(\s*writer\?\.client \?\? supabase,\s*userId,[\s\S]*?writer\?\.callerId,\s*\)/.test(WALK), 'the walk must ingest through its writer, naming its caller');
+	assert(/await ingestActivity\(\s*writer\?\.client \?\? supabase,\s*userId,[\s\S]*?writer\?\.callerId,[^;]*?\);/.test(WALK), 'the walk must ingest through its writer, naming its caller');
 });
 
 Deno.test('the run owner is the signed-in caller, never a value from the request body', () => {

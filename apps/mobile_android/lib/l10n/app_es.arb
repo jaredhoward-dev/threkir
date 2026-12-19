@@ -60,27 +60,67 @@
   "importHealthFailed": "Error al importar desde {label}: {error}",
   "importStatusSavingLocally": "Guardando localmente…",
   "importStatusSkippedDuplicates": "{count, plural, one{Se omitió {count} duplicado ya importado} other{Se omitieron {count} duplicados ya importados}} desde otra fuente",
+  "importStatusAlreadyHere": "{count, plural, one{{count} carrera ya estaba aquí y se omitió.} other{{count} carreras ya estaban aquí y se omitieron.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} de {total} guardadas localmente",
   "importStatusSyncingToCloud": "Sincronizando con la nube…",
   "importStatusSyncProgress": "{done} de {total} sincronizadas",
   "importStatusReadingCsv": "Leyendo CSV…",
   "importCsvFailed": "Error al importar el CSV: {error}",
   "importFileUnreadable": "Este archivo no tiene el formato esperado.",
-  "importRefusedTooLarge": "Este archivo ocupa {sizeMb} MB y supera el límite de {limitMb} MB. Divídelo en exportaciones más pequeñas e impórtalas una a una.",
   "importRefusedNotStravaExport": "Esto no es una exportación de Strava: no contiene ningún activities.csv.",
   "importRefusedColumnsMissing": "A la lista de actividades de esta exportación le faltan las columnas necesarias.",
   "importRefusedNotBackup": "Esto no es una copia de seguridad hecha con esta app.",
   "importRefusedBackupTooNew": "Esta copia de seguridad se hizo con una versión más reciente de la app. Actualiza la app y luego restáurala.",
   "importStatusRestoringBackup": "Restaurando copia de seguridad…",
   "importStatusBackupRestored": "Restaurado: {runs, plural, one{{runs} carrera} other{{runs} carreras}} · {tracks, plural, one{{tracks} traza} other{{tracks} trazas}} · {routes, plural, one{{routes} ruta} other{{routes} rutas}}",
+  "restoreLogsDone": "Restaurado: {gym, plural, one{{gym} entrenamiento de gimnasio} other{{gym} entrenamientos de gimnasio}} y {food, plural, one{{food} registro de comida} other{{food} registros de comida}}.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Error al restaurar la copia de seguridad: {error}",
   "importStatusReadingExport": "Leyendo exportación…",
+  "importStravaReading": "{done} de {total, plural, one{{total} actividad leída} other{{total} actividades leídas}}. {added} añadidas hasta ahora.",
+  "importStravaUploading": "{done} de {total, plural, one{{total} carrera subida} other{{total} carreras subidas}}.",
+  "importStravaCanLeave": "Puedes salir de esta pantalla y usar la app. Si la app se cierra, la importación continúa la próxima vez que la abras.",
+  "importStravaStopped": "La importación se detuvo antes de terminar. Lo añadido se conserva. Elige el archivo otra vez para traer el resto.",
+  "importResultAdded": "{count, plural, one{1 carrera añadida} other{{count} carreras añadidas}}",
+  "importResultDates": "Del {first} al {last}",
+  "importResultAlreadyHere": "{count, plural, one{1 ya estaba aquí} other{{count} ya estaban aquí}}",
+  "importResultLeftOut": "Fuera de la importación: {kinds}. Solo se importan carreras, caminatas y senderismo.",
+  "importLeftOutRide": "{count, plural, one{1 salida en bici} other{{count} salidas en bici}}",
+  "importLeftOutSwim": "{count, plural, one{1 sesión de natación} other{{count} sesiones de natación}}",
+  "importLeftOutGym": "{count, plural, one{1 sesión de gimnasio} other{{count} sesiones de gimnasio}}",
+  "importLeftOutYoga": "{count, plural, one{1 sesión de yoga o pilates} other{{count} sesiones de yoga o pilates}}",
+  "importLeftOutSnow": "{count, plural, one{1 actividad de nieve o hielo} other{{count} actividades de nieve o hielo}}",
+  "importLeftOutWater": "{count, plural, one{1 actividad acuática} other{{count} actividades acuáticas}}",
+  "importLeftOutOther": "{count, plural, one{1 actividad de otro tipo} other{{count} actividades de otro tipo}}",
+  "importResultPhotos": "{count, plural, one{1 foto no se importó} other{{count} fotos no se importaron}}",
+  "importResultToUpload": "{count, plural, one{1 carrera está en este teléfono y falta subirla. Se sube sola cuando tengas la sesión iniciada y conexión.} other{{count} carreras están en este teléfono y falta subirlas. Se suben solas cuando tengas la sesión iniciada y conexión.}}",
+  "importResultPrivate": "Solo tú ves las carreras importadas. Puedes compartir cualquiera desde su página.",
+  "importResultSeeRuns": "Ver tus carreras",
+  "importResultClose": "Cerrar",
   "importStravaFailed": "Error al importar: {error}",
   "importTitle": "Importar carreras",
   "importStravaCardTitle": "Strava",
   "importStravaCardSubtitle": "Importa todas las carreras desde un ZIP de exportación de datos de Strava",
   "importStravaHowToHeader": "Cómo obtener tu exportación de Strava:",
-  "importStravaHowToSteps": "1. Abre Strava → Ajustes → Mi cuenta\n2. Desplázate hasta «Descargar o eliminar tu cuenta»\n3. Toca «Comenzar» → «Solicitar tu archivo»\n4. Recibirás un correo con un enlace de descarga en unas horas\n5. Descarga el .zip y toca Importar abajo",
+  "importStravaHowToSteps": "1. Inicia sesión en strava.com desde un navegador y abre Ajustes → Mi cuenta\n2. En «Descargar o eliminar tu cuenta», elige «Comenzar»\n3. Elige «Solicitar tu archivo»\n4. Strava te envía un enlace por correo, normalmente en unas horas\n5. Descarga el .zip en este teléfono y toca el botón de abajo. Vale cualquier tamaño y no hace falta descomprimirlo",
   "importStravaButton": "Importar ZIP de Strava",
   "importHealthButton": "Importar desde {label}",
   "healthPlatformNameIos": "Salud de Apple",
@@ -1594,6 +1634,10 @@
   "profileNotifEffortOffBoard": "Uno de tus tiempos ya no está en la clasificación. Abre la actividad para ver por qué.",
   "profileNotifEffortBackOnBoard": "Tu tiempo vuelve a estar en la clasificación.",
   "profileNotifDataExportReady": "Tu exportación de datos está lista para descargar",
+  "profileNotifDataExportFailed": "No se pudo crear tu exportación de datos",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Un reembolso que iniciamos no se pudo completar. El dinero sigue con nosotros y buscaremos otra forma de devolvértelo.",
   "profileNotifGeneric": "{name} interactuó con tu actividad",
   "socialTabFeed": "Feed",
@@ -2351,8 +2395,35 @@
   "settingsAccountNoRunsToExport": "No hay carreras para exportar.",
   "settingsAccountCsvShareText": "Run app — exportación de carreras",
   "settingsAccountCsvExportFailed": "Error en la exportación CSV: {error}",
+  "settingsAccountCsvReadFailed": "No se pudieron leer todas las carreras de tu cuenta, así que no se creó ningún archivo. Revisa tu conexión e inténtalo de nuevo.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Inicia sesión primero para hacer una copia de tus carreras.",
-  "settingsAccountBackupPreparing": "Preparando la copia de seguridad…",
+  "settingsAccountBackupWorking": "Creando tu copia de seguridad. Puedes salir de esta pantalla, pero deja la app abierta.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Creando tu copia de seguridad: {done} de {total} archivos GPS. Puedes salir de esta pantalla, pero deja la app abierta.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Guardar o compartir la copia",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "A esta copia le falta parte de tus registros de gimnasio o comidas. Créala de nuevo con una conexión más estable.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Copia de seguridad de Threkir",
   "settingsAccountBackupFailed": "Error en la copia de seguridad: {error}",
   "settingsAccountBackupPartial": "Exportación parcial: {count} de {total, plural, one{{total} carrera} other{{total} carreras}}.",
@@ -2364,6 +2435,10 @@
   "settingsAccountRestoreTitle": "¿Restaurar desde la copia de seguridad?",
   "settingsAccountRestoreBodyOffline": "No has iniciado sesión. Las carreras se restaurarán en este dispositivo y se sincronizarán con tu cuenta la próxima vez que inicies sesión.",
   "settingsAccountRestoreBodyOnline": "Esto añade o sobrescribe las carreras y rutas con los ID que coincidan en la copia. No eliminará carreras ni rutas que no estén en la copia.",
+  "settingsAccountRestoreBodyCopy": "Esta copia de seguridad es de otra cuenta: sus carreras y rutas se añaden aquí como copias.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Restaurar",
   "settingsAccountRestoring": "Restaurando…",
   "settingsAccountRestoreDone": "Restaurado: {runs, plural, one{{runs} carrera} other{{runs} carreras}} · {tracks, plural, one{{tracks} traza} other{{tracks} trazas}} · {routes, plural, one{{routes} ruta} other{{routes} rutas}}{warnings}",
@@ -2398,6 +2473,38 @@
   "settingsAccountErrorReportingDisabled": "Informes de errores desactivados: reinicia la app para aplicar.",
   "settingsAccountImport": "Importar desde otra app",
   "settingsAccountSectionData": "Tus datos",
+  "settingsAccountImportRuns": "Importar carreras",
+  "settingsAccountImportRunsSubtitle": "Desde Strava, Garmin o una copia que guardaste",
+  "settingsAccountDownloadMyData": "Descargar mis datos",
+  "settingsAccountDownloadMyDataSubtitle": "Exporta todo o solo una lista de tus carreras",
+  "dataDownloadTitle": "Descargar mis datos",
+  "dataDownloadSubtitle": "Una copia de lo que Threkir guarda sobre ti.",
+  "dataDownloadEverything": "Todo",
+  "dataDownloadEverythingHint": "Un zip: una lista de tus carreras, archivos para otras apps de running y una copia completa que puedes restaurar.",
+  "dataDownloadList": "Una lista de mis carreras",
+  "dataDownloadListHint": "Un archivo de hoja de cálculo, en tus unidades y tu hora local.",
+  "dataDownloadDownload": "Descargar",
+  "dataDownloadGettingReadyUncounted": "Preparando tu descarga",
+  "dataDownloadGettingReadyHint": "Puedes cerrar Threkir. Te avisaremos cuando esté lista.",
+  "dataDownloadReady": "Tu descarga está lista",
+  "dataDownloadShare": "Compartir",
+  "dataDownloadInsideHeading": "Qué contiene",
+  "dataDownloadInsideStart": "Una página de inicio que explica el resto",
+  "dataDownloadInsideList": "Una lista de tus carreras, para una hoja de cálculo",
+  "dataDownloadInsideGpx": "Archivos para otras apps de running",
+  "dataDownloadInsideCopy": "Una copia completa que puedes restaurar en Threkir",
+  "dataDownloadStravaStep1": "Descomprime la descarga.",
+  "dataDownloadStravaStep2": "En strava.com, elige Subir actividad y luego Archivo.",
+  "dataDownloadFailed": "No se pudo crear tu descarga. Nada cambió en tu cuenta.",
+  "dataDownloadTryAgain": "Intentar de nuevo",
+  "dataDownloadMakeNew": "Crear una nueva",
+  "dataDownloadOtherFormats": "Otros formatos",
+  "dataDownloadSize": "Tamaño: {size}",
+  "dataDownloadKeptUntil": "Disponible hasta el {date}",
+  "dataDownloadGettingReady": "Preparando {count, plural, one{{count} carrera} other{{count} carreras}}",
+  "dataDownloadStravaStep3": "Elige hasta {count, plural, one{{count} archivo} other{{count} archivos}} de la carpeta gpx y luego los siguientes, hasta subirlos todos.",
+  "dataDownloadSavePhone": "Guardar en mi móvil",
+  "dataDownloadSaved": "Guardado.",
   "settingsAccountSectionSignIn": "Inicio de sesión",
   "settingsAccountImportSubtitle": "Exportación de Strava, app de salud, CSV o copia de seguridad",
   "settingsAccountAccountExport": "Exportación de la cuenta",
@@ -2405,22 +2512,54 @@
   "settingsAccountExportQueued": "Estamos creando tu exportación. Puedes cerrar la app; vuelve aquí para descargarla.",
   "settingsAccountExportBuildingNotice": "Tu exportación de la cuenta se está creando. Puedes cerrar la app; sigue creándose sin ti.",
   "settingsAccountExportReadyNotice": "Tu exportación de la cuenta está lista.",
+  "settingsAccountExportReadyDated": "Tu exportación de la cuenta del {date} está lista.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Descargar y compartir",
-  "settingsAccountExportFailedNotice": "Tu última exportación de la cuenta falló ({error}). No se borró nada: pide otra.",
+  "settingsAccountExportFresh": "Crear una nueva",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "No se pudo crear tu última exportación de la cuenta. No se borró nada. Pide otra.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Tu última exportación era demasiado grande para guardarla, así que no se creó. La copia de seguridad completa sigue teniendo cada carrera con su traza GPS.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Tu última exportación tiene todas las carreras, pero algunos archivos no se pudieron leer. La lista está en manifest.json dentro del zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "Tu última exportación de la cuenta dejó de responder. No se borró nada: pide otra.",
   "settingsAccountExportExpiredNotice": "Tu última exportación de la cuenta ha caducado. Las exportaciones se borran a los 7 días: pide otra.",
   "settingsAccountExportStatusUnavailable": "No se puede contactar con el servicio de exportación para comprobar el estado. Puede que siga creándose.",
   "settingsAccountExportUnavailable": "El servicio de exportación de la cuenta no está configurado en esta versión. La copia de seguridad completa de abajo se crea en este dispositivo y no incluye los registros de tu cuenta.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} carrera aún no se ha sincronizado. La exportación de la cuenta se crea en el servidor, así que no la incluirá: usa la copia de seguridad completa para conservarla.} other{{count} carreras aún no se han sincronizado. La exportación de la cuenta se crea en el servidor, así que no las incluirá: usa la copia de seguridad completa para conservarlas.}}",
-  "settingsAccountBackupOnDeviceNotice": "Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Usa la exportación de la cuenta para la copia completa.",
-  "settingsAccountExportRateLimited": "Límite de exportaciones alcanzado: inténtalo de nuevo en {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}}.",
+  "settingsAccountExportRateLimited": "Ya usaste las exportaciones de esta hora. Inténtalo de nuevo en {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupOnDeviceNotice": "Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Elige Todo arriba para la copia completa.",
   "settingsAccountExportRequestFailed": "No se pudo solicitar tu exportación: {error}",
   "settingsAccountExportDownloadFailed": "No se pudo descargar tu exportación: {error}",
   "settingsAccountExportReadyBanner": "Tu exportación de la cuenta está lista: {count, plural, one{{count} carrera} other{{count} carreras}}.",
   "settingsAccountFullBackup": "Copia de seguridad completa",
-  "settingsAccountFullBackupSubtitle": "Cada carrera con su traza GPS, además de rutas, perfil y preferencias. Se restaura en web o Android.",
+  "settingsAccountFullBackupSubtitle": "Cada carrera con su traza GPS, además de rutas, registros de gimnasio y comidas, perfil y preferencias. Se restaura en web, Android o iPhone.",
   "settingsAccountExportCsv": "Exportar carreras como CSV",
-  "settingsAccountExportCsvSubtitle": "Fecha, distancia, duración, ritmo, fuente: una fila por carrera. Mismo formato que la exportación RGPD de la web.",
+  "settingsAccountExportCsvSubtitle": "Cada carrera en una línea, para una hoja de cálculo: fecha, distancia, tiempo, título, tipo, desnivel. Sin trazas GPS.",
   "settingsAccountRestoreTile": "Restaurar desde copia de seguridad",
   "settingsAccountRestoreTileSubtitle": "Elige una copia .zip guardada previamente.",
   "settingsAccountDeleteAccount": "Eliminar cuenta",
@@ -2498,6 +2637,7 @@
   "integrationsStravaLookback365": "Último año",
   "integrationsSyncPartialNoteResumable": "La última sincronización se detuvo antes del final del periodo. Al sincronizar de nuevo continuará donde se quedó.",
   "integrationsSyncPartialNote": "La última sincronización se detuvo antes del final del periodo y no guardó ningún punto de reanudación. Sincroniza de nuevo para volver a intentarlo.",
+  "integrationsStravaTracksOwed": "{count, plural, one{{count} carrera de Strava aún espera su mapa.} other{{count} carreras de Strava aún esperan sus mapas.}} Strava limitó la última sincronización; al sincronizar de nuevo más tarde se descargan.",
   "integrationsSyncNow": "Sincronizar ahora",
   "integrationsSignInTitle": "Inicia sesión para conectar servicios",
   "integrationsSignInSubtitle": "Strava requiere una cuenta para que las actividades sincronizadas lleguen a tu historial.",
