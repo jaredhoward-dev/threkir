@@ -40756,6 +40756,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the course times.'**
   String get eventCourseTimesFailed;
+
+  /// "Runs a park course" picker (issue #1627): the field label. Web key eventCourse.picker.label.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs a park course'**
+  String get eventCoursePickerLabel;
+
+  /// "Runs a park course" picker (issue #1627): the search box placeholder. Web key eventCourse.picker.searchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by course or park name'**
+  String get eventCoursePickerSearchPlaceholder;
+
+  /// "Runs a park course" picker (issue #1627): the hint under the search box. Web key eventCourse.picker.hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type two or more letters to find an open park course. The course is linked to the event, so its closures and park rules show with it.'**
+  String get eventCoursePickerHint;
+
+  /// "Runs a park course" picker (issue #1627): the search is running. Web key eventCourse.picker.searching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching…'**
+  String get eventCoursePickerSearching;
+
+  /// "Runs a park course" picker (issue #1627): the search found no open course. Web key eventCourse.picker.noMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No open park course matches that.'**
+  String get eventCoursePickerNoMatches;
+
+  /// "Runs a park course" picker (issue #1627): the search read failed. Web key eventCourse.picker.searchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search the park courses. Check your connection and try again.'**
+  String get eventCoursePickerSearchFailed;
+
+  /// "Runs a park course" picker (issue #1627): the linked course is loading. Web key eventCourse.picker.loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading the course…'**
+  String get eventCoursePickerLoading;
+
+  /// "Runs a park course" picker (issue #1627): the linked course can no longer be read. Web key eventCourse.picker.linkedUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This event names a park course that can\'t be shown right now.'**
+  String get eventCoursePickerLinkedUnreadable;
+
+  /// "Runs a park course" picker (issue #1627): the button that removes the linked course. Web key eventCourse.picker.clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove course'**
+  String get eventCoursePickerClear;
+
+  /// "Runs a park course" picker (issue #1627): the hint that an empty Distance shows the course's length. Web key eventCourse.picker.distanceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave Distance empty and the listing shows the course\'s {distance}.'**
+  String eventCoursePickerDistanceHint(String distance);
+
+  /// "Runs a park course" picker (issue #1627): the server refused the picked course, shown beside the field. Web key eventCourse.picker.notLive.
+  ///
+  /// In en, this message translates to:
+  /// **'This course isn\'t open to runners right now, so it can\'t be linked. Pick another course or remove it.'**
+  String get eventCoursePickerNotLive;
+
+  /// "Runs a park course" picker (issue #1627): the server refused the picked course, shown as the form error. Web key eventCourse.picker.notLiveSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'The event wasn\'t saved: the park course you picked isn\'t open to runners right now.'**
+  String get eventCoursePickerNotLiveSummary;
+
+  /// "Runs a park course" picker (issue #1627): the linked course has closed since it was linked. Web key eventCourse.picker.closedNow.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed right now. The event keeps the link, and no course times are set while it is closed.'**
+  String get eventCoursePickerClosedNow;
 }
 
 class _AppLocalizationsDelegate

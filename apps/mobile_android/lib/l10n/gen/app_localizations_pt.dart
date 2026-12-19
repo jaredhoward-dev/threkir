@@ -26316,6 +26316,55 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get eventCourseTimesFailed =>
       'Não foi possível carregar os tempos do percurso.';
+
+  @override
+  String get eventCoursePickerLabel => 'Corre-se num percurso de parque';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Procurar por nome do percurso ou do parque';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Escreva pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica ligado ao evento, por isso os seus encerramentos e as regras do parque aparecem com ele.';
+
+  @override
+  String get eventCoursePickerSearching => 'A procurar…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Nenhum percurso de parque aberto corresponde.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Não foi possível procurar os percursos de parque. Verifique a ligação e tente novamente.';
+
+  @override
+  String get eventCoursePickerLoading => 'A carregar o percurso…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Este evento indica um percurso de parque que não pode ser mostrado neste momento.';
+
+  @override
+  String get eventCoursePickerClear => 'Remover percurso';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Deixe a distância em branco e o anúncio mostra os $distance do percurso.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Este percurso não está aberto a corredores neste momento, por isso não pode ser ligado. Escolha outro percurso ou remova-o.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'O evento não foi guardado: o percurso de parque que escolheu não está aberto a corredores neste momento.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Este percurso está encerrado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver encerrado.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52606,4 +52655,53 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventCourseTimesFailed =>
       'Não foi possível carregar os tempos do percurso.';
+
+  @override
+  String get eventCoursePickerLabel => 'Acontece em um percurso de parque';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Buscar por nome do percurso ou do parque';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Digite pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica vinculado ao evento, então seus fechamentos e as regras do parque aparecem com ele.';
+
+  @override
+  String get eventCoursePickerSearching => 'Buscando…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Nenhum percurso de parque aberto corresponde.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Não foi possível buscar os percursos de parque. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get eventCoursePickerLoading => 'Carregando o percurso…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Este evento indica um percurso de parque que não pode ser exibido no momento.';
+
+  @override
+  String get eventCoursePickerClear => 'Remover percurso';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Deixe a distância em branco e o anúncio mostra os $distance do percurso.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Este percurso não está aberto a corredores no momento, então não pode ser vinculado. Escolha outro percurso ou remova-o.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'O evento não foi salvo: o percurso de parque que você escolheu não está aberto a corredores no momento.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Este percurso está fechado no momento. O evento mantém o vínculo e nenhum tempo do percurso é contado enquanto ele estiver fechado.';
 }

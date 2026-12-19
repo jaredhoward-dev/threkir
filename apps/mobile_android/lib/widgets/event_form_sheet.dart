@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 
+import '../event_park_course_picker.dart'
+    show isParkCourseNotLiveError, parkCourseIdForSave;
 import '../device_timezone.dart';
 import '../column_limits.dart';
 import '../auth_error.dart';
@@ -13,6 +15,7 @@ import '../l10n/locale_support.dart';
 import '../minor_units.dart';
 import '../social_service.dart';
 import '../typed_decimal.dart';
+import 'event_park_course_picker.dart';
 import 'full_screen_form.dart';
 import 'gym_routine_picker.dart';
 import 'session_plan_picker.dart';
@@ -87,6 +90,8 @@ class _EventFormState extends State<_EventForm> {
   final _currency = TextEditingController(text: 'usd');
   final _salesClose = TextEditingController(text: '0');
   String _category = 'run';
+  String _parkCourseId = '';
+  String? _parkCourseRefusal;
   DateTime? _until;
   String? _sessionPlanId;
   List<({String id, String title})> _sessionPlans = const [];
@@ -347,6 +352,7 @@ class _EventFormState extends State<_EventForm> {
         // club gate already restricts read + discovery skips the club).
         isPublic: widget.clubIsPublic ? _isPublic : true,
         timezone: timezone,
+        parkCourseId: parkCourseIdForSave(_category, _parkCourseId),
       );
       // Pricing and the session plan are separate writes with their own
       // gates (the charges-enabled trigger, the organiser trigger). The event
@@ -387,9 +393,15 @@ class _EventFormState extends State<_EventForm> {
     } catch (e) {
       debugPrint('event create failed: $e');
       if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
       setState(() {
         _busy = false;
-        _error = friendlyError(AppLocalizations.of(context), e);
+        if (isParkCourseNotLiveError(e)) {
+          _parkCourseRefusal = l10n.eventCoursePickerNotLive;
+          _error = l10n.eventCoursePickerNotLiveSummary;
+        } else {
+          _error = friendlyError(l10n, e);
+        }
       });
     }
   }
@@ -525,6 +537,17 @@ class _EventFormState extends State<_EventForm> {
                   ),
                 ],
               ),
+              if (athletic) ...[
+                const SizedBox(height: 8),
+                EventParkCoursePicker(
+                  social: widget.social,
+                  refusal: _parkCourseRefusal,
+                  onChanged: (id) => setState(() {
+                    _parkCourseId = id ?? '';
+                    _parkCourseRefusal = null;
+                  }),
+                ),
+              ],
               TextField(
                 key: const Key('event-form-capacity'),
                 controller: _capacity,

@@ -6955,5 +6955,18 @@
   "eventCourseTimesTitle": "このランで出たコースタイム",
   "eventCourseTimesLoading": "コースタイムを読み込み中…",
   "eventCourseTimesEmpty": "このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。",
-  "eventCourseTimesFailed": "コースタイムを読み込めませんでした。"
+  "eventCourseTimesFailed": "コースタイムを読み込めませんでした。",
+  "eventCoursePickerLabel": "公園コースを走る",
+  "eventCoursePickerSearchPlaceholder": "コース名または公園名で検索",
+  "eventCoursePickerHint": "2文字以上入力すると、開放中の公園コースを検索できます。コースはイベントにリンクされ、閉鎖情報や公園のルールも一緒に表示されます。",
+  "eventCoursePickerSearching": "検索中…",
+  "eventCoursePickerNoMatches": "該当する開放中の公園コースはありません。",
+  "eventCoursePickerSearchFailed": "公園コースを検索できませんでした。接続を確認して、もう一度お試しください。",
+  "eventCoursePickerLoading": "コースを読み込み中…",
+  "eventCoursePickerLinkedUnreadable": "このイベントに設定された公園コースは、現在表示できません。",
+  "eventCoursePickerClear": "コースを外す",
+  "eventCoursePickerDistanceHint": "距離を空欄にすると、コースの距離（{distance}）が表示されます。",
+  "eventCoursePickerNotLive": "このコースは現在ランナーに開放されていないため、リンクできません。別のコースを選ぶか、コースを外してください。",
+  "eventCoursePickerNotLiveSummary": "イベントは保存されませんでした：選択した公園コースは現在ランナーに開放されていません。",
+  "eventCoursePickerClosedNow": "このコースは現在閉鎖中です。イベントとのリンクは維持されますが、閉鎖中はコースタイムは計測されません。"
 }

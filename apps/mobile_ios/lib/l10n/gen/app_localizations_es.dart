@@ -26294,4 +26294,53 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get eventCourseTimesFailed =>
       'No se pudieron cargar los tiempos del recorrido.';
+
+  @override
+  String get eventCoursePickerLabel => 'Se corre en un recorrido de parque';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Buscar por nombre de recorrido o de parque';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Escribe al menos dos letras para encontrar un recorrido de parque abierto. El recorrido queda vinculado al evento, así que sus cierres y las normas del parque se muestran con él.';
+
+  @override
+  String get eventCoursePickerSearching => 'Buscando…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Ningún recorrido de parque abierto coincide.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'No se pudieron buscar los recorridos de parque. Revisa tu conexión e inténtalo de nuevo.';
+
+  @override
+  String get eventCoursePickerLoading => 'Cargando el recorrido…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Este evento indica un recorrido de parque que ahora no se puede mostrar.';
+
+  @override
+  String get eventCoursePickerClear => 'Quitar recorrido';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Deja la distancia vacía y el anuncio mostrará los $distance del recorrido.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Este recorrido no está abierto a corredores ahora mismo, así que no se puede vincular. Elige otro recorrido o quítalo.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'El evento no se guardó: el recorrido de parque que elegiste no está abierto a corredores ahora mismo.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Este recorrido está cerrado ahora mismo. El evento mantiene el vínculo y no se toman tiempos del recorrido mientras siga cerrado.';
 }

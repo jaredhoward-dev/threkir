@@ -26370,4 +26370,53 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get eventCourseTimesFailed =>
       'Impossible de charger les temps du parcours.';
+
+  @override
+  String get eventCoursePickerLabel => 'Se court sur un parcours de parc';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Rechercher par nom de parcours ou de parc';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Saisissez au moins deux lettres pour trouver un parcours de parc ouvert. Le parcours est lié à l\'événement : ses fermetures et les règles du parc s\'affichent avec lui.';
+
+  @override
+  String get eventCoursePickerSearching => 'Recherche…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Aucun parcours de parc ouvert ne correspond.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Impossible de rechercher les parcours de parc. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get eventCoursePickerLoading => 'Chargement du parcours…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Cet événement indique un parcours de parc qui ne peut pas être affiché pour le moment.';
+
+  @override
+  String get eventCoursePickerClear => 'Retirer le parcours';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Laissez la distance vide et l\'annonce affichera les $distance du parcours.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Ce parcours n\'est pas ouvert aux coureurs pour le moment et ne peut donc pas être lié. Choisissez-en un autre ou retirez-le.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'L\'événement n\'a pas été enregistré : le parcours de parc choisi n\'est pas ouvert aux coureurs pour le moment.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Ce parcours est fermé pour le moment. L\'événement reste lié à lui, et aucun temps de parcours n\'est pris en compte tant qu\'il est fermé.';
 }

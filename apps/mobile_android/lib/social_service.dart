@@ -13,6 +13,7 @@ import 'event_category.dart';
 import 'event_host_cancel.dart';
 import 'event_occurrence.dart';
 import 'event_park_course.dart';
+import 'event_park_course_picker.dart';
 import 'event_photo_window.dart';
 import 'event_gym_template.dart';
 import 'geocoding.dart';
@@ -1662,6 +1663,7 @@ class SocialService extends ChangeNotifier {
     int? recurrenceCount,
     bool isPublic = true,
     String? timezone,
+    String? parkCourseId,
   }) async {
     final uid = _uid;
     if (uid == null) throw Exception('Not authenticated');
@@ -1688,6 +1690,7 @@ class SocialService extends ChangeNotifier {
       recurrenceCount: recurrenceCount,
       isPublic: isPublic,
       timezone: timezone,
+      parkCourseId: parkCourseId,
     );
     final inserted = await _c
         .from('events')
@@ -1725,6 +1728,7 @@ class SocialService extends ChangeNotifier {
     int? recurrenceCount,
     bool isPublic = true,
     String? timezone,
+    String? parkCourseId,
   }) {
     String? trimToNull(String? s) {
       final t = s?.trim();
@@ -1758,6 +1762,7 @@ class SocialService extends ChangeNotifier {
       'meet_lat': meetLat,
       'meet_lng': meetLng,
       'route_id': athletic ? routeId : null,
+      'park_course_id': athletic ? parkCourseId : null,
       'distance_m': athletic ? distanceM : null,
       'pace_target_sec': athletic ? paceTargetSec : null,
       'capacity': capacity,
@@ -1884,6 +1889,7 @@ class SocialService extends ChangeNotifier {
     required bool publicPlaceAck,
     double? distanceM,
     double? paceSecPerKm,
+    String? parkCourseId,
   }) async {
     final res = await _c.rpc('post_group_run', params: {
       'p_title': title.trim(),
@@ -1897,6 +1903,7 @@ class SocialService extends ChangeNotifier {
       'p_public_place_ack': publicPlaceAck,
       if (distanceM != null) 'p_distance_m': distanceM,
       if (paceSecPerKm != null) 'p_pace_target_sec': paceSecPerKm,
+      'p_park_course_id': ?parkCourseId,
     });
     if (res is! String) throw StateError('post_group_run returned no id');
     notifyListeners();
@@ -1915,6 +1922,7 @@ class SocialService extends ChangeNotifier {
     required String place,
     required double lat,
     required double lng,
+    required String? parkCourseId,
     double? distanceM,
     double? paceSecPerKm,
     DateTime? startsAt,
@@ -1927,6 +1935,7 @@ class SocialService extends ChangeNotifier {
       EventRow.colMeetLng: lng,
       EventRow.colDistanceM: distanceM,
       EventRow.colPaceTargetSec: paceSecPerKm,
+      EventRow.colParkCourseId: parkCourseId,
       if (startsAt != null)
         EventRow.colStartsAt: startsAt.toUtc().toIso8601String(),
       if (weekday != null) EventRow.colRecurrenceByday: [weekday],
@@ -2136,6 +2145,47 @@ class SocialService extends ChangeNotifier {
       'p_attendance': attendance,
     });
     notifyListeners();
+  }
+
+  /// Courses whose name or whose park's name contains [query], closed ones
+  /// left out, ranked by [mergeParkCourseOptions]; empty for a query too short
+  /// to search on. Throws on a failed read. Mirrors web
+  /// `searchParkCoursesForEvent`.
+  Future<List<ParkCourseOption>> searchParkCoursesForEvent(String query) async {
+    final term = parkCourseSearchTerm(query);
+    if (term == null) return const [];
+    final pattern = literalSubstringPattern(term);
+    final reads = await Future.wait([
+      _c
+          .from('park_courses')
+          .select(parkCourseOptionCols)
+          .neq('status', 'closed')
+          .imatchRegex('global_segments.name', pattern)
+          .limit(parkCourseSearchFetch),
+      _c
+          .from('park_courses')
+          .select(parkCourseOptionCols)
+          .neq('status', 'closed')
+          .imatchRegex('parks.name', pattern)
+          .limit(parkCourseSearchFetch),
+    ]);
+    List<ParkCourseOption> options(Object rows) => [
+          for (final r in (rows as List).cast<Map<String, dynamic>>())
+            if (parkCourseOptionFromRow(r) case final o?) o,
+        ];
+    return mergeParkCourseOptions(options(reads[0]), options(reads[1]), query);
+  }
+
+  /// The course an event names, whatever its status now, or null when the
+  /// reader can no longer see it. Throws on a failed read. Mirrors web
+  /// `fetchParkCourseOption`.
+  Future<ParkCourseOption?> fetchParkCourseOption(String id) async {
+    final row = await _c
+        .from('park_courses')
+        .select(parkCourseOptionCols)
+        .eq('id', id)
+        .maybeSingle();
+    return row == null ? null : parkCourseOptionFromRow(row);
   }
 
   /// Course times from one occurrence of a run (`event_course_times`, issue

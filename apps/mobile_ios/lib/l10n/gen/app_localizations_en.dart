@@ -26001,4 +26001,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventCourseTimesFailed => 'Couldn\'t load the course times.';
+
+  @override
+  String get eventCoursePickerLabel => 'Runs a park course';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Search by course or park name';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Type two or more letters to find an open park course. The course is linked to the event, so its closures and park rules show with it.';
+
+  @override
+  String get eventCoursePickerSearching => 'Searching…';
+
+  @override
+  String get eventCoursePickerNoMatches => 'No open park course matches that.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Couldn\'t search the park courses. Check your connection and try again.';
+
+  @override
+  String get eventCoursePickerLoading => 'Loading the course…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'This event names a park course that can\'t be shown right now.';
+
+  @override
+  String get eventCoursePickerClear => 'Remove course';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Leave Distance empty and the listing shows the course\'s $distance.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'This course isn\'t open to runners right now, so it can\'t be linked. Pick another course or remove it.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'The event wasn\'t saved: the park course you picked isn\'t open to runners right now.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'This course is closed right now. The event keeps the link, and no course times are set while it is closed.';
 }

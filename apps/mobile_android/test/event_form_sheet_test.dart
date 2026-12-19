@@ -87,6 +87,7 @@ class _CapturingSocialService extends SocialService {
   bool? capturedIsPublic;
   String? capturedTimezone;
   DateTime? capturedStartsAt;
+  String? capturedParkCourseId;
 
   @override
   Future<EventRow> createEvent({
@@ -111,8 +112,10 @@ class _CapturingSocialService extends SocialService {
     int? recurrenceCount,
     bool isPublic = true,
     String? timezone,
+    String? parkCourseId,
   }) async {
     createCalled = true;
+    capturedParkCourseId = parkCourseId;
     capturedTimezone = timezone;
     capturedStartsAt = startsAt;
     capturedTitle = title;
@@ -276,6 +279,15 @@ void main() {
       expect(find.text('Discipline'), findsNothing);
     });
 
+    testWidgets('a run event offers the park course picker; a class does not '
+        '(issue #1627)', (tester) async {
+      await _openSheet(tester);
+      expect(find.byKey(const Key('event-park-course-search')), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Class'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('event-park-course-search')), findsNothing);
+    });
+
     testWidgets('picking Class reveals the discipline field and hides the '
         'athletic distance field', (tester) async {
       await _openSheet(tester);
@@ -301,7 +313,9 @@ void main() {
       expect(toggle, findsOneWidget);
       // Default is public → the members-only switch is off.
       expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
-      // It's interactive.
+      // It's interactive. The park course field above it (issue #1627) can
+      // push it past the first screen.
+      await tester.ensureVisible(toggle);
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(tester.widget<SwitchListTile>(toggle).value, isTrue);

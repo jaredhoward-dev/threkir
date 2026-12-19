@@ -24,6 +24,28 @@ void main() {
   const clubId = 'club-xyz';
   final startsAt = DateTime.utc(2026, 6, 1, 9, 30);
 
+  group('buildCreateEventBody — the park course (issue #1627)', () {
+    test('an athletic event keeps the course; another category drops it', () {
+      final run = SocialService.buildCreateEventBody(
+        authorId: userId,
+        clubId: clubId,
+        title: 'Lake laps',
+        startsAt: startsAt,
+        parkCourseId: 'pc1',
+      );
+      expect(run['park_course_id'], 'pc1');
+      final social = SocialService.buildCreateEventBody(
+        authorId: userId,
+        clubId: clubId,
+        title: 'Picnic',
+        startsAt: startsAt,
+        category: 'social',
+        parkCourseId: 'pc1',
+      );
+      expect(social['park_course_id'], isNull);
+    });
+  });
+
   group('buildCreateEventBody — timestamps are absolute instants', () {
     test('a LOCAL start time is serialized as UTC, not as a naive string', () {
       // The create sheet's date/time pickers build a local DateTime. Serialized

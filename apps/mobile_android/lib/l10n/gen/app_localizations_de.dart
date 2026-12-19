@@ -26301,4 +26301,53 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get eventCourseTimesFailed =>
       'Die Streckenzeiten konnten nicht geladen werden.';
+
+  @override
+  String get eventCoursePickerLabel => 'Läuft auf einer Parkstrecke';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Nach Strecke oder Park suchen';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Gib mindestens zwei Buchstaben ein, um eine offene Parkstrecke zu finden. Die Strecke wird mit dem Event verknüpft, sodass ihre Sperrungen und die Parkregeln dort angezeigt werden.';
+
+  @override
+  String get eventCoursePickerSearching => 'Suche läuft…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Keine offene Parkstrecke passt dazu.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Die Parkstrecken konnten nicht durchsucht werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
+  String get eventCoursePickerLoading => 'Strecke wird geladen…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Dieses Event nennt eine Parkstrecke, die gerade nicht angezeigt werden kann.';
+
+  @override
+  String get eventCoursePickerClear => 'Strecke entfernen';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Lass die Distanz leer, dann zeigt der Eintrag die $distance der Strecke.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Diese Strecke ist derzeit nicht für Läufer geöffnet und kann deshalb nicht verknüpft werden. Wähle eine andere Strecke oder entferne sie.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'Das Event wurde nicht gespeichert: Die gewählte Parkstrecke ist derzeit nicht für Läufer geöffnet.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Diese Strecke ist derzeit gesperrt. Das Event bleibt mit ihr verknüpft, und solange sie gesperrt ist, werden keine Streckenzeiten erfasst.';
 }

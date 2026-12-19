@@ -6955,5 +6955,18 @@
   "eventCourseTimesTitle": "Tempos no percurso nesta corrida",
   "eventCourseTimesLoading": "A carregar os tempos do percurso…",
   "eventCourseTimesEmpty": "Ainda não há tempos no percurso nesta corrida. Aparece aqui um tempo quando alguém que vai corre o percurso durante a corrida.",
-  "eventCourseTimesFailed": "Não foi possível carregar os tempos do percurso."
+  "eventCourseTimesFailed": "Não foi possível carregar os tempos do percurso.",
+  "eventCoursePickerLabel": "Corre-se num percurso de parque",
+  "eventCoursePickerSearchPlaceholder": "Procurar por nome do percurso ou do parque",
+  "eventCoursePickerHint": "Escreva pelo menos duas letras para encontrar um percurso de parque aberto. O percurso fica ligado ao evento, por isso os seus encerramentos e as regras do parque aparecem com ele.",
+  "eventCoursePickerSearching": "A procurar…",
+  "eventCoursePickerNoMatches": "Nenhum percurso de parque aberto corresponde.",
+  "eventCoursePickerSearchFailed": "Não foi possível procurar os percursos de parque. Verifique a ligação e tente novamente.",
+  "eventCoursePickerLoading": "A carregar o percurso…",
+  "eventCoursePickerLinkedUnreadable": "Este evento indica um percurso de parque que não pode ser mostrado neste momento.",
+  "eventCoursePickerClear": "Remover percurso",
+  "eventCoursePickerDistanceHint": "Deixe a distância em branco e o anúncio mostra os {distance} do percurso.",
+  "eventCoursePickerNotLive": "Este percurso não está aberto a corredores neste momento, por isso não pode ser ligado. Escolha outro percurso ou remova-o.",
+  "eventCoursePickerNotLiveSummary": "O evento não foi guardado: o percurso de parque que escolheu não está aberto a corredores neste momento.",
+  "eventCoursePickerClosedNow": "Este percurso está encerrado neste momento. O evento mantém a ligação e não são contados tempos do percurso enquanto estiver encerrado."
 }
