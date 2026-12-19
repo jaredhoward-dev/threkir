@@ -718,7 +718,7 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// they'd share — matching notificationLinkFor on web.
 		return badgePath(base, n)
 	case "data_export_ready", "data_export_failed":
-		// Settings → Account, where the export card lives. The message
+		// Download my data (Settings → Account → Your data). The message
 		// carries no download URL of its own and must not: a signed URL
 		// minted when the worker finished would already be spending its
 		// ten minutes by the time the subject opened the mail, which is
@@ -726,7 +726,7 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// page mints it at the tap instead (decisions.md § 717 + § 729).
 		// No FK: the export lives in data_export_jobs, which the
 		// notifications row has no column for and does not need.
-		return base + "/settings/account"
+		return base + "/settings/account/data"
 	case "refund_failed":
 		// Two ledgers, two shapes. An event order carries event_id and lands
 		// on the page whose banner explains the same thing at length

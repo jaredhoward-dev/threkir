@@ -26,7 +26,7 @@ func TestDataExportNotification_PointsAtThePageAndNowhereElse(t *testing.T) {
 	base := "https://threkir.com"
 	row := NotificationRow{Kind: exportReadyKind, UserID: "usr-1"}
 	got := pathForKind(exportReadyKind, base, row)
-	if got != base+"/settings/account" {
+	if got != base+"/settings/account/data" {
 		t.Fatalf("target=%q, want the account page", got)
 	}
 	// No id of any kind. The export lives in `data_export_jobs`, which

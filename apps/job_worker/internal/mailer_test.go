@@ -261,8 +261,8 @@ func TestRenderNotificationEmail_AllKinds(t *testing.T) {
 		// data_export_jobs, which the notifications row has no column for,
 		// and the page mints the signed download URL when the subject
 		// arrives (decisions.md § 729).
-		{"data_export_ready", NotificationRow{Kind: "data_export_ready", UserID: "usr-1"}, base + "/settings/account"},
-		{"data_export_failed", NotificationRow{Kind: "data_export_failed", UserID: "usr-1"}, base + "/settings/account"},
+		{"data_export_ready", NotificationRow{Kind: "data_export_ready", UserID: "usr-1"}, base + "/settings/account/data"},
+		{"data_export_failed", NotificationRow{Kind: "data_export_failed", UserID: "usr-1"}, base + "/settings/account/data"},
 		// Both shapes: an event order carries the FK and lands on the event page,
 		// a donation carries none and lands on the inbox rather than on
 		// eventPath's own /clubs fallback (decisions § 825).
