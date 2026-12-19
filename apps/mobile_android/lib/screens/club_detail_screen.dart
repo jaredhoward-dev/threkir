@@ -885,6 +885,23 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                     ),
                   ],
                 ),
+                if (e.parkCourse case final course?)
+                  Row(
+                    key: const ValueKey('club-next-event-course'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.park_outlined, size: 14,
+                          color: theme.colorScheme.onSurfaceVariant),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          AppLocalizations.of(context)
+                              .eventCourseRuns(course.name),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ],
@@ -1176,6 +1193,14 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                if (e.parkCourse case final course?)
+                  Text(
+                    AppLocalizations.of(context).eventCourseRuns(course.name),
+                    key: ValueKey('club-event-course-${e.row.id}'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           );

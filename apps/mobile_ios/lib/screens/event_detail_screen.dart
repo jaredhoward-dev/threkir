@@ -19,6 +19,7 @@ import '../event_category.dart';
 import '../event_gym_template.dart';
 import '../event_host_cancel.dart';
 import '../event_occurrence.dart';
+import '../event_park_course.dart';
 import '../event_waitlist_offer.dart';
 import '../finisher_certificate.dart';
 import '../gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
@@ -42,12 +43,15 @@ import '../widgets/course_lines_map.dart';
 import '../widgets/error_state.dart';
 import '../widgets/event_meet_point.dart';
 import 'group_run_screen.dart';
+import 'park_courses_screen.dart' show ParkCourseScreen;
 import '../widgets/sign_in_required_state.dart';
+import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
 import '../widgets/fundraiser_section.dart';
 import '../widgets/finisher_certificate_card.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/gym_routine_picker.dart';
+import '../widgets/event_form_sheet.dart';
 import '../widgets/help_button.dart';
 import 'help_screen.dart' show openGuide;
 import '../widgets/session_plan_picker.dart';
@@ -61,6 +65,7 @@ import '../training_service.dart' show TrainingService;
 import 'club_detail_screen.dart' show ClubDetailScreen;
 import '../screen_names.dart';
 import 'profile_screen.dart';
+import 'public_run_screen.dart';
 
 /// Host-only attendance marking is offered iff the viewer organises the
 /// event's club AND the event is a `class` (instructor_business.md M6).
@@ -250,6 +255,11 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// (decisions § 1884), so two in flight at once would race on the same row.
   bool _contentBusy = false;
   final _open = SingleFlight();
+
+  /// The course block's times (issue #1627); null while they load.
+  List<({EventCourseTime time, String? name})>? _courseTimes;
+  bool _courseTimesFailed = false;
+  int _courseTimesSeq = 0;
 
   @override
   void initState() {
@@ -792,6 +802,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       unawaited(_maybeLoadSessionPlan(event));
       unawaited(_maybeLoadGymRoutine(event));
       unawaited(_loadFrozenCourses());
+      unawaited(_loadCourseTimes());
       if (isAthleticEventCategory(event.row.category)) {
         unawaited(_loadCourses(event.row.id));
       }
@@ -1022,6 +1033,45 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         _raceSession = race;
       });
       unawaited(_loadFrozenCourses());
+      unawaited(_loadCourseTimes());
+    }
+  }
+
+  /// The going attendees' course times for the occurrence on screen (issue
+  /// #1627): this morning's run until the reader picks another, as web's
+  /// `courseTimesPickedOccurrence`. An auxiliary read: a failure is a quiet
+  /// line inside the course block, never the screen's error.
+  Future<void> _loadCourseTimes() async {
+    final e = _event;
+    if (e == null || e.parkCourse == null) return;
+    final instance = courseTimesPickedOccurrence(
+      e.toRecurrence(),
+      e.hasLiveOccurrence ? e.nextInstanceStart : null,
+      _activeInstance,
+      DateTime.now(),
+    );
+    final seq = ++_courseTimesSeq;
+    setState(() {
+      _courseTimes = null;
+      _courseTimesFailed = false;
+    });
+    try {
+      final times = await widget.social
+          .fetchEventCourseTimes(e.row.id, instance)
+          .timeout(kBackendLoadTimeout);
+      final names = times.isEmpty
+          ? const <String, ({String? name, String? avatarUrl})>{}
+          : await (_api ??= ApiClient())
+              .fetchGroupProfiles([for (final t in times) t.userId])
+              .timeout(kBackendLoadTimeout);
+      if (!mounted || seq != _courseTimesSeq) return;
+      setState(() => _courseTimes = [
+            for (final t in times) (time: t, name: names[t.userId]?.name),
+          ]);
+    } catch (err) {
+      debugPrint('event course times: read failed: $err');
+      if (!mounted || seq != _courseTimesSeq) return;
+      setState(() => _courseTimesFailed = true);
     }
   }
 
@@ -1241,6 +1291,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (ok) await _raceMutation(action);
   }
 
+  /// The organiser's edit form (issue #1627), the same one Create opens on
+  /// the club page, filled from this event. Mirrors web's Edit event modal.
+  Future<void> _openEdit(EventView e, ClubView club) async {
+    final saved = await showEventFormSheet(
+      context,
+      social: widget.social,
+      clubId: e.row.clubId,
+      clubIsPublic: club.row.isPublic ?? true,
+      existing: e.row,
+    );
+    if (saved == null || !mounted) return;
+    showTopBanner(context, AppLocalizations.of(context).eventEditUpdated);
+    await _load();
+  }
+
   Future<void> _rsvp(String status) async {
     final e = _event;
     final inst = _activeInstance;
@@ -1397,6 +1462,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         HelpButton(routes: ['/clubs/[slug]/events/[id]']),
       ],
       actions: [
+        if (_club case final club? when club.isEventOrganiser)
+          AppBarAction(
+            key: const Key('event-edit'),
+            icon: const Icon(Icons.edit_outlined),
+            label: l10n.eventEditTitle,
+            onPressed: () => _openEdit(e, club),
+          ),
         if (viewerId != null && e.row.authorId != viewerId)
           AppBarAction(
             icon: const Icon(Icons.flag_outlined),
@@ -1576,6 +1648,24 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ..._buildWaitlistOffer(theme, e),
             ..._buildCalendarActions(theme, e),
             ..._buildHostCancelActions(theme, e),
+            if (athletic && e.parkCourse != null) ...[
+              const SizedBox(height: 16),
+              EventParkCourseBlock(
+                course: e.parkCourse!,
+                ownDistanceM: e.row.distanceM,
+                onOpen: () => _open
+                    .openOnce(() => _openParkCourse(e.parkCourse!)),
+                times: _courseTimes,
+                timesFailed: _courseTimesFailed,
+                onOpenRun: (runId) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: ScreenName.publicRun.settings,
+                    builder: (_) => PublicRunScreen(
+                        api: _api ??= ApiClient(), runId: runId),
+                  ),
+                ),
+              ),
+            ],
             if (athletic &&
                 (e.row.distanceM != null || e.row.paceTargetSec != null)) ...[
               const SizedBox(height: 16),
@@ -2297,6 +2387,32 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (r.userId == uid && r.runId != null) return r.runId;
     }
     return null;
+  }
+
+  Future<void> _openParkCourse(EventParkCourse course) async {
+    final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final api = _api ??= ApiClient();
+    ({ParkListing park, ParkCourseListing course})? found;
+    try {
+      found = await api.fetchParkCourseById(course.id).timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('event park course: open failed: $e');
+    }
+    if (!mounted) return;
+    final hit = found;
+    if (hit == null) {
+      showTopBanner(context, l10n.runDetailParkCourseOpenFailed);
+      return;
+    }
+    await navigator.push(MaterialPageRoute<void>(
+      settings: ScreenName.parkCourse.settings,
+      builder: (_) => ParkCourseScreen(
+        api: api,
+        listing: hit.park,
+        course: hit.course,
+      ),
+    ));
   }
 
   Widget _metric(ThemeData theme, String label, String value) {

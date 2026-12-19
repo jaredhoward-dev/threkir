@@ -191,6 +191,24 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  group('EventDetailScreen — Edit event (issue #1627)', () {
+    realtimeWidgetTest('an organiser opens the edit form filled from the event',
+        (tester) async {
+      await pump(tester, _CancelSocial(startsAt: aheadBy(7)));
+      await tester.tap(find.byTooltip('Edit event'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save changes'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Reformer'), findsOneWidget);
+    });
+
+    realtimeWidgetTest('a plain member is offered no Edit event',
+        (tester) async {
+      await pump(tester, _CancelSocial(startsAt: aheadBy(7), role: 'member'));
+      expect(find.byTooltip('Edit event'), findsNothing);
+      expect(find.byKey(const Key('event-edit')), findsNothing);
+    });
+  });
+
   group('EventDetailScreen — host cancel', () {
     realtimeWidgetTest('a plain member is offered no cancel controls',
         (tester) async {

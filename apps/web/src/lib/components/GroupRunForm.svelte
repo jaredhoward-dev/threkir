@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import EventParkCoursePicker from '#lib/components/EventParkCoursePicker.svelte';
 	import MapPointPicker from '#lib/components/MapPointPicker.svelte';
 	import UnsavedChangesGuard from '#lib/components/UnsavedChangesGuard.svelte';
 	import { postGroupRun, updateGroupRun } from '#lib/core/data.ts';
@@ -27,6 +28,7 @@
 	} from '#lib/social/group_run.ts';
 	import { WEEKDAY_CODES } from '#lib/social/recurrence.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
+	import { isParkCourseNotLiveError } from '#lib/social/event_park_course_picker.ts';
 	import type { Weekday } from '#lib/types.ts';
 
 	// The one form behind "Post a group run" and the host's Edit (issue #1623,
@@ -45,6 +47,7 @@
 		meetPoint: { lat: number; lng: number } | null;
 		distance_m: number | null;
 		pace_target_sec: number | null;
+		park_course_id: string | null;
 	}
 
 	let {
@@ -75,6 +78,8 @@
 	let paceMin = $state<number | string | null>(initial.paceMin);
 	let paceSec = $state<number | string | null>(initial.paceSec);
 	let ack = $state(false);
+	let parkCourseId = $state<string>(untrack(() => existing?.park_course_id ?? ''));
+	let parkCourseRefusal = $state<string | null>(null);
 
 	let mapCenter = $state<{ lat: number; lng: number } | null>(null);
 	let finding = $state(false);
@@ -99,7 +104,20 @@
 	const problems = $derived(groupRunProblems(draft, unit, { needAck: !existing }));
 	const canSubmit = $derived(!busy && (existing != null || ack));
 
-	const dirty = trackDirty(() => ({ title, weekday, time, cadence, place, lat, lng, distance, paceMin, paceSec, ack }));
+	const dirty = trackDirty(() => ({
+		title,
+		weekday,
+		time,
+		cadence,
+		place,
+		lat,
+		lng,
+		distance,
+		paceMin,
+		paceSec,
+		ack,
+		parkCourseId,
+	}));
 
 	const PROBLEM_COPY: Record<GroupRunProblem, MessageKey> = {
 		title: 'groupRun.problemTitle',
@@ -176,6 +194,8 @@
 		if (problems.length > 0 || lat == null || lng == null || weekday === '') return;
 		busy = true;
 		error = null;
+		parkCourseRefusal = null;
+		const chosenCourse = parkCourseId || null;
 		const distanceM = groupRunDistanceMetres(distance, unit);
 		const paceSecPerKm = groupRunPaceSecPerKm(paceMin, paceSec, unit);
 		try {
@@ -189,7 +209,16 @@
 								weekday,
 								recurring: existing.recurrence_freq != null,
 							};
-				await updateGroupRun(existing.id, { title, place, lat, lng, distanceM, paceSecPerKm, moved });
+				await updateGroupRun(existing.id, {
+					title,
+					place,
+					lat,
+					lng,
+					distanceM,
+					paceSecPerKm,
+					parkCourseId: chosenCourse,
+					moved,
+				});
 				dirty.rebaseline();
 				onsaved?.();
 			} else {
@@ -205,11 +234,17 @@
 					publicPlaceAck: ack,
 					distanceM,
 					paceSecPerKm,
+					parkCourseId: chosenCourse,
 				});
 				dirty.rebaseline();
 				onposted?.(id);
 			}
 		} catch (err) {
+			if (isParkCourseNotLiveError(err)) {
+				parkCourseRefusal = m('eventCourse.picker.notLive');
+				error = m('eventCourse.picker.notLiveSummary');
+				return;
+			}
 			const key = groupRunRefusalKey(err);
 			const fallback: MessageKey = existing ? 'groupRun.saveFailed' : 'groupRun.postFailed';
 			error = key ? m(key, { n: GROUP_RUN_LIMIT }) : errorCopy(err, m, 'group-run-form: submit', fallback);
@@ -303,6 +338,8 @@
 	<span class="hint" id="group-run-effort-hint">{m('groupRun.effortHint')}</span>
 	{#if show('distance')}<span class="field-error" role="alert">{m(PROBLEM_COPY.distance)}</span>{/if}
 	{#if show('pace')}<span class="field-error" role="alert">{m(PROBLEM_COPY.pace)}</span>{/if}
+
+	<EventParkCoursePicker bind:courseId={parkCourseId} bind:refusal={parkCourseRefusal} />
 
 	<div class="field">
 		<label for="group-run-place" class="field-label">{m('groupRun.placeLabel')}</label>

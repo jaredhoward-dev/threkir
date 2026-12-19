@@ -10,7 +10,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show StatTile;
+import 'package:ui_kit/ui_kit.dart' show MapControlSeat, StatTile;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/audio_cues.dart';
@@ -739,6 +739,173 @@ void main() {
       expect(find.byKey(const ValueKey('live-run-map-zoom-out')), findsOneWidget,
           reason: 'the stack is back once the run records');
     });
+
+    for (final screen in const [Size(400, 800), Size(800, 400)]) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} the map '
+          'control stack takes the map page seat: the shared end inset, and '
+          'the shared gap above the credit at the foot of the map',
+          (tester) async {
+        await pumpRunScreen(tester);
+        await tester.tap(find.text('START'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = screen;
+        addTearDown(tester.view.reset);
+        // The stats panel's height lands a frame after its layout, and the
+        // stack then slides to its seat.
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        tester.takeException();
+
+        final stack = tester
+            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+        final panel = tester.getRect(find.byType(CollapsiblePanel));
+        final beside = panel.left > 0;
+        expect(beside, screen.width > screen.height);
+        final mapEnd = beside ? panel.left : screen.width;
+        final foot = beside ? screen.height : panel.top;
+
+        expect(stack.right, closeTo(mapEnd - MapControlSeat.end, 0.5),
+            reason: 'the end inset every map page gives its stack');
+        final base = LiveRunMap.controlStackBase(
+            tester.element(find.byType(LiveRunMap)), mapEnd);
+        expect(foot - stack.bottom, closeTo(base, 0.5),
+            reason: 'the stack stands on the foot of the map (the stats '
+                'panel, or the screen beside it), the seat gap above the '
+                'credit');
+        final credits = find.descendant(
+            of: find.byType(MapAttribution), matching: find.byType(Text));
+        expect(credits, findsWidgets);
+        final creditTop = [
+          for (final element in credits.evaluate())
+            tester.getRect(find.byWidget(element.widget)).top,
+        ].reduce((a, b) => a < b ? a : b);
+        expect(stack.bottom, lessThanOrEqualTo(creditTop));
+        expect(creditTop - stack.bottom, lessThan(16),
+            reason: 'right above the credit, never floating mid-map');
+
+        for (final key in const [
+          'heading-up-toggle',
+          'live-run-map-recentre',
+          'live-run-map-zoom-in',
+          'live-run-map-zoom-out',
+        ]) {
+          final control = find.byKey(ValueKey(key));
+          final rect = tester.getRect(control);
+          expect(rect.width, greaterThanOrEqualTo(48), reason: key);
+          expect(rect.height, greaterThanOrEqualTo(48), reason: key);
+          expect(rect.bottom, lessThanOrEqualTo(foot), reason: key);
+          expect(rect.right, lessThanOrEqualTo(mapEnd), reason: key);
+          expect(control.hitTestable(), findsOneWidget,
+              reason: 'a tap on $key lands on something else');
+        }
+      });
+    }
+
+    for (final (screen, bar) in const [
+      (Size(400, 800), FakeViewPadding(bottom: 48)),
+      (Size(800, 400), FakeViewPadding.zero),
+    ]) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} with the '
+          'stats panel collapsed the full-screen map keeps its control stack '
+          'on the map page seat, and the collapsed bar clears the system bar',
+          (tester) async {
+        await pumpRunScreen(tester);
+        await tester.tap(find.text('START'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = screen;
+        tester.view.viewPadding = bar;
+        tester.view.padding = bar;
+        addTearDown(tester.view.reset);
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        tester.takeException();
+        final expanded = tester.getSize(find.byType(CollapsiblePanel)).height;
+
+        await tester.tap(find.bySemanticsLabel('Collapse stats panel'));
+        // The panel shrinks, reports its height a frame later, and the stack
+        // then slides down to the new foot.
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+        expect(tester.takeException(), isNull);
+
+        final panel = tester.getRect(find.byType(CollapsiblePanel));
+        expect(panel.height, lessThan(expanded),
+            reason: 'the map has the page');
+        final beside = panel.left > 0;
+        expect(beside, screen.width > screen.height);
+        final mapEnd = beside ? panel.left : screen.width;
+        final foot = beside ? screen.height : panel.top;
+        final stack = tester
+            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+
+        expect(stack.right, closeTo(mapEnd - MapControlSeat.end, 0.5),
+            reason: 'the end inset every map page gives its stack');
+        final base = LiveRunMap.controlStackBase(
+            tester.element(find.byType(LiveRunMap)), mapEnd);
+        expect(foot - stack.bottom, closeTo(base, 0.5),
+            reason: 'the seat gap above the credit, on the collapsed bar');
+        final credits = find.descendant(
+            of: find.byType(MapAttribution), matching: find.byType(Text));
+        expect(credits, findsWidgets);
+        final creditRects = [
+          for (final element in credits.evaluate())
+            tester.getRect(find.byWidget(element.widget)),
+        ];
+        for (final credit in creditRects) {
+          expect(credit.bottom, lessThanOrEqualTo(foot));
+          expect(credit.top, greaterThanOrEqualTo(stack.bottom));
+        }
+        // The credits wrap, so the stack stands on their first row.
+        expect(
+            creditRects.map((r) => r.top).reduce((a, b) => a < b ? a : b) -
+                stack.bottom,
+            lessThan(16),
+            reason: 'right above the credit, never floating mid-map');
+
+        for (final key in const [
+          'heading-up-toggle',
+          'live-run-map-recentre',
+          'live-run-map-zoom-in',
+          'live-run-map-zoom-out',
+        ]) {
+          final control = find.byKey(ValueKey(key));
+          final rect = tester.getRect(control);
+          expect(rect.bottom, lessThanOrEqualTo(foot), reason: key);
+          expect(rect.right, lessThanOrEqualTo(mapEnd), reason: key);
+          expect(control.hitTestable(), findsOneWidget,
+              reason: 'a tap on $key lands on something else');
+        }
+
+        final shown = find
+            .descendant(
+                of: find.byType(CollapsiblePanel),
+                matching: find.byType(Text))
+            .hitTestable();
+        expect(shown, findsWidgets);
+        for (final element in shown.evaluate()) {
+          expect(tester.getRect(find.byWidget(element.widget)).bottom,
+              lessThanOrEqualTo(screen.height - bar.bottom),
+              reason: 'the collapsed bar reads above the system bar');
+        }
+      });
+    }
 
     recordingWidgetTest('the heading-up toggle is off the countdown, and while '
         'recording it flips the preference and the map follows', (tester) async {

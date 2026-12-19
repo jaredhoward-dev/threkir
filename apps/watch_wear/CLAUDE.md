@@ -81,7 +81,7 @@ apps/watch_wear/
             │   ├── RaceSessionClient.kt     # race-mode REST client: armed/running poll, chosen course, pings, `event_results` upsert
             │   ├── RaceFinish.kt            # finish detector, Kotlin half of the `race_finish` parity pair (30 m zone, 90 % gate, closest approach) + `ServerClockOffset`
             │   ├── RaceRun.kt               # pure race-mode model + transitions RunViewModel acts on (Stop, Finish race, bind, host End, device-clock fix stamp, late start, the result row with its crossings)
-            │   ├── RaceLineTimer.kt         # timing by the lines from the recording's Start (#1307): fix log, detector rebuilt at GO / course, start cue, distance to the start line, undo, the finish line re-armed after an undo and a restart
+            │   ├── RaceLineTimer.kt         # timing by the lines from the recording's Start (#1307): fix log, detector rebuilt at GO / course (a re-read course that differs replaces the one held until the race has an outcome), start cue, distance to the start line, undo, the finish line re-armed after an undo and a restart
             │   ├── RaceResultOutbox.kt      # every event_results write + undo delete for a race, in one order (bank, send, void)
             │   ├── RaceResultStore.kt       # DataStore: race results owed the server, withdrawn finishes still to delete, the cached race and its course, the kept server clock offset (24 h) and an undone finish (decisions § 2450)
             │   ├── CourseGates.kt           # box half of the `course_gates` pair, one-way port: `gateBoxParts`, `gateTimingEdges`, `linesChain` (fixtures/course_gates_cases.json)

@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
+import { expectStackSeat } from '../fixtures/map-seat';
 
 /**
  * Explore (issue #1558) is one map with layers on the shared MapBrowsePage
@@ -137,6 +138,14 @@ test.describe('Explore on a phone', () => {
 		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', PARK_PATH);
 		await page.getByTestId('explore-card-open').click();
 		await page.waitForURL(`**${PARK_PATH}`);
+	});
+
+	test('the stack sits 1rem in from the end edge, above the credit and the sheet, and the sheet ends inside the screen (issue #1631)', async ({ context, page }) => {
+		await setStorageOnLoad(context, { local: { explore_map_last_view: '36.45,-79.65,10' } });
+		await page.goto('/explore?show=parks');
+		const controls = page.getByTestId('explore-controls');
+		await expect(controls.getByTestId('explore-zoom-in')).toBeVisible({ timeout: 10_000 });
+		await expectStackSeat(controls, { sheet: page.getByTestId('explore-sheet') });
 	});
 
 	test('zoom + and − sit with the locate button in one stack, and each changes the zoom by a step', async ({ context, page }) => {

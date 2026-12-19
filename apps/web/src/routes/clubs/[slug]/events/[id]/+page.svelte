@@ -110,10 +110,12 @@
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import CheckpointManager from '#lib/components/CheckpointManager.svelte';
 	import FundraiserSection from '#lib/components/FundraiserSection.svelte';
+	import EventParkCourse from '#lib/components/EventParkCourse.svelte';
 	import { expandInstances, describeRecurrence } from '#lib/social/recurrence.ts';
 	import { isAthleticCategory } from '#lib/social/event_category.ts';
 	import type { FinisherStatus } from '#lib/types.ts';
 	import { sameInstant } from '#lib/social/event_instance.ts';
+	import { courseTimesPickedOccurrence } from '#lib/social/event_park_course.ts';
 	import { isSeriesCancelled, upcomingCancelledOccurrences } from '#lib/social/event_occurrence.ts';
 	import {
 		workoutDraftFromTemplate,
@@ -367,6 +369,11 @@
 		activeInstance
 			? exceptions.find((e) => sameInstant(e.instance_start, activeInstance)) ?? null
 			: null
+	);
+	// The picker offers only occurrences still ahead, so until the reader picks
+	// another one a run that started in the last day keeps its course times.
+	let courseTimesInstance = $derived(
+		event ? courseTimesPickedOccurrence(event, activeInstance, new Date(nowTick)) : null
 	);
 	// Cancelled occurrences still ahead. The picker hides them, so without this
 	// list an organiser could only ever reinstate the one they happened to be
@@ -3421,6 +3428,15 @@
 				</div>
 			{/if}
 		</section>
+
+		{#if event.park_course}
+			<EventParkCourse
+				eventId={event.id}
+				course={event.park_course}
+				ownDistanceM={event.distance_m}
+				instanceStart={courseTimesInstance}
+			/>
+		{/if}
 
 		<FundraiserSection eventId={event.id} isOwner={isEventOrganiser} />
 

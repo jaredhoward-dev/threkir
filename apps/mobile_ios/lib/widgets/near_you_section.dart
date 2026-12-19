@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
     show ListCard, ListSkeleton, SectionHeader;
 
 import '../event_nav.dart';
+import '../event_park_course.dart' show parseEventParkCourse;
 import '../geocoding.dart' show GeocodedPlace, geocodePlace;
 import '../group_run.dart' show eventPath;
 import '../known_place.dart';
@@ -573,6 +574,8 @@ String _meta(AppLocalizations l10n, String tag, HappeningNearRow row) {
       'event' => [
           if (d['club_name'] case final String name)
             isNearYouHostRun(row) ? l10n.groupRunHostedBy(name) : name,
+          if (parseEventParkCourse(d['park_course']) case final course?)
+            l10n.eventCourseRuns(course.name),
           if (row.startsAt case final at?)
             DateFormat.E(tag)
                 .add_jm()

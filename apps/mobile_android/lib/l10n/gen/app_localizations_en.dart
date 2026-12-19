@@ -26017,6 +26017,111 @@ class AppLocalizationsEn extends AppLocalizations {
       'Resumed your run. The route it was following could not be restored, so there is no route guidance.';
 
   @override
+  String eventCourseRuns(String course) {
+    return 'Runs $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Course distance $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'This course is closed right now. Check the course page before you go.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'This course is in a seasonal closure. It reopens $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'This course is in a seasonal closure right now.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Group runs on this course';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Group runs in this park';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Hosted by $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Posted by $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'On $course';
+  }
+
+  @override
+  String get eventCourseTimesTitle => 'Course times from this run';
+
+  @override
+  String get eventCourseTimesLoading => 'Loading course times…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'No course times from this run yet. A time shows here when someone going runs the course at the run.';
+
+  @override
+  String get eventCourseTimesFailed => 'Couldn\'t load the course times.';
+
+  @override
+  String get eventCoursePickerLabel => 'Runs a park course';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Search by course or park name';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Type two or more letters to find an open park course. The course is linked to the event, so its closures and park rules show with it.';
+
+  @override
+  String get eventCoursePickerSearching => 'Searching…';
+
+  @override
+  String get eventCoursePickerNoMatches => 'No open park course matches that.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Couldn\'t search the park courses. Check your connection and try again.';
+
+  @override
+  String get eventCoursePickerLoading => 'Loading the course…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'This event names a park course that can\'t be shown right now.';
+
+  @override
+  String get eventCoursePickerClear => 'Remove course';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Leave Distance empty and the listing shows the course\'s $distance.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'This course isn\'t open to runners right now, so it can\'t be linked. Pick another course or remove it.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'The event wasn\'t saved: the park course you picked isn\'t open to runners right now.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'This course is closed right now. The event keeps the link, and no course times are set while it is closed.';
+
+  @override
   String get sessionCheckinTitle => 'Check-in';
 
   @override
@@ -26034,4 +26139,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '$score out of 10';
   }
+
+  @override
+  String get eventEditTitle => 'Edit event';
+
+  @override
+  String get eventEditSave => 'Save changes';
+
+  @override
+  String get eventEditUpdated => 'Event updated';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Change event type?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Change type';
 }

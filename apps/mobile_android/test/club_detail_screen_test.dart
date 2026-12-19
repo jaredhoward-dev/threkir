@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
+import '../lib/event_park_course.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/club_detail_screen.dart';
 import '../lib/widgets/official_badge.dart';
@@ -232,6 +233,21 @@ class _FullClubSocial extends _PendingSocial {
           attendeeCount: 1234,
           viewerRsvp: 'going',
           nextInstanceStart: DateTime.utc(2026, 3, 28, 10, 35),
+          parkCourse: parseEventParkCourse(const {
+            'id': 'pc-1',
+            'slug': 'lake-loop',
+            'status': 'open',
+            'season_reopens_on': null,
+            'global_segments': {
+              'name': 'Lakeside Loop and Ridge Return Trail 5 km',
+              'distance_m': 5000,
+            },
+            'parks': {
+              'name': 'Pocahontas State Park',
+              'slug': 'pocahontas',
+              'region_code': 'US-VA',
+            },
+          }),
         ),
       ];
   @override
@@ -623,6 +639,11 @@ void main() {
     for (final (label, row) in [
       (l10n.clubDetailTabFeed, 'Samantha Featherstonehaugh'),
       (l10n.clubDetailTabEvents, 'Riverside car park by the old boathouse'),
+      // The event's park course (issue #1627) in its meta line.
+      (
+        l10n.clubDetailTabEvents,
+        l10n.eventCourseRuns('Lakeside Loop and Ridge Return Trail 5 km')
+      ),
       (l10n.clubDetailTabMembers, 'Pat Pending'),
       (l10n.clubDetailTabTemplates, 'Club push day with accessory supersets'),
     ]) {

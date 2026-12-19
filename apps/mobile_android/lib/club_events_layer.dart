@@ -11,6 +11,7 @@ import 'package:core_models/core_models.dart' as cm;
 
 import 'catalogue_browse.dart' show compareFoldedNames;
 import 'event_occurrence.dart' show nextLiveInstance;
+import 'event_park_course.dart' show parseEventParkCourse;
 import 'recurrence.dart';
 
 class ClubEvent {
@@ -20,6 +21,7 @@ class ClubEvent {
     required this.next,
     required this.timezone,
     required this.recurring,
+    this.courseName,
   });
 
   final String id;
@@ -30,6 +32,10 @@ class ClubEvent {
   final DateTime next;
   final String? timezone;
   final bool recurring;
+
+  /// The park course the event runs (issue #1627); null when it names none
+  /// or the read could not give it whole.
+  final String? courseName;
 }
 
 class ClubEventsPin {
@@ -94,6 +100,7 @@ List<ClubEventsPin> groupClubEvents(List<cm.PublicEventPin> rows,
           next: next,
           timezone: r.timezone,
           recurring: r.recurrenceFreq != null,
+          courseName: parseEventParkCourse(r.parkCourse)?.name,
         ));
   }
   final pins = <ClubEventsPin>[];

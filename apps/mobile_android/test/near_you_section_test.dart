@@ -229,6 +229,36 @@ void main() {
     expect(find.byIcon(Icons.route), findsOneWidget);
   });
 
+  testWidgets('an event on a park course names the course (issue #1627)',
+      (tester) async {
+    await _pump(tester, fetch: (_) async => [
+          _row('event', 'e1', 900,
+              startsAt: DateTime.utc(2026, 12, 19, 13),
+              details: const {
+                'club_name': 'Riverside Runners',
+                'timezone': 'America/New_York',
+                'park_course': {
+                  'id': 'pc1',
+                  'slug': 'lake-loop',
+                  'status': 'open',
+                  'season_reopens_on': null,
+                  'global_segments': {
+                    'name': 'Lake Loop 5 km',
+                    'distance_m': 5000,
+                  },
+                  'parks': {
+                    'name': 'Pocahontas State Park',
+                    'slug': 'pocahontas',
+                    'region_code': 'US-VA',
+                  },
+                },
+              }),
+        ]);
+    // The course follows the club and comes before the start time.
+    expect(find.textContaining('Riverside Runners · Runs Lake Loop 5 km · Sat'),
+        findsOneWidget);
+  });
+
   testWidgets('a failed read shows the error, and Retry reads again',
       (tester) async {
     var reads = 0;

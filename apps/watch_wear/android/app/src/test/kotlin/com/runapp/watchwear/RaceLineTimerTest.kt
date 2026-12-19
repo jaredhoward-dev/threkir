@@ -312,6 +312,127 @@ class RaceLineTimerTest {
         assertEquals(fin, t.takePendingFinish())
     }
 
+    // The same course re-read with its finish line 3 km on instead of 5.
+    private fun shortened() = lined().copy(
+        distanceM = 3000.0,
+        finishLng = lngAt(3000.0),
+        finishGate = Gate(lat0, lngAt(3000.0), 90.0, 15.0),
+    )
+
+    @Test
+    fun `a changed course before any outcome replaces the one held and the fixes replay against it`() {
+        val t = armedTimer()
+        var cues = 0
+        t.onStartLineCrossed = { cues++ }
+        goAndBind(t)
+        assertNull("3 km into the 5 km copy is no finish", t.runTo(3020.0))
+        assertEquals(1, cues)
+
+        val fin = t.update(live, shortened(), null)
+        assertNotNull("the re-read copy finishes at 3 km, which the log already crossed", fin)
+        assertEquals(shortened(), t.course)
+        assertEquals(RaceFinish.FinishDetection.GATE, fin!!.detection)
+        assertEquals(at(606).toDouble(), fin.epochMs.toDouble(), 2_000.0)
+        assertEquals(RaceFinish.StartKind.LINE, fin.start?.kind)
+        assertEquals("the start is the crossing the log holds", at(6), fin.start!!.epochMs)
+        assertEquals("the replay does not cue the start again", 1, cues)
+        assertEquals(fin, t.takePendingFinish())
+    }
+
+    @Test
+    fun `a lap count that arrives on a re-read applies to the recording under way`() {
+        val t = armedTimer()
+        goAndBind(t)
+        t.runTo(100.0)
+        assertNull("the armed copy has no lap rule", t.lapsMet(130.0))
+
+        assertNull(t.update(live, lined().copy(lapCount = 2), null))
+        assertEquals(2, t.course?.lapCount)
+        assertEquals("one lap of two is not the course", false, t.lapsMet(130.0))
+        assertEquals(at(6), t.start!!.epochMs)
+    }
+
+    @Test
+    fun `an identical course, or none, is not a swap and replays nothing`() {
+        // A log of 0 keeps only the last thousand fixes, so the start-line
+        // crossing is in the detector and no longer in the log: a replay
+        // would lose it.
+        val t = RaceLineTimer(logMax = 0).apply {
+            beginRecording()
+            assertNull(update(armed, lined(), null))
+        }
+        goAndBind(t)
+        t.runTo(100.0)
+        for (i in 1..1000) t.fix(100.0 + i * 0.01, 30 + i, 130.0 + i * 0.01)
+        assertEquals(at(6), t.start!!.epochMs)
+
+        assertNull(t.update(live, lined(), null))
+        assertNull("a failed read hands no course", t.update(live, null, null))
+        assertEquals(lined(), t.course)
+        assertEquals(RaceFinish.StartKind.LINE, t.start?.kind)
+        assertEquals("the detector was not rebuilt", at(6), t.start!!.epochMs)
+
+        t.update(live, lined().copy(lapCount = 2), null)
+        assertFalse(
+            "a changed course does replay, over what the log still holds",
+            t.start?.kind == RaceFinish.StartKind.LINE,
+        )
+    }
+
+    @Test
+    fun `a changed course after a finish is ignored`() {
+        val t = armedTimer()
+        goAndBind(t)
+        val fin = t.runTo(5020.0)!!
+        assertEquals(fin, t.takePendingFinish())
+
+        assertNull(t.update(live, shortened(), null))
+        assertEquals(lined(), t.course)
+        assertEquals(fin, t.finish)
+        assertNull("the finish is not found a second time", t.takePendingFinish())
+    }
+
+    @Test
+    fun `a changed course after an undo is ignored`() {
+        val t = armedTimer()
+        goAndBind(t)
+        t.runTo(5020.0)!!
+        assertTrue(t.voidAutoFinish())
+
+        assertNull(t.update(live, shortened(), null))
+        assertEquals(lined(), t.course)
+        assertFalse("the recording still finishes by hand", t.detecting)
+        assertNull(t.finish)
+        assertEquals(at(6), t.start!!.epochMs)
+    }
+
+    @Test
+    fun `a changed course after Finish race is ignored`() {
+        val t = armedTimer()
+        goAndBind(t)
+        assertNull(t.runTo(3020.0))
+        assertNull("3 km into 5 is outside the finish circle", t.settle())
+
+        assertNull(t.update(live, shortened(), null))
+        assertEquals(lined(), t.course)
+        assertNull(t.finish)
+        assertNull(t.takePendingFinish())
+    }
+
+    @Test
+    fun `a finish line re-armed after a restart moves with a changed course`() {
+        val t = RaceLineTimer().apply { beginRecording() }
+        t.restoreUndone(live.key, null, at(100))
+        assertNull(t.update(live, lined(), null))
+        t.bind()
+        assertNull(t.runTo(3020.0, fromS = 200))
+
+        val fin = t.update(live, shortened(), null)
+        assertNotNull("the line is armed again where the re-read copy puts it", fin)
+        assertEquals(RaceFinish.FinishDetection.GATE, fin!!.detection)
+        assertEquals(shortened(), t.course)
+    }
+
     @Test
     fun `a self-timed attempt times from the start-line crossing`() {
         val t = RaceLineTimer().apply { beginRecording() }
