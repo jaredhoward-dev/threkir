@@ -1266,9 +1266,11 @@ yet.
   a declared parity pair with the web module) and shows
   `EventParkCourseBlock`: "Runs <course>" with the park's name, opening the
   course screen by id, the course's length when the event gives no
-  distance, and the closed or seasonal-closure line. The course times list,
-  the event form's picker, the club and dashboard cards and the park and
-  course screens' group-run list are not on the phone yet.
+  distance, and the closed or seasonal-closure line. The club screen's
+  event rows and next-event card and the Run tab's upcoming-event card say
+  "Runs <course>" as text (the upcoming card's read embeds the course in
+  the RSVP join). The course times list, the event form's picker and the
+  park and course screens' group-run list are not on the phone yet.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
@@ -1278,8 +1280,10 @@ yet.
   active is left out and the event is still listed.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it
-  like any organiser. `post_group_run` takes no course yet; when it does, it
-  only has to put the id in its insert, and the same trigger checks it.
+  like any organiser. `post_group_run` takes the course as
+  `p_park_course_id` (migration `20280221100500`, decisions § 3054) and the
+  same trigger checks it; the web form, posting and editing, carries the
+  same picker. The phone's form has none yet.
 
 - **Upcoming group runs on the park and course pages** (web, decisions
   § 3028). The course page lists the upcoming runs that name the course
