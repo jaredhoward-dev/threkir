@@ -478,11 +478,14 @@ class _ImportScreenState extends State<ImportScreen> {
     final api = widget.apiClient;
     final canSync = api != null && api.userId != null;
     var pushDeferredCount = 0;
+    var alreadyStoredCount = 0;
     if (canSync && savedRuns.isNotEmpty) {
       if (mounted) setState(() => _status = l10n.importStatusSyncingToCloud);
       var landed = const <Run>[];
       try {
-        final outcome = await api.saveRunsBatch(
+        // Adds only: a run the account already holds keeps its own title,
+        // notes and heart rate (decisions § 3019).
+        final outcome = await api.saveImportedRuns(
           savedRuns,
           onProgress: (saved) {
             if (mounted) {
@@ -498,6 +501,14 @@ class _ImportScreenState extends State<ImportScreen> {
           await widget.runStore.markBlocked(outcome.blocked);
         }
         final failed = outcome.failedIds;
+        // The server's copy of a run it already held is the one to keep, as
+        // the Strava queue does; the next refresh brings it here.
+        final stored = outcome.alreadyStored.keys.toSet();
+        if (stored.isNotEmpty) {
+          await widget.runStore.deleteMany(stored);
+          alreadyStoredCount = stored.length;
+          savedRuns.removeWhere((r) => stored.contains(r.id));
+        }
         // Mark only the runs that successfully uploaded — same
         // partial-success contract as SyncService / background_sync. The ones
         // left out are on disk and not on the server, which is the deferral
@@ -533,6 +544,9 @@ class _ImportScreenState extends State<ImportScreen> {
         noGpsNote: noGpsNote,
         l10n: l10n,
       );
+      if (alreadyStoredCount > 0) {
+        _status = '$_status\n${l10n.importStatusAlreadyHere(alreadyStoredCount)}';
+      }
     });
   }
 

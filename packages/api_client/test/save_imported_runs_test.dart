@@ -126,6 +126,14 @@ void main() {
     expect(fake.runWrites, isEmpty);
   });
 
+  test('reports progress as the rows land, for the import screen', () async {
+    final seen = <int>[];
+    await api.saveImportedRuns(
+        [_run('phone-2', 'strava:2'), _run('phone-3', 'strava:3')],
+        onProgress: seen.add);
+    expect(seen.last, 2);
+  });
+
   test('an ordinary save still updates the row it matches', () async {
     await api.saveRunsBatch([_run('phone-2', 'strava:2')]);
     expect(fake.runWrites.single.headers['Prefer'],

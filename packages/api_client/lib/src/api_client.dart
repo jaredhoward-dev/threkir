@@ -1306,7 +1306,10 @@ class ApiClient {
   /// and heart rate another client wrote (decisions § 3019).
   ///
   /// The rows carry no visibility, so each is born private.
-  Future<RunPushOutcome> saveImportedRuns(List<Run> runs) async {
+  Future<RunPushOutcome> saveImportedRuns(
+    List<Run> runs, {
+    void Function(int saved)? onProgress,
+  }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     final externalIds = [
@@ -1329,7 +1332,8 @@ class ApiClient {
     // One with our own id is a push whose answer was lost: it has landed.
     final outcome = await _saveRuns(
         [for (final r in runs) if (storedAs[r.externalId] == null) r],
-        insertOnly: true);
+        insertOnly: true,
+        onProgress: onProgress);
     return RunPushOutcome(
       retryable: outcome.retryable,
       blocked: outcome.blocked,
