@@ -161,7 +161,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
 		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
-		'The one thing it can change is your own session plans, and only once we switch that on',
+		'It can change only the following, each only once we switch it on, and only when you ask it to',
+		'it can log a run, walk, hike or ride you tell it you did, with its date, distance, time and climb but no GPS track or heart rate, saved with your default visibility for new runs',
+		'it can move one of your planned workouts to another day of the same plan week',
+		'It cannot delete or edit a run',
 		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
 		'Deleting a plan does not delete the follow-along sessions you already did with it',
 		'is not one of our sub-processors',
@@ -182,8 +185,8 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
 	assert.ok(
-		notice.includes('The only thing it can change is your own session plans'),
-		'/health-data-notice no longer says the assistant can change only session plans',
+		notice.includes('The only things it can change are your own session plans and your training'),
+		'/health-data-notice no longer names what the assistant can change',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(

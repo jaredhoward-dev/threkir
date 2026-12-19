@@ -172,10 +172,18 @@ test('connected apps list newest first, and revoke names the client', async () =
 });
 
 test('the screen names the session plan writes, limited to the runner\'s own plans', () => {
-	assert.deepEqual(TRAINING_READ.change, ['oauthConsent.changeSessionPlans']);
+	assert.deepEqual(TRAINING_READ.change, ['oauthConsent.changeSessionPlans', 'oauthConsent.changeTraining']);
 	const line = en['oauthConsent.changeSessionPlans'];
 	assert.match(line, /session plans/);
 	assert.match(line, /create, edit and delete/);
 	assert.match(line, /once Threkir switches it on/);
-	assert.match(en['oauthConsent.cannotChange'], /anything other than your own session plans/);
+	assert.match(en['oauthConsent.cannotChange'], /anything not listed above/);
+});
+
+test('the screen names the training writes: a run the runner reports, and a move within the week', () => {
+	const line = en['oauthConsent.changeTraining'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /log a run you tell it you did/);
+	assert.match(line, /no GPS or heart rate/);
+	assert.match(line, /another day of its week/);
 });
