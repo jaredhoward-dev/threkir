@@ -221,15 +221,19 @@ store_current_drive=""
 # behind can hold open. Two bounds keep a stuck drive from holding the step
 # to its time limit, where the runner would orphan it (see
 # store_reap_previous_drive):
-#  - the app must connect within STORE_DRIVE_CONNECT_S (600) of the drive
+#  - the app must connect within STORE_DRIVE_CONNECT_S (600) of its launch
 #    starting; run 50509776558's capture printed nothing for 40 minutes.
 #    On a miss the launch state is printed and drive_exit reads "no-app".
+#    The launch starts with the drive for a prebuilt app (STORE_APP_BINARY),
+#    and otherwise when the drive's own build is done ("✓ Built ..."): a cold
+#    Gradle build alone took 581 s on the Android job, and run 50522649470's
+#    bound, timed from the drive's start, killed it mid-build.
 #  - once the suite has printed its result, the drive gets STORE_DRIVE_EXIT_S
 #    (120) to exit; run 50496497623's preview printed "Some tests failed." and
 #    its drive never exited. On a miss drive_exit reads "hung".
 store_read_drive() {
-  local on_line="$1" line pid="" result_at="" gone=0 connected=""
-  local started=$SECONDS
+  local on_line="$1" line pid="" result_at="" gone=0 connected="" started=""
+  [ -z "${STORE_APP_BINARY:-}" ] || started=$SECONDS
   local limit="${STORE_DRIVE_EXIT_S:-120}" connect_limit="${STORE_DRIVE_CONNECT_S:-600}"
   drive_exit=""
   while true; do
@@ -244,6 +248,7 @@ store_read_drive() {
           return 0 ;;
         *"Some tests failed."*|*"All tests passed!"*) [ -n "$result_at" ] || result_at=$SECONDS ;;
         *"VMServiceFlutterDriver: Connected"*|*"flutter: 00:00 +0:"*) connected=1 ;;
+        *"✓ Built "*) [ -n "$started" ] || started=$SECONDS ;;
       esac
       printf '%s\n' "$line"
       "$on_line" "$line"
@@ -257,7 +262,7 @@ store_read_drive() {
         [ "$gone" -lt 3 ] || return 0
       fi
     fi
-    if [ -z "$connected" ] && [ $((SECONDS - started)) -ge "$connect_limit" ]; then
+    if [ -z "$connected" ] && [ -n "$started" ] && [ $((SECONDS - started)) -ge "$connect_limit" ]; then
       echo "error: the app did not connect to flutter drive within $connect_limit s; its launch state:" >&2
       store_dump_launch_state "$pid" >&2
       store_kill_drive_group "$pid"

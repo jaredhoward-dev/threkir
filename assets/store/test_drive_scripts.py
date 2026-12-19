@@ -28,6 +28,11 @@ if [ "$1" = build ]; then
   exit "${THREKIR_STUB_BUILD_EXIT:-0}"
 fi
 out="${STORE_SCREENSHOTS_DIR:-$STORE_PREVIEW_DIR}"
+# A build that outlasts the connect bound, as a cold Gradle build does.
+if [ -n "${THREKIR_STUB_BUILD_S:-}" ]; then
+  sleep "$THREKIR_STUB_BUILD_S"
+  echo "✓ Built build/app/outputs/flutter-apk/app-profile.apk (92.1MB)"
+fi
 # An app that never connects, as in run 50509776558's capture.
 [ -z "${THREKIR_STUB_NO_APP:-}" ] || sleep 60
 echo "I/flutter: 00:00 +0: starting"
@@ -141,10 +146,26 @@ class DriveScriptTest(unittest.TestCase):
         started = time.monotonic()
         r = self.run_script("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS",
                             CAPTURE_FILES, THREKIR_STUB_NO_APP="1",
+                            THREKIR_STUB_BUILD_S="0",
                             STORE_DRIVE_CONNECT_S="2")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("did not connect to flutter drive within 2 s", r.stderr)
         self.assertIn("---- the drive's processes", r.stderr)
+        self.assertIn("flutter drive exited no-app", r.stderr)
+        self.assertLess(time.monotonic() - started, 30)
+
+    # The bound times the launch, not the drive's own build: run 50522649470
+    # killed the Android capture mid-Gradle-build.
+    def test_the_connect_bound_starts_after_the_drive_builds(self):
+        r = self.run_script("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS",
+                            CAPTURE_FILES, THREKIR_STUB_BUILD_S="4",
+                            STORE_DRIVE_CONNECT_S="2")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        started = time.monotonic()
+        r = self.run_script("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS",
+                            CAPTURE_FILES, THREKIR_STUB_BUILD_S="1",
+                            THREKIR_STUB_NO_APP="1",
+                            STORE_DRIVE_CONNECT_S="2")
         self.assertIn("flutter drive exited no-app", r.stderr)
         self.assertLess(time.monotonic() - started, 30)
 
