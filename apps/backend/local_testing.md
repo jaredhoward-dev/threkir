@@ -139,6 +139,16 @@ node apps/backend/scripts/spike/claude_connector_oauth.mjs
 bin/supabase stop
 ```
 
+The committed end-to-end test (`supabase/functions/mcp/connector_e2e.test.ts`, [decisions § 3048](../../docs/architecture/decisions.md)) takes the same sign-in and then calls every tool through MCP and checks every door a connector token must not open. It needs the full stack (the edge runtime and Storage included) on Auth `v2.200.0`, and it writes a run, a food entry and a session plan for the seed users, so run it on a stack you can reset:
+
+```bash
+mkdir -p apps/backend/supabase/.temp && printf v2.200.0 > apps/backend/supabase/.temp/gotrue-version
+bin/supabase start
+cd apps/backend && MCP_E2E_ANON_KEY=<ANON_KEY from bin/supabase status -o env> deno test --no-check --allow-net --allow-env supabase/functions/mcp/connector_e2e.test.ts
+```
+
+`MCP_E2E_URL` points it at another stack (default `http://127.0.0.1:24321`). With no stack answering it skips and says why; under `CI=true` it fails instead. It spends the runner's per-minute tool-call ceiling on purpose, so a second run within a minute of the first fails at the read steps.
+
 That start command leaves the edge runtime out, so it tests the authorization server only; start the full stack to reach the `mcp` function.
 
 ---
