@@ -83,6 +83,8 @@ insert into anon_callable (fn, why) values
   ('confirm_club_verification_email', 'the address at a club''s claimed domain confirms the email proof from a mailed link with no account; the 192-bit single-use token is the capability'),
   ('confirm_safety_contact_by_token', 'a trusted contact confirms from an emailed link with no account'),
   ('discoverable_routes_in_bbox',     'logged-out map discovery'),
+  ('event_course_times',             'public event page: course times from one occurrence, under the caller''s own row security (issue #1627)'),
+  ('event_distance_m',                'public event page: the event''s distance, or its park course''s when none was given (issue #1627)'),
   ('event_gallery_photos',            'public event page'),
   ('explore_nearest',                 'logged-out map discovery: the empty view''s closest route, race and club event'),
   ('event_next_instance_going_counts','public event page'),

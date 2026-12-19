@@ -142,6 +142,10 @@
 	// a value typed into the gap. Rendering the wizard only once `ready` is
 	// true means it exists only client-side, post-hydration, fully wired.
 	let ready = $state(false);
+	let hydrated = $state(false);
+	onMount(() => {
+		hydrated = true;
+	});
 
 	// Grisnir waits by the trail sign in the side panel, hidden until the
 	// runner's show_mascot is known. A settings read that succeeds with no
@@ -507,7 +511,11 @@
 			>
 				<span class="progress-fill" style="--progress: {step / total}"></span>
 			</div>
-			<button type="button" class="skip-all" onclick={skipOnboarding} disabled={saving}>
+			<!-- Outside the `ready` gate, so a server-rendered page carries it
+			     before hydration attaches its handler: disabled until then, or
+			     the click is dropped. Not tied to `ready`, so a failed prefill
+			     still leaves this way out. -->
+			<button type="button" class="skip-all" onclick={skipOnboarding} disabled={saving || !hydrated}>
 				{m('onboarding.skipOnboarding')}
 			</button>
 		</div>

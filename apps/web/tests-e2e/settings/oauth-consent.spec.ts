@@ -38,14 +38,7 @@ async function owesGates(userId: string, gates: { consent: boolean }): Promise<v
 	if (error) throw error;
 }
 
-// A gate page reached by page.goto is server-rendered, so its controls are on
-// screen before Svelte has bound their handlers: a click in that window lands
-// on inert markup and nothing happens. Run 50498558548 stopped on /onboarding
-// with "Skip onboarding" focused and no write, no toast and no navigation.
-// Both helpers wait for the page's own loading to finish first, as signIn
-// does (fixtures/helpers.ts).
 async function passConsentGate(page: Page): Promise<void> {
-	await page.waitForLoadState('networkidle');
 	const boxes = page.getByRole('checkbox');
 	await boxes.nth(0).check();
 	await boxes.nth(1).check();
@@ -53,7 +46,6 @@ async function passConsentGate(page: Page): Promise<void> {
 }
 
 async function skipOnboarding(page: Page): Promise<void> {
-	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: 'Skip onboarding' }).click();
 }
 
@@ -160,6 +152,9 @@ test.describe('OAuth consent and connected apps', () => {
 		await expect(page.getByRole('dialog', { name: /Cookies/ })).toBeVisible();
 		await page.getByTestId('oauth-consent-approve').click();
 		await expect.poll(() => seen.url?.searchParams.get('code') ?? null).toBeTruthy();
+		// The route sees the request before the navigation commits; a goto in
+		// that gap is interrupted by it (run 50494559200).
+		await page.waitForURL(`${CALLBACK}**`);
 
 		await page.goto('/settings/integrations');
 		const row = page.getByTestId('connected-app-row');
@@ -184,6 +179,7 @@ test.describe('OAuth consent and connected apps', () => {
 		await page.goto(`/oauth/consent?authorization_id=${await startAuthorization()}`);
 		await page.getByTestId('oauth-consent-deny').click();
 		await expect.poll(() => seen.url?.searchParams.get('error') ?? null).toBe('access_denied');
+		await page.waitForURL(`${CALLBACK}**`);
 
 		await page.goto('/settings/integrations');
 		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();

@@ -26690,6 +26690,113 @@ class AppLocalizationsDe extends AppLocalizations {
       'Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.';
 
   @override
+  String eventCourseRuns(String course) {
+    return 'Strecke: $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Streckenlänge $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Diese Strecke ist zurzeit gesperrt. Sieh vor dem Start auf der Streckenseite nach.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Diese Strecke ist saisonal geschlossen. Wieder geöffnet ab $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Diese Strecke ist zurzeit saisonal geschlossen.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Gruppenläufe auf dieser Strecke';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Gruppenläufe in diesem Park';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Veranstaltet von $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Eingetragen von $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'Strecke: $course';
+  }
+
+  @override
+  String get eventCourseTimesTitle => 'Streckenzeiten von diesem Lauf';
+
+  @override
+  String get eventCourseTimesLoading => 'Streckenzeiten werden geladen…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Noch keine Streckenzeiten von diesem Lauf. Eine Zeit erscheint hier, sobald jemand, der zugesagt hat, die Strecke beim Lauf läuft.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Die Streckenzeiten konnten nicht geladen werden.';
+
+  @override
+  String get eventCoursePickerLabel => 'Läuft auf einer Parkstrecke';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder =>
+      'Nach Strecke oder Park suchen';
+
+  @override
+  String get eventCoursePickerHint =>
+      'Gib mindestens zwei Buchstaben ein, um eine offene Parkstrecke zu finden. Die Strecke wird mit dem Event verknüpft, sodass ihre Sperrungen und die Parkregeln dort angezeigt werden.';
+
+  @override
+  String get eventCoursePickerSearching => 'Suche läuft…';
+
+  @override
+  String get eventCoursePickerNoMatches =>
+      'Keine offene Parkstrecke passt dazu.';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      'Die Parkstrecken konnten nicht durchsucht werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
+  String get eventCoursePickerLoading => 'Strecke wird geladen…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'Dieses Event nennt eine Parkstrecke, die gerade nicht angezeigt werden kann.';
+
+  @override
+  String get eventCoursePickerClear => 'Strecke entfernen';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return 'Lass die Distanz leer, dann zeigt der Eintrag die $distance der Strecke.';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'Diese Strecke ist derzeit nicht für Läufer geöffnet und kann deshalb nicht verknüpft werden. Wähle eine andere Strecke oder entferne sie.';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'Das Event wurde nicht gespeichert: Die gewählte Parkstrecke ist derzeit nicht für Läufer geöffnet.';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'Diese Strecke ist derzeit gesperrt. Das Event bleibt mit ihr verknüpft, und solange sie gesperrt ist, werden keine Streckenzeiten erfasst.';
+
+  @override
   String get sessionCheckinTitle => 'Check-in';
 
   @override
@@ -26707,4 +26814,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '$score von 10';
   }
+
+  @override
+  String get eventEditTitle => 'Event bearbeiten';
+
+  @override
+  String get eventEditSave => 'Änderungen speichern';
+
+  @override
+  String get eventEditUpdated => 'Event aktualisiert';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Event-Typ ändern?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'Dieses Event hat aufgezeichnete Rennsitzungen oder Ergebnisse. Wenn du es in einen Kurs oder ein Treffen änderst, werden die Bestenliste und die Rennsteuerung ausgeblendet, und diese Datensätze bleiben verwaist zurück. Fortfahren?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Typ ändern';
 }

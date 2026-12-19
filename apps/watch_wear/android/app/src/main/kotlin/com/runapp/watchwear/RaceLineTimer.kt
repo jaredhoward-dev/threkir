@@ -174,6 +174,8 @@ internal class RaceLineTimer(private val logMax: Int = RACE_FIX_LOG_MAX) {
     var distanceToStartM: Double? = null
         private set
 
+    private val hasOutcome: Boolean get() = finish != null || voided || settled
+
     /// Whether a detector is timing this recording right now.
     val detecting: Boolean get() = detector != null || rearmLine != null
 
@@ -219,8 +221,12 @@ internal class RaceLineTimer(private val logMax: Int = RACE_FIX_LOG_MAX) {
     }
 
     /// Bring the detector up to date with the race the recording is timed
-    /// for, its course and the offset. Returns a finish found by a replay of
-    /// the log (at GO, or when the course arrived), once.
+    /// for, its course and the offset. A [course] that differs from the one
+    /// held replaces it while the race has no outcome (no finish, no undo, not
+    /// settled) and the log is replayed against it, the phone's
+    /// `_prefetchCourse` rule; after an outcome the course held stands.
+    /// Returns a finish found by a replay of the log (at GO, or when the
+    /// course arrived or changed), once.
     fun update(
         target: RaceTarget?,
         course: RaceSessionClient.RaceCourse?,
@@ -237,9 +243,13 @@ internal class RaceLineTimer(private val logMax: Int = RACE_FIX_LOG_MAX) {
             key = target.key
         }
         this.target = target
-        if (course != null && this.course == null) {
+        if (course != null && course != this.course && (this.course == null || !hasOutcome)) {
             this.course = course
-            if (finish == null) detector = null
+            if (finish == null) {
+                detector = null
+                rearmLine = null
+                rearmTried = false
+            }
         }
         return sync()
     }

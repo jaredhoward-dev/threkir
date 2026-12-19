@@ -264,6 +264,7 @@ export const BOARD_READERS = [
 	'private.park_collection_ticks_for',
 	'park_ticks',
 	'my_course_bests',
+	'event_course_times',
 	'private.park_efforts_for',
 	'private.park_challenge_items',
 ];

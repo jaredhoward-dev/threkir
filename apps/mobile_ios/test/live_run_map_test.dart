@@ -7,6 +7,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:ui_kit/ui_kit.dart' show MapControlSeat;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
@@ -374,7 +375,7 @@ void main() {
           expect(stack.bottom, lessThanOrEqualTo(rect.top),
               reason: 'stack $stack over credit $rect');
         }
-        expect(stack.right, screen.width - end - 12);
+        expect(stack.right, screen.width - end - MapControlSeat.end);
         expect(stack.left, greaterThanOrEqualTo(0));
         expect(stack.top, greaterThanOrEqualTo(68),
             reason: 'and stays under the top overlay');
@@ -878,6 +879,28 @@ void main() {
           reason: 'A spectator/host tapping a course marker must hear it '
               'announced as a button with its label, not an unlabeled tap '
               'target.');
+    });
+  });
+
+  group('LiveRunMap.controlStackLifted', () {
+    test('no cards, no lift: the stack rests on its seat', () {
+      expect(LiveRunMap.controlStackLifted(0), 0);
+    });
+
+    test('a negative height is no cards, not a stack pushed down', () {
+      expect(LiveRunMap.controlStackLifted(-1), 0);
+      expect(LiveRunMap.controlStackLifted(-0.001), 0);
+    });
+
+    test('the smallest card already earns the whole seat gap', () {
+      expect(LiveRunMap.controlStackLifted(0.001),
+          closeTo(0.001 + MapControlSeat.gap, 1e-9));
+      expect(LiveRunMap.controlStackLifted(1), 1 + MapControlSeat.gap);
+    });
+
+    test('a column of cards lifts by its height and the seat gap', () {
+      expect(LiveRunMap.controlStackLifted(64), 64 + MapControlSeat.gap);
+      expect(LiveRunMap.controlStackLifted(212.5), 212.5 + MapControlSeat.gap);
     });
   });
 

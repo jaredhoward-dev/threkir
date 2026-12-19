@@ -3423,6 +3423,7 @@ class ApiClient {
           lat: (r['lat'] as num).toDouble(),
           lng: (r['lng'] as num).toDouble(),
           hostRun: r['host_run'] == true,
+          parkCourse: r['park_course'],
         );
       }).toList();
     } catch (e) {

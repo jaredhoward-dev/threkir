@@ -37,7 +37,18 @@ test('one pin per club at the club point, its events soonest first', () => {
 	const pins = groupClubEvents(
 		[
 			row({ id: 'late', starts_at: '2026-12-20T09:00:00Z' }),
-			row({ id: 'soon', starts_at: '2026-12-13T09:00:00Z' }),
+			row({
+				id: 'soon',
+				starts_at: '2026-12-13T09:00:00Z',
+				park_course: {
+					id: 'pc1',
+					slug: 'lake-loop',
+					status: 'open',
+					season_reopens_on: null,
+					global_segments: { name: 'Lake Loop 5 km', distance_m: 5000 },
+					parks: { name: 'Pocahontas State Park', slug: 'pocahontas', region_code: 'US-VA' },
+				},
+			}),
 			row({ id: 'other', club_id: 'c2', club_name: 'Hills', club_slug: 'hills', lat: 41, lng: -74, starts_at: '2026-12-15T09:00:00Z' }),
 		],
 		NOW,
@@ -48,6 +59,11 @@ test('one pin per club at the club point, its events soonest first', () => {
 			['c1', 40.7, -73.9, ['soon', 'late']],
 			['c2', 41, -74, ['other']],
 		],
+	);
+	// An event on a park course names it (issue #1627); one naming none does not.
+	assert.deepEqual(
+		pins[0].events.map((e) => e.courseName),
+		['Lake Loop 5 km', null],
 	);
 });
 

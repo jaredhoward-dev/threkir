@@ -24798,6 +24798,108 @@ class AppLocalizationsJa extends AppLocalizations {
       'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
 
   @override
+  String eventCourseRuns(String course) {
+    return 'コース：$course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'コースの距離 $distance';
+  }
+
+  @override
+  String get eventCourseClosed => 'このコースは現在閉鎖中です。出かける前にコースのページを確認してください。';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'このコースは季節閉鎖中です。$dateに再開します。';
+  }
+
+  @override
+  String get eventCourseSeasonal => 'このコースは現在、季節閉鎖中です。';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'このコースのグループラン';
+
+  @override
+  String get parksGroupRunsParkTitle => 'この公園のグループラン';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return '$name が主催';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return '$name が投稿';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'コース：$course';
+  }
+
+  @override
+  String get eventCourseTimesTitle => 'このランで出たコースタイム';
+
+  @override
+  String get eventCourseTimesLoading => 'コースタイムを読み込み中…';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。';
+
+  @override
+  String get eventCourseTimesFailed => 'コースタイムを読み込めませんでした。';
+
+  @override
+  String get eventCoursePickerLabel => '公園コースを走る';
+
+  @override
+  String get eventCoursePickerSearchPlaceholder => 'コース名または公園名で検索';
+
+  @override
+  String get eventCoursePickerHint =>
+      '2文字以上入力すると、開放中の公園コースを検索できます。コースはイベントにリンクされ、閉鎖情報や公園のルールも一緒に表示されます。';
+
+  @override
+  String get eventCoursePickerSearching => '検索中…';
+
+  @override
+  String get eventCoursePickerNoMatches => '該当する開放中の公園コースはありません。';
+
+  @override
+  String get eventCoursePickerSearchFailed =>
+      '公園コースを検索できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get eventCoursePickerLoading => 'コースを読み込み中…';
+
+  @override
+  String get eventCoursePickerLinkedUnreadable =>
+      'このイベントに設定された公園コースは、現在表示できません。';
+
+  @override
+  String get eventCoursePickerClear => 'コースを外す';
+
+  @override
+  String eventCoursePickerDistanceHint(String distance) {
+    return '距離を空欄にすると、コースの距離（$distance）が表示されます。';
+  }
+
+  @override
+  String get eventCoursePickerNotLive =>
+      'このコースは現在ランナーに開放されていないため、リンクできません。別のコースを選ぶか、コースを外してください。';
+
+  @override
+  String get eventCoursePickerNotLiveSummary =>
+      'イベントは保存されませんでした：選択した公園コースは現在ランナーに開放されていません。';
+
+  @override
+  String get eventCoursePickerClosedNow =>
+      'このコースは現在閉鎖中です。イベントとのリンクは維持されますが、閉鎖中はコースタイムは計測されません。';
+
+  @override
   String get sessionCheckinTitle => 'チェックイン';
 
   @override
@@ -24815,4 +24917,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '10段階中$score';
   }
+
+  @override
+  String get eventEditTitle => 'イベントを編集';
+
+  @override
+  String get eventEditSave => '変更を保存';
+
+  @override
+  String get eventEditUpdated => 'イベントを更新しました';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'イベントの種類を変更しますか？';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？';
+
+  @override
+  String get eventEditCategoryChangeConfirm => '種類を変更';
 }

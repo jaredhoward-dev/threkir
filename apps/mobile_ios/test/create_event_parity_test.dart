@@ -24,6 +24,92 @@ void main() {
   const clubId = 'club-xyz';
   final startsAt = DateTime.utc(2026, 6, 1, 9, 30);
 
+  group('buildCreateEventBody — the park course (issue #1627)', () {
+    test('an athletic event keeps the course; another category drops it', () {
+      final run = SocialService.buildCreateEventBody(
+        authorId: userId,
+        clubId: clubId,
+        title: 'Lake laps',
+        startsAt: startsAt,
+        parkCourseId: 'pc1',
+      );
+      expect(run['park_course_id'], 'pc1');
+      final social = SocialService.buildCreateEventBody(
+        authorId: userId,
+        clubId: clubId,
+        title: 'Picnic',
+        startsAt: startsAt,
+        category: 'social',
+        parkCourseId: 'pc1',
+      );
+      expect(social['park_course_id'], isNull);
+    });
+  });
+
+  group('buildUpdateEventPatch — the edit form (issue #1627)', () {
+    test('an athletic edit writes the course and distance and leaves route, '
+        'pace and race start alone', () {
+      final patch = SocialService.buildUpdateEventPatch(
+        title: '  Lake laps ',
+        category: 'run',
+        distanceM: 5000,
+        parkCourseId: 'pc1',
+        description: '  ',
+        meetLabel: ' North gate ',
+        isPublic: true,
+      );
+      expect(patch['title'], 'Lake laps');
+      expect(patch['park_course_id'], 'pc1');
+      expect(patch['distance_m'], 5000);
+      expect(patch['description'], isNull);
+      expect(patch['meet_label'], 'North gate');
+      for (final kept in [
+        'route_id',
+        'pace_target_sec',
+        'race_start_mode',
+        'race_auto_approve',
+      ]) {
+        expect(patch.containsKey(kept), isFalse, reason: kept);
+      }
+    });
+
+    test('a class or social edit clears the course, distance, route, pace '
+        'and race start, as web does', () {
+      final patch = SocialService.buildUpdateEventPatch(
+        title: 'Yoga',
+        category: 'class',
+        discipline: ' Vinyasa ',
+        distanceM: 5000,
+        parkCourseId: 'pc1',
+        isPublic: false,
+      );
+      expect(patch['park_course_id'], isNull);
+      expect(patch['distance_m'], isNull);
+      expect(patch['discipline'], 'Vinyasa');
+      expect(patch['is_public'], false);
+      expect(patch.containsKey('route_id'), isTrue);
+      expect(patch['route_id'], isNull);
+      expect(patch['pace_target_sec'], isNull);
+      expect(patch['race_start_mode'], 'host_go');
+      expect(patch['race_scheduled_offset_s'], isNull);
+      expect(patch['race_window_open_offset_s'], isNull);
+      expect(patch['race_window_length_s'], isNull);
+      expect(patch['race_auto_approve'], isNull);
+    });
+
+    test('the start is written only when moved, as a UTC instant', () {
+      final untouched = SocialService.buildUpdateEventPatch(
+          title: 'A', category: 'run', isPublic: true);
+      expect(untouched.containsKey('starts_at'), isFalse);
+      final moved = SocialService.buildUpdateEventPatch(
+          title: 'A',
+          category: 'run',
+          isPublic: true,
+          startsAt: DateTime.utc(2026, 6, 1, 9, 30));
+      expect(moved['starts_at'], '2026-06-01T09:30:00.000Z');
+    });
+  });
+
   group('buildCreateEventBody — timestamps are absolute instants', () {
     test('a LOCAL start time is serialized as UTC, not as a naive string', () {
       // The create sheet's date/time pickers build a local DateTime. Serialized

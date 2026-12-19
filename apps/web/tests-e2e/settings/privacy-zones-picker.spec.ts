@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { setUserSetting } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { expectStackSeat } from '../fixtures/map-seat';
 
 const PRIVACY_ZONES_KEY = 'privacy_zones';
 const SEEDED_ZONE = { lat: -37.8136, lng: 144.9631, radius_m: 200, label: 'home' };
@@ -62,6 +63,7 @@ test.describe('/settings/privacy — PrivacyZonePicker (MapLibre modal)', () => 
 		await expect(addButton).toBeDisabled();
 
 		await expect(modal.getByTestId('privacy-zone-locate')).toBeVisible();
+		await expectStackSeat(modal.getByTestId('privacy-zone-controls'));
 
 		await modal.getByRole('button', { name: 'Cancel' }).click();
 		await expect(modal).toHaveCount(0);

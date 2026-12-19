@@ -336,6 +336,10 @@ class PublicEventResult {
   /// host's name, and the row opens the run's own page, never a club.
   final bool hostRun;
 
+  /// The park course the event names (issue #1627), as the read returns it:
+  /// the event reads' `park_course` embed shape, or null. The app parses it.
+  final Object? parkCourse;
+
   const PublicEventResult({
     required this.id,
     required this.clubId,
@@ -354,6 +358,7 @@ class PublicEventResult {
     this.currency,
     this.distanceM,
     this.hostRun = false,
+    this.parkCourse,
   });
 
   factory PublicEventResult.fromRow(Map<String, dynamic> row) {
@@ -377,6 +382,7 @@ class PublicEventResult {
       currency: row['currency'] as String?,
       distanceM: (row['distance_m'] as num?)?.toDouble(),
       hostRun: row['host_run'] == true,
+      parkCourse: row['park_course'],
     );
   }
 }
@@ -771,6 +777,10 @@ class PublicEventPin {
   /// public meeting point.
   final bool hostRun;
 
+  /// The park course the event names (issue #1627), as the read returns it:
+  /// the event reads' `park_course` embed shape, or null. The app parses it.
+  final Object? parkCourse;
+
   const PublicEventPin({
     required this.id,
     required this.title,
@@ -787,6 +797,7 @@ class PublicEventPin {
     required this.lat,
     required this.lng,
     this.hostRun = false,
+    this.parkCourse,
   });
 }
 

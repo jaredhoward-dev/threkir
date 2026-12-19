@@ -4,6 +4,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
+	import EventParkCourse from '#lib/components/EventParkCourse.svelte';
 	import GroupRunForm from '#lib/components/GroupRunForm.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import ReportDialog from '#lib/components/ReportDialog.svelte';
@@ -21,6 +22,7 @@
 	import { fmtPace, formatDistance } from '#lib/format/units.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -199,6 +201,15 @@
 			{/if}
 		</section>
 
+		{#if event.park_course}
+			<EventParkCourse
+				eventId={event.id}
+				course={event.park_course}
+				ownDistanceM={event.distance_m}
+				instanceStart={courseTimesOccurrence(event, new Date())}
+			/>
+		{/if}
+
 		<section class="meet" aria-labelledby="group-run-meet-heading">
 			<h2 id="group-run-meet-heading">{m('groupRun.placeLabel')}</h2>
 			{#if event.meet_label}<p class="meet-label" data-testid="group-run-meet-label">{event.meet_label}</p>{/if}
@@ -279,6 +290,7 @@
 				meetPoint,
 				distance_m: event.distance_m,
 				pace_target_sec: event.pace_target_sec,
+				park_course_id: event.park_course_id ?? null,
 			}}
 			onsaved={async () => {
 				showEdit = false;

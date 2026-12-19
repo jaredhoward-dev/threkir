@@ -3,13 +3,21 @@ import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show MapFirstPage, PageHeading, SkeletonBlock;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        MapChromeInsets,
+        MapControlSeat,
+        MapFirstPage,
+        PageHeading,
+        SkeletonBlock;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/live_spectator_screen.dart';
 import '../lib/widgets/error_state.dart';
+import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/map_attribution.dart' show MapAttribution;
 import 'realtime_drain.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
@@ -881,6 +889,105 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getRect(retry).bottom, lessThanOrEqualTo(640 - 48));
     });
+  });
+
+  group('LiveSpectatorScreen — the map control seat', () {
+    for (final (size, bar, where) in const [
+      (
+        Size(400, 800),
+        FakeViewPadding(top: 24, bottom: 48),
+        'upright over a 3-button bar',
+      ),
+      (
+        Size(800, 400),
+        FakeViewPadding(top: 24, right: 48),
+        'on its side beside a 3-button bar',
+      ),
+      (
+        Size(800, 400),
+        FakeViewPadding(top: 24, bottom: 24),
+        'on its side over a gesture bar',
+      ),
+    ]) {
+      realtimeWidgetTest('$where the control stack takes the map page seat '
+          'and nothing of the map\'s is under a system bar', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewPadding = bar;
+        tester.view.padding = bar;
+        addTearDown(tester.view.reset);
+        final now = DateTime.now().toUtc();
+        final api = _FakeApi(
+          run: _run(
+              durationS: 0,
+              startedAt: now.subtract(const Duration(minutes: 20))),
+          pings: [_ping(now.subtract(const Duration(seconds: 5)))],
+        );
+        await tester.runAsync(() async {
+          await _pumpApi(tester, api);
+          await tester.pump();
+          await tester.pump();
+        });
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.takeException(), isNull);
+
+        final mapFinder = find.byType(LiveRunMap);
+        final map = tester.getRect(mapFinder);
+        final chrome = MapChromeInsets.of(tester.element(mapFinder));
+        final seatEnd = map.right - chrome.right;
+        final foot = map.bottom - chrome.bottom;
+        final stack = tester
+            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+
+        expect(seatEnd - stack.right, closeTo(MapControlSeat.end, 0.5),
+            reason: 'the end inset every map page gives its stack');
+        final base = LiveRunMap.controlStackBase(tester.element(mapFinder),
+            map.width - chrome.left - chrome.right);
+        expect(base, greaterThanOrEqualTo(MapControlSeat.gap));
+        expect(foot - stack.bottom, closeTo(base, 0.5),
+            reason: 'the seat gap above the credit at the foot of the map');
+
+        expect(seatEnd, lessThanOrEqualTo(size.width - bar.right),
+            reason: 'the seat is measured from inside a side bar');
+        expect(foot, lessThanOrEqualTo(size.height - bar.bottom),
+            reason: 'the foot of the map is above the system bar');
+
+        final credits = find.descendant(
+            of: find.byType(MapAttribution), matching: find.byType(Text));
+        expect(credits, findsWidgets);
+        final creditRects = [
+          for (final element in credits.evaluate())
+            tester.getRect(find.byWidget(element.widget)),
+        ];
+        for (final credit in creditRects) {
+          expect(credit.bottom, lessThanOrEqualTo(foot));
+          expect(credit.right, lessThanOrEqualTo(size.width - bar.right));
+          expect(credit.top, greaterThanOrEqualTo(stack.bottom),
+              reason: 'the stack stands above the credit');
+        }
+        // The credits wrap, so the stack stands on their first row.
+        expect(
+            creditRects.map((r) => r.top).reduce((a, b) => a < b ? a : b) -
+                stack.bottom,
+            lessThan(16),
+            reason: 'right above the credit, never floating mid-map');
+
+        for (final key in const [
+          'live-run-map-recentre',
+          'live-run-map-zoom-in',
+          'live-run-map-zoom-out',
+        ]) {
+          final control = find.byKey(ValueKey(key));
+          final rect = tester.getRect(control);
+          expect(rect.width, greaterThanOrEqualTo(48), reason: key);
+          expect(rect.height, greaterThanOrEqualTo(48), reason: key);
+          expect(rect.bottom, lessThanOrEqualTo(foot), reason: key);
+          expect(rect.right, lessThanOrEqualTo(seatEnd), reason: key);
+          expect(control.hitTestable(), findsOneWidget,
+              reason: 'a tap on $key lands on something else');
+        }
+      });
+    }
   });
 
   // The error state is what a spectator opening a link in a dead zone sees

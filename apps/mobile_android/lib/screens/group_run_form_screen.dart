@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 
+import '../event_park_course_picker.dart' show isParkCourseNotLiveError;
 import '../auth_error.dart';
 import '../device_timezone.dart';
 import '../group_run.dart';
@@ -14,6 +15,7 @@ import '../preferences.dart';
 import '../rate_limit_message.dart';
 import '../screen_names.dart';
 import '../social_service.dart';
+import '../widgets/event_park_course_picker.dart';
 import '../widgets/full_screen_form.dart';
 import 'group_run_pin_screen.dart';
 
@@ -30,6 +32,7 @@ class GroupRunExisting {
     required this.lng,
     this.distanceM,
     this.paceTargetSec,
+    this.parkCourseId,
   });
 
   final String id;
@@ -42,6 +45,9 @@ class GroupRunExisting {
   final double lng;
   final double? distanceM;
   final double? paceTargetSec;
+
+  /// The park course the run is on (issue #1627).
+  final String? parkCourseId;
 }
 
 /// "Post a group run", and the host's Edit of one (issue #1623,
@@ -105,6 +111,8 @@ class _GroupRunFormState extends State<GroupRunForm> {
   final _distance = TextEditingController();
   final _paceMin = TextEditingController();
   final _paceSec = TextEditingController();
+  late String? _parkCourseId = widget.existing?.parkCourseId;
+  String? _parkCourseRefusal;
   String _weekday = '';
   String _time = '';
   GroupRunCadence _cadence = GroupRunCadence.weekly;
@@ -141,6 +149,7 @@ class _GroupRunFormState extends State<GroupRunForm> {
         _cadence.wire,
         _place.text,
         '${_point?.latitude},${_point?.longitude}',
+        _parkCourseId ?? '',
         _distance.text,
         _paceMin.text,
         _paceSec.text,
@@ -259,6 +268,7 @@ class _GroupRunFormState extends State<GroupRunForm> {
           lng: point.longitude,
           distanceM: distanceM,
           paceSecPerKm: pace,
+          parkCourseId: _parkCourseId,
           startsAt: moved
               ? nextGroupRunStart(_weekday, _time, existing.timezone)
               : null,
@@ -279,12 +289,21 @@ class _GroupRunFormState extends State<GroupRunForm> {
           publicPlaceAck: _ack,
           distanceM: distanceM,
           paceSecPerKm: pace,
+          parkCourseId: _parkCourseId,
         );
         if (mounted) Navigator.of(context).pop(id);
       }
     } catch (e) {
       debugPrint('GroupRunForm submit failed: $e');
       if (!mounted) return;
+      if (isParkCourseNotLiveError(e)) {
+        setState(() {
+          busy = false;
+          _parkCourseRefusal = l10n.eventCoursePickerNotLive;
+          _error = l10n.eventCoursePickerNotLiveSummary;
+        });
+        return;
+      }
       String? message;
       if (e is PostgrestException) {
         final refusal = groupRunRefusal(code: e.code, message: e.message);
@@ -474,6 +493,16 @@ class _GroupRunFormState extends State<GroupRunForm> {
               key: const ValueKey('group-run-pin-error'),
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: theme.colorScheme.error)),
+        const SizedBox(height: 8),
+        EventParkCoursePicker(
+          social: widget.social,
+          initialCourseId: widget.existing?.parkCourseId,
+          refusal: _parkCourseRefusal,
+          onChanged: (id) => setState(() {
+            _parkCourseId = id;
+            _parkCourseRefusal = null;
+          }),
+        ),
         if (posting) ...[
           const SizedBox(height: 8),
           CheckboxListTile(

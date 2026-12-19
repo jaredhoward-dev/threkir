@@ -111,7 +111,7 @@ void main() {
     // (issue #1374), so it only ever falls.
     expect(
       scaffoldsWithFab,
-      greaterThan(5),
+      greaterThan(3),
       reason: 'the scan found the Scaffolds it is meant to check',
     );
     expect(

@@ -352,6 +352,10 @@
 	--space-xl: 2rem;
 	--space-2xl: 3rem;
 
+	/* The system bar at the screen's foot. The one read of the inset: what
+	   lies on the viewport foot pads this, never env() itself. */
+	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
+
 	/* Tap targets. The product bar is 44 CSS px, which is what the e2e
 	   sweeps assert; this floor sits deliberately above it so sub-pixel
 	   layout (a fractional device pixel ratio, an ancestor transform

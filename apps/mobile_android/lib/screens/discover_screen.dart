@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:ui_kit/ui_kit.dart'
     show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet;
 
+import '../event_park_course.dart' show parseEventParkCourse;
 import '../event_nav.dart';
 import '../fab_clearance.dart';
 import '../geocoding.dart' show GeocodedPlace, geocodePlace;
@@ -588,6 +589,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               _whenLabel(l10n, results[i]),
               _categoryLabel(l10n, results[i].category),
               if (results[i].discipline case final d? when d.isNotEmpty) d,
+              if (parseEventParkCourse(results[i].parkCourse) case final c?)
+                l10n.eventCourseRuns(c.name),
               if (results[i].distanceM case final d?)
                 l10n.discoverDistanceAway(compactDistanceForPref(d)),
             ].join(' · '),

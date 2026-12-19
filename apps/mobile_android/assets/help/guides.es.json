@@ -4086,6 +4086,26 @@
             "text": "Una carrera se compara con los recorridos de parque en nuestros servidores poco después de guardarla o importarla, desde cualquier dispositivo. Un tiempo nuevo puede tardar unos minutos en aparecer en una clasificación."
           }
         ]
+      },
+      {
+        "heading": "Quedadas en un recorrido",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Un club puede hacer su quedada en un recorrido de parque, y también cualquiera que publique una quedada. Cuando crees o edites una salida en grupo o un evento de ciclismo, usa **Se corre en un recorrido de parque** para buscar un recorrido abierto por su nombre o el de su parque, y elígelo. El recorrido queda vinculado al evento, no copiado en él: deja Distancia vacía y el evento muestra la longitud del recorrido."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Al elegir un recorrido se muestran con él las normas del parque: correr en grupo u organizar un evento en un parque puede requerir un permiso del parque, así que consúltalo antes con el parque.",
+              "Solo se puede elegir un recorrido abierto. Si cierra después, el evento mantiene el vínculo e indica que el recorrido está cerrado, o cuándo termina un cierre de temporada.",
+              "La página del evento nombra el recorrido y abre su página. **Tiempos del recorrido en esta salida** muestra los tiempos que hicieron en el recorrido las personas que van a la salida, desde 30 minutos antes de la salida hasta 2 horas después. Son tiempos, no puestos de carrera, y solo ves los tiempos de las carreras que puedes ver.",
+              "En una salida semanal, la lista mantiene los tiempos de la última salida durante un día y después pasa a la semana siguiente.",
+              "La página de un recorrido muestra las próximas cinco quedadas en él en **Quedadas en este recorrido**, y la página de un parque muestra las del parque en **Quedadas en este parque**.",
+              "Para cambiar el recorrido más adelante, edita el evento, o selecciona **Quitar recorrido** para quitarlo. En el teléfono, quien organiza encuentra **Editar evento** en la pantalla del evento."
+            ]
+          }
+        ]
       }
     ],
     "related": [

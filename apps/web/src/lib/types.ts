@@ -3,6 +3,7 @@
 // unions and lazy-loaded client-side fields that the schema alone can't express.
 import type { Database, Json } from './database.types';
 import type { EventGymTemplate } from './social/event_gym_template';
+import type { EventParkCourse } from './social/event_park_course';
 import type { SessionStartMode } from './races/course_gates';
 
 /// A jsonb bag as the column actually holds it.
@@ -887,6 +888,10 @@ export type ClubWithMeta = Club & {
 
 /** `viewer_rsvp` is always for the *next* instance of a recurring series; per-instance RSVPs are queried separately. */
 export type EventWithMeta = Event & {
+	/** The park course the event says it runs (issue #1627); null when it
+	 * names none or the reader cannot see it. Absent on a row no event read
+	 * produced (a just-saved event, until the page reloads it). */
+	park_course?: EventParkCourse | null;
 	attendee_count: number;
 	viewer_rsvp: RsvpStatus | null;
 	/** ISO start of the next occurrence that is still ON — equals `starts_at`

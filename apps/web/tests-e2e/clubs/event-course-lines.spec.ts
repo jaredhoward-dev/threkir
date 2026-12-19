@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { readCount, readRow } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent, insertRoute } from '../fixtures/simulate';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -80,6 +81,7 @@ test.describe('/clubs/[slug]/events/[id] — course start and finish lines', () 
 		});
 		const courseId = await insertCourse(eventId, null);
 		const editor = await openEditor(page, title);
+		await expectStackSeat(editor.getByTestId('course-gate-map-controls'));
 
 		await expect(editor.getByTestId('course-gate-finish-source')).toHaveText('None');
 		await editor.getByTestId('course-gate-finish-place').click();

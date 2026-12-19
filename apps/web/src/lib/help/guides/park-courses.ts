@@ -120,6 +120,26 @@ export const guide: Guide = {
 				},
 			],
 		},
+		{
+			heading: 'Group runs on a course',
+			blocks: [
+				{
+					type: 'p',
+					text: 'A club can hold its group run on a park course, and so can anyone who posts a group run. When you create or edit a Group run or a Cycle, use **Runs a park course** to find an open course by its name or its park\'s name, and pick it. The course is linked to the event, not copied onto it: leave Distance empty and the event shows the course\'s length.',
+				},
+				{
+					type: 'list',
+					items: [
+						'Picking a course shows the park\'s rules with it: a group run or an event in a park may need a permit from the park, so check with the park first.',
+						'Only an open course can be picked. If it closes later, the event keeps the link and says the course is closed, or when a seasonal closure ends.',
+						'The event page names the course and opens its page. **Course times from this run** lists the times that people going to the run set on the course, from 30 minutes before the start to 2 hours after. They are times, not race places, and you only see times from runs you are allowed to see.',
+						'For a weekly run, the list keeps the latest run\'s times for a day after it, then moves on to the next week.',
+						'A course page lists the next five group runs on it under **Group runs on this course**, and a park page lists those in the park under **Group runs in this park**.',
+						'To change the course later, edit the event, or select **Remove course** to take it off. On the phone, an organiser\'s **Edit event** is on the event\'s screen.',
+					],
+				},
+			],
+		},
 	],
 	related: ['how-segment-times-are-measured', 'import-your-history', 'record-your-first-run'],
 };

@@ -4086,6 +4086,26 @@
             "text": "Une course est comparée aux parcours de parc sur nos serveurs peu après son enregistrement ou son import, quel que soit l'appareil. Un nouveau temps peut mettre quelques minutes à apparaître dans un classement."
           }
         ]
+      },
+      {
+        "heading": "Sorties de groupe sur un parcours",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Un club peut organiser sa sortie de groupe sur un parcours de parc, tout comme quiconque publie une sortie de groupe. Quand vous créez ou modifiez une course en groupe ou une sortie à vélo, utilisez **Se court sur un parcours de parc** pour trouver un parcours ouvert par son nom ou par le nom de son parc, puis choisissez-le. Le parcours est lié à l'événement, sans y être copié : laissez Distance vide et l'événement affiche la longueur du parcours."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Choisir un parcours affiche avec lui les règles du parc : une sortie en groupe ou un événement dans un parc peut nécessiter une autorisation du parc. Renseignez-vous auprès de lui avant de venir.",
+              "Seul un parcours ouvert peut être choisi. S'il ferme ensuite, l'événement garde le lien et indique que le parcours est fermé, ou quand une fermeture saisonnière prend fin.",
+              "La page de l'événement nomme le parcours et ouvre sa page. **Temps sur le parcours lors de cette sortie** liste les temps réalisés sur le parcours par les personnes inscrites à la sortie, de 30 minutes avant le départ à 2 heures après. Ce sont des temps, pas des places de course, et vous ne voyez que les temps des sorties que vous avez le droit de voir.",
+              "Pour une sortie hebdomadaire, la liste garde les temps de la dernière sortie pendant une journée, puis passe à la semaine suivante.",
+              "La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**.",
+              "Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Sur le téléphone, un organisateur trouve **Modifier l'événement** sur l'écran de l'événement."
+            ]
+          }
+        ]
       }
     ],
     "related": [

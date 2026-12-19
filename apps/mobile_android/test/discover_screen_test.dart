@@ -76,6 +76,7 @@ PublicEventResult _ev({
   int? priceCents = 1800,
   String? currency = 'usd',
   double? distanceM,
+  Object? parkCourse,
 }) =>
     PublicEventResult(
       id: id,
@@ -94,6 +95,7 @@ PublicEventResult _ev({
       priceCents: priceCents,
       currency: currency,
       distanceM: distanceM,
+      parkCourse: parkCourse,
     );
 
 Widget _wrap(Widget child) => MaterialApp(
@@ -136,6 +138,29 @@ void main() {
     // (The price *filter* row also has a "Free" chip, so we can't assert
     // the absence of "Free" globally — the formatted amount is the proof.)
     expect(find.textContaining('18.00'), findsOneWidget);
+  });
+
+  testWidgets('a run on a park course names the course (issue #1627)',
+      (tester) async {
+    final api = _FakeApi([
+      _ev(category: 'run', discipline: null, parkCourse: const {
+        'id': 'pc1',
+        'slug': 'lake-loop',
+        'status': 'open',
+        'season_reopens_on': null,
+        'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+        'parks': {
+          'name': 'Pocahontas State Park',
+          'slug': 'pocahontas',
+          'region_code': 'US-VA',
+        },
+      }),
+    ]);
+    await tester.pumpWidget(_wrap(
+      DiscoverScreen(api: api, social: SocialService()),
+    ));
+    await _settle(tester);
+    expect(find.textContaining(' · Runs Lake Loop 5 km'), findsOneWidget);
   });
 
   testWidgets('a one-off event card names its date', (tester) async {
