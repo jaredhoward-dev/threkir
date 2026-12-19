@@ -38,6 +38,9 @@ BUNDLE=com.threkir.app
 # by then the app is installed, and this grants them (the list is
 # kRunPermissions in store_capture_kit.dart; a unit test holds the two
 # together). The suite then checks they landed, so a failed grant fails there.
+# The iOS grants are made before the app launches instead
+# (store_grant_ios_permissions in drive_env.sh): one of them terminates a
+# running app.
 grant_run_permissions() {
   case "$STORE_APP" in
     mobile_android)
@@ -46,23 +49,24 @@ grant_run_permissions() {
           || echo "warning: pm grant android.permission.$p failed" >&2
       done
       ;;
-    mobile_ios)
-      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" </dev/null || echo "warning: simctl could not grant location" >&2
-      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" </dev/null || echo "warning: simctl could not grant motion" >&2
-      ;;
   esac
 }
 
 cd "$REPO_ROOT/apps/$STORE_APP"
 store_clear_stale_ios_app
+store_grant_ios_permissions "$DEVICE"
 # flutter drive's output is read line by line for the grant line; every line
-# is echoed for the job log.
+# is echoed for the job log. The loop ends on the exit marker, not at the end
+# of the stream, which a process the drive leaves behind can hold open.
 # The substitution inherits set -e, so its status is taken with || and not
 # read from $? afterwards: a failed drive would end it before the marker.
 drive_exit=""
 while IFS= read -r line; do
   printf '%s\n' "$line"
-  [[ "$line" == THREKIR_DRIVE_EXIT=* ]] && drive_exit="${line#*=}"
+  if [[ "$line" == THREKIR_DRIVE_EXIT=* ]]; then
+    drive_exit="${line#*=}"
+    break
+  fi
   if [[ "$line" == *THREKIR_GRANT_RUN_PERMISSIONS* ]]; then
     grant_run_permissions
   fi

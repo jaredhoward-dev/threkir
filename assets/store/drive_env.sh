@@ -50,3 +50,43 @@ store_clear_stale_ios_app() {
     rm -rf build/ios/iphonesimulator/Runner.app
   fi
 }
+
+# The iOS app's Run-screen permissions, granted before the app is launched.
+# `simctl privacy grant motion` terminates the app if it is running (simctl's
+# help: "Some permission changes will terminate the application if running";
+# location does not, motion does, checked on Xcode 27). Granted mid-run, as
+# record-preview.sh did on THREKIR_PREVIEW_READY, it killed the app under the
+# driver in run 50439139258 ("Service has disappeared"). With a prebuilt app,
+# it is installed first so the grant has an app to land on; flutter drive's
+# own install over it keeps the grants.
+store_grant_ios_permissions() {
+  local device="$1" bundle=com.threkir.app service
+  [ "$STORE_APP" = mobile_ios ] || return 0
+  if [ -n "${STORE_APP_BINARY:-}" ]; then
+    xcrun simctl install "$device" "$STORE_APP_BINARY" </dev/null \
+      || { echo "error: simctl could not install $STORE_APP_BINARY on $device" >&2; return 1; }
+  fi
+  for service in location motion; do
+    xcrun simctl privacy "$device" grant "$service" "$bundle" </dev/null \
+      || { echo "error: simctl could not grant $service to $bundle; the Run screen would stop on its system dialog" >&2; return 1; }
+  done
+}
+
+# Wait up to [seconds] for [pid] (a recorder finishing its file after the
+# signal that stops it), then kill it. Returns 1 if it had to be killed, so a
+# recorder that never finalises fails the run instead of holding the step: in
+# run 50439139258 the preview step printed the drive's exit marker and then
+# sat 15 minutes, until its own limit.
+store_wait_within() {
+  local pid="$1" seconds="$2" waited=0
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$waited" -ge "$seconds" ]; then
+      kill -KILL "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      return 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  wait "$pid" 2>/dev/null || true
+}

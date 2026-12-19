@@ -10,6 +10,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +34,9 @@ sleep 0.5
 for i in $(seq 1 200); do echo "I/flutter: frame $i"; done
 for f in $THREKIR_STUB_FILES; do printf x > "$out/$f"; done
 printf 'All tests passed.'
+# A child left behind with the drive's output still open, as a log reader
+# flutter drive starts can be.
+[ -n "${THREKIR_STUB_LINGER:-}" ] && sleep "$THREKIR_STUB_LINGER" &
 exit "${THREKIR_STUB_EXIT:-0}"
 """
 
@@ -59,7 +63,7 @@ def stub(directory, name, body):
 
 
 class DriveScriptTest(unittest.TestCase):
-    def run_script(self, script, marker, files, exit_code=0):
+    def run_script(self, script, marker, files, exit_code=0, **extra):
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = os.path.join(tmp, "bin")
             os.mkdir(bin_dir)
@@ -71,7 +75,7 @@ class DriveScriptTest(unittest.TestCase):
                        STORE_APP="mobile_android",
                        THREKIR_STUB_MARKER=marker,
                        THREKIR_STUB_FILES=" ".join(files),
-                       THREKIR_STUB_EXIT=str(exit_code))
+                       THREKIR_STUB_EXIT=str(exit_code), **extra)
             return subprocess.run(
                 ["bash", os.path.join(HERE, script), "emulator-5554",
                  os.path.join(tmp, "out")],
@@ -109,11 +113,52 @@ class DriveScriptTest(unittest.TestCase):
                 self.assertIn("THREKIR_DRIVE_EXIT=1", r.stdout)
                 self.assertIn("flutter drive exited 1;", r.stderr)
 
+    # Run 50439139258's preview step printed the exit marker and then sat 15
+    # minutes, until its limit: the read loop waited for an end of stream that
+    # a leftover process held off, or for a recorder that never finished.
+    def test_a_process_left_holding_the_stream_does_not_hold_the_script(self):
+        for script, marker, files in (
+                ("record-preview.sh", "THREKIR_PREVIEW_READY", ["marks.json"]),
+                ("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS", CAPTURE_FILES)):
+            with self.subTest(script=script):
+                started = time.monotonic()
+                r = self.run_script(script, marker, files,
+                                    THREKIR_STUB_LINGER="40")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertLess(time.monotonic() - started, 20)
+
 
 CAPTURE_FILES = ["run-zones.png", "run-splits.png", "run-pacing.png",
                  "progress.png", "plan.png", "coach.png", "session-plan.png",
                  "gym-routine.png", "club.png", "park-course.png",
                  "live-run.png", "bounds.json", "numbers.json"]
+
+
+# Logs each call beside flutter's, so a test can read their order. A privacy
+# grant fails when THREKIR_STUB_PRIVACY_EXIT says so; recordVideo writes its
+# file on SIGINT, or ignores it under THREKIR_STUB_RECORDER_STUCK.
+XCRUN = r"""#!/usr/bin/env bash
+[ -n "${THREKIR_STUB_ARGS:-}" ] && printf 'xcrun %s\n' "$*" >> "$THREKIR_STUB_ARGS"
+if [ "$2" = privacy ]; then exit "${THREKIR_STUB_PRIVACY_EXIT:-0}"; fi
+if [ "$2" = io ]; then
+  # Not a bash trap: bash runs a backgrounded command with SIGINT ignored,
+  # and a shell cannot trap a signal ignored on entry. The real simctl takes
+  # it regardless, as Python's handler does.
+  exec python3 -c "$RECORDER" "${@: -1}"
+fi
+exit 0
+"""
+
+RECORDER = r"""
+import os, signal, sys, time
+def finish(*_):
+    open(sys.argv[1], "w").write("x")
+    sys.exit(0)
+stuck = os.environ.get("THREKIR_STUB_RECORDER_STUCK")
+signal.signal(signal.SIGINT, signal.SIG_IGN if stuck else finish)
+while True:
+    time.sleep(0.2)
+"""
 
 
 class IosPrebuiltAppTest(unittest.TestCase):
@@ -136,13 +181,14 @@ class IosPrebuiltAppTest(unittest.TestCase):
         bin_dir = os.path.join(self.root, "bin")
         os.mkdir(bin_dir)
         stub(bin_dir, "flutter", FLUTTER)
-        stub(bin_dir, "xcrun", "#!/usr/bin/env bash\nexit 0\n")
+        stub(bin_dir, "xcrun", XCRUN)
         self.args = os.path.join(self.root, "flutter-args.txt")
         self.env = dict(os.environ,
                         PATH=bin_dir + os.pathsep + os.environ["PATH"],
                         SUPABASE_ANON_KEY="stub-anon",
                         MAPTILER_KEY="stub-tiles",
                         STORE_APP="mobile_ios",
+                        RECORDER=RECORDER,
                         THREKIR_STUB_ARGS=self.args,
                         THREKIR_STUB_MARKER="THREKIR_GRANT_RUN_PERMISSIONS",
                         THREKIR_STUB_FILES=" ".join(CAPTURE_FILES))
@@ -213,6 +259,67 @@ class IosPrebuiltAppTest(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("is not a built app", r.stderr)
         self.assertFalse(os.path.exists(self.args))
+
+    # `simctl privacy grant motion` terminates a running app, which is how the
+    # preview lost its app under the driver in run 50439139258. Both scripts
+    # install the prebuilt app and grant before flutter drive starts it, and
+    # grant nothing once it runs.
+    def test_permissions_are_granted_before_the_app_launches(self):
+        out = os.path.join(self.root, "apps-out")
+        self.assertEqual(self.run_store("build-ios-apps.sh", out).returncode, 0)
+        for script, name, marker, files in (
+                ("capture.sh", "capture", "THREKIR_GRANT_RUN_PERMISSIONS",
+                 CAPTURE_FILES),
+                ("record-preview.sh", "preview", "THREKIR_PREVIEW_READY",
+                 ["marks.json"])):
+            with self.subTest(script=script):
+                os.remove(self.args)
+                binary = os.path.join(out, name, "Runner.app")
+                r = self.run_store(script, "SIM-UDID",
+                                   os.path.join(self.root, name),
+                                   STORE_APP_BINARY=binary,
+                                   THREKIR_STUB_MARKER=marker,
+                                   THREKIR_STUB_FILES=" ".join(files))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                calls = self.calls()
+                drive = [c[0] for c in calls].index("drive")
+                before = [c[1:] for c in calls[:drive] if c[0] == "xcrun"]
+                self.assertEqual(before, [
+                    ["simctl", "install", "SIM-UDID", binary],
+                    ["simctl", "privacy", "SIM-UDID", "grant", "location",
+                     "com.threkir.app"],
+                    ["simctl", "privacy", "SIM-UDID", "grant", "motion",
+                     "com.threkir.app"]])
+                self.assertFalse([c for c in calls[drive:]
+                                  if c[:3] == ["xcrun", "simctl", "privacy"]])
+
+    def test_a_failed_grant_fails_before_the_drive(self):
+        r = self.run_store("capture.sh", "SIM-UDID",
+                           os.path.join(self.root, "shots"),
+                           THREKIR_STUB_PRIVACY_EXIT="1")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("could not grant location", r.stderr)
+        self.assertNotIn("drive", [c[0] for c in self.calls()])
+
+    def test_a_recorder_that_never_finishes_fails_the_preview(self):
+        started = time.monotonic()
+        r = self.run_store("record-preview.sh", "SIM-UDID",
+                           os.path.join(self.root, "footage"),
+                           THREKIR_STUB_MARKER="THREKIR_PREVIEW_READY",
+                           THREKIR_STUB_FILES="marks.json",
+                           THREKIR_STUB_RECORDER_STUCK="1",
+                           STORE_RECORDER_STOP_S="2")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("did not finish its file within 2 s", r.stderr)
+        self.assertLess(time.monotonic() - started, 20)
+
+    def test_the_ios_recording_is_written_and_kept(self):
+        out = os.path.join(self.root, "footage")
+        r = self.run_store("record-preview.sh", "SIM-UDID", out,
+                           THREKIR_STUB_MARKER="THREKIR_PREVIEW_READY",
+                           THREKIR_STUB_FILES="marks.json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.getsize(os.path.join(out, "recording.mp4")))
 
 
 if __name__ == "__main__":

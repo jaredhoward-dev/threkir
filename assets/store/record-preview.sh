@@ -54,43 +54,52 @@ start_recording() {
       adb -s "$DEVICE" shell -n screenrecord --bit-rate 12000000 /sdcard/threkir-preview.mp4 </dev/null &
       ;;
     mobile_ios)
-      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" </dev/null || true
-      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" </dev/null || true
+      # The permissions were granted before launch (drive_env.sh): granting
+      # motion now would terminate the app being filmed.
       xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$OUT/recording.mp4" </dev/null &
       ;;
   esac
   recorder=$!
 }
 
+# A recorder that does not finish within STORE_RECORDER_STOP_S (60) of being
+# stopped is killed and fails the run, since its file is then incomplete.
 stop_recording() {
   [ -n "$recorder" ] || return 0
+  local pid="$recorder" limit="${STORE_RECORDER_STOP_S:-60}"
+  recorder=""
   case "$STORE_APP" in
     mobile_android)
-      adb -s "$DEVICE" shell pkill -INT screenrecord || true
-      wait "$recorder" || true
+      adb -s "$DEVICE" shell -n pkill -INT screenrecord </dev/null || true
+      store_wait_within "$pid" "$limit" || { echo "error: screenrecord did not stop within $limit s" >&2; return 1; }
       sleep 2
-      adb -s "$DEVICE" pull /sdcard/threkir-preview.mp4 "$OUT/recording.mp4"
+      adb -s "$DEVICE" pull /sdcard/threkir-preview.mp4 "$OUT/recording.mp4" </dev/null
       ;;
     mobile_ios)
-      kill -INT "$recorder" || true
-      wait "$recorder" || true
+      kill -INT "$pid" 2>/dev/null || true
+      store_wait_within "$pid" "$limit" || { echo "error: simctl io recordVideo did not finish its file within $limit s" >&2; return 1; }
       ;;
   esac
-  recorder=""
 }
 trap stop_recording EXIT
 
 cd "$REPO_ROOT/apps/$STORE_APP"
 store_clear_stale_ios_app
+store_grant_ios_permissions "$DEVICE"
 ready_at=""
 drive_exit=""
 # flutter drive's output is read line by line so the recorder starts on the
-# suite's READY line; every line is echoed for the job log.
+# suite's READY line; every line is echoed for the job log. The loop ends on
+# the exit marker, not at the end of the stream, which a process the drive
+# leaves behind can hold open.
 # The substitution inherits set -e, so its status is taken with || and not
 # read from $? afterwards: a failed drive would end it before the marker.
 while IFS= read -r line; do
   printf '%s\n' "$line"
-  [[ "$line" == THREKIR_DRIVE_EXIT=* ]] && drive_exit="${line#*=}"
+  if [[ "$line" == THREKIR_DRIVE_EXIT=* ]]; then
+    drive_exit="${line#*=}"
+    break
+  fi
   if [ -z "$ready_at" ] && [[ "$line" == *THREKIR_PREVIEW_READY* ]]; then
     ready_at=$(date +%s.%N)
     start_recording
