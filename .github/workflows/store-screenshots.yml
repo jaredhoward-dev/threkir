@@ -161,9 +161,15 @@ jobs:
           done
           echo "::error::NDK $version did not install after 3 attempts, so the app cannot build. Nothing here is about the app or its capture."
           exit 1
-      - name: Cache AVD
+      # Restored everywhere, saved only from a run on main. Saved from a PR,
+      # the 2 GB snapshot is an entry only that PR can read, and in run
+      # 50439139258 such entries had the repo's caches at 12.2 GB of a 10 GB
+      # cap: main's Gradle entry was evicted, so this job's Gradle build
+      # fetched everything from Maven Central cold and got 429 Too Many
+      # Requests (the failure ci.yml's "Restore Gradle" comment describes).
+      - name: Restore AVD
         id: avd-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.android/avd/*
@@ -182,6 +188,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "AVD snapshot generated for the cache."
+      - name: Save AVD
+        if: github.ref == 'refs/heads/main' && steps.avd-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: ${{ steps.avd-cache.outputs.cache-primary-key }}
       # The emulator runner runs each script line as its own command, so the
       # flutter drive invocation lives in assets/store/capture.sh.
       - name: Capture the store screens
@@ -487,7 +501,7 @@ jobs:
         # 20 s, so if the runner is killed again its last lines say why.
         run: |
           ( while true; do
-              echo "[resources $(date -u +%T)] $(vm_stat | awk 'NR==1 {ps=$8} /Pages free/ {f=$3} /Pages inactive/ {i=$3} END {printf "free+inactive %.1f GB", (f+i)*ps/1073741824}'), swap $(sysctl -n vm.swapusage | awk '{print $6}'), disk free $(df -h / | awk 'NR==2 {print $4}')"
+              echo "[resources $(date -u +%T)] load $(sysctl -n vm.loadavg | awk '{print $2, $3, $4}'), $(vm_stat | awk 'NR==1 {ps=$8} /Pages free/ {f=$3} /Pages inactive/ {i=$3} END {printf "free+inactive %.1f GB", (f+i)*ps/1073741824}'), swap $(sysctl -n vm.swapusage | awk '{print $6}'), disk free $(df -h / | awk 'NR==2 {print $4}')"
               sleep 20
             done ) &
           sampler=$!
@@ -513,6 +527,27 @@ jobs:
           MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: bash assets/store/record-preview.sh "$SIM_UDID" build/store-preview/ios
+      # Run 50439139258's capture failed on a backend that timed out
+      # (statement timeouts, auth 504s) while the same queries take
+      # milliseconds on a workstation and on the Linux job. What the Colima VM,
+      # its containers and Postgres were doing at that point, and any crash
+      # the simulator app left, are printed here so the next failure says why.
+      - name: Describe the stack and the simulator after a failure
+        if: ${{ !cancelled() && (steps.screens.outcome == 'failure' || steps.preview.outcome == 'failure') }}
+        working-directory: apps/backend
+        run: |
+          echo "load $(sysctl -n vm.loadavg)"
+          docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} mem {{.MemUsage}}' || true
+          colima ssh -- sh -c 'uptime; top -bn1 | head -25' || true
+          DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
+          psql "$DB_URL" -c "select pid, state, wait_event_type, wait_event, now() - query_start as running, left(query, 120) as query from pg_stat_activity where state <> 'idle' order by query_start" || true
+          psql "$DB_URL" -c "select calls, round(mean_exec_time) as mean_ms, round(total_exec_time) as total_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query from pg_stat_statements order by total_exec_time desc limit 20" || true
+          for report in "$HOME"/Library/Logs/DiagnosticReports/Runner*; do
+            [ -e "$report" ] || continue
+            echo "::group::$report"
+            head -120 "$report"
+            echo "::endgroup::"
+          done
       - name: Upload the preview footage
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
