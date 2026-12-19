@@ -531,7 +531,12 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // shell_import_graph_guard.test.ts now names the chain). The total does not
 // show it, because the same bytes are now their own chunk (2874 -> 2875, one
 // more file). 2881 + 1 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2888;
+// Raised again 2888 -> 2899 on the same PR: CI measured 2893 KB across the
+// merge ref (run 50444216612) once the branch carried the cookie card's
+// reserved end-of-page height and main's later work (battery drain, #1649);
+// the largest chunk stayed 299 KB, no dependency changed. 2893 + the same 6 KB
+// of cover.
+export const MAX_CODE_KB = 2899;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
