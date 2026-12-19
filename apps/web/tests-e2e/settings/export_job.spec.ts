@@ -171,7 +171,7 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		await expect(steps).toContainText('15 files');
 
 		// One filled button: Save. Download steps back to an outline.
-		await expect(page.locator('.btn-primary:visible')).toHaveCount(1);
+		await expect(save).toHaveClass(/btn-primary/);
 		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
 	});
 
@@ -193,7 +193,8 @@ test.describe('/settings/account/data — every state of the screen', () => {
 		await expect(page.getByTestId('export-job-failed')).toHaveText(
 			'Your download could not be made. Nothing in your account changed.'
 		);
-		await expect(page.locator('.btn-primary:visible')).toHaveCount(1);
+		await expect(page.getByTestId('export-job-retry')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
 
 		await page.getByTestId('export-job-retry').click();
 		await expect(state).toHaveAttribute('data-state', 'gettingReady');

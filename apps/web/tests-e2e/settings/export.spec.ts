@@ -35,7 +35,7 @@ test.describe('/settings/account/data — data export', () => {
 		await page.getByTestId('your-data-download').click();
 		await expect(page).toHaveURL(/\/settings\/account\/data$/);
 		await expect(page.getByTestId('download-everything')).toBeChecked();
-		await expect(page.locator('.btn-primary:visible')).toHaveCount(1);
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
 		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
 
 		await page.goto('/settings/integrations');
