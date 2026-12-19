@@ -447,6 +447,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             for (final r in results) _stepResultJson(r),
           ],
           MetadataKeys.sessionAdherence: _verdictWire(verdict),
+          if (_discipline?.trim().isNotEmpty ?? false)
+            MetadataKeys.sessionDiscipline: _discipline!.trim(),
           if (_checkin != null) MetadataKeys.sessionCheckin: _checkin!.toJson(),
         },
       );

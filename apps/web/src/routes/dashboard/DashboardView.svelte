@@ -859,7 +859,7 @@
 			const todayGym = gymWorkouts.filter((w) => isWithinWindow(w.started_at, today));
 			const exerciseKcal = exerciseCaloriesForDay({
 				runs: todayRuns.map((r) => ({ distanceM: r.distance_m })),
-				gymSessions: todayGym.map((w) => ({ durationS: w.duration_s })),
+				gymSessions: todayGym.map((w) => ({ durationS: w.duration_s, metadata: w.metadata })),
 				weightKg: weight,
 			});
 			nutritionTargets = computeNutritionTargets({

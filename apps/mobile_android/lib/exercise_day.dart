@@ -43,7 +43,10 @@ import 'exercise_calories.dart';
     if (a.kind == ActivityRow.kindRun) {
       runs.add(RunForCalories((a.summary['distance_m'] as num?)?.toDouble()));
     } else {
-      gym.add(GymSessionForCalories(durationS));
+      // The view's lift summary projects `session_plan_id` and
+      // `session_discipline` under their metadata names, so it reads as the
+      // bag `gymWorkoutMet` expects (migration 20280220130500).
+      gym.add(GymSessionForCalories(durationS, metadata: a.summary));
     }
   }
   return (runs: runs, gym: gym, seconds: seconds);

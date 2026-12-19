@@ -104,7 +104,7 @@
 			goal = effective<WeightGoal>(settings, 'nutrition_goal', 'maintain') ?? 'maintain';
 			exerciseKcal = exerciseCaloriesForDay({
 				runs: todayRuns.map((r) => ({ distanceM: r.distance_m })),
-				gymSessions: todayGym.map((w) => ({ durationS: w.duration_s })),
+				gymSessions: todayGym.map((w) => ({ durationS: w.duration_s, metadata: w.metadata })),
 				weightKg: weight,
 			});
 			recompute();

@@ -75,4 +75,61 @@ void main() {
       0,
     );
   });
+
+  test('sessionDisciplineMet: each family maps to its Compendium MET', () {
+    expect(sessionDisciplineMet('Hatha Yoga'), 2.3);
+    expect(sessionDisciplineMet('Vinyasa flow'), 2.7);
+    expect(sessionDisciplineMet('Power yoga'), 4.0);
+    expect(sessionDisciplineMet('Hot yoga'), 3.0);
+    expect(sessionDisciplineMet('Reformer Pilates'), 2.8);
+    expect(sessionDisciplineMet('Tai chi'), 3.3);
+    expect(sessionDisciplineMet('Stretching'), 2.3);
+    expect(sessionDisciplineMet('HIIT circuit'), 5.0);
+    expect(sessionDisciplineMet('ヨガ'), 2.3);
+    expect(sessionDisciplineMet('Étirements'), 2.3);
+  });
+
+  test('sessionDisciplineMet: a mixed label takes the first family, the lower one', () {
+    expect(sessionDisciplineMet('Strength & Mobility'), 2.3);
+  });
+
+  test('sessionDisciplineMet: blank, missing or unknown -> the session default', () {
+    expect(sessionDisciplineMet(null), sessionDefaultMet);
+    expect(sessionDisciplineMet('   '), sessionDefaultMet);
+    expect(sessionDisciplineMet('Barre'), sessionDefaultMet);
+  });
+
+  test('gymWorkoutMet: a lifting workout is resistance training', () {
+    expect(gymWorkoutMet(null), gymMet);
+    expect(gymWorkoutMet(const <String, dynamic>{}), gymMet);
+    expect(gymWorkoutMet(const {'routine_id': 'r1'}), gymMet);
+    expect(gymWorkoutMet(const {'session_plan_id': ''}), gymMet);
+    expect(gymWorkoutMet(const {'session_plan_id': 7}), gymMet);
+    expect(gymWorkoutMet(const {'session_discipline': 'Yoga'}), gymMet);
+  });
+
+  test('gymWorkoutMet: a session takes its discipline, an old one the default', () {
+    expect(
+      gymWorkoutMet(const {'session_plan_id': 'p1', 'session_discipline': 'Yoga'}),
+      2.3,
+    );
+    expect(gymWorkoutMet(const {'session_plan_id': 'p1'}), sessionDefaultMet);
+    expect(
+      gymWorkoutMet(const {'session_plan_id': 'p1', 'session_discipline': 3}),
+      sessionDefaultMet,
+    );
+  });
+
+  test('exerciseCaloriesForDay: a yoga session is charged at its own MET', () {
+    final total = exerciseCaloriesForDay(
+      runs: const [],
+      gymSessions: const [
+        GymSessionForCalories(3600,
+            metadata: {'session_plan_id': 'p1', 'session_discipline': 'Yoga'}),
+        GymSessionForCalories(3600, metadata: {'routine_id': 'r1'}),
+      ],
+      weightKg: 70,
+    );
+    expect(total, (2.3 * 70 + gymMet * 70).round());
+  });
 }
