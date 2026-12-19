@@ -295,6 +295,9 @@ declare
   v_restored uuid[];
   v_left integer;
 begin
+  -- runs_a_skip_held_activity (20280220100300) skips the insert of a held id
+  -- unless this is set, for this transaction only.
+  perform set_config('threkir.restoring_held_activities', 'on', true);
   with back as (
     insert into runs
     select (jsonb_populate_record(null::runs, h.run)).*
@@ -315,6 +318,7 @@ begin
   on conflict do nothing;
 
   delete from private.held_strava_activities h where h.run_id = any(v_restored);
+  perform set_config('threkir.restoring_held_activities', 'off', true);
 
   select count(*) into v_left from private.held_strava_activities h
    where (p_user_id is null or h.user_id = p_user_id)
