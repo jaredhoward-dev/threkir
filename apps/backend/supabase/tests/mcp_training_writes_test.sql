@@ -5,17 +5,25 @@
 --      manual run is inserted as the app's Add run writes it, private unless
 --      the runner's privacy_default is public, and the insert fires the same
 --      triggers an app save does (a personal record).
---   2. Each payload rule is refused with its own message under MCPV1.
+--      It also completes a joined challenge the run reaches, as the web's
+--      recomputeChallengesForRun does after its insert.
+--   2. Each payload rule is refused with its own message under MCPV1: a
+--      duration of 864000 s (the repair placeholder) while 863999 s is
+--      logged, and a pace faster than any world record on foot (90 s/km) or
+--      on a bike (36 s/km) while the boundary itself is logged.
+--   2b. A repeated request_id returns the first run and writes nothing.
 --   3. Creates stop at 30 a UTC day, spending nothing when refused.
 --   4. A planned workout of the caller's own moves, trading days with the
 --      row on the new day; a same-day move changes nothing.
 --   5. Another runner's workout and a template's are refused as not found; a
---      completed or skipped workout, a day held by a completed workout or a
---      race, a day outside the plan week and a day already past are refused.
+--      completed workout, a day held by a completed workout or a race, a day
+--      outside the plan week and a day already past are refused. A skipped
+--      workout moves, and is traded, keeping its skip, as the app's picker
+--      allows (plan_move.ts).
 --   6. The flag off, or the session gone, refuses both writes.
 --   7. Neither `authenticated` nor `anon` can call them.
 begin;
-select plan(43);
+select plan(60);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -58,7 +66,14 @@ insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m)
 update plan_workouts set manually_completed = true where id = '3e000000-0000-4000-8000-000000000023';
 update plan_workouts set skipped_at = now() where id = '3e000000-0000-4000-8000-000000000025';
 
-create temporary table mcpt (k text primary key, id uuid, is_public boolean, followers_only boolean) on commit drop;
+-- A joined distance challenge A's first logged run (5 km) completes.
+insert into challenges (id, creator_id, title, metric, scope, goal_value, starts_at, ends_at, is_public)
+values ('3e000000-0000-4000-8000-000000000061', '3e000000-0000-4000-8000-0000000000a1', 'Three km', 'distance', 'individual', 3000,
+        now() - interval '3 days', now() + interval '3 days', true);
+insert into challenge_participants (challenge_id, user_id)
+values ('3e000000-0000-4000-8000-000000000061', '3e000000-0000-4000-8000-0000000000a1');
+
+create temporary table mcpt (k text primary key, id uuid, is_public boolean, followers_only boolean, repeated boolean) on commit drop;
 grant all on mcpt to mcp_connector;
 grant usage on schema extensions to mcp_connector;
 
@@ -84,6 +99,14 @@ select ok(exists (select 1 from personal_records
                    where user_id = '3e000000-0000-4000-8000-0000000000a1' and distance = '5k'
                      and run_id = (select id from mcpt where k = 'a')),
   'the insert fires the personal-records trigger, as an app save does');
+select ok(exists (select 1 from challenge_badges
+                   where user_id = '3e000000-0000-4000-8000-0000000000a1'
+                     and challenge_id = '3e000000-0000-4000-8000-000000000061'),
+  'the run that reaches a joined challenge''s goal awards its badge, as the web''s recompute after a save does');
+select ok((select completed_at is not null from challenge_participants
+            where user_id = '3e000000-0000-4000-8000-0000000000a1'
+              and challenge_id = '3e000000-0000-4000-8000-000000000061'),
+  'and stamps the challenge completed');
 
 insert into user_settings (user_id, prefs) values ('3e000000-0000-4000-8000-0000000000a1', '{"privacy_default":"public"}')
   on conflict (user_id) do update set prefs = excluded.prefs;
@@ -107,8 +130,23 @@ select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:0
   'MCPV1', 'duration_s must be a whole number of seconds over 0.', 'a zero duration is refused');
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500.5}') $$,
   'MCPV1', 'duration_s must be a whole number of seconds over 0.', 'a fractional duration is refused');
-select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":1000000,"duration_s":864001}') $$,
-  'MCPV1', 'duration_s is over 240 hours, longer than any single activity.', 'a duration over ten days is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":1000000,"duration_s":864000}') $$,
+  'MCPV1', 'duration_s must be under 240 hours (864000 s); no single activity is that long.',
+  'a duration of exactly 864000 s, the repair placeholder, is refused');
+select lives_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":300000,"duration_s":863999}') $$,
+  'a duration of 863999 s is logged');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":449}') $$,
+  'MCPV1', 'That is faster than 90 s a km, quicker than any world record for a person on foot; the distance or the time is probably in the wrong unit. Send distance_m in metres and duration_s in seconds.',
+  'a run faster than 90 s/km is refused as a unit slip');
+select lives_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":450}') $$,
+  'a run at exactly 90 s/km is logged');
+select throws_ok($$ select mcp_log_manual_run('{"activity_type":"cycle","started_at":"2026-01-01T07:00:00Z","distance_m":10000,"duration_s":359}') $$,
+  'MCPV1', 'That is faster than 36 s a km, quicker than any world record for a ride; the distance or the time is probably in the wrong unit. Send distance_m in metres and duration_s in seconds.',
+  'a ride faster than 36 s/km (100 km/h) is refused as a unit slip');
+select lives_ok($$ select mcp_log_manual_run('{"activity_type":"cycle","started_at":"2026-01-01T07:00:00Z","distance_m":10000,"duration_s":360}') $$,
+  'a ride at exactly 36 s/km is logged');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500,"request_id":"x"}') $$,
+  'MCPV1', 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID.', 'a malformed request_id is refused');
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":0,"duration_s":1500}') $$,
   'MCPV1', 'distance_m must be more than 0.', 'a zero distance is refused');
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":2000001,"duration_s":86400}') $$,
@@ -124,16 +162,40 @@ select throws_ok($$ select mcp_log_manual_run('{"distance_m":5000,"duration_s":1
   'MCPV1', 'started_at is required, as a date and time with its offset.', 'a run with no start is refused');
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"yesterday-ish","distance_m":5000,"duration_s":1500}') $$,
   'MCPV1', 'started_at is not a date and time.', 'an unreadable start is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-12-18T07:30:00","distance_m":5000,"duration_s":1500}') $$,
+  'MCPV1', 'started_at must be a date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.',
+  'a start without an offset is refused, not read in the server''s zone');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-12-18","distance_m":5000,"duration_s":1500}') $$,
+  'MCPV1', 'started_at must be a date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.',
+  'a bare date is refused');
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500,"elevation_gain_m":-5}') $$,
   'MCPV1', 'elevation_gain_m must be between 0 and 20000 metres.', 'a negative climb is refused');
 reset role;
-select is((select count(*)::int from runs where user_id = '3e000000-0000-4000-8000-0000000000a1'), 2,
+select is((select count(*)::int from runs where user_id = '3e000000-0000-4000-8000-0000000000a1'), 5,
   'no refused run was stored');
+
+-- ── 2b. Idempotent by request_id ──
+set local role mcp_connector;
+insert into mcpt (k, id, repeated)
+select 'r1', id, repeated from mcp_log_manual_run(
+  '{"started_at":"2026-01-02T07:00:00Z","distance_m":6000,"duration_s":1800,"request_id":"0b6f2f5e-req-0001"}');
+insert into mcpt (k, id, repeated)
+select 'r2', id, repeated from mcp_log_manual_run(
+  '{"started_at":"2026-01-02T07:00:00Z","distance_m":6000,"duration_s":1800,"request_id":"0b6f2f5e-req-0001"}');
+reset role;
+select is((select id from mcpt where k = 'r2'), (select id from mcpt where k = 'r1'),
+  'a call repeating a request_id returns the run the first call logged');
+select ok((select not repeated from mcpt where k = 'r1') and (select repeated from mcpt where k = 'r2'),
+  'the first call reports a new run, the repeat reports repeated');
+select is((select external_id from runs where id = (select id from mcpt where k = 'r1')), 'mcp:0b6f2f5e-req-0001',
+  'the run carries mcp: and its request_id as its external_id, under the runs'' unique (user_id, external_id)');
+select is((select count(*)::int from runs where user_id = '3e000000-0000-4000-8000-0000000000a1'), 6,
+  'the repeat wrote no second run');
 
 -- ── 3. The daily cap ──
 select is((select sum(count)::int from rate_limits
-            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 2,
-  'each logged run spends one slot of the day, and a refused one spends none');
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 6,
+  'each logged run spends one slot of the day, and a refused one or a repeat spends none');
 update rate_limits set count = 30
  where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day';
 set local role mcp_connector;
@@ -167,8 +229,22 @@ select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000
   'MCPN1', 'No planned workout of yours has that id.', 'a template''s workout is refused as not found');
 select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000023', '2031-03-03') $$,
   'MCPV1', 'That workout is done, so it keeps its day.', 'a completed workout keeps its day');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000025', '2031-03-03') $$,
-  'MCPV1', 'That workout is skipped; unskip it in Threkir before moving it.', 'a skipped workout is refused');
+select is((select swapped_workout_id from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000025', '2031-03-03')),
+  '3e000000-0000-4000-8000-000000000021'::uuid, 'a skipped workout moves, as the app''s picker allows, trading days with the rest day');
+reset role;
+select ok((select scheduled_date = '2031-03-03' and skipped_at is not null
+             from plan_workouts where id = '3e000000-0000-4000-8000-000000000025'),
+  'the skipped workout is on its new day and still skipped');
+set local role mcp_connector;
+select is((select swapped_workout_id from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-03')),
+  '3e000000-0000-4000-8000-000000000025'::uuid, 'a day held by a skipped workout is offered, as in the app, and the two trade days');
+reset role;
+select ok((select scheduled_date = '2031-03-06' and skipped_at is not null
+             from plan_workouts where id = '3e000000-0000-4000-8000-000000000025')
+          and (select scheduled_date = '2031-03-03' and skipped_at is null
+                 from plan_workouts where id = '3e000000-0000-4000-8000-000000000022'),
+  'the skip stays with the skipped workout on its traded day');
+set local role mcp_connector;
 select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-05') $$,
   'MCPV1', 'The workout on 2031-03-05 is done, so it keeps its day.', 'a day held by a completed workout is refused');
 select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-08') $$,

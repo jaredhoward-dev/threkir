@@ -255,7 +255,8 @@ const handler = makeMcpHandler({
     logFood: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
       if (error) throw foodWriteFailure(error);
-      return ((data ?? []) as Record<string, unknown>[]).map(loggedFood);
+      const rows = (data ?? []) as Record<string, unknown>[];
+      return { logged: rows.map(loggedFood), repeated: rows.length > 0 && rows[0].repeated === true };
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):
@@ -264,11 +265,12 @@ const handler = makeMcpHandler({
     logManualRun: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_manual_run', { payload }).single();
       if (error) throw trainingWriteFailure(error, 'manual_run_create_failed');
-      const row = data as { id: string; started_at: string; is_public: boolean; followers_only: boolean };
+      const row = data as { id: string; started_at: string; is_public: boolean; followers_only: boolean; repeated: boolean };
       return {
         run_id: row.id,
         started_at: row.started_at,
         visibility: runVisibility(row.is_public, row.followers_only),
+        repeated: row.repeated === true,
       } satisfies ManualRunResult;
     },
     movePlannedWorkout: async (token, workoutId, newDate) => {

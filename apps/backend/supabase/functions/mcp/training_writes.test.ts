@@ -31,6 +31,7 @@ interface Opts {
   enabled?: boolean | 'throws';
   writes?: 'absent';
   fail?: Error;
+  repeated?: boolean;
 }
 
 function setup(o: Opts = {}) {
@@ -41,7 +42,12 @@ function setup(o: Opts = {}) {
   };
   const trainingWrites: TrainingWriteDeps = {
     logManualRun: (token, payload) =>
-      result('log', token, [payload], { run_id: RUN_ID, started_at: '2026-12-17T12:30:00+00:00', visibility: 'private' as const }),
+      result('log', token, [payload], {
+        run_id: RUN_ID,
+        started_at: '2026-12-17T12:30:00+00:00',
+        visibility: 'private' as const,
+        repeated: o.repeated ?? false,
+      }),
     movePlannedWorkout: (token, id, date) =>
       result('move', token, [id, date], { workout_id: id, from_date: '2031-03-04', to_date: date, swapped_workout_id: SWAPPED_ID }),
   };
@@ -132,7 +138,7 @@ Deno.test('log_manual_run sends the token and only the fields the function reads
   assertEquals(calls.length, 1);
   assertEquals(calls[0].token, TOKEN);
   assertEquals(calls[0].args[0], { activity_type: 'run', ...RUN });
-  assertEquals(res.result.structuredContent, { run_id: RUN_ID, started_at: '2026-12-17T12:30:00+00:00', visibility: 'private' });
+  assertEquals(res.result.structuredContent, { run_id: RUN_ID, started_at: '2026-12-17T12:30:00+00:00', visibility: 'private', repeated: false });
   assertStringIncludes(res.result.content[0].text, 'Only you can see it.');
 });
 
@@ -145,9 +151,41 @@ Deno.test('log_manual_run refuses a start without an offset, or fields the app d
   assert(hr.result?.isError || hr.error, JSON.stringify(hr));
   const swim = await call(handler, 'log_manual_run', { ...RUN, activity_type: 'swim' });
   assert(swim.result?.isError || swim.error, JSON.stringify(swim));
-  const tooLong = await call(handler, 'log_manual_run', { ...RUN, duration_s: 864_001 });
-  assert(tooLong.result?.isError || tooLong.error, JSON.stringify(tooLong));
+  const bareDate = await call(handler, 'log_manual_run', { ...RUN, started_at: '2026-12-17' });
+  assert(bareDate.result.isError);
+  assertStringIncludes(bareDate.result.content[0].text, 'with its offset');
+  const placeholder = await call(handler, 'log_manual_run', { ...RUN, duration_s: 864_000 });
+  assert(placeholder.result?.isError || placeholder.error, JSON.stringify(placeholder));
+  const badRequest = await call(handler, 'log_manual_run', { ...RUN, request_id: 'x' });
+  assert(badRequest.result?.isError || badRequest.error, JSON.stringify(badRequest));
   assertEquals(calls.length, 0);
+});
+
+Deno.test('log_manual_run takes 863999 s, the longest duration under the repair placeholder', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'log_manual_run', { ...RUN, distance_m: 300_000, duration_s: 863_999 });
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals(calls.length, 1);
+});
+
+Deno.test('log_manual_run passes a request_id, and says so when the run was already logged', async () => {
+  const { handler, calls } = setup({ repeated: true });
+  const requestId = '0b6f2f5e-7c1d-4a8e-9f00-1234567890ab';
+  const res = await call(handler, 'log_manual_run', { ...RUN, request_id: requestId });
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals(calls[0].args[0], { activity_type: 'run', ...RUN, request_id: requestId });
+  assertEquals(res.result.structuredContent.repeated, true);
+  assertStringIncludes(res.result.content[0].text, 'already logged by an earlier call with this request_id; nothing new was added');
+});
+
+Deno.test('the log description asks for a request_id per write, and the move description lets a skipped workout move', async () => {
+  const { handler } = setup();
+  const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string; inputSchema: { properties: Record<string, Record<string, unknown>> } }>;
+  const log = list.find((t) => t.name === 'log_manual_run');
+  assertStringIncludes(log?.description ?? '', 'Send a fresh request_id with every run');
+  assertEquals(log?.inputSchema.properties.duration_s.exclusiveMaximum, 864_000);
+  assertEquals(log?.inputSchema.properties.request_id.type, 'string');
+  assertStringIncludes(list.find((t) => t.name === 'move_planned_workout')?.description ?? '', 'A skipped workout can move');
 });
 
 Deno.test('move_planned_workout passes the workout and date, and names the swapped workout', async () => {
@@ -207,7 +245,8 @@ Deno.test('the helpers: offsets, calendar dates, payload, visibility and texts',
   assertEquals(manualRunPayload({ ...RUN, elevation_gain_m: null }), { activity_type: 'run', ...RUN });
   assertEquals(manualRunPayload({ ...RUN, activity_type: 'hike', elevation_gain_m: 300 }), { activity_type: 'hike', ...RUN, elevation_gain_m: 300 });
   assertEquals([runVisibility(true, false), runVisibility(false, true), runVisibility(false, false)], ['public', 'followers', 'private']);
-  assertStringIncludes(manualRunText({ run_id: RUN_ID, started_at: 'x', visibility: 'public' }), 'It is public');
+  assertStringIncludes(manualRunText({ run_id: RUN_ID, started_at: 'x', visibility: 'public', repeated: false }), 'It is public');
+  assertEquals(manualRunPayload({ ...RUN, request_id: 'abcdefgh' }), { activity_type: 'run', ...RUN, request_id: 'abcdefgh' });
   assertEquals(
     moveText({ workout_id: WORKOUT_ID, from_date: '2031-03-06', to_date: '2031-03-06', swapped_workout_id: null }),
     'That workout is already on 2031-03-06; nothing changed.',

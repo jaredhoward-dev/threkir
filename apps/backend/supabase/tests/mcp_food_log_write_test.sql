@@ -6,14 +6,18 @@
 --      the web's insert sets, and gets the rows back in payload order.
 --   2. A user_id in the payload is ignored: the row is the token user's.
 --   3. Each payload rule is refused with a message naming the entry, and a
---      bad entry anywhere in a batch writes nothing.
+--      bad entry anywhere in a batch writes nothing; a time without its
+--      offset, or a bare date, is refused rather than read in the server's
+--      zone.
+--   3b. A repeated request_id returns the first call's entries and writes and
+--      spends nothing.
 --   4. The daily entry limit counts entries, refuses past 100, and spends
 --      nothing when refused.
 --   5. Either flag off, no health-data consent, or the session gone refuses
 --      the write.
 --   6. Neither `authenticated` nor `anon` can call the functions.
 begin;
-select plan(31);
+select plan(37);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -46,7 +50,7 @@ select is(
          {"item_name": "Apple", "meal_slot": "snack", "calories": 95}
        ]
      }$j$::jsonb || jsonb_build_object('started_at', to_char(now() - interval '2 hours', 'YYYY-MM-DD"T"HH24:MI:SSOF')))
-       with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, n)),
+       with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, repeated, n)),
   'Rice/lunch/205.3,Apple/snack/95.0',
   'log_food returns the entries in order, trimmed, slotted and rounded to one decimal');
 
@@ -104,6 +108,14 @@ select throws_ok($$ select mcp_log_food(jsonb_build_object('started_at', (now() 
   'MCPV1', 'started_at is more than 30 days ago; log older meals in Threkir', 'a time more than 30 days back is refused');
 select throws_ok($$ select mcp_log_food('{"started_at":"yesterday lunchtime","entries":[{"item_name":"A"}]}'::jsonb) $$,
   'MCPV1', 'started_at must be a date and time, e.g. 2026-12-18T12:30:00Z', 'an unreadable time is refused');
+select throws_ok($$ select mcp_log_food('{"started_at":"2026-12-18T07:30:00","entries":[{"item_name":"A"}]}'::jsonb) $$,
+  'MCPV1', 'started_at must be a date and time with its offset, e.g. 2026-12-18T12:30:00-05:00',
+  'a time without an offset is refused, not read in the server''s zone');
+select throws_ok($$ select mcp_log_food('{"started_at":"2026-12-18","entries":[{"item_name":"A"}]}'::jsonb) $$,
+  'MCPV1', 'started_at must be a date and time with its offset, e.g. 2026-12-18T12:30:00-05:00',
+  'a bare date is refused');
+select throws_ok($$ select mcp_log_food('{"request_id":"x","entries":[{"item_name":"A"}]}'::jsonb) $$,
+  'MCPV1', 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID', 'a malformed request_id is refused');
 select throws_ok(
   $$ select mcp_log_food(jsonb_build_object('entries', (select jsonb_agg(jsonb_build_object('item_name', 'F' || g)) from generate_series(1, 21) g))) $$,
   'MCPV1', 'at most 20 entries a call; log the rest in another call', 'more than 20 entries a call is refused');
@@ -113,11 +125,34 @@ reset role;
 select is((select count(*)::int from food_log where item_name = 'Good'), 0,
   'a refused batch writes none of its entries');
 
+-- ── 3b. Idempotent by request_id ──
+create temporary table mcpf (k text, item_name text, repeated boolean, n bigint) on commit drop;
+grant all on mcpf to mcp_connector;
+set local role mcp_connector;
+insert into mcpf
+select 'first', r.item_name, r.repeated, r.n
+  from mcp_log_food('{"request_id":"7c1d-req-0001","entries":[{"item_name":"Soup"},{"item_name":"Bread"}]}'::jsonb)
+  with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, repeated, n);
+insert into mcpf
+select 'again', r.item_name, r.repeated, r.n
+  from mcp_log_food('{"request_id":"7c1d-req-0001","entries":[{"item_name":"Soup"},{"item_name":"Bread"}]}'::jsonb)
+  with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, repeated, n);
+reset role;
+select is((select string_agg(item_name, ',' order by n) from mcpf where k = 'again'), 'Soup,Bread',
+  'a call repeating a request_id returns the first call''s entries, in order');
+select ok((select bool_and(not repeated) from mcpf where k = 'first') and (select bool_and(repeated) from mcpf where k = 'again'),
+  'the first call reports new entries, the repeat reports repeated');
+select is((select string_agg(external_id, ',' order by external_id) from food_log
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and item_name in ('Soup', 'Bread')),
+  'mcp:7c1d-req-0001:1,mcp:7c1d-req-0001:2',
+  'the meal was written once, each entry under mcp:<request_id>:<n>');
+
 -- ── 4. Daily entry limit ──
--- Four entries so far (Rice, Apple, Tea, Toast); refused calls spent nothing.
+-- Six entries so far (Rice, Apple, Tea, Toast, Soup, Bread); refused calls
+-- and the repeat spent nothing.
 select is((select sum(count)::int from rate_limits
-            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_food_log_create_day'), 4,
-  'each entry spends one slot of the day, and a refused call spends none');
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_food_log_create_day'), 6,
+  'each entry spends one slot of the day, and a refused or repeated call spends none');
 update rate_limits set count = 99
  where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_food_log_create_day';
 set local role mcp_connector;

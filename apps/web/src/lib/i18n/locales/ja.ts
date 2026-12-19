@@ -8847,7 +8847,7 @@ export const messages = {
 	"oauthConsent.changeHeading": "変更できるもの",
 	"oauthConsent.changeSessionPlans": "Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランやその他のデータは変更されません。",
 	"oauthConsent.changeFoodLog": "Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・たんぱく質・炭水化物・脂質）。既存の項目の編集や削除はできません。",
-	"oauthConsent.changeTraining": "Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトを同じ週の別の日へ移動すること。",
+	"oauthConsent.changeTraining": "Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトを同じ週の別の日へ移動すること。記録されたランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。",
 	"oauthConsent.cannotTracks": "GPSトラックや走った場所",
 	"oauthConsent.cannotHeartRate": "心拍数",
 	"oauthConsent.cannotHealth": "StravaやGarminから取り込んだラン、AppleヘルスケアやHealth Connectのデータ",

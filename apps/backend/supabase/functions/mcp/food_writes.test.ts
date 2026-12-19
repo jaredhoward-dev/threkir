@@ -52,6 +52,7 @@ interface Opts {
   listFails?: boolean;
   timeZone?: string;
   overCeiling?: boolean;
+  repeated?: boolean;
 }
 
 function setup(o: Opts = {}) {
@@ -66,7 +67,7 @@ function setup(o: Opts = {}) {
   const foodWrites: FoodWriteDeps = {
     logFood: (token, payload) => {
       calls.push({ dep: 'log', token, args: [payload] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve(LOGGED);
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ logged: LOGGED, repeated: o.repeated ?? false });
     },
   };
   const deps: McpDeps = {
@@ -165,6 +166,9 @@ Deno.test('log_food sends the token and only the fields the function reads, and 
 Deno.test('log_food refuses out-of-range input before calling', async () => {
   const { handler, calls } = setup();
   for (const args of [
+    { started_at: '2026-12-18T07:30:00', entries: [{ item_name: 'A' }] },
+    { started_at: '2026-12-18', entries: [{ item_name: 'A' }] },
+    { request_id: 'x', entries: [{ item_name: 'A' }] },
     { entries: [] },
     { entries: [{ item_name: 'A', calories: 10001 }] },
     { entries: [{ item_name: 'A', protein_g: -1 }] },
@@ -196,6 +200,17 @@ Deno.test('log_food returns what was logged and the day\'s new totals, in the ru
   }]);
   assertStringIncludes(res.result.content[0].text, 'Logged 2 food entries: Oats, Coffee.');
   assertStringIncludes(res.result.content[0].text, '2026-12-18 now totals 405 kcal');
+});
+
+Deno.test('log_food passes a request_id, and says so when the meal was already logged', async () => {
+  const { handler, calls } = setup({ repeated: true });
+  const res = await call(handler, { ...MEAL, request_id: '7c1d-req-0001' } as unknown as Record<string, unknown>);
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).request_id, '7c1d-req-0001');
+  assertEquals(res.result.structuredContent.repeated, true);
+  assertStringIncludes(res.result.content[0].text, 'already logged by an earlier call with this request_id; nothing new was added');
+  const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string }>;
+  assertStringIncludes(list.find((t) => t.name === 'log_food')?.description ?? '', 'send a fresh request_id with every meal');
 });
 
 Deno.test('a failed totals read after the write still reports the log, so Claude does not log twice', async () => {
@@ -235,6 +250,7 @@ Deno.test('foodPayload keeps only the fields the function reads and fills nulls'
   assertEquals(foodPayload({ entries: [{ item_name: 'Tea' }] }), {
     started_at: null,
     meal_slot: null,
+    request_id: null,
     entries: [{ item_name: 'Tea', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null }],
   });
 });

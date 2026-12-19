@@ -11,12 +11,24 @@
 export const MANUAL_RUN_ACTIVITY_TYPES = ['run', 'walk', 'hike', 'cycle', 'stroller'] as const;
 export type ManualRunActivityType = (typeof MANUAL_RUN_ACTIVITY_TYPES)[number];
 
-/// MAX_RUN_DURATION_S (web runs/run_duration.ts, runs_duration_s_max_check).
+/// MAX_RUN_DURATION_S (web runs/run_duration.ts), an exclusive bound: the web
+/// form refuses a total of 864000 s or more, because exactly 864000 s is the
+/// placeholder a repaired run carries (decisions § 2464).
 export const MANUAL_RUN_MAX_DURATION_S = 864_000;
 /// The function's bound on a single activity (decisions § 3045).
 export const MANUAL_RUN_MAX_DISTANCE_M = 2_000_000;
 export const MANUAL_RUN_MAX_ELEVATION_M = 20_000;
 export const MANUAL_RUNS_A_DAY = 30;
+
+/// A caller-chosen id for one logical write, stored as `mcp:<request_id>` in
+/// external_id so a retried call returns the first write (decisions § 3045).
+export const REQUEST_ID_PATTERN = '^[A-Za-z0-9_-]{8,64}$';
+export const REQUEST_ID_SCHEMA = {
+  type: 'string',
+  pattern: REQUEST_ID_PATTERN,
+  description:
+    'A new UUID you make up for this one write. Send the same request_id again only to retry the same write (after a timeout or a lost reply): a repeat returns the first result and adds nothing.',
+} as const;
 
 // Type aliases rather than interfaces: a payload must pass as supabase-js
 // `Json` and a result as a tool's structuredContent (session_writes.ts).
@@ -27,6 +39,7 @@ export type ManualRunPayload = {
   distance_m: number;
   duration_s: number;
   elevation_gain_m?: number | null;
+  request_id?: string;
 };
 
 export type RunVisibility = 'public' | 'followers' | 'private';
@@ -35,6 +48,8 @@ export type ManualRunResult = {
   run_id: string;
   started_at: string;
   visibility: RunVisibility;
+  /// True when an earlier call with the same request_id logged this run.
+  repeated: boolean;
 };
 
 export type MoveWorkoutResult = {
@@ -85,8 +100,10 @@ export function trainingWriteErrorText(err: unknown, tool: TrainingWriteTool): s
 }
 
 /// A timestamp with its offset: a bare local time would be read in the
-/// server's zone and land the run on the wrong day.
-const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+/// server's zone and land the entry on the wrong day. The source doubles as a
+/// tool schema's `pattern`.
+export const TIMESTAMP_WITH_OFFSET_PATTERN = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$';
+const ISO_WITH_OFFSET = new RegExp(TIMESTAMP_WITH_OFFSET_PATTERN);
 export const isTimestampWithOffset = (v: string): boolean => ISO_WITH_OFFSET.test(v) && !Number.isNaN(Date.parse(v));
 
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -108,6 +125,7 @@ export function manualRunPayload(args: ManualRunPayload): ManualRunPayload {
     ...(args.elevation_gain_m === undefined || args.elevation_gain_m === null
       ? {}
       : { elevation_gain_m: args.elevation_gain_m }),
+    ...(args.request_id === undefined ? {} : { request_id: args.request_id }),
   };
 }
 
@@ -123,6 +141,9 @@ const VISIBILITY_TEXT: Record<RunVisibility, string> = {
 };
 
 export function manualRunText(r: ManualRunResult): string {
+  if (r.repeated) {
+    return `Run ${r.run_id} was already logged by an earlier call with this request_id; nothing new was added. ${VISIBILITY_TEXT[r.visibility]}`;
+  }
   return `Logged run ${r.run_id}. ${VISIBILITY_TEXT[r.visibility]}`;
 }
 
