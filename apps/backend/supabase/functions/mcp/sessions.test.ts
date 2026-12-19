@@ -111,6 +111,7 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
       );
     },
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
   };
@@ -272,6 +273,7 @@ Deno.test('empty states say so plainly, and no plan titles are asked for no sess
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
   });

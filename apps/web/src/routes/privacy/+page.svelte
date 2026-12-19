@@ -445,6 +445,11 @@
 		terms and privacy policy, which you agreed to with that provider, including whether it keeps
 		your conversations or uses them to improve its models. Read those terms before you connect.
 	</p>
+	<p data-testid="ai-connector-record">
+		We keep a record of which tools a connected assistant used and when, and whether each call
+		worked, for 90 days. It holds the names of the options the assistant passed, never what it read
+		or what you asked it. The record is in your data export and is deleted with your account.
+	</p>
 	<p data-testid="ai-connector-revoke">
 		To stop it, open <strong>Settings → Integrations → Connected apps</strong> and disconnect the assistant: its
 		access ends at once, and it can read nothing more until you connect it again. Deleting your

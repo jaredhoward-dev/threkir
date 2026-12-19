@@ -61,6 +61,7 @@ function setup(o: Opts = {}) {
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, training_write: o.enabled ?? true }),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(null),
     listActivePlans: () => Promise.resolve([]),

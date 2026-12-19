@@ -199,6 +199,16 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'rate_limit_failed');
     return data.allowed ? { allowed: true } : { allowed: false, retryAfterSeconds: data.retry_after_seconds };
   },
+  // Argument names only, never values (audit.ts); the function takes the
+  // user and the OAuth client from the token.
+  recordToolCall: async (token, call) => {
+    const { error } = await userClient(token).rpc('mcp_record_tool_call', {
+      p_tool: call.tool,
+      p_arg_keys: call.argKeys,
+      p_outcome: call.outcome,
+    });
+    if (error) throw new Error(error.code ?? 'audit_write_failed');
+  },
   nutrition: {
     // A narrow boolean for the token's own user (migration
     // 20280219100000): the connector role is never granted get_my_profile(),

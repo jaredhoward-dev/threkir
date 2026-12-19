@@ -5,9 +5,11 @@
 ///
 /// Every tool goes through it, the ones registered later included: the wrapper
 /// replaces `registerTool` before any tool is registered, so a tool cannot be
-/// added without it. Discovery, initialize and tools/list spend nothing.
+/// added without it. Discovery, initialize and tools/list spend nothing. The
+/// same wrapper records each call's outcome (audit.ts, decisions § 3051).
 
 import type { AuthInfo, McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { auditToolCall, outcomeOf, type RecordToolCall } from './audit.ts';
 
 export type ToolCallSpend = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
@@ -40,21 +42,48 @@ function refusal(text: string) {
 /// should see and act on (here, wait and tell the runner) in the tool result,
 /// and keeps JSON-RPC errors for protocol faults (unknown tool, bad params).
 export async function toolCallRefusal(spend: SpendToolCall, auth: AuthInfo | undefined) {
-  if (!auth) return refusal(RATE_LIMIT_UNAVAILABLE);
+  return (await toolCallVerdict(spend, auth))?.result ?? null;
+}
+
+/// The limiter's verdict with the audit outcome it is recorded as; null when
+/// the call may run.
+export async function toolCallVerdict(
+  spend: SpendToolCall,
+  auth: AuthInfo | undefined,
+): Promise<{ result: ReturnType<typeof refusal>; outcome: 'rate_limited' | 'limit_unavailable' } | null> {
+  if (!auth) return { result: refusal(RATE_LIMIT_UNAVAILABLE), outcome: 'limit_unavailable' };
   let verdict: ToolCallSpend;
   try {
     verdict = await spend(auth.token);
   } catch {
-    return refusal(RATE_LIMIT_UNAVAILABLE);
+    return { result: refusal(RATE_LIMIT_UNAVAILABLE), outcome: 'limit_unavailable' };
   }
-  return verdict.allowed ? null : refusal(rateLimitedText(verdict.retryAfterSeconds));
+  return verdict.allowed ? null : { result: refusal(rateLimitedText(verdict.retryAfterSeconds)), outcome: 'rate_limited' };
 }
 
-export function limitToolCalls(server: McpServer, spend: SpendToolCall): void {
+/// Wraps `registerTool` so every tool, the ones registered later included,
+/// is limited and then audited (audit.ts): the limiter decides first, so a
+/// refused call is recorded as refused, and the tool runs only when allowed.
+export function limitToolCalls(server: McpServer, spend: SpendToolCall, record: RecordToolCall): void {
   const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
   server.registerTool = ((name: string, config: unknown, cb: (...a: unknown[]) => unknown) =>
     register(name, config, async (...cbArgs: unknown[]) => {
       const ctx = cbArgs[cbArgs.length - 1] as { http?: { authInfo?: AuthInfo } } | undefined;
-      return (await toolCallRefusal(spend, ctx?.http?.authInfo)) ?? cb(...cbArgs);
+      const auth = ctx?.http?.authInfo;
+      const args = cbArgs.length > 1 ? cbArgs[0] : undefined;
+      const refused = await toolCallVerdict(spend, auth);
+      if (refused) {
+        await auditToolCall(record, auth, name, args, refused.outcome);
+        return refused.result;
+      }
+      let result: unknown;
+      try {
+        result = await cb(...cbArgs);
+      } catch (e) {
+        await auditToolCall(record, auth, name, args, 'error');
+        throw e;
+      }
+      await auditToolCall(record, auth, name, args, outcomeOf(result));
+      return result;
     })) as typeof server.registerTool;
 }

@@ -92,6 +92,7 @@ import {
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
+import type { RecordToolCall } from './audit.ts';
 import {
   dayTotals,
   FOOD_WRITE_MAX_ENTRIES,
@@ -191,6 +192,9 @@ export interface McpDeps {
   /// Spends one tool call against the token user's ceiling before any tool
   /// runs; a refusal or a failure to ask answers a tool error (rate_limit.ts).
   spendToolCall: SpendToolCall;
+  /// Records each tools/call outcome, after the limiter's decision, as the
+  /// token's user (audit.ts). A failure is logged and the call goes on.
+  recordToolCall: RecordToolCall;
   /// Absent, or the `plan_write` flag off for the request, and the session
   /// plan write tools are not registered at all. The write functions read the
   /// same flag (decisions § 3042).
@@ -268,7 +272,7 @@ function toolError(text: string) {
 
 function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
-  limitToolCalls(server, deps.spendToolCall);
+  limitToolCalls(server, deps.spendToolCall, deps.recordToolCall);
 
   server.registerTool(
     'list_recent_runs',
