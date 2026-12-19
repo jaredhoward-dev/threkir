@@ -3288,3 +3288,12 @@ insert into private.feature_flags (name, enabled) values ('mcp_food_log', true)
 -- stacks and CI open it so the tools, the pgtap suite and the probe run.
 insert into private.feature_flags (name, enabled) values ('mcp_plan_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Claude connector food logging (20280221100000) ───────────────
+--
+-- The connector's log_food tool and public.mcp_log_food() are fail-closed
+-- behind a flag no migration writes (and behind mcp_food_log above), so prod
+-- stays off until its own owner + CISO + counsel sign-off (decisions § 3044).
+-- Local stacks and CI open it so the tool, the pgtap suite and the probe run.
+insert into private.feature_flags (name, enabled) values ('mcp_food_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

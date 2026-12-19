@@ -222,6 +222,8 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_create_session_plan', true),
   ('mcp_delete_session_plan', true),
   ('mcp_food_log_enabled', true),
+  ('mcp_food_write_enabled', true),
+  ('mcp_log_food', true),
   ('mcp_plan_write_enabled', true),
   ('mcp_session_workouts', true),
   ('mcp_spend_tool_call', true),
