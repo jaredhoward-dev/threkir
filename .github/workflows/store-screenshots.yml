@@ -407,6 +407,12 @@ jobs:
       # starts at 49152. The services the capture never reaches stay off:
       # the edge runtime, the log pipeline (vector cannot mount Colima's
       # socket), Studio and its postgres-meta, imgproxy and the pooler.
+      # Realtime and Mailpit stay off too. Realtime only pushes live updates
+      # to screens that load over REST first (coach, club, races), and in
+      # run 50496497623 its WAL poll was the VM's heaviest load: 1,882 polls
+      # at 405 ms each, with realtime at 312% CPU and kong at 546% in a
+      # 2-CPU VM, while sign-in timed out. Nothing captured sends mail.
+      # decisions § 3089.
       #
       # The CLI's own health wait is not used: on a Storage timeout it
       # removes every container before printing anything (run 44237921645
@@ -419,7 +425,7 @@ jobs:
           GHCR_USER: ${{ github.actor }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin || echo "::warning::ghcr.io login failed; pulling anonymously"
-          if ! supabase start --ignore-health-check -x edge-runtime,vector,logflare,studio,postgres-meta,imgproxy,supavisor; then
+          if ! supabase start --ignore-health-check -x edge-runtime,vector,logflare,studio,postgres-meta,imgproxy,supavisor,realtime,mailpit; then
             echo "::error::supabase start failed inside Colima on the macOS runner before the containers were up. The Android job starts the same stack on Linux; compare its log before suspecting a migration."
             exit 1
           fi
