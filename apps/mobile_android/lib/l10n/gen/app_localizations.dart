@@ -39197,7 +39197,7 @@ abstract class AppLocalizations {
   /// **'You\'re off the course. Head back to the course line.'**
   String get runCourseOffCourseLine;
 
-  /// Big message on the recording screen, also spoken, when the runner leaves the start box of a park course the app found near them (they did not pick it) and the course time starts
+  /// Big message on the recording screen, also spoken, when the runner leaves the start box of the park course they chose and the course time starts. Names the course.
   ///
   /// In en, this message translates to:
   /// **'Timing started: {course}'**

@@ -32643,7 +32643,7 @@
   },
   "runCourseTimingStartedNamed": "Timing started: {course}",
   "@runCourseTimingStartedNamed": {
-    "description": "Big message on the recording screen, also spoken, when the runner leaves the start box of a park course the app found near them (they did not pick it) and the course time starts",
+    "description": "Big message on the recording screen, also spoken, when the runner leaves the start box of the park course they chose and the course time starts. Names the course.",
     "placeholders": {
       "course": {
         "type": "String",

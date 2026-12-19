@@ -308,6 +308,7 @@ FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
     hasTurn: hasTurn,
     laps: course.laps,
     courseId: course.id,
+    name: listing.segment.name,
   );
 }
 
@@ -402,7 +403,7 @@ class RunScreen extends StatefulWidget {
   final Future<bool> Function(Uri uri)? courseDirectionsLaunch;
 
   /// Reads the park courses whose start is near ([lat], [lng]) for a run
-  /// that follows no course (#1446). Defaults to
+  /// that chose no course, to follow in silence (#1661). Defaults to
   /// [ApiClient.fetchParkCoursesStartingIn] over a box around the point;
   /// tests hand candidates in without a backend.
   @visibleForTesting
@@ -1499,14 +1500,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// The park course the followed route belongs to, timed live (#1446); null
-  /// when no route is followed, the route is no park course's, or the course
-  /// could not be read (offline at the start: nothing is said live).
+  /// The course the runner chose, timed live: the park course their
+  /// followed route belongs to. Null when no route is followed, the route is
+  /// no park course's, or the course could not be read (offline at the
+  /// start: nothing is said live). Everything a course shows, says or buzzes
+  /// during a recording reads this, and nothing but a followed route sets
+  /// it: a course merely near the runner goes to [_courseDetector], which
+  /// has no way to the screen (#1661).
   LiveCourseTracker? _liveCourse;
   int _liveCourseLoad = 0;
 
-  /// The course's name when it was found near the runner rather than
-  /// followed; "Timing started" then names it.
+  /// The chosen course's name, for the to-go chip and "Timing started".
   String? _liveCourseName;
 
   /// The followed route's course lookup has settled, so a run without one
@@ -1533,7 +1537,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// before the first live fix.
   List<cm.Waypoint> _resumedLine = const [];
 
-  /// Nearby courses being followed silently until the runner starts one.
+  /// The courses near a run that chose none, followed in silence so the
+  /// finished summary can know a time offline ([LiveCourseDetector.times]).
+  /// Kept after Stop, until the summary is left.
   LiveCourseDetector? _courseDetector;
   int _courseLooks = 0;
   bool _courseLookInFlight = false;
@@ -1583,9 +1589,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       ? null
       : GlanceCourseSource.api(widget.apiClient!, widget.preferences);
 
-  /// The stored walk to the followed course's start line, for the map. A
-  /// course the run adopted without following its route has none: the runner
-  /// was already at its start.
+  /// The stored walk to the followed course's start line, for the map.
   List<({double lat, double lng})>? get _courseWalkIn => _raceCourse != null
       ? null
       : _followedCourseFor(_selectedRoute?.id)?.walkIn;
@@ -1652,6 +1656,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         course.offer(_resumedLine);
       }
       _liveCourse = course;
+      _liveCourseName = course == null ? null : followed.name;
       if (course?.phase == LiveCoursePhase.waiting) _onCourseArmed();
       if (course != null) unawaited(_loadLineSpread(followed.courseId, course));
     } catch (e) {
@@ -1678,10 +1683,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Looks for park courses starting near the runner, once at the first fix
-  /// and, when that finds none or fails, once more [kLiveCourseSecondLookM]
-  /// in. Every failure is silent: the run records as before and the server
-  /// still times it after upload.
+  /// Looks for park courses starting near a run that chose none, once at
+  /// the first fix and, when that finds none or fails, once more
+  /// [kLiveCourseSecondLookM] in, and hands them to [_courseDetector]. Every
+  /// failure is silent: the run records as before and the server still
+  /// times it after upload.
   Future<void> _lookForNearbyCourse(double lat, double lng) async {
     final load = _liveCourseLoad;
     _courseLookInFlight = true;
@@ -1707,18 +1713,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       final detector =
           LiveCourseDetector(candidates, activityType: _activityType.name);
       if (detector.isEmpty) return;
-      // A course started before a crash-recovered resume is taken up
-      // silently: its cues were said by the earlier process.
-      final adopted =
-          _resumedLine.isEmpty ? null : detector.offer(_resumedLine);
-      if (adopted != null) {
-        _liveCourse = adopted.tracker;
-        _liveCourseName = adopted.candidate.name;
-        unawaited(
-            _loadLineSpread(adopted.candidate.courseId, adopted.tracker));
-      } else {
-        _courseDetector = detector;
-      }
+      if (_resumedLine.isNotEmpty) detector.offer(_resumedLine);
+      _courseDetector = detector;
     } catch (e) {
       debugPrint('nearby course lookup failed: $e');
     } finally {
@@ -1726,24 +1722,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Feeds the line to the course being timed, or to the nearby courses
-  /// until the runner starts one. L4: called inside its own try/catch.
+  /// Feeds the line to the chosen course, whose events reach the screen, or
+  /// to the nearby courses of a run that chose none, which have none. L4:
+  /// called inside its own try/catch.
   void _offerLiveCourse(List<cm.Waypoint> track, double distanceMetres) {
-    var course = _liveCourse;
+    final course = _liveCourse;
     if (course == null) {
       final detector = _courseDetector;
       if (detector != null) {
-        final adoption = detector.offer(track);
-        if (adoption != null) {
-          _courseDetector = null;
-          _liveCourse = adoption.tracker;
-          _liveCourseName = adoption.candidate.name;
-          unawaited(
-              _loadLineSpread(adoption.candidate.courseId, adoption.tracker));
-          for (final event in adoption.events) {
-            _onLiveCourseEvent(event);
-          }
-        }
+        detector.offer(track);
         return;
       }
       final pos = track.isEmpty ? null : track.last;
@@ -1938,7 +1925,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// A followed course's timing started, or the board would now time it.
+  /// The chosen course's timing started, or the board would now time it.
   /// Each effect is its own L4 step: none can touch the recording, and none
   /// stops the others.
   void _onLiveCourseEvent(LiveCourseEvent event) {
@@ -2087,10 +2074,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         : null;
     return switch (course?.progress) {
       CourseToStart(:final metres) =>
-        (label: _l10n.runCourseToStart(short(metres)), hint: hint),
-      CourseInStartBox() => (label: _l10n.runCourseInStartBox, hint: hint),
-      CourseToFinish(:final metres) =>
-        (label: _l10n.runRouteRemaining(short(metres)), hint: hint),
+        (label: _l10n.runCourseToStart(short(metres)), hint: hint, name: null),
+      CourseInStartBox() =>
+        (label: _l10n.runCourseInStartBox, hint: hint, name: null),
+      CourseToFinish(:final metres) => (
+          label: _l10n.runRouteRemaining(short(metres)),
+          hint: hint,
+          name: _liveCourseName,
+        ),
       null => routeChipText(_l10n, progress, _unit),
     };
   }
@@ -2831,6 +2822,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       return RunTopChip(
         label: chip.label,
         hint: chip.hint,
+        name: chip.name,
         onTap: _selectedRoute == null ? null : _openRouteOptions,
       );
     }
@@ -5324,6 +5316,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _offCourseCue.value = null;
     } catch (e) {
       debugPrint('course stopped-short check failed: $e');
+    }
+    try {
+      _courseDetector?.settle(raw.track);
+    } catch (e) {
+      debugPrint('silent course settle failed: $e');
     }
     _snapshotSub?.cancel();
     _stepSub?.cancel();
@@ -8266,10 +8263,15 @@ class RunTopOverlay extends StatelessWidget {
 /// The chip at the top right while recording: how far to the route's end
 /// or the course's start or finish, and under it a quieter [hint].
 class RunTopChip extends StatelessWidget {
-  const RunTopChip({super.key, required this.label, this.hint, this.onTap});
+  const RunTopChip(
+      {super.key, required this.label, this.hint, this.name, this.onTap});
 
   final String label;
   final String? hint;
+
+  /// The course the figure belongs to, before it: one line that gives way
+  /// to an ellipsis, so the figure is never the part cut off.
+  final String? name;
 
   /// Opens the followed route's options; null draws the chip alone.
   final VoidCallback? onTap;
@@ -8278,6 +8280,12 @@ class RunTopChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hint = this.hint;
+    final name = this.name;
+    final figure = Text(
+      label,
+      key: const ValueKey('run-top-chip-label'),
+      style: const TextStyle(fontWeight: FontWeight.w600),
+    );
     final chip = Container(
       key: const ValueKey('run-top-chip'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -8306,11 +8314,22 @@ class RunTopChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  key: const ValueKey('run-top-chip-label'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                if (name == null)
+                  figure
+                else
+                  Wrap(
+                    spacing: 4,
+                    children: [
+                      Text(
+                        '$name \u00b7',
+                        key: const ValueKey('run-top-chip-name'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      figure,
+                    ],
+                  ),
                 if (hint != null)
                   Text(
                     hint,
