@@ -52,9 +52,10 @@ final _updatedAt = DateTime.utc(2026, 12, 18, 10);
 
 /// Two timed holds then a reps move, waiting for Start between steps.
 class _PlanApi extends ApiClient {
-  _PlanApi({this.checkinLabel, this.consented = false});
+  _PlanApi({this.checkinLabel, this.consented = false, this.discipline});
 
   final String? checkinLabel;
+  final String? discipline;
   final bool consented;
 
   @override
@@ -77,6 +78,7 @@ class _PlanApi extends ApiClient {
       id: id,
       authorId: 'me',
       title: 'Hips',
+      discipline: discipline,
       isPublic: false,
       waitBetweenSteps: true,
       checkinLabel: checkinLabel,
@@ -502,6 +504,42 @@ void main() {
       await runThrough(tester);
       final metadata = gym.workouts.single.row['metadata'] as Map;
       expect(metadata.containsKey('session_checkin'), isFalse);
+    });
+  });
+  // The discipline is copied onto the workout when it is logged, because the
+  // calorie estimate charges a session by it (decisions § 3047).
+  group('the logged discipline', () {
+    Future<Map> finish(WidgetTester tester, String? discipline) async {
+      await open(tester, api: _PlanApi(discipline: discipline));
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 3; i++) {
+        monotonic += 800;
+        await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+        await tester.pump();
+      }
+      await pumpUntil(
+        tester,
+        () => gym.workouts.isNotEmpty,
+        describe: 'the session to be logged',
+      );
+      await pumpUntil(
+        tester,
+        () => resume.records.isEmpty,
+        describe: 'the record to be cleared after the save',
+      );
+      return gym.workouts.single.row['metadata'] as Map;
+    }
+
+    testWidgets('a plan with a discipline logs it, trimmed', (tester) async {
+      final metadata = await finish(tester, '  Yin yoga ');
+      expect(metadata[MetadataKeys.sessionDiscipline], 'Yin yoga');
+      expect(metadata[MetadataKeys.sessionPlanId], 'p1');
+    });
+
+    testWidgets('a blank discipline logs no key', (tester) async {
+      final metadata = await finish(tester, '   ');
+      expect(metadata.containsKey(MetadataKeys.sessionDiscipline), isFalse);
     });
   });
 }
