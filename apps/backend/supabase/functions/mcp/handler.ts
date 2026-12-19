@@ -92,6 +92,18 @@ import {
 } from './nutrition.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import {
+  dayTotals,
+  FOOD_WRITE_MAX_ENTRIES,
+  FOOD_WRITE_SCHEMA,
+  foodPayload,
+  foodWriteErrorText,
+  type FoodWritePayload,
+  type LogFoodResult,
+  type LoggedFood,
+  loggedDay,
+  logFoodText,
+} from './food_writes.ts';
+import {
   PLAN_PROPERTIES,
   PLAN_UPDATE_PROPERTIES,
   type PlanDeleteResult,
@@ -160,7 +172,20 @@ export interface McpDeps {
   /// Absent, or `readEnabled` false for the request, and the session plan
   /// write tools are not registered at all.
   planWrites?: PlanWriteDeps;
+  /// Absent, or `readEnabled` false for the request, or `nutrition` off for
+  /// it, and log_food is not registered at all.
+  foodWrites?: FoodWriteDeps;
   now?: () => number;
+}
+
+export interface FoodWriteDeps {
+  /// The `mcp_food_write` feature flag (decisions § 3044), read per request;
+  /// the tool also needs `mcp_food_log` (NutritionDeps.readEnabled), and the
+  /// write function reads both. A failed read counts as off.
+  readEnabled: (token: string) => Promise<boolean>;
+  /// Calls public.mcp_log_food as the user and throws a FoodWriteError
+  /// (food_writes.ts) for a refusal the function raised.
+  logFood: (token: string, payload: FoodWritePayload) => Promise<LoggedFood[]>;
 }
 
 export interface PlanWriteDeps {
@@ -218,7 +243,9 @@ function toolError(text: string) {
 }
 
 
-function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean, planWriteOn = false): McpServer {
+type ToolFlags = { nutrition: boolean; planWrite: boolean; foodWrite: boolean };
+
+function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
   limitToolCalls(server, deps.spendToolCall);
 
@@ -396,8 +423,11 @@ function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean, pla
     },
   );
 
-  if (nutritionOn && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
-  if (planWriteOn && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
+  if (flags.nutrition && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
+  if (flags.planWrite && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
+  if (flags.nutrition && flags.foodWrite && deps.nutrition && deps.foodWrites) {
+    registerFoodWriteTools(server, deps, deps.nutrition, deps.foodWrites, now);
+  }
   return server;
 }
 
@@ -683,16 +713,61 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
   );
 }
 
+function registerFoodWriteTools(
+  server: McpServer,
+  deps: McpDeps,
+  nutrition: NutritionDeps,
+  writes: FoodWriteDeps,
+  now: () => number,
+): void {
+  server.registerTool(
+    'log_food',
+    {
+      title: 'Log food',
+      description:
+        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries (food name, and calories and grams of protein, carbs and fat when known) eaten at one time, default now, at most a day ahead and 30 days back. Entries are private to you. Returns what was logged and the day's new totals. Each call adds new entries, so do not repeat a call that succeeded. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
+      inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      let logged: LoggedFood[];
+      try {
+        logged = await writes.logFood(auth.token, foodPayload(args));
+      } catch (err) {
+        const refusal = foodWriteErrorText(err);
+        if (refusal === null) throw err;
+        return toolError(refusal);
+      }
+      // The rows are committed: a failed totals read must not read as a
+      // failed log, or Claude would log the meal twice.
+      const day = await (async () => {
+        const tz = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now()).timeZone;
+        const w = logged.length > 0 ? loggedDay(logged[0].started_at, tz) : null;
+        if (!w) return null;
+        const rows = await nutrition.listFoodLog(auth.token, auth.extra.userId, {
+          fromIso: w.fromIso,
+          toExclusiveIso: w.toExclusiveIso,
+          limit: FOOD_LOG_MAX_ROWS,
+        });
+        return dayTotals(w.date, tz, rows);
+      })().catch(() => null);
+      const result: LogFoodResult = { logged, day };
+      return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
+    },
+  );
+}
+
 export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
   const now = deps.now ?? Date.now;
   const prmUrl = protectedResourceMetadataUrl(deps.resource);
   const prm = protectedResourceMetadata(deps.resource);
   const variants = new Map<string, ReturnType<typeof createMcpHandler>>();
-  const variant = (nutritionOn: boolean, planWriteOn: boolean) => {
-    const key = `${nutritionOn}/${planWriteOn}`;
+  const variant = (flags: ToolFlags) => {
+    const key = `${flags.nutrition}/${flags.planWrite}/${flags.foodWrite}`;
     let h = variants.get(key);
     if (!h) {
-      h = createMcpHandler(() => buildServer(deps, now, nutritionOn, planWriteOn));
+      h = createMcpHandler(() => buildServer(deps, now, flags));
       variants.set(key, h);
     }
     return h;
@@ -732,10 +807,11 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    const [nutritionOn, planWriteOn] = await Promise.all([
+    const [nutrition, planWrite, foodWrite] = await Promise.all([
       deps.nutrition ? deps.nutrition.readEnabled(auth.token).catch(() => false) : false,
       deps.planWrites ? deps.planWrites.readEnabled(auth.token).catch(() => false) : false,
+      deps.foodWrites ? deps.foodWrites.readEnabled(auth.token).catch(() => false) : false,
     ]);
-    return variant(nutritionOn, planWriteOn).fetch(req, { authInfo: auth });
+    return variant({ nutrition, planWrite, foodWrite }).fetch(req, { authInfo: auth });
   };
 }
