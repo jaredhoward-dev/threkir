@@ -26334,4 +26334,25 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get eventCourseSeasonal =>
       'Ce parcours est en fermeture saisonnière en ce moment.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Sorties de groupe sur ce parcours';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Sorties de groupe dans ce parc';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Organisé par $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Publié par $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'Parcours : $course';
+  }
 }

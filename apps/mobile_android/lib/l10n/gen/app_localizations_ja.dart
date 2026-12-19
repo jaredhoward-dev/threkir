@@ -24432,4 +24432,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventCourseSeasonal => 'このコースは現在、季節閉鎖中です。';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'このコースのグループラン';
+
+  @override
+  String get parksGroupRunsParkTitle => 'この公園のグループラン';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return '$name が主催';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return '$name が投稿';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'コース：$course';
+  }
 }

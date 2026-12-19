@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'challenge_list.dart';
 import 'challenge_progress.dart';
 import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
+import 'course_group_runs.dart';
 import 'event_category.dart';
 import 'event_host_cancel.dart';
 import 'event_occurrence.dart';
@@ -2135,6 +2136,85 @@ class SocialService extends ChangeNotifier {
       'p_attendance': attendance,
     });
     notifyListeners();
+  }
+
+  /// The upcoming group runs on these park courses (issue #1627), for the
+  /// course and park screens. Mirrors web `fetchCourseGroupRuns`: the
+  /// candidates are a one-off still ahead or a series not past its
+  /// until-date, filtered on the server; throws on a failed events or
+  /// called-off read, and a failed flag or block read hides posted runs, so
+  /// the list shows fewer runs, never one it should not.
+  Future<List<CourseGroupRun>> fetchCourseGroupRuns(
+    List<String> courseIds, {
+    DateTime? now,
+    int limit = courseGroupRunsShown,
+  }) async {
+    if (courseIds.isEmpty) return const [];
+    final at = (now ?? DateTime.now()).toUtc();
+    final nowIso = at.toIso8601String();
+    final data = await _c
+        .from('events')
+        .select(courseGroupRunCols)
+        .inFilter('park_course_id', courseIds.take(kInFilterChunk).toList())
+        .or('starts_at.gte.$nowIso,'
+            'and(recurrence_freq.not.is.null,recurrence_until.is.null),'
+            'and(recurrence_freq.not.is.null,recurrence_until.gte.$nowIso)')
+        .order('starts_at', ascending: true)
+        .limit(kInFilterChunk);
+    final rows = (data as List).cast<Map<String, dynamic>>();
+    if (rows.isEmpty) return const [];
+
+    final hostOwnerIds = <String>{
+      for (final r in rows)
+        if (r['clubs'] case final Map<String, dynamic> c
+            when c['kind'] == 'host' && c['owner_id'] is String)
+          c['owner_id'] as String,
+    }.toList();
+
+    final ids = [for (final r in rows) r['id'] as String];
+    final exceptions = await _c
+        .from('event_exceptions')
+        .select('event_id, instance_start')
+        .inFilter('event_id', ids)
+        .gte('instance_start', nowIso);
+    final cancelled = <String, List<DateTime>>{};
+    for (final x in (exceptions as List)) {
+      final id = (x as Map)['event_id'];
+      final when = parseIsoStrictValue(x['instance_start']);
+      if (id is! String || when == null) continue;
+      (cancelled[id] ??= <DateTime>[]).add(when.toUtc());
+    }
+
+    var hostRunsShown = true;
+    Set<String>? blocked = <String>{};
+    if (hostOwnerIds.isNotEmpty) {
+      hostRunsShown = await fetchClublessGroupRunsEnabled();
+      final uid = _uid;
+      if (uid != null) {
+        try {
+          final b = await _c
+              .from('user_blocks')
+              .select('blocked_id')
+              .eq('blocker_id', uid)
+              .inFilter('blocked_id', hostOwnerIds);
+          blocked = {
+            for (final r in (b as List))
+              if ((r as Map)['blocked_id'] case final String id) id,
+          };
+        } catch (e) {
+          debugPrint('fetchCourseGroupRuns: block read failed: $e');
+          blocked = null;
+        }
+      }
+    }
+    return upcomingCourseGroupRuns(
+      rows,
+      at,
+      cancelled: cancelled,
+      hostRunsShown: hostRunsShown && blocked != null,
+      blockedHostIds: blocked,
+      limit: limit,
+    );
   }
 
   /// Cancelled instance starts for MANY events at once, keyed by event id.

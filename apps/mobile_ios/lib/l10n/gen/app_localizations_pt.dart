@@ -26281,6 +26281,27 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get eventCourseSeasonal =>
       'Este percurso está em encerramento sazonal neste momento.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Corridas de grupo neste percurso';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Corridas de grupo neste parque';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Organizado por $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Publicado por $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'Percurso: $course';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52536,4 +52557,25 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get eventCourseSeasonal =>
       'Este percurso está em fechamento sazonal no momento.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Corridas em grupo neste percurso';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Corridas em grupo neste parque';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Organizado por $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Publicado por $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'Percurso: $course';
+  }
 }

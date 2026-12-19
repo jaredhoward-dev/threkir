@@ -6946,5 +6946,10 @@
   "eventCourseDistance": "Distancia del recorrido: {distance}",
   "eventCourseClosed": "Este recorrido está cerrado ahora mismo. Consulta la página del recorrido antes de ir.",
   "eventCourseSeasonalReopens": "Este recorrido está en cierre de temporada. Reabre el {date}.",
-  "eventCourseSeasonal": "Este recorrido está en cierre de temporada ahora mismo."
+  "eventCourseSeasonal": "Este recorrido está en cierre de temporada ahora mismo.",
+  "parksGroupRunsCourseTitle": "Quedadas en este recorrido",
+  "parksGroupRunsParkTitle": "Quedadas en este parque",
+  "parksGroupRunsHostedBy": "Organizado por {name}",
+  "parksGroupRunsPostedBy": "Publicado por {name}",
+  "parksGroupRunsOnCourse": "Recorrido: {course}"
 }

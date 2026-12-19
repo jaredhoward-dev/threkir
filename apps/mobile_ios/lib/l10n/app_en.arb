@@ -33785,5 +33785,40 @@
   "eventCourseSeasonal": "This course is in a seasonal closure right now.",
   "@eventCourseSeasonal": {
     "description": "Club event detail (issue #1627): the event's park course is in a seasonal closure with no reopening day. Web key eventCourse.page.seasonal."
+  },
+  "parksGroupRunsCourseTitle": "Group runs on this course",
+  "@parksGroupRunsCourseTitle": {
+    "description": "Park course screen (issue #1627): the heading over the upcoming group runs on this course. Web key parks.groupRuns.courseTitle."
+  },
+  "parksGroupRunsParkTitle": "Group runs in this park",
+  "@parksGroupRunsParkTitle": {
+    "description": "Park screen (issue #1627): the heading over the upcoming group runs on any of the park's courses. Web key parks.groupRuns.parkTitle."
+  },
+  "parksGroupRunsHostedBy": "Hosted by {name}",
+  "@parksGroupRunsHostedBy": {
+    "description": "Park and course screens (issue #1627): the club that hosts a listed group run. Web key parks.groupRuns.hostedBy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "parksGroupRunsPostedBy": "Posted by {name}",
+  "@parksGroupRunsPostedBy": {
+    "description": "Park and course screens (issue #1627): the runner who posted a listed group run. Web key parks.groupRuns.postedBy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "parksGroupRunsOnCourse": "On {course}",
+  "@parksGroupRunsOnCourse": {
+    "description": "Park screen (issue #1627): which of the park's courses a listed group run is on. Web key parks.groupRuns.onCourse.",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
   }
 }

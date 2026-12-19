@@ -40702,6 +40702,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This course is in a seasonal closure right now.'**
   String get eventCourseSeasonal;
+
+  /// Park course screen (issue #1627): the heading over the upcoming group runs on this course. Web key parks.groupRuns.courseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group runs on this course'**
+  String get parksGroupRunsCourseTitle;
+
+  /// Park screen (issue #1627): the heading over the upcoming group runs on any of the park's courses. Web key parks.groupRuns.parkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group runs in this park'**
+  String get parksGroupRunsParkTitle;
+
+  /// Park and course screens (issue #1627): the club that hosts a listed group run. Web key parks.groupRuns.hostedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosted by {name}'**
+  String parksGroupRunsHostedBy(String name);
+
+  /// Park and course screens (issue #1627): the runner who posted a listed group run. Web key parks.groupRuns.postedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by {name}'**
+  String parksGroupRunsPostedBy(String name);
+
+  /// Park screen (issue #1627): which of the park's courses a listed group run is on. Web key parks.groupRuns.onCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'On {course}'**
+  String parksGroupRunsOnCourse(String course);
 }
 
 class _AppLocalizationsDelegate

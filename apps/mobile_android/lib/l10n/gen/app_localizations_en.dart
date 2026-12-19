@@ -25967,4 +25967,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get eventCourseSeasonal =>
       'This course is in a seasonal closure right now.';
+
+  @override
+  String get parksGroupRunsCourseTitle => 'Group runs on this course';
+
+  @override
+  String get parksGroupRunsParkTitle => 'Group runs in this park';
+
+  @override
+  String parksGroupRunsHostedBy(String name) {
+    return 'Hosted by $name';
+  }
+
+  @override
+  String parksGroupRunsPostedBy(String name) {
+    return 'Posted by $name';
+  }
+
+  @override
+  String parksGroupRunsOnCourse(String course) {
+    return 'On $course';
+  }
 }

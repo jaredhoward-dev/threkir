@@ -6946,5 +6946,10 @@
   "eventCourseDistance": "コースの距離 {distance}",
   "eventCourseClosed": "このコースは現在閉鎖中です。出かける前にコースのページを確認してください。",
   "eventCourseSeasonalReopens": "このコースは季節閉鎖中です。{date}に再開します。",
-  "eventCourseSeasonal": "このコースは現在、季節閉鎖中です。"
+  "eventCourseSeasonal": "このコースは現在、季節閉鎖中です。",
+  "parksGroupRunsCourseTitle": "このコースのグループラン",
+  "parksGroupRunsParkTitle": "この公園のグループラン",
+  "parksGroupRunsHostedBy": "{name} が主催",
+  "parksGroupRunsPostedBy": "{name} が投稿",
+  "parksGroupRunsOnCourse": "コース：{course}"
 }
