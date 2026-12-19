@@ -277,7 +277,7 @@ whole bag (decisions § 2542).
   both ways (`ZipWriter` to write, `openZip` in `core/zip_archive.ts` to read).
   Both paths require an authenticated session — there's no local
   persistence to stage into.
-- **Mobile Android** → You → Account → "Full backup" / "Restore from backup".
+- **Mobile Android** → You → Account → Download my data → Other formats → "Full backup"; restore from Import runs → "Full backup ZIP".
   Implemented in `apps/mobile_android/lib/backup.dart`. Uses the
   `archive` package. **Restore works offline** — if the user isn't
   signed in, runs + routes are hydrated into `LocalRunStore` /
@@ -286,11 +286,12 @@ whole bag (decisions § 2542).
   mode with a warning; they need a user id to attach to. Export still
   requires sign-in since the canonical source of truth is the server.
   Since [decisions § 724](../architecture/decisions.md) the two archives are
-  two tiles, because they are two archives. **Account export** enqueues the
+  two choices, because they are two archives; since § 3083 they live on
+  Download my data. **Everything** enqueues the
   server's Art 20 build (`POST /v1/export/jobs`), watches it, and resumes from
   `GET /v1/export/jobs/latest` on mount — so an app the OS killed between
   asking and finishing finds the export waiting, with nothing persisted on the
-  device. **Full backup** is the on-device writer: runs, routes, profile,
+  device. **Full backup**, under Other formats, is the on-device writer: runs, routes, profile,
   prefs, gym and food, but NOT the account-record set, and it says so in a
   persistent notice once it has produced one. The old silent fall-back from
   the first to the second is deleted — a refused server export is surfaced,
