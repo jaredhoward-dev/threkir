@@ -73,6 +73,36 @@ test('the family is every public routine a revoke names and no later grant resto
   assert.deepEqual([...family.entries()], [['public.sweep', true]]);
 });
 
+test('a dropped routine leaves the family, and a later create and revoke puts it back', () => {
+  const { family, unreadable } = serverOnlyFamily([
+    {
+      filename: '20270101000001_a.sql',
+      sql: `
+        create function public.gone() returns boolean language sql as $$ select true $$;
+        create function public.back() returns boolean language sql as $$ select true $$;
+        revoke execute on function public.gone() from public, anon, authenticated;
+        revoke execute on function public.back() from public, anon, authenticated;
+      `,
+    },
+    {
+      filename: '20270101000002_b.sql',
+      sql: `
+        drop function if exists public.gone();
+        drop function public.back();
+      `,
+    },
+    {
+      filename: '20270101000003_c.sql',
+      sql: `
+        create function public.back() returns boolean language sql as $$ select true $$;
+        revoke execute on function public.back() from public, anon, authenticated;
+      `,
+    },
+  ]);
+  assert.deepEqual([...family.keys()], ['public.back']);
+  assert.deepEqual(unreadable, []);
+});
+
 test('a trigger-returning routine is excluded, because no grant makes one callable', () => {
   const { family, unreadable } = serverOnlyFamily([
     {
