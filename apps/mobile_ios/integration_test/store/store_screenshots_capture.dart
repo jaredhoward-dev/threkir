@@ -328,10 +328,10 @@ void main() {
     await close();
 
     // ---- the gym routine, device width, dark, also whole. Written into the
-    // device's routine store as the routine editor writes one, and dropped
-    // again after the capture. A pending create is removed outright rather
-    // than tombstoned, so nothing here ever reaches the server, and a copy a
-    // failed run left on a reused emulator is dropped before writing anew.
+    // device's routine store as the routine editor writes one, pushed to the
+    // local stack so the screen carries no unsynced banner, and deleted from
+    // both after the capture. A copy a failed run left on a reused emulator
+    // is dropped before writing anew.
     final routines = LocalRoutineStore();
     await routines.init();
     for (final stale in routines.routines
@@ -341,6 +341,11 @@ void main() {
     }
     final created = await routines.createLocal(
         title: kDemoRoutineTitle, exercises: demoRoutineExercises());
+    if (!await routines.syncRowBriefly(api, created.id,
+        wait: const Duration(seconds: 60))) {
+      fail('the demo routine did not reach the local stack, so its screen '
+          'would show the unsynced-changes banner');
+    }
     await open(StoreSelectors.gymRoutine(app, routines, created.id),
         StoreSelectors.routineHero,
         theme: ThemeMode.dark);
@@ -351,9 +356,12 @@ void main() {
         pixelRatio: deviceDpr,
         sections: {
           'routine-hero': [StoreSelectors.routineHero],
-        }));
+        },
+        forbidden: StoreSelectors.gymRoutineForbidden));
     await close();
     await routines.deleteLocal(created.id);
+    await routines.syncRowBriefly(api, created.id,
+        wait: const Duration(seconds: 60));
 
     // ---- the club, device width, light: its feed with the next event and
     // the members' posts, seeded by store_demo_seed.sql. The hero is scrolled
@@ -387,6 +395,11 @@ void main() {
     await pumpUntil(tester,
         () => StoreSelectors.parkBoardRows.evaluate().length >= kDemoParkBoardSize,
         describe: 'the park board to list its $kDemoParkBoardSize runners');
+    // The season chips scroll sideways, and the chosen year sits partly under
+    // the row's fade at this width.
+    await Scrollable.ensureVisible(
+        tester.element(StoreSelectors.parkBoardYearChip(l10n, found.park.season)),
+        alignment: 0.5);
     await settle(tester, const Duration(seconds: 2));
     final park = parkBoardNumbers(tester);
     shots.captures.add(await captureScreen(tester,
@@ -395,7 +408,8 @@ void main() {
         pixelRatio: deviceDpr,
         sections: {
           'park-board-controls': [StoreSelectors.parkBoardControls],
-        }));
+        },
+        forbidden: StoreSelectors.parkBoardForbidden));
     await close();
 
     // ---- a run in progress, device width, dark: the Run page recording on
