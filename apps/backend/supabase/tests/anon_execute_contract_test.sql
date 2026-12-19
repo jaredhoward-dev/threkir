@@ -228,7 +228,6 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_session_workouts', true),
   ('mcp_spend_tool_call', true),
   ('mcp_training_prefs', true),
-  ('mcp_training_write_enabled', true),
   ('mcp_update_session_plan', true),
   ('notify_data_export_ready', true),
   ('park_nps_sweep_targets', true),

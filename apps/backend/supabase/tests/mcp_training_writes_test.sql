@@ -15,7 +15,7 @@
 --   6. The flag off, or the session gone, refuses both writes.
 --   7. Neither `authenticated` nor `anon` can call them.
 begin;
-select plan(45);
+select plan(43);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -190,16 +190,12 @@ select is((select scheduled_date from plan_workouts where id = '3e000000-0000-40
 -- ── 6. Flag off, then session gone ──
 update private.feature_flags set enabled = false where name = 'mcp_training_write';
 set local role mcp_connector;
-select ok(not mcp_training_write_enabled(), 'mcp_training_write_enabled is false with the flag off');
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
   'MCPF1', 'Changing your training from Claude is not switched on.', 'logging is refused with the flag off');
 select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-04') $$,
   'MCPF1', 'Changing your training from Claude is not switched on.', 'moving is refused with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_training_write';
-set local role mcp_connector;
-select ok(mcp_training_write_enabled(), 'mcp_training_write_enabled is true with the flag on');
-reset role;
 delete from auth.sessions where id = '3e000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
@@ -212,8 +208,7 @@ reset role;
 select ok(not has_function_privilege('authenticated', 'public.mcp_log_manual_run(jsonb)', 'execute')
           and not has_function_privilege('authenticated', 'public.mcp_move_planned_workout(uuid, date)', 'execute')
           and not has_function_privilege('anon', 'public.mcp_log_manual_run(jsonb)', 'execute')
-          and not has_function_privilege('anon', 'public.mcp_move_planned_workout(uuid, date)', 'execute')
-          and not has_function_privilege('authenticated', 'public.mcp_training_write_enabled()', 'execute'),
+          and not has_function_privilege('anon', 'public.mcp_move_planned_workout(uuid, date)', 'execute'),
   'authenticated and anon cannot call the connector training writes');
 select ok(has_function_privilege('mcp_connector', 'public.mcp_log_manual_run(jsonb)', 'execute')
           and has_function_privilege('mcp_connector', 'public.mcp_move_planned_workout(uuid, date)', 'execute'),

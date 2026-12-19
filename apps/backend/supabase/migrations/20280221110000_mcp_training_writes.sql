@@ -72,19 +72,8 @@ $$;
 revoke execute on function private.mcp_training_write_enabled() from public, anon, authenticated;
 grant execute on function private.mcp_training_write_enabled() to service_role;
 
--- The handler asks this before it registers the training write tools.
-create or replace function public.mcp_training_write_enabled()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select private.mcp_training_write_enabled();
-$$;
-
-revoke execute on function public.mcp_training_write_enabled() from public, anon, authenticated;
-grant execute on function public.mcp_training_write_enabled() to mcp_connector, service_role;
+-- The handler reads the same flag for its tool list through
+-- public.mcp_tool_flags() (key `training_write`), not a function of its own.
 
 create or replace function private.mcp_training_write_gate()
 returns uuid
