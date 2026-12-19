@@ -876,7 +876,7 @@ class _DownloadMyDataScreenState extends State<DownloadMyDataScreen>
                                   _resolveExportClient() == null)
                           ? null
                           : _download,
-                      icon: const Icon(Icons.download),
+                      icon: const Icon(Icons.download_outlined),
                       label: Text(l10n.dataDownloadDownload),
                     ),
                   ),

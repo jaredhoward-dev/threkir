@@ -5805,9 +5805,6 @@ void main() {
       // Credential changes the user is performing on purpose.
       'screens/settings_account_screen.dart::l10n.settingsAccountChangeEmail': 1,
       'screens/settings_account_screen.dart::l10n.settingsAccountChangePassword': 1,
-      // Restore is an upsert — it never deletes a run or route absent from
-      // the backup, and the copy says so.
-      'screens/settings_account_screen.dart::l10n.settingsAccountRestoreTitle': 1,
       // The athlete-number form on the barcode screen: it opens prefilled with
       // the current number, so the same dialog puts back whatever it replaced.
       'screens/parkrun_barcode_screen.dart::l10n.parkrunBarcodeTitle': 1,
