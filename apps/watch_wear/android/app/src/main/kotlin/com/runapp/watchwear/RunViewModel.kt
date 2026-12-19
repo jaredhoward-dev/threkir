@@ -1125,7 +1125,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 val sameRace = previous != null &&
                     previous.eventId == it.eventId &&
                     previous.instanceStart == it.instanceStart
-                val keepCourse = keepPolledRaceCourse(previous, it, raceCourseFromCacheKey)
+                val keepCourse = keepPolledRaceCourse(previous, it, raceCourseFromCacheKey, raceCourseReadFor)
                 raceCourseFromCacheKey = null
                 ActiveRaceState(
                     eventId = it.eventId,
@@ -1191,6 +1191,11 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         val fetched = raceClient.fetchCourse(token, uid, eventId, instanceStart)
         raceCourseReadFor = raceCourseReadMark(eventId, instanceStart, status)
         if (fetched != null) {
+            // The timer's last fallback follows the server too, so it can
+            // never hand back a course older than one already answered.
+            val key = "$eventId|$instanceStart"
+            cachedRaceCourse = key to fetched
+            cachedRaceCourseAsked = key
             try {
                 raceResults.cacheCourse(CachedRaceCourse(uid, eventId, instanceStart, fetched))
             } catch (e: Throwable) {
@@ -1452,7 +1457,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 Log.w(TAG, "cached race course unreadable; the race finishes by hand", e)
                 null
             } ?: return@launchGuarded
-            cachedRaceCourse = target.key to course
+            cachedRaceCourse = cachedRaceCourseAfterLoad(cachedRaceCourse, target.key, course)
         }
     }
 

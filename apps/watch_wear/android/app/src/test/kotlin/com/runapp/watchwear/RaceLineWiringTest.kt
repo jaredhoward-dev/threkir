@@ -80,6 +80,14 @@ class RaceLineWiringTest {
         val read = body(vm, "private suspend fun readRaceCourse(")
         assertTrue(read.contains("raceResults.cacheCourse("))
         assertTrue(
+            "an answered course refreshes the timer's in-memory fallback too",
+            read.contains("cachedRaceCourse = key to fetched"),
+        )
+        assertTrue(
+            "and a read off the watch's cache keeps a copy the server answered with",
+            body(vm, "private fun loadCachedRaceCourse(").contains("cachedRaceCourseAfterLoad(cachedRaceCourse, target.key, course)"),
+        )
+        assertTrue(
             "only an answered read is marked, so a failed one is asked again",
             read.indexOf("raceClient.fetchCourse(") in 0 until read.indexOf("raceCourseReadFor = raceCourseReadMark("),
         )
@@ -123,7 +131,7 @@ class RaceLineWiringTest {
         assertTrue("a failed poll falls back to it", refresh.contains("restoreCachedRace()"))
         assertTrue(
             "a poll reads the course again when the race or its status moves",
-            refresh.contains("keepPolledRaceCourse(previous, it, raceCourseFromCacheKey)"),
+            refresh.contains("keepPolledRaceCourse(previous, it, raceCourseFromCacheKey, raceCourseReadFor)"),
         )
         assertTrue(body(vm, "private suspend fun restoreCachedRace(").contains("raceResults.restoreActiveRace("))
         assertTrue(body(vm, "private suspend fun cacheActiveRace(").contains("activeRaceCacheEntry("))

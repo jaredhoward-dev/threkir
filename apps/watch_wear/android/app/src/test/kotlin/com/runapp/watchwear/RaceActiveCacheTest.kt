@@ -203,30 +203,110 @@ class RaceActiveCacheTest {
             startMode = scheduled.startMode,
         )
         val key = "${scheduled.eventId}|${scheduled.instanceStart}"
+        val atArmed = raceCourseReadMark(scheduled.eventId, scheduled.instanceStart, "armed")
+        val atRunning = raceCourseReadMark(scheduled.eventId, scheduled.instanceStart, "running")
         assertTrue(
             "the same race at the same status keeps the course read this session",
-            keepPolledRaceCourse(scheduled, polled("armed"), courseFromCacheKey = null),
+            keepPolledRaceCourse(scheduled, polled("armed"), courseFromCacheKey = null, courseReadFor = atArmed),
         )
         assertEquals(
             "armed to running reads it again: the armed copy may predate the lap-count backfill",
             false,
-            keepPolledRaceCourse(scheduled, polled("running"), courseFromCacheKey = null),
+            keepPolledRaceCourse(scheduled, polled("running"), courseFromCacheKey = null, courseReadFor = atArmed),
         )
         assertTrue(
             "and the copy read at running is kept by the polls after it",
-            keepPolledRaceCourse(scheduled.copy(status = "running"), polled("running"), courseFromCacheKey = null),
+            keepPolledRaceCourse(
+                scheduled.copy(status = "running"),
+                polled("running"),
+                courseFromCacheKey = null,
+                courseReadFor = atRunning,
+            ),
         )
         assertEquals(
             "a course restored off the cache is read again at the first poll with signal",
             false,
-            keepPolledRaceCourse(scheduled, polled("armed"), courseFromCacheKey = key),
+            keepPolledRaceCourse(scheduled, polled("armed"), courseFromCacheKey = key, courseReadFor = atArmed),
         )
         assertEquals(
             "another instance is another race",
             false,
-            keepPolledRaceCourse(scheduled, polled("armed", "2026-05-29T18:00:00+00:00"), courseFromCacheKey = null),
+            keepPolledRaceCourse(
+                scheduled,
+                polled("armed", "2026-05-29T18:00:00+00:00"),
+                courseFromCacheKey = null,
+                courseReadFor = atArmed,
+            ),
         )
-        assertEquals("no race before, nothing to keep", false, keepPolledRaceCourse(null, polled("armed"), null))
+        assertEquals("no race before, nothing to keep", false, keepPolledRaceCourse(null, polled("armed"), null, atArmed))
+    }
+
+    @Test
+    fun `an unbound race reads its course again until the server answers for the polled status`() {
+        val running = scheduled.copy(status = "running")
+        val polled = RaceSessionClient.ActiveRace(
+            eventId = running.eventId,
+            instanceStart = running.instanceStart,
+            status = "running",
+            startedAtIso = null,
+            eventTitle = running.eventTitle,
+            startMode = running.startMode,
+        )
+        val atArmed = raceCourseReadMark(running.eventId, running.instanceStart, "armed")
+        assertEquals(
+            "the read at armed to running failed and the cached copy stood in: the next poll asks again",
+            false,
+            keepPolledRaceCourse(running, polled, courseFromCacheKey = null, courseReadFor = atArmed),
+        )
+        assertEquals(
+            "no read answered this session: asked again",
+            false,
+            keepPolledRaceCourse(running, polled, courseFromCacheKey = null, courseReadFor = null),
+        )
+        assertEquals(
+            "another race's answer is not this one's",
+            false,
+            keepPolledRaceCourse(
+                running,
+                polled,
+                courseFromCacheKey = null,
+                courseReadFor = raceCourseReadMark("other", running.instanceStart, "running"),
+            ),
+        )
+        assertTrue(
+            "once the server answers for running, the polls after it keep that copy",
+            keepPolledRaceCourse(
+                running,
+                polled,
+                courseFromCacheKey = null,
+                courseReadFor = raceCourseReadMark(running.eventId, running.instanceStart, "running"),
+            ),
+        )
+    }
+
+    @Test
+    fun `a slower read off the watch's cache never puts back a course the server replaced`() {
+        val key = "${scheduled.eventId}|${scheduled.instanceStart}"
+        val fresh = RaceSessionClient.RaceCourse(
+            id = "course-1",
+            name = "Main",
+            distanceM = 5000.0,
+            finishLat = 51.0,
+            finishLng = -0.1,
+            lapCount = 2,
+        )
+        val stale = fresh.copy(lapCount = null)
+        assertEquals(
+            "the server's copy for this race stands",
+            key to fresh,
+            cachedRaceCourseAfterLoad(key to fresh, key, stale),
+        )
+        assertEquals("nothing held: the cached copy is taken", key to stale, cachedRaceCourseAfterLoad(null, key, stale))
+        assertEquals(
+            "a copy held for another race is replaced",
+            key to stale,
+            cachedRaceCourseAfterLoad("other|race" to fresh, key, stale),
+        )
     }
 
     @Test

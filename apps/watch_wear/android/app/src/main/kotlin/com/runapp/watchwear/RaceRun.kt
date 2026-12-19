@@ -211,22 +211,38 @@ data class ActiveRaceState(
 }
 
 /// Whether a poll keeps the course [previous] already holds instead of
-/// reading it again: the same race at the same status, its course read this
-/// session rather than restored off the watch's cache ([courseFromCacheKey]).
-/// Read again when the status moves (armed to running): a frozen copy can
-/// still be filled in while the race is armed — the lap-count backfill
-/// (decisions § 2472) — and a copy read before that would otherwise time the
-/// race. The phone's `_prefetchCourse` rule, once per race and status.
+/// reading it again: the same race at the same status, its course answered
+/// by the server for that race and status this session ([courseReadFor], the
+/// last [raceCourseReadMark]) rather than restored off the watch's cache
+/// ([courseFromCacheKey]) or fallen back to it after a failed read. Read
+/// again when the status moves (armed to running): a frozen copy can still
+/// be filled in while the race is armed — the lap-count backfill (decisions
+/// § 2472) — and a copy read before that would otherwise time the race. The
+/// phone's `_prefetchCourse` rule, once per race and status, asked again
+/// until the server answers, as a bound race is ([rereadBoundRaceCourse]).
 internal fun keepPolledRaceCourse(
     previous: ActiveRaceState?,
     polled: RaceSessionClient.ActiveRace,
     courseFromCacheKey: String?,
+    courseReadFor: String?,
 ): Boolean =
     previous != null &&
         previous.eventId == polled.eventId &&
         previous.instanceStart == polled.instanceStart &&
         previous.status == polled.status &&
-        courseFromCacheKey != "${polled.eventId}|${polled.instanceStart}"
+        courseFromCacheKey != "${polled.eventId}|${polled.instanceStart}" &&
+        courseReadFor == raceCourseReadMark(polled.eventId, polled.instanceStart, polled.status)
+
+/// The in-memory course the timer falls back to once the watch's cached copy
+/// has been read: a copy the server already answered with for [key] since
+/// ([held]) stands, so a slower read off the cache never puts an older
+/// course back.
+internal fun cachedRaceCourseAfterLoad(
+    held: Pair<String, RaceSessionClient.RaceCourse>?,
+    key: String,
+    loaded: RaceSessionClient.RaceCourse,
+): Pair<String, RaceSessionClient.RaceCourse> =
+    held?.takeIf { it.first == key } ?: (key to loaded)
 
 /// The race and status a course read was answered for.
 internal fun raceCourseReadMark(eventId: String, instanceStart: String, status: String): String =
