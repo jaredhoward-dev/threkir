@@ -21,6 +21,7 @@ import {
 	CSV_OMIT,
 	csvRow,
 	GPX_MANIFEST_OMIT,
+	gpxManifest,
 	hrCoverageCell,
 	omitKeys,
 	type RenderRunRow,
@@ -454,4 +455,25 @@ Deno.test('buildGpx names the activity, so a ride does not arrive as a run', () 
 	assertStringIncludes(ride, '<type>cycling</type>\n    <trkseg>');
 	assertStringIncludes(ride, 'creator="Threkir"');
 	assertEquals(buildGpx(ref, []).includes('<type>'), false);
+});
+
+Deno.test('a GPX archive that lacks a track names it and is not complete (Go twin: WriteGpxZip)', () => {
+	const now = new Date('2026-12-18T10:00:00.123Z');
+	const missing = [{ file: 'runs/r1.gpx', run_id: 'r1', started_at: '2026-01-01T07:00:00Z', title: 'Hill' }];
+	assertEquals(gpxManifest({ runs: 3, gpx: 1 }, [], missing, now), {
+		format: 'threkir-gpx',
+		version: 1,
+		exported_at: '2026-12-18T10:00:00Z',
+		counts: { runs: 3, gpx: 1 },
+		complete: false,
+		incomplete: ['tracks'],
+		missing,
+	});
+});
+
+Deno.test('a GPX archive with every track is complete, and a cut-short one still says so', () => {
+	assertEquals(gpxManifest({ runs: 2, gpx: 2 }, [], []).complete, true);
+	const late = gpxManifest({ runs: 2, gpx: 1 }, ['tracks'], []);
+	assertEquals(late.complete, false);
+	assertEquals(late.incomplete, ['tracks']);
 });

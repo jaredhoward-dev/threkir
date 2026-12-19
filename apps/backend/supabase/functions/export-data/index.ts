@@ -83,7 +83,9 @@ import {
 	canonicalTrackUrl,
 	CSV_COLS,
 	csvRow,
+	type GpxMissing,
 	type GpxRef,
+	gpxManifest,
 	GPX_MANIFEST_OMIT,
 	omitKeys,
 	type RenderRunRow,
@@ -129,7 +131,8 @@ interface BuildResult {
 	runs: SectionSummary;
 	/// Sections that are systematically short (a failed page, or the
 	/// wall clock). A single failed object download is tolerated by
-	/// contract and does not land here.
+	/// contract: the backup does not list it here, and the GPX archive
+	/// costs only that file, names it in manifest.json and lists `tracks`.
 	incomplete: string[];
 }
 
@@ -346,7 +349,10 @@ async function writeGpxZip(
 	await zip.add('runs.json', section.opened ? section.body : new TextReader('[]\n'));
 
 	// Runs without a track never entered `gpxRefs`, so no round trip is
-	// spent on them; they still appear in runs.json.
+	// spent on them; they still appear in runs.json. One whose track cannot
+	// be fetched or read is named in manifest.json rather than dropped.
+	const missing: GpxMissing[] = [];
+	let gpxAdded = 0;
 	await pooledPipeline(
 		gpxRefs,
 		EXPORT_FETCH_CONCURRENCY,
@@ -356,19 +362,37 @@ async function writeGpxZip(
 		// decode happens on the single-threaded consume side.
 		budgeted(budget, 'tracks', (r: GpxRef) => downloadBlob(supabase, 'runs', r.key)),
 		async (r, blob) => {
-			let track: TrackPoint[];
+			const file = `runs/${r.id}.gpx`;
+			let track: TrackPoint[] | null = null;
 			try {
-				track = await decodeTrack(blob);
+				track = blob ? await decodeTrack(blob) : null;
 			} catch (_) {
+				track = null;
+			}
+			if (!track || track.length < 2) {
+				missing.push({ file, run_id: r.id, started_at: r.startedAt, title: r.title });
 				return;
 			}
-			if (!track || track.length < 2) return;
-			await zip.add(`runs/${r.id}.gpx`, new TextReader(buildGpx(r, track)));
+			await zip.add(file, new TextReader(buildGpx(r, track)));
+			gpxAdded++;
 		},
 	);
 
+	const incomplete = [
+		...new Set([...budget.deadlineSkipped(), ...(missing.length > 0 ? ['tracks'] : [])]),
+	];
+	await zip.add(
+		'manifest.json',
+		new TextReader(
+			JSON.stringify(
+				gpxManifest({ runs: section.summary.written, gpx: gpxAdded }, incomplete, missing),
+				null,
+				2,
+			),
+		),
+	);
 	await zip.close();
-	return { runs: section.summary, incomplete: budget.deadlineSkipped() };
+	return { runs: section.summary, incomplete };
 }
 
 async function downloadBlob(

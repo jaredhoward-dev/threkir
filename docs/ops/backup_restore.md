@@ -79,7 +79,8 @@ The Go worker also writes `missing`, one entry per file it should hold and
 does not: `{file, run_id, started_at, title}`. A track, heart-rate file or photo
 that cannot be fetched is listed there, names its section in `incomplete`, and
 makes `complete` false. The GPX zip has a `manifest.json` of its own with the
-same three fields (`format: "threkir-gpx"`).
+same three fields (`format: "threkir-gpx"`), from the worker and from the older
+`export-data` Edge Function path alike (`gpxManifest` in its `render.ts`).
 
 ### `complete` / `incomplete` — the honesty pair
 

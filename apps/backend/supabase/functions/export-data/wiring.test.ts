@@ -106,6 +106,10 @@ Deno.test('every personal-data section the export used to carry is still wired',
 		assert(SRC.includes(`'${entry}'`), `${entry} is no longer written`);
 	}
 	assert(
+		SRC.includes('gpxManifest('),
+		'the GPX archive no longer says which tracks it lacks',
+	);
+	assert(
 		SRC.includes('heldStravaActivitiesSpec(userId)'),
 		'the activities the Strava repair holds are no longer exported',
 	);

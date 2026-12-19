@@ -278,6 +278,37 @@ function gpxNumber(v: unknown): string | null {
 	return typeof v === 'number' && Number.isFinite(v) ? String(v) : null;
 }
 
+/** A GPX the archive should hold and does not. Go twin: `MissingFile`. */
+export interface GpxMissing {
+	file: string;
+	run_id: string;
+	started_at: string;
+	title: string;
+}
+
+/**
+ * The GPX archive's `manifest.json`, the shape the Go worker's `WriteGpxZip`
+ * closes with: a track that could not be fetched or read costs its own file,
+ * is named under `missing`, and the export is not complete.
+ */
+export function gpxManifest(
+	counts: { runs: number; gpx: number },
+	incomplete: readonly string[],
+	missing: readonly GpxMissing[],
+	now: Date = new Date(),
+): Record<string, unknown> {
+	const sections = [...new Set([...incomplete, ...(missing.length > 0 ? ['tracks'] : [])])].sort();
+	return {
+		format: 'threkir-gpx',
+		version: 1,
+		exported_at: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+		counts,
+		complete: sections.length === 0,
+		incomplete: sections,
+		missing,
+	};
+}
+
 export function buildGpx(run: GpxRef, track: readonly RenderTrackPoint[]): string {
 	// Minimal GPX 1.1 — track points only, no waypoints / routes. Loaders
 	// (Strava, Garmin Connect, GPX viewers) handle this shape uniformly.
