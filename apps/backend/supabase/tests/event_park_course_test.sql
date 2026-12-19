@@ -1,5 +1,5 @@
 -- An event names one park course, and one occurrence's course times
--- (migrations 20280221100000..100300, issue #1627, decisions § 3023).
+-- (migrations 20280223100000..100300, issue #1627, decisions § 3023).
 --
 -- Occurrence T = 2027-05-01 13:00Z of the one-off run e1 on course c1.
 -- The last hex digit of a user id is what the assertions print.

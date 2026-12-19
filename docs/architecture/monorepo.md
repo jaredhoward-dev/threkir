@@ -450,6 +450,7 @@ Full pipeline defined in `.github/workflows/ci.yml`, which is the full list. The
 | `schema-codegen-drift` | ubuntu-latest | re-run `gen_dart_models.dart` (regenerates `db_rows.dart` + `DbRows.kt`), fail if working tree dirty |
 | `api-client-integration` | ubuntu-latest | `packages/api_client` integration suite against local Supabase |
 | `edge-functions` | ubuntu-latest | Deno test for every function in `apps/backend/supabase/functions/` |
+| `mcp-connector-e2e` | ubuntu-latest | `mcp/connector_e2e.test.ts`: the Claude connector end to end (OAuth sign-in, every tool, every refused door) against a local stack on Auth v2.200.0 ([decisions § 3048](decisions.md)) |
 | `pgtap-rls` | ubuntu-latest | `supabase test db` for the pgtap RLS suite |
 | `e2e-web` | ubuntu-latest | Playwright sharded 14-way over `apps/web/tests-e2e/` |
 | `e2e-web-livehub` | ubuntu-latest | Playwright against the real Go live-hub WebSocket binary (unsharded) |

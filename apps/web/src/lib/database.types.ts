@@ -3268,6 +3268,36 @@ export type Database = {
           },
         ]
       }
+      mcp_tool_calls: {
+        Row: {
+          arg_keys: string[]
+          client_id: string
+          created_at: string
+          id: string
+          outcome: string
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          arg_keys?: string[]
+          client_id: string
+          created_at?: string
+          id?: string
+          outcome: string
+          tool: string
+          user_id: string
+        }
+        Update: {
+          arg_keys?: string[]
+          client_id?: string
+          created_at?: string
+          id?: string
+          outcome?: string
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       meal_template_items: {
         Row: {
           calories: number | null
@@ -6661,18 +6691,27 @@ export type Database = {
           name: string | null
           plan_id: string
           position: number
+          rest_between_rounds_s: number | null
+          rest_between_s: number | null
+          rounds: number
         }
         Insert: {
           id?: string
           name?: string | null
           plan_id: string
           position: number
+          rest_between_rounds_s?: number | null
+          rest_between_s?: number | null
+          rounds?: number
         }
         Update: {
           id?: string
           name?: string | null
           plan_id?: string
           position?: number
+          rest_between_rounds_s?: number | null
+          rest_between_s?: number | null
+          rounds?: number
         }
         Relationships: [
           {
@@ -6744,6 +6783,7 @@ export type Database = {
       session_plans: {
         Row: {
           author_id: string
+          checkin_label: string | null
           club_id: string | null
           created_at: string
           discipline: string | null
@@ -6753,9 +6793,11 @@ export type Database = {
           is_public: boolean
           title: string
           updated_at: string
+          wait_between_steps: boolean
         }
         Insert: {
           author_id: string
+          checkin_label?: string | null
           club_id?: string | null
           created_at?: string
           discipline?: string | null
@@ -6765,9 +6807,11 @@ export type Database = {
           is_public?: boolean
           title: string
           updated_at?: string
+          wait_between_steps?: boolean
         }
         Update: {
           author_id?: string
+          checkin_label?: string | null
           club_id?: string | null
           created_at?: string
           discipline?: string | null
@@ -6777,6 +6821,7 @@ export type Database = {
           is_public?: boolean
           title?: string
           updated_at?: string
+          wait_between_steps?: boolean
         }
         Relationships: [
           {
@@ -9284,6 +9329,7 @@ export type Database = {
           widened: boolean
         }[]
       }
+      has_health_data_consent: { Args: never; Returns: boolean }
       head_to_head: {
         Args: {
           p_activity_type?: string
@@ -9493,6 +9539,98 @@ export type Database = {
       mark_direct_messages_read: {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
+      }
+      mcp_create_session_plan: {
+        Args: { payload: Json }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
+      mcp_delete_session_plan: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          sessions_kept: number
+          title: string
+        }[]
+      }
+      mcp_log_food: {
+        Args: { payload: Json }
+        Returns: {
+          calories: number
+          carbs_g: number
+          fat_g: number
+          item_name: string
+          meal_slot: string
+          protein_g: number
+          repeated: boolean
+          started_at: string
+        }[]
+      }
+      mcp_log_manual_run: {
+        Args: { payload: Json }
+        Returns: {
+          followers_only: boolean
+          id: string
+          is_public: boolean
+          repeated: boolean
+          started_at: string
+        }[]
+      }
+      mcp_move_planned_workout: {
+        Args: { p_new_date: string; p_workout_id: string }
+        Returns: {
+          from_date: string
+          swapped_workout_id: string
+          to_date: string
+          workout_id: string
+        }[]
+      }
+      mcp_record_tool_call: {
+        Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
+        Returns: undefined
+      }
+      mcp_session_workouts: {
+        Args: {
+          p_from?: string
+          p_limit?: number
+          p_plan_id?: string
+          p_to?: string
+          p_workout_id?: string
+        }
+        Returns: {
+          adherence: Json
+          checkin: Json
+          duration_s: number
+          id: string
+          plan_id: string
+          started_at: string
+          step_results: Json
+          title: string
+        }[]
+      }
+      mcp_spend_tool_call: {
+        Args: never
+        Returns: {
+          allowed: boolean
+          retry_after_seconds: number
+        }[]
+      }
+      mcp_tool_flags: { Args: never; Returns: Json }
+      mcp_training_prefs: {
+        Args: never
+        Returns: {
+          time_zone: string
+          week_start_day: string
+        }[]
+      }
+      mcp_update_session_plan: {
+        Args: { p_expected_updated_at: string; p_id: string; payload: Json }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
       }
       merge_my_device_settings: {
         Args: {
@@ -9892,6 +10030,7 @@ export type Database = {
         Returns: string
       }
       publish_plan_to_library: { Args: { p_plan_id: string }; Returns: string }
+      purge_stale_mcp_tool_calls: { Args: never; Returns: number }
       race_course_review_queue: {
         Args: never
         Returns: {

@@ -64,6 +64,7 @@ const (
 	TablePersonalRecords          = "personal_records"
 	TableDeviceTokens             = "device_tokens"
 	TableSignInDevices            = "sign_in_devices"
+	TableMcpToolCalls             = "mcp_tool_calls"
 	TableLiveRunPings             = "live_run_pings"
 	TableRacePings                = "race_pings"
 	TableEvents                   = "events"

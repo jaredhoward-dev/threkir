@@ -1177,7 +1177,7 @@ month is a filter on the same boards, not a stored period and not an entry.
 ## Group runs on a course (issue #1627, decisions § 3023)
 
 A group run can name the park course it is run on. Backend shipped
-(migrations `20280221100000` .. `20280221100300`). On web the event editor
+(migrations `20280223100000` .. `20280223100300`). On web the event editor
 links a course (*The picker* below), the event page, the group run page and
 the event cards show it with the course times, and the park page and the
 course page list the upcoming runs (below); the phone does not read the link
@@ -1285,14 +1285,14 @@ yet.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
-  `20280221100400`, decisions § 3053), so the Near you row, the Discover
+  `20280223100400`, decisions § 3053), so the Near you row, the Discover
   event search and the Explore Events card say "Runs <course>" through the
   same parser on each platform. A course whose park or segment is not
   active is left out and the event is still listed.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it
   like any organiser. `post_group_run` takes the course as
-  `p_park_course_id` (migration `20280221100500`, decisions § 3054) and the
+  `p_park_course_id` (migration `20280223100500`, decisions § 3054) and the
   same trigger checks it; the form, posting and editing, carries the same
   picker on web and on the phone.
 

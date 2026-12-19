@@ -22,6 +22,7 @@ SessionPlanRow _plan(String id, String title,
       discipline: discipline,
       estDurationMin: estMin,
       isPublic: false,
+      waitBetweenSteps: false,
       createdAt: DateTime.utc(2026, 1, 1),
       updatedAt: DateTime.utc(2026, 1, 1),
     );

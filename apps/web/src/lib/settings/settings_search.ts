@@ -174,7 +174,12 @@ export const SETTINGS_SEARCH_INDEX: readonly SettingsSearchPage[] = [
 	{
 		href: '/settings/integrations',
 		label: 'settingsLayout.tabIntegrations',
-		rows: ['settingsIntegrations.availableHeading', 'settingsIntegrations.stravaBulkHeading', 'settingsIntegrations.garminBulkHeading'],
+		rows: [
+			'settingsIntegrations.availableHeading',
+			'settingsIntegrations.stravaBulkHeading',
+			'settingsIntegrations.garminBulkHeading',
+			'connectedApps.heading',
+		],
 	},
 	{
 		href: '/settings/devices',

@@ -30,7 +30,7 @@
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- ADD COLUMN (nullable, no default) is catalogue-only. The FK is NOT VALID:
 -- no scan of events here, a brief SHARE ROW EXCLUSIVE on events and
--- park_courses; 20280221100100 validates it and 20280221100200 builds its
+-- park_courses; 20280223100100 validates it and 20280223100200 builds its
 -- index, each alone in its file. CREATE TRIGGER takes SHARE ROW EXCLUSIVE on
 -- events for a catalogue change. No rows are written.
 

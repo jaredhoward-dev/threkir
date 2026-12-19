@@ -1,4 +1,4 @@
--- Pins 20280221100400: the three event discovery reads say which park course
+-- Pins 20280223100400: the three event discovery reads say which park course
 -- an event runs (issue #1627).
 --
 --   * happening_near: details.park_course on the event row;

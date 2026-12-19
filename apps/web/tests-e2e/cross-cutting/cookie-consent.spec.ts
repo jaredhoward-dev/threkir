@@ -140,6 +140,38 @@ test.describe('Cookie consent banner', () => {
 			await ctx.close();
 		}
 	});
+
+	test('a page scrolled to its end clears the banner (regression pin)', async ({ page }) => {
+		// The corner card covered the OAuth consent screen's Allow access
+		// button: that page ends on its actions, bottom right, so once
+		// scrolled to the end nothing could move them out from under the
+		// card and the click never landed. While the card shows, the
+		// document keeps the card's height free at its end. The scroll
+		// position snaps to a whole device pixel, so the card's top can sit
+		// a fraction of a pixel (CI read 0.14) above the content's end; a
+		// whole pixel of overlap is the line between that and a covered action.
+		await page.goto('/privacy');
+		const banner = page.getByRole('dialog', { name: /Cookies/ });
+		await expect(banner).toBeVisible();
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					window.scrollTo(0, document.documentElement.scrollHeight);
+					const card = document.querySelector('[role="dialog"][aria-labelledby="cookie-title"]');
+					const body = document.body;
+					const contentBottom =
+						body.getBoundingClientRect().bottom - parseFloat(getComputedStyle(body).paddingBottom);
+					return card ? card.getBoundingClientRect().top - contentBottom : null;
+				})
+			)
+			.toBeGreaterThanOrEqual(-1);
+
+		await page.getByRole('button', { name: 'Reject' }).click();
+		await expect(banner).toBeHidden();
+		await expect
+			.poll(() => page.evaluate(() => getComputedStyle(document.body).paddingBottom))
+			.toBe('0px');
+	});
 });
 
 test.describe('Cookie consent banner — Global Privacy Control honoured', () => {

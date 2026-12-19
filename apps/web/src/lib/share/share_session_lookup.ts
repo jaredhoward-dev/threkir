@@ -20,6 +20,9 @@ export interface SharedSessionBlock {
 	id: string;
 	position: number;
 	name: string | null;
+	rounds: number;
+	rest_between_s: number | null;
+	rest_between_rounds_s: number | null;
 }
 
 export interface SharedSessionItem {
@@ -97,7 +100,7 @@ export async function lookupSharedSession(
 			await Promise.all([
 				supabase
 					.from('session_plan_blocks')
-					.select('id, position, name')
+					.select('id, position, name, rounds, rest_between_s, rest_between_rounds_s')
 					.eq('plan_id', id)
 					.order('position', { ascending: true }),
 				supabase

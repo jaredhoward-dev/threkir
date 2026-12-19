@@ -11,10 +11,13 @@
 		publishSessionAsTemplate,
 		fetchMyClubs,
 		createGymWorkout,
+		fetchHealthDataConsented,
+		fetchLastSessionCheckin,
 		type SessionPlanWithItems
 	} from '#lib/core/data.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
 	import {
+		computeSessionAdherence,
 		expandSessionSteps,
 		type SessionPlanInput,
 		type SessionStepResult,
@@ -26,10 +29,32 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
-	import SessionRunner from '#lib/components/SessionRunner.svelte';
+	import SessionRunner, {
+		type RunnerProgress,
+		type RunnerResume
+	} from '#lib/components/SessionRunner.svelte';
+	import {
+		measuredDurationS,
+		SESSION_RESUME_TTL_MS,
+		resolveResume,
+		resumeResults,
+		type ResumePlan,
+		type SessionResumeRecord
+	} from '#lib/social/session_resume.ts';
+	import { loadSessionResume, saveSessionResume } from '#lib/social/session_resume_store.ts';
+	import { clearSessionResume } from '#lib/social/session_resume_key.ts';
+	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
+	import SessionCheckinPrompt from '#lib/components/SessionCheckinPrompt.svelte';
+	import {
+		sessionCheckinLabel,
+		shouldAskSessionCheckin,
+		type SessionCheckin
+	} from '#lib/social/session_checkin.ts';
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
+	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildSessionShareCanonical } from '#lib/share/share_session_meta.ts';
@@ -43,14 +68,25 @@
 	let confirmDelete = $state(false);
 	let confirmShare = $state(false);
 	let running = $state(false);
+	let checkinPrompt = $state<{ label: string; lastScore: number | null } | null>(null);
+	let checkin = $state<SessionCheckin | null>(null);
+	let startBusy = $state(false);
 	let visibilityBusy = $state(false);
 	let shareBusy = $state(false);
 	let adminClubs = $state<ClubWithMeta[]>([]);
 	let publishingTo = $state('');
 	let publishBusy = $state(false);
-	let failedFinish = $state<{ results: SessionStepResult[]; adherence: SessionAdherence } | null>(
-		null
-	);
+	let failedFinish = $state<{
+		results: SessionStepResult[];
+		verdict: SessionAdherence['verdict'];
+		durationS: number | null;
+		startedAtMs: number;
+	} | null>(null);
+	// The id this run's gym workout is logged under, chosen when it starts and
+	// kept in the in-progress record, so a retried save cannot log it twice.
+	let workoutId = $state<string | null>(null);
+	let resumeOffer = $state<{ record: SessionResumeRecord; resolved: ResumePlan } | null>(null);
+	let resumeFrom = $state<RunnerResume | null>(null);
 	let savingFinish = $state(false);
 
 	const back = smartBack();
@@ -77,6 +113,7 @@
 		} finally {
 			loading = false;
 		}
+		offerResume();
 		// Only an owner of a personal (non-club) plan with at least one admin
 		// club sees the publish-as-template control. Auxiliary to the page, so
 		// a failure here must not blank the plan that already loaded.
@@ -115,7 +152,7 @@
 	const expanded = $derived.by(() => {
 		if (!plan) return { steps: [], totalS: 0 };
 		const input: SessionPlanInput = {
-			blocks: plan.blocks.map((b) => ({ id: b.id, position: b.position, name: b.name })),
+			blocks: plan.blocks,
 			items: plan.items.map((it) => ({
 				id: it.id,
 				block_id: it.block_id,
@@ -132,22 +169,7 @@
 		return expandSessionSteps(input);
 	});
 
-	function stepName(step: (typeof expanded.steps)[number]): string {
-		if (step.side === 'left') return t('session.sideLeft', { name: step.movementName });
-		if (step.side === 'right') return t('session.sideRight', { name: step.movementName });
-		return step.movementName;
-	}
-
-	function stepLabel(step: (typeof expanded.steps)[number]): string {
-		const name = stepName(step);
-		if (step.kind === 'reps') {
-			return t('session.stepReps', { name, reps: step.reps ?? 0 });
-		}
-		if (step.kind === 'flow') {
-			return t('session.stepFlow', { name, seconds: step.durationS ?? 0 });
-		}
-		return t('session.stepHold', { name, seconds: step.durationS ?? 0 });
-	}
+	const stepLabel = (step: (typeof expanded.steps)[number]) => sessionStepLabel(t, step);
 
 	let deleting = $state(false);
 	async function doDelete() {
@@ -170,23 +192,171 @@
 		load();
 	}
 
-	async function onSessionFinish(results: SessionStepResult[], adherence: SessionAdherence) {
+	// The in-progress record (issue #1655): one per user, rewritten by the
+	// runner after every transition and every few seconds, offered back here
+	// when the plan is opened again.
+	function offerResume() {
+		const uid = auth.user?.id;
+		if (!plan || !uid || running) return;
+		const record = loadSessionResume(uid);
+		if (!record || record.planId !== plan.id) return;
+		resumeOffer = {
+			record,
+			resolved: resolveResume(record, expanded.steps, plan.updated_at, Date.now())
+		};
+	}
+
+	function onRunnerProgress(progress: RunnerProgress) {
+		const uid = auth.user?.id;
+		if (!plan || !uid) return;
+		saveSessionResume(uid, {
+			v: 1,
+			planId: plan.id,
+			planUpdatedAt: plan.updated_at,
+			planTitle: plan.title,
+			stepIndex: progress.index,
+			stepKey: expanded.steps[progress.index]?.key ?? '',
+			phase: progress.phase,
+			startedAtMs: progress.startedAtMs,
+			savedAtMs: Date.now(),
+			activeMs: progress.activeMs,
+			results: resumeResults(expanded.steps, progress.outcomes),
+			checkin,
+			workoutId
+		});
+	}
+
+	function forgetRun() {
+		const uid = auth.user?.id;
+		if (uid) clearSessionResume(uid);
+	}
+
+	// The record is one per user: a cancelled run clears it only when it is
+	// this plan's, so a cancel before the first save keeps another plan's.
+	function forgetThisPlanRun() {
+		const uid = auth.user?.id;
+		if (uid && plan && loadSessionResume(uid)?.planId === plan.id) clearSessionResume(uid);
+	}
+
+	function startFresh() {
+		resumeOffer = null;
+		resumeFrom = null;
+		void startSession();
+	}
+
+	function resumeRun() {
+		const offer = resumeOffer;
+		if (!offer || offer.resolved.mode !== 'resume') return;
+		resumeFrom = {
+			index: offer.resolved.index,
+			outcomes: offer.resolved.outcomes,
+			activeMs: offer.record.activeMs,
+			startedAtMs: offer.record.startedAtMs
+		};
+		checkin = offer.record.checkin;
+		workoutId = offer.record.workoutId ?? crypto.randomUUID();
+		resumeOffer = null;
+		running = true;
+	}
+
+	/// Save as partial, or, for a finished run whose save did not land (a
+	/// `done` record), Finish saving with the verdict the run earned; either
+	/// way under the record's workout id.
+	async function savePartial() {
+		const offer = resumeOffer;
+		if (!offer) return;
+		const finishing = offer.resolved.mode === 'finish';
+		resumeOffer = null;
+		checkin = offer.record.checkin;
+		workoutId = offer.record.workoutId ?? crypto.randomUUID();
+		const verdict = finishing
+			? computeSessionAdherence(expanded.steps, offer.record.results).verdict
+			: 'partial';
+		const saved = await saveSession(
+			offer.record.results,
+			verdict,
+			measuredDurationS(offer.record.activeMs, expanded.totalS),
+			offer.record.startedAtMs
+		);
+		if (saved && !finishing) showToast(t('session.resume.partialSaved'), 'success');
+	}
+
+	// Throwing a half-done session away can be undone, so it is held for the
+	// undo window rather than confirmed (conventions.md § Destructive actions).
+	// The commit only clears the record it was asked to: a session started
+	// inside the window has already replaced it.
+	function discardRun() {
+		const offer = resumeOffer;
+		const uid = auth.user?.id;
+		if (!offer || !uid) return;
+		resumeOffer = null;
+		deferDestructive({
+			message: t('session.resume.discarded'),
+			commit: async () => {
+				if (loadSessionResume(uid)?.startedAtMs === offer.record.startedAtMs) {
+					clearSessionResume(uid);
+				}
+			},
+			restore: () => {
+				if (!running) resumeOffer = offer;
+			}
+		});
+	}
+
+	function onRunnerCancel() {
+		forgetThisPlanRun();
+		running = false;
+		resumeFrom = null;
+	}
+
+	async function onSessionFinish(
+		results: SessionStepResult[],
+		adherence: SessionAdherence,
+		durationS: number | null,
+		startedAtMs: number
+	) {
+		await saveSession(results, adherence.verdict, durationS, startedAtMs);
+	}
+
+	/// Logs the session. The duration is the time actually spent (start to
+	/// finish minus pauses, session_resume.ts), not the plan's estimate, and a
+	/// set is logged per step reached: every step for a finished run, the
+	/// steps with a result for a partial one.
+	async function saveSession(
+		results: SessionStepResult[],
+		verdict: SessionAdherence['verdict'],
+		durationS: number | null,
+		startedAtMs: number
+	): Promise<boolean> {
 		// `failedFinish` only clears on success, so the retry banner stays
 		// mounted for the whole in-flight retry: without this guard a second
 		// click logs the same session as a second gym workout, which then
 		// double-counts into history, exercise calories and training load.
-		if (savingFinish) return;
+		if (savingFinish) return false;
 		if (!plan) {
 			running = false;
-			return;
+			return false;
 		}
 		savingFinish = true;
 		const draft = workoutDraftFromSession(expanded, plan.title, plan.discipline);
+		const repsByItem = new Map(expanded.steps.map((s) => [s.itemId, s.reps]));
+		const sets =
+			verdict === 'partial' && results.length < expanded.steps.length
+				? results
+						.filter((r) => r.kind !== 'rest')
+						.map((r) => ({
+							exercise_name: r.movementName,
+							duration_s: r.targetDurationS,
+							reps: repsByItem.get(r.itemId) ?? null
+						}))
+				: draft.sets;
 		try {
 			await createGymWorkout({
+				id: workoutId ?? undefined,
 				title: draft.title,
-				duration_s: draft.duration_s,
-				sets: draft.sets.map((s) => ({
+				started_at: new Date(startedAtMs).toISOString(),
+				duration_s: durationS,
+				sets: sets.map((s) => ({
 					exercise_name: s.exercise_name,
 					reps: s.reps,
 					duration_s: s.duration_s
@@ -202,26 +372,88 @@
 						...(r.side ? { side: r.side } : {}),
 						target_duration_s: r.targetDurationS,
 						actual_duration_s: r.actualDurationS,
-						status: r.status
+						status: r.status,
+						round: r.round
 					})),
-					session_adherence: adherence.verdict
+					session_adherence: verdict,
+					...(plan.discipline?.trim() ? { session_discipline: plan.discipline.trim() } : {}),
+					...(checkin ? { session_checkin: { label: checkin.label, score: checkin.score } } : {})
 				}
 			});
 			failedFinish = null;
-			showToast(t('session.run.saved'), 'success');
+			forgetRun();
+			if (verdict !== 'partial' || results.length >= expanded.steps.length) {
+				showToast(t('session.run.saved'), 'success');
+			}
+			return true;
 		} catch (e) {
-			// Keep the finished session so the user can retry — never silently drop it.
+			// Keep the finished session so the user can retry — never silently
+			// drop it. The in-progress record stays too, so a reload before the
+			// retry still offers it.
 			console.error('session run save failed', e);
-			failedFinish = { results, adherence };
+			failedFinish = { results, verdict, durationS, startedAtMs };
 			showToast(t('session.run.saveFailed'), 'error');
+			return false;
 		} finally {
 			savingFinish = false;
 			running = false;
+			resumeFrom = null;
 		}
 	}
 
+	/// A plan with a check-in question asks it before the runner opens, but
+	/// only of a runner with health-data consent on record (decisions § 3041):
+	/// the score is self-reported health data. A failed consent read starts
+	/// the session without asking, the fail-closed direction.
+	async function startSession() {
+		if (!plan || startBusy) return;
+		checkin = null;
+		workoutId = crypto.randomUUID();
+		const label = sessionCheckinLabel(plan);
+		if (label === null) {
+			running = true;
+			return;
+		}
+		startBusy = true;
+		try {
+			let consented = false;
+			try {
+				consented = await fetchHealthDataConsented();
+			} catch (e) {
+				console.warn('session check-in: consent read failed', e);
+			}
+			if (!shouldAskSessionCheckin(plan, consented)) {
+				running = true;
+				return;
+			}
+			let lastScore: number | null = null;
+			try {
+				lastScore = (await fetchLastSessionCheckin(plan.id))?.score ?? null;
+			} catch (e) {
+				console.warn('session check-in: last score read failed', e);
+			}
+			checkinPrompt = { label, lastScore };
+		} finally {
+			startBusy = false;
+		}
+	}
+
+	function onCheckinStart(score: number | null) {
+		const label = checkinPrompt?.label;
+		checkinPrompt = null;
+		checkin = label && score !== null ? { label, score } : null;
+		running = true;
+	}
+
 	function retrySessionSave() {
-		if (failedFinish) void onSessionFinish(failedFinish.results, failedFinish.adherence);
+		if (failedFinish) {
+			void saveSession(
+				failedFinish.results,
+				failedFinish.verdict,
+				failedFinish.durationS,
+				failedFinish.startedAtMs
+			);
+		}
 	}
 
 	async function toggleVisibility() {
@@ -310,6 +542,45 @@
 				</button>
 			</div>
 		{/if}
+		{#if resumeOffer}
+			{@const planName = resumeOffer.record.planTitle || t('session.untitled')}
+			<div class="resume-offer" role="region" aria-labelledby="session-resume-prompt" data-testid="session-resume-offer">
+				<p id="session-resume-prompt">
+					{#if resumeOffer.resolved.mode === 'finish'}
+						{t('session.resume.finishPrompt', { plan: planName })}
+					{:else if resumeOffer.resolved.mode === 'resume'}
+						{t('session.resume.prompt', { plan: planName, step: resumeOffer.resolved.index + 1 })}
+					{:else if Date.now() - resumeOffer.record.savedAtMs > SESSION_RESUME_TTL_MS}
+						{t('session.resume.expiredPrompt', { plan: planName })}
+					{:else}
+						{t('session.resume.changedPrompt', { plan: planName })}
+					{/if}
+				</p>
+				<div class="resume-actions">
+					{#if resumeOffer.resolved.mode === 'resume'}
+						<button type="button" class="btn btn-primary" onclick={resumeRun} data-testid="session-resume">
+							{t('session.resume.resume')}
+						</button>
+					{/if}
+					<button
+						type="button"
+						class="btn {resumeOffer.resolved.mode === 'resume' ? 'btn-secondary' : 'btn-primary'}"
+						onclick={savePartial}
+						disabled={savingFinish}
+						data-testid={resumeOffer.resolved.mode === 'finish'
+							? 'session-resume-finish-saving'
+							: 'session-resume-save-partial'}
+					>
+						{resumeOffer.resolved.mode === 'finish'
+							? t('session.resume.finishSaving')
+							: t('session.resume.savePartial')}
+					</button>
+					<button type="button" class="btn btn-outline" onclick={discardRun} data-testid="session-resume-discard">
+						{t('session.resume.discard')}
+					</button>
+				</div>
+			</div>
+		{/if}
 		<PageHeader title={plan.title || t('session.untitled')}>
 			{#snippet badge()}{#if plan?.is_official}<OfficialBadge size={18} />{/if}{/snippet}
 			{#snippet sub()}
@@ -329,7 +600,8 @@
 					<button
 						type="button"
 						class="btn btn-primary"
-						onclick={() => (running = true)}
+						onclick={startFresh}
+						disabled={startBusy}
 						data-testid="session-start"
 					>
 						{t('session.run.start')}
@@ -366,14 +638,23 @@
 
 		<section>
 			<h2>{t('session.steps')}</h2>
-			<ol class="steps" data-testid="session-steps">
-				{#each expanded.steps as step (step.itemId + (step.side ?? ''))}
-					<li>
-						<span class="step-label">{stepLabel(step)}</span>
-						{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
-					</li>
+			<div data-testid="session-steps">
+				{#each groupSessionStepsByRound(expanded.steps) as group (group.key)}
+					{#if group.showHeading}
+						<h3 class="round-heading" data-testid="session-round-heading">
+							{t('session.run.round', { round: group.round, total: group.roundCount })}
+						</h3>
+					{/if}
+					<ol class="steps">
+						{#each group.steps as step (step.key)}
+							<li>
+								<span class="step-label">{stepLabel(step)}</span>
+								{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
+							</li>
+						{/each}
+					</ol>
 				{/each}
-			</ol>
+			</div>
 		</section>
 
 		{#if isOwner && !plan.club_id && adminClubs.length > 0}
@@ -399,12 +680,23 @@
 	{/if}
 </div>
 
+{#if checkinPrompt}
+	<SessionCheckinPrompt
+		label={checkinPrompt.label}
+		lastScore={checkinPrompt.lastScore}
+		onstart={onCheckinStart}
+		oncancel={() => (checkinPrompt = null)}
+	/>
+{/if}
+
 {#if plan && running}
 	<SessionRunner
 		{plan}
 		steps={expanded.steps}
+		{resumeFrom}
+		onprogress={onRunnerProgress}
 		onfinish={onSessionFinish}
-		oncancel={() => (running = false)}
+		oncancel={onRunnerCancel}
 	/>
 {/if}
 
@@ -483,6 +775,11 @@
 		display: flex;
 		flex-direction: column;
 	}
+	.round-heading {
+		font-size: 0.95rem;
+		margin: var(--space-sm) 0 var(--space-xs);
+		color: var(--color-text-secondary);
+	}
 	.step-cue {
 		color: var(--color-text-tertiary);
 		font-size: 0.85rem;
@@ -519,5 +816,24 @@
 	.error-detail {
 		font-size: 0.78rem;
 		color: var(--color-text-tertiary);
+	}
+	.resume-offer {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		padding: var(--space-md);
+		margin-bottom: var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+	}
+	.resume-offer p {
+		margin: 0;
+		font-weight: 600;
+	}
+	.resume-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
 	}
 </style>

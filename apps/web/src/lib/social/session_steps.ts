@@ -19,12 +19,27 @@
  *  - each step carries cumulative time = sum of every prior step's contribution
  *    plus its own; a `reps` step (or any step with no positive duration)
  *    contributes 0 to the time estimate (the runner waits on a Done tap).
+ *  - a block repeats its items `rounds` times (missing/invalid -> 1, capped
+ *    at 10); every step carries its 1-based `round` and the block's
+ *    `roundCount` (blockless items are round 1 of 1).
+ *  - a block's `rest_between_s` inserts a timed `rest` step between
+ *    consecutive items of a round; `rest_between_rounds_s` (null -> falls
+ *    back to `rest_between_s`, 0 -> none) inserts one after the last item of
+ *    every round but the final one. No rest trails the block, and none is
+ *    inserted next to an explicit `rest` item. An inserted rest's itemId is
+ *    `<blockId>:rest` and its movementName is '' (the runner localizes it).
+ *  - itemId repeats across rounds and inserted rests, so every step also
+ *    carries a `key` unique within the expansion: `<itemId>:<round>[:<side>]`
+ *    for an item, `<blockId>:rest:<round>:<index of the item it follows>`
+ *    for an inserted rest. Lists key on it, never on itemId.
+ *  - a `rest` item is never split into sides.
+ *  - adherence counts neither rest steps nor rest results.
  *
  * Dart twin: apps/mobile_android/lib/session_steps.dart — keep in lockstep
  * (same algorithm, edge cases, outputs, and test count).
  */
 
-export type SessionItemKind = 'hold' | 'reps' | 'flow';
+export type SessionItemKind = 'hold' | 'reps' | 'flow' | 'rest';
 
 export interface SessionPlanItemInput {
 	id: string;
@@ -43,7 +58,12 @@ export interface SessionPlanBlockInput {
 	id: string;
 	position: number;
 	name: string | null;
+	rounds?: number | null;
+	rest_between_s?: number | null;
+	rest_between_rounds_s?: number | null;
 }
+
+export const MAX_SESSION_ROUNDS = 10;
 
 export interface SessionPlanInput {
 	blocks: SessionPlanBlockInput[];
@@ -51,6 +71,8 @@ export interface SessionPlanInput {
 }
 
 export interface SessionStep {
+	/** unique within the expansion: a list key (itemId repeats across rounds). */
+	key: string;
 	itemId: string;
 	movementName: string;
 	kind: SessionItemKind;
@@ -62,6 +84,10 @@ export interface SessionStep {
 	side: 'left' | 'right' | null;
 	/** seconds elapsed at the end of this step (a no-duration step adds 0). */
 	cumulativeS: number;
+	/** 1-based round of the block this step belongs to. */
+	round: number;
+	/** how many rounds the step's block runs (1 for blockless items). */
+	roundCount: number;
 }
 
 export interface ExpandedSession {
@@ -87,22 +113,24 @@ function byPosition<T extends { position: number }>(rows: T[]): T[] {
 		.map((wrapped) => wrapped.row);
 }
 
+function blockRounds(rounds: number | null | undefined): number {
+	if (rounds === null || rounds === undefined || !Number.isFinite(rounds) || rounds < 1) return 1;
+	return Math.min(Math.floor(rounds), MAX_SESSION_ROUNDS);
+}
+
 export function expandSessionSteps(plan: SessionPlanInput): ExpandedSession {
-	const orderedItems: SessionPlanItemInput[] = [];
-
-	for (const block of byPosition(plan.blocks)) {
-		const blockItems = plan.items.filter((item) => item.block_id === block.id);
-		orderedItems.push(...byPosition(blockItems));
-	}
-	const blockless = plan.items.filter((item) => item.block_id === null);
-	orderedItems.push(...byPosition(blockless));
-
 	const steps: SessionStep[] = [];
 	let cumulative = 0;
 
-	const pushStep = (item: SessionPlanItemInput, side: 'left' | 'right' | null) => {
+	const pushStep = (
+		item: SessionPlanItemInput,
+		side: 'left' | 'right' | null,
+		round: number,
+		roundCount: number
+	) => {
 		cumulative += stepDurationS(item.duration_s);
 		steps.push({
+			key: `${item.id}:${round}${side ? `:${side}` : ''}`,
 			itemId: item.id,
 			movementName: item.movement_name,
 			kind: item.kind,
@@ -111,17 +139,68 @@ export function expandSessionSteps(plan: SessionPlanInput): ExpandedSession {
 			tempo: item.tempo,
 			cue: item.cue,
 			side,
-			cumulativeS: cumulative
+			cumulativeS: cumulative,
+			round,
+			roundCount
 		});
 	};
 
-	for (const item of orderedItems) {
-		if (item.per_side) {
-			pushStep(item, 'left');
-			pushStep(item, 'right');
+	const pushItem = (item: SessionPlanItemInput, round: number, roundCount: number) => {
+		if (item.per_side && item.kind !== 'rest') {
+			pushStep(item, 'left', round, roundCount);
+			pushStep(item, 'right', round, roundCount);
 		} else {
-			pushStep(item, null);
+			pushStep(item, null, round, roundCount);
 		}
+	};
+
+	const pushRest = (
+		blockId: string,
+		afterIndex: number,
+		durationS: number,
+		round: number,
+		roundCount: number
+	) => {
+		cumulative += durationS;
+		steps.push({
+			key: `${blockId}:rest:${round}:${afterIndex}`,
+			itemId: `${blockId}:rest`,
+			movementName: '',
+			kind: 'rest',
+			durationS,
+			reps: null,
+			tempo: null,
+			cue: null,
+			side: null,
+			cumulativeS: cumulative,
+			round,
+			roundCount
+		});
+	};
+
+	for (const block of byPosition(plan.blocks)) {
+		const items = byPosition(plan.items.filter((item) => item.block_id === block.id));
+		if (items.length === 0) continue;
+		const roundCount = blockRounds(block.rounds);
+		const restBetween = stepDurationS(block.rest_between_s ?? null);
+		const restBetweenRounds = stepDurationS(
+			block.rest_between_rounds_s ?? block.rest_between_s ?? null
+		);
+		for (let round = 1; round <= roundCount; round++) {
+			items.forEach((item, index) => {
+				pushItem(item, round, roundCount);
+				const lastInRound = index === items.length - 1;
+				const gap = !lastInRound ? restBetween : round < roundCount ? restBetweenRounds : 0;
+				const next = lastInRound ? items[0] : items[index + 1];
+				if (gap > 0 && item.kind !== 'rest' && next.kind !== 'rest') {
+					pushRest(block.id, index, gap, round, roundCount);
+				}
+			});
+		}
+	}
+
+	for (const item of byPosition(plan.items.filter((item) => item.block_id === null))) {
+		pushItem(item, 1, 1);
 	}
 
 	return { steps, totalS: cumulative };
@@ -132,6 +211,8 @@ export interface SessionStepResult {
 	movementName: string;
 	kind: SessionItemKind;
 	side: 'left' | 'right' | null;
+	/** 1-based round of the step's block. */
+	round: number;
 	targetDurationS: number | null;
 	actualDurationS: number | null;
 	status: 'completed' | 'skipped';
@@ -148,10 +229,12 @@ export function computeSessionAdherence(
 	steps: SessionStep[],
 	results: SessionStepResult[]
 ): SessionAdherence {
-	const totalSteps = steps.length;
-	const stepIds = new Set(steps.map((s) => s.itemId));
+	const counted = steps.filter((s) => s.kind !== 'rest');
+	const totalSteps = counted.length;
+	const stepIds = new Set(counted.map((s) => s.itemId));
 	const completedSteps = Math.min(
-		results.filter((r) => r.status === 'completed' && stepIds.has(r.itemId)).length,
+		results.filter((r) => r.kind !== 'rest' && r.status === 'completed' && stepIds.has(r.itemId))
+			.length,
 		totalSteps
 	);
 	const adherencePct = totalSteps === 0 ? 0 : Math.min(1, completedSteps / totalSteps);

@@ -1,4 +1,4 @@
--- Validates the foreign key 20280221100000 added NOT VALID.
+-- Validates the foreign key 20280223100000 added NOT VALID.
 --
 -- ── Locks (docs/backend/migration_locks.md) ──
 -- VALIDATE CONSTRAINT takes SHARE UPDATE EXCLUSIVE on events (reads and

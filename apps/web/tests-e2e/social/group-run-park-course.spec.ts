@@ -9,7 +9,7 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
 
 /**
  * A posted group run names the park course it runs (issue #1627,
- * migration 20280221100500): `post_group_run` takes the course, and the
+ * migration 20280223100500): `post_group_run` takes the course, and the
  * host's edit form carries the same "Runs a park course" picker as the club
  * event editor. A course that is not live is refused beside the field and
  * nothing is saved.

@@ -3,7 +3,7 @@
 --
 -- post_group_run gains a trailing `p_park_course_id uuid default null`, put
 -- in the run's event insert. The course check is the one every event write
--- takes: `events_park_course_live` (20280221100000) refuses a course that is
+-- takes: `events_park_course_live` (20280223100000) refuses a course that is
 -- not live with 23514 `event_park_course_not_live`, and the refusal rolls
 -- back the host club the call had created, so a refused post leaves nothing.
 -- A host still edits the course afterwards through the event row, as before.

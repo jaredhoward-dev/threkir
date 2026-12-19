@@ -1757,7 +1757,7 @@
   "@bodyMetricsConsentTitle": {
     "description": "Toggle title for the GDPR Art 9 health-data consent gate"
   },
-  "bodyMetricsConsentSubtitle": "Threkir stores your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log, and uses them and your date of birth as health data (GDPR Art 9(2)(a)) to personalise your training and nutrition targets and to place you in gender and age-band segment leaderboards, only while this is on. Turn it off and save to withdraw consent and erase them; your date of birth stays as your age record.",
+  "bodyMetricsConsentSubtitle": "Threkir stores your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores, and uses them and your date of birth as health data (GDPR Art 9(2)(a)) to personalise your training and nutrition targets and to place you in gender and age-band segment leaderboards, only while this is on. Turn it off and save to withdraw consent and erase them; your date of birth stays as your age record.",
   "@bodyMetricsConsentSubtitle": {
     "description": "Explanation under the health-data consent toggle"
   },
@@ -1803,7 +1803,7 @@
   },
   "bodyMetricsConsentRequired": "Turn on health-data storage to save height and weight.",
   "bodyMetricsWithdrawTitle": "Withdraw health-data consent?",
-  "bodyMetricsWithdrawBody": "This permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log. Your activities themselves are kept, and your date of birth stays as your age record but is no longer used as health data. This can't be undone.",
+  "bodyMetricsWithdrawBody": "This permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores. Your activities themselves are kept, and your date of birth stays as your age record but is no longer used as health data. This can't be undone.",
   "bodyMetricsWithdrawConfirm": "Withdraw & erase",
   "healthConsentFoodTitle": "Your food log is health data",
   "@healthConsentFoodTitle": {
@@ -2695,7 +2695,7 @@
       }
     }
   },
-  "setupHealthConsent": "I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting and my food log, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.",
+  "setupHealthConsent": "I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting, my food log and my session check-in scores, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.",
   "@setupHealthConsent": {
     "description": "Setup wizard health-data (GDPR Art 9) consent checkbox label"
   },
@@ -19205,6 +19205,69 @@
   "@sessionRunSaved": {
     "description": "Banner shown after a follow-along session is saved"
   },
+  "sessionResumePrompt": "Resume {plan} at step {step}?",
+  "@sessionResumePrompt": {
+    "description": "Asked on opening a session plan left unfinished: resume it at the step it stopped on",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionResumeExpiredPrompt": "You left {plan} unfinished more than 12 hours ago. Save what you did as a partial workout?",
+  "@sessionResumeExpiredPrompt": {
+    "description": "Asked on opening a session plan left unfinished more than 12 hours ago",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumeChangedPrompt": "{plan} has changed since you left it, so it can't be resumed. Save what you did as a partial workout?",
+  "@sessionResumeChangedPrompt": {
+    "description": "Asked on opening an unfinished session plan that was edited since, so it cannot be resumed",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumeFinishPrompt": "You finished {plan}, but it wasn't saved. Save it now?",
+  "@sessionResumeFinishPrompt": {
+    "description": "Asked on opening a session plan whose finished run was not saved (the save failed or was cut off)",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumeFinishSaving": "Finish saving",
+  "@sessionResumeFinishSaving": {
+    "description": "Button: log a finished session whose save did not land"
+  },
+  "sessionResumeResume": "Resume",
+  "@sessionResumeResume": {
+    "description": "Button: continue the unfinished session at its step"
+  },
+  "sessionResumeSavePartial": "Save as partial",
+  "@sessionResumeSavePartial": {
+    "description": "Button: log the steps done so far of an unfinished session as a partial workout"
+  },
+  "sessionResumeDiscard": "Discard",
+  "@sessionResumeDiscard": {
+    "description": "Button: throw the unfinished session away"
+  },
+  "sessionResumeDiscarded": "Unfinished session discarded",
+  "@sessionResumeDiscarded": {
+    "description": "Undo bar after discarding an unfinished session"
+  },
+  "sessionResumePartialSaved": "Partial workout saved",
+  "@sessionResumePartialSaved": {
+    "description": "Banner after an unfinished session is saved as a partial workout"
+  },
   "sessionRunSaveFailed": "Couldn't save session",
   "@sessionRunSaveFailed": {
     "description": "Banner shown when saving a follow-along session fails"
@@ -19248,6 +19311,63 @@
   "sessionRunSwitchSides": "Switch sides",
   "@sessionRunSwitchSides": {
     "description": "Spoken cue when a per-side movement switches from left to right in the session player"
+  },
+  "sessionRunStartStep": "Start",
+  "@sessionRunStartStep": {
+    "description": "Large button that starts the next timed step when the plan waits between steps"
+  },
+  "sessionRunGetReady": "Get ready",
+  "@sessionRunGetReady": {
+    "description": "Label over the 3-2-1 lead-in countdown before a timed step starts"
+  },
+  "sessionRunBack": "Back",
+  "@sessionRunBack": {
+    "description": "Button that goes back to the start of the current step, or to the previous step"
+  },
+  "sessionRunRestart": "Restart step",
+  "@sessionRunRestart": {
+    "description": "Button that restarts the current step from its lead-in"
+  },
+  "sessionRunGo": "Go",
+  "@sessionRunGo": {
+    "description": "Spoken cue when the lead-in countdown reaches zero and the step starts"
+  },
+  "sessionRest": "Rest",
+  "@sessionRest": {
+    "description": "Name of a rest step in a session plan (between moves or rounds of a circuit), shown and spoken in the follow-along player"
+  },
+  "sessionStepRest": "{name} · {seconds}s",
+  "@sessionStepRest": {
+    "description": "Step line for a timed rest in a session plan",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRound": "Round {round} of {total}",
+  "@sessionRunRound": {
+    "description": "Which round of a repeated circuit block the follow-along session player is on",
+    "placeholders": {
+      "round": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunNext": "Next: {step}",
+  "@sessionRunNext": {
+    "description": "Preview of the step after a rest in the follow-along session player",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
   },
   "coachingTitle": "Athletes & coaches",
   "@coachingTitle": {
@@ -33893,5 +34013,35 @@
   "eventCoursePickerClosedNow": "This course is closed right now. The event keeps the link, and no course times are set while it is closed.",
   "@eventCoursePickerClosedNow": {
     "description": "\"Runs a park course\" picker (issue #1627): the linked course has closed since it was linked. Web key eventCourse.picker.closedNow."
+  },
+  "sessionCheckinTitle": "Check-in",
+  "@sessionCheckinTitle": {
+    "description": "Title of the optional 0-10 check-in screen shown before a follow-along session starts"
+  },
+  "sessionCheckinLastTime": "Last time: {score}",
+  "@sessionCheckinLastTime": {
+    "description": "Line under the 0-10 check-in picker giving the score the runner chose the last time they followed this session plan",
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionCheckinStart": "Start",
+  "@sessionCheckinStart": {
+    "description": "Button on the check-in screen that starts the session with the picked score"
+  },
+  "sessionCheckinSkip": "Skip",
+  "@sessionCheckinSkip": {
+    "description": "Button on the check-in screen that starts the session without giving a score"
+  },
+  "sessionCheckinScoreSemantics": "{score} out of 10",
+  "@sessionCheckinScoreSemantics": {
+    "description": "Screen-reader label for one choice on the 0-10 check-in picker",
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
   }
 }

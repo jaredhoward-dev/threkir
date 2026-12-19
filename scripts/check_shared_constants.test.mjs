@@ -46,6 +46,7 @@ import {
 	parseDartConstInt,
 	parseNamedInt,
 	parseNamedNumber,
+	parseSessionDisciplineRules,
 	parseNearbyCase,
 	parseFrozenStringList,
 	parseGuideKindCase,
@@ -1726,4 +1727,59 @@ test('on-foot entry: the helper recreated without the rule fails itself and ever
 	assert.equal(errors.length, 2);
 	assert.match(errors.join('\n'), /achievement_tiers_met\(\) in 20280130110000_helper\.sql/);
 	assert.match(errors.join('\n'), /private\.park_efforts_for\(\) in 20280130110001_bare_helper\.sql/);
+});
+
+test('a session discipline rule reads the same from its TypeScript and its Dart spelling', () => {
+	const ts = `export const SESSION_DISCIPLINE_RULES: readonly SessionDisciplineRule[] = [
+	{ code: '02160', met: 4.0, keywords: ['power yoga', 'ashtanga'] },
+	// 02035 is circuit training (02052 is strength).
+	{
+		code: '02035',
+		met: 5.0,
+		keywords: [
+			'hiit',
+			'força',
+		],
+	},
+];`;
+	const dart = `const List<SessionDisciplineRule> sessionDisciplineRules = [
+  SessionDisciplineRule('02160', 4, ['power yoga', 'ashtanga']),
+  SessionDisciplineRule('02035', 5.0, [
+    'hiit',
+    'força',
+  ]),
+];`;
+	const fromTs = parseSessionDisciplineRules(ts, 'SESSION_DISCIPLINE_RULES');
+	assert.deepEqual(
+		fromTs.map((r) => [r.key, r.values]),
+		[
+			['rule 1', ['code 02160', 'met 4', 'power yoga', 'ashtanga']],
+			['rule 2', ['code 02035', 'met 5', 'hiit', 'força']],
+		],
+	);
+	assert.deepEqual(
+		parseSessionDisciplineRules(dart, 'sessionDisciplineRules').map((r) => r.values),
+		fromTs.map((r) => r.values),
+	);
+	assert.deepEqual(parseSessionDisciplineRules(ts, 'sessionDisciplineRules'), []);
+});
+
+test('two session discipline rules swapped on one half fail the table', () => {
+	const ts = `const SESSION_DISCIPLINE_RULES = [
+	{ code: '02175', met: 2.3, keywords: ['yoga'] },
+	{ code: '02160', met: 4.0, keywords: ['power yoga'] },
+];`;
+	const dart = `const sessionDisciplineRules = [
+  SessionDisciplineRule('02160', 4.0, ['power yoga']),
+  SessionDisciplineRule('02175', 2.3, ['yoga']),
+];`;
+	const entry = entryOf(
+		[
+			{ label: 'web', sites: parseSessionDisciplineRules(ts, 'SESSION_DISCIPLINE_RULES') },
+			{ label: 'mobile', sites: parseSessionDisciplineRules(dart, 'sessionDisciplineRules') },
+		],
+		'key',
+		'ordered',
+	);
+	assert.equal(checkEntry(entry, NO_CTX).errors.length, 2);
 });

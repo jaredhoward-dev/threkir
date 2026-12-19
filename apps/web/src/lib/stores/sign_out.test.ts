@@ -310,10 +310,20 @@ test('the auth listener drops the prior user\'s cache before it clears loggedIn'
 	const start = store.indexOf('supabase.auth.onAuthStateChange(');
 	assert.ok(start > 0);
 	const body = store.slice(start, store.indexOf('// Initial session check', start));
-	assert.match(store, /const sessionUser = trackSessionUser\(dropUserCache\);/);
+	assert.match(store, /const sessionUser = trackSessionUser\(dropUserState\);/);
 	const feed = body.indexOf('sessionUser(session?.user.id ?? null);');
 	const clear = body.indexOf('loggedIn = false');
 	assert.ok(feed > 0 && clear > 0 && feed < clear);
+});
+
+// The unfinished-session record can carry a check-in score (health data), so
+// it leaves with the account: on logout, and on any session end the listener
+// sees (an expired refresh token, a sign-out in another tab).
+test('ending a session drops the prior user\'s settings cache and unfinished-session record', () => {
+	const fn = store.slice(store.indexOf('function dropUserState('), store.indexOf('}', store.indexOf('function dropUserState(')));
+	assert.match(fn, /dropUserCache\(userId\)/);
+	assert.match(fn, /clearSessionResume\(userId\)/);
+	assert.doesNotMatch(store, /\bdropUserCache\(priorUserId\)/);
 });
 
 const layout = readFileSync(resolve(here, '../../routes/+layout.svelte'), 'utf8');

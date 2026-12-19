@@ -19,12 +19,29 @@
 ///    contribution plus its own; a `reps` step (or any step with no positive
 ///    duration) contributes 0 to the time estimate (the runner waits on a Done
 ///    tap).
+///  - a block repeats its items `rounds` times (invalid -> 1, capped at 10);
+///    every step carries its 1-based `round` and the block's `roundCount`
+///    (blockless items are round 1 of 1).
+///  - a block's `restBetweenS` inserts a timed `rest` step between
+///    consecutive items of a round; `restBetweenRoundsS` (null -> falls back
+///    to `restBetweenS`, 0 -> none) inserts one after the last item of every
+///    round but the final one. No rest trails the block, and none is inserted
+///    next to an explicit `rest` item. An inserted rest's itemId is
+///    `<blockId>:rest` and its movementName is '' (the runner localizes it).
+///  - itemId repeats across rounds and inserted rests, so every step also
+///    carries a `key` unique within the expansion: `<itemId>:<round>[:<side>]`
+///    for an item, `<blockId>:rest:<round>:<index of the item it follows>`
+///    for an inserted rest. Lists key on it, never on itemId.
+///  - a `rest` item is never split into sides.
+///  - adherence counts neither rest steps nor rest results.
 ///
 /// Web twin: apps/web/src/lib/social/session_steps.ts — keep in lockstep
 /// (same algorithm, edge cases, outputs, and test count).
 library;
 
-enum SessionItemKind { hold, reps, flow }
+enum SessionItemKind { hold, reps, flow, rest }
+
+const int maxSessionRounds = 10;
 
 class SessionPlanItemInput {
   const SessionPlanItemInput({
@@ -57,11 +74,17 @@ class SessionPlanBlockInput {
     required this.id,
     required this.position,
     this.name,
+    this.rounds = 1,
+    this.restBetweenS,
+    this.restBetweenRoundsS,
   });
 
   final String id;
   final int position;
   final String? name;
+  final int rounds;
+  final int? restBetweenS;
+  final int? restBetweenRoundsS;
 }
 
 class SessionPlanInput {
@@ -75,6 +98,7 @@ enum SessionSide { left, right }
 
 class SessionStep {
   const SessionStep({
+    required this.key,
     required this.itemId,
     required this.movementName,
     required this.kind,
@@ -84,8 +108,12 @@ class SessionStep {
     required this.cue,
     required this.side,
     required this.cumulativeS,
+    this.round = 1,
+    this.roundCount = 1,
   });
 
+  /// unique within the expansion: a list key (itemId repeats across rounds).
+  final String key;
   final String itemId;
   final String movementName;
   final SessionItemKind kind;
@@ -99,6 +127,12 @@ class SessionStep {
 
   /// seconds elapsed at the end of this step (a no-duration step adds 0).
   final int cumulativeS;
+
+  /// 1-based round of the block this step belongs to.
+  final int round;
+
+  /// how many rounds the step's block runs (1 for blockless items).
+  final int roundCount;
 }
 
 class ExpandedSession {
@@ -127,24 +161,25 @@ List<T> _byPosition<T>(List<T> rows, int Function(T) positionOf) {
   return [for (final entry in indexed) entry.value];
 }
 
+int _blockRounds(int rounds) {
+  if (rounds < 1) return 1;
+  return rounds > maxSessionRounds ? maxSessionRounds : rounds;
+}
+
 ExpandedSession expandSessionSteps(SessionPlanInput plan) {
-  final orderedItems = <SessionPlanItemInput>[];
-
-  for (final block in _byPosition(plan.blocks, (b) => b.position)) {
-    final blockItems =
-        plan.items.where((item) => item.blockId == block.id).toList();
-    orderedItems.addAll(_byPosition(blockItems, (i) => i.position));
-  }
-  final blockless = plan.items.where((item) => item.blockId == null).toList();
-  orderedItems.addAll(_byPosition(blockless, (i) => i.position));
-
   final steps = <SessionStep>[];
   var cumulative = 0;
 
-  void pushStep(SessionPlanItemInput item, SessionSide? side) {
+  void pushStep(
+    SessionPlanItemInput item,
+    SessionSide? side,
+    int round,
+    int roundCount,
+  ) {
     cumulative += _stepDurationS(item.durationS);
     steps.add(
       SessionStep(
+        key: '${item.id}:$round${side == null ? '' : ':${side.name}'}',
         itemId: item.id,
         movementName: item.movementName,
         kind: item.kind,
@@ -154,17 +189,83 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
         cue: item.cue,
         side: side,
         cumulativeS: cumulative,
+        round: round,
+        roundCount: roundCount,
       ),
     );
   }
 
-  for (final item in orderedItems) {
-    if (item.perSide) {
-      pushStep(item, SessionSide.left);
-      pushStep(item, SessionSide.right);
+  void pushItem(SessionPlanItemInput item, int round, int roundCount) {
+    if (item.perSide && item.kind != SessionItemKind.rest) {
+      pushStep(item, SessionSide.left, round, roundCount);
+      pushStep(item, SessionSide.right, round, roundCount);
     } else {
-      pushStep(item, null);
+      pushStep(item, null, round, roundCount);
     }
+  }
+
+  void pushRest(
+    String blockId,
+    int afterIndex,
+    int durationS,
+    int round,
+    int roundCount,
+  ) {
+    cumulative += durationS;
+    steps.add(
+      SessionStep(
+        key: '$blockId:rest:$round:$afterIndex',
+        itemId: '$blockId:rest',
+        movementName: '',
+        kind: SessionItemKind.rest,
+        durationS: durationS,
+        reps: null,
+        tempo: null,
+        cue: null,
+        side: null,
+        cumulativeS: cumulative,
+        round: round,
+        roundCount: roundCount,
+      ),
+    );
+  }
+
+  for (final block in _byPosition(plan.blocks, (b) => b.position)) {
+    final items = _byPosition(
+      plan.items.where((item) => item.blockId == block.id).toList(),
+      (i) => i.position,
+    );
+    if (items.isEmpty) continue;
+    final roundCount = _blockRounds(block.rounds);
+    final restBetween = _stepDurationS(block.restBetweenS);
+    final restBetweenRounds =
+        _stepDurationS(block.restBetweenRoundsS ?? block.restBetweenS);
+    for (var round = 1; round <= roundCount; round++) {
+      for (var index = 0; index < items.length; index++) {
+        final item = items[index];
+        pushItem(item, round, roundCount);
+        final lastInRound = index == items.length - 1;
+        final gap = !lastInRound
+            ? restBetween
+            : round < roundCount
+                ? restBetweenRounds
+                : 0;
+        final next = lastInRound ? items[0] : items[index + 1];
+        if (gap > 0 &&
+            item.kind != SessionItemKind.rest &&
+            next.kind != SessionItemKind.rest) {
+          pushRest(block.id, index, gap, round, roundCount);
+        }
+      }
+    }
+  }
+
+  final blockless = _byPosition(
+    plan.items.where((item) => item.blockId == null).toList(),
+    (i) => i.position,
+  );
+  for (final item in blockless) {
+    pushItem(item, 1, 1);
   }
 
   return ExpandedSession(steps: steps, totalS: cumulative);
@@ -178,6 +279,7 @@ class SessionStepResult {
     required this.movementName,
     required this.kind,
     required this.side,
+    this.round = 1,
     required this.targetDurationS,
     required this.actualDurationS,
     required this.status,
@@ -187,6 +289,9 @@ class SessionStepResult {
   final String movementName;
   final SessionItemKind kind;
   final SessionSide? side;
+
+  /// 1-based round of the step's block.
+  final int round;
   final int? targetDurationS;
   final int? actualDurationS;
   final SessionStepStatus status;
@@ -212,11 +317,14 @@ SessionAdherence computeSessionAdherence(
   List<SessionStep> steps,
   List<SessionStepResult> results,
 ) {
-  final totalSteps = steps.length;
-  final stepIds = steps.map((s) => s.itemId).toSet();
+  final counted = steps.where((s) => s.kind != SessionItemKind.rest).toList();
+  final totalSteps = counted.length;
+  final stepIds = counted.map((s) => s.itemId).toSet();
   final completedRaw = results
-      .where(
-          (r) => r.status == SessionStepStatus.completed && stepIds.contains(r.itemId))
+      .where((r) =>
+          r.kind != SessionItemKind.rest &&
+          r.status == SessionStepStatus.completed &&
+          stepIds.contains(r.itemId))
       .length;
   final completedSteps = completedRaw > totalSteps ? totalSteps : completedRaw;
   final adherencePct = totalSteps == 0

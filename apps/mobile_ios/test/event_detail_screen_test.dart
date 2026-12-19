@@ -527,10 +527,18 @@ class _RoutineApi extends ApiClient {
         authorId: 'host',
         title: flow ? 'Morning Flow' : 'Core Pilates',
         isPublic: false,
+        waitBetweenSteps: false,
         createdAt: _at,
         updatedAt: _at,
       ),
-      blocks: [SessionPlanBlockRow(id: '$id-b0', planId: id, position: 0)],
+      blocks: [
+        SessionPlanBlockRow(
+          id: '$id-b0',
+          planId: id,
+          position: 0,
+          rounds: id == 'plan-circuit' ? 2 : 1,
+        ),
+      ],
       items: flow
           ? [
               SessionPlanItemRow(
@@ -2089,6 +2097,29 @@ void main() {
       expect(inCard('Pigeon (Right) · hold 45s'), findsOneWidget);
       // Only the organiser can change it.
       expect(find.byKey(const Key('session-sequence-attach')), findsNothing);
+    });
+
+    _tallTest('a repeating block lists each round under its own heading', (
+      tester,
+    ) async {
+      final social = _ClassRoutineSocial(
+        club: _club('member'),
+        sessionPlanId: 'plan-circuit',
+      );
+      await pumpClass(tester, social, readablePlans: const {'plan-circuit'});
+      await pumpUntil(
+        tester,
+        () => inCard('Hundred · 100 reps').evaluate().isNotEmpty,
+        describe: 'the session-plan card',
+      );
+      expect(inCard('Round 1 of 2'), findsOneWidget);
+      expect(inCard('Round 2 of 2'), findsOneWidget);
+      expect(inCard('Hundred · 100 reps'), findsNWidgets(2));
+      final y = (Finder f) => tester.getTopLeft(f).dy;
+      final steps = inCard('Hundred · 100 reps');
+      expect(y(inCard('Round 1 of 2')), lessThan(y(steps.first)));
+      expect(y(steps.first), lessThan(y(inCard('Round 2 of 2'))));
+      expect(y(inCard('Round 2 of 2')), lessThan(y(steps.last)));
     });
 
     _tallTest('a viewer who cannot read the plan sees no card', (

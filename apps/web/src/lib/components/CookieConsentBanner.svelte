@@ -68,10 +68,31 @@
 		consent.set('rejected');
 		dismissed = true;
 	}
+
+	const shown = $derived(mounted && consent.pending && !dismissed);
+	let bannerBox = $state<ResizeObserverSize[]>();
+	// offsetHeight rounds to a whole pixel, which can reserve a fraction too
+	// little; the border box is the card's exact height.
+	const bannerHeight = $derived(bannerBox?.[0]?.blockSize ?? 0);
+
+	// The card floats over the bottom-right corner, which is where a page's
+	// last action usually sits (the OAuth consent screen's Allow access). Once
+	// the page is scrolled to its end that action cannot move out from under
+	// the card, so the document is given the card's height at its end for as
+	// long as the card shows.
+	$effect(() => {
+		if (!shown || bannerHeight === 0) return;
+		const root = document.documentElement;
+		root.style.setProperty(
+			'--cookie-banner-reserve',
+			`calc(${bannerHeight}px + var(--space-md))`
+		);
+		return () => root.style.removeProperty('--cookie-banner-reserve');
+	});
 </script>
 
-{#if mounted && consent.pending && !dismissed}
-	<div class="banner" role="dialog" aria-modal="false" aria-labelledby="cookie-title" aria-describedby="cookie-desc">
+{#if shown}
+	<div class="banner" bind:borderBoxSize={bannerBox} role="dialog" aria-modal="false" aria-labelledby="cookie-title" aria-describedby="cookie-desc">
 		<div class="copy">
 			<strong id="cookie-title">{m('cookieConsent.title')}</strong>
 			<p id="cookie-desc">
@@ -88,6 +109,14 @@
 {/if}
 
 <style>
+	:global(:root) {
+		--cookie-banner-reserve: 0px;
+	}
+
+	:global(body) {
+		padding-block-end: var(--cookie-banner-reserve);
+	}
+
 	/* Compact bottom-right card. The previous full-width centered banner
 	   collided with bottom-of-screen action UI (the /runs bulk-bar, the
 	   /runs/new Save button) and silently intercepted pointer events

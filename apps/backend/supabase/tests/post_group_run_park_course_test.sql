@@ -1,4 +1,4 @@
--- Pins 20280221100500: a posted group run can name the park course it runs
+-- Pins 20280223100500: a posted group run can name the park course it runs
 -- (issue #1627).
 --
 --   * post_group_run stores p_park_course_id on the run's event;

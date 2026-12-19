@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { pressDone } from '../fixtures/session-runner';
 
 /**
  * Session follow-along player (session_planner.md P2 / instructor M5) — drives
@@ -41,7 +42,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		const title = `e2e-runner ${discipline} ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline })
 			.select('id')
 			.single();
 		if (error) throw error;
@@ -171,7 +172,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		await page.waitForTimeout(1_000);
 		await expect(band.getByTestId('session-step-name')).toHaveText('The Hundred');
 
-		await band.getByTestId('session-done').click();
+		await pressDone(runner);
 		await expect(band.getByTestId('session-step-name')).toHaveText('Roll Up');
 	});
 
@@ -189,7 +190,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		const band = runner.getByTestId('session-execution-band');
 
 		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Left)');
-		await band.getByTestId('session-done').click();
+		await pressDone(runner);
 		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Right)');
 	});
 
@@ -212,7 +213,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		await expect(band.getByTestId('session-step-name')).toHaveText('The Hundred', {
 			timeout: 10_000
 		});
-		await band.getByTestId('session-done').click();
+		await pressDone(runner);
 		await expect(runner).toBeHidden({ timeout: 10_000 });
 
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });

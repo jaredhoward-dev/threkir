@@ -15,10 +15,11 @@ import { withCors } from '../_shared/cors.ts';
 import { refreshStravaToken } from '../_shared/strava.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { type LinkOutcome, makeStravaClubsHandler } from './handler.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 const LINK_OUTCOMES: readonly LinkOutcome[] = ['ok', 'not_club_admin', 'already_linked', 'invalid_strava_club'];
 
-Deno.serve(withCors(withSentry('strava-clubs', (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('strava-clubs', (req: Request) => {
 	const url = Deno.env.get('SUPABASE_URL')!;
 	const authHeader = req.headers.get('Authorization') ?? '';
 	const userClient = createClient<Database>(url, publishableKey(), {
@@ -70,4 +71,4 @@ Deno.serve(withCors(withSentry('strava-clubs', (req: Request) => {
 		fetch: (input, init) => fetch(input, init),
 		now: () => Date.now(),
 	})(req);
-})));
+}))));

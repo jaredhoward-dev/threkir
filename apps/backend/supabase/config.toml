@@ -42,6 +42,24 @@ enable_signup = true
 # settings, which config.toml does not reach).
 minimum_password_length = 8
 
+# Supabase Auth's OAuth 2.1 server (beta): the authorization server for the
+# Claude connector (functions/mcp, issue #1650, decisions § 3031). Local stack
+# only: the hosted projects are configured in the dashboard. The consent page
+# path resolves against site_url.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
+
+# A token Auth issues to an OAuth client (it carries `client_id`) leaves with
+# `role = mcp_connector`, which reads only the connector's columns of the
+# runner's own rows while the grant's session lives (decisions § 3036,
+# migration 20280219100000). First-party tokens are untouched. The hosted
+# projects enable the same hook in the dashboard (docs/ops/deployment.md).
+[auth.hook.custom_access_token]
+enabled = true
+uri = "pg-functions://postgres/private/custom_access_token_hook"
+
 [auth.email]
 enable_confirmations = false
 
@@ -249,4 +267,12 @@ verify_jwt = false
 # through pg_net) with the CRON_SECRET bearer; the platform gate would 401 it
 # before the bearer check runs (decisions § 2454).
 [functions.park-closures-sweep]
+verify_jwt = false
+
+# mcp is the Claude connector (issue #1650). Claude's first call carries no
+# token and must be answered 401 with `WWW-Authenticate: Bearer
+# resource_metadata=…`, which is what starts its OAuth sign-in; the platform
+# gate would 401 without that header. The handler verifies every token with
+# Auth (signature and live session) and refuses one without `client_id`.
+[functions.mcp]
 verify_jwt = false

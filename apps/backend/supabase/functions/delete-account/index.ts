@@ -23,6 +23,7 @@ import {
 import { ownStravaGrantRevocable } from '../_shared/strava_disconnect.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { appleKeyConfigFromEnv, revokeAppleToken } from '../_shared/apple_auth.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 const PAGE = 1000;
 const DELETE_BUCKET = 'delete-account';
@@ -549,7 +550,7 @@ async function recordAudit(
   }
 }
 
-Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('delete-account', async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
@@ -605,7 +606,7 @@ Deno.serve(withCors(withSentry('delete-account', async (req: Request) => {
     await refundRateLimitSlot(userClient, user.id, DELETE_BUCKET, spendId, `status ${res.status}`);
   }
   return res;
-})));
+}))));
 
 // Everything after the rate-limit spend. Returns the handler's response; the
 // caller refunds the spend on a 5xx. The rate_limits drain below deletes the
