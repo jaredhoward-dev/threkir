@@ -11,8 +11,14 @@
 --
 -- CREATE OR REPLACE stays legal: the output columns and their types are
 -- unchanged, only the jsonb `summary` builder on the lift branch grows two
--- keys, both null for an ordinary workout. Neither is health data (the
--- session check-in is not projected). security_invoker and the grant are
+-- keys, both null for an ordinary workout. Both are projected for the
+-- owner's own rows only (`w.user_id = auth.uid()`), null on anyone else's:
+-- the view is security_invoker, so a follower reading a public workout would
+-- otherwise read the discipline, a free-text label the author may have
+-- written as "Back pain rehab" or "Prenatal yoga", which can say something
+-- about their health. Exercise calories are computed only for one's own day,
+-- so no reader of another runner's row needs either key. The session
+-- check-in is not projected at all. security_invoker and the grant are
 -- restated verbatim.
 create or replace view public.activities
 with (security_invoker = true) as
@@ -41,8 +47,8 @@ select
     'set_count', w.set_count,
     'volume_kg', w.volume_kg,
     'duration_s', w.duration_s,
-    'session_plan_id', w.metadata->>'session_plan_id',
-    'session_discipline', w.metadata->>'session_discipline'
+    'session_plan_id', case when w.user_id = auth.uid() then w.metadata->>'session_plan_id' end,
+    'session_discipline', case when w.user_id = auth.uid() then w.metadata->>'session_discipline' end
   ) as summary,
   w.is_public
 from public.gym_workouts w
