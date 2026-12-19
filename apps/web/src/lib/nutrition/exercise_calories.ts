@@ -27,6 +27,7 @@
  */
 
 import { normaliseExerciseName } from '../gym/gym_prs';
+import { fold } from '../segments/catalogue_browse';
 
 /// Gross running energy cost, kcal per kg of bodyweight per km.
 export const KCAL_PER_KG_PER_KM = 1.036;
@@ -82,6 +83,11 @@ export const SESSION_DISCIPLINE_RULES: readonly SessionDisciplineRule[] = [
 			'ストレッチ',
 		],
 	},
+	// 02035 is "circuit training, moderate effort", 5.0 in the 2024 table (the
+	// 4.3 often quoted is the 2011 figure). Strength (02052), boot camp (02008)
+	// and a health-club class (02061) are 5.0 there too; HIIT is 7.0 (02210),
+	// held to 5.0 here because a class label cannot tell an interval set from
+	// the rest between them, and the goal errs low.
 	{
 		code: '02035',
 		met: 5.0,
@@ -102,14 +108,29 @@ export const SESSION_DISCIPLINE_RULES: readonly SessionDisciplineRule[] = [
 	},
 ];
 
+/// Label and keyword reduced to one comparable form. `normaliseExerciseName`
+/// trims, collapses whitespace and case-folds through the frozen table the
+/// exercise names use; the catalogue `fold` then decomposes and drops the
+/// diacritics, so "étirement" typed precomposed, typed as e + U+0301, or typed
+/// without the accent all reach the same key. Not `normalize('NFC')`: Dart has
+/// no normaliser, so an NFC step would exist on this half only and the pair
+/// would answer differently on exactly the input it was added for, where the
+/// fold's generated table is the same on both runtimes (decisions § 852).
+function disciplineKey(text: string): string {
+	return fold(normaliseExerciseName(text));
+}
+
+const FOLDED_DISCIPLINE_RULES = SESSION_DISCIPLINE_RULES.map((rule) => ({
+	met: rule.met,
+	keywords: rule.keywords.map(disciplineKey),
+}));
+
 /// MET for a follow-along session of this discipline label; the default when
-/// the label is missing or matches no rule. The label is folded through the
-/// frozen case table the exercise names use, not the runtime's, so the two
-/// halves of the pair cannot answer differently on the same letter.
+/// the label is missing or matches no rule.
 export function sessionDisciplineMet(discipline: string | null | undefined): number {
-	const label = normaliseExerciseName(discipline ?? '');
+	const label = disciplineKey(discipline ?? '');
 	if (label === '') return SESSION_DEFAULT_MET;
-	for (const rule of SESSION_DISCIPLINE_RULES) {
+	for (const rule of FOLDED_DISCIPLINE_RULES) {
 		if (rule.keywords.some((k) => label.includes(k))) return rule.met;
 	}
 	return SESSION_DEFAULT_MET;
