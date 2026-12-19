@@ -9772,6 +9772,7 @@ export type Database = {
           p_meet_lat: number
           p_meet_lng: number
           p_pace_target_sec?: number
+          p_park_course_id?: string
           p_public_place_ack: boolean
           p_start_time: string
           p_timezone: string
