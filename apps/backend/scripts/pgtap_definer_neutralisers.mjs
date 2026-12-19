@@ -2902,6 +2902,24 @@ $neutralised$;`,
 // hands them at merge time.
 export const UNREGISTERED_DEFINER_RELATIONS = [
   {
+    relation: 'export_held_strava_activities',
+    assertion: "and nobody else's",
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated), called by the two export paths for the user they are exporting; `h.user_id = p_user_id` is the subject the caller names, so the zero checks the export reads one person's held rows, not a refusal a widened policy could reveal.",
+  },
+  {
+    relation: 'claim_next_job',
+    assertion: 'the urgent filter takes nothing when only import work is left',
+    reason:
+      "the function carries no access-control filter to drop. It is a definer so the job worker, calling as the service role (execute is revoked from public, anon and authenticated), can update `jobs`; every predicate in it says WHICH job is next (status, lane, schedule, kind, attempts), so the zero is the lane rule under test, not a refusal a widened policy could reveal.",
+  },
+  {
+    relation: 'strava_tracks_owed',
+    assertion: 'and nothing is owed any more',
+    reason:
+      "the function carries no access-control filter to drop. It is service-role only (execute revoked from public, anon and authenticated) and `p_user_id` is the subject the caller names, not an ownership check; the rest of its WHERE defines what an owed track is, so the zero is that definition under test.",
+  },
+  {
     relation: 'route_photo_orphan_paths',
     assertion: 'gate off: the worklist is empty although an orphan exists',
     reason:
