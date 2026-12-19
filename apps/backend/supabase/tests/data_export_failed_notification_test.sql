@@ -1,5 +1,5 @@
 -- A failed export is announced once, and a dead worker does not block the next
--- one (migrations 20280223100000 and 20280223100100, decisions § 3017).
+-- one (migrations 20280224100000 and 20280224100100, decisions § 3017).
 
 begin;
 

@@ -342,7 +342,7 @@ func TestExportJobContract_EveryPatchedKeyIsARealColumn(t *testing.T) {
 // The request function closes a dead row on the same clock the reader gives up
 // on it. Wider, and the person is told to ask again and gets the dead row back.
 func TestExportJobContract_TheRequestAndTheReaderGiveUpTogether(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join(migrationsDir(t), "20280223100100_enqueue_data_export_past_a_dead_worker.sql"))
+	raw, err := os.ReadFile(filepath.Join(migrationsDir(t), "20280224100100_enqueue_data_export_past_a_dead_worker.sql"))
 	if err != nil {
 		t.Fatal(err)
 	}

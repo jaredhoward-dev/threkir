@@ -1,5 +1,5 @@
 -- The data export reads the activities the Strava repair holds, the subject's
--- only (migration 20280223100200, decisions § 3018).
+-- only (migration 20280224100200, decisions § 3018).
 
 begin;
 
