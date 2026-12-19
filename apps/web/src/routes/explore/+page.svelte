@@ -10,6 +10,8 @@
 	import RunSurfaceTabs from '#lib/components/RunSurfaceTabs.svelte';
 	import RoutesViewNav from '#lib/components/RoutesViewNav.svelte';
 	import ListRow from '#lib/components/ListRow.svelte';
+	import ListCard from '#lib/components/ListCard.svelte';
+	import EmptyState from '#lib/components/EmptyState.svelte';
 	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import type { MapLayerOption } from '#lib/components/MapLayersSection.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
@@ -90,6 +92,7 @@
 		type MapFacets,
 		type MapLayerId,
 	} from '#lib/explore/map_browse.ts';
+	import { closestForView, listColumnView, type ListColumnView } from '#lib/explore/explore_list.ts';
 	import { ExploreOverlays, pinColour, type OverlayHit, type PinLayer } from '#lib/explore/explore_overlays.ts';
 	import { loadPersonalHeat, type PersonalHeat } from '#lib/explore/personal_heat.ts';
 
@@ -135,7 +138,8 @@
 		return () => query.removeEventListener('change', onChange);
 	});
 	const tabView = $derived(routesTabView(page.url.searchParams, on));
-	const headed = $derived(wide && tabView !== null);
+	const columnView = $derived(listColumnView(wide, tabView));
+	const headed = $derived(columnView !== null);
 	/// "Where you've run" is the signed-in runner's own; signed out, Heat is everyone's.
 	const heatSource = $derived(narrowed.heat === 'mine' && signedIn ? 'mine' : 'popular');
 	const range = $derived(distanceBucketBounds(narrowed.distance, getUnit()));
@@ -876,6 +880,14 @@
 		segments: () => m('explore.tagSegment'),
 		clubs: () => m('explore.tagClub'),
 	};
+	const emptyTitleFor: Record<ListColumnView, () => string> = {
+		routes: () => m('exploreList.emptyRoutesTitle'),
+		segments: () => m('exploreList.emptySegmentsTitle'),
+	};
+	const closestFor: Record<ListColumnView, (name: string, distance: string) => string> = {
+		routes: (name, distance) => m('exploreList.closestRoute', { name, distance }),
+		segments: (name, distance) => m('exploreList.closestSegment', { name, distance }),
+	};
 	const openFor: Record<ItemLayer, () => string> = {
 		routes: () => m('explore.openRoute'),
 		parks: () => m('explore.openPark'),
@@ -1145,52 +1157,106 @@
 				<option value="name">{m('exploreMap.sortName')}</option>
 			</select>
 		</label>
-		<ul class="rows" class:cards={headed}>
-			{#each listed as item (`${item.layer}:${item.id}`)}
-				<li>
-					<button type="button" class="row" onclick={() => select(item)} data-testid="explore-row-{item.layer}-{item.id}">
-						<span class="dot" style:background={pinColour(item.layer, dark)} aria-hidden="true"></span>
-						<span class="row-text"><span class="row-name">{item.name}</span><span class="row-meta">{item.meta}</span></span>
-					</button>
-				</li>
-			{/each}
-		</ul>
-	{/snippet}
-
-	{#snippet empty()}
-		<p>{m('explore.emptyHint')}</p>
-		{#if closest.length > 0}
-			<h3 class="sub">{m('explore.nearestHeading')}</h3>
-			<ul class="rows" class:cards={headed} data-testid="explore-closest">
-				{#each closest as c (`${c.layer}:${c.name}`)}
+		{#if headed}
+			<ul class="rows cards" data-testid="explore-cards">
+				{#each listed as item (`${item.layer}:${item.id}`)}
 					<li>
-						<button
-							type="button"
-							class="row"
-							onclick={() => mapRef?.focus(c, 13)}
-							data-testid="explore-closest-{c.layer}"
+						<ListCard
+							dense
+							title={item.name}
+							subtitle={item.meta || undefined}
+							onclick={() => select(item)}
+							testid="explore-row-{item.layer}-{item.id}"
 						>
-							<span class="dot" style:background={pinColour(c.layer, dark)} aria-hidden="true"></span>
-							<span class="row-text">
-								<span class="row-name">{m('explore.closest', { name: c.name, distance: formatDistance(c.distanceM) })}</span>
-								<span class="row-meta">{tagFor[c.layer]()} · {m('explore.showClosest')}</span>
-							</span>
+							{#snippet leading()}
+								<span class="dot" style:background={pinColour(item.layer, dark)} aria-hidden="true"></span>
+							{/snippet}
+						</ListCard>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<ul class="rows">
+				{#each listed as item (`${item.layer}:${item.id}`)}
+					<li>
+						<button type="button" class="row" onclick={() => select(item)} data-testid="explore-row-{item.layer}-{item.id}">
+							<span class="dot" style:background={pinColour(item.layer, dark)} aria-hidden="true"></span>
+							<span class="row-text"><span class="row-name">{item.name}</span><span class="row-meta">{item.meta}</span></span>
 						</button>
 					</li>
 				{/each}
 			</ul>
 		{/if}
-		<div class="empty-actions">
+	{/snippet}
+
+	{#snippet empty()}
+		{#if columnView}
+			{@render columnEmpty(columnView)}
+		{:else}
+			{@render sheetEmpty()}
+		{/if}
+	{/snippet}
+</MapBrowsePage>
+</div>
+
+{#snippet columnEmpty(view: ListColumnView)}
+	{@const near = closestForView(view, closest)}
+	<EmptyState
+		class="explore-list-empty"
+		icon="explore"
+		headingLevel={3}
+		title={emptyTitleFor[view]()}
+		text={near ? closestFor[view](near.name, formatDistance(near.distanceM)) : m('exploreList.emptyHint')}
+		data-testid="explore-list-empty"
+	>
+		{#snippet actions()}
+			{#if near}
+				<button type="button" class="btn btn-primary" onclick={() => mapRef?.focus(near, 13)} data-testid="explore-list-show-closest">
+					{m('exploreList.showOnMap')}
+				</button>
+			{/if}
 			{#if camera}
 				<a class="btn btn-secondary" href={buildRouteHref(camera)} data-testid="explore-build-here">
 					<span class="material-symbols" aria-hidden="true">route</span>
 					{m('explore.buildHere')}
 				</a>
 			{/if}
-		</div>
-	{/snippet}
-</MapBrowsePage>
-</div>
+		{/snippet}
+	</EmptyState>
+{/snippet}
+
+{#snippet sheetEmpty()}
+	<p>{m('explore.emptyHint')}</p>
+	{#if closest.length > 0}
+		<h3 class="sub">{m('explore.nearestHeading')}</h3>
+		<ul class="rows" data-testid="explore-closest">
+			{#each closest as c (`${c.layer}:${c.name}`)}
+				<li>
+					<button
+						type="button"
+						class="row"
+						onclick={() => mapRef?.focus(c, 13)}
+						data-testid="explore-closest-{c.layer}"
+					>
+						<span class="dot" style:background={pinColour(c.layer, dark)} aria-hidden="true"></span>
+						<span class="row-text">
+							<span class="row-name">{m('explore.closest', { name: c.name, distance: formatDistance(c.distanceM) })}</span>
+							<span class="row-meta">{tagFor[c.layer]()} · {m('explore.showClosest')}</span>
+						</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<div class="empty-actions">
+		{#if camera}
+			<a class="btn btn-secondary" href={buildRouteHref(camera)} data-testid="explore-build-here">
+				<span class="material-symbols" aria-hidden="true">route</span>
+				{m('explore.buildHere')}
+			</a>
+		{/if}
+	</div>
+{/snippet}
 
 {#snippet searchResults()}
 	{#if searching}
@@ -1266,14 +1332,9 @@
 		display: grid;
 		gap: var(--space-sm);
 	}
-	.rows.cards .row {
-		padding: var(--space-sm) var(--space-md);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		background: var(--color-bg-secondary);
-	}
-	.rows.cards .row:hover {
-		background: var(--color-bg-tertiary);
+	.under-header :global(.explore-list-empty) {
+		align-self: stretch;
+		padding: var(--space-lg) var(--space-md);
 	}
 	.empty-actions {
 		display: flex;
