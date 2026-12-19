@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Avatar from '#lib/components/Avatar.svelte';
+	import { fetchGroupProfiles } from '#lib/core/data.ts';
+	import { supabase } from '#lib/core/supabase.ts';
 	import { hashHue } from '#lib/format/avatar.ts';
 	import { activeFormatLocale, formatDuration } from '#lib/format/time.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
@@ -39,7 +41,7 @@
 		const own = ownDistanceM;
 		let stale = false;
 		courseDistanceM = own == null ? course.distanceM : null;
-		fetchEventCourseDistanceM(id, own)
+		fetchEventCourseDistanceM(supabase, id, own)
 			.then((metres) => {
 				if (!stale) courseDistanceM = metres;
 			})
@@ -61,7 +63,7 @@
 			return;
 		}
 		timesState = 'loading';
-		fetchEventCourseTimes(id, instance)
+		fetchEventCourseTimes(supabase, fetchGroupProfiles, id, instance)
 			.then((rows) => {
 				if (stale) return;
 				times = rows;

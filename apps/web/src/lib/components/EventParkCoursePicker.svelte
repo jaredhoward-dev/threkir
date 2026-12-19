@@ -5,6 +5,7 @@
 	// server. Picking one shows the host the course's group-permit line.
 	import { onMount } from 'svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
+	import { supabase } from '#lib/core/supabase.ts';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
@@ -45,7 +46,7 @@
 
 	async function loadChosen(id: string) {
 		try {
-			const option = await fetchParkCourseOption(id);
+			const option = await fetchParkCourseOption(supabase, id);
 			if (courseId !== id) return;
 			chosen = option;
 			chosenUnreadable = option === null;
@@ -69,7 +70,7 @@
 
 	async function runSearch(q: string, seq: number) {
 		try {
-			const found = await searchParkCoursesForEvent(q);
+			const found = await searchParkCoursesForEvent(supabase, q);
 			if (seq !== searchSeq) return;
 			results = found;
 			phase = 'done';

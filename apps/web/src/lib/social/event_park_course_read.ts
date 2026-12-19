@@ -3,9 +3,10 @@
 /// already names. A staged park's courses and a pulled segment's course are
 /// hidden by RLS, so the inner joins drop them here.
 
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { AppDatabase } from '../core/database';
 import { literalSubstringPattern } from '../core/keyset_page';
 import { TABLES } from '../core/schema';
-import { supabase } from '../core/supabase';
 import { dbError } from '../core/supabase_error';
 import {
 	PARK_COURSE_SEARCH_FETCH,
@@ -20,18 +21,21 @@ const OPTION_COLS = 'id, status, parks!inner(name), global_segments!inner(name, 
 /// Courses whose name or whose park's name contains the query, closed ones
 /// left out. An empty list for a query too short to search on. Throws on a
 /// failed read.
-export async function searchParkCoursesForEvent(query: string): Promise<ParkCourseOption[]> {
+export async function searchParkCoursesForEvent(
+	client: SupabaseClient<AppDatabase>,
+	query: string,
+): Promise<ParkCourseOption[]> {
 	const term = parkCourseSearchTerm(query);
 	if (!term) return [];
 	const pattern = literalSubstringPattern(term);
 	const [byCourse, byPark] = await Promise.all([
-		supabase
+		client
 			.from(TABLES.park_courses)
 			.select(OPTION_COLS)
 			.neq('status', 'closed')
 			.regexIMatch('global_segments.name', pattern)
 			.limit(PARK_COURSE_SEARCH_FETCH),
-		supabase
+		client
 			.from(TABLES.park_courses)
 			.select(OPTION_COLS)
 			.neq('status', 'closed')
@@ -50,8 +54,11 @@ export async function searchParkCoursesForEvent(query: string): Promise<ParkCour
 
 /// The course an event names, whatever its status now, or null when the
 /// reader can no longer see it. Throws on a failed read.
-export async function fetchParkCourseOption(id: string): Promise<ParkCourseOption | null> {
-	const { data, error } = await supabase
+export async function fetchParkCourseOption(
+	client: SupabaseClient<AppDatabase>,
+	id: string,
+): Promise<ParkCourseOption | null> {
+	const { data, error } = await client
 		.from(TABLES.park_courses)
 		.select(OPTION_COLS)
 		.eq('id', id)
