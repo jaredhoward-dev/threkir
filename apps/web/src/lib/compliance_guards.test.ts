@@ -177,6 +177,9 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'without that consent, or once you withdraw it, the assistant cannot read it',
 		'Your session check-in scores, only if you have given health-data consent',
 		'A check-in score is health data; without that consent, or once you withdraw it, the assistant cannot read it',
+		'We keep a record of which tools a connected assistant used and when, and whether each call worked, for 90 days',
+		'never what it read or what you asked it',
+		'The record is in your data export and is deleted with your account',
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}
