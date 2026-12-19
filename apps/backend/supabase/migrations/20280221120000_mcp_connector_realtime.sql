@@ -73,10 +73,10 @@ begin
     end loop;
     if not exists (
       select 1 from pg_policy
-       where polrelid = t.rel and polname = 'mcp connector sees no realtime change'
+       where polrelid = t.rel and polname = 'mcp connector reads none'
     ) then
       execute format(
-        'create policy "mcp connector sees no realtime change" on %s '
+        'create policy "mcp connector reads none" on %s '
         'as restrictive for select to mcp_connector using (false)', t.rel);
     end if;
   end loop;
