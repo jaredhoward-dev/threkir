@@ -4,6 +4,7 @@
 /// is recognised. The reads are in `event_park_course_read.ts`.
 
 import type { EventCategory } from '../types';
+import { compareFoldedNames } from '../segments/catalogue_browse';
 import { isAthleticCategory } from './event_category';
 
 export interface ParkCourseOption {
@@ -79,9 +80,8 @@ export function mergeParkCourseOptions(
 		.sort(
 			(a, b) =>
 				rank(a, needle) - rank(b, needle) ||
-				a.name.localeCompare(b.name) ||
-				a.parkName.localeCompare(b.parkName) ||
-				a.id.localeCompare(b.id),
+				compareFoldedNames(a.name, '', b.name, '') ||
+				compareFoldedNames(a.parkName, a.id, b.parkName, b.id),
 		)
 		.slice(0, limit);
 }

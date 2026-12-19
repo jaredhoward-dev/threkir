@@ -6,6 +6,7 @@
 
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import 'catalogue_browse.dart' show compareFoldedNames;
 import 'event_category.dart' show isAthleticEventCategory;
 
 class ParkCourseOption {
@@ -73,11 +74,6 @@ int _rank(ParkCourseOption option, String needle) {
   return 2;
 }
 
-int _compareText(String a, String b) {
-  final c = a.toLowerCase().compareTo(b.toLowerCase());
-  return c != 0 ? c : a.compareTo(b);
-}
-
 /// One list from the courses matched by name and the courses matched by
 /// park: each course once, closed ones dropped, a name that starts with the
 /// query first, then a name that contains it, then the park matches; by name
@@ -97,11 +93,9 @@ List<ParkCourseOption> mergeParkCourseOptions(
     ..sort((a, b) {
       final r = _rank(a, needle) - _rank(b, needle);
       if (r != 0) return r;
-      final n = _compareText(a.name, b.name);
+      final n = compareFoldedNames(a.name, '', b.name, '');
       if (n != 0) return n;
-      final p = _compareText(a.parkName, b.parkName);
-      if (p != 0) return p;
-      return a.id.compareTo(b.id);
+      return compareFoldedNames(a.parkName, a.id, b.parkName, b.id);
     });
   return out.take(limit).toList();
 }
