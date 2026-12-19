@@ -106,8 +106,12 @@
 {/if}
 
 <style>
+	:global(:root) {
+		--cookie-banner-reserve: 0px;
+	}
+
 	:global(body) {
-		padding-block-end: var(--cookie-banner-reserve, 0px);
+		padding-block-end: var(--cookie-banner-reserve);
 	}
 
 	/* Compact bottom-right card. The previous full-width centered banner
