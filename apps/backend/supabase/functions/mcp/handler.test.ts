@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertMatch, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps, type SessionCheck } from './handler.ts';
+import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import type { RunRow } from './lib.ts';
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow, TrainingPrefs } from './training.ts';
 
@@ -109,6 +110,7 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data =
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
     ...over,
   });

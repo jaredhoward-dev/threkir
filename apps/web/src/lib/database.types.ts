@@ -9504,8 +9504,6 @@ export type Database = {
           title: string
         }[]
       }
-      mcp_food_log_enabled: { Args: never; Returns: boolean }
-      mcp_plan_write_enabled: { Args: never; Returns: boolean }
       mcp_session_workouts: {
         Args: {
           p_from?: string
@@ -9532,6 +9530,7 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      mcp_tool_flags: { Args: never; Returns: Json }
       mcp_training_prefs: {
         Args: never
         Returns: {

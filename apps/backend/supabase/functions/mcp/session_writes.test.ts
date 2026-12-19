@@ -7,6 +7,7 @@ import {
   planWriteErrorText,
   planWriteFailure,
 } from './session_writes.ts';
+import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const PLAN_ID = '3d000000-0000-4000-8000-000000000a06';
@@ -36,11 +37,11 @@ function setup(o: Opts = {}) {
     calls.push({ dep, token, args });
     return o.fail ? Promise.reject(o.fail) : Promise.resolve(value);
   };
+  const readToolFlags = () =>
+    o.enabled === 'throws'
+      ? Promise.reject(new Error('rpc failed'))
+      : Promise.resolve({ ...NO_TOOL_FLAGS, plan_write: o.enabled ?? true });
   const planWrites: PlanWriteDeps = {
-    readEnabled: () => {
-      if (o.enabled === 'throws') return Promise.reject(new Error('rpc failed'));
-      return Promise.resolve(o.enabled ?? true);
-    },
     createPlan: (token, payload) => result('create', token, [payload], { plan_id: PLAN_ID, updated_at: UPDATED_AT }),
     updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { plan_id: id, updated_at: UPDATED_AT }),
     deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2 }),
@@ -61,6 +62,7 @@ function setup(o: Opts = {}) {
     ownSessionPlanTitles: () => Promise.resolve(new Map()),
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
+    readToolFlags,
     ...(o.writes === 'absent' ? {} : { planWrites }),
   };
   return { handler: makeMcpHandler(deps), calls };
@@ -244,7 +246,7 @@ Deno.test('planPayload for a create drops ids copied from get_session_plan and f
 
 Deno.test('the function never holds the secret key and the writes go through the definer functions', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  for (const fn of ['mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan', 'mcp_plan_write_enabled']) {
+  for (const fn of ['mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan', 'mcp_tool_flags']) {
     assertStringIncludes(index, `rpc('${fn}'`);
   }
   for (const table of ['session_plans', 'session_plan_blocks', 'session_plan_items']) {
