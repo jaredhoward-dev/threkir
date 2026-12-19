@@ -25,6 +25,7 @@ import {
   OAuthErrorCode,
   requireBearerAuth,
 } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { NO_TOOL_FLAGS, type ToolFlags, toolFlagsKey } from './tool_flags.ts';
 import {
   connectorClaims,
   isProtectedResourceMetadataPath,
@@ -151,23 +152,23 @@ export interface McpDeps {
     planId: string,
     opts: { maxItems: number },
   ) => Promise<SessionPlanDetailRow | null>;
-  /// Absent, or `readEnabled` false for the request, and list_food_log is not
-  /// registered at all.
+  /// The connector's feature flags (tool_flags.ts), read once per request as
+  /// the token. A failed read counts as every flag off.
+  readToolFlags: (token: string) => Promise<ToolFlags>;
+  /// Absent, or the `food_log` flag off for the request, and list_food_log is
+  /// not registered at all.
   nutrition?: NutritionDeps;
   /// Spends one tool call against the token user's ceiling before any tool
   /// runs; a refusal or a failure to ask answers a tool error (rate_limit.ts).
   spendToolCall: SpendToolCall;
-  /// Absent, or `readEnabled` false for the request, and the session plan
-  /// write tools are not registered at all.
+  /// Absent, or the `plan_write` flag off for the request, and the session
+  /// plan write tools are not registered at all. The write functions read the
+  /// same flag (decisions § 3042).
   planWrites?: PlanWriteDeps;
   now?: () => number;
 }
 
 export interface PlanWriteDeps {
-  /// The `mcp_plan_write` feature flag (decisions § 3042), read per request
-  /// like the food log's; the write functions read the same flag. A failed
-  /// read counts as off.
-  readEnabled: (token: string) => Promise<boolean>;
   /// Each calls its SECURITY DEFINER function as the user and throws a
   /// PlanWriteError (session_writes.ts) for a refusal the function raised.
   createPlan: (token: string, payload: PlanWritePayload) => Promise<PlanWriteResult>;
@@ -181,10 +182,6 @@ export interface PlanWriteDeps {
 }
 
 export interface NutritionDeps {
-  /// The `mcp_food_log` feature flag (decisions § 3038), read per request so
-  /// tools/list matches the database policy, which reads the same flag. A
-  /// failed read counts as off.
-  readEnabled: (token: string) => Promise<boolean>;
   /// Whether the user's health-data consent is on record, read as the user.
   readHealthConsent: (token: string, userId: string) => Promise<boolean>;
   /// The user's food_log entries in [fromIso, toExclusiveIso), newest first,
@@ -218,7 +215,7 @@ function toolError(text: string) {
 }
 
 
-function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean, planWriteOn = false): McpServer {
+function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
   limitToolCalls(server, deps.spendToolCall);
 
@@ -396,8 +393,8 @@ function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean, pla
     },
   );
 
-  if (nutritionOn && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
-  if (planWriteOn && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
+  if (flags.food_log && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
+  if (flags.plan_write && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
   return server;
 }
 
@@ -688,11 +685,11 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
   const prmUrl = protectedResourceMetadataUrl(deps.resource);
   const prm = protectedResourceMetadata(deps.resource);
   const variants = new Map<string, ReturnType<typeof createMcpHandler>>();
-  const variant = (nutritionOn: boolean, planWriteOn: boolean) => {
-    const key = `${nutritionOn}/${planWriteOn}`;
+  const variant = (flags: ToolFlags) => {
+    const key = toolFlagsKey(flags);
     let h = variants.get(key);
     if (!h) {
-      h = createMcpHandler(() => buildServer(deps, now, nutritionOn, planWriteOn));
+      h = createMcpHandler(() => buildServer(deps, now, flags));
       variants.set(key, h);
     }
     return h;
@@ -732,10 +729,7 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    const [nutritionOn, planWriteOn] = await Promise.all([
-      deps.nutrition ? deps.nutrition.readEnabled(auth.token).catch(() => false) : false,
-      deps.planWrites ? deps.planWrites.readEnabled(auth.token).catch(() => false) : false,
-    ]);
-    return variant(nutritionOn, planWriteOn).fetch(req, { authInfo: auth });
+    const flags = await deps.readToolFlags(auth.token).catch(() => NO_TOOL_FLAGS);
+    return variant(flags).fetch(req, { authInfo: auth });
   };
 }

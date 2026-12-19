@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps, type NutritionDeps } from './handler.ts';
 import { dayContext } from './training.ts';
+import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import {
   FOOD_LOG_MAX_DAYS,
   FOOD_LOG_MAX_ROWS,
@@ -57,12 +58,13 @@ interface Opts {
 function setup(o: Opts = {}) {
   const calls: Array<{ dep: string; token: string; userId: string; args?: unknown }> = [];
   const flagReads: string[] = [];
+  const readToolFlags = (token: string) => {
+    flagReads.push(token);
+    if (o.enabled === 'throws') return Promise.reject(new Error('rpc failed'));
+    const on = typeof o.enabled === 'function' ? o.enabled() : (o.enabled ?? true);
+    return Promise.resolve({ ...NO_TOOL_FLAGS, food_log: on });
+  };
   const nutrition: NutritionDeps = {
-    readEnabled: (token) => {
-      flagReads.push(token);
-      if (o.enabled === 'throws') return Promise.reject(new Error('rpc failed'));
-      return Promise.resolve(typeof o.enabled === 'function' ? o.enabled() : (o.enabled ?? true));
-    },
     readHealthConsent: (token, userId) => {
       calls.push({ dep: 'readHealthConsent', token, userId });
       return Promise.resolve(o.consent ?? true);
@@ -87,6 +89,7 @@ function setup(o: Opts = {}) {
     ownSessionPlanTitles: () => Promise.resolve(new Map()),
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
+    readToolFlags,
     ...(o.nutrition === 'absent' ? {} : { nutrition }),
     spendToolCall: () => Promise.resolve({ allowed: true }),
     now: () => NOW,

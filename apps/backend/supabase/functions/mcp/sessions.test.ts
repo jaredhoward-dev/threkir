@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
+import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import { dayContext } from './training.ts';
 import {
   isUuid,
@@ -110,6 +111,7 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
       );
     },
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
   };
   return { handler: makeMcpHandler(deps), calls };
@@ -270,6 +272,7 @@ Deno.test('empty states say so plainly, and no plan titles are asked for no sess
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
   });
   const none = await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-02' });

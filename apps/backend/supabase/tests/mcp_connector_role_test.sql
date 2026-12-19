@@ -213,7 +213,7 @@ reset role;
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
 set local role mcp_connector;
 select is((select count(*)::int from food_log), 0, 'no food log with the mcp_food_log flag off, even with consent');
-select ok(not mcp_food_log_enabled(), 'mcp_food_log_enabled is false with the flag off');
+select is(mcp_tool_flags() -> 'food_log', 'false'::jsonb, 'mcp_tool_flags says food_log is off with the flag off');
 
 reset role;
 delete from private.feature_flags where name = 'mcp_food_log';
@@ -224,7 +224,7 @@ reset role;
 insert into private.feature_flags (name, enabled) values ('mcp_food_log', true);
 set local role mcp_connector;
 select is((select count(*)::int from food_log), 1, 'the food log reads again with the flag back on');
-select ok(mcp_food_log_enabled(), 'mcp_food_log_enabled is true with the flag on');
+select is(mcp_tool_flags() -> 'food_log', 'true'::jsonb, 'mcp_tool_flags says food_log is on with the flag on');
 select throws_ok($$ select count(*) from private.feature_flags $$, '42501', null, 'cannot read the feature flags table');
 
 -- Withdrawing through the profile trigger erases the food log, which would
@@ -276,8 +276,8 @@ select is_empty(
       where p.pronamespace = 'public'::regnamespace
         and p.prosecdef
         and p.prorettype <> 'trigger'::regtype
-        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_food_log_enabled', 'mcp_session_workouts',
-                              'mcp_spend_tool_call', 'mcp_plan_write_enabled', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan')
+        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_tool_flags', 'mcp_session_workouts',
+                              'mcp_spend_tool_call', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

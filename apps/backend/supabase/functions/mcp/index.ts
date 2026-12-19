@@ -23,6 +23,7 @@ import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus 
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import { parseToolFlags } from './tool_flags.ts';
 import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
@@ -182,9 +183,13 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
     return data as SessionPlanDetailRow | null;
   },
-  // Off unless the `mcp_food_log` feature flag is on, separately from the
-  // connector itself: the food log is health data with its own sign-off. The
-  // food_log policy for mcp_connector reads the same flag, so it is one gate.
+  // Every gated tool group's flag in one call per request (decisions § 3046).
+  // The food_log policy and the plan write functions read the same rows.
+  readToolFlags: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_tool_flags');
+    if (error) throw new Error(error.code ?? 'tool_flags_read_failed');
+    return parseToolFlags(data);
+  },
   // As the token's user: public.mcp_spend_tool_call() keys the ceiling on
   // auth.uid() and refuses a token whose grant session is gone.
   spendToolCall: async (token) => {
@@ -193,11 +198,6 @@ const handler = makeMcpHandler({
     return data.allowed ? { allowed: true } : { allowed: false, retryAfterSeconds: data.retry_after_seconds };
   },
   nutrition: {
-    readEnabled: async (token) => {
-      const { data, error } = await userClient(token).rpc('mcp_food_log_enabled');
-      if (error) throw new Error(error.code ?? 'food_log_flag_read_failed');
-      return data === true;
-    },
     // A narrow boolean for the token's own user (migration
     // 20280219100000): the connector role is never granted get_my_profile(),
     // which would hand it the whole profile row.
@@ -225,11 +225,6 @@ const handler = makeMcpHandler({
   // DEFINER function that checks the session, the same flag, ownership and
   // the payload, so a refusal comes back as its own SQLSTATE.
   planWrites: {
-    readEnabled: async (token) => {
-      const { data, error } = await userClient(token).rpc('mcp_plan_write_enabled');
-      if (error) throw new Error(error.code ?? 'plan_write_flag_read_failed');
-      return data === true;
-    },
     createPlan: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_create_session_plan', { payload }).single();
       if (error) throw planWriteFailure(error, 'session_plan_create_failed');
