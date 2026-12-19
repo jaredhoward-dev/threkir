@@ -1985,6 +1985,7 @@ class SocialService extends ChangeNotifier {
         attendeeCount: 0, // not needed for the card
         viewerRsvp: 'going',
         nextInstanceStart: instance,
+        parkCourse: parseEventParkCourse(event['park_course']),
       );
     }
     return null;
