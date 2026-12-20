@@ -17,6 +17,11 @@
 --      and `unknown` need p_confirmed.
 --   4. plan_changes keeps every saved change: who made it, before and after.
 --      Undo puts the rows back, and refuses when one has changed since.
+--   5. Nothing Claude is shown comes from the raw rows: every reply goes
+--      through private.plan_change_view, which follows mcp_plan_workouts
+--      (20280301100000, decisions § 3105). A note that mentions heart rate is
+--      withheld whole, and replacing or clearing one needs the runner's yes.
+--      A retried save answers what the first one did, with repeated true.
 --
 -- ── The limits ───────────────────────────────────────────────────────────
 --
@@ -70,7 +75,7 @@ create table public.plan_change_drafts (
   changes jsonb not null check (jsonb_typeof(changes) = 'array'),
   verdict text not null check (verdict in ('ok', 'confirm', 'unknown')),
   reasons jsonb not null default '[]'::jsonb check (jsonb_typeof(reasons) = 'array'),
-  fingerprint text not null,
+  fingerprint text not null check (fingerprint ~ '^[0-9a-f]{32}$'),
   status text not null default 'open' check (status in ('open', 'saved', 'sent_to_coach', 'discarded')),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default now() + interval '24 hours',
@@ -366,7 +371,9 @@ begin
     if r.b is null
        or (r.a - array['eased', 'skipped_at', 'scheduled_date', 'missed_ack_at'])
           is distinct from (r.b - array['eased', 'skipped_at', 'scheduled_date', 'missed_ack_at']) then
-      v_error := private.plan_workout_error(r.a);
+      v_error := private.plan_workout_error(
+        r.a - array(select k from jsonb_object_keys(r.a) k
+                     where r.b is not null and k in ('structure', 'notes') and r.a -> k = r.b -> k));
       if v_error is not null then
         v_reasons := v_reasons || jsonb_build_object(
           'code', 'workout_invalid', 'level', 'refused', 'date', r.day, 'message', v_error);
@@ -473,7 +480,15 @@ stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object(
+  -- With an activity the connector hides in it, the base is rounded to 5 km
+  -- a week and the pace to 30 s a km before it grades anything, so drafting
+  -- one workout up and down cannot measure the hidden distance closer than
+  -- that (decisions § 3113).
+  select case when (v ->> 'hidden_activities')::integer > 0 then v || jsonb_build_object(
+           'weekly_m', round((v ->> 'weekly_m')::numeric / 5000) * 5000,
+           'sec_per_km', round((v ->> 'sec_per_km')::numeric / 30) * 30)
+         else v end
+    from (select jsonb_build_object(
       'weekly_m', coalesce(sum(t.distance_m), 0)::double precision / 4,
       'active_weeks', count(distinct t.week),
       'sec_per_km', least(greatest(coalesce(
@@ -488,7 +503,7 @@ as $$
          and r.started_at > p_now - interval '28 days'
          and r.activity_type is distinct from 'cycle'
          and r.distance_m > 0 and r.distance_m < 'Infinity'
-    ) t;
+    ) t) x(v);
 $$;
 
 -- ─────────────────────────── Working a change out ───────────────────────────
@@ -635,6 +650,10 @@ begin
   end if;
   if v_kind_changed then
     if p_image ->> 'notes' is not null and not p_op ? 'notes' then
+      if private.mcp_mentions_heart_rate(p_image ->> 'notes') then
+        raise exception 'The workout on % has a note about the old session that Claude cannot see, because it mentions heart rate. Tell the runner it is there; to replace it, send new notes, or null to clear it, and they will be asked to agree.',
+          p_image ->> 'scheduled_date' using errcode = 'MCPV1';
+      end if;
       raise exception 'The workout on % has notes about the old session; send new notes, or null to clear them.',
         p_image ->> 'scheduled_date' using errcode = 'MCPV1';
     end if;
@@ -836,7 +855,14 @@ begin
     end case;
   end loop;
 
-  select jsonb_agg(jsonb_build_object('id', n.key, 'before', v_was -> n.key, 'after', n.value)
+  select jsonb_agg(jsonb_build_object('id', n.key, 'before', v_was -> n.key, 'after', n.value,
+                                      'edited_by_coach', coalesce((
+                                        select wo.updated_by is not null and wo.updated_by <> p.user_id
+                                          from public.plan_workouts wo
+                                          join public.plan_weeks w on w.id = wo.week_id
+                                          join public.training_plans p on p.id = w.plan_id
+                                         where n.key !~ '^new:' and wo.id = (case when n.key !~ '^new:' then n.key end)::uuid),
+                                        false))
                    order by coalesce(v_was -> n.key ->> 'scheduled_date', n.value ->> 'scheduled_date'), n.key)
     into v_changes
     from jsonb_each(v_now) n
@@ -934,7 +960,7 @@ begin
       v_id := (c ->> 'id')::uuid;
     end if;
     perform private.put_plan_workout((c -> 'after') || jsonb_build_object('id', v_id));
-    v_out := v_out || jsonb_build_object('id', v_id, 'before', c -> 'before');
+    v_out := v_out || jsonb_build_object('id', v_id, 'before', c -> 'before', 'edited_by_coach', c -> 'edited_by_coach');
   end loop;
   set constraints public.plan_workouts_one_per_day immediate;
 
@@ -1000,6 +1026,70 @@ begin
 end;
 $$;
 
+-- ─────────────────────────── What Claude is shown ───────────────────────────
+
+-- One workout as a connector reply may show it, under mcp_plan_workouts'
+-- rules (decisions § 3105): no heart-rate target, a note or pace label that
+-- mentions heart rate withheld whole, steps only as the recorder runs them.
+-- The raw image stays in the stored change, for undo.
+create or replace function private.plan_change_view(p_image jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when p_image is not null and jsonb_typeof(p_image) = 'object' then jsonb_build_object(
+    'date', p_image -> 'scheduled_date',
+    'kind', p_image -> 'kind',
+    'distance_m', p_image -> 'target_distance_m',
+    'duration_s', p_image -> 'target_duration_seconds',
+    'pace_sec_per_km', p_image -> 'target_pace_sec_per_km',
+    'pace_end_sec_per_km', p_image -> 'target_pace_end_sec_per_km',
+    'pace_tolerance_s', p_image -> 'target_pace_tolerance_sec',
+    'rpe_min', p_image -> 'target_rpe_min',
+    'rpe_max', p_image -> 'target_rpe_max',
+    'pace_zone', case when not private.mcp_mentions_heart_rate(p_image ->> 'pace_zone') then p_image -> 'pace_zone' end,
+    'race_name', p_image -> 'race_name',
+    'notes', case when not private.mcp_mentions_heart_rate(p_image ->> 'notes')
+                  then to_jsonb(nullif(btrim(p_image ->> 'notes'), '')) end,
+    'notes_withheld', private.mcp_mentions_heart_rate(p_image ->> 'notes'),
+    'steps', private.mcp_plan_steps(nullif(p_image -> 'structure', 'null'::jsonb)),
+    'skipped', p_image ->> 'skipped_at' is not null,
+    'done', coalesce(p_image -> 'done', 'false'::jsonb)) end;
+$$;
+
+-- A change list as a reply: each row before and after through
+-- plan_change_view, whether its notes or steps change (worked out on the raw
+-- rows, so a change to a withheld note still shows), and whether a coach
+-- last edited the row.
+create or replace function private.plan_change_reply(p_changes jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'workout_id', case when c ->> 'id' !~ '^new:' then c ->> 'id' end,
+      'before', private.plan_change_view(c -> 'before'),
+      'after', private.plan_change_view(c -> 'after'),
+      'notes_change', coalesce(c -> 'before' ->> 'notes', '') is distinct from coalesce(c -> 'after' ->> 'notes', ''),
+      'steps_change', coalesce(c -> 'before' -> 'structure', 'null'::jsonb)
+                      is distinct from coalesce(c -> 'after' -> 'structure', 'null'::jsonb),
+      'edited_by_coach', coalesce(c -> 'edited_by_coach', 'false'::jsonb)) order by o), '[]'::jsonb)
+    from jsonb_array_elements(coalesce(p_changes, '[]'::jsonb)) with ordinality x(c, o);
+$$;
+
+-- Whose words the plan holds, as get_training_plan says it.
+create or replace function private.plan_change_written_by(p_plan_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select p.written_by from public.mcp_training_plans() p where p.id = p_plan_id), 'unknown');
+$$;
+
 -- ─────────────────────────── Evaluate ───────────────────────────
 
 -- Everything a draft and a save both need, worked out on the plan as it is:
@@ -1017,6 +1107,7 @@ declare
   v_built jsonb;
   v_grade jsonb;
   v_recent jsonb;
+  v_withheld jsonb;
   v_coach uuid;
   v_request jsonb;
   v_message text;
@@ -1027,6 +1118,13 @@ begin
   if not found then
     raise exception 'No training plan of yours has that id.' using errcode = 'MCPN1';
   end if;
+  perform 1
+     from public.plan_workouts wo
+     join public.plan_weeks w on w.id = wo.week_id
+    where w.plan_id = p_plan_id
+    order by wo.id
+      for update of wo;
+
   if v_plan.status = 'paused' then
     raise exception 'This plan is paused; the runner can resume it in the Threkir app first.' using errcode = 'MCPV1';
   end if;
@@ -1037,6 +1135,23 @@ begin
   v_built := private.build_plan_change(p_plan_id, p_operations, p_today);
   v_recent := private.recent_run_volume(p_user, now());
   v_grade := private.grade_plan_change(v_built -> 'before', v_built -> 'after', v_recent, p_today);
+  -- Claude cannot see a note or pace label that mentions heart rate, so the
+  -- runner is asked before one is replaced or cleared.
+  v_withheld := coalesce((
+    select jsonb_agg(jsonb_build_object('code', 'withheld_note_replaced', 'level', 'confirm',
+                                        'date', c -> 'before' ->> 'scheduled_date')
+                     order by c -> 'before' ->> 'scheduled_date')
+      from jsonb_array_elements(v_built -> 'changes') c
+     where c ->> 'before' is not null
+       and ((private.mcp_mentions_heart_rate(c -> 'before' ->> 'notes')
+             and (c -> 'before' -> 'notes') is distinct from (c -> 'after' -> 'notes'))
+         or (private.mcp_mentions_heart_rate(c -> 'before' ->> 'pace_zone')
+             and (c -> 'before' -> 'pace_zone') is distinct from (c -> 'after' -> 'pace_zone')))), '[]'::jsonb);
+  if jsonb_array_length(v_withheld) > 0 then
+    v_grade := jsonb_build_object(
+      'verdict', case when v_grade ->> 'verdict' = 'refused' then 'refused' else 'confirm' end,
+      'reasons', (v_grade -> 'reasons') || v_withheld);
+  end if;
 
   if v_grade ->> 'verdict' <> 'refused' then
     -- Try it, so what the tables' own rules refuse is refused here. MCPDR is
@@ -1046,7 +1161,7 @@ begin
       raise exception 'dry run' using errcode = 'MCPDR';
     exception
       when sqlstate 'MCPDR' then null;
-      when check_violation or unique_violation or insufficient_privilege then
+      when check_violation or unique_violation or insufficient_privilege or invalid_parameter_value then
         get stacked diagnostics v_message = message_text;
         raise exception 'The plan''s own rules refuse this: %.',
           case when v_message like 'plan_workouts: %' then substr(v_message, 16)
@@ -1073,6 +1188,7 @@ begin
   return (v_built - 'before' - 'after') || v_grade || jsonb_build_object(
     'hidden_activities', v_recent -> 'hidden_activities',
     'has_coach', v_coach is not null,
+    'written_by', private.plan_change_written_by(p_plan_id),
     'coach_request', v_request,
     'replaces_request', v_coach is not null and exists (
       select 1 from public.plan_change_requests q where q.plan_id = p_plan_id and q.status = 'pending'));
@@ -1129,7 +1245,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  c_drafts_a_day constant integer := 100;
+  c_drafts_a_day constant integer := 30;
   v_uid uuid := private.mcp_training_write_gate();
   v_today date := private.plan_change_today(v_uid);
   v_plan uuid := p_plan_id;
@@ -1186,7 +1302,8 @@ begin
     'plan_id', v_plan,
     'verdict', v_result -> 'verdict',
     'reasons', v_result -> 'reasons',
-    'changes', v_result -> 'changes',
+    'changes', private.plan_change_reply(v_result -> 'changes'),
+    'written_by', v_result -> 'written_by',
     'hidden_activities', v_result -> 'hidden_activities',
     'has_coach', v_result -> 'has_coach',
     'coach_can_be_sent_it', jsonb_typeof(v_result -> 'coach_request') = 'array',
@@ -1225,11 +1342,21 @@ begin
   if not found then
     raise exception 'No draft of yours has that id.' using errcode = 'MCPN1';
   end if;
+  -- A retry after a lost reply answers what the first call did.
+  if d.status = 'saved' then
+    return (select jsonb_build_object('outcome', 'saved', 'change_id', l.id, 'plan_id', l.plan_id, 'repeated', true,
+                                      'undone', l.undone_at is not null,
+                                      'changes', private.plan_change_reply(l.changes),
+                                      'written_by', private.plan_change_written_by(l.plan_id),
+                                      'coach_told', private.plan_change_coach(v_uid, l.plan_id) is not null)
+              from public.plan_changes l where l.id = d.id);
+  end if;
+  if d.status = 'sent_to_coach' then
+    return jsonb_build_object('outcome', 'sent_to_coach', 'change_id', null, 'plan_id', d.plan_id, 'repeated', true,
+                              'undone', false, 'changes', private.plan_change_reply(d.changes),
+                              'written_by', private.plan_change_written_by(d.plan_id), 'coach_told', true);
+  end if;
   case d.status
-    when 'saved' then
-      raise exception 'This draft was already saved, as change %.', d.id using errcode = 'MCPV1';
-    when 'sent_to_coach' then
-      raise exception 'This draft was already sent to the coach.' using errcode = 'MCPV1';
     when 'discarded' then
       raise exception 'This draft was dropped or replaced by a newer one; draft the change again.' using errcode = 'MCPV1';
     else null;
@@ -1259,8 +1386,9 @@ begin
     end if;
     perform public.propose_plan_change(d.plan_id, v_today, false, v_result -> 'coach_request', '[]'::jsonb);
     update public.plan_change_drafts set status = 'sent_to_coach', decided_at = now() where id = d.id;
-    return jsonb_build_object('outcome', 'sent_to_coach', 'change_id', null, 'plan_id', d.plan_id,
-                              'changes', v_result -> 'changes', 'coach_told', true);
+    return jsonb_build_object('outcome', 'sent_to_coach', 'change_id', null, 'plan_id', d.plan_id, 'repeated', false,
+                              'undone', false, 'changes', private.plan_change_reply(v_result -> 'changes'),
+                              'written_by', v_result -> 'written_by', 'coach_told', true);
   end if;
 
   v_changes := private.write_plan_change(v_result -> 'changes');
@@ -1269,8 +1397,9 @@ begin
           v_result ->> 'verdict', v_result -> 'reasons');
   update public.plan_change_drafts set status = 'saved', decided_at = now() where id = d.id;
   perform private.notify_coach_of_ai_plan_edit(d.plan_id);
-  return jsonb_build_object('outcome', 'saved', 'change_id', d.id, 'plan_id', d.plan_id,
-                            'changes', v_changes, 'coach_told', v_result -> 'has_coach');
+  return jsonb_build_object('outcome', 'saved', 'change_id', d.id, 'plan_id', d.plan_id, 'repeated', false,
+                            'undone', false, 'changes', private.plan_change_reply(v_changes),
+                            'written_by', v_result -> 'written_by', 'coach_told', v_result -> 'has_coach');
 end;
 $$;
 
@@ -1299,8 +1428,13 @@ begin
     raise exception 'This change was already undone.' using errcode = 'MCPV1';
   end if;
 
+  perform 1 from public.plan_workouts wo
+    where wo.id in (select (e ->> 'id')::uuid from jsonb_array_elements(v_log.changes) e)
+    order by wo.id
+      for update;
+
   for c in select value from jsonb_array_elements(v_log.changes) loop
-    select * into v_row from public.plan_workouts wo where wo.id = (c ->> 'id')::uuid for update;
+    select * into v_row from public.plan_workouts wo where wo.id = (c ->> 'id')::uuid;
     if not found then
       raise exception 'A workout in this change was removed since, so it cannot be undone.' using errcode = 'MCPV1';
     end if;
@@ -1324,17 +1458,25 @@ begin
       end if;
     end loop;
     set constraints public.plan_workouts_one_per_day immediate;
-  exception when unique_violation then
-    raise exception 'A day this change used is taken by another workout now, so it cannot be undone.' using errcode = 'MCPV1';
+  exception
+    when unique_violation then
+      raise exception 'A day this change used is taken by another workout now, so it cannot be undone.' using errcode = 'MCPV1';
+    -- plan_workouts_check_structure (20280307100000) refuses steps saved
+    -- before it existed, and the old steps cannot go back without breaking
+    -- that rule; nothing is changed.
+    when invalid_parameter_value then
+      raise exception 'A workout in this change had steps that Threkir no longer accepts, so it cannot be put back exactly; nothing was changed. Draft a new change instead.'
+        using errcode = 'MCPV1';
   end;
 
   update public.plan_changes set undone_at = now() where id = v_log.id;
   perform private.notify_coach_of_ai_plan_edit(v_log.plan_id);
   return jsonb_build_object(
-    'change_id', v_log.id, 'plan_id', v_log.plan_id,
-    'changes', (select jsonb_agg(jsonb_build_object('id', e ->> 'id', 'before', e -> 'after', 'after', e -> 'before')
-                                 order by o)
-                  from jsonb_array_elements(v_log.changes) with ordinality x(e, o)));
+    'change_id', v_log.id, 'plan_id', v_log.plan_id, 'written_by', private.plan_change_written_by(v_log.plan_id),
+    'changes', private.plan_change_reply((
+      select jsonb_agg(jsonb_build_object('id', e ->> 'id', 'before', e -> 'after', 'after', e -> 'before',
+                                          'edited_by_coach', e -> 'edited_by_coach') order by o)
+        from jsonb_array_elements(v_log.changes) with ordinality x(e, o))));
 end;
 $$;
 
@@ -1434,6 +1576,9 @@ revoke execute on function private.plan_change_today(uuid) from public, anon, au
 revoke execute on function private.request_client_id() from public, anon, authenticated;
 revoke execute on function private.oauth_client_name(text) from public, anon, authenticated;
 revoke execute on function private.undo_plan_change(uuid, uuid) from public, anon, authenticated;
+revoke execute on function private.plan_change_view(jsonb) from public, anon, authenticated;
+revoke execute on function private.plan_change_reply(jsonb) from public, anon, authenticated;
+revoke execute on function private.plan_change_written_by(uuid) from public, anon, authenticated;
 
 revoke execute on function public.mcp_draft_plan_change(jsonb, uuid) from public, anon, authenticated;
 revoke execute on function public.mcp_save_plan_change(uuid, boolean, boolean) from public, anon, authenticated;
