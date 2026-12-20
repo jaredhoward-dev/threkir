@@ -7138,5 +7138,13 @@
   "eventEditUpdated": "Event aktualisiert",
   "eventEditCategoryChangeTitle": "Event-Typ ändern?",
   "eventEditCategoryChangeWarning": "Dieses Event hat aufgezeichnete Rennsitzungen oder Ergebnisse. Wenn du es in einen Kurs oder ein Treffen änderst, werden die Bestenliste und die Rennsteuerung ausgeblendet, und diese Datensätze bleiben verwaist zurück. Fortfahren?",
-  "eventEditCategoryChangeConfirm": "Typ ändern"
+  "eventEditCategoryChangeConfirm": "Typ ändern",
+  "courseClaimLine": "Du bist auch {course} in {time} gelaufen",
+  "courseClaimAdd": "Zur Bestenliste hinzufügen",
+  "courseClaimAdding": "Deine Zeit wird zur Bestenliste hinzugefügt",
+  "courseClaimAdded": "{course}: Deine Zeit steht in der Bestenliste.",
+  "courseClaimNotOnBoard": "Nicht in der Bestenliste",
+  "courseClaimFailed": "Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.",
+  "courseClaimRefused": "Diese Zeit kann nicht mehr zur Bestenliste hinzugefügt werden.",
+  "courseClaimClosed": "Diese Strecke ist geschlossen, ihre Bestenliste nimmt keine neuen Zeiten mehr auf."
 }

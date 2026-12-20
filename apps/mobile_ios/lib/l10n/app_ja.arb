@@ -7138,5 +7138,13 @@
   "eventEditUpdated": "イベントを更新しました",
   "eventEditCategoryChangeTitle": "イベントの種類を変更しますか？",
   "eventEditCategoryChangeWarning": "このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？",
-  "eventEditCategoryChangeConfirm": "種類を変更"
+  "eventEditCategoryChangeConfirm": "種類を変更",
+  "courseClaimLine": "{course}も{time}で走りました",
+  "courseClaimAdd": "ランキングに追加",
+  "courseClaimAdding": "タイムをランキングに追加しています",
+  "courseClaimAdded": "{course}：タイムがランキングに載りました。",
+  "courseClaimNotOnBoard": "ランキング対象外",
+  "courseClaimFailed": "タイムをランキングに追加できませんでした。もう一度お試しください。",
+  "courseClaimRefused": "このタイムはランキングに追加できなくなりました。",
+  "courseClaimClosed": "このコースは閉鎖中のため、ランキングに新しいタイムを追加できません。"
 }

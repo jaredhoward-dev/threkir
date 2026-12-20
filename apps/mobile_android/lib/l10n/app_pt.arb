@@ -7138,5 +7138,13 @@
   "eventEditUpdated": "Evento atualizado",
   "eventEditCategoryChangeTitle": "Alterar o tipo de evento?",
   "eventEditCategoryChangeWarning": "Este evento tem sessões de prova ou resultados registados. Alterá-lo para um tipo de aula ou social oculta a classificação e os controlos de prova, deixando esses registos órfãos. Continuar?",
-  "eventEditCategoryChangeConfirm": "Alterar tipo"
+  "eventEditCategoryChangeConfirm": "Alterar tipo",
+  "courseClaimLine": "Também correu {course} em {time}",
+  "courseClaimAdd": "Adicionar à classificação",
+  "courseClaimAdding": "A adicionar o seu tempo à classificação",
+  "courseClaimAdded": "{course}: o seu tempo está na classificação.",
+  "courseClaimNotOnBoard": "Fora da classificação",
+  "courseClaimFailed": "Não foi possível adicionar o seu tempo à classificação. Tente novamente.",
+  "courseClaimRefused": "Este tempo já não pode ser adicionado à classificação.",
+  "courseClaimClosed": "Este percurso está fechado, por isso a classificação não aceita novos tempos."
 }

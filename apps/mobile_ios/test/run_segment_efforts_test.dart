@@ -333,6 +333,17 @@ void main() {
       expect(find.text('#4'), findsOneWidget);
     });
 
+    testWidgets('an unclaimed catalogue effort reads Not on the board, never an unknown rank',
+        (tester) async {
+      await _pumpWith(
+        tester,
+        _EffortsApi(globalEfforts: [_catalogueEffort(rank: null, state: 'unclaimed')]),
+      );
+      expect(find.text('Not on the board'), findsOneWidget);
+      expect(find.text(kUnknownRankText), findsNothing);
+      expect(find.textContaining('#'), findsNothing);
+    });
+
     testWidgets('a failed catalogue read keeps the route-segment chips',
         (tester) async {
       // The catalogue list is the additive layer of this panel; its failure

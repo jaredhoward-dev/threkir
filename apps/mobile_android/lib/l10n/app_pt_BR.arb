@@ -7138,5 +7138,13 @@
   "eventEditUpdated": "Evento atualizado",
   "eventEditCategoryChangeTitle": "Alterar o tipo de evento?",
   "eventEditCategoryChangeWarning": "Este evento tem sessões de corrida ou resultados registrados. Alterá-lo para um tipo de aula ou social oculta sua classificação e os controles de corrida, deixando esses registros órfãos. Continuar?",
-  "eventEditCategoryChangeConfirm": "Alterar tipo"
+  "eventEditCategoryChangeConfirm": "Alterar tipo",
+  "courseClaimLine": "Você também correu {course} em {time}",
+  "courseClaimAdd": "Adicionar ao ranking",
+  "courseClaimAdding": "Adicionando seu tempo ao ranking",
+  "courseClaimAdded": "{course}: seu tempo está no ranking.",
+  "courseClaimNotOnBoard": "Fora do ranking",
+  "courseClaimFailed": "Não foi possível adicionar seu tempo ao ranking. Tente novamente.",
+  "courseClaimRefused": "Este tempo não pode mais ser adicionado ao ranking.",
+  "courseClaimClosed": "Este percurso está fechado, então o ranking não aceita novos tempos."
 }

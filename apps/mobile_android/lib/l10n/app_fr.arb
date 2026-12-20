@@ -7138,5 +7138,13 @@
   "eventEditUpdated": "Événement mis à jour",
   "eventEditCategoryChangeTitle": "Changer le type d'événement ?",
   "eventEditCategoryChangeWarning": "Cet événement a des sessions de course ou des résultats enregistrés. Le passer en type cours ou social masque son classement et ses commandes de course, laissant ces enregistrements orphelins. Continuer ?",
-  "eventEditCategoryChangeConfirm": "Changer le type"
+  "eventEditCategoryChangeConfirm": "Changer le type",
+  "courseClaimLine": "Vous avez aussi couru {course} en {time}",
+  "courseClaimAdd": "Ajouter au classement",
+  "courseClaimAdding": "Ajout de votre temps au classement",
+  "courseClaimAdded": "{course} : votre temps est au classement.",
+  "courseClaimNotOnBoard": "Hors classement",
+  "courseClaimFailed": "Impossible d'ajouter votre temps au classement. Réessayez.",
+  "courseClaimRefused": "Ce temps ne peut plus être ajouté au classement.",
+  "courseClaimClosed": "Ce parcours est fermé, son classement n'accepte plus de nouveaux temps."
 }

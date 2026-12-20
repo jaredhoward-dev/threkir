@@ -24936,4 +24936,32 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return '$courseも$timeで走りました';
+  }
+
+  @override
+  String get courseClaimAdd => 'ランキングに追加';
+
+  @override
+  String get courseClaimAdding => 'タイムをランキングに追加しています';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course：タイムがランキングに載りました。';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'ランキング対象外';
+
+  @override
+  String get courseClaimFailed => 'タイムをランキングに追加できませんでした。もう一度お試しください。';
+
+  @override
+  String get courseClaimRefused => 'このタイムはランキングに追加できなくなりました。';
+
+  @override
+  String get courseClaimClosed => 'このコースは閉鎖中のため、ランキングに新しいタイムを追加できません。';
 }

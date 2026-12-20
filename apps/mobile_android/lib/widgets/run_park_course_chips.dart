@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show AppInsets;
 
 import '../backend_timeout.dart';
@@ -18,6 +19,10 @@ import '../screen_names.dart';
 /// fastest boards, each opening that month's board. Mirrors web `RunParkCourseChips.svelte`. Nothing
 /// while loading or when the run completed no course; a failed read is a quiet
 /// line with Retry, so run detail never depends on it.
+///
+/// A time the run did not choose its course for (`unclaimed`, issue #1661) is
+/// no chip: it is a line, "You also ran <course> in <time>", with Add to
+/// board. Leaving it keeps the time off every board.
 class RunParkCourseChips extends StatefulWidget {
   final ApiClient api;
   final String runId;
@@ -26,11 +31,16 @@ class RunParkCourseChips extends StatefulWidget {
   /// chips read again.
   final int refresh;
 
+  /// Called after Add to board moved a time, so the standing notes beside
+  /// this widget can read again.
+  final VoidCallback? onClaimed;
+
   const RunParkCourseChips({
     super.key,
     required this.api,
     required this.runId,
     this.refresh = 0,
+    this.onClaimed,
   });
 
   @override
@@ -42,6 +52,8 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
   bool _loading = true;
   bool _failed = false;
   final _opening = SingleFlight();
+  String? _claiming;
+  final Map<String, String> _claimErrors = {};
 
   @override
   void initState() {
@@ -55,15 +67,19 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     if (oldWidget.refresh != widget.refresh) _load();
   }
 
-  Future<void> _load() async {
+  /// [quiet] keeps what is on screen until the read answers, so the line a
+  /// claim just moved does not blink out and back.
+  Future<void> _load({bool quiet = false}) async {
     if (widget.api.userId == null) {
       setState(() => _loading = false);
       return;
     }
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _failed = false;
+      });
+    }
     try {
       final rows = await widget.api
           .fetchRunParkCourseTimes(widget.runId)
@@ -81,6 +97,53 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _claim(RunParkCourseTime t) async {
+    if (_claiming != null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _claiming = t.effortId;
+      _claimErrors.remove(t.effortId);
+    });
+    String? state;
+    String? error;
+    var reread = true;
+    try {
+      state = await widget.api
+          .claimParkCourseEffort(t.effortId)
+          .timeout(kBackendLoadTimeout);
+    } on PostgrestException catch (e) {
+      debugPrint('run park course chips: claim refused: ${e.code}');
+      error = switch (e.code) {
+        '55000' => l10n.courseClaimClosed,
+        'P0002' => l10n.courseClaimRefused,
+        _ => l10n.courseClaimFailed,
+      };
+      reread = e.code == 'P0002';
+    } catch (e) {
+      debugPrint('run park course chips: claim failed: $e');
+      error = l10n.courseClaimFailed;
+      reread = false;
+    }
+    if (!mounted) return;
+    if (error != null) setState(() => _claimErrors[t.effortId] = error!);
+    if (reread) await _load(quiet: true);
+    if (!mounted) return;
+    setState(() => _claiming = null);
+    if (state == null) return;
+    widget.onClaimed?.call();
+    final time = formatEffortTime(t.timeSeconds.toDouble());
+    showTopBanner(
+      context,
+      switch (state) {
+        'under_review' =>
+          l10n.runDetailParkCourseUnderReviewNoReason(t.courseName, time),
+        'excluded' =>
+          l10n.runDetailParkCourseExcludedNoReason(t.courseName, time),
+        _ => l10n.courseClaimAdded(t.courseName),
+      },
+    );
   }
 
   Future<void> _open(RunParkCourseTime t) => _opening.openOnce(() async {
@@ -136,6 +199,80 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
       );
     }
     if (_times.isEmpty) return const SizedBox.shrink();
+    final onBoard = [for (final t in _times) if (!t.unclaimed) t];
+    final unclaimed = [for (final t in _times) if (t.unclaimed) t];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onBoard.isNotEmpty) _chips(l10n, theme, onBoard),
+        for (final t in unclaimed) _claimLine(l10n, theme, t),
+      ],
+    );
+  }
+
+  Widget _claimLine(AppLocalizations l10n, ThemeData theme, RunParkCourseTime t) {
+    final error = _claimErrors[t.effortId];
+    final busy = _claiming == t.effortId;
+    return Padding(
+      key: Key('run-park-course-claim-${t.effortId}'),
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.courseClaimLine(
+                    t.courseName,
+                    formatEffortTime(t.timeSeconds.toDouble()),
+                  ),
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _claiming != null ? null : () => _claim(t),
+                child: busy
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          semanticsLabel: l10n.courseClaimAdding,
+                        ),
+                      )
+                    : Text(l10n.courseClaimAdd),
+              ),
+            ],
+          ),
+          Text(
+            l10n.courseClaimNotOnBoard,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if (error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                key: Key('run-park-course-claim-error-${t.effortId}'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chips(
+    AppLocalizations l10n,
+    ThemeData theme,
+    List<RunParkCourseTime> times,
+  ) {
     // semantics-children: a group name, read once before the controls inside it
     return Semantics(
       container: true,
@@ -147,7 +284,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final t in _times)
+            for (final t in times)
               ActionChip(
                 key: Key('run-park-course-${t.effortId}'),
                 avatar: Icon(Icons.park_outlined,

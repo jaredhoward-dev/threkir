@@ -260,6 +260,8 @@ class _CatalogueEffortRow extends StatelessWidget {
 
 /// What a held catalogue effort shows in place of its rank (issue #1494): the
 /// state's label and the trimmed reason the decider wrote (null when none).
+/// An `unclaimed` time (issue #1661) is on no board because the run did not
+/// choose the course, which is a standing of its own and never "rank unknown".
 /// Null for an `ok` effort and for a state this build does not know, which
 /// keep the rank pill rather than a guessed label, as the park course card
 /// leaves one out. The owner is the only reader of a non-`ok` effort
@@ -273,6 +275,7 @@ class _CatalogueEffortRow extends StatelessWidget {
   final label = switch (effort.state) {
     'excluded' => l10n.runSegEffortsStateExcluded,
     'under_review' => l10n.runSegEffortsStateUnderReview,
+    'unclaimed' => l10n.courseClaimNotOnBoard,
     _ => null,
   };
   if (label == null) return null;
