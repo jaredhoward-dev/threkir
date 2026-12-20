@@ -115,7 +115,6 @@ import {
   type PlanWriteResult,
 } from './session_writes.ts';
 import {
-  isIsoDate,
   isTimestampWithOffset,
   MANUAL_RUN_ACTIVITY_TYPES,
   MANUAL_RUN_MAX_DISTANCE_M,
@@ -127,11 +126,9 @@ import {
   REQUEST_ID_SCHEMA,
   manualRunPayload,
   manualRunText,
-  type MoveWorkoutResult,
-  moveText,
   trainingWriteErrorText,
-  type TrainingWriteTool,
 } from './training_writes.ts';
+import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -205,6 +202,8 @@ export interface McpDeps {
   /// Absent, or the `training_write` flag off for the request, and the
   /// training write tools are not registered at all (decisions § 3045).
   trainingWrites?: TrainingWriteDeps;
+  /// Same flag: the draft, save and undo tools (decisions § 3113).
+  planChanges?: PlanChangeDeps;
   now?: () => number;
 }
 
@@ -217,10 +216,9 @@ export interface FoodWriteDeps {
 }
 
 export interface TrainingWriteDeps {
-  /// Each calls its SECURITY DEFINER function as the user and throws a
+  /// Calls its SECURITY DEFINER function as the user and throws a
   /// TrainingWriteError (training_writes.ts) for a refusal it raised.
   logManualRun: (token: string, payload: ManualRunPayload) => Promise<ManualRunResult>;
-  movePlannedWorkout: (token: string, workoutId: string, newDate: string) => Promise<MoveWorkoutResult>;
 }
 
 export interface PlanWriteDeps {
@@ -454,6 +452,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     registerFoodWriteTools(server, deps, deps.nutrition, deps.foodWrites, now);
   }
   if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
+  if (flags.training_write && deps.planChanges) {
+    registerPlanChangeTools(server, deps.planChanges, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
   return server;
 }
 
@@ -789,7 +790,6 @@ function registerFoodWriteTools(
 }
 
 async function trainingWriteCall<T extends Record<string, unknown>>(
-  tool: TrainingWriteTool,
   run: () => Promise<T>,
   text: (r: T) => string,
 ) {
@@ -797,7 +797,7 @@ async function trainingWriteCall<T extends Record<string, unknown>>(
     const result = await run();
     return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
   } catch (err) {
-    const refusal = trainingWriteErrorText(err, tool);
+    const refusal = trainingWriteErrorText(err);
     if (refusal === null) throw err;
     return toolError(refusal);
   }
@@ -854,38 +854,8 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
         return toolError('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
       }
       return await trainingWriteCall(
-        'log_manual_run',
         () => writes.logManualRun(auth.token, manualRunPayload(args)),
         manualRunText,
-      );
-    },
-  );
-
-  server.registerTool(
-    'move_planned_workout',
-    {
-      title: 'Move a planned workout',
-      description:
-        'Moves one planned workout of the runner\'s own training plan to another day of the same plan week, as the app\'s move does: if that day already holds a workout or rest day, the two trade days. Call get_training_plan first for the workout_id and the week\'s days, and ask the runner before moving anything. A workout that is done keeps its day, and so does a race or a done workout on the day asked for; a workout cannot move to a day already past. A skipped workout can move, and stays skipped on its new day, as in the app.',
-      inputSchema: fromJsonSchema<{ workout_id: string; new_date: string }>({
-        type: 'object',
-        properties: {
-          workout_id: { type: 'string', pattern: UUID_PATTERN, description: 'The workout_id from get_training_plan.' },
-          new_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The day to move it to, YYYY-MM-DD.' },
-        },
-        required: ['workout_id', 'new_date'],
-        additionalProperties: false,
-      }),
-      annotations: { ...WRITE, idempotentHint: true },
-    },
-    async (args, ctx) => {
-      const auth = connectorAuth(ctx.http?.authInfo);
-      if (!isUuid(args.workout_id)) return toolError('"workout_id" is not a planned workout id.');
-      if (!isIsoDate(args.new_date)) return toolError('"new_date" must be a date, YYYY-MM-DD.');
-      return await trainingWriteCall(
-        'move_planned_workout',
-        () => writes.movePlannedWorkout(auth.token, args.workout_id, args.new_date),
-        moveText,
       );
     },
   );
