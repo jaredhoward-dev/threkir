@@ -471,6 +471,20 @@ test('expandRoutineSteps: a set with no distance target defaults targetDistanceM
 	assert.equal(out.steps[0].targetDistanceM, null);
 });
 
+test('expandRoutineSteps: a load set as a share of the max is carried, and is null when unset', () => {
+	const out = expandRoutineSteps({
+		title: 'P',
+		exercises: [
+			{
+				exerciseName: 'Bench',
+				position: 0,
+				sets: [{ ...pset(0, 5, null), targetPercent1rm: 72.5 }, pset(1, 5, 80)],
+			},
+		],
+	});
+	assert.deepEqual(out.steps.map((x) => x.targetPercent1rm), [72.5, null]);
+});
+
 test('expandRoutineSteps: an empty routine yields no steps', () => {
 	const out = expandRoutineSteps({ title: 'P', exercises: [] });
 	assert.deepEqual(out, { steps: [], totalSets: 0, supersetGroups: 0 });

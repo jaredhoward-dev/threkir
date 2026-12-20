@@ -15108,6 +15108,7 @@ export interface GymRoutineSet {
 	target_reps_min: number | null;
 	target_reps_max: number | null;
 	target_weight_kg: number | null;
+	target_percent_1rm: number | null;
 	target_rpe: number | null;
 	rest_s: number | null;
 	target_duration_s: number | null;
@@ -15141,6 +15142,7 @@ export interface GymRoutineInput {
 			target_reps_min?: number | null;
 			target_reps_max?: number | null;
 			target_weight_kg?: number | null;
+			target_percent_1rm?: number | null;
 			target_rpe?: number | null;
 			rest_s?: number | null;
 			target_duration_s?: number | null;
@@ -15232,7 +15234,7 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 			supabase
 				.from(TABLES.gym_routine_sets)
 				.select(
-					'routine_exercise_id, set_index, set_type, target_reps_min, target_reps_max, target_weight_kg, target_rpe, rest_s, target_duration_s, target_distance_m',
+					'routine_exercise_id, set_index, set_type, target_reps_min, target_reps_max, target_weight_kg, target_percent_1rm, target_rpe, rest_s, target_duration_s, target_distance_m',
 				)
 				.in('routine_exercise_id', part)
 				.order('set_index', { ascending: true }),
@@ -15249,6 +15251,7 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 			target_reps_min: row.target_reps_min,
 			target_reps_max: row.target_reps_max,
 			target_weight_kg: row.target_weight_kg,
+			target_percent_1rm: row.target_percent_1rm,
 			target_rpe: row.target_rpe,
 			rest_s: row.rest_s,
 			target_duration_s: row.target_duration_s,
@@ -15391,6 +15394,7 @@ export async function createGymRoutine(input: GymRoutineInput): Promise<GymRouti
 			target_reps_min: s.target_reps_min ?? null,
 			target_reps_max: s.target_reps_max ?? null,
 			target_weight_kg: s.target_weight_kg ?? null,
+			target_percent_1rm: s.target_percent_1rm ?? null,
 			target_rpe: s.target_rpe ?? null,
 			rest_s: s.rest_s ?? null,
 			target_duration_s: s.target_duration_s ?? null,

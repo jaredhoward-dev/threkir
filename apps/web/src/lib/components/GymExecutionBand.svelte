@@ -97,6 +97,7 @@
 	const hasTarget = $derived(
 		step.targetRepsMin != null ||
 			step.targetWeightKg != null ||
+			step.targetPercent1rm != null ||
 			step.targetDurationS != null ||
 			step.targetDistanceM != null,
 	);
@@ -113,6 +114,8 @@
 		}
 		if (step.targetWeightKg != null) {
 			parts.push(formatTargetWeight(step.targetWeightKg));
+		} else if (step.targetPercent1rm != null) {
+			parts.push(t('gym.percentOfMax', { percent: step.targetPercent1rm }));
 		}
 		const repWeight = parts.join(' × ');
 		const extras: string[] = [];
