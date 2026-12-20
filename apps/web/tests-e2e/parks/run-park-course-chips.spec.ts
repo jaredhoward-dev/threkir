@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test';
-import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
+import { addCourseTimesToBoard, deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
@@ -77,6 +77,7 @@ test.describe('run detail park course chips', () => {
 		});
 		if (courseErr) throw courseErr;
 		await scoreRunOnServer(runId);
+		await addCourseTimesToBoard(runId);
 	});
 
 	test.afterEach(async () => {

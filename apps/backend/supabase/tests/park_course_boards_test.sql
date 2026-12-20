@@ -132,10 +132,18 @@ language sql stable as $$
 $$;
 
 -- A run as a phone sync lands it: the row naming its track, then the upload.
+-- Each run follows the route of the course it is timed on (the one it set out
+-- on when it earns no time), so every time below is on a course the run chose
+-- and counts on the boards (20280225100000).
 create function pg_temp.pcb_land(p_run uuid, p_user uuid, p_key text, p_start timestamptz, p_public boolean)
 returns void language sql as $$
-  insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public)
-  values (p_run, p_user, p_start, 5000, 1800, 'app', 'run', p_user::text || '/' || p_run::text || '.json.gz', p_public);
+  insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public, route_id)
+  values (p_run, p_user, p_start, 5000, 1800, 'app', 'run', p_user::text || '/' || p_run::text || '.json.gz', p_public,
+          (select pc.route_id
+             from pcb_runs r
+             join park_courses pc on pc.slug = coalesce(r.efforts -> 0 ->> 'slug', r.course)
+             join parks p on p.id = pc.park_id and p.slug = 'pcb-pocahontas'
+            where r.key = p_key));
   insert into storage.objects (bucket_id, name, version)
   values ('runs', p_user::text || '/' || p_run::text || '.json.gz', 'pcb-' || p_key);
 $$;

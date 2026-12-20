@@ -2,7 +2,7 @@ import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '../fixtures/test';
-import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
+import { addCourseTimesToBoard, deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
 import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
@@ -436,6 +436,7 @@ test.describe('run share-image editor', () => {
 			if (courseErr) throw courseErr;
 
 			await scoreRunOnServer(runId);
+			await addCourseTimesToBoard(runId);
 			const efforts = await readRows(
 				'global_segment_efforts by run_id',
 				admin

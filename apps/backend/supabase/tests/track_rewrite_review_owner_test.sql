@@ -45,17 +45,24 @@ insert into parks (id, slug, name, agency, region_code, country_code, timezone, 
 values ('e7e7e7e7-0000-0000-0000-0000000001a1', 'owner-review-park', 'Owner Review Park',
         'state', 'US-VA', 'US', 'America/New_York', true);
 
-insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source)
-values ('e7e7e7e7-0000-0000-0000-0000000001c1', 'e7e7e7e7-0000-0000-0000-0000000001a1',
-        'e7e7e7e7-0000-0000-0000-0000000001e2', 'owner-park-loop', 'loop', 'osm');
+-- Run b follows the park course's route, so its time counts (20280225100000).
+insert into routes (id, user_id, name, waypoints, distance_m, is_public)
+values ('e7e7e7e7-0000-0000-0000-0000000001f1', '00000000-0000-0000-0000-0000000e7101', 'Owner Park Loop',
+        '[{"lat":37.61,"lng":-77.6},{"lat":37.614,"lng":-77.6}]', 450, true);
 
-insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, metadata, is_public)
+insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source, route_id)
+values ('e7e7e7e7-0000-0000-0000-0000000001c1', 'e7e7e7e7-0000-0000-0000-0000000001a1',
+        'e7e7e7e7-0000-0000-0000-0000000001e2', 'owner-park-loop', 'loop', 'osm',
+        'e7e7e7e7-0000-0000-0000-0000000001f1');
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, metadata, is_public, route_id)
 select ('e7e7e7e7-0000-0000-0000-00000001a00' || k)::uuid,
        '00000000-0000-0000-0000-0000000e7101',
        '2026-10-10T14:00:00Z'::timestamptz + (n || ' days')::interval,
        5000, 1200, 'app', 'run',
        '00000000-0000-0000-0000-0000000e7101/e7e7e7e7-0000-0000-0000-00000001a00' || k || '.json.gz',
-       '{"activity_type":"run"}'::jsonb, true
+       '{"activity_type":"run"}'::jsonb, true,
+       case when k = 'b' then 'e7e7e7e7-0000-0000-0000-0000000001f1'::uuid end
   from (values ('5', 1), ('6', 2), ('d', 3), ('7', 4), ('8', 5), ('b', 6)) v(k, n);
 
 insert into storage.objects (bucket_id, name, version, metadata, owner_id)
