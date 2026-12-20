@@ -2466,7 +2466,7 @@ fails when the order does not end on a unique column or nothing sorts by it
 (`for (const k of <ORDER>) … .order(k.column`). Population floor of seven walks.
 Restoring the pre-change `createBackup` fails both cases.
 
-### `apps/web/scripts/env_isolation.test.mjs` — 22 tests (3 added)
+### `apps/web/scripts/env_isolation.test.mjs` — 23 tests (4 added)
 
 Two behavioural cases for the route-generation engines the guard had never
 watched — a remote `GRAPHHOPPER_URL` / `GRAPH_CYCLE_URL` refused, a loopback
@@ -2477,6 +2477,11 @@ env reads and fails when one is neither guarded nor declared in
 var nothing reads any more, and one that is both guarded and exempt. Deleting
 the two engine entries fails two of the three by name. See
 [decisions § 920](../architecture/decisions.md).
+
+The fourth reads every variable `release-web.yml` writes to `apps/web/.env`,
+the heredoc and the scripts that append to it, and fails when a guarded URL has
+no masking line in `.env.development`. Deleting the `PUBLIC_EXPORT_HUB_URL` line
+fails it by name.
 
 ### `apps/web/scripts/check_production_env.test.mjs` — 27 tests (6 added)
 

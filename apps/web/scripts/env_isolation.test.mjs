@@ -304,3 +304,32 @@ test('every URL-shaped env var the web tree reads is guarded or declared exempt'
 		assert.ok(!guarded.has(name), `${name} is both guarded and exempt.`);
 	}
 });
+
+test('.env.development masks every guarded URL the web release writes to .env', () => {
+	// release-web.yml runs `npm run check` in development mode, where
+	// .env.development wins over .env. A guarded var the release writes and
+	// this file leaves out reaches the guard with its production value.
+	const repo = resolve(import.meta.dirname, '..', '..', '..');
+	const wf = readFileSync(join(repo, '.github/workflows/release-web.yml'), 'utf-8');
+	const heredoc = wf.match(/cat <<EOF > apps\/web\/\.env\n([\s\S]*?)\n\s*EOF/);
+	assert.ok(heredoc, 'release-web.yml no longer writes apps/web/.env from a heredoc');
+	const written = new Set([...heredoc[1].matchAll(/^\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
+	for (const [, script] of wf.matchAll(/node (scripts\/\S+\.mjs) apps\/web\/\.env/g)) {
+		const src = readFileSync(join(repo, script), 'utf-8');
+		for (const [, name] of src.matchAll(/`([A-Z][A-Z0-9_]*)=\$\{/g)) written.add(name);
+	}
+	assert.ok(written.has('PUBLIC_LIVE_HUB_URL'), 'the heredoc walk found no live hub');
+	assert.ok(written.has('PUBLIC_EXPORT_HUB_URL'), 'the script walk found no export hub');
+
+	const dev = new Map(
+		[...readFileSync(join(repo, 'apps/web/.env.development'), 'utf-8').matchAll(
+			/^([A-Z][A-Z0-9_]*)=(.*)$/gm,
+		)].map((m) => [m[1], m[2]]),
+	);
+	const leaks = [...written].filter((name) => {
+		const release = { [name]: 'https://prod.example.com' };
+		const merged = dev.has(name) ? { [name]: dev.get(name) } : release;
+		return !checkEnvIsolation(merged).ok;
+	});
+	assert.deepEqual(leaks, [], 'add these to apps/web/.env.development, empty or loopback');
+});
