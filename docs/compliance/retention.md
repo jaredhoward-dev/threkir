@@ -103,7 +103,7 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | `purge-stale-reports` | 03:59 UTC daily | Resolved `reports` (and their direct-message snapshots) 6 months after `reviewed_at` when dismissed, 12 months when reviewed; never a pending or `legal_hold` report. Gated on `private.feature_flags` `reports_retention_purge` (absent = off), which `20271022000001` switched on after the owner's sign-off ([decisions § 2234](../architecture/decisions.md)) | `20271021000040_reports_keep_on_reporter_delete_retention.sql` |
 | `cleanup-deletion-audit-log` | 03:53 UTC daily | `deletion_audit_log` rows whose `deleted_at` is over 7 years old (six years being the longest ordinary civil limitation period among the jurisdictions served, plus a year of margin; nothing becomes eligible before September 2033) | `20270713000002_deletion_evidence_retention.sql` |
 
-Twenty-six `cron.schedule`d retention jobs are live — every row above except
+Twenty-seven `cron.schedule`d retention jobs are live — every row above except
 `cleanup-stale-export-blobs`, which is deliberately unscheduled and is listed
 so nobody re-derives it as missing. Each live one deletes rows, except the
 checkpoint health job (scrubs columns), the export reap and the route-photo
@@ -121,7 +121,7 @@ closes scheduled and self-timed race sessions and raises the starting-soon
 notice; it deletes nothing), `enqueue-weekly-digest`, `enqueue-lifecycle-drip`,
 `enqueue-safety-overdue-emails`, `sweep-challenge-completions`,
 `jobs-stuck-alert`, `jobs-failed-alert`, `jobs-backlog-alert`,
-`mcp-tool-failures-alert` (which counts failed connector calls),
+`mcp-tool-failures-alert` (which fails its run when connector calls fail),
 `export-retention-overrun-alert`, `expire-event-waitlist-offers` (which
 removes a lapsed paid-waitlist offer so the seat can be offered on — a state
 change on a live registration, not a retention window),
