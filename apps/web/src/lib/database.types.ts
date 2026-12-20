@@ -6795,6 +6795,7 @@ export type Database = {
           discipline: string | null
           equipment: string | null
           est_duration_min: number | null
+          from_club_template: boolean
           id: string
           is_public: boolean
           title: string
@@ -6809,6 +6810,7 @@ export type Database = {
           discipline?: string | null
           equipment?: string | null
           est_duration_min?: number | null
+          from_club_template?: boolean
           id?: string
           is_public?: boolean
           title: string
@@ -6823,6 +6825,7 @@ export type Database = {
           discipline?: string | null
           equipment?: string | null
           est_duration_min?: number | null
+          from_club_template?: boolean
           id?: string
           is_public?: boolean
           title?: string
@@ -9571,6 +9574,7 @@ export type Database = {
         Args: { payload: Json }
         Returns: {
           id: string
+          repeated: boolean
           updated_at: string
         }[]
       }
@@ -9617,6 +9621,14 @@ export type Database = {
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
+      }
+      mcp_session_plan_usage: {
+        Args: never
+        Returns: {
+          last_followed_at: string
+          plan_id: string
+          times_followed: number
+        }[]
       }
       mcp_session_workouts: {
         Args: {
@@ -10631,6 +10643,13 @@ export type Database = {
           owner_name: string
           route_id: string
           started_at: string
+        }[]
+      }
+      save_session_plan: {
+        Args: { p_expected_updated_at: string; p_id: string; payload: Json }
+        Returns: {
+          status: string
+          updated_at: string
         }[]
       }
       saved_place_enabled: { Args: never; Returns: boolean }

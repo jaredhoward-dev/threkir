@@ -81,6 +81,7 @@ class _PlanApi extends ApiClient {
       discipline: discipline,
       isPublic: false,
       waitBetweenSteps: true,
+      fromClubTemplate: false,
       checkinLabel: checkinLabel,
       createdAt: _updatedAt,
       updatedAt: _updatedAt,

@@ -542,13 +542,23 @@ Deno.test({
           ],
         }],
       };
-      const created = ok(await alexMcp.call('create_session_plan', body), 'create_session_plan');
+      const requestId = crypto.randomUUID();
+      const created = ok(await alexMcp.call('create_session_plan', { ...body, request_id: requestId }), 'create_session_plan');
+      const again = ok(await alexMcp.call('create_session_plan', { ...body, request_id: requestId }), 'a repeated create');
+      assertEquals([again.plan_id, again.repeated], [created.plan_id, true], 'a repeat returns the first plan');
+      refused(
+        await alexMcp.call('create_session_plan', { ...body, title: 'Other', request_id: requestId }),
+        'create_session_plan reusing a request_id for another plan',
+      );
       const planId = created.plan_id;
       assert(planId, 'create returns the plan id');
       const read = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan');
-      const updatedAt = read.plan.updated_at;
+      ok(await alexMcp.call('update_session_plan', read.plan), 'update_session_plan with the plan as read');
+      const reread = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after a round trip');
+      const updatedAt = reread.plan.updated_at;
+      assertEquals(reread, { ...read, plan: { ...read.plan, updated_at: updatedAt } }, 'the round trip changed nothing');
       ok(
-        await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, ...body, title: 'E2E circuit v2' }),
+        await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, title: 'E2E circuit v2' }),
         'update_session_plan',
       );
       refused(
@@ -558,6 +568,10 @@ Deno.test({
       refused(
         await alexMcp.call('create_session_plan', { title: 'Bad', blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
         'create_session_plan with an invalid plan',
+      );
+      refused(
+        await alexMcp.call('create_session_plan', { title: 'Run', blocks: [{ items: [{ movement_name: 'Treadmill run', kind: 'flow', duration_s: 1800 }] }] }),
+        'create_session_plan for a run',
       );
       ok(await alexMcp.call('delete_session_plan', { plan_id: planId }), 'delete_session_plan');
       refused(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after delete');

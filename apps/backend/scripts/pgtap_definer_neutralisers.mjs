@@ -2946,6 +2946,32 @@ $neutralised$;`,
     },
   ],
   [
+    'mcp_session_plan_usage',
+    {
+      why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`; keeps `session_plan_id is not null` (the function is about session-linked workouts only), the grouping and the ordering',
+      sql: `create or replace function public.mcp_session_plan_usage()
+ returns table(plan_id text, last_followed_at timestamptz, times_followed integer)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select g.metadata ->> 'session_plan_id', max(g.started_at), count(*)::integer
+    from public.gym_workouts g
+   where g.metadata ->> 'session_plan_id' is not null
+     and ${mine('g')}
+   group by 1
+   order by 2 desc;
+$neutralised$;`,
+      subject: 'gym_workouts g',
+      witness: {
+        setup: `insert into gym_workouts (id, user_id, title, started_at, metadata)
+   values ('00000000-0000-0000-0000-00000000c0f3',
+           (select id from auth.users order by id limit 1), 'guard witness', now(),
+           '{"session_plan_id":"pgtap-guard-witness-usage"}');`,
+        probe: `select count(*) from public.mcp_session_plan_usage()
+                 where plan_id = 'pgtap-guard-witness-usage';`,
+      },
+    },
+  ],
+  [
     'mcp_session_workouts',
     {
       why: 'drops `g.user_id = auth.uid()` and `private.mcp_session_live()`, and returns the check-in without the `has_health_data_consent()` gate; keeps `session_plan_id is not null` (the function is about session-linked workouts only), the workout id, window and plan arguments the caller named, the ordering and the limit',

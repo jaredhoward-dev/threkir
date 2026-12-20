@@ -23,6 +23,7 @@ SessionPlanRow _plan(String id, String title,
       estDurationMin: estMin,
       isPublic: false,
       waitBetweenSteps: false,
+      fromClubTemplate: false,
       createdAt: DateTime.utc(2026, 1, 1),
       updatedAt: DateTime.utc(2026, 1, 1),
     );

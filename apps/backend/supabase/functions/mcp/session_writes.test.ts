@@ -1,12 +1,14 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps, type PlanWriteDeps } from './handler.ts';
 import {
-  type PlanWritePayload,
+  type PlanCreatePayload,
+  planCreatePayload,
+  type PlanUpdatePayload,
   PlanWriteError,
-  planPayload,
   planWriteErrorText,
   planWriteFailure,
 } from './session_writes.ts';
+import { type SessionPlanDetailRow, sessionPlanDetail } from './sessions.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
@@ -20,7 +22,7 @@ function jwt(payload: Record<string, unknown>): string {
 
 const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 
-const PLAN: PlanWritePayload = {
+const PLAN: PlanCreatePayload = {
   title: 'Morning A',
   blocks: [{ name: 'Circuit', rounds: 2, items: [{ movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true }] }],
 };
@@ -29,6 +31,8 @@ interface Opts {
   enabled?: boolean | 'throws';
   writes?: 'absent';
   fail?: Error;
+  repeated?: boolean;
+  plan?: SessionPlanDetailRow;
 }
 
 function setup(o: Opts = {}) {
@@ -42,7 +46,7 @@ function setup(o: Opts = {}) {
       ? Promise.reject(new Error('rpc failed'))
       : Promise.resolve({ ...NO_TOOL_FLAGS, plan_write: o.enabled ?? true });
   const planWrites: PlanWriteDeps = {
-    createPlan: (token, payload) => result('create', token, [payload], { plan_id: PLAN_ID, updated_at: UPDATED_AT }),
+    createPlan: (token, payload) => result('create', token, [payload], { plan_id: PLAN_ID, updated_at: UPDATED_AT, repeated: o.repeated ?? false }),
     updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { plan_id: id, updated_at: UPDATED_AT }),
     deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2 }),
   };
@@ -62,7 +66,7 @@ function setup(o: Opts = {}) {
     getWorkoutSession: () => Promise.resolve(null),
     ownSessionPlanTitles: () => Promise.resolve(new Map()),
     listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
+    getSessionPlan: () => Promise.resolve(o.plan ?? null),
     readToolFlags,
     ...(o.writes === 'absent' ? {} : { planWrites }),
   };
@@ -117,14 +121,14 @@ Deno.test('annotations: create and update write without destroying, update is id
   assertEquals(byName.get('delete_session_plan')?.destructiveHint, true);
 });
 
-Deno.test('create sends the token and only the fields the function reads', async () => {
+Deno.test('create sends the token and the plan as Claude wrote it', async () => {
   const { handler, calls } = setup();
   const res = await call(handler, 'create_session_plan', PLAN as unknown as Record<string, unknown>);
   assert(!res.result.isError, JSON.stringify(res));
-  assertEquals(res.result.structuredContent, { plan_id: PLAN_ID, updated_at: UPDATED_AT });
+  assertEquals(res.result.structuredContent, { plan_id: PLAN_ID, updated_at: UPDATED_AT, repeated: false });
   assertEquals(calls.length, 1);
   assertEquals(calls[0].token, TOKEN);
-  assertEquals(calls[0].args[0], planPayload(PLAN));
+  assertEquals(calls[0].args[0], PLAN);
 });
 
 Deno.test('update passes the plan id and the updated_at Claude read, and refuses a bad id without calling', async () => {
@@ -183,12 +187,11 @@ Deno.test('update sends the block and item ids Claude read back, so the rows kee
     ],
   });
   assert(!res.result.isError, JSON.stringify(res));
-  const payload = calls[0].args[2] as PlanWritePayload;
+  const payload = calls[0].args[2] as Required<PlanUpdatePayload>;
   assertEquals(payload.blocks[0].block_id, BLOCK_ID);
   assertEquals(payload.blocks[0].items[0].item_id, ITEM_ID);
   assert(!('item_id' in payload.blocks[0].items[1]));
-  assert(!('block_id' in payload.blocks[1]));
-  assert(!('item_id' in payload.blocks[1].items[0]));
+  assertEquals(payload.blocks[1].block_id, null, 'the blockless group stays marked as one');
 });
 
 Deno.test('update refuses a malformed id before calling', async () => {
@@ -210,7 +213,7 @@ Deno.test('create drops ids Claude copied from another plan', async () => {
     blocks: [{ block_id: BLOCK_ID, items: [{ item_id: ITEM_ID, movement_name: 'A', kind: 'hold', duration_s: 20 }] }],
   });
   assert(!res.result?.isError, JSON.stringify(res));
-  const payload = calls[0].args[0] as PlanWritePayload;
+  const payload = calls[0].args[0] as PlanCreatePayload;
   assert(!('block_id' in payload.blocks[0]));
   assert(!('item_id' in payload.blocks[0].items[0]));
 });
@@ -226,23 +229,119 @@ Deno.test('planWriteFailure keeps a database message only for the refusal codes'
   assertEquals(planWriteFailure({ message: 'fetch failed' }, 'session_plan_create_failed').message, 'session_plan_create_failed');
 });
 
-Deno.test('planPayload for a create drops ids copied from get_session_plan and fills defaults', () => {
-  const copied = {
-    title: 'T',
-    blocks: [{ block_id: 'b', items: [{ item_id: 'i', movement_name: 'Rest', kind: 'rest', duration_s: 10 }] }],
-  } as unknown as PlanWritePayload;
-  assertEquals(planPayload(copied), {
-    title: 'T',
-    discipline: null,
-    equipment: null,
-    blocks: [{
-      name: null,
-      rounds: null,
-      rest_between_s: null,
-      rest_between_rounds_s: null,
-      items: [{ movement_name: 'Rest', kind: 'rest', duration_s: 10, reps: null, per_side: false, cue: null, tempo: null }],
-    }],
+Deno.test('planCreatePayload drops ids copied from get_session_plan and nothing else', () => {
+  assertEquals(
+    planCreatePayload({
+      title: 'T',
+      equipment: null,
+      request_id: 'retry-0001',
+      blocks: [{ block_id: BLOCK_ID, rounds: 2, items: [{ item_id: ITEM_ID, movement_name: 'Rest', kind: 'rest', duration_s: 10, cue: null }] }],
+    }),
+    {
+      title: 'T',
+      equipment: null,
+      request_id: 'retry-0001',
+      blocks: [{ rounds: 2, items: [{ movement_name: 'Rest', kind: 'rest', duration_s: 10, cue: null }] }],
+    },
+  );
+});
+
+/// Every column of a plan the editor can save, with each optional field both
+/// set and empty, a value past Claude's own limits, an unnamed rest and items
+/// in no block.
+const STORED: SessionPlanDetailRow = {
+  id: PLAN_ID,
+  title: 'Morning A',
+  discipline: null,
+  equipment: 'mat',
+  est_duration_min: 12,
+  is_public: false,
+  club_id: null,
+  from_club_template: false,
+  created_at: '2026-12-01T10:00:00Z',
+  updated_at: UPDATED_AT,
+  wait_between_steps: false,
+  blocks: [
+    { id: BLOCK_ID, position: 0, name: 'Circuit', rounds: 3, rest_between_s: 15, rest_between_rounds_s: null },
+    { id: '3d000000-0000-4000-8000-0000000000b2', position: 1, name: null, rounds: 1, rest_between_s: null, rest_between_rounds_s: 0 },
+  ],
+  items: [
+    { id: ITEM_ID, block_id: BLOCK_ID, position: 0, movement_name: 'Side plank', kind: 'hold', duration_s: 20, reps: null, per_side: true, tempo: '3-1-1', cue: 'Hips high' },
+    { id: '3d000000-0000-4000-8000-0000000000c2', block_id: BLOCK_ID, position: 1, movement_name: '', kind: 'rest', duration_s: 4000, reps: null, per_side: false, tempo: null, cue: null },
+    { id: '3d000000-0000-4000-8000-0000000000c3', block_id: '3d000000-0000-4000-8000-0000000000b2', position: 2, movement_name: 'Dead bug', kind: 'reps', duration_s: null, reps: 10, per_side: false, tempo: null, cue: null },
+    { id: '3d000000-0000-4000-8000-0000000000c4', block_id: null, position: 3, movement_name: 'Breathe', kind: 'flow', duration_s: null, reps: null, per_side: false, tempo: null, cue: null },
+  ],
+};
+
+Deno.test('a plan read with get_session_plan goes back through update_session_plan unchanged', async () => {
+  const { handler, calls } = setup({ plan: STORED });
+  const read = await call(handler, 'get_session_plan', { plan_id: PLAN_ID });
+  const sent = read.result.structuredContent.plan;
+  const res = await call(handler, 'update_session_plan', sent);
+  assert(!res.result.isError, JSON.stringify(res));
+  const [id, at, changes] = calls[0].args as [string, string, unknown];
+  assertEquals([id, at], [STORED.id, STORED.updated_at]);
+  assertEquals(changes, {
+    title: STORED.title,
+    discipline: STORED.discipline,
+    equipment: STORED.equipment,
+    wait_between_steps: STORED.wait_between_steps,
+    blocks: [
+      ...STORED.blocks.map(({ id, position: _, ...b }) => ({ ...b, block_id: id })),
+      { block_id: null, name: null, rounds: 1, rest_between_s: null, rest_between_rounds_s: null },
+    ].map((b) => ({
+      ...b,
+      items: STORED.items.filter((i) => i.block_id === b.block_id)
+        .map(({ id, position: _, block_id: _b, ...i }) => ({ ...i, item_id: id })),
+    })),
   });
+  assertEquals(JSON.parse(read.result.content[0].text), sessionPlanDetail(STORED));
+});
+
+Deno.test('a rename sends only the title, so nothing else can be reset', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, title: 'New name' });
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals(calls[0].args[2], { title: 'New name' });
+});
+
+Deno.test('an unknown field is refused by name at every level, before anything is written', async () => {
+  const item = { movement_name: 'Squat', kind: 'reps', reps: 5 };
+  const bad: Array<[string, Record<string, unknown>]> = [
+    ['is_public', { title: 'T', is_public: true, blocks: [{ items: [item] }] }],
+    ['blocks[0].rest_s', { title: 'T', blocks: [{ rest_s: 5, items: [item] }] }],
+    ['blocks[0].items[0].weight_kg', { title: 'T', blocks: [{ items: [{ ...item, weight_kg: 60 }] }] }],
+  ];
+  for (const [field, plan] of bad) {
+    for (const [tool, args] of [['create_session_plan', plan], ['update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...plan }]] as const) {
+      const { handler, calls } = setup();
+      const res = await call(handler, tool, args);
+      const text = res.error?.message ?? res.result.content[0].text;
+      assert(res.error || res.result.isError, `${tool} took ${field}`);
+      assertStringIncludes(text, `unknown field ${field}`);
+      assertEquals(calls.length, 0);
+    }
+  }
+});
+
+Deno.test('create passes request_id on, and a repeat says nothing new was added', async () => {
+  const { handler, calls } = setup({ repeated: true });
+  const res = await call(handler, 'create_session_plan', { ...PLAN, request_id: 'retry-0001' });
+  assertEquals((calls[0].args[0] as PlanCreatePayload).request_id, 'retry-0001');
+  assertEquals(res.result.structuredContent.repeated, true);
+  assertStringIncludes(res.result.content[0].text, 'nothing new was added');
+  const bad = await call(handler, 'create_session_plan', { ...PLAN, request_id: 'short' });
+  assert(bad.error || bad.result.isError);
+  assertEquals(calls.length, 1);
+});
+
+Deno.test('the descriptions say where runs and lifting go, what omission means, and that titles carry no date', async () => {
+  const byName = new Map((await tools()).map((t) => [t.name, t as unknown as Record<string, never>]));
+  const create = JSON.stringify(byName.get('create_session_plan'));
+  for (const phrase of ['Never use it for a run', 'training plan', 'lifting session with loads', 'never put a date', 'request_id']) {
+    assertStringIncludes(create, phrase);
+  }
+  assertStringIncludes(JSON.stringify(byName.get('update_session_plan')), 'Anything you leave out keeps its value');
 });
 
 Deno.test('the function never holds the secret key and the writes go through the definer functions', async () => {

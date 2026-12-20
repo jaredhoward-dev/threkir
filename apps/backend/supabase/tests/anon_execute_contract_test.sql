@@ -229,6 +229,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_log_manual_run', true),
   ('mcp_move_planned_workout', true),
   ('mcp_record_tool_call', true),
+  ('mcp_session_plan_usage', true),
   ('mcp_session_workouts', true),
   ('mcp_spend_tool_call', true),
   ('mcp_tool_flags', true),

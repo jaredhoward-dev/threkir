@@ -6,7 +6,7 @@
 /// plan linkage registers. A row is parsed defensively: a malformed step
 /// result is dropped, never passed through, because the bag has no schema.
 
-import { addDays, type DayContext, localDayStart } from './training.ts';
+import { addDays, type DayContext, localDate, localDayStart } from './training.ts';
 
 export const SESSIONS_DEFAULT_DAYS = 30;
 export const SESSIONS_MAX_DAYS = 90;
@@ -216,8 +216,19 @@ export interface SessionPlanRow {
   est_duration_min: number | null;
   is_public: boolean;
   club_id: string | null;
+  from_club_template: boolean;
+  created_at: string;
   updated_at: string;
 }
+
+export interface SessionPlanListRow extends SessionPlanRow {
+  last_followed_at: string | null;
+  times_followed: number;
+}
+
+/// Other club admins can edit a club's plan, and a copy of a club template
+/// keeps the words of whoever wrote it (decisions § 3110).
+export type PlanAuthor = 'you' | 'club';
 
 export interface SessionPlanSummary {
   plan_id: string;
@@ -227,12 +238,24 @@ export interface SessionPlanSummary {
   est_duration_min: number | null;
   is_public: boolean;
   club_owned: boolean;
+  written_by: PlanAuthor;
   updated_at: string;
+  /// Calendar days in the runner's time zone.
+  created_on: string;
+  last_followed_on: string | null;
+  times_followed: number;
+}
+
+function planAuthor(row: SessionPlanRow): PlanAuthor {
+  return row.club_id !== null || row.from_club_template ? 'club' : 'you';
 }
 
 /// The club id stays out: Claude needs to know a plan is shared with a club,
 /// not which one.
-export function summarizeSessionPlan(row: SessionPlanRow): SessionPlanSummary {
+export function summarizeSessionPlan(
+  row: SessionPlanListRow,
+  timeZone: string,
+): SessionPlanSummary {
   return {
     plan_id: row.id,
     title: row.title,
@@ -241,7 +264,11 @@ export function summarizeSessionPlan(row: SessionPlanRow): SessionPlanSummary {
     est_duration_min: row.est_duration_min,
     is_public: row.is_public,
     club_owned: row.club_id !== null,
+    written_by: planAuthor(row),
     updated_at: row.updated_at,
+    created_on: localDate(Date.parse(row.created_at), timeZone),
+    last_followed_on: row.last_followed_at ? localDate(Date.parse(row.last_followed_at), timeZone) : null,
+    times_followed: row.times_followed,
   };
 }
 
@@ -268,6 +295,7 @@ export interface SessionPlanItemRow {
 }
 
 export interface SessionPlanDetailRow extends SessionPlanRow {
+  wait_between_steps: boolean;
   blocks: SessionPlanBlockRow[];
   items: SessionPlanItemRow[];
 }
@@ -283,7 +311,15 @@ export interface SessionPlanItem {
   cue: string | null;
 }
 
-export interface SessionPlanDetail extends SessionPlanSummary {
+/// Exactly update_session_plan's arguments, so the plan can be sent back as it
+/// was read; what Claude can only read sits in SessionPlanAbout beside it.
+export interface EditableSessionPlan {
+  plan_id: string;
+  updated_at: string;
+  title: string;
+  discipline: string | null;
+  equipment: string | null;
+  wait_between_steps: boolean;
   blocks: Array<{
     block_id: string | null;
     name: string | null;
@@ -292,7 +328,19 @@ export interface SessionPlanDetail extends SessionPlanSummary {
     rest_between_rounds_s: number | null;
     items: SessionPlanItem[];
   }>;
+}
+
+export interface SessionPlanAbout {
+  est_duration_min: number | null;
+  is_public: boolean;
+  club_owned: boolean;
+  written_by: PlanAuthor;
   items_truncated: boolean;
+}
+
+export interface SessionPlanDetail {
+  plan: EditableSessionPlan;
+  about: SessionPlanAbout;
 }
 
 function item(row: SessionPlanItemRow): SessionPlanItem {
@@ -325,14 +373,12 @@ export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail 
   const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   const blocks = [...row.blocks].sort(byPosition);
   const items = [...row.items].sort(byPosition).slice(0, PLAN_MAX_ITEMS);
-  const grouped: SessionPlanDetail['blocks'] = blocks.map((b) => ({
+  const grouped: EditableSessionPlan['blocks'] = blocks.map((b) => ({
     block_id: b.id,
     name: b.name,
     rounds: blockRounds(b.rounds),
     rest_between_s: b.rest_between_s ?? null,
-    // The engine's rule: no rest between rounds of its own means the rest
-    // between moves; 0 means none.
-    rest_between_rounds_s: b.rest_between_rounds_s ?? b.rest_between_s ?? null,
+    rest_between_rounds_s: b.rest_between_rounds_s ?? null,
     items: items.filter((i) => i.block_id === b.id).map(item),
   }));
   const loose = items.filter((i) => i.block_id === null);
@@ -345,8 +391,21 @@ export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail 
     items: loose.map(item),
   });
   return {
-    ...summarizeSessionPlan(row),
-    blocks: grouped,
-    items_truncated: row.items.length > PLAN_MAX_ITEMS,
+    plan: {
+      plan_id: row.id,
+      updated_at: row.updated_at,
+      title: row.title,
+      discipline: row.discipline,
+      equipment: row.equipment,
+      wait_between_steps: row.wait_between_steps,
+      blocks: grouped,
+    },
+    about: {
+      est_duration_min: row.est_duration_min,
+      is_public: row.is_public,
+      club_owned: row.club_id !== null,
+      written_by: planAuthor(row),
+      items_truncated: row.items.length > PLAN_MAX_ITEMS,
+    },
   };
 }

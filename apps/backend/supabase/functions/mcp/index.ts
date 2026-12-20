@@ -21,10 +21,10 @@ import { withSentry } from '../_shared/sentry.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
-import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
+import type { SessionPlanDetailRow, SessionPlanListRow, SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
 import { parseToolFlags } from './tool_flags.ts';
-import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
+import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodWriteFailure, loggedFood } from './food_writes.ts';
 import { type ManualRunResult, type MoveWorkoutResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
 
@@ -33,7 +33,8 @@ const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 /// Claude's own discovery and token calls time out at 10 s; leave room.
 const AUTH_CHECK_TIMEOUT_MS = 5_000;
 
-const SESSION_PLAN_COLUMNS = 'id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at';
+const SESSION_PLAN_COLUMNS =
+  'id, title, discipline, equipment, est_duration_min, is_public, club_id, from_club_template, created_at, updated_at';
 
 /// No extended nutrients, `is_public` or `external_id`: the tool reports the
 /// day's calories and macros and what was eaten, nothing more.
@@ -161,21 +162,33 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
     return new Map((data ?? []).map((p) => [p.id, p.title]));
   },
+  // The RPC because the role cannot read gym_workouts.metadata, which names
+  // the plan a session followed.
   listSessionPlans: async (token, userId, { limit }) => {
-    const { data, error } = await userClient(token)
-      .from('session_plans')
-      .select(SESSION_PLAN_COLUMNS)
-      .eq('author_id', userId)
-      .order('updated_at', { ascending: false })
-      .limit(limit);
-    if (error) throw new Error(error.code ?? 'session_plans_read_failed');
-    return (data ?? []) as SessionPlanRow[];
+    const client = userClient(token);
+    const [plans, usage] = await Promise.all([
+      client
+        .from('session_plans')
+        .select(SESSION_PLAN_COLUMNS)
+        .eq('author_id', userId)
+        .order('updated_at', { ascending: false })
+        .limit(limit),
+      client.rpc('mcp_session_plan_usage'),
+    ]);
+    if (plans.error) throw new Error(plans.error.code ?? 'session_plans_read_failed');
+    if (usage.error) throw new Error(usage.error.code ?? 'gym_workouts_read_failed');
+    const followed = new Map((usage.data ?? []).map((u) => [u.plan_id, u]));
+    return (plans.data ?? []).map((p) => ({
+      ...p,
+      last_followed_at: followed.get(p.id)?.last_followed_at ?? null,
+      times_followed: followed.get(p.id)?.times_followed ?? 0,
+    })) satisfies SessionPlanListRow[];
   },
   getSessionPlan: async (token, userId, planId, { maxItems }) => {
     const { data, error } = await userClient(token)
       .from('session_plans')
       .select(
-        `${SESSION_PLAN_COLUMNS}, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue)`,
+        `${SESSION_PLAN_COLUMNS}, wait_between_steps, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue)`,
       )
       .eq('author_id', userId)
       .eq('id', planId)
@@ -240,8 +253,8 @@ const handler = makeMcpHandler({
     createPlan: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_create_session_plan', { payload }).single();
       if (error) throw planWriteFailure(error, 'session_plan_create_failed');
-      const row = data as { id: string; updated_at: string };
-      return { plan_id: row.id, updated_at: row.updated_at } satisfies PlanWriteResult;
+      const row = data as { id: string; updated_at: string; repeated: boolean };
+      return { plan_id: row.id, updated_at: row.updated_at, repeated: row.repeated === true } satisfies PlanCreateResult;
     },
     updatePlan: async (token, planId, expectedUpdatedAt, payload) => {
       const { data, error } = await userClient(token)

@@ -528,6 +528,7 @@ class _RoutineApi extends ApiClient {
         title: flow ? 'Morning Flow' : 'Core Pilates',
         isPublic: false,
         waitBetweenSteps: false,
+        fromClubTemplate: false,
         createdAt: _at,
         updatedAt: _at,
       ),
