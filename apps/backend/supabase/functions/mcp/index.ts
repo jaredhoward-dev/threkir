@@ -290,7 +290,7 @@ const handler = makeMcpHandler({
   planChanges: {
     draft: async (token, operations, planId) => {
       const { data, error } = await userClient(token).rpc('mcp_draft_plan_change', {
-        p_operations: operations as Json,
+        p_operations: operations as unknown as Json,
         ...(planId === null ? {} : { p_plan_id: planId }),
       });
       if (error) throw trainingWriteFailure(error, 'plan_change_draft_failed');
