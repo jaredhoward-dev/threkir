@@ -620,13 +620,13 @@ Deno.test('the session and plan lists read one past the limit and say when they 
       readTrainingPrefs: () => Promise.resolve(null),
       listPlanWorkouts: () => Promise.resolve([]),
       listPersonalRecords: () => Promise.resolve([]),
-      listWorkoutSessions: (_t, _u, opts) => {
+      listWorkoutSessions: (_t: string, _u: string, opts: { limit: number }) => {
         asked = opts.limit;
         return Promise.resolve(many(Math.min(rows, opts.limit)));
       },
       getWorkoutSession: () => Promise.resolve(null),
       ownSessionPlanTitles: () => Promise.resolve(new Map()),
-      listSessionPlans: (_t, _u, opts) =>
+      listSessionPlans: (_t: string, _u: string, opts: { limit: number }) =>
         Promise.resolve(Array.from({ length: Math.min(rows, opts.limit) }, (_, i) => ({ ...PLAN, id: `p${i}` }))),
       getSessionPlan: () => Promise.resolve(null),
       spendToolCall: () => Promise.resolve({ allowed: true }),

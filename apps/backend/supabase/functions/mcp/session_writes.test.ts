@@ -28,6 +28,8 @@ const PLAN: PlanCreatePayload = {
   blocks: [{ name: 'Circuit', rounds: 2, items: [{ movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true }] }],
 };
 
+const { request_id: _request, ...CHANGES } = PLAN;
+
 interface Opts {
   enabled?: boolean | 'throws';
   writes?: 'absent';
@@ -139,10 +141,10 @@ Deno.test('create sends the token and the plan as Claude wrote it', async () => 
 
 Deno.test('update passes the plan id and the updated_at Claude read, and refuses a bad id without calling', async () => {
   const { handler, calls } = setup();
-  const ok = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...PLAN });
+  const ok = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...CHANGES });
   assert(!ok.result.isError, JSON.stringify(ok));
   assertEquals(calls[0].args.slice(0, 2), [PLAN_ID, UPDATED_AT]);
-  const bad = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: 'yesterday', ...PLAN });
+  const bad = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: 'yesterday', ...CHANGES });
   assert(bad.result.isError);
   assertEquals(calls.length, 1);
 });
@@ -166,7 +168,7 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
   ];
   for (const [code, message, expected] of cases) {
     const { handler } = setup({ fail: new PlanWriteError(code, message) });
-    const res = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...PLAN });
+    const res = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...CHANGES });
     assert(res.result.isError, code);
     assertStringIncludes(res.result.content[0].text, expected);
   }
