@@ -621,7 +621,7 @@
 
 	/// Settles once the server has the change or it is queued offline. A
 	/// refusal leaves the editor open with what was typed.
-	async function writeGoals(changes: PrefsBag) {
+	async function writeGoals(changes: PrefsBag, failed: 'dash.goalSaveFailed' | 'dash.goalDeleteFailed') {
 		const uid = auth.user?.id;
 		if (!uid || savingGoal) return;
 		savingGoal = true;
@@ -633,19 +633,19 @@
 			showGoalEditor = false;
 			editingGoal = null;
 		} catch (e) {
-			showToast(m('dash.goalSaveFailed', { error: errorCopy(e, m, 'dash.goalSaveFailed') }), 'error');
+			showToast(m(failed, { error: errorCopy(e, m, failed) }), 'error');
 		} finally {
 			savingGoal = false;
 		}
 	}
 
-	const commitGoal = (g: RunGoal) => writeGoals(goalSaveChanges(g, newGoalId()));
+	const commitGoal = (g: RunGoal) => writeGoals(goalSaveChanges(g, newGoalId()), 'dash.goalSaveFailed');
 
 	function deleteGoal() {
 		const id = confirmDeleteGoalId;
 		if (!id) return;
 		confirmDeleteGoalId = null;
-		return writeGoals(goalRemoveChanges(id));
+		return writeGoals(goalRemoveChanges(id), 'dash.goalDeleteFailed');
 	}
 
 	/// Goals this browser kept before they moved to the server, sent there once.

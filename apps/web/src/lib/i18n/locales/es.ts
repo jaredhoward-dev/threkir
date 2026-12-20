@@ -708,6 +708,7 @@ export const messages = {
 	"dash.goalEditorHint": "Rellena los que quieras. En blanco = sin objetivo para esa métrica. Guardar sin nada borra el objetivo.",
 	"dash.deleteButton": "Eliminar",
 	"dash.goalSaveFailed": "No se pudo guardar tu objetivo: {error}",
+	"dash.goalDeleteFailed": "No se pudo eliminar tu objetivo: {error}",
 	"dash.deleteGoalTitle": "¿Eliminar este objetivo?",
 	"dash.deleteGoalMessage": "Este objetivo y su seguimiento de progreso se eliminarán. Puedes crear uno nuevo cuando quieras.",
 	"dash.cancelButton": "Cancelar",

@@ -724,6 +724,7 @@ export const en = {
 	"dash.goalEditorHint": "Fill any subset. Blank = no target for that metric. Saving with nothing filled deletes the goal.",
 	"dash.deleteButton": "Delete",
 	"dash.goalSaveFailed": "Couldn't save your goal: {error}",
+	"dash.goalDeleteFailed": "Couldn't delete your goal: {error}",
 	"dash.deleteGoalTitle": "Delete this goal?",
 	"dash.deleteGoalMessage": "This goal and its progress tracking will be removed. You can create a new one anytime.",
 	"dash.cancelButton": "Cancel",
