@@ -109,10 +109,11 @@ test('a cap above the number of parks takes each park once', () => {
 	assert.throws(() => selectParks(waits, { maxParks: 0, week: 0 }), /at least 1/);
 });
 
-test('weekIndex changes once every seven days', () => {
-	const a = weekIndex(new Date('2026-12-21T06:00:00Z'));
-	assert.equal(weekIndex(new Date('2026-12-27T06:00:00Z')), a);
-	assert.equal(weekIndex(new Date('2026-12-28T06:00:00Z')), a + 1);
+test('weekIndex is the same for a Monday run and its rerun, and one more the Monday after', () => {
+	const monday = weekIndex(new Date('2026-12-21T07:17:00Z'));
+	assert.equal(weekIndex(new Date('2026-12-23T23:59:59Z')), monday);
+	assert.equal(weekIndex(new Date('2026-12-28T07:17:00Z')), monday + 1);
+	assert.equal(weekIndex(new Date('2027-01-04T07:17:00Z')), monday + 2);
 });
 
 test('a held course the fresh build loads is newly passing, with its wait named', () => {
@@ -350,7 +351,7 @@ test('the pull request body names a cleared wait, a moved check, a cleared live 
 	assert.match(md, /`pond-half`: was held on parking; rebuilt park and cleared wait in this pull request/);
 	assert.match(md, /## Live courses that would now fail\n\nNone\./);
 	assert.match(md, /`pond-5k`: removed from `recheck_live_failures.json`/);
-	assert.match(md, /1 courses are still held, 1 of them on different checks/);
+	assert.match(md, /Courses still held: 1\. On different checks than before: 1\./);
 	assert.match(md, /`pond-10k`: backtrack -> join_gap \(checks updated in its wait/);
 	assert.match(md, /`us-ky\/cave`: fetch_snapshot.mjs exited 1 \\\| again/);
 });

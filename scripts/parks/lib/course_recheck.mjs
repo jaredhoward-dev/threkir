@@ -67,7 +67,9 @@ const checkKey = (checks) => [...checks].sort().join(',');
 
 /**
  * The whole weeks since the epoch, which moves the window `selectParks` takes
- * on by one cap each week with nothing stored between runs.
+ * on by one cap each week with nothing stored between runs. The epoch began
+ * on a Thursday, so the number turns over at 00:00 UTC each Thursday: a
+ * Monday run and a rerun before Thursday take the same parks.
  *
  * @param {Date} now
  */
@@ -395,7 +397,7 @@ export function reportMarkdown(report) {
 		for (const c of report.live_failures_cleared) lines.push(`- \`${key(c)}\` \`${c.course}\`: removed from \`${LIVE_FAILURES_FILE}\``);
 	}
 	const moved = report.still_held.filter((c) => checkKey(c.checks_before) !== checkKey(c.checks_now));
-	lines.push('', '## Still held', '', `${report.still_held.length} courses are still held, ${moved.length} of them on different checks than before.`);
+	lines.push('', '## Still held', '', `Courses still held: ${report.still_held.length}. On different checks than before: ${moved.length}.`);
 	for (const c of moved) {
 		lines.push(`- \`${key(c)}\` \`${c.course}\`: ${c.checks_before.join(', ')} -> ${c.checks_now.join(', ')}${written.has(key(c)) ? ' (checks updated in its wait; its reason needs rewording by a person)' : ''}`);
 	}
