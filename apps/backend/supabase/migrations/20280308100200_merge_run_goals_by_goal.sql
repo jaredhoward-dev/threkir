@@ -31,11 +31,11 @@ language sql
 immutable
 set search_path = public, pg_catalog
 as $$
-  select jsonb_typeof(p_claim) = 'object'
+  select coalesce(jsonb_typeof(p_claim) = 'object'
      and jsonb_typeof(p_claim -> 'id') = 'string'
      and jsonb_typeof(p_claim -> 'distance_m') = 'number'
      and (p_claim ->> 'distance_m')::numeric > 0
-     and jsonb_typeof(p_claim -> 'entry') = 'object';
+     and jsonb_typeof(p_claim -> 'entry') = 'object', false);
 $$;
 
 -- `new_weekly_goal` applied to a bag the row already holds; see the header.
@@ -52,8 +52,12 @@ declare
   v_extras jsonb := case when jsonb_typeof(p_claim -> 'extras') = 'object'
                          then p_claim -> 'extras' end;
   v_held jsonb := v_goals -> 'weekly';
-  v_set boolean := jsonb_typeof(p_prefs -> 'weekly_mileage_goal_m') = 'number'
-                   and (p_prefs ->> 'weekly_mileage_goal_m')::numeric > 0;
+  -- coalesce: a missing figure makes this NULL, and `if not NULL` takes
+  -- neither branch, which filed the goal as a second one.
+  v_set boolean := coalesce(
+    jsonb_typeof(p_prefs -> 'weekly_mileage_goal_m') = 'number'
+      and (p_prefs ->> 'weekly_mileage_goal_m')::numeric > 0,
+    false);
 begin
   if not v_set then
     if jsonb_typeof(v_held) = 'object' and jsonb_typeof(p_claim -> 'moved_id') = 'string' then
