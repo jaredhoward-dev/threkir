@@ -236,7 +236,10 @@ class WorkoutRunnerTest {
         runner.onTotals(0.0, 0.0, 0)
         runner.onTotals(1000.0, 250.0, 0)
         val meta = runner.review().metadataEntries()
-        assertEquals(setOf("plan_workout_id", "workout_step_results", "workout_adherence"), meta.keys)
+        assertEquals(
+            setOf("plan_workout_id", "plan_workout_date", "workout_step_results", "workout_adherence"),
+            meta.keys,
+        )
         val row = meta["workout_step_results"]!!.jsonArray.single().jsonObject
         assertEquals(
             setOf(
