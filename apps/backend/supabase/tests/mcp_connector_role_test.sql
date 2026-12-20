@@ -142,7 +142,7 @@ select is((select count(*)::int from plan_weeks), 1, 'reads only its own plan we
 select is((select count(*)::int from plan_workouts), 1, 'reads only its own plan workout');
 select is((select count(*)::int from personal_records), 1, 'reads only its own personal record');
 select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
-  'the personal record joins to its run, as list_personal_records embeds it');
+  'the personal record joins to its run');
 select is((select count(*)::int from gym_workouts), 2, 'reads only its own gym workouts, not a public one');
 select is((select count(*)::int from session_plans), 1, 'reads only its own session plan, not a public one');
 select is((select count(*)::int from session_plan_blocks), 1, 'reads only its own session plan blocks');
@@ -282,7 +282,8 @@ select is_empty(
         and p.prorettype <> 'trigger'::regtype
         and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_tool_flags', 'mcp_session_workouts',
                               'mcp_spend_tool_call', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan',
-                              'mcp_log_food', 'mcp_log_manual_run', 'mcp_move_planned_workout', 'mcp_record_tool_call')
+                              'mcp_log_food', 'mcp_log_manual_run', 'mcp_move_planned_workout', 'mcp_record_tool_call',
+                              'mcp_hidden_run_counts', 'mcp_personal_records', 'mcp_hand_entered_runs', 'mcp_run_laps', 'mcp_marked_done_workouts')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

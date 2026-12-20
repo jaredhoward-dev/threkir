@@ -49,7 +49,10 @@ retention cron referenced in a comment that was never created.
   longer meet (`20270719000002`). Both it and the awarder read the earned set
   from `achievement_tiers_met`, which now holds this source list and the
   run-family split.
-- **Authoritative recompute:** the body of `refresh_personal_records_for_user(p_user_id)`
+- **Authoritative recompute:** the body of `refresh_personal_records_for_user(p_user_id)`,
+  whose candidates come from `private.personal_record_candidates(p_user_id)` since
+  `20280302100000` (decisions § 3106; the Claude connector ranks the same
+  candidates through `mcp_personal_records()`, so change the rule there only)
   — the cumulative result of the widened brackets (`20260528000002`),
   embedded-best efforts (`20260529000002`; read from the promoted
   `runs.fastest_*_s` columns since `20270325_001`), DNF exclusion
