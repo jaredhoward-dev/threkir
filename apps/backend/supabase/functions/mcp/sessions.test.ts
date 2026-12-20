@@ -84,6 +84,11 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
     allowedOrigins: [],
     checkSession: () => Promise.resolve('live'),
     listRecentRuns: () => Promise.resolve([]),
+    hiddenRunCounts: () => Promise.resolve([]),
+    markedDoneWorkouts: () => Promise.resolve([]),
+    handEnteredRuns: () => Promise.resolve(new Set<string>()),
+    getRun: () => Promise.resolve(null),
+    getRunLaps: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(prefs),
     listActivePlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),
@@ -186,9 +191,12 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
   assertEquals(result.structuredContent, {
     from: '2026-12-01',
     to: '2026-12-17',
+    time_zone: 'UTC',
     sessions: [{
       workout_id: WORKOUT_A,
       started_at: '2026-12-17T07:00:00Z',
+      local_date: '2026-12-17',
+      local_time: '07:00',
       plan_id: PLAN_A,
       plan_title: 'Hip opener',
       duration_s: 900,
@@ -212,6 +220,18 @@ Deno.test('list_workout_sessions reads the days in the runner\'s time zone, toda
   const r = await call(h2, 'list_workout_sessions', {});
   assertEquals([r.structuredContent.from, r.structuredContent.to], ['2026-11-20', '2026-12-19']);
   assertEquals((c2[0].args as { toExclusiveIso: string }).toExclusiveIso, '2026-12-19T11:00:00.000Z');
+});
+
+Deno.test('a session carries its date and time in the runner\'s zone beside the UTC instant', async () => {
+  const { handler } = setup({ week_start_day: 'monday', time_zone: 'America/Los_Angeles' });
+  // 07:00Z on the 17th is still the evening of the 16th in Los Angeles.
+  const listed = (await call(handler, 'list_workout_sessions', {})).structuredContent;
+  assertEquals(listed.time_zone, 'America/Los_Angeles');
+  const one = (await call(handler, 'get_workout_session', { workout_id: WORKOUT_A })).structuredContent.session;
+  for (const s of [listed.sessions[0], one]) {
+    assertEquals([s.started_at, s.local_date, s.local_time], ['2026-12-17T07:00:00Z', '2026-12-16', '23:00']);
+  }
+  assertEquals(one.time_zone, 'America/Los_Angeles');
 });
 
 Deno.test('list_workout_sessions defaults to the 30 days ending today and 30 sessions', async () => {
@@ -260,6 +280,11 @@ Deno.test('empty states say so plainly, and no plan titles are asked for no sess
     allowedOrigins: [],
     checkSession: () => Promise.resolve('live'),
     listRecentRuns: () => Promise.resolve([]),
+    hiddenRunCounts: () => Promise.resolve([]),
+    markedDoneWorkouts: () => Promise.resolve([]),
+    handEnteredRuns: () => Promise.resolve(new Set<string>()),
+    getRun: () => Promise.resolve(null),
+    getRunLaps: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(null),
     listActivePlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),
@@ -436,7 +461,7 @@ Deno.test('parseStepResults drops malformed entries instead of passing them thro
 });
 
 Deno.test('a session followed from someone else\'s plan keeps the title it was logged with', () => {
-  const s = summarizeWorkoutSession({ ...WORKOUT, plan_id: PLAN_B, title: 'Club flow', adherence: 'bogus', step_results: [] }, new Map());
+  const s = summarizeWorkoutSession({ ...WORKOUT, plan_id: PLAN_B, title: 'Club flow', adherence: 'bogus', step_results: [] }, new Map(), 'UTC');
   assertEquals(s.plan_title, 'Club flow');
   assertEquals(s.adherence, null);
   assertEquals(s.steps_total, 0);
@@ -487,7 +512,7 @@ Deno.test('rests are listed in the detail but never counted, and each step keeps
       step({ movement_name: 'Plank', status: 'skipped', round: 3 }),
     ],
   } as unknown as Parameters<typeof summarizeWorkoutSession>[0];
-  const s = summarizeWorkoutSession(row, new Map());
+  const s = summarizeWorkoutSession(row, new Map(), 'UTC');
   assertEquals([s.steps_total, s.steps_completed, s.steps_skipped], [3, 2, 1]);
   assert(!('rounds_done' in s));
   assertEquals(s.skipped_steps, [{ movement_name: 'Plank', side: null, round: 3 }]);
@@ -530,7 +555,7 @@ Deno.test('a session carries the check-in the database returned', () => {
 });
 
 Deno.test('a check-in withheld for want of consent reads as none', () => {
-  assertEquals(summarizeWorkoutSession({ ...WORKOUT, checkin: null }, new Map()).checkin, null);
+  assertEquals(summarizeWorkoutSession({ ...WORKOUT, checkin: null }, new Map(), 'UTC').checkin, null);
 });
 
 Deno.test('a malformed check-in is dropped rather than guessed', () => {

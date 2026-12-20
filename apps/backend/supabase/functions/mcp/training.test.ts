@@ -5,6 +5,7 @@ import {
   dayContext,
   localDate,
   localDayStart,
+  type PersonalRecordRow,
   type PlanRow,
   PR_BRACKET_METRES,
   resolveTimeZone,
@@ -157,12 +158,82 @@ Deno.test('summarizeWorkout reports done, skipped and rest days', () => {
   assertEquals([summarizeWorkout(base, []).plan_id, summarizeWorkout(base, []).plan_name], ['p', null]);
 });
 
+const record = (over: Partial<PersonalRecordRow>): PersonalRecordRow => ({
+  distance: '5k',
+  best_time_s: 1500,
+  achieved_at: '2026-10-03T03:00:00Z',
+  entered_by_hand: false,
+  faster_hidden: false,
+  ...over,
+});
+
+Deno.test('a record whose every run is left out keeps its distance, with no time, and says so', () => {
+  const [slower, gone] = summarizePersonalRecords([
+    record({ faster_hidden: true, entered_by_hand: true }),
+    record({ distance: '10k', best_time_s: null, achieved_at: null, faster_hidden: true }),
+  ], 'America/New_York');
+  assertEquals(slower, {
+    distance: '5k', distance_km: 5, best_time_s: 1500, achieved_at: '2026-10-03T03:00:00Z', local_date: '2026-10-02',
+    entered_by_hand: true, faster_time_hidden: true,
+  });
+  assertEquals(gone, {
+    distance: '10k', distance_km: 10, best_time_s: null, achieved_at: null, local_date: null,
+    entered_by_hand: false, faster_time_hidden: true,
+  });
+});
+
+Deno.test('a week\'s climb is null when no activity has one, the known sum with a count when some lack it, 0 when empty', () => {
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'UTC' };
+  const rows = [
+    run('2026-12-15T12:00:00Z', { elevation_gain_m: 120 }),
+    run('2026-12-16T12:00:00Z', { elevation_gain_m: null }),
+    run('2026-12-08T12:00:00Z', { elevation_gain_m: null }),
+  ];
+  assertEquals(weeklyTotals(rows, ctx, 3).map((w) => [w.elevation_gain_m, w.activities_without_elevation]), [[120, 1], [null, 1], [0, 0]]);
+  // A measured flat run is a real 0.
+  assertEquals(weeklyTotals([run('2026-12-15T12:00:00Z', { elevation_gain_m: 0 })], ctx, 1)[0].elevation_gain_m, 0);
+});
+
+Deno.test('hidden activities and workouts ticked by hand sit in their week, outside the totals', () => {
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'sunday' as const, timeZone: 'UTC' };
+  const weeks = weeklyTotals(
+    [run('2026-12-15T12:00:00Z')],
+    ctx,
+    2,
+    [{ week_start: '2026-12-06', hidden_count: 2 }],
+    [
+      { scheduled_date: '2026-12-13', kind: 'easy', target_distance_m: 6000 },
+      { scheduled_date: '2026-12-14', kind: 'walk_run', target_distance_m: 3000 },
+      { scheduled_date: '2026-12-15', kind: 'easy', target_distance_m: null },
+      // Ticked ahead of its day: not activity yet.
+      { scheduled_date: '2026-12-19', kind: 'long', target_distance_m: 20000 },
+    ],
+  );
+  assertEquals(weeks.map((w) => [w.week_start, w.activity_count, w.distance_km, w.hidden_activity_count]), [
+    ['2026-12-13', 1, 5, 0],
+    ['2026-12-06', 0, 0, 2],
+  ]);
+  assertEquals(weeks.map((w) => w.marked_done), [{ count: 3, planned_distance_km: 6 }, { count: 0, planned_distance_km: 0 }]);
+});
+
+// markedDoneTally cannot be imported: its module pulls in browser storage.
+Deno.test('web markedDoneTally still applies the rules marked_done copies', async () => {
+  const web = await Deno.readTextFile(new URL('../../../../web/src/lib/training/goals.ts', import.meta.url));
+  const body = web.slice(web.indexOf('export function markedDoneTally('));
+  const fn = body.slice(0, body.indexOf('\n}'));
+  for (const rule of [
+    'if (!(w.manually_completed === true && w.completed_run_id == null)) continue;',
+    'if (w.scheduled_date < first || w.scheduled_date > last) continue;',
+    "if (w.kind !== 'walk_run') distanceM += w.target_distance_m ?? 0;",
+  ]) assert(fn.includes(rule), rule);
+});
+
 Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a distance', () => {
   const out = summarizePersonalRecords([
-    { distance: 'marathon', best_time_s: 12600, achieved_at: 'm' },
-    { distance: '50k', best_time_s: 18000, achieved_at: 'u' },
-    { distance: '1_mile', best_time_s: 360, achieved_at: 'a' },
-  ]);
+    record({ distance: 'marathon', best_time_s: 12600 }),
+    record({ distance: '50k', best_time_s: 18000 }),
+    record({ distance: '1_mile', best_time_s: 360 }),
+  ], 'UTC');
   assertEquals(out.map((r) => [r.distance, r.distance_km, r.best_time_s]), [
     ['1_mile', 1.609, 360],
     ['marathon', 42.195, 12600],
@@ -190,7 +261,7 @@ Deno.test('a repaired 864000 s run adds no time to its week; km rounds like the 
   const [week] = weeklyTotals([one({}), one({ id: 'capped', distance_m: 5000, duration_s: 864_000 })], ctx, 1);
   assertEquals([week.activity_count, week.duration_s, week.distance_km], [2, 300, 6.01]);
   const [alone] = weeklyTotals([one({})], ctx, 1);
-  assertEquals(alone.distance_km, summarizeRun(one({})).distance_km);
+  assertEquals(alone.distance_km, summarizeRun(one({}), 'UTC', false).distance_km);
 });
 
 Deno.test('localDayStart is the first instant of the day in the zone, across a clock change', () => {

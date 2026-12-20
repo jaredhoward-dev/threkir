@@ -20,7 +20,7 @@ import { publishableKey } from '../_shared/api_keys.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
-import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
+import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
 import { parseToolFlags } from './tool_flags.ts';
@@ -119,16 +119,44 @@ const handler = makeMcpHandler({
       phase: wk.phase,
     })) as PlanWorkoutRow[];
   },
-  // The inner join on runs drops a record whose run came from a health
-  // platform (or was deleted), so no health-platform figure leaves here.
-  listPersonalRecords: async (token, userId) => {
-    const { data, error } = await userClient(token)
-      .from('personal_records')
-      .select('distance, best_time_s, achieved_at, runs!inner(source)')
-      .eq('user_id', userId)
-      .not('runs.source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`);
+  // The connector's other run facts come through definer functions, each
+  // answering one question about the token's own user: they need columns and
+  // `runs.metadata` the role is never granted (decisions § 3106).
+  listPersonalRecords: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_personal_records');
     if (error) throw new Error(error.code ?? 'personal_records_read_failed');
-    return (data ?? []).map(({ distance, best_time_s, achieved_at }) => ({ distance, best_time_s, achieved_at })) as PersonalRecordRow[];
+    return (data ?? []) as PersonalRecordRow[];
+  },
+  hiddenRunCounts: async (token, { fromDay, toDay }) => {
+    const { data, error } = await userClient(token).rpc('mcp_hidden_run_counts', { p_from: fromDay, p_to: toDay });
+    if (error) throw new Error(error.code ?? 'hidden_run_counts_read_failed');
+    return data ?? [];
+  },
+  markedDoneWorkouts: async (token, { fromDay, toDay }) => {
+    const { data, error } = await userClient(token).rpc('mcp_marked_done_workouts', { p_from: fromDay, p_to: toDay });
+    if (error) throw new Error(error.code ?? 'marked_done_read_failed');
+    return (data ?? []) as MarkedDoneRow[];
+  },
+  handEnteredRuns: async (token, runIds) => {
+    const { data, error } = await userClient(token).rpc('mcp_hand_entered_runs', { p_run_ids: runIds });
+    if (error) throw new Error(error.code ?? 'hand_entered_runs_read_failed');
+    return new Set((data ?? []).map((r) => r.run_id));
+  },
+  getRun: async (token, userId, runId) => {
+    const { data, error } = await userClient(token)
+      .from('runs')
+      .select('id, started_at, activity_type, distance_m, duration_s, elevation_gain_m, is_dnf, source')
+      .eq('user_id', userId)
+      .eq('id', runId)
+      .not('source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)
+      .maybeSingle();
+    if (error) throw new Error(error.code ?? 'run_read_failed');
+    return data as RunRow | null;
+  },
+  getRunLaps: async (token, runId) => {
+    const { data, error } = await userClient(token).rpc('mcp_run_laps', { p_run_id: runId });
+    if (error) throw new Error(error.code ?? 'run_laps_read_failed');
+    return (data ?? []).map((r) => r.lap);
   },
   // An RPC, not a `gym_workouts` read: the connector's role holds no grant on
   // `metadata`, which also carries the gym runner's step results and drafts.

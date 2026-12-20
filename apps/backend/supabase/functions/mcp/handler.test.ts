@@ -2,7 +2,7 @@ import { assert, assertEquals, assertMatch, assertStringIncludes } from 'https:/
 import { makeMcpHandler, type McpDeps, type SessionCheck } from './handler.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import type { RunRow } from './lib.ts';
-import type { PersonalRecordRow, PlanRow, PlanWorkoutRow, TrainingPrefs } from './training.ts';
+import type { HiddenRunCount, MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow, TrainingPrefs } from './training.ts';
 
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const PRM = `${RESOURCE}/.well-known/oauth-protected-resource`;
@@ -64,7 +64,13 @@ const WORKOUT: PlanWorkoutRow = {
   skipped_at: null,
 };
 
-const RECORD: PersonalRecordRow = { distance: '5k', best_time_s: 1500, achieved_at: '2026-10-03T08:00:00Z' };
+const RECORD: PersonalRecordRow = {
+  distance: '5k',
+  best_time_s: 1500,
+  achieved_at: '2026-10-03T08:00:00Z',
+  entered_by_hand: false,
+  faster_hidden: false,
+};
 
 interface Data {
   rows?: RunRow[];
@@ -72,7 +78,13 @@ interface Data {
   plans?: PlanRow[];
   workouts?: PlanWorkoutRow[];
   records?: PersonalRecordRow[];
+  hidden?: HiddenRunCount[];
+  marked?: MarkedDoneRow[];
+  byHand?: string[];
+  laps?: unknown[];
 }
+
+const RUN_ID = '3c000000-0000-4000-8000-00000000a001';
 
 function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data = {}) {
   const calls: Calls = { session: [], runs: [], reads: [] };
@@ -87,6 +99,26 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data =
     listRecentRuns: (token, userId, opts) => {
       calls.runs.push({ token, userId, ...opts });
       return Promise.resolve(rows);
+    },
+    hiddenRunCounts: (token, opts) => {
+      calls.reads.push({ dep: 'hidden', token, userId: 'user-a', opts });
+      return Promise.resolve(data.hidden ?? []);
+    },
+    markedDoneWorkouts: (token, opts) => {
+      calls.reads.push({ dep: 'marked', token, userId: 'user-a', opts });
+      return Promise.resolve(data.marked ?? []);
+    },
+    handEnteredRuns: (token, ids) => {
+      calls.reads.push({ dep: 'byHand', token, userId: 'user-a', opts: ids });
+      return Promise.resolve(new Set((data.byHand ?? []).filter((id) => ids.includes(id))));
+    },
+    getRun: (token, userId, runId) => {
+      calls.reads.push({ dep: 'run', token, userId, opts: runId });
+      return Promise.resolve(rows.find((r) => r.id === runId) ?? null);
+    },
+    getRunLaps: (token, runId) => {
+      calls.reads.push({ dep: 'laps', token, userId: 'user-a', opts: runId });
+      return Promise.resolve(data.laps ?? []);
     },
     readTrainingPrefs: (token, userId) => {
       calls.reads.push({ dep: 'prefs', token, userId });
@@ -217,6 +249,7 @@ Deno.test('tools/list: every tool is titled, read-only and non-destructive', asy
     'get_training_plan',
     'list_upcoming_races',
     'list_personal_records',
+    'get_run',
     'list_workout_sessions',
     'get_workout_session',
     'list_session_plans',
@@ -247,12 +280,14 @@ Deno.test('list_recent_runs reads as the token\'s user, with the window and limi
   assertEquals(calls.runs, [{
     token: CONNECTOR_TOKEN,
     userId: 'user-a',
-    sinceIso: '2026-12-11T12:00:00.000Z',
-    limit: 5,
+    sinceIso: '2026-12-12T00:00:00.000Z',
+    limit: 6,
   }]);
   assertEquals(result.structuredContent.runs, [{
     run_id: 'run-1',
     started_at: '2026-12-17T06:30:00Z',
+    local_date: '2026-12-17',
+    local_time: '06:30',
     activity_type: 'run',
     distance_km: 8,
     duration_s: 2400,
@@ -260,14 +295,81 @@ Deno.test('list_recent_runs reads as the token\'s user, with the window and limi
     elevation_gain_m: 40,
     did_not_finish: false,
     source: 'app',
+    entry: 'recorded',
   }]);
 });
 
 Deno.test('list_recent_runs defaults to 14 days and 20 runs', async () => {
   const { handler, calls } = setup();
   await handler(rpc({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_recent_runs', arguments: {} } }, bearer(CONNECTOR_TOKEN)));
-  assertEquals(calls.runs[0].sinceIso, '2026-12-04T12:00:00.000Z');
-  assertEquals(calls.runs[0].limit, 20);
+  assertEquals(calls.runs[0].sinceIso, '2026-12-05T00:00:00.000Z');
+  // One more than asked for, to know whether the list was cut.
+  assertEquals(calls.runs[0].limit, 21);
+});
+
+Deno.test('list_recent_runs counts calendar days in the runner\'s zone and dates each run there', async () => {
+  const { handler, calls } = setup({}, [{ ...ROW, started_at: '2026-12-18T04:15:00Z' }], {
+    prefs: { week_start_day: 'monday', time_zone: 'America/New_York' },
+  });
+  const body = (await call(handler, 'list_recent_runs', { days: 2 })).structuredContent;
+  assertEquals(calls.runs[0].sinceIso, '2026-12-17T05:00:00.000Z');
+  assertEquals([body.from, body.to, body.time_zone], ['2026-12-17', '2026-12-18', 'America/New_York']);
+  assertEquals([body.runs[0].started_at, body.runs[0].local_date, body.runs[0].local_time], ['2026-12-18T04:15:00Z', '2026-12-17', '23:15']);
+});
+
+Deno.test('list_recent_runs says when it was cut at the limit, and not when the window just fits', async () => {
+  const rows = [1, 2, 3].map((n) => ({ ...ROW, id: `run-${n}` }));
+  const cut = (await call(setup({}, rows).handler, 'list_recent_runs', { limit: 2 })).structuredContent;
+  assertEquals([cut.truncated, cut.runs.map((r: { run_id: string }) => r.run_id)], [true, ['run-1', 'run-2']]);
+  const fits = (await call(setup({}, rows).handler, 'list_recent_runs', { limit: 3 })).structuredContent;
+  assertEquals([fits.truncated, fits.runs.length], [false, 3]);
+});
+
+Deno.test('list_recent_runs marks a typed-in run, and counts what its sources left out', async () => {
+  const { handler, calls } = setup({}, [ROW, { ...ROW, id: 'run-2' }], {
+    byHand: ['run-2'],
+    hidden: [{ week_start: '2026-12-14', hidden_count: 1 }, { week_start: '2026-12-07', hidden_count: 2 }],
+  });
+  const body = (await call(handler, 'list_recent_runs')).structuredContent;
+  assertEquals(body.runs.map((r: { entry: string }) => r.entry), ['recorded', 'by_hand']);
+  assertEquals(body.hidden_activity_count, 3);
+  assertEquals(calls.reads.find((r) => r.dep === 'hidden')?.opts, { fromDay: '2026-12-05', toDay: '2026-12-18' });
+});
+
+Deno.test('a window holding only hidden activities is not reported as no running', async () => {
+  const { handler } = setup({}, [], { hidden: [{ week_start: '2026-12-14', hidden_count: 1 }] });
+  for (const name of ['list_recent_runs', 'get_weekly_totals']) {
+    const result = await call(handler, name);
+    assertEquals(JSON.parse(result.content[0].text).hidden_activity_count, 1, name);
+  }
+});
+
+Deno.test('get_run returns one run with its laps and drops a malformed lap', async () => {
+  const { handler, calls } = setup({}, [{ ...ROW, id: RUN_ID }], {
+    byHand: [RUN_ID],
+    laps: [
+      { index: 1, start_offset_s: 0, distance_m: 1000, duration_s: 290.4 },
+      { index: 2, start_offset_s: 290.4, distance_m: 'far', duration_s: 300 },
+      null,
+      { index: 3, start_offset_s: 590, distance_m: 4, duration_s: 20, avg_bpm: 160 },
+    ],
+  });
+  const body = (await call(handler, 'get_run', { run_id: RUN_ID })).structuredContent;
+  assertEquals([body.time_zone, body.run.run_id, body.run.entry, body.run.local_time], ['UTC', RUN_ID, 'by_hand', '06:30']);
+  assertEquals(body.run.laps, [
+    { lap: 1, start_offset_s: 0, distance_km: 1, duration_s: 290, pace_s_per_km: 290 },
+    { lap: 3, start_offset_s: 590, distance_km: 0, duration_s: 20, pace_s_per_km: null },
+  ]);
+  for (const r of calls.reads) assertEquals([r.token, r.userId], [CONNECTOR_TOKEN, 'user-a'], r.dep);
+});
+
+Deno.test('get_run refuses a run it cannot read without asking for its laps', async () => {
+  const { handler, calls } = setup();
+  const result = await call(handler, 'get_run', { run_id: RUN_ID });
+  assertEquals(result.isError, true);
+  assertStringIncludes(result.content[0].text, 'Garmin');
+  assertEquals(calls.reads.map((r) => r.dep), ['run']);
+  assertEquals((await call(handler, 'get_run', { run_id: 'nope' })).isError, true);
 });
 
 Deno.test('list_recent_runs refuses a user id argument and an out-of-range window', async () => {
@@ -291,7 +393,7 @@ Deno.test('list_recent_runs says plainly when there is nothing in the window', a
   assertEquals(result.content[0].text, 'No runs in the last 7 days.');
 });
 
-const SOURCES = ['index.ts', 'handler.ts', 'lib.ts', 'training.ts', 'plan_current.ts', 'plan_races.ts'];
+const SOURCES = ['index.ts', 'handler.ts', 'lib.ts', 'local_time.ts', 'run_tools.ts', 'training.ts', 'plan_current.ts', 'plan_races.ts'];
 
 Deno.test('the connector never holds the secret key: it reads as the user, under RLS', async () => {
   for (const f of SOURCES) {
@@ -316,12 +418,14 @@ Deno.test('every run-reading tool tells Claude which sources it leaves out', asy
 
 Deno.test('the runs read filters on the token\'s user and drops health-platform runs', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  const start = index.indexOf('listRecentRuns:');
-  const runsRead = index.slice(start, index.indexOf('\n  },', start));
-  assertStringIncludes(runsRead, ".from('runs')");
-  assertStringIncludes(runsRead, ".eq('user_id', userId)");
-  assertStringIncludes(runsRead, ".not('source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
-  assert(!/track_url|hr_series_url|external_id|metadata/.test(runsRead), 'the runs read selects a column the connector must not return');
+  for (const dep of ['listRecentRuns:', 'getRun:']) {
+    const start = index.indexOf(dep);
+    const runsRead = index.slice(start, index.indexOf('\n  },', start));
+    assertStringIncludes(runsRead, ".from('runs')");
+    assertStringIncludes(runsRead, ".eq('user_id', userId)");
+    assertStringIncludes(runsRead, ".not('source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
+    assert(!/track_url|hr_series_url|external_id|metadata/.test(runsRead), `${dep} selects a column the connector must not return`);
+  }
 });
 
 Deno.test('the root package.json pins the same MCP SDK version handler.ts imports', async () => {
@@ -406,6 +510,21 @@ Deno.test('get_weekly_totals says when the window held more runs than one read r
   const { handler } = setup({}, rows);
   const result = await call(handler, 'get_weekly_totals', { weeks: 1 });
   assertEquals(result.structuredContent.complete, false);
+  assertEquals(result.structuredContent.partial_because, ['too_many_activities']);
+});
+
+Deno.test('get_weekly_totals is not complete while a week hides activities, and reports ticked workouts apart', async () => {
+  const { handler, calls } = setup({}, [ROW], {
+    hidden: [{ week_start: '2026-12-07', hidden_count: 1 }],
+    marked: [{ scheduled_date: '2026-12-16', kind: 'easy', target_distance_m: 5000 }],
+  });
+  const body = (await call(handler, 'get_weekly_totals', { weeks: 2 })).structuredContent;
+  assertEquals([body.complete, body.partial_because, body.hidden_activity_count], [false, ['hidden_activities'], 1]);
+  assertEquals(body.weeks.map((w: { hidden_activity_count: number }) => w.hidden_activity_count), [0, 1]);
+  assertEquals([body.weeks[0].distance_km, body.weeks[0].marked_done], [8, { count: 1, planned_distance_km: 5 }]);
+  for (const dep of ['hidden', 'marked']) {
+    assertEquals(calls.reads.find((r) => r.dep === dep)?.opts, { fromDay: '2026-12-07', toDay: '2026-12-18' }, dep);
+  }
 });
 
 Deno.test('get_training_plan returns the current plan and the next days of workouts, without notes or HR', async () => {
@@ -490,7 +609,15 @@ Deno.test('list_personal_records returns each bracket and its time, and says whe
   const { handler } = setup();
   const result = await call(handler, 'list_personal_records');
   assertEquals(result.structuredContent.records, [
-    { distance: '5k', distance_km: 5, best_time_s: 1500, achieved_at: '2026-10-03T08:00:00Z' },
+    {
+      distance: '5k',
+      distance_km: 5,
+      best_time_s: 1500,
+      achieved_at: '2026-10-03T08:00:00Z',
+      local_date: '2026-10-03',
+      entered_by_hand: false,
+      faster_time_hidden: false,
+    },
   ]);
   const empty = await call(setup({}, [ROW], { records: [] }).handler, 'list_personal_records');
   assertEquals(empty.content[0].text, 'No personal records yet.');
@@ -498,15 +625,15 @@ Deno.test('list_personal_records returns each bracket and its time, and says whe
 
 Deno.test('the training reads filter on the token\'s user and keep health-platform records out', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  for (const table of ['training_plans', 'personal_records']) {
-    const block = index.slice(index.indexOf(`.from('${table}')`));
-    assertStringIncludes(block.slice(0, block.indexOf('if (error)')), ".eq('user_id', userId)", table);
-  }
+  const plans = index.slice(index.indexOf(".from('training_plans')"));
+  assertStringIncludes(plans.slice(0, plans.indexOf('if (error)')), ".eq('user_id', userId)");
+  // The records cache keeps one row a distance, so filtering it by source
+  // loses the distance; mcp_personal_records() ranks the eligible runs.
+  assertStringIncludes(index, ".rpc('mcp_personal_records')");
+  assert(!index.includes(".from('personal_records')"), 'read records through mcp_personal_records()');
   assertStringIncludes(index, ".eq('plan_weeks.training_plans.user_id', userId)");
   assertStringIncludes(index, ".rpc('mcp_training_prefs')");
   assert(!index.includes(".from('user_settings')"), 'the mcp_connector role holds no grant on user_settings');
-  assertStringIncludes(index, "runs!inner(source)");
-  assertStringIncludes(index, ".not('runs.source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
   assert(!/\bnotes\b|target_hr_|structure|\bprefs\b(?!->>)/.test(index), 'index.ts selects a column the connector must not return');
 });
 

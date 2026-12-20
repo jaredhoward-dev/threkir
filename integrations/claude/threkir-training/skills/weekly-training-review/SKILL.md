@@ -35,7 +35,7 @@ Mention follow-along sessions in a sentence if there were any, such as "plus two
 
 Threkir's connector does not include activities that came from Apple Health, Health Connect, Strava or Garmin. If the week looks lighter than the runner says it was, or they mention a watch or another app, say plainly that runs synced from those places are not counted here, so the totals may be low. Do not treat a missing run as a missed run.
 
-If `get_weekly_totals` returns `complete: false`, the window held more activities than one read returns, so say the totals may be short.
+If `get_weekly_totals` returns `complete: false`, the totals are short. `hidden_activity_count` on a week says how many activities were left out of it: say so, with the number, and do not call that week light. `partial_because` naming `too_many_activities` means the window held more than one read returns. `marked_done` counts planned workouts they ticked off without a recorded run: mention them, but never add their planned distance to the distance run.
 
 ## Stay in your lane
 

@@ -59,6 +59,10 @@ import {
   WEEKLY_TOTALS_DEFAULT_WEEKS,
   WEEKLY_TOTALS_MAX_ROWS,
   WEEKLY_TOTALS_MAX_WEEKS,
+  type HiddenRunCount,
+  hiddenTotal,
+  localDayStart,
+  type MarkedDoneRow,
   weeklyTotals,
   weeklyWindow,
 } from './training.ts';
@@ -91,6 +95,7 @@ import {
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
+import { registerRunTools, type RunDetailDeps } from './run_tools.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import type { RecordToolCall } from './audit.ts';
 import {
@@ -137,7 +142,7 @@ export const SERVER_VERSION = '0.1.0';
 
 export type SessionCheck = 'live' | 'invalid';
 
-export interface McpDeps {
+export interface McpDeps extends RunDetailDeps {
   /// MCP_CONNECTOR_ENABLED, off unless set to `true`. Off, every path is a
   /// 404, discovery included, so Claude finds nothing to connect to.
   enabled: boolean;
@@ -152,8 +157,12 @@ export interface McpDeps {
     userId: string,
     opts: { sinceIso: string; limit: number },
   ) => Promise<RunRow[]>;
-  /// The runner's `week_start_day` and `time_zone`; null with no settings row.
-  readTrainingPrefs: (token: string, userId: string) => Promise<TrainingPrefs | null>;
+  /// How many of the runner's activities from `fromDay` to `toDay` (their own
+  /// calendar days, both included) listRecentRuns leaves out because of their
+  /// source, by the week they fall in; weeks with none are absent.
+  hiddenRunCounts: (token: string, opts: { fromDay: string; toDay: string }) => Promise<HiddenRunCount[]>;
+  /// Their planned workouts in that window ticked done with no linked run.
+  markedDoneWorkouts: (token: string, opts: { fromDay: string; toDay: string }) => Promise<MarkedDoneRow[]>;
   /// Their `active`, non-template plans.
   listActivePlans: (token: string, userId: string) => Promise<PlanRow[]>;
   /// Workouts of `planIds` dated within [fromIso, toIso], only `race` ones
@@ -279,7 +288,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     {
       title: 'Recent runs',
       description:
-        'Lists your recent runs and other activities, newest first, as summaries: date, activity type, distance, elapsed time, elapsed pace (not moving-time pace), elevation gain and whether it was a DNF. Apple Health, Health Connect, Strava and Garmin activities are not included.',
+        'Lists your recent runs and other activities, newest first, as summaries: your local date and time, activity type, distance, elapsed time, elapsed pace (not moving-time pace, so stops make it slower), elevation gain (null when it is not known, which does not mean flat), whether it was a DNF, and "entry": "recorded" by a device, "by_hand" when the runner typed it in, or "imported" for an official result. Apple Health, Health Connect, Strava and Garmin activities are not included: "hidden_activity_count" says how many of those the window holds, and when it is above 0 the runner did more than this list shows. "truncated" is true when the window holds more runs than "limit", so older ones are missing.',
       inputSchema: fromJsonSchema<{ days?: number; limit?: number }>({
         type: 'object',
         properties: {
@@ -287,7 +296,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
             type: 'integer',
             minimum: 1,
             maximum: RECENT_RUNS_MAX_DAYS,
-            description: `How many days back to look (default ${RECENT_RUNS_DEFAULT_DAYS}).`,
+            description: `How many calendar days in your own time zone, counting today (default ${RECENT_RUNS_DEFAULT_DAYS}).`,
           },
           limit: {
             type: 'integer',
@@ -304,23 +313,37 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
       const auth = connectorAuth(ctx.http?.authInfo);
       const days = args.days ?? RECENT_RUNS_DEFAULT_DAYS;
       const limit = args.limit ?? RECENT_RUNS_DEFAULT_LIMIT;
-      const sinceIso = new Date(now() - days * 86_400_000).toISOString();
-      const rows = await deps.listRecentRuns(auth.token, auth.extra.userId, { sinceIso, limit });
-      const runs = rows.map(summarizeRun);
-      const text = runs.length === 0
-        ? `No runs in the last ${days} days.`
-        : JSON.stringify({ days, runs });
-      return { content: [{ type: 'text', text }], structuredContent: { days, runs } };
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const from = addDays(day.todayIso, 1 - days);
+      const sinceIso = new Date(localDayStart(from, day.timeZone)).toISOString();
+      const [found, hidden] = await Promise.all([
+        deps.listRecentRuns(auth.token, auth.extra.userId, { sinceIso, limit: limit + 1 }),
+        deps.hiddenRunCounts(auth.token, { fromDay: from, toDay: day.todayIso }),
+      ]);
+      const rows = found.slice(0, limit);
+      const byHand = rows.length === 0 ? new Set<string>() : await deps.handEnteredRuns(auth.token, rows.map((r) => r.id));
+      const body = {
+        from,
+        to: day.todayIso,
+        days,
+        time_zone: day.timeZone,
+        truncated: found.length > limit,
+        hidden_activity_count: hiddenTotal(hidden),
+        runs: rows.map((r) => summarizeRun(r, day.timeZone, byHand.has(r.id))),
+      };
+      const empty = rows.length === 0 && body.hidden_activity_count === 0;
+      return textResult(empty ? `No runs in the last ${days} days.` : null, body);
     },
   );
 
   registerTrainingTools(server, deps, now);
+  registerRunTools(server, deps, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   server.registerTool(
     'list_workout_sessions',
     {
       title: 'Follow-along sessions',
       description:
-        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence, which steps were skipped, with the round each ran in (rests are not counted), and your pre-session check-in score (0-10) when the plan asked for one and you have given health-data consent. Dates are days in your own time zone.',
+        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence, which steps were skipped, with the round each ran in (rests are not counted), and your pre-session check-in score (0-10) when the plan asked for one and you have given health-data consent. "from", "to", "local_date" and "local_time" are in your own time zone; "started_at" is UTC.',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; plan_id?: string; limit?: number }>({
         type: 'object',
         properties: {
@@ -359,8 +382,8 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
       const titles = planIds.length === 0
         ? new Map<string, string>()
         : await deps.ownSessionPlanTitles(auth.token, auth.extra.userId, planIds);
-      const sessions = rows.map((r) => summarizeWorkoutSession(r, titles));
-      const body = { from: window.from, to: window.to, sessions };
+      const sessions = rows.map((r) => summarizeWorkoutSession(r, titles, day.timeZone));
+      const body = { from: window.from, to: window.to, time_zone: day.timeZone, sessions };
       const text = sessions.length === 0
         ? `No follow-along sessions from ${window.from} to ${window.to}.`
         : JSON.stringify(body);
@@ -390,7 +413,8 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
       const titles = row.plan_id
         ? await deps.ownSessionPlanTitles(auth.token, auth.extra.userId, [row.plan_id])
         : new Map<string, string>();
-      const session = workoutSessionDetail(row, titles);
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const session = { ...workoutSessionDetail(row, titles, day.timeZone), time_zone: day.timeZone };
       return { content: [{ type: 'text', text: JSON.stringify(session) }], structuredContent: { session } };
     },
   );
@@ -469,7 +493,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Weekly totals',
       description:
-        'Totals per week (activity count, distance, elapsed time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Apple Health, Health Connect, Strava and Garmin activities are not included.',
+        'Totals per week (activity count, distance, elapsed time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Distance and count cover every activity type, rides and walks too; by_activity_type splits them. Apple Health, Health Connect, Strava and Garmin activities are not included: each week\'s "hidden_activity_count" says how many were left out, and a week where it is above 0 is a partial total, never proof of a light week. "complete" is false whenever the totals are partial, and "partial_because" says why: "hidden_activities" or "too_many_activities" (more than one read returns). Elevation gain is the sum over the activities that have one, with "activities_without_elevation" counting the rest, and null when none has: unknown, not flat. "marked_done" counts planned workouts ticked done with no run behind them, at their planned distance; it is in none of the other figures, so report it separately as planned distance, not as distance run.',
       inputSchema: fromJsonSchema<{ weeks?: number }>({
         type: 'object',
         properties: {
@@ -488,16 +512,29 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
       const auth = connectorAuth(ctx.http?.authInfo);
       const weeks = args.weeks ?? WEEKLY_TOTALS_DEFAULT_WEEKS;
       const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
-      const { sinceIso } = weeklyWindow(day, weeks);
-      const rows = await deps.listRecentRuns(auth.token, auth.extra.userId, { sinceIso, limit: WEEKLY_TOTALS_MAX_ROWS });
-      const totals = weeklyTotals(rows, day, weeks);
+      const { firstWeekStart, sinceIso } = weeklyWindow(day, weeks);
+      const window = { fromDay: firstWeekStart, toDay: day.todayIso };
+      const [rows, hidden, marked] = await Promise.all([
+        deps.listRecentRuns(auth.token, auth.extra.userId, { sinceIso, limit: WEEKLY_TOTALS_MAX_ROWS }),
+        deps.hiddenRunCounts(auth.token, window),
+        deps.markedDoneWorkouts(auth.token, window),
+      ]);
+      const totals = weeklyTotals(rows, day, weeks, hidden, marked);
+      const hiddenCount = hiddenTotal(hidden);
+      const partialBecause = [
+        ...(hiddenCount > 0 ? ['hidden_activities'] : []),
+        ...(rows.length >= WEEKLY_TOTALS_MAX_ROWS ? ['too_many_activities'] : []),
+      ];
       const body = {
         week_start_day: day.weekStartDay,
         time_zone: day.timeZone,
-        complete: rows.length < WEEKLY_TOTALS_MAX_ROWS,
+        complete: partialBecause.length === 0,
+        partial_because: partialBecause,
+        hidden_activity_count: hiddenCount,
         weeks: totals,
       };
-      const empty = totals.every((w) => w.activity_count === 0) ? `No activities in the last ${weeks} weeks.` : null;
+      const nothing = totals.every((w) => w.activity_count + w.hidden_activity_count + w.marked_done.count === 0);
+      const empty = nothing ? `No activities in the last ${weeks} weeks.` : null;
       return textResult(empty, body);
     },
   );
@@ -591,14 +628,19 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Personal records',
       description:
-        'Your fastest time at each standard distance (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon) and the date it was set. Records set in Apple Health, Health Connect, Strava or Garmin activities are not included.',
+        'Your fastest time Claude can see at each standard distance you have run (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon) and the day it was set in your own time zone. Apple Health, Health Connect, Strava and Garmin activities are not included. When one of those holds a faster time, "faster_time_hidden" is true: the time given is then your best among the rest, not your record, or null when every run at that distance was left out. Say so rather than calling it the record. "entered_by_hand" is true when the time comes from a run that was typed in, not recorded.',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: READ_ONLY,
     },
     async (_args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
-      const records = summarizePersonalRecords(await deps.listPersonalRecords(auth.token, auth.extra.userId));
-      return textResult(records.length === 0 ? 'No personal records yet.' : null, { records });
+      const [prefs, rows] = await Promise.all([
+        deps.readTrainingPrefs(auth.token, auth.extra.userId),
+        deps.listPersonalRecords(auth.token, auth.extra.userId),
+      ]);
+      const day = dayContext(prefs, now());
+      const records = summarizePersonalRecords(rows, day.timeZone);
+      return textResult(records.length === 0 ? 'No personal records yet.' : null, { time_zone: day.timeZone, records });
     },
   );
 }
