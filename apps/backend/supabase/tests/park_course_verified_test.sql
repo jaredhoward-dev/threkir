@@ -49,11 +49,18 @@ insert into parks (id, slug, name, agency, region_code, country_code, timezone, 
 values ('f1f1f1f1-0000-0000-0000-0000000000a1', 'verified-state-park', 'Verified State Park',
         'state', 'US-VA', 'US', 'America/New_York', true);
 
-insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source)
+-- The loop's route, which run P follows: the pass writes a time that counts
+-- only for a course the run chose (20280225100000).
+insert into routes (id, user_id, name, waypoints, distance_m, is_public)
+values ('f1f1f1f1-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000f1006', 'Verified Loop',
+        '[{"lat":37.2,"lng":-77.2},{"lat":37.204,"lng":-77.2}]', 450, true);
+
+insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source, route_id)
 values ('f1f1f1f1-0000-0000-0000-0000000000c1', 'f1f1f1f1-0000-0000-0000-0000000000a1',
-        'f1f1f1f1-0000-0000-0000-0000000000e1', 'verified-loop', 'loop', 'osm'),
+        'f1f1f1f1-0000-0000-0000-0000000000e1', 'verified-loop', 'loop', 'osm',
+        'f1f1f1f1-0000-0000-0000-0000000000d1'),
        ('f1f1f1f1-0000-0000-0000-0000000000c2', 'f1f1f1f1-0000-0000-0000-0000000000a1',
-        'f1f1f1f1-0000-0000-0000-0000000000e2', 'verified-spur', 'out_and_back', 'osm');
+        'f1f1f1f1-0000-0000-0000-0000000000e2', 'verified-spur', 'out_and_back', 'osm', null);
 
 create temp table pcv_efforts (run_id uuid, user_id uuid, source text, provenance text, t integer, at timestamptz);
 insert into pcv_efforts values
@@ -94,10 +101,11 @@ where run_id <> 'f2f2f2f2-0000-0000-0000-000000000004'
 on conflict (run_id) do nothing;
 
 -- P: a fresh app run with its stored track, not yet scored.
-insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, metadata, is_public, track_url)
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, metadata, is_public, track_url, route_id)
 values ('f2f2f2f2-0000-0000-0000-000000000007', '00000000-0000-0000-0000-0000000f1006',
         '2026-10-21T14:00:00Z', 5000, 1200, 'app', 'run', '{}', true,
-        '00000000-0000-0000-0000-0000000f1006/f2f2f2f2-0000-0000-0000-000000000007.json.gz');
+        '00000000-0000-0000-0000-0000000f1006/f2f2f2f2-0000-0000-0000-000000000007.json.gz',
+        'f1f1f1f1-0000-0000-0000-0000000000d1');
 insert into storage.objects (bucket_id, name, version, metadata)
 values ('runs', '00000000-0000-0000-0000-0000000f1006/f2f2f2f2-0000-0000-0000-000000000007.json.gz',
         'p1', '{"eTag":"etag-p1"}');
