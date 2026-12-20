@@ -7,14 +7,15 @@
 --   2. mcp_personal_records gives the best eligible run per distance, says
 --      when a left-out activity is faster, keeps a distance with no eligible
 --      run, and marks a typed-in time. With nothing left out it answers
---      exactly what the personal_records cache holds.
+--      exactly what the personal_records cache holds, and the refresher keeps
+--      no second copy of the rule.
 --   3. mcp_hand_entered_runs, mcp_run_laps and mcp_marked_done_workouts answer
 --      for the caller's own rows only, and never for a left-out run.
 --   4. A revoked grant reads nothing from any of them.
 --   5. Only mcp_connector and service_role can call them; the private helpers
 --      are callable by no client role.
 begin;
-select plan(27);
+select plan(28);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -142,6 +143,10 @@ select results_eq(
 
 -- ── 5. Grants ──
 reset role;
+select ok(
+  (select p.prosrc like '%private.personal_record_candidates(%' and p.prosrc not like '%fastest_5k_s%'
+     from pg_proc p where p.oid = 'public.refresh_personal_records_for_user(uuid)'::regprocedure),
+  'the cache refresher ranks private.personal_record_candidates, not a copy of its rule');
 select is(
   array(select r from unnest(array['anon', 'authenticated', 'mcp_connector', 'service_role']) r
          where has_function_privilege(r, f.sig, 'execute') order by r),
