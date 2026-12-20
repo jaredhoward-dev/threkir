@@ -722,6 +722,15 @@ and install from there.
     in this release**, only in a later one, after the new `mcp` function is
     live.
 
+  - A new `web@*` or phone build against a database still on the old
+    `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the
+    old function stores the `new_weekly_goal` request as an ordinary settings
+    key instead of applying it to `weekly_mileage_goal_m`, so the goal the
+    runner set never takes effect.
+  - Phone builds older than this release still clear an easy run's steps when
+    the runner edits only its note.
+
+  Both are why `backend@*` ships before `web@*` and the phones (step 2 above).
   The release after this one drops the two row policies and the column grants
   they stand in for (followups.md, "Drop the connector's heart-rate row
   policies").
