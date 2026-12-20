@@ -1,19 +1,22 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
 	checkPlugin,
 	frontMatter,
-	HANDLER_PATH,
+	connectorFields,
+	connectorTools,
+	MCP_DIR,
 	pluginDirs,
 	readmeWords,
 	registeredTools,
+	toolRefs,
 } from './check_claude_plugin.mjs';
 
-const TOOLS = registeredTools(readFileSync(HANDLER_PATH, 'utf8'));
+const TOOLS = connectorTools();
 
 /** @param {(dir: string) => void} edit */
 function withCopy(edit) {
@@ -34,10 +37,32 @@ function rewrite(dir, rel, f) {
 	writeFileSync(p, f(readFileSync(p, 'utf8')));
 }
 
-test('handler.ts registers the read and write tools the skills rely on', () => {
-	for (const t of ['get_weekly_totals', 'list_recent_runs', 'get_training_plan', 'list_workout_sessions', 'list_upcoming_races', 'move_planned_workout']) {
+test('the connector registers the read and write tools the skills rely on, from every file that registers one', () => {
+	for (const t of ['get_weekly_totals', 'list_recent_runs', 'get_training_plan', 'list_workout_sessions', 'list_upcoming_races', 'draft_plan_change', 'save_plan_change', 'undo_plan_change']) {
 		assert.ok(TOOLS.has(t), t);
 	}
+	assert.ok(!TOOLS.has('move_planned_workout'), 'the old move tool is gone, so no skill may name it');
+	const registering = readdirSync(MCP_DIR).filter(
+		(f) => f.endsWith('.ts') && !f.endsWith('.test.ts') && registeredTools(readFileSync(join(MCP_DIR, f), 'utf8')).size > 0,
+	);
+	assert.ok(registering.length > 1, 'tools are registered in more than handler.ts');
+});
+
+test('a tool reference is any backticked name starting with a registered tool\'s first word, so a new verb needs no list', () => {
+	const tools = new Set(['draft_plan_change', 'list_recent_runs']);
+	const fields = new Set(['draft_id']);
+	assert.deepEqual(toolRefs('Call `draft_plan_change`, then `draft_plan_changes`; pass `draft_id`, `workout_id` and `list_runs`.', tools, fields), [
+		'draft_plan_change',
+		'draft_plan_changes',
+		'list_runs',
+	]);
+});
+
+test('a skill naming an unregistered tool with a verb the old list lacked fails', () => {
+	const errors = withCopy((d) =>
+		rewrite(d, 'skills/race-week-taper-check/SKILL.md', (s) => s.replace('`save_plan_change`', '`save_plan_changes`')),
+	);
+	assert.ok(errors.some((e) => /race-week-taper-check.*`save_plan_changes`/.test(e)), errors.join('\n'));
 });
 
 test('every plugin in the tree passes', () => {
@@ -46,7 +71,13 @@ test('every plugin in the tree passes', () => {
 	for (const dir of dirs) assert.deepEqual(checkPlugin(dir, TOOLS), [], dir);
 });
 
-test('a skill naming a tool handler.ts does not register fails, naming both', () => {
+test('the connector\'s argument names are fields, never tools', () => {
+	const fields = connectorFields();
+	for (const f of ['draft_id', 'change_id', 'workout_id']) assert.ok(fields.has(f), f);
+	for (const t of TOOLS) assert.ok(!fields.has(t), `${t} is read as a field`);
+});
+
+test('a skill naming a tool the connector does not register fails, naming both', () => {
 	const errors = withCopy((d) =>
 		rewrite(d, 'skills/weekly-training-review/SKILL.md', (s) => s.replace('`get_weekly_totals`', '`get_week_totals`')),
 	);
