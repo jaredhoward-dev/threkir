@@ -3,7 +3,7 @@
 -- value in cron.job_run_details, only an error's text.
 
 begin;
-select plan(5);
+select plan(6);
 
 select is(private.raise_when_alerting('probe', '{"n": 0}'::jsonb, false), '{"n": 0}'::jsonb,
   'a quiet check passes its summary through');
@@ -11,6 +11,14 @@ select is(private.raise_when_alerting('probe', '{"n": 0}'::jsonb, null), '{"n": 
   'an unknown condition does not raise');
 select throws_ok($$ select private.raise_when_alerting('probe', '{"n": 3}'::jsonb, true) $$,
   'P0001', 'probe alerting: {"n": 3}', 'an alerting check fails the run, with its summary as the message');
+-- jobs_failed_summary's shape: a job's last_error can hold personal data, and
+-- cron.job_run_details keeps the message with no purge.
+select throws_ok($$ select private.raise_when_alerting('probe',
+    '{"failed_count": 2, "by_kind": {"safety_email": 2}, "by_note": {"a": "text"}, "late": true,
+      "sample": [{"id": 7, "kind": "safety_email", "last_error": "smtp refused runner@example.com"}],
+      "checked_at": "2026-12-20T00:00:00Z"}'::jsonb, true) $$,
+  'P0001', 'probe alerting: {"late": true, "by_kind": {"safety_email": 2}, "failed_count": 2}',
+  'the message keeps counts, flags and numeric tallies, never a sample, an error''s text or a time');
 
 select is(
   (select count(*)::int from cron.job

@@ -82,16 +82,30 @@ comment on function public.mcp_tool_failures_summary(interval) is
   'limit_unavailable) inside the window, for the observability scraper. Counts '
   'and tool names only. Route the scraper on alerting = true.';
 
--- Shared by every alert job: pass the summary through, or fail the run with it.
+-- Shared by every alert job: pass the summary through, or fail the run with
+-- the counts in it. The message stays in cron.job_run_details, which nothing
+-- purges, so it carries numbers, flags and `by_*` tallies only: never a sample,
+-- an id, a worker name or an error's text (jobs_failed_summary's sample holds
+-- each job's last_error), whatever a summary adds later.
 create or replace function private.raise_when_alerting(p_job text, p_summary jsonb, p_alerting boolean)
 returns jsonb
 language plpgsql
 stable
 set search_path = ''
 as $$
+declare
+  v_counts jsonb;
 begin
   if coalesce(p_alerting, false) then
-    raise exception '% alerting: %', p_job, p_summary using errcode = 'P0001';
+    select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb)
+      into v_counts
+      from jsonb_each(p_summary) e
+     where jsonb_typeof(e.value) in ('number', 'boolean')
+        or (e.key like 'by\_%'
+            and jsonb_typeof(e.value) = 'object'
+            and not exists (
+              select 1 from jsonb_each(e.value) t where jsonb_typeof(t.value) <> 'number'));
+    raise exception '% alerting: %', p_job, v_counts using errcode = 'P0001';
   end if;
   return p_summary;
 end;
