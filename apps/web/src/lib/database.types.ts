@@ -2301,6 +2301,7 @@ export type Database = {
           item_name: string
           last_modified_at: string
           meal_slot: string | null
+          product_ref: string | null
           protein_g: number | null
           saturated_fat_g: number | null
           sodium_mg: number | null
@@ -2321,6 +2322,7 @@ export type Database = {
           item_name: string
           last_modified_at?: string
           meal_slot?: string | null
+          product_ref?: string | null
           protein_g?: number | null
           saturated_fat_g?: number | null
           sodium_mg?: number | null
@@ -2341,6 +2343,7 @@ export type Database = {
           item_name?: string
           last_modified_at?: string
           meal_slot?: string | null
+          product_ref?: string | null
           protein_g?: number | null
           saturated_fat_g?: number | null
           sodium_mg?: number | null

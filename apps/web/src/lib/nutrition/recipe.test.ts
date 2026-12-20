@@ -123,8 +123,8 @@ test('recipeFromEntries coerces numeric strings and rejects NaN macros', () => {
 	assert.equal(d.ingredients[0].proteinG, null);
 });
 
-test('recipeFromEntries preserves the Open Food Facts external_id', () => {
-	const d = recipeFromEntries('x', [entry('Oats', { external_id: 'off:123' })]);
+test('recipeFromEntries preserves the Open Food Facts product', () => {
+	const d = recipeFromEntries('x', [entry('Oats', { product_ref: 'off:123' })]);
 	assert.equal(d.ingredients[0].externalId, 'off:123');
 });
 
@@ -241,7 +241,7 @@ test('logInputFromRecipe yields one entry with the recipe name + summed macros',
 	assert.equal(input.itemName, 'R');
 	assert.equal(input.calories, 405);
 	assert.equal(input.proteinG, 10);
-	assert.equal(input.externalId, null);
+	assert.equal(input.productRef, null);
 });
 
 test('logInputFromRecipe uses the recipe default slot over the override', () => {

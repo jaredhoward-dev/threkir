@@ -197,6 +197,61 @@ test.describe('/nutrition — manual log, render, water', () => {
 		}
 	});
 
+	test('the same catalogue food logs twice, and its saved meal logs again', async ({ page }) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const item = `E2E Repeat ${stamp}`;
+		const meal = `E2E Repeat meal ${stamp}`;
+		await page.route('**/world.openfoodfacts.org/**', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					products: [{ code: `${stamp}`, product_name: item, nutriments: { 'energy-kcal_100g': 100 } }]
+				})
+			})
+		);
+		const logged = () =>
+			readRows(
+				'food_log by user_id+item_name',
+				admin
+					.from('food_log')
+					.select('id, product_ref, external_id')
+					.eq('user_id', USER_A.id)
+					.eq('item_name', item)
+			);
+		try {
+			for (let i = 0; i < 2; i++) {
+				await page.goto('/nutrition/log');
+				await page.getByTestId('food-search').fill('repeat');
+				await page.getByRole('button', { name: item }).click();
+				await page.getByTestId('confirm-log').click();
+				await expect(page).toHaveURL(/\/nutrition$/, { timeout: 10_000 });
+			}
+			const rows = await logged();
+			expect(rows.map((r) => [r.product_ref, r.external_id])).toEqual([
+				[`off:${stamp}`, null],
+				[`off:${stamp}`, null]
+			]);
+
+			const { data: template } = await admin
+				.from('meal_templates')
+				.insert({ user_id: USER_A.id, name: meal, item_count: 1 })
+				.select('id')
+				.single();
+			await admin
+				.from('meal_template_items')
+				.insert({ template_id: template!.id, position: 0, item_name: item, external_id: `off:${stamp}` });
+			await page.goto('/nutrition');
+			const row = page.getByTestId('meal-templates').locator('.template-row', { hasText: meal });
+			await row.getByTestId('log-template').click();
+			await expect.poll(async () => (await logged()).length).toBe(3);
+		} finally {
+			await admin.from('food_log').delete().eq('user_id', USER_A.id).eq('item_name', item);
+			await admin.from('meal_templates').delete().eq('user_id', USER_A.id).eq('name', meal);
+		}
+	});
+
 	test('a failed Open Food Facts search shows a retry state, not a misleading "no matches"', async ({
 		page
 	}) => {
