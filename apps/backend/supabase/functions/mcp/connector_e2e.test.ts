@@ -38,6 +38,7 @@ const ALEX = { email: 'alex@test.com', password: 'testtest' };
 const SEED_CLUB_PLAN_ID = '5e551011-0000-0000-0000-000000000001';
 
 const READ_TOOLS = [
+  'get_run',
   'get_session_plan',
   'get_training_plan',
   'get_weekly_totals',
@@ -486,8 +487,16 @@ Deno.test({
         assert(!('track_url' in r) && !('metadata' in r) && !('notes' in r), 'no track, metadata or notes in a run');
       }
 
+      const logged = recent.runs.find((r: { run_id: string }) => r.run_id === loggedRunId);
+      assertEquals(logged.entry, 'by_hand', 'a run logged by hand says so');
+      assert(typeof recent.hidden_activity_count === 'number', 'the list counts what it left out');
+      const one = ok(await runnerMcp.call('get_run', { run_id: loggedRunId }), 'get_run');
+      assertEquals([one.run.entry, one.run.laps], ['by_hand', []]);
+      refused(await runnerMcp.call('get_run', { run_id: athleteRunId }), "get_run on the athlete's run");
+
       const weekly = ok(await runnerMcp.call('get_weekly_totals', { weeks: 8 }), 'get_weekly_totals');
       assert(Array.isArray(weekly.weeks) && weekly.weeks.length > 0, 'weekly totals carry weeks');
+      assertEquals(weekly.complete, weekly.hidden_activity_count === 0, 'totals are complete only with nothing hidden');
 
       ok(await runnerMcp.call('list_upcoming_races', {}), 'list_upcoming_races');
       const prs = ok(await runnerMcp.call('list_personal_records', {}), 'list_personal_records');

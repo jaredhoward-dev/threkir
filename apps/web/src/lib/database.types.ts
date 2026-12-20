@@ -9582,6 +9582,19 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_hand_entered_runs: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          run_id: string
+        }[]
+      }
+      mcp_hidden_run_counts: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          hidden_count: number
+          week_start: string
+        }[]
+      }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
@@ -9605,6 +9618,14 @@ export type Database = {
           started_at: string
         }[]
       }
+      mcp_marked_done_workouts: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          kind: string
+          scheduled_date: string
+          target_distance_m: number
+        }[]
+      }
       mcp_move_planned_workout: {
         Args: { p_new_date: string; p_workout_id: string }
         Returns: {
@@ -9612,6 +9633,16 @@ export type Database = {
           swapped_workout_id: string
           to_date: string
           workout_id: string
+        }[]
+      }
+      mcp_personal_records: {
+        Args: never
+        Returns: {
+          achieved_at: string
+          best_time_s: number
+          distance: string
+          entered_by_hand: boolean
+          faster_hidden: boolean
         }[]
       }
       mcp_plan_workouts: {
@@ -9652,6 +9683,12 @@ export type Database = {
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
+      }
+      mcp_run_laps: {
+        Args: { p_run_id: string }
+        Returns: {
+          lap: Json
+        }[]
       }
       mcp_session_workouts: {
         Args: {

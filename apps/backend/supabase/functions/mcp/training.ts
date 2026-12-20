@@ -12,6 +12,7 @@
 import { pickCurrentPlan, type PlanWorkoutStatus, planWorkoutStatus } from './plan_current.ts';
 import { planRaces } from './plan_races.ts';
 import { isPlausibleRunDuration, kmOf, type RunRow } from './lib.ts';
+import { localDateTime } from './local_time.ts';
 
 export const WEEKLY_TOTALS_DEFAULT_WEEKS = 4;
 export const WEEKLY_TOTALS_MAX_WEEKS = 26;
@@ -63,14 +64,7 @@ export function resolveTimeZone(value: unknown): string {
 
 /// The calendar day (`yyyy-mm-dd`) an instant falls on in `timeZone`.
 export function localDate(ms: number, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(ms));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
+  return localDateTime(ms, timeZone).date;
 }
 
 /// The instant `ms` reads in `timeZone` minus `ms`: the zone's UTC offset then.
@@ -150,16 +144,48 @@ export interface WeekTotal {
   activity_count: number;
   distance_km: number;
   duration_s: number;
-  elevation_gain_m: number;
+  /// The climb of the activities that carry one; null when none of them does,
+  /// because an unknown climb is not a flat week. 0 for a week with nothing in it.
+  elevation_gain_m: number | null;
+  activities_without_elevation: number;
   by_activity_type: Record<string, { count: number; distance_km: number }>;
+  /// Activities left out of every figure above because of their source.
+  hidden_activity_count: number;
+  /// Planned workouts ticked done with no run behind them: in no figure above.
+  marked_done: { count: number; planned_distance_km: number };
+}
+
+/// A week (`week_start`) and how many of its activities were left out.
+export interface HiddenRunCount {
+  week_start: string;
+  hidden_count: number;
+}
+
+/// A planned workout ticked done by hand, with no linked run.
+export interface MarkedDoneRow {
+  scheduled_date: string;
+  kind: string;
+  target_distance_m: number | null;
+}
+
+export function hiddenTotal(counts: readonly HiddenRunCount[]): number {
+  return counts.reduce((sum, c) => sum + c.hidden_count, 0);
 }
 
 /// Newest week first, every week in the window present even when empty.
-export function weeklyTotals(rows: RunRow[], ctx: DayContext, weeks: number): WeekTotal[] {
+/// `marked` follows web `markedDoneTally` (training/goals.ts): a walk_run
+/// counts as a session but adds no distance, its target being an estimate.
+export function weeklyTotals(
+  rows: RunRow[],
+  ctx: DayContext,
+  weeks: number,
+  hidden: readonly HiddenRunCount[] = [],
+  marked: readonly MarkedDoneRow[] = [],
+): WeekTotal[] {
   const { firstWeekStart } = weeklyWindow(ctx, weeks);
-  const acc = new Map<string, { count: number; m: number; s: number; gain: number; types: Map<string, { count: number; m: number }> }>();
+  const acc = new Map<string, { count: number; m: number; s: number; gain: number; noGain: number; types: Map<string, { count: number; m: number }> }>();
   for (let i = 0; i < weeks; i++) {
-    acc.set(addDays(firstWeekStart, 7 * i), { count: 0, m: 0, s: 0, gain: 0, types: new Map() });
+    acc.set(addDays(firstWeekStart, 7 * i), { count: 0, m: 0, s: 0, gain: 0, noGain: 0, types: new Map() });
   }
   for (const r of rows) {
     const day = localDate(Date.parse(r.started_at), ctx.timeZone);
@@ -169,11 +195,22 @@ export function weeklyTotals(rows: RunRow[], ctx: DayContext, weeks: number): We
     w.count += 1;
     w.m += r.distance_m;
     if (isPlausibleRunDuration(r.duration_s)) w.s += r.duration_s;
-    w.gain += r.elevation_gain_m ?? 0;
+    if (r.elevation_gain_m === null) w.noGain += 1;
+    else w.gain += r.elevation_gain_m;
     const t = w.types.get(r.activity_type) ?? { count: 0, m: 0 };
     t.count += 1;
     t.m += r.distance_m;
     w.types.set(r.activity_type, t);
+  }
+  const hiddenByWeek = new Map(hidden.map((h) => [h.week_start, h.hidden_count]));
+  const markedByWeek = new Map<string, { count: number; m: number }>();
+  for (const m of marked) {
+    if (m.scheduled_date > ctx.todayIso) continue;
+    const start = weekStartDate(m.scheduled_date, ctx.weekStartDay);
+    const t = markedByWeek.get(start) ?? { count: 0, m: 0 };
+    t.count += 1;
+    if (m.kind !== 'walk_run') t.m += m.target_distance_m ?? 0;
+    markedByWeek.set(start, t);
   }
   const currentWeek = weekStartDate(ctx.todayIso, ctx.weekStartDay);
   return [...acc.entries()].reverse().map(([start, w]) => ({
@@ -183,10 +220,16 @@ export function weeklyTotals(rows: RunRow[], ctx: DayContext, weeks: number): We
     activity_count: w.count,
     distance_km: km(w.m),
     duration_s: w.s,
-    elevation_gain_m: Math.round(w.gain),
+    elevation_gain_m: w.count > 0 && w.noGain === w.count ? null : Math.round(w.gain),
+    activities_without_elevation: w.noGain,
     by_activity_type: Object.fromEntries(
       [...w.types.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, { count: v.count, distance_km: km(v.m) }]),
     ),
+    hidden_activity_count: hiddenByWeek.get(start) ?? 0,
+    marked_done: {
+      count: markedByWeek.get(start)?.count ?? 0,
+      planned_distance_km: km(markedByWeek.get(start)?.m ?? 0),
+    },
   }));
 }
 
@@ -674,15 +717,22 @@ export function upcomingRaces(plans: PlanRow[], raceRows: PlanWorkoutRow[], toda
 
 export interface PersonalRecordRow {
   distance: string;
-  best_time_s: number;
-  achieved_at: string;
+  /// Null, with `achieved_at`, when every run at the distance is left out.
+  best_time_s: number | null;
+  achieved_at: string | null;
+  entered_by_hand: boolean;
+  faster_hidden: boolean;
 }
 
 export interface PersonalRecordSummary {
   distance: string;
   distance_km: number | null;
-  best_time_s: number;
-  achieved_at: string;
+  best_time_s: number | null;
+  achieved_at: string | null;
+  local_date: string | null;
+  entered_by_hand: boolean;
+  /// An activity the connector leaves out holds a faster time.
+  faster_time_hidden: boolean;
 }
 
 /// The `personal_records.distance` brackets, shortest first, at their
@@ -698,7 +748,7 @@ export const PR_BRACKET_METRES: Record<string, number> = {
   marathon: 42195,
 };
 
-export function summarizePersonalRecords(rows: PersonalRecordRow[]): PersonalRecordSummary[] {
+export function summarizePersonalRecords(rows: PersonalRecordRow[], timeZone: string): PersonalRecordSummary[] {
   const order = Object.keys(PR_BRACKET_METRES);
   const rank = (d: string) => (order.includes(d) ? order.indexOf(d) : order.length);
   return [...rows]
@@ -710,6 +760,9 @@ export function summarizePersonalRecords(rows: PersonalRecordRow[]): PersonalRec
         distance_km: m === null ? null : Math.round(m) / 1000,
         best_time_s: r.best_time_s,
         achieved_at: r.achieved_at,
+        local_date: r.achieved_at === null ? null : localDate(Date.parse(r.achieved_at), timeZone),
+        entered_by_hand: r.entered_by_hand,
+        faster_time_hidden: r.faster_hidden,
       };
     });
 }

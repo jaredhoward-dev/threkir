@@ -7,9 +7,11 @@ import {
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
   resourceUrl,
+  runEntry,
   sessionCheckFromStatus,
   summarizeRun,
 } from './lib.ts';
+import { localDateTime } from './local_time.ts';
 
 function jwt(payload: Record<string, unknown>): string {
   const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -23,6 +25,25 @@ Deno.test('health-platform, Strava and Garmin runs are excluded; the app\'s own,
   for (const kept of ['app', 'watch', 'parkrun', 'race']) {
     assertEquals((EXCLUDED_RUN_SOURCES as readonly string[]).includes(kept), false, kept);
   }
+});
+
+Deno.test('the database hides the same sources: private.mcp_source_hidden', async () => {
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280302100000_mcp_run_reads.sql', import.meta.url));
+  const body = sql.slice(sql.indexOf('function private.mcp_source_hidden'));
+  const list = body.match(/p_source in \(([^)]*)\)/)?.[1] ?? '';
+  assertEquals([...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort(), [...EXCLUDED_RUN_SOURCES].sort());
+});
+
+Deno.test('a run\'s entry: typed in wins over its source, an official result is imported', () => {
+  assertEquals(runEntry('app', true), 'by_hand');
+  assertEquals(runEntry('race', true), 'by_hand');
+  assertEquals(['app', 'watch', 'parkrun', 'race'].map((s) => runEntry(s, false)), ['recorded', 'recorded', 'imported', 'imported']);
+});
+
+Deno.test('localDateTime reads the wall clock of the zone, midnight as 00:00, across a clock change', () => {
+  assertEquals(localDateTime(Date.parse('2026-12-18T03:30:00Z'), 'America/New_York'), { date: '2026-12-17', time: '22:30' });
+  assertEquals(localDateTime(Date.parse('2026-12-18T05:00:00Z'), 'America/New_York'), { date: '2026-12-18', time: '00:00' });
+  assertEquals(localDateTime(Date.parse('2026-11-01T06:30:00Z'), 'America/New_York'), { date: '2026-11-01', time: '01:30' });
 });
 
 Deno.test('resourceUrl appends the function path once, whatever the trailing slash', () => {
@@ -80,10 +101,12 @@ Deno.test('summarizeRun returns rounded summary fields only', () => {
     elevation_gain_m: 87.6,
     is_dnf: false,
     source: 'app',
-  });
+  }, 'UTC', false);
   assertEquals(s, {
     run_id: 'r1',
     started_at: '2026-12-10T07:00:00Z',
+    local_date: '2026-12-10',
+    local_time: '07:00',
     activity_type: 'run',
     distance_km: 10.12,
     duration_s: 3000,
@@ -91,6 +114,7 @@ Deno.test('summarizeRun returns rounded summary fields only', () => {
     elevation_gain_m: 88,
     did_not_finish: false,
     source: 'app',
+    entry: 'recorded',
   });
 });
 
@@ -104,7 +128,7 @@ Deno.test('summarizeRun has no pace for a zero-distance activity', () => {
     elevation_gain_m: null,
     is_dnf: false,
     source: 'app',
-  });
+  }, 'UTC', false);
   assertEquals(s.pace_s_per_km, null);
   assertEquals(s.elevation_gain_m, null);
 });
@@ -119,7 +143,7 @@ Deno.test('summarizeRun gives a repaired 864000 s run no duration and no pace', 
     elevation_gain_m: null,
     is_dnf: false,
     source: 'app',
-  });
+  }, 'UTC', false);
   assertEquals([s.duration_s, s.pace_s_per_km], [null, null]);
 });
 

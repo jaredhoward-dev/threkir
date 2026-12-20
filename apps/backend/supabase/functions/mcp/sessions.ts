@@ -6,6 +6,7 @@
 /// plan linkage registers. A row is parsed defensively: a malformed step
 /// result is dropped, never passed through, because the bag has no schema.
 
+import { localDateTime } from './local_time.ts';
 import { addDays, type DayContext, localDayStart } from './training.ts';
 
 export const SESSIONS_DEFAULT_DAYS = 30;
@@ -159,7 +160,10 @@ export function parseCheckin(raw: unknown): SessionCheckin | null {
 
 export interface WorkoutSessionSummary {
   workout_id: string;
+  /// The UTC instant; `local_date` and `local_time` are the runner's own.
   started_at: string;
+  local_date: string;
+  local_time: string;
   plan_id: string | null;
   plan_title: string | null;
   duration_s: number | null;
@@ -178,13 +182,17 @@ export interface WorkoutSessionSummary {
 export function summarizeWorkoutSession(
   row: SessionWorkoutRow,
   planTitles: ReadonlyMap<string, string>,
+  timeZone: string,
 ): WorkoutSessionSummary {
+  const local = localDateTime(Date.parse(row.started_at), timeZone);
   // Rests are never counted, matching computeSessionAdherence (decisions § 3033).
   const steps = parseStepResults(row.step_results).filter((s) => s.kind !== 'rest');
   const skipped = steps.filter((s) => s.status === 'skipped');
   return {
     workout_id: row.id,
     started_at: row.started_at,
+    local_date: local.date,
+    local_time: local.time,
     plan_id: row.plan_id,
     plan_title: (row.plan_id ? planTitles.get(row.plan_id) : undefined) ?? row.title,
     duration_s: row.duration_s,
@@ -204,8 +212,9 @@ export interface WorkoutSessionDetail extends WorkoutSessionSummary {
 export function workoutSessionDetail(
   row: SessionWorkoutRow,
   planTitles: ReadonlyMap<string, string>,
+  timeZone: string,
 ): WorkoutSessionDetail {
-  return { ...summarizeWorkoutSession(row, planTitles), steps: parseStepResults(row.step_results) };
+  return { ...summarizeWorkoutSession(row, planTitles, timeZone), steps: parseStepResults(row.step_results) };
 }
 
 export interface SessionPlanRow {

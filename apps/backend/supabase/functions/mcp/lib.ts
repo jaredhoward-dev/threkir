@@ -3,6 +3,8 @@
 /// check that tells a connector's OAuth token from a first-party app session,
 /// and the run summary shape the tools return.
 
+import { localDateTime } from './local_time.ts';
+
 /// Runs whose data came through a platform whose terms limit passing it to a
 /// third party or an AI stay out, and their HR and records go with them:
 /// - healthkit, healthconnect: until counsel clears it (Apple App Review
@@ -128,9 +130,21 @@ export function kmOf(metres: number): number {
   return Math.round((metres / 1000) * 100) / 100;
 }
 
+/// How a run got here. `by_hand` is a time somebody typed in, so it is not a
+/// measurement; `imported` is an official result (parkrun, a race).
+export type RunEntry = 'recorded' | 'by_hand' | 'imported';
+
+export function runEntry(source: string, byHand: boolean): RunEntry {
+  if (byHand) return 'by_hand';
+  return source === 'parkrun' || source === 'race' ? 'imported' : 'recorded';
+}
+
 export interface RunSummary {
   run_id: string;
+  /// The UTC instant; `local_date` and `local_time` are the runner's own.
   started_at: string;
+  local_date: string;
+  local_time: string;
   activity_type: string;
   distance_km: number;
   /// Elapsed seconds; null for a repaired row with no real duration.
@@ -140,15 +154,19 @@ export interface RunSummary {
   elevation_gain_m: number | null;
   did_not_finish: boolean;
   source: string;
+  entry: RunEntry;
 }
 
 /// Summary only: no track, coordinates, HR, notes or provider ids.
-export function summarizeRun(row: RunRow): RunSummary {
+export function summarizeRun(row: RunRow, timeZone: string, byHand: boolean): RunSummary {
+  const local = localDateTime(Date.parse(row.started_at), timeZone);
   const km = row.distance_m / 1000;
   const plausible = isPlausibleRunDuration(row.duration_s);
   return {
     run_id: row.id,
     started_at: row.started_at,
+    local_date: local.date,
+    local_time: local.time,
     activity_type: row.activity_type,
     distance_km: kmOf(row.distance_m),
     duration_s: plausible ? row.duration_s : null,
@@ -156,5 +174,6 @@ export function summarizeRun(row: RunRow): RunSummary {
     elevation_gain_m: row.elevation_gain_m === null ? null : Math.round(row.elevation_gain_m),
     did_not_finish: row.is_dnf,
     source: row.source,
+    entry: runEntry(row.source, byHand),
   };
 }
