@@ -2297,9 +2297,11 @@ export type Database = {
           fat_g: number | null
           fiber_g: number | null
           id: string
+          is_estimate: boolean
           is_public: boolean
           item_name: string
           last_modified_at: string
+          logged_by_connector: boolean
           meal_slot: string | null
           protein_g: number | null
           saturated_fat_g: number | null
@@ -2317,9 +2319,11 @@ export type Database = {
           fat_g?: number | null
           fiber_g?: number | null
           id?: string
+          is_estimate?: boolean
           is_public?: boolean
           item_name: string
           last_modified_at?: string
+          logged_by_connector?: boolean
           meal_slot?: string | null
           protein_g?: number | null
           saturated_fat_g?: number | null
@@ -2337,9 +2341,11 @@ export type Database = {
           fat_g?: number | null
           fiber_g?: number | null
           id?: string
+          is_estimate?: boolean
           is_public?: boolean
           item_name?: string
           last_modified_at?: string
+          logged_by_connector?: boolean
           meal_slot?: string | null
           protein_g?: number | null
           saturated_fat_g?: number | null
@@ -9574,6 +9580,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      mcp_delete_food_entry: { Args: { p_id: string }; Returns: Json }
       mcp_delete_session_plan: {
         Args: { p_id: string }
         Returns: {
@@ -9585,14 +9592,8 @@ export type Database = {
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
-          calories: number
-          carbs_g: number
-          fat_g: number
-          item_name: string
-          meal_slot: string
-          protein_g: number
+          entry: Json
           repeated: boolean
-          started_at: string
         }[]
       }
       mcp_log_manual_run: {
@@ -9613,6 +9614,10 @@ export type Database = {
           to_date: string
           workout_id: string
         }[]
+      }
+      mcp_nutrition_inputs: {
+        Args: { p_day: string; p_from: string; p_to: string }
+        Returns: Json
       }
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
@@ -9651,6 +9656,10 @@ export type Database = {
           time_zone: string
           week_start_day: string
         }[]
+      }
+      mcp_update_food_entry: {
+        Args: { changes: Json; p_id: string }
+        Returns: Json
       }
       mcp_update_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }
