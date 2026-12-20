@@ -1,5 +1,6 @@
--- Pins migration 20280220120000 (decisions § 3043): the Claude connector's
--- per-user ceiling on tool calls, spent as the token's user through
+-- Pins migrations 20280220120000 (decisions § 3043) and 20280310120000
+-- (§ 3114): the Claude connector's ceiling on tool calls per runner, and per
+-- connected app inside it, spent as the token's user through
 -- public.mcp_spend_tool_call().
 --
 --   1. 30 calls a minute run, the 31st is refused with a wait inside the
@@ -7,11 +8,13 @@
 --   2. Another user's buckets are their own.
 --   3. A new window starts a new count.
 --   4. The day cap refuses even with the minute fresh, without spending it.
---   5. No live grant session, or no user, is refused (42501).
+--   4b. One app stops at 600 a day and leaves the rest of the runner's day
+--       to their other apps; the runner's 1000 still bounds them together.
+--   5. No live grant session, no user or no client is refused (42501).
 --   6. Only mcp_connector and service_role may call it.
 
 begin;
-select plan(15);
+select plan(21);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -72,7 +75,7 @@ select is((select allowed from mcp_spend_tool_call()), true, 'another user is un
 reset role;
 select is(
   (select sum(r.count)::int from rate_limits r where user_id = '3d000000-0000-4000-8000-0000000000b2'),
-  2,
+  3,
   'B''s call counted once in each of B''s own buckets');
 
 -- ── 3. A new window ──
@@ -103,8 +106,41 @@ select is(
       and window_start > now() - interval '60 seconds'),
   1,
   'a day refusal spends nothing in the minute');
+select is(
+  (select r.count from rate_limits r
+    where user_id = '3d000000-0000-4000-8000-0000000000a1' and bucket like 'mcp_tool_call_app_day:%'),
+  31,
+  'nor in the app''s own day');
+
+-- ── 4b. One app's share of the day ──
+update rate_limits set count = 600
+ where user_id = '3d000000-0000-4000-8000-0000000000a1' and bucket in ('mcp_tool_call_day', 'mcp_tool_call_app_day:' || md5('c1'));
+
+set local role mcp_connector;
+select results_eq(
+  $$ select allowed, retry_after_seconds between 1 and 86400 from mcp_spend_tool_call() $$,
+  $$ values (false, true) $$,
+  'the app''s 601st call in the day is refused');
+
+reset role;
+select is(
+  (select r.count from rate_limits r
+    where user_id = '3d000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_tool_call_day'),
+  600,
+  'and spends nothing of the runner''s day');
+
+set local role mcp_connector;
+set local "request.jwt.claims" = '{"sub":"3d000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3d000000-0000-4000-8000-00000000005a","client_id":"c2"}';
+select is((select allowed from mcp_spend_tool_call()), true, 'the runner''s other app still runs');
+
+reset role;
+update rate_limits set count = 1000
+ where user_id = '3d000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_tool_call_day';
+set local role mcp_connector;
+select is((select allowed from mcp_spend_tool_call()), false, 'until the runner''s own day is spent');
 
 -- ── 5. No live session, no user ──
+reset role;
 delete from auth.sessions where id = '3d000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok(
@@ -117,6 +153,12 @@ select throws_ok(
   $$ select * from mcp_spend_tool_call() $$,
   '42501', null,
   'a token without session_id is refused');
+
+set local "request.jwt.claims" = '{"sub":"3d000000-0000-4000-8000-0000000000b2","role":"mcp_connector","session_id":"3d000000-0000-4000-8000-00000000005b"}';
+select throws_ok(
+  $$ select * from mcp_spend_tool_call() $$,
+  '42501', null,
+  'a token without client_id is refused');
 
 set local "request.jwt.claims" = '{"role":"mcp_connector"}';
 select throws_ok(
