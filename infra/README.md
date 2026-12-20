@@ -245,6 +245,8 @@ terraform apply -var "state_bucket_name=threkir-tfstate"
 
 Creates the S3 bucket every other stack uses for remote state. **Local state only** — never migrate this stack into the bucket it creates.
 
+That state file is gitignored and sits in the checkout that ran the first apply. Before running `bin/deploy-prod.sh` or `bin/deploy-preview.sh` from a fresh worktree, copy `infra/bootstrap/terraform.tfstate` into it. Without it, stack 1 plans `5 to add`, which is the existing state bucket: do not apply that plan.
+
 ### 2. DNS
 
 ```bash
