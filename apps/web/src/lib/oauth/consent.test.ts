@@ -171,6 +171,15 @@ test('connected apps list newest first, and revoke names the client', async () =
 	assert.equal(revoked, 'new');
 });
 
+test('the screen names plan notes and steps, and that a note mentioning heart rate is held back', () => {
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canPlan'));
+	const line = en['oauthConsent.canPlan'];
+	assert.match(line, /past and upcoming workouts with their steps and notes/);
+	assert.match(line, /a coach or a template/);
+	assert.match(line, /mentions heart rate is held back/);
+	assert.ok(TRAINING_READ.cannot.includes('oauthConsent.cannotHeartRate'));
+});
+
 test('the screen names the session plan writes, limited to the runner\'s own plans', () => {
 	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeSessionPlans'));
 	const line = en['oauthConsent.changeSessionPlans'];

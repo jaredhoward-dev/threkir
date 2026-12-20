@@ -9614,6 +9614,41 @@ export type Database = {
           workout_id: string
         }[]
       }
+      mcp_plan_workouts: {
+        Args: {
+          p_from: string
+          p_plan_ids: string[]
+          p_race_only?: boolean
+          p_to: string
+        }
+        Returns: {
+          completed: boolean
+          completed_by_hidden_run: boolean
+          completed_run_distance_m: number
+          completed_run_id: string
+          completed_run_started_at: string
+          edited_by_coach: boolean
+          id: string
+          kind: string
+          notes: string
+          notes_withheld: boolean
+          pace_zone: string
+          phase: string
+          plan_id: string
+          race_name: string
+          race_priority: string
+          scheduled_date: string
+          skipped: boolean
+          steps: Json
+          target_distance_m: number
+          target_duration_seconds: number
+          target_pace_end_sec_per_km: number
+          target_pace_sec_per_km: number
+          target_rpe_max: number
+          target_rpe_min: number
+          week_index: number
+        }[]
+      }
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
@@ -9645,6 +9680,22 @@ export type Database = {
         }[]
       }
       mcp_tool_flags: { Args: never; Returns: Json }
+      mcp_training_plans: {
+        Args: never
+        Returns: {
+          end_date: string
+          goal_distance_m: number
+          goal_event: string
+          goal_time_seconds: number
+          id: string
+          name: string
+          paused_at: string
+          start_date: string
+          status: string
+          trimmed_at: string
+          written_by: string
+        }[]
+      }
       mcp_training_prefs: {
         Args: never
         Returns: {
