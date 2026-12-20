@@ -4517,12 +4517,6 @@ abstract class AppLocalizations {
   /// **'Abandon'**
   String get runAbandon;
 
-  /// Banner shown when the user taps Choose route but has no saved routes
-  ///
-  /// In en, this message translates to:
-  /// **'No routes saved. Import one from the Routes tab.'**
-  String get runNoRoutesSaved;
-
   /// One-time hint shown when notification permission is denied at run start
   ///
   /// In en, this message translates to:

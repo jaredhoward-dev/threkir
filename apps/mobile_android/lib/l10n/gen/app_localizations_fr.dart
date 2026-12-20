@@ -2889,10 +2889,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runAbandon => 'Abandonner';
 
   @override
-  String get runNoRoutesSaved =>
-      'Aucun parcours enregistré. Importez-en un depuis l\'onglet Parcours.';
-
-  @override
   String get runNotificationsOffHint =>
       'Les notifications sont désactivées — la notification de course en direct ne s\'affichera pas. L\'enregistrement fonctionne quand même.';
 

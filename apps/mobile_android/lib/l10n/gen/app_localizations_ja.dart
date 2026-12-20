@@ -2705,9 +2705,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runAbandon => '中止';
 
   @override
-  String get runNoRoutesSaved => '保存済みのルートがありません。ルートタブからインポートしてください。';
-
-  @override
   String get runNotificationsOffHint =>
       '通知がオフです — ライブランの通知は表示されません。記録は引き続き動作します。';
 

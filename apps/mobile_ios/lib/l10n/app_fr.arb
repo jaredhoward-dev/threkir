@@ -747,7 +747,6 @@
   "runAbandonWorkoutBody": "Le plan structuré s'arrête ici ; l'enregistrement continue en course libre. Vous pouvez arrêter à tout moment pour enregistrer ce que vous avez fait.",
   "runCancel": "Annuler",
   "runAbandon": "Abandonner",
-  "runNoRoutesSaved": "Aucun parcours enregistré. Importez-en un depuis l'onglet Parcours.",
   "runNotificationsOffHint": "Les notifications sont désactivées — la notification de course en direct ne s'affichera pas. L'enregistrement fonctionne quand même.",
   "runSettings": "Réglages",
   "runStartAnyway": "Démarrer quand même",

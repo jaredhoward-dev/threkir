@@ -747,7 +747,6 @@
   "runAbandonWorkoutBody": "El plan estructurado termina aquí; la grabación continúa como carrera libre. Puedes detenerte en cualquier momento para guardar lo que hiciste.",
   "runCancel": "Cancelar",
   "runAbandon": "Abandonar",
-  "runNoRoutesSaved": "No hay rutas guardadas. Importa una desde la pestaña Rutas.",
   "runNotificationsOffHint": "Las notificaciones están desactivadas — la notificación de carrera en vivo no se mostrará. La grabación sigue funcionando.",
   "runSettings": "Ajustes",
   "runStartAnyway": "Iniciar de todos modos",

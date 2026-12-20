@@ -2877,10 +2877,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runAbandon => 'Abandonar';
 
   @override
-  String get runNoRoutesSaved =>
-      'No hay rutas guardadas. Importa una desde la pestaña Rutas.';
-
-  @override
   String get runNotificationsOffHint =>
       'Las notificaciones están desactivadas — la notificación de carrera en vivo no se mostrará. La grabación sigue funcionando.';
 

@@ -23,6 +23,7 @@ import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/widgets/route_picker_sheet.dart';
+import '../lib/screens/explore_screen.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
@@ -559,15 +560,23 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('signed out with no saved route, says where to get one',
+    testWidgets('signed out with no saved route, offers Explore routes',
         (tester) async {
       await pumpRunScreen(tester);
       await tester.tap(find.text('No route'));
       await tester.pump();
       expect(find.byType(RoutePickerSheet), findsNothing);
-      expect(find.text('No routes saved. Import one from the Routes tab.'),
-          findsOneWidget);
-      await tester.pump(kTopBannerMaxDuration);
+      expect(find.text('No routes saved yet'), findsOneWidget);
+      expect(find.textContaining('Routes tab'), findsNothing,
+          reason: 'an action, not a sentence pointing somewhere else');
+
+      await tester.tap(find.text('Explore routes'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ExploreScreen), findsOneWidget,
+          reason: 'with no shell listening the link pushes Explore itself');
+      expect(find.text('No routes saved yet'), findsNothing,
+          reason: 'taking the action dismisses the banner');
       await unmount(tester);
     });
 

@@ -57,6 +57,8 @@ import '../goal_time.dart';
 import '../guided_runs.dart';
 import '../health_connect_exporter.dart';
 import '../activity_type_labels.dart';
+import '../fitness_surface_requests.dart';
+import '../screen_names.dart';
 import '../training.dart' show workoutKindFromDb;
 import '../training_labels.dart' show workoutKindLabel;
 import '../hold_to_stop_hint.dart';
@@ -145,6 +147,7 @@ import '../widgets/race_stop_sheet.dart';
 import '../widgets/safety_nudge_banner.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/workout_execution_band.dart';
+import 'explore_screen.dart';
 import 'help_screen.dart';
 import '../widgets/activity_chips.dart';
 
@@ -2715,12 +2718,35 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Where a runner with no route finds one. An extra over Start: a failure to
+  /// open leaves the page as it was.
+  void _openExploreRoutes() {
+    if (!mounted) return;
+    unawaited(openFitnessSurface(
+      context,
+      FitnessTab.routes,
+      routesShow: RoutesShow.routes,
+      fallbackName: ScreenName.explore,
+      fallback: () => ExploreScreen(
+        apiClient: widget.apiClient,
+        preferences: widget.preferences,
+        runStore: widget.runStore,
+      ),
+    ).catchError((Object e) => debugPrint('open Explore routes failed: $e')));
+  }
+
   Future<void> _selectRoute() async {
     final routes = widget.routeStore.routes;
     // Signed in, the picker can still offer bookmarks and routes added on the
     // web since the last sync.
     if (routes.isEmpty && widget.apiClient?.userId == null) {
-      showTopBanner(context, _l10n.runNoRoutesSaved);
+      showTopBanner(
+        context,
+        _l10n.routePickerEmptyNoRoutes,
+        actionLabel: _l10n.exploreMapViewRoutes,
+        onAction: _openExploreRoutes,
+        duration: kTopBannerMaxDuration,
+      );
       return;
     }
     final unit = widget.preferences.unit;

@@ -2884,10 +2884,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runAbandon => 'Abbrechen';
 
   @override
-  String get runNoRoutesSaved =>
-      'Keine Routen gespeichert. Importiere eine im Routen-Tab.';
-
-  @override
   String get runNotificationsOffHint =>
       'Benachrichtigungen sind aus — die Live-Laufbenachrichtigung wird nicht angezeigt. Die Aufzeichnung funktioniert trotzdem.';
 

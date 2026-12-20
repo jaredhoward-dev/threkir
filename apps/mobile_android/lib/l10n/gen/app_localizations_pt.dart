@@ -2887,10 +2887,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runAbandon => 'Abandonar';
 
   @override
-  String get runNoRoutesSaved =>
-      'Nenhuma rota guardada. Importe uma no separador Rotas.';
-
-  @override
   String get runNotificationsOffHint =>
       'As notificações estão desativadas — a notificação de corrida em direto não aparecerá. A gravação continua a funcionar.';
 
@@ -29748,10 +29744,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runAbandon => 'Abandonar';
-
-  @override
-  String get runNoRoutesSaved =>
-      'Nenhuma rota salva. Importe uma na aba Rotas.';
 
   @override
   String get runNotificationsOffHint =>

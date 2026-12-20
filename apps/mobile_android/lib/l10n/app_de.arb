@@ -747,7 +747,6 @@
   "runAbandonWorkoutBody": "Der strukturierte Plan endet hier; die Aufzeichnung läuft als freier Lauf weiter. Du kannst jederzeit stoppen, um das Geschaffte zu speichern.",
   "runCancel": "Abbrechen",
   "runAbandon": "Abbrechen",
-  "runNoRoutesSaved": "Keine Routen gespeichert. Importiere eine im Routen-Tab.",
   "runNotificationsOffHint": "Benachrichtigungen sind aus — die Live-Laufbenachrichtigung wird nicht angezeigt. Die Aufzeichnung funktioniert trotzdem.",
   "runSettings": "Einstellungen",
   "runStartAnyway": "Trotzdem starten",

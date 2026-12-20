@@ -2846,10 +2846,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runAbandon => 'Abandon';
 
   @override
-  String get runNoRoutesSaved =>
-      'No routes saved. Import one from the Routes tab.';
-
-  @override
   String get runNotificationsOffHint =>
       'Notifications are off — the live run notification won\'t show. Recording still works.';
 

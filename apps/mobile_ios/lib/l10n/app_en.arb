@@ -3621,10 +3621,6 @@
   "@runAbandon": {
     "description": "Confirm action on the abandon-workout dialog"
   },
-  "runNoRoutesSaved": "No routes saved. Import one from the Routes tab.",
-  "@runNoRoutesSaved": {
-    "description": "Banner shown when the user taps Choose route but has no saved routes"
-  },
   "runNotificationsOffHint": "Notifications are off — the live run notification won't show. Recording still works.",
   "@runNotificationsOffHint": {
     "description": "One-time hint shown when notification permission is denied at run start"
