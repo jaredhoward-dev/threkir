@@ -15029,6 +15029,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionDelete => 'Eliminar';
 
   @override
+  String get nutritionEstimate => 'Estimativa';
+
+  @override
+  String get nutritionEstimateHint =>
+      'As quantidades deste alimento são uma estimativa';
+
+  @override
   String nutritionDeleteFailed(String error) {
     return 'Não foi possível eliminar a entrada: $error';
   }
@@ -41859,6 +41866,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nutritionDelete => 'Excluir';
+
+  @override
+  String get nutritionEstimate => 'Estimativa';
+
+  @override
+  String get nutritionEstimateHint =>
+      'As quantidades deste alimento são uma estimativa';
 
   @override
   String nutritionDeleteFailed(String error) {

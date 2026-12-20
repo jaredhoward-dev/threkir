@@ -23103,6 +23103,18 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get nutritionDelete;
 
+  /// Small badge beside a logged food whose calories and macros are a guess, not a label
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get nutritionEstimate;
+
+  /// Screen reader text for the Estimate badge on a logged food
+  ///
+  /// In en, this message translates to:
+  /// **'The amounts for this food are an estimate'**
+  String get nutritionEstimateHint;
+
   /// Banner when deleting a logged food entry fails
   ///
   /// In en, this message translates to:

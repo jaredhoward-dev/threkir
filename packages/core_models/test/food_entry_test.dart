@@ -19,6 +19,7 @@ void main() {
       'saturated_fat_g': 1,
       'cholesterol_mg': 0,
       'is_public': true,
+      'is_estimate': true,
       'external_id': 'off:123',
       'last_modified_at': '2026-11-07T12:31:00Z',
       'created_at': '2026-11-07T12:30:05Z',
@@ -38,6 +39,7 @@ void main() {
     expect(e.saturatedFatG, 1.0);
     expect(e.cholesterolMg, 0.0);
     expect(e.isPublic, isTrue);
+    expect(e.isEstimate, isTrue);
     expect(e.externalId, 'off:123');
     expect(e.lastModifiedAt, DateTime.utc(2026, 11, 7, 12, 31));
     expect(e.createdAt, DateTime.utc(2026, 11, 7, 12, 30, 5));
@@ -47,6 +49,7 @@ void main() {
     final e = FoodEntry.fromRow({'id': 'f2'});
     expect(e.itemName, '');
     expect(e.isPublic, isFalse);
+    expect(e.isEstimate, isFalse);
     expect(e.startedAt, isNull);
     expect(e.mealSlot, isNull);
     for (final v in [

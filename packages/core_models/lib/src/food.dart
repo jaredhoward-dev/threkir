@@ -20,6 +20,7 @@ class FoodEntry {
     this.sodiumMg,
     this.saturatedFatG,
     this.cholesterolMg,
+    this.isEstimate = false,
     this.isPublic = false,
     this.externalId,
     this.lastModifiedAt,
@@ -42,6 +43,10 @@ class FoodEntry {
   final double? sodiumMg;
   final double? saturatedFatG;
   final double? cholesterolMg;
+
+  /// The amounts are a guess rather than a label or a figure the runner gave;
+  /// today only the Claude connector sets it.
+  final bool isEstimate;
   final bool isPublic;
   final String? externalId;
   final DateTime? lastModifiedAt;
@@ -61,6 +66,7 @@ class FoodEntry {
         sodiumMg: (row[FoodLogRow.colSodiumMg] as num?)?.toDouble(),
         saturatedFatG: (row[FoodLogRow.colSaturatedFatG] as num?)?.toDouble(),
         cholesterolMg: (row[FoodLogRow.colCholesterolMg] as num?)?.toDouble(),
+        isEstimate: (row[FoodLogRow.colIsEstimate] as bool?) ?? false,
         isPublic: (row[FoodLogRow.colIsPublic] as bool?) ?? false,
         externalId: row[FoodLogRow.colExternalId] as String?,
         lastModifiedAt: parseIsoStrictValue(row[FoodLogRow.colLastModifiedAt]),

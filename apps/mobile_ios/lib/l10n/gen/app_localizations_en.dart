@@ -14863,6 +14863,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionDelete => 'Delete';
 
   @override
+  String get nutritionEstimate => 'Estimate';
+
+  @override
+  String get nutritionEstimateHint =>
+      'The amounts for this food are an estimate';
+
+  @override
   String nutritionDeleteFailed(String error) {
     return 'Couldn’t delete the entry: $error';
   }

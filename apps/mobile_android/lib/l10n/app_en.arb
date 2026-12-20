@@ -19030,6 +19030,14 @@
     "description": "Per-meal nutrition detail screen"
   },
   "nutritionDelete": "Delete",
+  "nutritionEstimate": "Estimate",
+  "@nutritionEstimate": {
+    "description": "Small badge beside a logged food whose calories and macros are a guess, not a label"
+  },
+  "nutritionEstimateHint": "The amounts for this food are an estimate",
+  "@nutritionEstimateHint": {
+    "description": "Screen reader text for the Estimate badge on a logged food"
+  },
   "nutritionDeleteFailed": "Couldn’t delete the entry: {error}",
   "@nutritionDeleteFailed": {
     "description": "Banner when deleting a logged food entry fails",

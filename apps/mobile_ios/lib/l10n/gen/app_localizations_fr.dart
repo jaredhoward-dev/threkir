@@ -15054,6 +15054,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionDelete => 'Supprimer';
 
   @override
+  String get nutritionEstimate => 'Estimation';
+
+  @override
+  String get nutritionEstimateHint =>
+      'Les quantités de cet aliment sont une estimation';
+
+  @override
   String nutritionDeleteFailed(String error) {
     return 'Impossible de supprimer l\'entrée : $error';
   }

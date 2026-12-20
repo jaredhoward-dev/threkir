@@ -48,6 +48,8 @@ class _FakeFoodApi extends ApiClient {
       proteinG: proteinG,
       carbsG: carbsG,
       fatG: fatG,
+      isEstimate: false,
+      loggedByConnector: false,
       isPublic: isPublic,
       externalId: externalId,
       lastModifiedAt: lastModifiedAt ?? DateTime.now().toUtc(),

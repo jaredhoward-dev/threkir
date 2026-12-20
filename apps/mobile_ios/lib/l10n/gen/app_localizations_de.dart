@@ -15009,6 +15009,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionDelete => 'Löschen';
 
   @override
+  String get nutritionEstimate => 'Schätzung';
+
+  @override
+  String get nutritionEstimateHint =>
+      'Die Mengen für dieses Lebensmittel sind geschätzt';
+
+  @override
   String nutritionDeleteFailed(String error) {
     return 'Eintrag konnte nicht gelöscht werden: $error';
   }
