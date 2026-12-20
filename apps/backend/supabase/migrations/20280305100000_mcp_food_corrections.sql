@@ -28,6 +28,9 @@
 --     sex behind them. The window is the runner's day in their own zone.
 --   * Once the runner edits an entry's content in the app it stops being the
 --     connector's (food_log_runner_edit_takes_ownership).
+--   * request_id is required, and a delete retried within a day returns the
+--     same entry (private.mcp_food_deletions), so neither a lost log reply nor
+--     a lost delete reply can log a meal twice.
 --
 -- Calories against macros (private.mcp_food_energy_check), with E the energy
 -- of the macros sent at 4/4/9 kcal a gram:
@@ -277,13 +280,14 @@ begin
     raise exception 'the payload must be an object' using errcode = 'MCPV1';
   end if;
 
-  if payload ? 'request_id' and jsonb_typeof(payload -> 'request_id') <> 'null' then
-    if jsonb_typeof(payload -> 'request_id') <> 'string'
-       or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
-      raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID' using errcode = 'MCPV1';
-    end if;
-    v_request := payload ->> 'request_id';
+  if not payload ? 'request_id' or jsonb_typeof(payload -> 'request_id') = 'null' then
+    raise exception 'request_id is required: send a new UUID for this meal, and the same one only to retry this call' using errcode = 'MCPV1';
   end if;
+  if jsonb_typeof(payload -> 'request_id') <> 'string'
+     or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
+    raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID' using errcode = 'MCPV1';
+  end if;
+  v_request := payload ->> 'request_id';
 
   if payload ? 'started_at' and jsonb_typeof(payload -> 'started_at') <> 'null' then
     v_at := private.mcp_food_time(payload -> 'started_at');
@@ -305,27 +309,25 @@ begin
     v_rows := v_rows || jsonb_build_array(private.mcp_food_entry(v_entries -> v_i, 'entry ' || (v_i + 1), v_slot, true));
   end loop;
 
-  if v_request is not null then
-    v_fingerprint := md5(jsonb_build_object('at', extract(epoch from v_at), 'entries', v_rows)::text);
-    v_prefix := 'mcp:' || v_request || ':';
-    perform pg_advisory_xact_lock(hashtextextended('mcp_log_food:' || v_uid || ':' || v_request, 0));
-    select split_part(f.external_id, ':', 3) into v_stored
-      from public.food_log f
-     where f.user_id = v_uid and f.logged_by_connector and left(f.external_id, length(v_prefix)) = v_prefix
-     limit 1;
-    if v_stored is not null and v_stored <> v_fingerprint then
-      raise exception 'this request_id already logged a different meal, which is still in the food log. Send a new request_id to log this one as well, or correct that meal with update_food_entry'
-        using errcode = 'MCPV1';
-    end if;
-    v_prefix := v_prefix || v_fingerprint || ':';
-    if v_stored is not null then
-      return query
-        select private.mcp_food_row(f), true
-          from public.food_log f
-         where f.user_id = v_uid and f.logged_by_connector and left(f.external_id, length(v_prefix)) = v_prefix
-         order by length(f.external_id), f.external_id;
-      return;
-    end if;
+  v_fingerprint := md5(jsonb_build_object('at', extract(epoch from v_at), 'entries', v_rows)::text);
+  v_prefix := 'mcp:' || v_request || ':';
+  perform pg_advisory_xact_lock(hashtextextended('mcp_log_food:' || v_uid || ':' || v_request, 0));
+  select split_part(f.external_id, ':', 3) into v_stored
+    from public.food_log f
+   where f.user_id = v_uid and f.logged_by_connector and left(f.external_id, length(v_prefix)) = v_prefix
+   limit 1;
+  if v_stored is not null and v_stored <> v_fingerprint then
+    raise exception 'this request_id already logged a different meal, which is still in the food log. Send a new request_id to log this one as well, or correct that meal with update_food_entry'
+      using errcode = 'MCPV1';
+  end if;
+  v_prefix := v_prefix || v_fingerprint || ':';
+  if v_stored is not null then
+    return query
+      select private.mcp_food_row(f), true
+        from public.food_log f
+       where f.user_id = v_uid and f.logged_by_connector and left(f.external_id, length(v_prefix)) = v_prefix
+       order by length(f.external_id), f.external_id;
+    return;
   end if;
 
   perform private.mcp_food_time_in_window(coalesce(v_at, v_now));
@@ -358,7 +360,7 @@ begin
       (v_row ->> 'sodium_mg')::numeric, (v_row ->> 'saturated_fat_g')::numeric,
       (v_row ->> 'cholesterol_mg')::numeric,
       (v_row ->> 'is_estimate')::boolean, true, false,
-      case when v_request is null then null else v_prefix || (v_i + 1) end,
+      v_prefix || (v_i + 1),
       v_now
     )
     returning f.id into v_id;
@@ -470,6 +472,44 @@ $$;
 revoke execute on function public.mcp_update_food_entry(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.mcp_update_food_entry(uuid, jsonb) to mcp_connector, service_role;
 
+-- What a delete removed, for a day, so that a delete retried after a lost
+-- reply answers with the same entry instead of "no such entry", and Claude
+-- keeps its undo. Health data: owner's account cascade, gone a day after the
+-- delete, and gone at once when health-data consent is withdrawn.
+create table private.mcp_food_deletions (
+  entry_id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  entry jsonb not null,
+  deleted_at timestamptz not null default now()
+);
+
+create index mcp_food_deletions_deleted_at on private.mcp_food_deletions (deleted_at);
+create index mcp_food_deletions_user on private.mcp_food_deletions (user_id);
+
+alter table private.mcp_food_deletions enable row level security;
+revoke all on private.mcp_food_deletions from public, anon, authenticated;
+
+create or replace function private.mcp_food_deletions_forget_on_withdrawal()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  delete from private.mcp_food_deletions d where d.user_id = new.id;
+  return new;
+end;
+$$;
+
+revoke execute on function private.mcp_food_deletions_forget_on_withdrawal() from public, anon, authenticated;
+
+create trigger mcp_food_deletions_forget_on_withdrawal
+  after update of health_data_consent_at on public.user_profiles
+  for each row when (old.health_data_consent_at is not null and new.health_data_consent_at is null)
+  execute function private.mcp_food_deletions_forget_on_withdrawal();
+
+-- Returns the row as it was, with `repeated` true when an earlier call
+-- deleted it within the day.
 create or replace function public.mcp_delete_food_entry(p_id uuid)
 returns jsonb
 language plpgsql
@@ -479,11 +519,23 @@ set search_path = ''
 as $$
 declare
   v_old public.food_log;
+  v_gone jsonb;
 begin
   perform private.mcp_food_write_gate();
+  delete from private.mcp_food_deletions d where d.deleted_at < now() - interval '1 day';
+  if not exists (select 1 from public.food_log f where f.id = p_id and f.user_id = auth.uid()) then
+    select d.entry into v_gone from private.mcp_food_deletions d
+     where d.entry_id = p_id and d.user_id = auth.uid();
+    if found then
+      return v_gone || '{"repeated": true}'::jsonb;
+    end if;
+  end if;
   v_old := private.mcp_food_own_entry(p_id);
   delete from public.food_log f where f.id = v_old.id and f.user_id = auth.uid();
-  return private.mcp_food_row(v_old);
+  insert into private.mcp_food_deletions (entry_id, user_id, entry)
+  values (v_old.id, v_old.user_id, private.mcp_food_row(v_old))
+  on conflict (entry_id) do update set entry = excluded.entry, deleted_at = now();
+  return private.mcp_food_row(v_old) || '{"repeated": false}'::jsonb;
 end;
 $$;
 

@@ -26,6 +26,10 @@ import {
 } from './nutrition.ts';
 import { targetsReply } from './nutrition_targets.ts';
 import { reportFailure } from './failures.ts';
+
+/// The same for every reply about one deleted entry, so a retried delete hands
+/// back the same undo and a retried undo logs the entry once.
+export const undoRequestId = (entryId: string): string => `undo-${entryId.replaceAll('-', '')}`;
 import {
   deleteFoodText,
   FOOD_DELETE_SCHEMA,
@@ -106,7 +110,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
     {
       title: 'Nutrition targets and what is left',
       description:
-        `Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does: from your nutrition plan when one covers the day, otherwise from your body metrics, activity level and goal plus the calories of that day's runs and gym sessions. Your weight, height, age and sex are not sent, only the targets. "targets" is null when you have none set, and "unknown" says what is missing: say so, never invent one. "left" is null when an entry lacks that value; then only "left_at_most" is known. Read "notes" and pass on what they say. Calories and fat are limits; protein and carbs are amounts to reach. Water is kept in the app only and cannot be read. Needs health data consent turned on in Threkir.`,
+        `Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does: from your nutrition plan when one covers the day, otherwise from your body metrics, activity level and goal plus the calories of that day's runs and gym sessions. Your weight, height, age and sex are not sent, only the targets. Activities from Apple Health, Health Connect, Strava or Garmin are left out of the calories: when "leaves_out_hidden_activities" is true the target is lower than the one Threkir shows, so say so. "targets" is null when you have none set, and "unknown" says what is missing: say so, never invent one. "left" is null when an entry lacks that value; then only "left_at_most" is known. Read "notes" and pass on what they say. Calories and fat are limits; protein and carbs are amounts to reach. Water is kept in the app only and cannot be read. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<{ date?: string }>({
         type: 'object',
         properties: {
@@ -225,7 +229,7 @@ export function registerFoodWriteTools(
     {
       title: 'Delete a food log entry',
       description:
-        'Deletes one food log entry that Claude logged (logged_by_claude in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands.',
+        'Deletes one food log entry that Claude logged (logged_by_claude in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands. If the reply to a delete was lost, call it again: within a day it returns the same entry and the same undo, with "repeated" true.',
       inputSchema: fromJsonSchema<{ entry_id: string }>(FOOD_DELETE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
@@ -236,10 +240,11 @@ export function registerFoodWriteTools(
       const tz = zone.timeZone;
       const res = await foodWriteCall('deleted', () => writes.deleteFoodEntry(auth.token, args.entry_id));
       if (!res.ok) return toolError(res.refusal);
-      const deleted = res.value;
+      const { deleted, repeated } = res.value;
       const result = {
         deleted: foodLogEntry(deleted, tz),
-        undo: { started_at: deleted.started_at, request_id: crypto.randomUUID(), entries: [writeEntryOf(deleted)] },
+        repeated,
+        undo: { started_at: deleted.started_at, request_id: undoRequestId(deleted.id), entries: [writeEntryOf(deleted)] },
         day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, zone),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };

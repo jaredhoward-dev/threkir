@@ -8968,7 +8968,7 @@ export const messages = {
 	"oauthConsent.changeTraining": "Solo cuando Threkir lo active: tu entrenamiento, donde puede registrar una carrera que le digas que hiciste (sin GPS ni frecuencia cardiaca) y cambiar tus entrenamientos planificados: moverlos, editarlos, añadirlos u omitirlos. Un cambio se puede deshacer hasta que el entrenamiento se haga o se vuelva a cambiar y, si el plan es de tu entrenador, van primero a tu entrenador salvo que tú decidas otra cosa. Una carrera que registre toma tu visibilidad predeterminada para nuevas carreras: si es pública, cualquiera puede verla y tus seguidores reciben un aviso.",
 	"oauthConsent.cannotTracks": "Tus recorridos GPS ni por dónde corriste",
 	"oauthConsent.cannotHeartRate": "Tu frecuencia cardíaca",
-	"oauthConsent.cannotHealth": "Las carreras importadas de Strava o Garmin, ni nada de Apple Salud ni de Health Connect, salvo cuántas se han omitido en una semana, un día o una revisión del plan, si alguna es más rápida que un récord mostrado y si alguna coincide con una carrera que intente registrar",
+	"oauthConsent.cannotHealth": "Las carreras importadas de Strava o Garmin, ni nada de Apple Salud ni de Health Connect, salvo cuántas se han omitido en una semana, un día o una revisión del plan, si alguna es más rápida que un récord mostrado, qué entrenamientos planificados completó alguna y si alguna coincide con una carrera que intente registrar",
 	"oauthConsent.cannotChange": "Cambiar, añadir ni eliminar nada que no aparezca en «Puede cambiar»",
 	"oauthConsent.revokeNote": "Puedes quitar este acceso cuando quieras en Ajustes, en Integraciones.",
 	"oauthConsent.approve": "Permitir acceso",

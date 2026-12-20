@@ -1,5 +1,5 @@
 {
-	"_doc": "Shared cases for a day's nutrition targets (decisions § 3109). private.nutrition_day_targets (migration 20280305100000) replays every case through nutrition_day_targets_vectors_test.sql, generated from this file by apps/web/src/lib/nutrition/nutrition_day_targets.test.ts, which holds the same cases to computeNutritionTargets, exerciseCaloriesForDay, activeAssignmentForDate and prescribedTargets; apps/mobile_android/test/nutrition_day_targets_cases_test.dart holds them to the Dart twins. `expect` null means no target. Edit this file, then regenerate the pgTAP file with NUTRITION_DAY_TARGETS_WRITE=1.",
+	"_doc": "Shared cases for a day's nutrition targets as the connector works them out (decisions § 3109). private.nutrition_day_targets (migration 20280305100000) replays every case through nutrition_day_targets_vectors_test.sql, generated from this file by apps/web/src/lib/nutrition/nutrition_day_targets.test.ts, which feeds the same inputs to the nutrition page's helpers (computeNutritionTargets, exerciseCaloriesForDay, activeAssignmentForDate, prescribedTargets); apps/mobile_android/test/nutrition_day_targets_cases_test.dart does the same with the Dart twins. These cases check the formulas, not the page's inputs: the tests build the inputs themselves. The connector's inputs differ from the page's on purpose in one way: a run from Apple Health, Health Connect, Strava or Garmin is only a count (hidden_activities), so it makes the day a training day but adds no calories, where the page adds them; on such a day the connector's target is lower than the app's, and the reply says so. `expect` null means no target. Edit this file, then regenerate the pgTAP file with NUTRITION_DAY_TARGETS_WRITE=1.",
 	"cases": [
 		{
 			"name": "a light-day runner after 10 km",
@@ -39,6 +39,29 @@
 				"run_distances_m": [],
 				"gym_sessions": [],
 				"hidden_activities": 0,
+				"plans": []
+			},
+			"expect": {
+				"source": "body_metrics",
+				"calories": 2550,
+				"protein_g": 126,
+				"carbs_g": 320,
+				"fat_g": 85
+			}
+		},
+		{
+			"name": "a hidden Garmin run adds no calories, unlike in the app",
+			"input": {
+				"day": "2026-12-18",
+				"weight_kg": 70,
+				"height_cm": 178,
+				"age_years": 35,
+				"sex": "male",
+				"activity_level": "moderate",
+				"goal": "maintain",
+				"run_distances_m": [],
+				"gym_sessions": [],
+				"hidden_activities": 1,
 				"plans": []
 			},
 			"expect": {

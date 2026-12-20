@@ -427,7 +427,8 @@
 		Strava, Garmin, Apple Health and Health Connect activities were left out of each week, of the
 		day it works out nutrition targets for, and of the recent weeks a change to your planned
 		workouts is checked against; whether one of them holds a faster time at a record distance;
-		and, when it tries to log a run, that one of them overlaps it, which stops the run being
+		that one of them completed a planned workout, which tells it one happened that day; and,
+		when it tries to log a run, that one of them overlaps it, which stops the run being
 		logged. It is told nothing else about them.
 	</p>
 	<p data-testid="ai-connector-writes">

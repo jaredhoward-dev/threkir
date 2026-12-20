@@ -16,7 +16,7 @@
 --   5b. The runner's own edit in the app takes an entry back from Claude.
 --   6. Neither `authenticated` nor `anon` can call any of it.
 begin;
-select plan(54);
+select plan(59);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -57,19 +57,19 @@ select is((select count(*)::int from food_log where is_estimate and logged_by_co
   'the role can read the new columns of its own rows');
 select ok(not (select v ? 'external_id' or v ? 'user_id' or v ? 'is_public' from t where k = 'wrap'),
   'a returned row carries no external_id, user_id or is_public');
-select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A","is_estimate":"yes"}]}'::jsonb) $$,
+select throws_ok($$ select mcp_log_food('{"request_id":"t023-request","entries":[{"item_name":"A","is_estimate":"yes"}]}'::jsonb) $$,
   'MCPV1', 'entry 1: is_estimate must be true or false', 'is_estimate must be a boolean');
-select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A","sodium_mg":100001}]}'::jsonb) $$,
+select throws_ok($$ select mcp_log_food('{"request_id":"t024-request","entries":[{"item_name":"A","sodium_mg":100001}]}'::jsonb) $$,
   'MCPV1', 'entry 1: sodium_mg must be from 0 to 100000', 'sodium past its ceiling is refused');
 
 -- ── 2. Calories against macros ──
-select throws_like($$ select mcp_log_food('{"entries":[{"item_name":"Banana","calories":9000,"protein_g":1,"carbs_g":27,"fat_g":0}]}'::jsonb) $$,
+select throws_like($$ select mcp_log_food('{"request_id":"t025-request","entries":[{"item_name":"Banana","calories":9000,"protein_g":1,"carbs_g":27,"fat_g":0}]}'::jsonb) $$,
   'entry 1: 9000 kcal is too many for the macros sent, which hold about 112 kcal.%', 'a banana at 9000 kcal is refused');
-select throws_like($$ select mcp_log_food('{"entries":[{"item_name":"Banana","calories":9000,"carbs_g":27}]}'::jsonb) $$,
+select throws_like($$ select mcp_log_food('{"request_id":"t026-request","entries":[{"item_name":"Banana","calories":9000,"carbs_g":27}]}'::jsonb) $$,
   'entry 1: 9000 kcal is too many%', 'and with only its carbs sent');
-select throws_like($$ select mcp_log_food('{"entries":[{"item_name":"Oil","calories":90,"protein_g":0,"carbs_g":0,"fat_g":100}]}'::jsonb) $$,
+select throws_like($$ select mcp_log_food('{"request_id":"t027-request","entries":[{"item_name":"Oil","calories":90,"protein_g":0,"carbs_g":0,"fat_g":100}]}'::jsonb) $$,
   'entry 1: 90 kcal is too few for the macros sent, which hold about 900 kcal.%', '100 g of fat at 90 kcal is refused');
-select lives_ok($$ select mcp_log_food('{"entries":[
+select lives_ok($$ select mcp_log_food('{"request_id":"t028-request","entries":[
   {"item_name":"Wine, 750 ml","calories":620,"protein_g":0.5,"carbs_g":19,"fat_g":0},
   {"item_name":"Whisky, 50 ml","calories":110,"protein_g":0,"carbs_g":0,"fat_g":0},
   {"item_name":"Beer, 2.5 l","calories":1075,"protein_g":11,"carbs_g":90,"fat_g":0},
@@ -128,8 +128,21 @@ insert into t select 'del', mcp_delete_food_entry((select (v ->> 'id')::uuid fro
 select is((select array[v ->> 'item_name', v ->> 'calories', v ->> 'is_estimate'] from t where k = 'del'), array['Wrap', '450.0', 'true'],
   'a delete returns the whole row');
 select is((select count(*)::int from food_log where item_name = 'Wrap'), 0, 'and the row is gone');
+insert into t select 'del-again', mcp_delete_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap'));
+select is((select v - 'repeated' from t where k = 'del-again'), (select v - 'repeated' from t where k = 'del'),
+  'a delete retried after a lost reply returns the same entry');
+select is((select array[(select v ->> 'repeated' from t where k = 'del'), (select v ->> 'repeated' from t where k = 'del-again')]),
+  array['false', 'true'], 'and says it was already deleted');
+reset role;
+select is((select count(*)::int from private.mcp_food_deletions where user_id = '3f000000-0000-4000-8000-0000000000a1'), 1,
+  'the deleted entry is kept for the retry');
+update private.mcp_food_deletions set deleted_at = now() - interval '25 hours';
+set local role mcp_connector;
 select throws_like($$ select mcp_delete_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap')) $$,
-  'There is no food log entry with that id.%', 'deleting it again says so');
+  'There is no food log entry with that id.%', 'a day later it is forgotten');
+reset role;
+select is((select count(*)::int from private.mcp_food_deletions), 0, 'and purged');
+set local role mcp_connector;
 
 reset role;
 select is((select count(*)::int from food_log where id in ('3f000000-0000-4000-8000-00000000f001', '3f000000-0000-4000-8000-00000000f002', '3f000000-0000-4000-8000-00000000f003')), 3,
@@ -229,9 +242,16 @@ select throws_ok($$ select mcp_delete_food_entry('3f000000-0000-4000-8000-000000
   'MCPF1', 'Logging food from Claude is not switched on.', 'no delete with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_food_log';
+insert into private.mcp_food_deletions (entry_id, user_id, entry)
+values ('3f000000-0000-4000-8000-00000000f0d1', '3f000000-0000-4000-8000-0000000000a1', '{"item_name":"Kept"}');
+-- Only the guard trigger is off, as the test above does for the stamp; the
+-- deletions trigger runs.
 alter table public.user_profiles disable trigger user;
+alter table public.user_profiles enable trigger mcp_food_deletions_forget_on_withdrawal;
 update user_profiles set health_data_consent_at = null where id = '3f000000-0000-4000-8000-0000000000a1';
 alter table public.user_profiles enable trigger user;
+select is((select count(*)::int from private.mcp_food_deletions where user_id = '3f000000-0000-4000-8000-0000000000a1'), 0,
+  'withdrawing health-data consent erases the deleted entries kept for a retry');
 set local role mcp_connector;
 -- refusal: the inputs are health data behind the runner's consent
 select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null without health-data consent');

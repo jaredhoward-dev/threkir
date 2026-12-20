@@ -79,6 +79,8 @@ export type UpdateFoodResult = {
 
 export type DeleteFoodResult = {
   deleted: FoodLogEntry;
+  /// True when an earlier call already deleted it.
+  repeated: boolean;
   /// The log_food arguments that log the entry again, with a new entry id.
   undo: { started_at: string; request_id: string; entries: FoodWriteEntry[] };
   day: FoodDay | null;
@@ -226,7 +228,7 @@ export const updateFoodText = (r: UpdateFoodResult): string =>
   `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}`;
 
 export const deleteFoodText = (r: DeleteFoodResult): string =>
-  `Deleted ${named(r.deleted)}. To undo, call log_food with "undo" exactly as it is. ${dayText(r.day)}`;
+  `${r.repeated ? 'Already deleted' : 'Deleted'} ${named(r.deleted)}. To undo, call log_food with "undo" exactly as it is. ${dayText(r.day)}`;
 
 const SLOT = { type: ['string', 'null'], enum: [...MEAL_SLOTS, null] } as const;
 const amount = (maximum: number, description: string) =>

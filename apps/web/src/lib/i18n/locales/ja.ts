@@ -8963,7 +8963,7 @@ export const messages = {
 	"oauthConsent.changeTraining": "Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトの変更（移動、編集、追加、スキップ）。変更は、そのワークアウトを実施するか再度変更するまで元に戻せます。コーチが作成したプランの場合は、あなたが別の方法を選ばない限り、まずコーチに送られます。記録されたランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。",
 	"oauthConsent.cannotTracks": "GPSトラックや走った場所",
 	"oauthConsent.cannotHeartRate": "心拍数",
-	"oauthConsent.cannotHealth": "StravaやGarminから取り込んだラン、AppleヘルスケアやHealth Connectのデータ（1週間・1日・プランの確認で除外した件数、表示中の自己ベストより速い記録があるかどうか、記録しようとしたランと時間が重なるかどうかだけは伝わります）",
+	"oauthConsent.cannotHealth": "StravaやGarminから取り込んだラン、AppleヘルスケアやHealth Connectのデータ（1週間・1日・プランの確認で除外した件数、表示中の自己ベストより速い記録があるかどうか、どの予定ワークアウトをそれで完了したか、記録しようとしたランと時間が重なるかどうかだけは伝わります）",
 	"oauthConsent.cannotChange": "「変更できるもの」に挙げたもの以外のデータの変更、追加、削除",
 	"oauthConsent.revokeNote": "このアクセスは、設定の「連携」からいつでも削除できます。",
 	"oauthConsent.approve": "アクセスを許可",

@@ -55,7 +55,7 @@ function row(over: Partial<FoodLogRow>): FoodLogRow {
   };
 }
 
-const COFFEE = row({ id: '2', item_name: 'Coffee', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null, is_estimate: false });
+const COFFEE = row({ id: '3f000000-0000-4000-8000-0000000c0ffe', item_name: 'Coffee', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null, is_estimate: false });
 const LOGGED: FoodLogRow[] = [row({}), COFFEE];
 const DAY_ROWS: FoodLogRow[] = [
   ...LOGGED,
@@ -98,7 +98,7 @@ function setup(o: Opts = {}) {
     },
     deleteFoodEntry: (token, entryId) => {
       calls.push({ dep: 'delete', token, args: [entryId] });
-      return o.fail ? Promise.reject(o.fail) : Promise.resolve(COFFEE);
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false });
     },
   };
   const deps: McpDeps = {
@@ -241,7 +241,7 @@ Deno.test('log_food returns what was logged and the day\'s new totals, in the ru
   const body = res.result.structuredContent;
   assertEquals(
     body.logged.map((e: Record<string, unknown>) => [e.entry_id, e.item_name, e.meal_slot, e.local_time, e.is_estimate]),
-    [['1', 'Oats', 'breakfast', '07:30', true], ['2', 'Coffee', 'snack', '07:30', false]],
+    [['1', 'Oats', 'breakfast', '07:30', true], ['3f000000-0000-4000-8000-0000000c0ffe', 'Coffee', 'snack', '07:30', false]],
   );
   assertEquals(body.day, {
     date: '2026-12-18',
@@ -365,10 +365,18 @@ Deno.test('delete_food_entry returns log_food arguments that log the entry again
   assertEquals(calls[0], { dep: 'delete', token: TOKEN, args: [ENTRY_ID] });
   const { undo, deleted } = res.result.structuredContent;
   assertEquals(deleted.item_name, 'Coffee');
-  assert(/^[0-9a-f-]{36}$/.test(undo.request_id), 'the undo carries its own request_id');
+  assertEquals(undo.request_id, `undo-${COFFEE.id.replaceAll('-', '')}`, 'the undo\'s request_id comes from the entry, so every reply gives the same one');
   const again = await call(handler, undo);
   assert(!again.result?.isError && !again.error, 'the undo arguments pass log_food\'s own schema');
   assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).entries[0].item_name, 'Coffee');
+});
+
+Deno.test('a delete retried after a lost reply hands back the same entry and the same undo', async () => {
+  const first = (await call(setup().handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result.structuredContent;
+  const again = (await call(setup({ repeated: true }).handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
+  assertEquals(again.structuredContent.undo, first.undo);
+  assertEquals([first.repeated, again.structuredContent.repeated], [false, true]);
+  assertStringIncludes(again.content[0].text, 'Already deleted Coffee');
 });
 
 Deno.test('update and delete refuse a bad id, no change, a user id and an unknown field before calling', async () => {

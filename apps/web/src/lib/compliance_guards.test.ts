@@ -175,6 +175,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'It cannot edit or delete entries you logged yourself',
 		'send only the targets, never those details, though your protein target follows your weight',
 		'and, when it tries to log a run, that one of them overlaps it',
+		'that one of them completed a planned workout, which tells it one happened that day',
 		'you can undo it until the workout is done or changed again',
 		'Without that consent, or once you withdraw it, it cannot add, change or delete anything in your food log',
 		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
