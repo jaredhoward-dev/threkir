@@ -1,0 +1,19 @@
+{
+  "waits": [
+    {
+      "id": "chincoteague-wildlife-loop-5k",
+      "course": "chincoteague-wildlife-loop-5k",
+      "race_distance": null,
+      "checks": [
+        "road_connector",
+        "road_share"
+      ],
+      "reason": "Runs 5723 m along a road in one go, over 250 m; 100 % of the course is road, over 15 %.",
+      "recorded_at": "2026-12-01",
+      "source": {
+        "issue": 1434
+      },
+      "cleared_at": null
+    }
+  ]
+}

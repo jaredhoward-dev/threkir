@@ -1,0 +1,138 @@
+{
+  "waits": [
+    {
+      "id": "capital-trail-four-mile-creek-5k",
+      "course": "capital-trail-four-mile-creek-5k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-four-mile-creek-10k",
+      "course": "capital-trail-four-mile-creek-10k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-four-mile-creek-half",
+      "course": "capital-trail-four-mile-creek-half",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-four-mile-creek-marathon",
+      "course": "capital-trail-four-mile-creek-marathon",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times; crosses Roxbury Road (trunk) at grade 2 times; crosses an unnamed trunk road (trunk) at grade 2 times; runs 290 m along Herring Creek Road in one go, over 250 m; runs 290 m along State Route 640 in one go, over 250 m.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-four-mile-creek-to-herring-creek-half",
+      "course": "capital-trail-four-mile-creek-to-herring-creek-half",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal; crosses Roxbury Road (trunk) at grade; crosses an unnamed trunk road (trunk) at grade; runs 290 m along Herring Creek Road in one go, over 250 m.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-shiplock-marathon",
+      "course": "capital-trail-shiplock-marathon",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector",
+        "parking"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times; crosses Roxbury Road (trunk) at grade; crosses an unnamed trunk road (trunk) at grade; runs 290 m along Herring Creek Road in one go, over 250 m; no public car park within 800 m of the finish.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-shiplock-50k",
+      "course": "capital-trail-shiplock-50k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times; crosses Roxbury Road (trunk) at grade; crosses an unnamed trunk road (trunk) at grade; runs 290 m along Herring Creek Road in one go, over 250 m; runs 574 m along Courthouse Road in one go, over 250 m.",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-jamestown-marathon",
+      "course": "capital-trail-jamestown-marathon",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector",
+        "parking"
+      ],
+      "reason": "Crosses John Tyler Memorial Highway (trunk) at grade; crosses John Tyler Highway (trunk) at grade; crosses Jamestown Road (primary) at grade with no traffic signal; runs 574 m along Courthouse Road in one go, over 250 m; no public car park within 800 m of the start (nearest 1093 m).",
+      "recorded_at": "2026-11-19",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "capital-trail-shiplock-to-jamestown-50mi",
+      "course": "capital-trail-shiplock-to-jamestown-50mi",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector"
+      ],
+      "reason": "Crosses New Market Road (primary) at grade with no traffic signal 2 times; crosses Roxbury Road (trunk) at grade; crosses an unnamed trunk road (trunk) at grade; crosses John Tyler Memorial Highway (trunk) at grade; crosses John Tyler Highway (trunk) at grade; crosses Jamestown Road (primary) at grade with no traffic signal; runs 290 m along Herring Creek Road in one go, over 250 m; runs 574 m along Courthouse Road in one go, over 250 m.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    }
+  ]
+}
