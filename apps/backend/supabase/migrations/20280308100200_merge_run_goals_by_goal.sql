@@ -78,8 +78,12 @@ begin
 end;
 $$;
 
-revoke execute on function private.is_new_weekly_goal(jsonb) from public, anon, authenticated;
-revoke execute on function private.apply_new_weekly_goal(jsonb, jsonb) from public, anon, authenticated;
+-- merge_my_settings runs as the caller (SECURITY INVOKER), so the caller needs
+-- these two pure helpers; they read nothing but their arguments.
+revoke execute on function private.is_new_weekly_goal(jsonb) from public, anon;
+revoke execute on function private.apply_new_weekly_goal(jsonb, jsonb) from public, anon;
+grant execute on function private.is_new_weekly_goal(jsonb) to authenticated, service_role;
+grant execute on function private.apply_new_weekly_goal(jsonb, jsonb) to authenticated, service_role;
 
 create or replace function merge_my_settings(p_changes jsonb)
 returns jsonb

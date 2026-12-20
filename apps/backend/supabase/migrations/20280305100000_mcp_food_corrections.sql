@@ -632,9 +632,9 @@ begin
                           then (v_plan ->> 'target_fat_g')::double precision end + 0.5));
   end if;
 
-  if v_w is null then v_missing := v_missing || 'weight'; end if;
-  if v_h is null then v_missing := v_missing || 'height'; end if;
-  if v_age is null then v_missing := v_missing || 'date_of_birth'; end if;
+  if v_w is null then v_missing := v_missing || 'weight'::text; end if;
+  if v_h is null then v_missing := v_missing || 'height'::text; end if;
+  if v_age is null then v_missing := v_missing || 'date_of_birth'::text; end if;
   if cardinality(v_missing) = 0 and (v_w <= 0 or v_h <= 0 or v_age <= 0 or v_w > 500 or v_h > 300 or v_age > 120) then
     v_missing := array['body_metrics_out_of_range'];
   end if;
