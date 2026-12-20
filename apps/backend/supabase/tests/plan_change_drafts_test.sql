@@ -2,7 +2,7 @@
 -- 20280309100000, decisions § 3113, issue #1672). The grades themselves are in
 -- plan_change_grade_vectors_test.sql.
 begin;
-select plan(68);
+select plan(72);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -52,6 +52,8 @@ insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m,
   ('3f000000-0000-4000-8000-000000000051', '3f000000-0000-4000-8000-000000000014', current_date, 'easy', 8000, null, null, null),
   ('3f000000-0000-4000-8000-000000000061', '3f000000-0000-4000-8000-000000000015', current_date, 'easy', 8000, null, null, null);
 
+update plan_workouts set race_name = 'Heart rate 10K' where id = '3f000000-0000-4000-8000-000000000033';
+
 create temporary table t (k text primary key, r jsonb) on commit drop;
 grant all on t to mcp_connector, authenticated;
 grant usage on schema extensions to mcp_connector;
@@ -74,8 +76,15 @@ reset role;
 select is((select scheduled_date from plan_workouts where id = '3f000000-0000-4000-8000-000000000024'), current_date + 2, 'saving an ok draft needs no confirmation');
 select ok((select client_id = 'claude-a' and undone_at is null and jsonb_array_length(changes) = 1 and user_id = '3f000000-0000-4000-8000-0000000000a1' from plan_changes where id = (select (r ->> 'draft_id')::uuid from t where k = 'safe')), 'the change is recorded under the draft id, with the app that made it');
 set local role mcp_connector;
+reset role;
+create temporary table before_retry on commit drop as select (select count(*) from plan_changes) as changes, (select jsonb_agg(private.plan_workout_image(w) order by w.id) from plan_workouts w) as rows;
+set local role mcp_connector;
 insert into t select 'saved_again', mcp_save_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'safe'));
-select ok((select (r -> 'repeated')::boolean and r ->> 'change_id' = (select (r ->> 'draft_id')::uuid from t where k = 'safe')::text from t where k = 'saved_again'), 'a retried save answers the saved change, repeated, and writes nothing more');
+select ok((select (r -> 'repeated')::boolean and r ->> 'change_id' = (select (r ->> 'draft_id')::uuid from t where k = 'safe')::text from t where k = 'saved_again'), 'a retried save answers the saved change, repeated');
+reset role;
+select is((select count(*) from plan_changes), (select changes from before_retry), 'and records no second change');
+select is((select jsonb_agg(private.plan_workout_image(w) order by w.id) from plan_workouts w), (select rows from before_retry), 'and moves no workout');
+set local role mcp_connector;
 insert into t select 'undone', mcp_undo_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'safe'));
 reset role;
 select is((select count(*)::int from plan_workouts w join was_image o using (id) where private.plan_workout_image(w) is distinct from o.image), 0, 'undo puts the day back');
@@ -98,6 +107,11 @@ set local role mcp_connector;
 insert into t select 'hr_note', mcp_draft_plan_change(jsonb_build_array(jsonb_build_object('op', 'change', 'workout_id', '3f000000-0000-4000-8000-000000000025', 'notes', 'Easy long run')));
 select ok((select r ->> 'verdict' from t where k = 'hr_note') = 'confirm' and (select coalesce(array_agg(distinct e ->> 'code' order by e ->> 'code'), '{}') from t, jsonb_array_elements(r -> 'reasons') e where k = 'hr_note') @> '{withheld_note_replaced}'::text[], 'replacing a note Claude cannot see needs the runner''s yes');
 select ok((select r::text !~* 'under 150|keep hr' from t where k = 'hr_note'), 'and still does not show it');
+insert into t select 'hr_race', mcp_draft_plan_change(jsonb_build_array(jsonb_build_object('op', 'skip', 'workout_id', '3f000000-0000-4000-8000-000000000033')));
+select ok((select r::text !~* 'heart rate 10k' and r -> 'changes' -> 0 -> 'after' -> 'race_name_withheld' = 'true'::jsonb from t where k = 'hr_race'), 'a race name that mentions heart rate is withheld in the draft, and says so');
+insert into t select 'hr_race_saved', mcp_save_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'hr_race'), true);
+insert into t select 'hr_race_undone', mcp_undo_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'hr_race'));
+select ok((select bool_and(r::text !~* 'heart rate 10k') from t where k in ('hr_race_saved', 'hr_race_undone')), 'and in the save and the undo');
 
 -- ── 2. A missed workout moved to today needs a clear yes (G4) ──
 insert into t select 'missed', mcp_draft_plan_change(jsonb_build_array(jsonb_build_object('op', 'move', 'workout_id', '3f000000-0000-4000-8000-000000000021', 'date', current_date + 0)));
