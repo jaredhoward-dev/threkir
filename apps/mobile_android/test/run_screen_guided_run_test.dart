@@ -28,6 +28,7 @@ import '../lib/social_service.dart';
 import '../lib/training_service.dart';
 import '../lib/watch_settings.dart';
 import 'pump_until.dart';
+import 'run_idle_options.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -313,6 +314,7 @@ void main() {
 
   /// Open the idle picker and choose the row labelled [title].
   Future<void> armGuidedRun(WidgetTester tester, String title) async {
+    await openRunOptions(tester);
     await tester.tap(find.byIcon(Icons.headset_mic_outlined));
     await tester.pumpAndSettle();
     await tester.tap(find.text(title));
@@ -362,20 +364,20 @@ void main() {
       await pumpRunScreen(tester);
 
       // Nothing armed: the affordance offers itself by name.
-      expect(find.text('Guided run'), findsOneWidget);
+      expect(runOptionsSet(tester), isNull);
       expect(find.text(easyTitle), findsNothing);
 
       await armGuidedRun(tester, easyTitle);
-      expect(find.text(easyTitle), findsOneWidget,
-          reason: 'the idle affordance must show WHICH run is armed');
-      expect(find.text('Guided run'), findsNothing);
+      expect(runOptionsSet(tester), contains(easyTitle),
+          reason: 'the Options icon must say WHICH run is armed');
 
       // Re-open and clear.
-      await tester.tap(find.text(easyTitle));
+      await openRunOptions(tester);
+      await tester.tap(find.text('Guided run'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('No guided run'));
       await tester.pumpAndSettle();
-      expect(find.text('Guided run'), findsOneWidget);
+      expect(runOptionsSet(tester), isNull);
       expect(find.text(easyTitle), findsNothing);
     });
 
@@ -400,26 +402,26 @@ void main() {
       pendingArmGuidedRun.value = 'easy-30';
       await pumpRunScreen(tester);
 
-      expect(find.text(easyTitle), findsOneWidget);
+      expect(runOptionsSet(tester), contains(easyTitle));
       expect(pendingArmGuidedRun.value, isNull,
           reason: 'the handoff is spent on arrival');
     });
 
     testWidgets('an id parked while the screen is up arms it', (tester) async {
       await pumpRunScreen(tester);
-      expect(find.text('Guided run'), findsOneWidget);
+      expect(runOptionsSet(tester), isNull);
 
       pendingArmGuidedRun.value = 'first-timer-15';
       await tester.pump();
 
-      expect(find.text(firstTimerTitle), findsOneWidget);
+      expect(runOptionsSet(tester), contains(firstTimerTitle));
       expect(pendingArmGuidedRun.value, isNull);
     });
 
     testWidgets('a second visit to the Run tab does not re-arm', (tester) async {
       pendingArmGuidedRun.value = 'easy-30';
       await pumpRunScreen(tester);
-      expect(find.text(easyTitle), findsOneWidget);
+      expect(runOptionsSet(tester), contains(easyTitle));
 
       // Tear the screen down and come back. An id left parked would arm the
       // script again on a visit the runner never asked for it on.
@@ -428,7 +430,7 @@ void main() {
       await pumpRunScreen(tester);
 
       expect(find.text(easyTitle), findsNothing);
-      expect(find.text('Guided run'), findsOneWidget);
+      expect(runOptionsSet(tester), isNull);
     });
 
     testWidgets('the handoff arms down the same path the picker uses',
@@ -446,7 +448,7 @@ void main() {
       pendingArmGuidedRun.value = 'easy-30-remix';
       await pumpRunScreen(tester);
 
-      expect(find.text('Guided run'), findsOneWidget);
+      expect(runOptionsSet(tester), isNull);
       expect(pendingArmGuidedRun.value, isNull);
     });
   });
@@ -599,7 +601,7 @@ void main() {
 
       // The arm is spent: the next recording starts silent unless re-armed.
       await tester.pump(const Duration(seconds: 6));
-      expect(find.text(firstTimerTitle), findsNothing);
+      expect(runOptionsSet(tester), isNull);
     });
 
     testWidgets('no guided run armed leaves the key off the saved run',
@@ -634,7 +636,8 @@ void main() {
       await pumpUntil(tester, () => s.watch.settingsWrites.isNotEmpty,
           describe: 'the arming frame');
 
-      await tester.tap(find.text(easyTitle));
+      await openRunOptions(tester);
+      await tester.tap(find.text('Guided run'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('No guided run'));
       await tester.pumpAndSettle();

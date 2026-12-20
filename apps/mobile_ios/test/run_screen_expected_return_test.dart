@@ -25,6 +25,7 @@ import '../lib/widgets/live_share_indicator.dart';
 import '../lib/training_service.dart';
 import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
+import 'run_idle_options.dart';
 import 'supabase_test_init.dart';
 
 /// The per-run "not back by X" deadline, driven end-to-end from the
@@ -348,6 +349,7 @@ void main() {
   /// Share the live link pre-start (attaches the broadcaster via the fake
   /// api), run through the countdown, feed a short track.
   Future<void> shareAndRecord(WidgetTester tester, _LiveApi api) async {
+    await openRunOptions(tester);
     await tester.tap(find.text('Share live link'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

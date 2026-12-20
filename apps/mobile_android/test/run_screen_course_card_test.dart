@@ -321,7 +321,8 @@ void main() {
       (id) async => throw StateError('network down'),
     ]) {
       await _pumpCard(tester, lookup: lookup, expectNote: false);
-      expect(find.text('FOLLOWING'), findsOneWidget);
+      expect(find.byKey(const ValueKey('run-followed-route-name')),
+          findsOneWidget);
       expect(find.byKey(const Key('run-course-loaded-note')), findsNothing);
       expect(find.byKey(const Key('run-idle-start')), findsOneWidget);
       await tester.pumpWidget(const SizedBox());

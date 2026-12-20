@@ -9,6 +9,31 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'Activité';
+
+  @override
+  String get runIdleOptions => 'Options';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Options. Actif : $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Séance du jour';
+
+  @override
+  String get runIdleGuidedRunHint => 'Une voix vous guide pendant la course';
+
+  @override
+  String get runIdleRaceStrategyHint =>
+      'Allures cibles pour une distance de course';
+
+  @override
+  String get runIdleLiveLinkHint =>
+      'Quelqu’un peut suivre cette sortie en direct';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Saisissez le code d\'invitation de votre lien.';
 
@@ -2420,9 +2445,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runStartA11yLabel => 'Démarrer la course';
 
   @override
-  String get runChooseRoute => 'Choisir un parcours';
-
-  @override
   String get runChangeRoute => 'Changer de parcours';
 
   @override
@@ -2534,16 +2556,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runLiveShareKeepPrivate => 'Garder privée';
 
   @override
-  String get runTrainingPlans => 'Plans d\'entraînement';
-
-  @override
   String get runTapToCancel => 'Touchez pour annuler';
 
   @override
   String get runLastRun => 'Dernière course';
-
-  @override
-  String get runFollowing => 'SUIVI';
 
   @override
   String get runCourseLoaded => 'Parcours chargé et prêt à courir.';

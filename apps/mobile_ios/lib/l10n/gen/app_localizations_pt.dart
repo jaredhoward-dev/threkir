@@ -9,6 +9,31 @@ class AppLocalizationsPt extends AppLocalizations {
   AppLocalizationsPt([String locale = 'pt']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'Atividade';
+
+  @override
+  String get runIdleOptions => 'Opções';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Opções. Ativo: $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Treino de hoje';
+
+  @override
+  String get runIdleGuidedRunHint => 'Uma voz orienta-te durante a corrida';
+
+  @override
+  String get runIdleRaceStrategyHint =>
+      'Ritmos-alvo para uma distância de prova';
+
+  @override
+  String get runIdleLiveLinkHint =>
+      'Alguém pode acompanhar esta corrida em direto';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Introduza o código de convite do seu link.';
 
@@ -2419,9 +2444,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runStartA11yLabel => 'Iniciar corrida';
 
   @override
-  String get runChooseRoute => 'Escolher rota';
-
-  @override
   String get runChangeRoute => 'Trocar rota';
 
   @override
@@ -2533,16 +2555,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runLiveShareKeepPrivate => 'Manter privada';
 
   @override
-  String get runTrainingPlans => 'Planos de treino';
-
-  @override
   String get runTapToCancel => 'Toque para cancelar';
 
   @override
   String get runLastRun => 'Última corrida';
-
-  @override
-  String get runFollowing => 'A seguir';
 
   @override
   String get runCourseLoaded => 'Percurso carregado e pronto a correr.';
@@ -26856,6 +26872,31 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   AppLocalizationsPtBr() : super('pt_BR');
 
   @override
+  String get runIdleActivityTitle => 'Atividade';
+
+  @override
+  String get runIdleOptions => 'Opções';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Opções. Ativo: $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Treino de hoje';
+
+  @override
+  String get runIdleGuidedRunHint => 'Uma voz orienta você durante a corrida';
+
+  @override
+  String get runIdleRaceStrategyHint =>
+      'Ritmos-alvo para uma distância de prova';
+
+  @override
+  String get runIdleLiveLinkHint =>
+      'Alguém pode acompanhar esta corrida ao vivo';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Digite o código de convite do seu link.';
 
@@ -29265,9 +29306,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runStartA11yLabel => 'Iniciar corrida';
 
   @override
-  String get runChooseRoute => 'Escolher rota';
-
-  @override
   String get runChangeRoute => 'Trocar rota';
 
   @override
@@ -29380,16 +29418,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runLiveShareKeepPrivate => 'Manter privada';
 
   @override
-  String get runTrainingPlans => 'Planos de treino';
-
-  @override
   String get runTapToCancel => 'Toque para cancelar';
 
   @override
   String get runLastRun => 'Última corrida';
-
-  @override
-  String get runFollowing => 'SEGUINDO';
 
   @override
   String get runCourseLoaded => 'Percurso carregado e pronto para correr.';

@@ -1906,7 +1906,8 @@ platforms:
   point has a height. The credit is one line (below). On the phone the
   filled primary action is "Run this course", which loads the course into the
   recorder ready to start and does not start it (decisions § 2604). The Run
-  tab's route card then says so: "Course loaded and ready to run.", the
+  tab's route chip then names the course, and a note under the row of
+  controls says so: "Course loaded and ready to run.", the
   course page's own start-box sentence, and a directions button that goes
   where every other directions button to the course goes and says where
   (decisions § 2937, § 2947); a closed course gets no directions, and a route
