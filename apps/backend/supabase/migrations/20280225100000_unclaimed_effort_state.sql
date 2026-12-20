@@ -371,7 +371,7 @@ revoke execute on function public.claim_park_course_effort(uuid) from public, an
 grant execute on function public.claim_park_course_effort(uuid) to authenticated, service_role;
 
 comment on function public.claim_park_course_effort(uuid) is
-  'Add to board: moves the caller''s own unclaimed park course effort to ok and returns the state it is left in (ok, or under_review when a check held it). Refuses any other effort with P0002 and a closed course with 55000. Decisions § 3095.';
+  'Add to board: moves the caller''s own unclaimed park course effort to ok and returns the state it is left in (ok, or under_review or excluded when a check held it). Refuses any other effort with P0002 and a closed course with 55000. Decisions § 3095.';
 
 -- ─── 6. a claimed effort gets what a new ok effort gets ───────────────────
 -- The probe in private.set_segment_effort_state flips a non-ok effort to ok
