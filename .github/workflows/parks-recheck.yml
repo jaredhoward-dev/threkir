@@ -97,7 +97,8 @@ jobs:
     needs: recheck
     # A manual run from another branch reports and uploads, and opens nothing:
     # the pull request is always the default branch plus this run's changes.
-    if: needs.recheck.outputs.changed == 'true' && github.ref_name == github.event.repository.default_branch
+    # A scheduled run is always on the default branch.
+    if: needs.recheck.outputs.changed == 'true' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -122,7 +123,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
-          BASE: ${{ github.event.repository.default_branch }}
           BRANCH: parks-recheck/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -137,6 +137,6 @@ jobs:
           git commit --quiet --message "chore(parks): apply the weekly re-check of held courses"
           gh auth setup-git
           git push "https://github.com/$REPO.git" "$BRANCH"
-          gh pr create --repo "$REPO" --draft --base "$BASE" --head "$BRANCH" \
+          gh pr create --repo "$REPO" --draft --base "$GITHUB_REF_NAME" --head "$BRANCH" \
             --title "chore(parks): apply the weekly re-check of held courses" \
             --body-file "$RUNNER_TEMP/parks-recheck/report.md"
