@@ -6200,6 +6200,7 @@
   "manualDurationSlowBody": "この距離にしては歩くよりはるかに遅いペースです。数字を別の欄に入力していませんか？",
   "manualDurationSlowSave": "このまま保存",
   "manualDurationSlowFix": "修正する",
+  "manualDurationImpossiblyFast": "この距離でこれより速く進んだ人はこれまでにいません。距離とタイムを確認してください。",
   "addRunStartInFuture": "開始時刻を未来に設定することはできません",
   "runDetailBlockedDurationTooLong": "このランは{hours}時間を超えており、ランとしてありえない長さのためクラウドに保存できません。再試行しても成功しません。時間を修正するとアップロードできます。",
   "ttsDriveAhead": "{distance}先：{kind}、{label}。",

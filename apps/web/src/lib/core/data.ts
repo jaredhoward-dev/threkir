@@ -66,7 +66,12 @@ import {
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
 import { isParkChallengeMetric } from '../social/challenge_collection';
-import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration';
+import {
+	EARLIEST_RUN_YEAR,
+	MAX_RUN_DURATION_S,
+	isImpossiblyFast,
+	isPlausibleRunDuration,
+} from '../runs/run_duration';
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
@@ -1860,6 +1865,12 @@ export async function createManualRun(input: {
 	}
 	if (!(Date.parse(input.startedAt) <= Date.now())) {
 		throw new AppError('runEditor.startInFuture');
+	}
+	if (new Date(input.startedAt).getFullYear() < EARLIEST_RUN_YEAR) {
+		throw new AppError('runEditor.startTooEarly', { params: { year: String(EARLIEST_RUN_YEAR) } });
+	}
+	if (isImpossiblyFast(input.activityType ?? 'run', input.durationS, input.distanceM)) {
+		throw new AppError('runEditor.impossiblyFast');
 	}
 	const { data: authUser } = await supabase.auth.getUser();
 	const userId = authUser.user?.id;

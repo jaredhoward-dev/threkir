@@ -6200,6 +6200,7 @@
   "manualDurationSlowBody": "Es mucho más lento que caminar para esta distancia. ¿Has puesto un número en la casilla equivocada?",
   "manualDurationSlowSave": "Guardar igualmente",
   "manualDurationSlowFix": "Corregir",
+  "manualDurationImpossiblyFast": "Es más rápido de lo que nadie ha recorrido nunca esta distancia. Revisa la distancia y el tiempo.",
   "addRunStartInFuture": "La hora de inicio no puede estar en el futuro",
   "runDetailBlockedDurationTooLong": "Esta carrera dura más de {hours} horas, algo imposible para una carrera, así que la nube la rechaza y volver a intentarlo nunca funcionará. Corrige su duración para subirla.",
   "ttsDriveAhead": "En {distance}: {kind}, {label}.",

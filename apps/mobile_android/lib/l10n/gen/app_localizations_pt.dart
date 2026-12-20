@@ -23191,6 +23191,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get manualDurationSlowFix => 'Corrigir';
 
   @override
+  String get manualDurationImpossiblyFast =>
+      'Isso é mais rápido do que alguém alguma vez percorreu esta distância. Verifique a distância e o tempo.';
+
+  @override
   String get addRunStartInFuture => 'A hora de início não pode estar no futuro';
 
   @override
@@ -50013,6 +50017,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get manualDurationSlowFix => 'Corrigir';
+
+  @override
+  String get manualDurationImpossiblyFast =>
+      'Isso é mais rápido do que qualquer pessoa já percorreu esta distância. Confira a distância e o tempo.';
 
   @override
   String get addRunStartInFuture =>

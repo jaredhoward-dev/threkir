@@ -1136,6 +1136,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         return;
       }
       final seconds = parsedDuration.seconds!;
+      // Only a figure just typed: an older run past the bound keeps its other
+      // fields editable.
+      final statsEdited = seconds != run.duration.inSeconds ||
+          distanceCtl.text != _distanceToInput(run.distanceMetres, unit);
+      if (statsEdited &&
+          isImpossiblyFast(_activityType.name, seconds, parsedDistance)) {
+        showTopBanner(context, l10n.manualDurationImpossiblyFast);
+        return;
+      }
       if (isImplausiblySlow(seconds, parsedDistance) &&
           !await confirmImplausiblySlowDuration(context)) {
         return;

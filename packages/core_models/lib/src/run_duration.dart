@@ -25,6 +25,46 @@ const int kMaxRunDurationS = 864000;
 /// cutoff averages 3.4 km/h.
 const int kSlowPaceConfirmSecPerKm = 3600;
 
+/// The fastest pace taken as human, in seconds per km, by the least distance it
+/// holds from. Each step sits a few percent past the world record for its
+/// distance (marathon 1:59:30, 169.9 s/km, against 163), so a real run never
+/// meets it, and nobody averages faster over a longer distance than the record
+/// for a shorter one, so a step holds until the next. Walks and hikes are held
+/// to race walking, rides to time trials and descents. The SQL half is
+/// `private.fastest_plausible_s_per_km` (decisions § 3114).
+const List<(int, int)> _fastestOnFoot = [
+  (300000, 260),
+  (160000, 235),
+  (100000, 210),
+  (50000, 185),
+  (42000, 163),
+  (21000, 155),
+  (10000, 150),
+  (5000, 145),
+  (3000, 140),
+  (1500, 130),
+  (800, 120),
+  (400, 103),
+  (0, 90),
+];
+const List<(int, int)> _fastestWalk = [
+  (50000, 240),
+  (20000, 220),
+  (10000, 215),
+  (0, 200),
+];
+const List<(int, int)> _fastestCycle = [
+  (500000, 78),
+  (100000, 60),
+  (50000, 57),
+  (20000, 50),
+  (0, 36),
+];
+
+/// The phone's Add run date picker starts here, and the server refuses an
+/// earlier run from Claude.
+const int kEarliestRunYear = 2000;
+
 /// Input widths. Three hour digits hold 240 h, the whole bound; two are the
 /// most 0–59 ever needs.
 const int kHoursMaxDigits = 3;
@@ -125,4 +165,25 @@ bool isPlausibleRunDuration(num durationS) =>
 bool isImplausiblySlow(num durationS, num distanceM) {
   if (!(distanceM > 0) || !(durationS > 0)) return false;
   return durationS / (distanceM / 1000) > kSlowPaceConfirmSecPerKm;
+}
+
+int fastestPlausibleSecPerKm(String activityType, num distanceM) {
+  final steps = switch (activityType) {
+    'cycle' => _fastestCycle,
+    'walk' || 'hike' => _fastestWalk,
+    _ => _fastestOnFoot,
+  };
+  for (final (from, secPerKm) in steps) {
+    if (distanceM >= from) return secPerKm;
+  }
+  return steps.last.$2;
+}
+
+/// Whether a typed time is faster than any person has gone that distance, so
+/// the form refuses it: a 10-minute 5 km would otherwise become the runner's
+/// record. False with no distance or time, as there is no pace to judge.
+bool isImpossiblyFast(String activityType, num durationS, num distanceM) {
+  if (!(distanceM > 0) || !(durationS > 0)) return false;
+  return durationS <
+      distanceM / 1000 * fastestPlausibleSecPerKm(activityType, distanceM);
 }

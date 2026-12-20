@@ -22934,6 +22934,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get manualDurationSlowFix => 'Fix it';
 
   @override
+  String get manualDurationImpossiblyFast =>
+      'That\'s faster than anyone has ever covered this distance. Check the distance and the time.';
+
+  @override
   String get addRunStartInFuture => 'The start time can\'t be in the future';
 
   @override

@@ -113,7 +113,7 @@ class _AddRunScreenState extends State<AddRunScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: _startedAt,
-      firstDate: DateTime(2000),
+      firstDate: DateTime(kEarliestRunYear),
       lastDate: widget.now(),
     );
     if (picked == null) return;
@@ -266,6 +266,13 @@ class _AddRunScreenState extends State<AddRunScreen> {
     if (distance == null || seconds == null) return;
     if (_startedAt.isAfter(widget.now())) {
       showTopBanner(context, AppLocalizations.of(context).addRunStartInFuture);
+      return;
+    }
+    if (isImpossiblyFast(_activityType.name, seconds, distance)) {
+      showTopBanner(
+        context,
+        AppLocalizations.of(context).manualDurationImpossiblyFast,
+      );
       return;
     }
     if (isImplausiblySlow(seconds, distance) &&

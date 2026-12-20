@@ -35857,6 +35857,12 @@ abstract class AppLocalizations {
   /// **'Fix it'**
   String get manualDurationSlowFix;
 
+  /// Banner on Add run and the run edit dialog: the typed time is faster than the world record pace for the distance, so it is not saved
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s faster than anyone has ever covered this distance. Check the distance and the time.'**
+  String get manualDurationImpossiblyFast;
+
   /// Shown when the add-run date and time picked lies in the future
   ///
   /// In en, this message translates to:
