@@ -24,6 +24,7 @@ function parks() {
 }
 
 test('the rule: the place a course name states, then the distance label', () => {
+	/** @type {[{ name: string, race_distance: string }, string][]} */
 	const cases = [
 		[{ name: 'Deep Run Park, 10 km (2 laps)', race_distance: '10k' }, 'Deep Run 10K'],
 		[{ name: 'Deep Run Park, 5 km', race_distance: '5k' }, 'Deep Run 5K'],
