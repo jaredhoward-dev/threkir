@@ -45,7 +45,7 @@ decisions § 2383.
 | Run detail park course attempts, mobile half (#1446): the owner sees one card per park course the run started but got no time on, the one sentence saying which rule it missed (stopped short, missed checkpoint n of count, off the course, wrong way round) and a bar of how far along it got in their unit, opening the course; a failed read leaves the section out (`RunParkCourseAttempts`, `get_run_park_course_attempts`) | Shipped on mobile |
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
-| Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
+| Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); the to-go chip and "Timing started: {course}" name the course; and a run that chose no course gets none of this: the courses starting within 400 m (`fetchParkCoursesStartingIn`) are followed in silence so the finished summary can know a time offline, and nothing reaches the screen, the voice or the haptics (issue #1661, decisions § 3096, reversing the adoption this row shipped with). See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
 | The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
@@ -668,7 +668,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
 
 - **What the run records.** At the final save the phone recorder writes
   `runs.metadata.course_timing` when a park course was loaded for live timing
-  (followed from a route, or adopted on the way): `not_started` (never left
+  (the course the runner chose by following its route; a course merely
+  near a plain run writes nothing, decisions § 3096): `not_started` (never left
   the start box going forward), `started` (timing began, no finish) or
   `finished` (the live timer has a course time). It is a hint for this line
   only: the server never reads it and no board trusts it. Watch recordings and
@@ -2015,8 +2016,7 @@ platforms:
   so the distance, the clock, the top chip (still the straight line to the
   start line), the tracker, the off-course and off-route warnings and the
   turn cues never read it, and the follow camera is not held on it once the
-  run is recording. A course the run adopts without following its route
-  draws no walk: the runner was already at its start. A walk that cannot be
+  run is recording. A walk that cannot be
   read or drawn leaves both maps as they were (L4). No wording was added.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
@@ -2920,8 +2920,7 @@ the warning allows that much more there: both thresholds widen by the spread
 15 m (`CourseLineSpread`, `kLiveCourseSpreadCapM` in
 `live_course_timing.dart`). A stretch, or a course, with no station keeps the
 35 m warning exactly. The run screen reads the spread
-(`ApiClient.fetchParkCourseLineSpread`) once a course is followed or
-adopted, as an L4 effect: offline, a failed read or no survey leaves the
+(`ApiClient.fetchParkCourseLineSpread`) once a course is followed, as an L4 effect: offline, a failed read or no survey leaves the
 warning as it was. The runner is never drawn onto the line while within GPS
 error of it: that would hide the very case the survey looks for (#1588).
 Recording is phone-only, so there is no web twin; the watches' course timers
