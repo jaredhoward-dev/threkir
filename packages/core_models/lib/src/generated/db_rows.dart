@@ -8429,6 +8429,7 @@ class SessionPlanRow {
   static const String colUpdatedAt = 'updated_at';
   static const String colWaitBetweenSteps = 'wait_between_steps';
   static const String colCheckinLabel = 'checkin_label';
+  static const String colFromClubTemplate = 'from_club_template';
 
   final String id;
   final String authorId;
@@ -8442,6 +8443,7 @@ class SessionPlanRow {
   final DateTime updatedAt;
   final bool waitBetweenSteps;
   final String? checkinLabel;
+  final bool fromClubTemplate;
 
   const SessionPlanRow({
     required this.id,
@@ -8456,6 +8458,7 @@ class SessionPlanRow {
     required this.updatedAt,
     required this.waitBetweenSteps,
     this.checkinLabel,
+    required this.fromClubTemplate,
   });
 
   factory SessionPlanRow.fromJson(Map<String, dynamic> json) => SessionPlanRow(
@@ -8471,6 +8474,7 @@ class SessionPlanRow {
     updatedAt: parseIsoStrictRequired(json['updated_at'], 'updated_at'),
     waitBetweenSteps: (json['wait_between_steps'] as bool?) ?? false,
     checkinLabel: json['checkin_label'] as String?,
+    fromClubTemplate: (json['from_club_template'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8486,6 +8490,7 @@ class SessionPlanRow {
     colUpdatedAt: updatedAt.toIso8601String(),
     colWaitBetweenSteps: waitBetweenSteps,
     colCheckinLabel: checkinLabel,
+    colFromClubTemplate: fromClubTemplate,
   };
 
   SessionPlanRow copyWith({
@@ -8501,6 +8506,7 @@ class SessionPlanRow {
     DateTime? updatedAt,
     bool? waitBetweenSteps,
     String? checkinLabel,
+    bool? fromClubTemplate,
   }) => SessionPlanRow(
     id: id ?? this.id,
     authorId: authorId ?? this.authorId,
@@ -8514,6 +8520,7 @@ class SessionPlanRow {
     updatedAt: updatedAt ?? this.updatedAt,
     waitBetweenSteps: waitBetweenSteps ?? this.waitBetweenSteps,
     checkinLabel: checkinLabel ?? this.checkinLabel,
+    fromClubTemplate: fromClubTemplate ?? this.fromClubTemplate,
   );
 }
 

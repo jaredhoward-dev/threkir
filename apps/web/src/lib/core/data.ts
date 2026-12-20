@@ -16257,11 +16257,12 @@ export async function fetchActivitiesWithError(
 // A reusable yoga/pilates session-content template: a plan head + optional
 // blocks + ordered items. P1 is build/save/reuse + read; no execution. RLS
 // owns authority (author / public / club). The editor supplies the full
-// blocks+items shape; createSessionPlan / updateSessionPlan persist the head
-// and replace the child rows (no diff — a plan is small and edited rarely, so a
-// delete-all + re-insert is simpler and correct than a per-row reconcile).
+// blocks+items shape, and the save_session_plan RPC writes head, blocks and
+// items in one transaction, keeping the ids of the rows that stay
+// (decisions § 3040, § 3110).
 
-export interface SessionPlanItemInput {
+// Type aliases, not interfaces: the save passes them as `Json`.
+export type SessionPlanItemInput = {
 	/// the stored item's id when editing an existing one; absent for a new one.
 	id?: string | null;
 	movement_name: string;
@@ -16273,9 +16274,9 @@ export interface SessionPlanItemInput {
 	cue: string | null;
 	/// index into the editor's blocks array, or null for a flat (blockless) item.
 	block_index: number | null;
-}
+};
 
-export interface SessionPlanInput {
+export type SessionPlanInput = {
 	title: string;
 	discipline: string | null;
 	equipment: string | null;
@@ -16293,7 +16294,7 @@ export interface SessionPlanInput {
 		rest_between_rounds_s: number | null;
 	}[];
 	items: SessionPlanItemInput[];
-}
+};
 
 /** The user's own plans + any plan owned by a club they belong to. List view. */
 export async function fetchSessionPlans(): Promise<SessionPlan[]> {
@@ -16344,99 +16345,35 @@ export async function fetchSessionPlan(id: string): Promise<SessionPlanWithItems
 	};
 }
 
-/// Writes a plan's blocks and items as the editor holds them. An existing
-/// block or item keeps its id (updated in place), a removed one is deleted and
-/// a new one inserted, so the step keys an unfinished session resumes by
-/// (`<itemId>:<round>`, decisions § 3040) survive an edit. Items are written
-/// before removed blocks are deleted, because deleting a block cascades to the
-/// items still pointing at it.
-async function replaceSessionPlanChildren(planId: string, input: SessionPlanInput): Promise<void> {
-	const [{ data: oldBlocks, error: oldBlocksErr }, { data: oldItems, error: oldItemsErr }] =
-		await Promise.all([
-			supabase.from('session_plan_blocks').select('id').eq('plan_id', planId),
-			supabase.from('session_plan_items').select('id').eq('plan_id', planId)
-		]);
-	if (oldBlocksErr) throw dbError(oldBlocksErr);
-	if (oldItemsErr) throw dbError(oldItemsErr);
-	const oldBlockIds = new Set(((oldBlocks ?? []) as { id: string }[]).map((r) => r.id));
-	const oldItemIds = new Set(((oldItems ?? []) as { id: string }[]).map((r) => r.id));
+/// `changed`: someone else saved the plan since `expectedUpdatedAt` was read,
+/// and `updatedAt` is the version now stored. `gone`: it was deleted, or is no
+/// longer this user's to edit. Neither writes anything.
+export type SessionPlanSaveResult =
+	| { status: 'saved' | 'changed'; updatedAt: string }
+	| { status: 'gone' };
 
-	const blockRow = (b: SessionPlanInput['blocks'][number], i: number) => ({
-		plan_id: planId,
-		position: i,
-		name: b.name?.trim() || null,
-		rounds: b.rounds,
-		rest_between_s: b.rest_between_s,
-		rest_between_rounds_s: b.rest_between_rounds_s
-	});
-	const blockIds: string[] = input.blocks.map((b) =>
-		b.id && oldBlockIds.has(b.id) ? b.id : ''
-	);
-	const keptBlocks = input.blocks
-		.map((b, i) => ({ id: blockIds[i], ...blockRow(b, i) }))
-		.filter((r) => r.id !== '');
-	if (keptBlocks.length > 0) {
-		const { error } = await supabase.from('session_plan_blocks').upsert(keptBlocks);
-		if (error) throw dbError(error);
-	}
-	const newBlockIdx = blockIds.flatMap((id, i) => (id === '' ? [i] : []));
-	if (newBlockIdx.length > 0) {
-		const { data, error } = await supabase
-			.from('session_plan_blocks')
-			.insert(newBlockIdx.map((i) => blockRow(input.blocks[i], i)))
-			.select('id');
-		if (error) throw dbError(error);
-		// insert returns rows in input order.
-		((data ?? []) as { id: string }[]).forEach((row, k) => {
-			blockIds[newBlockIdx[k]] = row.id;
-		});
-	}
-
-	const itemRow = (it: SessionPlanItemInput, i: number) => ({
-		plan_id: planId,
-		block_id:
-			it.block_index !== null && it.block_index < blockIds.length
-				? blockIds[it.block_index]
-				: null,
-		position: i,
-		movement_name: it.movement_name.trim(),
-		kind: it.kind,
-		duration_s: it.duration_s,
-		reps: it.reps,
-		per_side: it.per_side,
-		tempo: it.tempo?.trim() || null,
-		cue: it.cue?.trim() || null
-	});
-	const keptItemIds = new Set<string>();
-	const keptItems: (ReturnType<typeof itemRow> & { id: string })[] = [];
-	const newItems: ReturnType<typeof itemRow>[] = [];
-	input.items.forEach((it, i) => {
-		if (it.id && oldItemIds.has(it.id) && !keptItemIds.has(it.id)) {
-			keptItemIds.add(it.id);
-			keptItems.push({ id: it.id, ...itemRow(it, i) });
-		} else {
-			newItems.push(itemRow(it, i));
-		}
-	});
-	if (keptItems.length > 0) {
-		const { error } = await supabase.from('session_plan_items').upsert(keptItems);
-		if (error) throw dbError(error);
-	}
-	if (newItems.length > 0) {
-		const { error } = await supabase.from('session_plan_items').insert(newItems);
-		if (error) throw dbError(error);
-	}
-
-	const goneItems = [...oldItemIds].filter((id) => !keptItemIds.has(id));
-	for (const part of chunk(goneItems, FEED_FOLLOWEE_CHUNK)) {
-		const { error } = await supabase.from('session_plan_items').delete().in('id', part);
-		if (error) throw dbError(error);
-	}
-	const keptBlockIds = new Set(blockIds);
-	const goneBlocks = [...oldBlockIds].filter((id) => !keptBlockIds.has(id));
-	for (const part of chunk(goneBlocks, FEED_FOLLOWEE_CHUNK)) {
-		const { error } = await supabase.from('session_plan_blocks').delete().in('id', part);
-		if (error) throw dbError(error);
+export async function updateSessionPlan(
+	id: string,
+	expectedUpdatedAt: string,
+	input: SessionPlanInput
+): Promise<SessionPlanSaveResult> {
+	const { club_id: _club, ...payload } = input;
+	const { data, error } = await supabase
+		.rpc('save_session_plan', {
+			p_id: id,
+			p_expected_updated_at: expectedUpdatedAt,
+			payload
+		})
+		.single();
+	if (error) throw dbError(error);
+	switch (data.status) {
+		case 'saved':
+		case 'changed':
+			return { status: data.status, updatedAt: data.updated_at };
+		case 'gone':
+			return { status: 'gone' };
+		default:
+			throw new Error(`save_session_plan_${data.status}`);
 	}
 }
 
@@ -16448,39 +16385,21 @@ export async function createSessionPlan(input: SessionPlanInput): Promise<string
 		.insert({
 			author_id: userId,
 			club_id: input.club_id,
-			title: input.title.trim(),
-			discipline: input.discipline?.trim() || null,
-			equipment: input.equipment?.trim() || null,
-			est_duration_min: input.est_duration_min,
-			is_public: input.is_public,
-			wait_between_steps: input.wait_between_steps,
-			checkin_label: input.checkin_label?.trim() || null
+			title: input.title.trim()
 		})
-		.select('id')
+		.select('id, updated_at')
 		.single();
 	if (error) throw dbError(error);
-	const planId = (data as { id: string }).id;
-	await replaceSessionPlanChildren(planId, input);
-	return planId;
-}
-
-export async function updateSessionPlan(id: string, input: SessionPlanInput): Promise<void> {
-	const { error } = await supabase
-		.from('session_plans')
-		.update({
-			title: input.title.trim(),
-			discipline: input.discipline?.trim() || null,
-			equipment: input.equipment?.trim() || null,
-			est_duration_min: input.est_duration_min,
-			is_public: input.is_public,
-			wait_between_steps: input.wait_between_steps,
-			checkin_label: input.checkin_label?.trim() || null,
-			club_id: input.club_id,
-			updated_at: new Date().toISOString()
-		})
-		.eq('id', id);
-	if (error) throw dbError(error);
-	await replaceSessionPlanChildren(id, input);
+	try {
+		const result = await updateSessionPlan(data.id, data.updated_at, input);
+		if (result.status !== 'saved') throw new Error(`session_plan_create_${result.status}`);
+	} catch (e) {
+		// Without this a retry leaves an empty plan beside the saved one.
+		const { error: cleanupError } = await supabase.from('session_plans').delete().eq('id', data.id);
+		if (cleanupError) console.warn('empty session plan left behind', cleanupError);
+		throw e;
+	}
+	return data.id;
 }
 
 export async function deleteSessionPlan(id: string): Promise<void> {
@@ -16489,13 +16408,17 @@ export async function deleteSessionPlan(id: string): Promise<void> {
 }
 
 /** Flip a session plan's public visibility (owner-only via RLS). A public plan
- *  is readable logged-out at /share/session/[id]. */
-export async function setSessionPlanPublic(id: string, isPublic: boolean): Promise<void> {
-	const { error } = await supabase
+ *  is readable logged-out at /share/session/[id]. Returns the plan's new
+ *  `updated_at`, which the next edit has to name. */
+export async function setSessionPlanPublic(id: string, isPublic: boolean): Promise<string> {
+	const { data, error } = await supabase
 		.from('session_plans')
 		.update({ is_public: isPublic, updated_at: new Date().toISOString() })
-		.eq('id', id);
+		.eq('id', id)
+		.select('updated_at')
+		.single();
 	if (error) throw dbError(error);
+	return data.updated_at;
 }
 
 /** Distinct movement names the user has used across their own session plans,

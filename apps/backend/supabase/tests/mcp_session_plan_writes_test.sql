@@ -1,4 +1,4 @@
--- Pins migration 20280220110000 (decisions § 3042): the Claude connector's
+-- Pins migrations 20280220110000 and 20280306110000 (decisions § 3042, § 3110): the Claude connector's
 -- three session plan writes.
 --
 --   1. With a live grant session and the `mcp_plan_write` flag on, the
@@ -116,8 +116,9 @@ select is((select count(*)::int from session_plan_items where plan_id = (select 
   'update replaces every item');
 select is((select count(*)::int from session_plan_blocks where plan_id = (select id from mcpw where k = 'a')), 1,
   'update replaces every block');
-select ok((select wait_between_steps from session_plans where id = (select id from mcpw where k = 'a')),
-  'update without wait_between_steps sets the default, on');
+select ok((select not wait_between_steps and discipline = 'pilates'
+             from session_plans where id = (select id from mcpw where k = 'a')),
+  'update without wait_between_steps or discipline keeps the stored ones');
 
 -- ── 4. Stale updated_at ──
 set local role mcp_connector;

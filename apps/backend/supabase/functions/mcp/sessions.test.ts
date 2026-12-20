@@ -10,7 +10,7 @@ import {
   type SessionPlanDetailRow,
   sessionPlanDetail,
   type SessionPlanItemRow,
-  type SessionPlanRow,
+  type SessionPlanListRow,
   sessionWindow,
   type SessionWorkoutRow,
   summarizeSessionPlan,
@@ -49,7 +49,7 @@ const WORKOUT: SessionWorkoutRow = {
   checkin: null,
 };
 
-const PLAN: SessionPlanRow = {
+const PLAN: SessionPlanListRow & { wait_between_steps: boolean } = {
   id: PLAN_A,
   title: 'Hip opener',
   discipline: 'Yoga',
@@ -57,7 +57,12 @@ const PLAN: SessionPlanRow = {
   est_duration_min: 15,
   is_public: false,
   club_id: null,
+  from_club_template: false,
+  wait_between_steps: true,
+  created_at: '2026-11-02T03:00:00Z',
   updated_at: '2026-12-10T10:00:00Z',
+  last_followed_at: '2026-12-17T03:30:00Z',
+  times_followed: 4,
 };
 
 const ITEM: SessionPlanItemRow = {
@@ -356,7 +361,11 @@ Deno.test('list_session_plans reads the token\'s user\'s own plans with the limi
     est_duration_min: 15,
     is_public: false,
     club_owned: false,
+    written_by: 'you',
     updated_at: '2026-12-10T10:00:00Z',
+    created_on: '2026-11-02',
+    last_followed_on: '2026-12-17',
+    times_followed: 4,
   }]);
   for (const args of [{ limit: 0 }, { limit: 101 }, { user_id: 'user-b' }]) {
     assertEquals((await call(handler, 'list_session_plans', args)).isError, true, JSON.stringify(args));
@@ -468,9 +477,24 @@ Deno.test('a session followed from someone else\'s plan keeps the title it was l
 });
 
 Deno.test('a club-owned plan says so without naming the club', () => {
-  const s = summarizeSessionPlan({ ...PLAN, club_id: 'club-1' });
+  const s = summarizeSessionPlan({ ...PLAN, club_id: 'club-1' }, 'UTC');
   assertEquals(s.club_owned, true);
+  assertEquals(s.written_by, 'club');
   assert(!JSON.stringify(s).includes('club-1'));
+});
+
+Deno.test('a copy of a club template is written by the club, in the list and the detail', () => {
+  const copy = { ...PLAN, from_club_template: true };
+  assertEquals(summarizeSessionPlan(copy, 'UTC').written_by, 'club');
+  assertEquals(summarizeSessionPlan(copy, 'UTC').club_owned, false);
+  assertEquals(sessionPlanDetail({ ...copy, blocks: [], items: [] }).about.written_by, 'club');
+});
+
+Deno.test('a plan lists its days in the runner\'s zone, and one never followed says so', () => {
+  const s = summarizeSessionPlan(PLAN, 'America/New_York');
+  assertEquals([s.created_on, s.last_followed_on], ['2026-11-01', '2026-12-16']);
+  const never = summarizeSessionPlan({ ...PLAN, last_followed_at: null, times_followed: 0 }, 'UTC');
+  assertEquals([never.last_followed_on, never.times_followed], [null, 0]);
 });
 
 Deno.test('sessionPlanDetail orders blocks and items by position, blockless items last, drops an item whose block is gone, and flags a cut-short plan', () => {
@@ -485,18 +509,18 @@ Deno.test('sessionPlanDetail orders blocks and items by position, blockless item
       { ...ITEM, id: 'orphan', block_id: 'gone', position: 2 },
     ],
   };
-  const d = sessionPlanDetail(row);
+  const { plan: d, about } = sessionPlanDetail(row);
   assertEquals(d.blocks.map((b) => [b.name, b.items.map((i) => i.item_id)]), [
     ['Standing', ['b1-0', 'b1-1']],
     ['Floor', ['b2-0']],
     [null, ['loose']],
   ]);
   assert(!JSON.stringify(d).includes('orphan'));
-  assertEquals(d.items_truncated, false);
+  assertEquals(about.items_truncated, false);
   const many = Array.from({ length: PLAN_MAX_ITEMS + 1 }, (_, i) => ({ ...ITEM, id: `i${i}`, block_id: null, position: i }));
   const cut = sessionPlanDetail({ ...PLAN, blocks: [], items: many });
-  assertEquals(cut.items_truncated, true);
-  assertEquals(cut.blocks[0].items.length, PLAN_MAX_ITEMS);
+  assertEquals(cut.about.items_truncated, true);
+  assertEquals(cut.plan.blocks[0].items.length, PLAN_MAX_ITEMS);
 });
 
 Deno.test('rests are listed in the detail but never counted, and each step keeps its round', () => {
@@ -525,7 +549,7 @@ Deno.test('rests are listed in the detail but never counted, and each step keeps
 Deno.test('sessionPlanDetail reports the rounds the runner plays: missing or invalid is 1, more than 10 is 10', () => {
   const block = (id: string, position: number, rounds: unknown) =>
     ({ id, position, name: id, rounds, rest_between_s: null, rest_between_rounds_s: null }) as unknown as SessionPlanDetailRow['blocks'][number];
-  const d = sessionPlanDetail({
+  const { plan: d } = sessionPlanDetail({
     ...PLAN,
     blocks: [block('a', 0, 3), block('b', 1, 0), block('c', 2, null), block('d', 3, 25), block('e', 4, 2.7)],
     items: [],
@@ -533,11 +557,11 @@ Deno.test('sessionPlanDetail reports the rounds the runner plays: missing or inv
   assertEquals(d.blocks.map((b) => b.rounds), [3, 1, 1, 10, 2]);
 });
 
-Deno.test('rest between rounds falls back to rest between moves, as the engine plays it; 0 stays none', () => {
+Deno.test('rest between rounds is reported as stored, so sending the plan back does not pin the fallback', () => {
   const block = (id: string, position: number, between: number | null, rounds: number | null) =>
     ({ id, position, name: id, rounds: 3, rest_between_s: between, rest_between_rounds_s: rounds }) as SessionPlanDetailRow['blocks'][number];
-  const d = sessionPlanDetail({ ...PLAN, blocks: [block('a', 0, 30, null), block('b', 1, 30, 0), block('c', 2, null, null)], items: [] });
-  assertEquals(d.blocks.map((b) => b.rest_between_rounds_s), [30, 0, null]);
+  const { plan: d } = sessionPlanDetail({ ...PLAN, blocks: [block('a', 0, 30, null), block('b', 1, 30, 0), block('c', 2, null, null)], items: [] });
+  assertEquals(d.blocks.map((b) => b.rest_between_rounds_s), [null, 0, null]);
 });
 
 Deno.test('isUuid accepts a uuid and nothing else', () => {

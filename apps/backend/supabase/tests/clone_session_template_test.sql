@@ -9,7 +9,7 @@
 --   4. The template author may clone their own plan even with no club.
 
 begin;
-select plan(10);
+select plan(11);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -81,6 +81,11 @@ select is(
      where p.author_id = '99999999-0000-0000-0000-0000000c5002'
        and p.title = 'CST Flow' and i.movement_name = 'Warrior II'),
   true, 'a blocked item keeps a (new) block in the clone');
+
+select is(
+  (select from_club_template from session_plans
+     where author_id = '99999999-0000-0000-0000-0000000c5002' and title = 'CST Flow'),
+  true, 'the copy records that its text came from a club template');
 
 -- The template itself is untouched (still club-owned, still 2 items).
 select is(
