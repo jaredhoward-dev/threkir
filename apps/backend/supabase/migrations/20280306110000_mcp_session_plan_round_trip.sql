@@ -14,6 +14,10 @@
 --     stays blockless instead of becoming a block.
 --   * An unknown field is refused by name, in the plan, a block or an item.
 --     It used to be dropped, so a squat's weight vanished with a "saved".
+--   * A plan the read returns whole can be sent back: a block the editor saved
+--     with no moves is kept, and an update may hold as many blocks and items
+--     as the plan already has, up to the 300 the read returns. Past that an
+--     update may change only the plan's own fields.
 --   * The length limits are the tables' own (20270503000001). The tempo limit
 --     was 60 here and 16 on the column, so a longer one failed as a database
 --     error rather than a message.
@@ -24,6 +28,9 @@
 --     refused and sent to the training plan or the gym log
 --     (private.mcp_session_plan_misfiled). An update is not, so a plan that
 --     already holds one can still be read, renamed and saved back.
+--
+-- public.mcp_session_workouts() returns up to 101 rows, so the tool can read
+-- one past its own limit of 100 and say the list was cut.
 --
 -- public.mcp_session_plan_usage() gives list_session_plans how often and how
 -- recently each plan was followed: the role cannot read gym_workouts.metadata.
@@ -86,6 +93,12 @@ drop function private.mcp_write_session_plan(uuid, jsonb);
 -- title and blocks are required of a create (p_create) and optional in an
 -- update. The caller has already checked ownership and locked the plan.
 --
+-- A create holds at most 20 blocks and 100 items, each block at least one
+-- item. An update may send back what get_session_plan returned whole: as many
+-- blocks (plus the group of items in no block) and items as the plan already
+-- has, empty blocks included, and none at all only if the plan has no items;
+-- a plan past the 300 items or blocks the read returns cannot take `blocks`.
+--
 -- est_duration_min follows expandSessionSteps (web session_steps.ts): every
 -- timed step's seconds, a per-side item twice, and a block's rests between
 -- two non-rest items, then rounded to minutes; null when it comes to 0.
@@ -96,8 +109,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  c_max_blocks constant integer := 20;
-  c_max_items constant integer := 100;
+  c_read_max constant integer := 300;
+  v_stored_blocks integer;
+  v_stored_items integer;
+  v_max_blocks integer := 20;
+  v_max_items integer := 100;
   v_title text;
   v_discipline text;
   v_equipment text;
@@ -168,12 +184,24 @@ begin
     return;
   end if;
 
+  if not p_create then
+    select count(*)::integer into v_stored_blocks from public.session_plan_blocks b where b.plan_id = p_plan_id;
+    select count(*)::integer into v_stored_items from public.session_plan_items i where i.plan_id = p_plan_id;
+    if v_stored_blocks > c_read_max or v_stored_items > c_read_max then
+      raise exception 'plan: it has more than % moves or blocks, too many to change its moves from Claude; leave blocks out to change only its title, discipline, equipment or wait_between_steps, and change the moves in Threkir',
+        c_read_max using errcode = 'MCPV1';
+    end if;
+    v_max_blocks := greatest(v_max_blocks, v_stored_blocks + 1);
+    v_max_items := greatest(v_max_items, v_stored_items);
+  end if;
+
   v_blocks := payload -> 'blocks';
-  if v_blocks is null or jsonb_typeof(v_blocks) <> 'array' or jsonb_array_length(v_blocks) = 0 then
+  if v_blocks is null or jsonb_typeof(v_blocks) <> 'array'
+     or (p_create and jsonb_array_length(v_blocks) = 0) then
     raise exception 'plan: at least one block with at least one item is required' using errcode = 'MCPV1';
   end if;
-  if jsonb_array_length(v_blocks) > c_max_blocks then
-    raise exception 'plan: at most % blocks', c_max_blocks using errcode = 'MCPV1';
+  if jsonb_array_length(v_blocks) > v_max_blocks then
+    raise exception 'plan: at most % blocks', v_max_blocks using errcode = 'MCPV1';
   end if;
 
   for v_bi in 0 .. jsonb_array_length(v_blocks) - 1 loop
@@ -209,12 +237,13 @@ begin
       v_block -> 'rest_between_rounds_s', v_block_where, 'rest_between_rounds_s', 0, 1800);
 
     v_items := v_block -> 'items';
-    if v_items is null or jsonb_typeof(v_items) <> 'array' or jsonb_array_length(v_items) = 0 then
+    if v_items is null or jsonb_typeof(v_items) <> 'array'
+       or (p_create and jsonb_array_length(v_items) = 0) then
       raise exception '%: needs at least one item', v_block_where using errcode = 'MCPV1';
     end if;
     v_item_count := v_item_count + jsonb_array_length(v_items);
-    if v_item_count > c_max_items then
-      raise exception 'plan: at most % items in all', c_max_items using errcode = 'MCPV1';
+    if v_item_count > v_max_items then
+      raise exception 'plan: at most % items in all', v_max_items using errcode = 'MCPV1';
     end if;
 
     v_loose := not p_create and v_given_id is null and v_block ? 'block_id'
@@ -364,6 +393,10 @@ begin
       + case when v_prev_kind <> 'rest' and v_first_kind <> 'rest'
              then (v_rounds - 1) * coalesce(v_rest_rounds, v_rest, 0) else 0 end;
   end loop;
+
+  if v_item_count = 0 and v_stored_items > 0 then
+    raise exception 'plan: at least one item is required; to remove the whole plan, delete it' using errcode = 'MCPV1';
+  end if;
 
   -- Items first: a kept item may have moved out of a block deleted here, and
   -- the block's cascade must not take it along.
@@ -568,6 +601,55 @@ revoke execute on function public.mcp_create_session_plan(jsonb) from public, an
 revoke execute on function public.mcp_update_session_plan(uuid, timestamptz, jsonb) from public, anon, authenticated;
 grant execute on function public.mcp_create_session_plan(jsonb) to mcp_connector, service_role;
 grant execute on function public.mcp_update_session_plan(uuid, timestamptz, jsonb) to mcp_connector, service_role;
+
+-- ─────────────────────────── One past the list limit ───────────────────────────
+
+-- As 20280220100000 wrote it, but up to 101 rows instead of 100.
+create or replace function public.mcp_session_workouts(
+  p_from timestamptz default null,
+  p_to timestamptz default null,
+  p_plan_id text default null,
+  p_workout_id uuid default null,
+  p_limit integer default 30
+)
+returns table (
+  id uuid,
+  started_at timestamptz,
+  title text,
+  duration_s integer,
+  plan_id text,
+  adherence jsonb,
+  step_results jsonb,
+  checkin jsonb
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.id, g.started_at, g.title, g.duration_s,
+         g.metadata ->> 'session_plan_id',
+         g.metadata -> 'session_adherence',
+         g.metadata -> 'session_step_results',
+         case when public.has_health_data_consent()
+              then g.metadata -> 'session_checkin'
+         end
+    from public.gym_workouts g
+   where g.user_id = auth.uid()
+     and private.mcp_session_live()
+     and g.metadata ->> 'session_plan_id' is not null
+     and (p_workout_id is null or g.id = p_workout_id)
+     and (p_from is null or g.started_at >= p_from)
+     and (p_to is null or g.started_at < p_to)
+     and (p_plan_id is null or g.metadata ->> 'session_plan_id' = p_plan_id)
+   order by g.started_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 101);
+$$;
+
+revoke execute on function public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)
+  from public, anon, authenticated;
+grant execute on function public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)
+  to mcp_connector, service_role;
 
 -- ─────────────────────────── How often each plan is followed ───────────────────────────
 

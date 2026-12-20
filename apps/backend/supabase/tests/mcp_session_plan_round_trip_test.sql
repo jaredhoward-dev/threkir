@@ -3,7 +3,10 @@
 --
 --   1. A plan sent back with every field as get_session_plan returns it is
 --      stored unchanged: nulls, an untimed hold, an unnamed rest, a value past
---      Claude's limits and the items in no block included.
+--      Claude's limits, a block with no moves and the items in no block
+--      included; so is a plan past create's 100 items. One past the 300 the
+--      read returns takes only its own fields, and an update may not empty a
+--      plan of its moves.
 --   2. A field left out keeps its value at every level; null clears it.
 --   3. An unknown field is refused by name at every level, and writes nothing.
 --   4. A repeated request_id returns the first plan and spends nothing; the
@@ -12,7 +15,7 @@
 --      mobility work that mentions running and one weighted move are not.
 --   6. mcp_session_plan_usage counts the caller's own follow-alongs only.
 begin;
-select plan(37);
+select plan(43);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -34,7 +37,8 @@ values ('3e000000-0000-4000-8000-000000000001', '3e000000-0000-4000-8000-0000000
         'Editor plan', null, repeat('e', 400), null, false, 'How is your back?');
 insert into session_plan_blocks (id, plan_id, position, name, rounds, rest_between_s, rest_between_rounds_s) values
   ('3e000000-0000-4000-8000-0000000000b1', '3e000000-0000-4000-8000-000000000001', 0, 'Circuit', 3, 15, null),
-  ('3e000000-0000-4000-8000-0000000000b3', '3e000000-0000-4000-8000-000000000001', 1, null, 1, null, 0);
+  ('3e000000-0000-4000-8000-0000000000b3', '3e000000-0000-4000-8000-000000000001', 1, null, 1, null, 0),
+  ('3e000000-0000-4000-8000-0000000000b5', '3e000000-0000-4000-8000-000000000001', 2, 'Empty', 1, null, null);
 insert into session_plan_items (id, plan_id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue) values
   ('3e000000-0000-4000-8000-0000000000c1', '3e000000-0000-4000-8000-000000000001', '3e000000-0000-4000-8000-0000000000b1', 0, 'Side plank', 'hold', 20, null, true, '3-1-1', 'Hips high'),
   ('3e000000-0000-4000-8000-0000000000c2', '3e000000-0000-4000-8000-000000000001', '3e000000-0000-4000-8000-0000000000b1', 1, '', 'rest', 4000, null, false, null, null),
@@ -44,9 +48,9 @@ insert into session_plan_items (id, plan_id, block_id, position, movement_name, 
 -- The payload get_session_plan's `plan` makes of it, built as the owner from
 -- the stored rows so no column can be missed.
 create function pg_temp.items_of(p uuid, b uuid) returns jsonb language sql as $$
-  select jsonb_agg(jsonb_build_object(
+  select coalesce(jsonb_agg(jsonb_build_object(
            'item_id', i.id, 'movement_name', i.movement_name, 'kind', i.kind, 'duration_s', i.duration_s,
-           'reps', i.reps, 'per_side', i.per_side, 'tempo', i.tempo, 'cue', i.cue) order by i.position)
+           'reps', i.reps, 'per_side', i.per_side, 'tempo', i.tempo, 'cue', i.cue) order by i.position), '[]')
     from session_plan_items i where i.plan_id = p and i.block_id is not distinct from b;
 $$;
 create function pg_temp.as_read(p uuid) returns jsonb language sql as $$
@@ -176,6 +180,35 @@ select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"i
 select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Post-run calf stretch", "kind": "flow", "duration_s": 400}, {"movement_name": "Runner''s lunge", "kind": "flow", "duration_s": 400}, {"movement_name": "Running lunge stretch", "kind": "flow", "duration_s": 400}]}]}') $$, 'mobility work that mentions running is allowed');
 select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Run on the spot", "kind": "flow", "duration_s": 300}, {"movement_name": "Bear walk", "kind": "flow", "duration_s": 300}]}]}') $$, 'running on the spot and walking drills are allowed');
 select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Kettlebell halo 8 kg", "kind": "reps", "reps": 8}, {"movement_name": "Cat-cow", "kind": "flow", "duration_s": 60}, {"movement_name": "Pigeon", "kind": "flow", "duration_s": 120}]}]}') $$, 'one weighted move in a mobility routine is allowed');
+
+
+-- ── 1b. Larger plans ──
+reset role;
+insert into session_plans (id, author_id, title)
+values ('3e000000-0000-4000-8000-000000000002', '3e000000-0000-4000-8000-0000000000a1', 'Big');
+insert into session_plan_blocks (id, plan_id, position, name)
+values ('3e000000-0000-4000-8000-0000000000b6', '3e000000-0000-4000-8000-000000000002', 0, 'All');
+insert into session_plan_items (plan_id, block_id, position, movement_name, kind, duration_s)
+select '3e000000-0000-4000-8000-000000000002', '3e000000-0000-4000-8000-0000000000b6', g, 'Move ' || g, 'hold', 30 from generate_series(0, 149) g;
+insert into rt values ('big', pg_temp.as_read('3e000000-0000-4000-8000-000000000002'));
+set local role mcp_connector;
+select lives_ok($$ select mcp_update_session_plan('3e000000-0000-4000-8000-000000000002', now(), (select v from rt where k = 'big')) $$,
+  'a plan of 150 moves, past what create allows, goes back as read');
+select throws_ok($$ select mcp_update_session_plan('3e000000-0000-4000-8000-000000000002', now(), '{"blocks":[]}') $$,
+  'MCPV1', 'plan: at least one item is required; to remove the whole plan, delete it',
+  'an update cannot empty a plan of its moves');
+reset role;
+select is((select count(*)::int from session_plan_items where plan_id = '3e000000-0000-4000-8000-000000000002'), 150, 'and it keeps every move');
+insert into session_plan_items (plan_id, block_id, position, movement_name, kind, duration_s)
+select '3e000000-0000-4000-8000-000000000002', '3e000000-0000-4000-8000-0000000000b6', g, 'Move ' || g, 'hold', 30 from generate_series(150, 300) g;
+set local role mcp_connector;
+select throws_like($$ select mcp_update_session_plan('3e000000-0000-4000-8000-000000000002', now(), (select v from rt where k = 'big')) $$,
+  'plan: it has more than 300 moves or blocks%', 'a plan past what the read returns cannot take blocks');
+select lives_ok($$ select mcp_update_session_plan('3e000000-0000-4000-8000-000000000002', now(), '{"title":"Big, renamed"}') $$,
+  'but its own fields can still change');
+reset role;
+select is((select count(*)::int from session_plan_items where plan_id = '3e000000-0000-4000-8000-000000000002'), 301, 'and none of its moves is lost');
+set local role mcp_connector;
 
 -- ── 6. Usage ──
 reset role;

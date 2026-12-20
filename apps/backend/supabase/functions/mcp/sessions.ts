@@ -158,6 +158,14 @@ export function parseCheckin(raw: unknown): SessionCheckin | null {
   return { label, score };
 }
 
+/// `you` only for a session followed from a plan of the runner's own that
+/// still exists and that no club wrote; a session from a club's or another
+/// person's plan, or from a plan since deleted, is `unknown` (decisions § 3110).
+export type SessionAuthor = PlanAuthor | 'unknown';
+
+/// The runner's own plans among those sessions name, by id.
+export type OwnSessionPlans = ReadonlyMap<string, { title: string; written_by: PlanAuthor }>;
+
 export interface WorkoutSessionSummary {
   workout_id: string;
   /// The UTC instant; `local_date` and `local_time` are the runner's own.
@@ -166,6 +174,8 @@ export interface WorkoutSessionSummary {
   local_time: string;
   plan_id: string | null;
   plan_title: string | null;
+  /// Who wrote the plan's title, movement names and check-in question.
+  written_by: SessionAuthor;
   duration_s: number | null;
   adherence: Adherence | null;
   checkin: SessionCheckin | null;
@@ -175,15 +185,15 @@ export interface WorkoutSessionSummary {
   skipped_steps: Array<{ movement_name: string; side: 'left' | 'right' | null; round: number }>;
 }
 
-/// `planTitles` holds the current titles of the user's OWN plans. A session
-/// followed from someone else's plan (a club's, a public one) falls back to
-/// the workout's title, which the runner set to the plan title when it was
-/// logged.
+/// `ownPlans` holds the user's OWN plans. A session followed from someone
+/// else's plan (a club's, a public one) falls back to the workout's title,
+/// which the runner set to the plan title when it was logged.
 export function summarizeWorkoutSession(
   row: SessionWorkoutRow,
-  planTitles: ReadonlyMap<string, string>,
+  ownPlans: OwnSessionPlans,
   timeZone: string,
 ): WorkoutSessionSummary {
+  const own = row.plan_id ? ownPlans.get(row.plan_id) : undefined;
   const local = localDateTime(Date.parse(row.started_at), timeZone);
   // Rests are never counted, matching computeSessionAdherence (decisions § 3033).
   const steps = parseStepResults(row.step_results).filter((s) => s.kind !== 'rest');
@@ -194,7 +204,8 @@ export function summarizeWorkoutSession(
     local_date: local.date,
     local_time: local.time,
     plan_id: row.plan_id,
-    plan_title: (row.plan_id ? planTitles.get(row.plan_id) : undefined) ?? row.title,
+    plan_title: own?.title ?? row.title,
+    written_by: own?.written_by ?? 'unknown',
     duration_s: row.duration_s,
     adherence: parseAdherence(row.adherence),
     checkin: parseCheckin(row.checkin),
@@ -211,10 +222,10 @@ export interface WorkoutSessionDetail extends WorkoutSessionSummary {
 
 export function workoutSessionDetail(
   row: SessionWorkoutRow,
-  planTitles: ReadonlyMap<string, string>,
+  ownPlans: OwnSessionPlans,
   timeZone: string,
 ): WorkoutSessionDetail {
-  return { ...summarizeWorkoutSession(row, planTitles, timeZone), steps: parseStepResults(row.step_results) };
+  return { ...summarizeWorkoutSession(row, ownPlans, timeZone), steps: parseStepResults(row.step_results) };
 }
 
 export interface SessionPlanRow {
@@ -255,7 +266,7 @@ export interface SessionPlanSummary {
   times_followed: number;
 }
 
-function planAuthor(row: SessionPlanRow): PlanAuthor {
+export function planAuthor(row: { club_id: string | null; from_club_template: boolean }): PlanAuthor {
   return row.club_id !== null || row.from_club_template ? 'club' : 'you';
 }
 
@@ -345,6 +356,10 @@ export interface SessionPlanAbout {
   club_owned: boolean;
   written_by: PlanAuthor;
   items_truncated: boolean;
+  /// False when the plan is too large to send back whole: then update takes
+  /// only the plan's own fields, and `note` says so.
+  blocks_editable: boolean;
+  note: string | null;
 }
 
 export interface SessionPlanDetail {
@@ -399,6 +414,7 @@ export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail 
     rest_between_rounds_s: null,
     items: loose.map(item),
   });
+  const blocksEditable = row.items.length <= PLAN_MAX_ITEMS && grouped.length <= PLAN_MAX_ITEMS;
   return {
     plan: {
       plan_id: row.id,
@@ -415,6 +431,10 @@ export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail 
       club_owned: row.club_id !== null,
       written_by: planAuthor(row),
       items_truncated: row.items.length > PLAN_MAX_ITEMS,
+      blocks_editable: blocksEditable,
+      note: blocksEditable
+        ? null
+        : `This plan has more than ${PLAN_MAX_ITEMS} moves or blocks, so it cannot be sent back whole: send update_session_plan without "blocks" to change its title, discipline, equipment or wait_between_steps, and change its moves in Threkir.`,
     },
   };
 }

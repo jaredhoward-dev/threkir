@@ -126,6 +126,7 @@ Deno.test('the descriptions send Claude to the reads first', async () => {
   const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string }>;
   const byName = new Map(list.map((t) => [t.name, t.description]));
   assertStringIncludes(byName.get('log_manual_run') ?? '', 'call list_recent_runs first');
+  assertStringIncludes(byName.get('log_manual_run') ?? '', 'log it only after they say yes');
   assertStringIncludes(byName.get('get_training_plan') ?? '', 'workout_id');
 });
 

@@ -589,11 +589,11 @@ Deno.test({
         'update_session_plan with a stale updated_at',
       );
       refused(
-        await alexMcp.call('create_session_plan', { title: 'Bad', blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
+        await alexMcp.call('create_session_plan', { title: 'Bad', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
         'create_session_plan with an invalid plan',
       );
       refused(
-        await alexMcp.call('create_session_plan', { title: 'Run', blocks: [{ items: [{ movement_name: 'Treadmill run', kind: 'flow', duration_s: 1800 }] }] }),
+        await alexMcp.call('create_session_plan', { title: 'Run', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'Treadmill run', kind: 'flow', duration_s: 1800 }] }] }),
         'create_session_plan for a run',
       );
       ok(await alexMcp.call('delete_session_plan', { plan_id: planId }), 'delete_session_plan');
