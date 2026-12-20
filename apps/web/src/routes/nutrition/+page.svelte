@@ -1158,7 +1158,7 @@
 								{#each g.entries as e (e.id)}
 									<li>
 										<div class="item-main">
-											<span class="item-name">{e.item_name}</span>
+											<span class="item-name">{e.item_name} {#if e.is_estimate}<span class="estimate-badge" title={m('nutrition.estimateHint')} data-testid="food-estimate">{m('nutrition.estimate')}</span>{/if}</span>
 											{#if e.protein_g || e.carbs_g || e.fat_g}
 												<span class="item-macros">
 													{#if e.protein_g}<span class="macro-chip macro-p">{e.protein_g}g P</span>{/if}{#if e.carbs_g}<span class="macro-chip macro-c">{e.carbs_g}g C</span>{/if}{#if e.fat_g}<span class="macro-chip macro-f">{e.fat_g}g F</span>{/if}
@@ -1793,6 +1793,16 @@
 	.meal-list li:last-child { border-bottom: none; }
 	.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
 	.item-name { font-size: 0.95rem; color: var(--color-text); }
+	.estimate-badge {
+		display: inline-block;
+		font-size: var(--font-size-section-label);
+		font-weight: 600;
+		padding: 1px var(--space-sm);
+		border-radius: var(--radius-sm);
+		color: var(--color-text-secondary);
+		border: 1px dashed var(--color-border);
+		white-space: nowrap;
+	}
 	.item-macros { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 	.macro-chip {
 		font-size: var(--font-size-section-label);

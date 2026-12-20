@@ -180,13 +180,14 @@ test('the screen names the session plan writes, limited to the runner\'s own pla
 	assert.match(en['oauthConsent.cannotChange'], /anything other than what is listed under “It can change”/);
 });
 
-test('the screen names food logging, behind its switch and health-data consent, add-only', () => {
+test('the screen names food logging, behind its switch and health-data consent, and leaves the runner\'s own entries alone', () => {
 	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeFoodLog'));
 	const line = en['oauthConsent.changeFoodLog'];
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /only if you've given health-data consent/);
 	assert.match(line, /add entries to your food log/);
-	assert.match(line, /cannot edit or delete/);
+	assert.match(line, /change or delete entries it added/);
+	assert.match(line, /cannot change entries you logged yourself/);
 	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
 		'the cannot line points at the change heading the screen shows');
 });

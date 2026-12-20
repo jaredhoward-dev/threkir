@@ -114,6 +114,7 @@ test.describe('/nutrition — extended nutrients, coverage-aware', () => {
 				carbs_g: 8,
 				fat_g: 3,
 				sodium_mg: SODIUM_B,
+				is_estimate: true,
 			},
 		]);
 		if (foodErr) throw foodErr;
@@ -121,6 +122,24 @@ test.describe('/nutrition — extended nutrients, coverage-aware', () => {
 
 	test.afterAll(async () => {
 		if (user) await deleteSagaUsers([user]);
+	});
+
+	test('an entry whose amounts are an estimate is marked as one, in the diary and the meal', async ({
+		browser,
+	}) => {
+		const ctx = await browser.newContext({ storageState: user.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		try {
+			await page.goto('/nutrition');
+			const broth = page.locator('.meal-list li', { hasText: 'E2E Nutrient Broth' });
+			await expect(broth.getByTestId('food-estimate')).toHaveText('Estimate');
+			await expect(page.getByTestId('food-estimate')).toHaveCount(1);
+			await page.locator('.meal-head-link', { hasText: 'Dinner' }).click();
+			await expect(page.getByTestId('food-estimate')).toHaveText('Estimate');
+		} finally {
+			await ctx.close();
+		}
 	});
 
 	test('a blown ceiling is stated under partial coverage; a "left" claim is not', async ({

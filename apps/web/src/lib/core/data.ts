@@ -15439,6 +15439,9 @@ export interface FoodEntry {
 	sodium_mg: number | null;
 	saturated_fat_g: number | null;
 	cholesterol_mg: number | null;
+	/// The amounts are a guess, not a label or a figure the runner gave; today
+	/// only the Claude connector sets it.
+	is_estimate: boolean;
 	is_public: boolean;
 	external_id: string | null;
 	last_modified_at: string;

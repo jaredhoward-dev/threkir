@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-19';
+	const lastUpdated = '2026-12-20';
 
 	let { data } = $props();
 </script>
@@ -399,9 +399,11 @@
 		</li>
 		<li>
 			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
-			date and time, meal, food name, calories, protein, carbs and fat, and each day's totals.
-			Your food log is health data; without that consent, or once you withdraw it, the assistant
-			cannot read it.
+			date and time, meal, food name, calories, protein, carbs, fat and any other nutrients it
+			carries, and each day's totals; and <strong>your daily nutrition targets</strong> and what is
+			left of them, with what they are worked out from: your latest weight, height, age, sex,
+			activity level and goal, the day's workouts and any nutrition plan you follow. This is health
+			data; without that consent, or once you withdraw it, the assistant cannot read it.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-never">
@@ -428,10 +430,12 @@
 		</li>
 		<li data-testid="ai-connector-food-writes">
 			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,
-			with each food's name, the meal, the time, calories, protein, carbs and fat. What it logs is
-			private to you, as every food log entry is. It cannot edit or delete entries already in your
-			food log, and cannot log a meal more than a day ahead or more than 30 days back. Without that
-			consent, or once you withdraw it, it cannot add anything to your food log.
+			with each food's name, the meal, the time, calories, protein, carbs, fat and other nutrients,
+			and whether the amounts are an estimate. What it logs is private to you, as every food log
+			entry is. It can change or delete an entry it added in the last 30 days. It cannot edit or
+			delete entries you logged yourself, and cannot log a meal more than a day ahead or more than
+			30 days back. Without that consent, or once you withdraw it, it cannot add, change or delete
+			anything in your food log.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-writes-limits">
