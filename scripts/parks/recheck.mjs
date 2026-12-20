@@ -74,7 +74,8 @@ function parseArgs(argv) {
 		else if (argv[i] === '--park' && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(value)) opts.park = value;
 		else return null;
 	}
-	return opts.reportJson === null || opts.reportMd === null ? null : opts;
+	const { reportJson, reportMd } = opts;
+	return reportJson === null || reportMd === null ? null : { ...opts, reportJson, reportMd };
 }
 
 /** @param {string[]} argv */
