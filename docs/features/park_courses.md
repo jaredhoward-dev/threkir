@@ -821,6 +821,46 @@ the boards' rule and leaves it out. The issue suggests an unclaimed time
 should count on the runner's own pages; that is not built, because those
 readers share one rule with the public ones.
 
+**Add to board on the phone (run detail).** `RunParkCourseChips`
+(`widgets/run_park_course_chips.dart`, both phone twins) reads
+`run_park_course_times` as before and splits what it gets: a time in any other
+state stays a chip, and an `unclaimed` time is a line under the chips, "You
+also ran <course> in <time>", with "Not on the board" beneath it and an
+outlined **Add to board** button. The line uses the course's full name. The
+button calls `ApiClient.claimParkCourseEffort`
+(`claim_park_course_effort`) and is disabled, with a spinner in its place,
+while a call for any line of that run is in flight, so a second tap sends
+nothing. What follows depends on the answer:
+
+- `ok`: the times are read again without clearing the screen, the line
+  becomes a chip with its place, and a banner says the time is on the board.
+- `under_review` or `excluded`: the same re-read, and the banner is the
+  existing sentence for that state (`runDetailParkCourseUnderReviewNoReason`,
+  `runDetailParkCourseExcludedNoReason`). Run detail also tells
+  `RunParkCourseAttempts` to read the times again (`timesRefresh`), so its
+  standing note for the held time, with the stored reason and the appeal,
+  appears without leaving the page.
+- Refused with 55000 (the course is closed) or P0002 (no longer the runner's
+  to add): the reason shows in the line, in the error colour and announced to
+  a screen reader. After P0002 the times are read again, since the time may
+  have been added from another device.
+- Any other failure, a timeout included: the line stays and says the time
+  could not be added; the button works again.
+
+Leaving the line alone does nothing. Elsewhere on the phone an unclaimed time
+has its own standing: `catalogueEffortHeld` in
+`widgets/run_segment_efforts.dart` answers "Not on the board" for it in place
+of the rank pill, so it never reads as an unknown rank. The standing notes
+(`parkCourseStandingNotes`) leave an unclaimed time out, because the line
+above already says where it stands, and `pickShareCourse` leaves it off a
+share image because it does not count. Not built on the phone: the same line
+on the finished-run summary, which would read the silent detector's offline
+time (`LiveCourseDetector.times`), and two rules shared with web that still
+count an unclaimed time as a time, `boardPromptTime` (a private run with one
+counted and one unclaimed time is not asked "Show this run on the board?")
+and `courseTimeStatus` (an unclaimed time on a second course ends the pending
+line for a chosen course that has no answer yet).
+
 ## Show this run on the board?
 
 Issue #1588 (owner decision 2026-12-08), decisions § 2973. A run is private
