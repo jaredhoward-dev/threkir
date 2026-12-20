@@ -192,6 +192,14 @@
 		load();
 	}
 
+	// The plan was deleted while its editor was open, and what was typed became
+	// a new plan: this page has nothing left to show.
+	async function onSavedAsNew(id: string) {
+		showEdit = false;
+		await goto(`/sessions/${id}`, { replaceState: true });
+		await load();
+	}
+
 	// The in-progress record (issue #1655): one per user, rewritten by the
 	// runner after every transition and every few seconds, offered back here
 	// when the plan is opened again.
@@ -461,8 +469,8 @@
 		const next = !plan.is_public;
 		visibilityBusy = true;
 		try {
-			await setSessionPlanPublic(plan.id, next);
-			plan = { ...plan, is_public: next };
+			const updated_at = await setSessionPlanPublic(plan.id, next);
+			plan = { ...plan, is_public: next, updated_at };
 		} catch (e) {
 			console.error('toggle session visibility failed', e);
 			showToast(t('session.visibilityError'), 'error');
@@ -493,8 +501,8 @@
 		try {
 			const url = withShareRef(base, await ownShareRef(plan.author_id));
 			if (!plan.is_public) {
-				await setSessionPlanPublic(plan.id, true);
-				plan = { ...plan, is_public: true };
+				const updated_at = await setSessionPlanPublic(plan.id, true);
+				plan = { ...plan, is_public: true, updated_at };
 			}
 			await navigator.clipboard.writeText(url);
 			showToast(t('session.shareLinkCopied'), 'success');
@@ -702,7 +710,12 @@
 
 {#if plan}
 	<Modal open={showEdit} title={t('session.save')} onclose={() => (showEdit = false)}>
-		<SessionPlanEditor existing={plan} onupdated={onUpdated} oncancel={() => (showEdit = false)} />
+		<SessionPlanEditor
+			existing={plan}
+			onupdated={onUpdated}
+			oncreated={onSavedAsNew}
+			oncancel={() => (showEdit = false)}
+		/>
 	</Modal>
 {/if}
 

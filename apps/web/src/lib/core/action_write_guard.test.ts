@@ -3,8 +3,7 @@
 // write on an action path swallows the failure: linkRunToRoute showed
 // the "Linked to route" toast and flipped route_id locally while the
 // write failed (route_id feeds plan progress + segment auto-compute),
-// replaceSessionPlanChildren could duplicate every block/item after a
-// resolved-with-error delete, and a resolved-error coach refund silently
+// a session plan save could lose its blocks and items, and a resolved-error coach refund silently
 // kept a failed generation's daily-cap slot consumed. Action writes must
 // destructure { error } and throw.
 
@@ -32,30 +31,35 @@ test('linkRunToRoute error-checks the runs.route_id update (#236)', () => {
 	assert.match(body, /if \(error\) throw dbError\(error\);/, 'must throw on a resolved error');
 });
 
-test('replaceSessionPlanChildren error-checks every child write (#236)', () => {
-	const body = fnBody(data, 'async function replaceSessionPlanChildren(');
-	const writes = body.match(/\.(insert|upsert|delete)\(/g) ?? [];
-	const checks = body.match(/if \(error\) throw dbError\(error\);/g) ?? [];
-	assert.ok(writes.length >= 5, 'blocks + items are upserted, inserted and deleted');
-	assert.equal(checks.length, writes.length, 'every child write throws on a resolved error');
+test('a session plan is saved in one transaction, over the version the editor opened (§ 3110)', () => {
+	const update = fnBody(data, 'export async function updateSessionPlan(');
+	assert.match(update, /\.rpc\('save_session_plan', \{/);
+	assert.match(update, /p_expected_updated_at: expectedUpdatedAt/);
+	assert.match(update, /if \(error\) throw dbError\(error\);/, 'must throw on a resolved error');
+	assert.match(fnBody(data, 'export async function createSessionPlan('), /await updateSessionPlan\(/);
 	assert.doesNotMatch(
-		body,
-		/^\s*await supabase\.from\('session_plan_(items|blocks)'\)/m,
-		'no bare-awaited child write — a resolved error would duplicate or lose children',
+		data,
+		/from\('session_plan_(items|blocks)'\)\s*\.(insert|upsert|update|delete)\(/,
+		'no child row is written outside save_session_plan',
 	);
 });
 
-test('replaceSessionPlanChildren keeps existing ids instead of re-creating every child (§ 3040)', () => {
-	const body = fnBody(data, 'async function replaceSessionPlanChildren(');
-	assert.doesNotMatch(
-		body,
-		/\.delete\(\)\s*\.eq\('plan_id'/,
-		'a plan-wide delete re-creates every block and item under new ids, which breaks resume by step key',
-	);
-	assert.ok(
-		body.indexOf("from('session_plan_items').upsert") <
-			body.indexOf("from('session_plan_blocks').delete()"),
-		'items move off a removed block before it is deleted (the delete cascades)',
+test('the session plan editor keeps what was typed when the plan changed or was deleted (§ 3110)', () => {
+	const editor = readFileSync(resolve('src/lib/components/SessionPlanEditor.svelte'), 'utf-8');
+	const save = editor.slice(editor.indexOf('async function save()'), editor.indexOf('</script>'));
+	for (const status of ['changed', 'gone']) {
+		const start = save.indexOf(`if (result.status === '${status}') {`);
+		assert.notEqual(start, -1, `save() must handle ${status}`);
+		const branch = save.slice(start, save.indexOf('}', save.indexOf('return;', start)));
+		assert.match(branch, /conflict = \{/);
+		assert.match(branch, /return;/);
+		assert.doesNotMatch(branch, /rebaseline|onupdated|formFrom/, `${status} must leave the form as typed`);
+	}
+	const page = readFileSync(resolve('src/routes/sessions/[id]/+page.svelte'), 'utf-8');
+	assert.equal(
+		(page.match(/const updated_at = await setSessionPlanPublic\(/g) ?? []).length,
+		(page.match(/await setSessionPlanPublic\(/g) ?? []).length,
+		"a visibility change moves updated_at, so the page must take it or the next edit reads as someone else's",
 	);
 });
 
