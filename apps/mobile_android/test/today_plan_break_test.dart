@@ -141,8 +141,7 @@ class _HasRunApi extends ApiClient {
       ];
 
   @override
-  Future<List<FoodLogRow>> fetchFoodLog(
-          {required DateTime from, required DateTime to}) async =>
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
       const [];
 
   @override

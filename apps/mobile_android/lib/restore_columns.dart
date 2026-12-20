@@ -129,6 +129,7 @@ const Set<String> kFoodLogRestoreColumns = <String>{
   'item_name',
   'last_modified_at',
   'meal_slot',
+  'product_ref',
   'protein_g',
   'saturated_fat_g',
   'sodium_mg',

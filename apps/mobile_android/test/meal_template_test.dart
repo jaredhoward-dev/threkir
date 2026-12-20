@@ -9,7 +9,7 @@ TemplateSourceEntry entry(
   double? proteinG,
   double? carbsG,
   double? fatG,
-  String? externalId,
+  String? productRef,
 }) =>
     TemplateSourceEntry(
       itemName: itemName,
@@ -18,7 +18,7 @@ TemplateSourceEntry entry(
       proteinG: proteinG,
       carbsG: carbsG,
       fatG: fatG,
-      externalId: externalId,
+      productRef: productRef,
     );
 
 PlannedTemplateItem pitem(
@@ -152,8 +152,8 @@ void main() {
     expect(d.items[0].proteinG, null);
   });
 
-  test('templateFromEntries preserves the Open Food Facts external_id', () {
-    final d = templateFromEntries('x', [entry('Oats', externalId: 'off:123')]);
+  test('templateFromEntries preserves the Open Food Facts product', () {
+    final d = templateFromEntries('x', [entry('Oats', productRef: 'off:123')]);
     expect(d.items[0].externalId, 'off:123');
   });
 
@@ -207,7 +207,7 @@ void main() {
     expect(inputs[0].mealSlot, null);
   });
 
-  test('entriesFromTemplate carries macros + external_id through', () {
+  test('entriesFromTemplate carries macros + the product through', () {
     final inputs = entriesFromTemplate(tpl([
       pitem(0, 'Oats',
           calories: 300,
@@ -222,7 +222,7 @@ void main() {
     expect(inputs[0].proteinG, 10);
     expect(inputs[0].carbsG, 54);
     expect(inputs[0].fatG, 6);
-    expect(inputs[0].externalId, 'off:42');
+    expect(inputs[0].productRef, 'off:42');
   });
 
   test('entriesFromTemplate empty template yields no inputs', () {
