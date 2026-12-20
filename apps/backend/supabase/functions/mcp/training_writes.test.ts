@@ -12,6 +12,7 @@ import {
   trainingWriteFailure,
 } from './training_writes.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
+import { EXCLUDED_RUN_SOURCES } from './lib.ts';
 
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const RUN_ID = '3e000000-0000-4000-8000-0000000000f1';
@@ -266,4 +267,19 @@ Deno.test('the writes go through the definer functions, never a table write', as
   for (const table of ['runs', 'plan_workouts']) {
     assert(!new RegExp(`from\\('${table}'\\)\\s*\\.(insert|update|upsert|delete)`).test(index), `${table} written directly`);
   }
+});
+
+Deno.test('the sources the overlap refusal calls hidden are the ones the reads leave out', async () => {
+  const sql = await Deno.readTextFile(new URL('../../migrations/20280310110000_manual_run_checks.sql', import.meta.url));
+  const body = sql.slice(sql.indexOf('function private.mcp_hidden_run_source'));
+  const list = body.match(/p_source in \(([^)]*)\)/)?.[1] ?? '';
+  assertEquals([...list.matchAll(/'([a-z]+)'/g)].map((m) => m[1]).sort(), [...EXCLUDED_RUN_SOURCES].sort());
+});
+
+Deno.test('a run already in the history reaches Claude as a refusal, in the database\'s words', () => {
+  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source Claude cannot see.');
+  assertEquals(
+    trainingWriteErrorText(clash, 'log_manual_run'),
+    'The run was not logged: An activity is already in the history at that time, from a source Claude cannot see.',
+  );
 });

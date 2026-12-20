@@ -93,6 +93,8 @@ import {
 } from './nutrition.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import type { RecordToolCall } from './audit.ts';
+import type { AgeState } from './age_gate.ts';
+import { reportFailure, type ReportFailure } from './failures.ts';
 import {
   dayTotals,
   FOOD_WRITE_MAX_ENTRIES,
@@ -193,8 +195,15 @@ export interface McpDeps {
   /// runs; a refusal or a failure to ask answers a tool error (rate_limit.ts).
   spendToolCall: SpendToolCall;
   /// Records each tools/call outcome, after the limiter's decision, as the
-  /// token's user (audit.ts). A failure is logged and the call goes on.
+  /// token's user (audit.ts). A failure is reported and the call goes on.
   recordToolCall: RecordToolCall;
+  /// Sends a failure of ours, already stripped of anything the runner typed,
+  /// to Sentry (failures.ts). Absent, it is only logged.
+  reportFailure?: ReportFailure;
+  /// Whether the runner is old enough for the connector, read once per request
+  /// as the token (age_gate.ts). It words the refusal; the database enforces
+  /// the rule whether or not this answers.
+  readAgeState?: (token: string) => Promise<AgeState>;
   /// Absent, or the `plan_write` flag off for the request, and the session
   /// plan write tools are not registered at all. The write functions read the
   /// same flag (decisions § 3042).
@@ -249,7 +258,7 @@ export interface NutritionDeps {
 }
 
 interface ConnectorAuth extends AuthInfo {
-  extra: { userId: string };
+  extra: { userId: string; ageState?: AgeState };
 }
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -272,7 +281,7 @@ function toolError(text: string) {
 
 function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
-  limitToolCalls(server, deps.spendToolCall, deps.recordToolCall);
+  limitToolCalls(server, deps.spendToolCall, deps.recordToolCall, deps.reportFailure);
 
   server.registerTool(
     'list_recent_runs',
@@ -809,7 +818,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
     {
       title: 'Log a run',
       description:
-        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, and counts toward their weekly totals, records, challenges and plan like any run they add. Send a fresh request_id with every run, so that retrying a call whose reply was lost returns the first run instead of logging it twice. A pace faster than any world record is refused as a unit mistake. Claude can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
+        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. One that overlaps an activity already in the history is refused, including one from Apple Health, Health Connect, Strava or Garmin that you cannot see: tell the runner, and do not change the time to get past it. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, and counts toward their weekly totals, records, challenges and plan like any run they add. Send a fresh request_id with every run, so that retrying a call whose reply was lost returns the first run instead of logging it twice; the same request_id with other details is refused. A pace faster than any world record for that distance, a run that would end in the future and one from before 2000 are refused. Claude can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
       inputSchema: fromJsonSchema<ManualRunPayload>({
         type: 'object',
         properties: {
@@ -912,7 +921,11 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
       async verifyAccessToken(token: string): Promise<ConnectorAuth> {
         const claims = connectorClaims(token);
         if (!claims) throw new OAuthError(OAuthErrorCode.InvalidToken, 'Not a Threkir connector token');
-        if ((await deps.checkSession(token)) !== 'live') {
+        const session = await deps.checkSession(token).catch(async (e) => {
+          await reportFailure(deps.reportFailure, 'session check', e);
+          throw e;
+        });
+        if (session !== 'live') {
           throw new OAuthError(OAuthErrorCode.InvalidToken, 'Token expired or access was revoked');
         }
         return {
@@ -940,7 +953,16 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    const flags = await deps.readToolFlags(auth.token).catch(() => NO_TOOL_FLAGS);
-    return variant(flags).fetch(req, { authInfo: auth });
+    const [flags, ageState] = await Promise.all([
+      deps.readToolFlags(auth.token).catch(async (e) => {
+        await reportFailure(deps.reportFailure, 'tool flags', e);
+        return NO_TOOL_FLAGS;
+      }),
+      deps.readAgeState?.(auth.token).catch(async (e) => {
+        await reportFailure(deps.reportFailure, 'age state', e);
+        return undefined;
+      }),
+    ]);
+    return variant(flags).fetch(req, { authInfo: { ...auth, extra: { ...auth.extra, ageState } } });
   };
 }

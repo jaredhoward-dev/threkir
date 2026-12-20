@@ -3,7 +3,7 @@
 ///
 /// As with the session plan writes (session_writes.ts), the connector role
 /// holds no table write privilege: each tool calls one SECURITY DEFINER
-/// function (migration 20280221110000) that checks the grant's session, the
+/// function (migrations 20280221110000, 20280310110000) that checks the grant's session, the
 /// `mcp_training_write` flag, ownership and every rule the app's own form
 /// applies. This file shapes what goes in and turns the function's refusals
 /// into the text Claude reads.

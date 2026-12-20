@@ -17,7 +17,8 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
 import { publishableKey } from '../_shared/api_keys.ts';
-import { withSentry } from '../_shared/sentry.ts';
+import { reportSafeFailure, withSentry } from '../_shared/sentry.ts';
+import { parseAgeState } from './age_gate.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
@@ -208,6 +209,12 @@ const handler = makeMcpHandler({
       p_outcome: call.outcome,
     });
     if (error) throw new Error(error.code ?? 'audit_write_failed');
+  },
+  reportFailure: (where, error) => reportSafeFailure('mcp', where, error),
+  readAgeState: async (token) => {
+    const { data, error } = await userClient(token).rpc('connector_age_state');
+    if (error) throw new Error(error.code ?? 'age_state_read_failed');
+    return parseAgeState(data);
   },
   nutrition: {
     // A narrow boolean for the token's own user (migration

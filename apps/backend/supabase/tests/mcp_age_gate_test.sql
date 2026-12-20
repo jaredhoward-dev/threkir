@@ -9,7 +9,7 @@
 --   5. Each caller learns only their own state; anon cannot ask.
 
 begin;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('3b000000-0000-4000-8000-0000000000a1', 'authenticated', 'authenticated', 'a@mcpage.local', '', now(), now());
@@ -20,6 +20,8 @@ insert into auth.sessions (id, user_id, created_at, updated_at)
 values ('3b000000-0000-4000-8000-00000000005a', '3b000000-0000-4000-8000-0000000000a1', now(), now());
 insert into runs (id, user_id, started_at, distance_m, duration_s, source) values
   ('3b000000-0000-4000-8000-000000000001', '3b000000-0000-4000-8000-0000000000a1', now() - interval '1 day', 5000, 1500, 'app');
+insert into user_settings (user_id, prefs) values ('3b000000-0000-4000-8000-0000000000a1', '{"week_start_day":"monday"}')
+  on conflict (user_id) do update set prefs = excluded.prefs;
 
 grant usage on schema extensions to mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3b000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3b000000-0000-4000-8000-00000000005a","client_id":"c1"}';
@@ -33,6 +35,7 @@ update user_profiles set date_of_birth = current_date - interval '18 years' wher
 set local role mcp_connector;
 select is(connector_age_state(), 'ok', 'a runner who is 18 today may connect');
 select is((select count(*)::int from runs), 1, 'and their runs read');
+select is((select count(*)::int from mcp_training_prefs()), 1, 'and their training preferences');
 
 -- ── 2, 4. Under 18 ──
 reset role;
