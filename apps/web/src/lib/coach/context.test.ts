@@ -544,7 +544,7 @@ test('summarizeNutrition averages over days logged within the 7-day window', () 
 		// One item on day B
 		{ started_at: '2026-06-06T08:00:00.000Z', calories: 1000, protein_g: 50, carbs_g: 100, fat_g: 30 },
 	];
-	const out = summarizeNutrition(rows, now);
+	const out = summarizeNutrition(rows, now, 'UTC');
 	assert.ok(out);
 	assert.equal(out.days_logged, 2);
 	// Totals: cal 2000, protein 100, over 2 days → 1000 / 50.
@@ -560,8 +560,8 @@ test('summarizeNutrition drops rows outside the window and returns null when emp
 	const stale = [
 		{ started_at: '2026-05-31T08:00:00.000Z', calories: 500, protein_g: 20, carbs_g: 50, fat_g: 10 },
 	];
-	assert.equal(summarizeNutrition(stale, now), null);
-	assert.equal(summarizeNutrition([], now), null);
+	assert.equal(summarizeNutrition(stale, now, 'UTC'), null);
+	assert.equal(summarizeNutrition([], now, 'UTC'), null);
 });
 
 test('summarizeNutrition yields null macro averages when no row carries that macro', () => {
@@ -569,12 +569,66 @@ test('summarizeNutrition yields null macro averages when no row carries that mac
 	const rows = [
 		{ started_at: '2026-06-08T08:00:00.000Z', calories: 400, protein_g: null, carbs_g: null, fat_g: null },
 	];
-	const out = summarizeNutrition(rows, now);
+	const out = summarizeNutrition(rows, now, 'UTC');
 	assert.ok(out);
 	assert.equal(out.avg_calories, 400);
 	assert.equal(out.avg_protein_g, null);
 	assert.equal(out.avg_carbs_g, null);
 	assert.equal(out.avg_fat_g, null);
+});
+
+const meal = (started_at: string, calories: number) => ({
+	started_at,
+	calories,
+	protein_g: null,
+	carbs_g: null,
+	fat_g: null,
+});
+
+test("summarizeNutrition counts days in the runner's zone, not UTC", () => {
+	// One New York day: breakfast, and a dinner already on the next UTC date.
+	const rows = [meal('2026-06-07T12:00:00.000Z', 600), meal('2026-06-08T01:00:00.000Z', 1000)];
+	const now = new Date('2026-06-08T12:00:00.000Z');
+	const local = summarizeNutrition(rows, now, 'America/New_York');
+	assert.equal(local?.days_logged, 1);
+	assert.equal(local?.avg_calories, 1600);
+	for (const unset of [undefined, '', 'Not/AZone', 7]) {
+		assert.equal(summarizeNutrition(rows, now, unset)?.days_logged, 2);
+	}
+});
+
+test('summarizeNutrition covers today and the six local days before it', () => {
+	const now = new Date('2026-06-08T12:00:00.000Z');
+	const at = (iso: string) => summarizeNutrition([meal(iso, 500)], now, 'America/New_York');
+	// Local midnight opening 2 June, and the minute before it.
+	assert.equal(at('2026-06-02T04:00:00.000Z')?.days_logged, 1);
+	assert.equal(at('2026-06-02T03:59:00.000Z'), null);
+	// Dated tomorrow: not eaten yet.
+	assert.equal(at('2026-06-09T04:00:00.000Z'), null);
+	assert.equal(at('2026-06-09T03:59:00.000Z')?.days_logged, 1);
+});
+
+test('buildContext groups nutrition by the stored time zone', async () => {
+	// Two meals either side of UTC midnight two days ago: one day in Honolulu.
+	const midnight = Math.floor(Date.now() / 86_400_000) * 86_400_000 - 2 * 86_400_000;
+	const food_log = [-3_600_000, 3_600_000].map((d) => ({
+		user_id: COACH,
+		...meal(new Date(midnight + d).toISOString(), 500),
+	}));
+	const daysFor = async (prefs: Record<string, unknown>) => {
+		const ctx = await buildContext(
+			filteringSupabase({ food_log, user_settings: [{ user_id: COACH, prefs }] }) as never,
+			COACH,
+			null,
+			10,
+			COACH_PROFILE,
+			'2026-06-15',
+			AI_DISCLOSURE_CURRENT_VERSION,
+		);
+		return (ctx.data as { nutrition_7d: { days_logged: number } }).nutrition_7d.days_logged;
+	};
+	assert.equal(await daysFor({ time_zone: 'Pacific/Honolulu' }), 1);
+	assert.equal(await daysFor({}), 2);
 });
 
 test('buildContext picks the current plan by the runner today it is handed, not the server clock', async () => {
