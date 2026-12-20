@@ -132,6 +132,10 @@ class SettingsKeys {
   /// Every goal but the weekly distance, an object keyed by goal id and
   /// merged goal by goal (`run_goals.dart`, decisions § 3112).
   static const runGoals = 'run_goals';
+
+  /// Asks for a weekly distance goal and lets the server decide whether one
+  /// is already set (`merge_my_settings`, 20280308100200). Never stored.
+  static const newWeeklyGoal = 'new_weekly_goal';
   static const weekStartDay = 'week_start_day';
   /// GDPR Art 9 reproductive-health settings behind the cycle / pregnancy
   /// plan adjustment (decisions § 231): written only under the cycle-plans
@@ -523,6 +527,12 @@ class SettingsService {
   Map<String, dynamic> _universal = <String, dynamic>{};
   Map<String, dynamic> _device = <String, dynamic>{};
   bool _serverHydrated = false;
+  Map<String, dynamic>? _cachedBeforeLoad;
+
+  /// The universal bag this device had saved before the last [load] asked the
+  /// server, or null when it had none: what the server held when this device
+  /// last read it, for telling "cleared elsewhere" from "never set".
+  Map<String, dynamic>? get universalBeforeLoad => _cachedBeforeLoad;
 
   /// Local changes settled so far, and those still being pushed, so [load] can
   /// tell that its reads may be older than what the runner just did.
@@ -562,6 +572,8 @@ class SettingsService {
 
     final cachedU = _cache.readUniversal(userId);
     final cachedD = _cache.readDevice(userId, _deviceId);
+    _cachedBeforeLoad =
+        cachedU == null ? null : Map<String, dynamic>.from(cachedU);
     if (cachedU != null) _universal = Map<String, dynamic>.from(cachedU);
     if (cachedD != null) _device = Map<String, dynamic>.from(cachedD);
 
@@ -840,14 +852,16 @@ class SettingsService {
   /// shape is identical.
   ///
   /// [SettingsKeys.runGoals] is the one key merged a level down, goal by goal
-  /// under the same rule, as `merge_my_settings` does (decisions § 3112).
+  /// under the same rule, and `new_weekly_goal` is applied last, as
+  /// `merge_my_settings` does (decisions § 3112).
   static Map<String, dynamic> applyPrefsChanges(
     Map<String, dynamic> base,
     Map<String, dynamic> changes,
   ) {
-    final merged = Map<String, dynamic>.from(base);
+    var merged = Map<String, dynamic>.from(base);
     for (final entry in changes.entries) {
       final value = entry.value;
+      if (entry.key == SettingsKeys.newWeeklyGoal) continue;
       if (value == null) {
         merged.remove(entry.key);
       } else if (entry.key == SettingsKeys.runGoals && value is Map) {
@@ -864,6 +878,52 @@ class SettingsService {
         merged[entry.key] = value;
       }
     }
+    if (changes.containsKey(SettingsKeys.newWeeklyGoal)) {
+      merged = applyNewWeeklyGoal(merged, changes[SettingsKeys.newWeeklyGoal]);
+    }
     return merged;
+  }
+
+  /// `new_weekly_goal` over [bag], as `private.apply_new_weekly_goal` does it.
+  /// Mirrors web's `applyNewWeeklyGoal`.
+  static Map<String, dynamic> applyNewWeeklyGoal(
+    Map<String, dynamic> bag,
+    Object? claim,
+  ) {
+    if (claim is! Map) return bag;
+    final id = claim['id'];
+    final distance = claim['distance_m'];
+    final entry = claim['entry'];
+    if (id is! String || distance is! num || !(distance > 0) || entry is! Map) {
+      return bag;
+    }
+    final extras = claim['extras'] is Map ? claim['extras'] as Map : null;
+    final goals = _asMap(bag[SettingsKeys.runGoals]);
+    final figure = bag[SettingsKeys.weeklyMileageGoalMetres];
+    if (!(figure is num && figure > 0)) {
+      final movedId = claim['moved_id'];
+      final weekly = goals['weekly'];
+      if (weekly is Map && movedId is String) goals[movedId] = weekly;
+      goals
+        ..remove(id)
+        ..remove('weekly');
+      if (extras != null) goals['weekly'] = extras;
+      return {
+        ...bag,
+        SettingsKeys.weeklyMileageGoalMetres: distance.round(),
+        SettingsKeys.runGoals: goals,
+      };
+    }
+    if (claim['if_taken'] == 'drop') {
+      if (extras == null || goals.containsKey('weekly')) return bag;
+      return {
+        ...bag,
+        SettingsKeys.runGoals: {...goals, 'weekly': extras},
+      };
+    }
+    return {
+      ...bag,
+      SettingsKeys.runGoals: {...goals, id: entry},
+    };
   }
 }
