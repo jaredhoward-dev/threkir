@@ -112,6 +112,27 @@ final class PushedWorkoutTests: XCTestCase {
             return XCTFail("the shortened session did not decode")
         }
         XCTAssertEqual(w.totalSteps, 81)
+        // Every step the watch holds, run in full, is still not the session.
+        let runner = WatchWorkoutRunner(workout: w)
+        _ = runner.onTotals(distanceMetres: 0, elapsedSeconds: 0, now: 0)
+        _ = runner.onTotals(distanceMetres: 100_000, elapsedSeconds: 30_000, now: 1)
+        XCTAssertTrue(runner.isComplete)
+        XCTAssertEqual(runner.adherence(), "partial")
+        var whole = w
+        whole.totalSteps = nil
+        let full = WatchWorkoutRunner(workout: whole)
+        _ = full.onTotals(distanceMetres: 0, elapsedSeconds: 0, now: 0)
+        _ = full.onTotals(distanceMetres: 100_000, elapsedSeconds: 30_000, now: 1)
+        XCTAssertEqual(full.adherence(), "completed")
+    }
+
+    func testTheReviewCarriesTheWorkoutsDate() throws {
+        let cases = try XCTUnwrap(Self.fixture()["cases"] as? [[String: Any]])
+        let payload = try XCTUnwrap(cases.first?["payload"] as? [String: Any])
+        guard case .workout(let w) = WorkoutPush.decode(try text(payload)) else {
+            return XCTFail("fixture case did not decode")
+        }
+        XCTAssertEqual(WatchWorkoutRunner(workout: w).review().planWorkoutDate, payload["scheduled_date"] as? String)
     }
 
     func testOnlyAWorkoutForTodayIsOffered() throws {

@@ -139,7 +139,30 @@ class WorkoutPushFixtureTest {
                 .forEach { (k, v) -> put(k, v) }
             put("total_steps", 81)
         }
-        assertEquals(81, (decode(payload) as WorkoutPush.Workout).workout.totalSteps)
+        val w = (decode(payload) as WorkoutPush.Workout).workout
+        assertEquals(81, w.totalSteps)
+        // Every step the watch holds, run in full, is still not the session.
+        val runner = WorkoutRunner(w)
+        runner.onTotals(0.0, 0.0, 0L)
+        runner.onTotals(100_000.0, 30_000.0, 1_000L)
+        assertTrue(runner.isComplete)
+        assertEquals("partial", runner.adherence())
+        val full = WorkoutRunner(w.copy(totalSteps = null))
+        full.onTotals(0.0, 0.0, 0L)
+        full.onTotals(100_000.0, 30_000.0, 1_000L)
+        assertEquals("completed", full.adherence())
+    }
+
+    @Test
+    fun `the review carries the workout's date in the phone's key and format`() {
+        val payload = fixture["cases"]!!.jsonArray.first().jsonObject["payload"]!!.jsonObject
+        val w = (decode(payload) as WorkoutPush.Workout).workout
+        val entries = WorkoutRunner(w).review().metadataEntries()
+        assertEquals(
+            payload["scheduled_date"]!!.jsonPrimitive.content,
+            entries["plan_workout_date"]!!.jsonPrimitive.content,
+        )
+        assertEquals(w.planWorkoutId, entries["plan_workout_id"]!!.jsonPrimitive.content)
     }
 
     @Test

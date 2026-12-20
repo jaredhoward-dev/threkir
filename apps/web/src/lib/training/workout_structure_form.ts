@@ -5,7 +5,7 @@
 
 import { paceParts } from '../format/pace_format.ts';
 import type { WorkoutStructure } from './training.ts';
-import { readWorkoutStructure } from './workout_structure.ts';
+import { kindTakesSteps, readWorkoutStructure } from './workout_structure.ts';
 
 export type StepMeasure = 'distance' | 'time';
 
@@ -167,9 +167,17 @@ export function structureFromForm(
 	return Object.keys(next).length > 0 ? next : null;
 }
 
-/// The steps a save writes. An unstructured kind has none. A save that
-/// changed neither the kind nor a step keeps what the row had, so a workout
-/// with no steps doesn't gain the form's defaults from a note edit.
+/// Whether the form offers steps for `kind`: a kind that takes them, or the
+/// kind the row was stored as when the row has steps of its own (strides on an
+/// easy run). A rest day never.
+export function formShowsSteps(kind: string, storedKind: string, stored: unknown): boolean {
+	if (kind === 'rest') return false;
+	return kindTakesSteps(kind) || (kind === storedKind && readWorkoutStructure(stored) != null);
+}
+
+/// The steps a save writes. A kind the form shows no steps for has none. A
+/// save that changed neither the kind nor a step keeps what the row had, so a
+/// workout with no steps doesn't gain the form's defaults from a note edit.
 export function structureToSave(args: {
 	form: StructureForm;
 	initial: StructureForm;

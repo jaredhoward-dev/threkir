@@ -147,29 +147,63 @@ export function unknownPaceWord(word: unknown): string | null {
 	return typeof word === 'string' && !RECOVERY_PACES.includes(word) ? word : null;
 }
 
-/// Kinds run as one steady effort, which never carry steps.
+/// Kinds a new workout is given steps for. An easy, long or recovery run may
+/// still carry steps of its own (strides, a marathon-pace finish), so this
+/// decides what a form offers, never whether stored steps are kept.
 export function kindTakesSteps(kind: WorkoutKind | string): boolean {
 	return !['easy', 'long', 'recovery', 'rest'].includes(kind);
 }
 
-/// What a workout's steps become when its kind or target distance is changed
-/// on a form that doesn't show the steps. A new kind clears them. A new
-/// distance is taken up by the steady part when the steps are measured by
-/// distance and hold no reps; any other steps would contradict it, so they
-/// are cleared. An emptied distance contradicts nothing.
-export function structureAfterTargetEdit(
-	structure: unknown,
-	from: { kind: string; distanceM: number | null },
-	to: { kind: string; distanceM: number | null }
-): WorkoutStructure | null {
-	const s = readWorkoutStructure(structure);
-	if (s == null || to.kind !== from.kind || !kindTakesSteps(to.kind)) return null;
-	if (to.distanceM == null || to.distanceM === from.distanceM) return s;
+export interface TargetEdit {
+	kind: string;
+	distanceM: number | null;
+	/// Left out when the form has no pace field.
+	paceSecPerKm?: number | null;
+}
+
+function withDistance(s: WorkoutStructure, distanceM: number): WorkoutStructure | null {
 	const steady = s.steady?.distance_m;
 	if (s.repeats != null || s.steady == null || steady == null) return null;
 	const ends = [s.warmup, s.cooldown].filter((p) => p != null);
 	if (ends.some((p) => p.distance_m == null)) return null;
-	const rest = to.distanceM - ends.reduce((sum, p) => sum + (p.distance_m ?? 0), 0);
+	const rest = distanceM - ends.reduce((sum, p) => sum + (p.distance_m ?? 0), 0);
 	if (rest < 1 || rest > STEP_DISTANCE_MAX_M) return null;
 	return { ...s, steady: { ...s.steady, distance_m: rest } };
+}
+
+// The main part carries the workout's pace: the reps, else the steady part.
+// The recorder prefers a step's own pace to the workout's, so a pace left
+// behind there would coach the old one.
+function withPace(s: WorkoutStructure, pace: number | null): WorkoutStructure | null {
+	if (s.repeats != null && s.steady != null) return null;
+	if (pace != null && (pace < STEP_PACE_MIN_S || pace > STEP_PACE_MAX_S)) return null;
+	const key = s.repeats != null ? 'repeats' : s.steady != null ? 'steady' : null;
+	if (key == null) return s;
+	const part: Record<string, unknown> = { ...s[key] };
+	if (pace == null) delete part.pace_sec_per_km;
+	else part.pace_sec_per_km = pace;
+	return { ...s, [key]: part } as WorkoutStructure;
+}
+
+/// What a workout's steps become when its kind, distance or pace is changed
+/// on a form that doesn't show the steps. A rest day and a new kind clear
+/// them. A new distance is taken up by the steady part when the steps are
+/// measured by distance and hold no reps; a new or cleared pace moves the main
+/// part's pace. Steps a change would contradict are cleared. An emptied
+/// distance contradicts nothing.
+export function structureAfterTargetEdit(
+	structure: unknown,
+	from: TargetEdit,
+	to: TargetEdit
+): WorkoutStructure | null {
+	let s = readWorkoutStructure(structure);
+	if (s == null || to.kind === 'rest' || to.kind !== from.kind) return null;
+	if (to.distanceM != null && to.distanceM !== from.distanceM) {
+		s = withDistance(s, to.distanceM);
+		if (s == null) return null;
+	}
+	if (to.paceSecPerKm !== undefined && to.paceSecPerKm !== from.paceSecPerKm) {
+		s = withPace(s, to.paceSecPerKm);
+	}
+	return s;
 }

@@ -635,10 +635,17 @@ void main() {
       WidgetTester tester,
       Object? structure, {
       String? distance,
+      String? pace,
       String? kind,
+      String fromKind = 'tempo',
     }) async {
       final training = _FakeTraining();
-      await _pumpSheet(tester, _workout(structure: structure), training);
+      await _pumpSheet(
+          tester, _workout(kind: fromKind, structure: structure), training);
+      if (pace != null) {
+        await tester.enterText(find.byKey(const Key('workoutEditPace')), pace);
+        await tester.pump();
+      }
       if (distance != null) {
         await tester.enterText(
             find.byKey(const Key('workoutEditDistance')), distance);
@@ -678,6 +685,44 @@ void main() {
       expect(notice, findsOneWidget);
       await saveForm(tester);
       expect(training.lastUpdate!.steps, (value: null));
+    });
+
+    testWidgets('a new pace moves the steady pace', (tester) async {
+      final training = await edit(tester, tempo, pace: '4:40');
+      expect(notice, findsNothing);
+      await saveForm(tester);
+      expect(training.lastUpdate!.targetPaceSecPerKm, 280);
+      expect(training.lastUpdate!.steps!.value!.steady!['pace_sec_per_km'],
+          280);
+    });
+
+    testWidgets('a new pace on reps beside a steady part clears them',
+        (tester) async {
+      final training = await edit(tester, {
+        'steady': {'distance_m': 5000, 'pace_sec_per_km': 300},
+        'repeats': {'count': 6, 'duration_s': 20},
+      }, pace: '4:40');
+      expect(notice, findsOneWidget);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps, (value: null));
+    });
+
+    testWidgets('a note edit on an easy run keeps its strides and says nothing',
+        (tester) async {
+      final training = _FakeTraining();
+      await _pumpSheet(
+          tester,
+          _workout(kind: 'easy', structure: {
+            'steady': {'distance_m': 6000},
+            'repeats': {'count': 6, 'duration_s': 20},
+          }),
+          training);
+      await tester.enterText(find.byType(TextField).last, 'Relaxed');
+      await tester.pump();
+      expect(notice, findsNothing);
+      await saveForm(tester);
+      expect(training.lastUpdate!.notes, 'Relaxed');
+      expect(training.lastUpdate!.steps, isNull);
     });
 
     testWidgets('a new kind clears them', (tester) async {

@@ -80,56 +80,24 @@ void main() {
         [null, null, null, 'zippy', null, null]);
   });
 
-  const tempo = {
-    'warmup': {'distance_m': 1500, 'pace': 'easy'},
-    'steady': {'distance_m': 5000, 'pace_sec_per_km': 270},
-    'cooldown': {'distance_m': 1500, 'pace': 'easy'},
-  };
-  const reps = {
-    'repeats': {
-      'count': 6,
-      'duration_s': 180,
-      'recovery_duration_s': 120,
-      'recovery_pace': 'jog',
-    },
-  };
-  Map<String, dynamic>? after(Object? s, (String, double?) from,
-          (String, double?) to) =>
-      structureAfterTargetEdit(
-        s,
-        from: (kind: from.$1, distanceM: from.$2),
-        to: (kind: to.$1, distanceM: to.$2),
-      )?.toJson();
-
-  test('an edit that leaves kind and distance alone keeps the steps', () {
-    const at = ('interval', 9000.0);
-    expect(after(reps, at, at), reps);
-    expect(after(reps, at, ('interval', null)), reps);
-  });
-
-  test('a new distance moves the steady part, and clears steps it cannot fit',
-      () {
-    const from = ('tempo', 8000.0);
-    expect(after(tempo, from, ('tempo', 10000)), {
-      ...tempo,
-      'steady': {'distance_m': 7000, 'pace_sec_per_km': 270},
-    });
-    expect(after(tempo, from, ('tempo', 3000)), isNull);
-    expect(after(reps, ('interval', 9000), ('interval', 10000)), isNull);
-    expect(
-        after({
-          ...tempo,
-          'warmup': {'duration_s': 600, 'pace': 'easy'},
-        }, from, ('tempo', 10000)),
-        isNull);
-  });
-
-  test('a new kind clears the steps, and broken steps are never kept', () {
-    const from = ('tempo', 8000.0);
-    for (final kind in ['easy', 'interval', 'race', 'rest']) {
-      expect(after(tempo, from, (kind, 8000)), isNull);
+  test('structureAfterTargetEdit gives every shared case its answer', () {
+    final edits = _cases('target_edits');
+    expect(edits.length, greaterThanOrEqualTo(15));
+    TargetEdit side(Map<String, dynamic> x) => (
+          kind: x['kind'] as String,
+          distanceM: (x['distance_m'] as num?)?.toDouble(),
+          paceSecPerKm: (x['pace_sec_per_km'] as num?)?.toInt(),
+        );
+    for (final c in edits) {
+      expect(
+        structureAfterTargetEdit(c['structure'],
+                from: side(c['from'] as Map<String, dynamic>),
+                to: side(c['to'] as Map<String, dynamic>))
+            ?.toJson(),
+        c['expect'],
+        reason: c['name'] as String,
+      );
     }
-    expect(after([1], from, from), isNull);
     expect(['tempo', 'walk_run', 'race', 'easy', 'rest'].map(kindTakesSteps),
         [true, true, true, false, false]);
   });
@@ -184,6 +152,10 @@ void main() {
   });
 
   test('WorkoutStructure still writes the parts it was read from', () {
+    const tempo = {
+      'warmup': {'distance_m': 1500, 'pace': 'easy'},
+      'steady': {'distance_m': 5000, 'pace_sec_per_km': 270},
+    };
     expect(readWorkoutStructure(tempo), isA<WorkoutStructure>());
     expect(readWorkoutStructure(tempo)!.toJson(), tempo);
   });

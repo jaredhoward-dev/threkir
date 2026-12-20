@@ -27,7 +27,6 @@ import 'relink_candidates.dart';
 import 'settings_sync.dart' show activeSetting, updateActiveUniversal;
 import 'share_ref.dart';
 import 'training.dart';
-import 'workout_structure.dart' show kindTakesSteps;
 
 /// The window the goal-time check reads efforts from: the same 90 days the
 /// runner's fitness is taken from. Mirrors `GOAL_CHECK_WINDOW_DAYS` on web
@@ -160,8 +159,9 @@ typedef PlanWorkoutSteps = ({WorkoutStructure? value});
 /// ranges as given; a null argument leaves them alone, which is how the
 /// sheet keeps a bpm target it may not show (the deploy gate is off). A rest
 /// day clears both, since the table allows neither on one. [steps] is given
-/// only when the steps change (`structureAfterTargetEdit`): an unstructured
-/// kind clears them here whatever was passed, as web's editor does.
+/// only when the steps change (`structureAfterTargetEdit`). A kind other than
+/// [fromKind] clears them here whatever was passed, as web's editor does; an
+/// easy, long or recovery run that keeps its kind keeps its steps.
 Map<String, dynamic> planWorkoutPatch({
   String? kind,
   String? fromKind,
@@ -209,7 +209,7 @@ Map<String, dynamic> planWorkoutPatch({
       patch[PlanWorkoutRow.colTargetHrMinBpm] = hr.min;
       patch[PlanWorkoutRow.colTargetHrMaxBpm] = hr.max;
     }
-    if (kind != null && !kindTakesSteps(kind)) {
+    if (kind != null && fromKind != null && kind != fromKind) {
       patch[PlanWorkoutRow.colStructure] = null;
     } else if (steps != null) {
       patch[PlanWorkoutRow.colStructure] = steps.value?.toJson();

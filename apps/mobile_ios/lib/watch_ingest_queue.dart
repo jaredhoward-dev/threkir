@@ -508,7 +508,8 @@ cm.Run runFromWatchPayload(
   }
   // The planned-vs-actual review of an Apple Watch run started from today's
   // workout, the shape the phone's own runner writes. The three keys travel
-  // as a group or not at all: `plan_workout_id` links the run to the plan
+  // as a group or not at all (with `plan_workout_date` when the watch sent
+  // one): `plan_workout_id` links the run to the plan
   // workout in the database matcher (decisions § 2079), and a link with no
   // review, or a review naming no workout, would render half a workout
   // section. A malformed group is dropped, never the run.
@@ -556,13 +557,26 @@ Map<String, dynamic>? _workoutReviewFromWatch(Map<String, dynamic> raw) {
     return null;
   }
   if (steps is! List || steps.any((e) => e is! Map)) return null;
+  final date = raw['plan_workout_date'];
   return <String, dynamic>{
     cm.MetadataKeys.planWorkoutId: id,
+    // The date the workout carried on the watch, so the server refuses the
+    // link when the workout has moved since (decisions § 3112). Forwarded only
+    // as a calendar date; anything else is dropped, never the run.
+    if (date is String && _isIsoDate(date)) cm.MetadataKeys.planWorkoutDate: date,
     cm.MetadataKeys.workoutAdherence: adherence,
     cm.MetadataKeys.workoutStepResults: [
       for (final e in steps) Map<String, dynamic>.from(e as Map),
     ],
   };
+}
+
+bool _isIsoDate(String s) {
+  if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s)) return false;
+  final d = DateTime.tryParse(s);
+  return d != null &&
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}' ==
+          s;
 }
 
 double? _finiteOrNull(Object? v) =>

@@ -14,8 +14,8 @@
 		parseISO,
 		type WorkoutKind
 	} from '#lib/training/training.ts';
-	import { kindTakesSteps } from '#lib/training/workout_structure.ts';
 	import {
+		formShowsSteps,
 		structureForm,
 		structureToSave,
 		type StepSizeField,
@@ -179,7 +179,7 @@
 	const wasCompleted = $derived(isWorkoutCompleted(workout));
 	const wasSkipped = $derived(isWorkoutSkipped(workout));
 	const hasLinkedRun = $derived(workout.completed_run_id != null);
-	const showStructure = $derived(kindTakesSteps(kind));
+	const showStructure = $derived(formShowsSteps(kind, workout.kind, workout.structure));
 
 	const kindOptions: WorkoutKind[] = [
 		'easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest',
@@ -312,7 +312,7 @@
 				stored: workout.structure,
 				kind,
 				storedKind: workout.kind,
-				takesSteps: kindTakesSteps(kind),
+				takesSteps: formShowsSteps(kind, workout.kind, workout.structure),
 				unit
 			});
 			const isRace = kind === 'race';

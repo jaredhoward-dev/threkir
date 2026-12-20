@@ -52,6 +52,10 @@ data class WorkoutReview(
     val planWorkoutId: String,
     val adherence: String,
     val steps: List<WorkoutStepResultRecord>,
+    /// The workout's `scheduled_date` as the watch held it when the run started
+    /// (`yyyy-MM-dd`), the phone's `metadata.plan_workout_date`. Null on a run
+    /// queued by an older build.
+    val planWorkoutDate: String? = null,
 ) {
     /// Exactly the shape `WorkoutStepResult.toJson` writes on the phone, which
     /// both run detail screens render (docs/backend/metadata.md).
@@ -231,7 +235,8 @@ class WorkoutRunner(val workout: PushedWorkout) {
     fun adherence(): String {
         val rs = snapshotResults()
         if (rs.isEmpty()) return "abandoned"
-        var short = rs.size < steps.size
+        // A session the phone cut to fit the watch was not run in full.
+        var short = rs.size < steps.size || (workout.totalSteps ?: 0) > steps.size
         for (r in rs) {
             if (r.status == STATUS_SKIPPED) {
                 short = true
@@ -249,6 +254,7 @@ class WorkoutRunner(val workout: PushedWorkout) {
 
     fun review(): WorkoutReview = WorkoutReview(
         planWorkoutId = workout.planWorkoutId,
+        planWorkoutDate = workout.scheduledDate.toString(),
         adherence = adherence(),
         steps = snapshotResults(),
     )
@@ -373,10 +379,13 @@ class WorkoutRunner(val workout: PushedWorkout) {
     }
 }
 
-/// The three `runs.metadata` keys a run started from a pushed workout carries,
+/// The `runs.metadata` keys a run started from a pushed workout carries,
 /// for `buildRunMetadata`.
 fun WorkoutReview.metadataEntries(): JsonObject = buildJsonObject {
     put("plan_workout_id", planWorkoutId)
+    // The date the workout carried here, so a run started on a workout
+    // moved since does not complete it (decisions § 3112).
+    if (planWorkoutDate != null) put("plan_workout_date", planWorkoutDate)
     put("workout_step_results", stepResultsJson())
     put("workout_adherence", adherence)
 }
