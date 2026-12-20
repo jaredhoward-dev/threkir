@@ -9674,6 +9674,10 @@ export type Database = {
           track_version: string
         }[]
       }
+      mark_run_track_same_samples: {
+        Args: { p_from_version: string; p_run_id: string }
+        Returns: undefined
+      }
       mark_attendance: {
         Args: {
           p_attendance: string

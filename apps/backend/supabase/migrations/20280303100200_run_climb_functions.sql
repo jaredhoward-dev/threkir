@@ -75,6 +75,46 @@ $$;
 
 revoke execute on function private.runs_enqueue_climb() from public, anon, authenticated;
 
+-- Rewrites declared to keep every altitude sample (see below). Small and
+-- short-lived: one row per track a job is about to rewrite, spent by the
+-- upload and expired after 15 minutes. No foreign key, so creating it takes no
+-- lock on runs; a row for a deleted run is never matched and expires.
+create table if not exists private.run_track_same_samples (
+  run_id       uuid primary key,
+  from_version text not null,
+  expires_at   timestamptz not null default now() + interval '15 minutes'
+);
+
+revoke all on private.run_track_same_samples from public, anon, authenticated;
+
+comment on table private.run_track_same_samples is
+  'A track rewrite declared to keep its altitude samples (the heart-rate '
+  'erase), so runs_climb_track_rewritten keeps the climb. One row per run, '
+  'spent by the next upload of that track. decisions 3107.';
+
+-- The worker declares, before it uploads, that its rewrite of a run's track
+-- from p_from_version changes nothing the climb is read from.
+create or replace function public.mark_run_track_same_samples(p_run_id uuid, p_from_version text)
+returns void
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  insert into private.run_track_same_samples (run_id, from_version)
+  values (p_run_id, p_from_version)
+  on conflict (run_id) do update
+     set from_version = excluded.from_version,
+         expires_at = now() + interval '15 minutes';
+$$;
+
+revoke execute on function public.mark_run_track_same_samples(uuid, text) from public, anon, authenticated;
+grant execute on function public.mark_run_track_same_samples(uuid, text) to service_role;
+
+comment on function public.mark_run_track_same_samples(uuid, text) is
+  'Declares that the next upload of a run''s track, replacing version '
+  'p_from_version, keeps every altitude sample, so its climb stands. Called '
+  'by the heart-rate erase. Service role only; decisions 3107.';
+
 -- A finished run's track uploaded again (a new Storage version at the same
 -- path, or an object created under a path the row already names): the stored
 -- climb described other bytes, so it is cleared and the job queued, the way
@@ -93,7 +133,9 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  v_run runs%rowtype;
+  v_run_id uuid;
+  v_run    runs%rowtype;
+  v_same   boolean;
 begin
   if tg_op = 'UPDATE'
      and new.name is not distinct from old.name
@@ -101,12 +143,34 @@ begin
     return null;
   end if;
 
+  -- The run id comes from the path, by runs_track_object_rewritten's rule
+  -- (20270719000020), and the row by its key: runs.track_url has no index, and
+  -- this fires on every upload to the bucket.
+  v_run_id := substring(new.name from
+    '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json\.gz$')::uuid;
+  if v_run_id is null then
+    return null;
+  end if;
   select r.* into v_run
     from runs r
-   where r.track_url = new.name
-     and new.name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.json\.gz$';
+   where r.id = v_run_id
+     and r.track_url = new.name;
   if not found or (v_run.metadata -> 'in_progress') = 'true'::jsonb then
     return null;
+  end if;
+
+  -- A rewrite its writer declared sample-for-sample the same as the bytes it
+  -- replaced (the heart-rate erase, which only drops `bpm`) keeps the climb.
+  -- The declaration names the version it starts from, so it cannot cover a
+  -- client's upload in between, and is spent either way.
+  if tg_op = 'UPDATE' then
+    delete from private.run_track_same_samples s
+     where s.run_id = v_run.id
+    returning s.from_version = coalesce(old.version, old.id::text) and s.expires_at > now()
+      into v_same;
+    if coalesce(v_same, false) then
+      return null;
+    end if;
   end if;
 
   if v_run.elevation_gain_m is not null then

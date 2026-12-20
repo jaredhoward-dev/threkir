@@ -81,6 +81,11 @@ func (c *SupabaseClient) RecordRunClimb(ctx context.Context, runID, trackURL, tr
 	return wrote, nil
 }
 
+// MarkRunTrackSameSamples calls `mark_run_track_same_samples`.
+func (c *SupabaseClient) MarkRunTrackSameSamples(ctx context.Context, runID, fromVersion string) error {
+	return c.rpc(ctx, "mark_run_track_same_samples", map[string]any{"p_run_id": runID, "p_from_version": fromVersion}, nil)
+}
+
 // EnqueueRunClimbBackfill queues the backfill page after afterID.
 func (c *SupabaseClient) EnqueueRunClimbBackfill(ctx context.Context, afterID string) error {
 	var queued bool
