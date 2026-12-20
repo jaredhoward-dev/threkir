@@ -233,7 +233,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_log_food', true),
   ('mcp_log_manual_run', true),
   ('mcp_marked_done_workouts', true),
-  ('mcp_nutrition_inputs', true),
+  ('mcp_nutrition_targets', true),
   ('mcp_personal_records', true),
   ('mcp_plan_workouts', true),
   ('mcp_record_tool_call', true),

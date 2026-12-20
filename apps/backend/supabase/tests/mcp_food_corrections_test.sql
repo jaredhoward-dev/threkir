@@ -9,11 +9,14 @@
 --      runner's own row carrying the same external_id is never returned.
 --   4. Only the token user's own connector rows of the last 30 days change or
 --      go, a null clears a value, and both calls return the row as it was.
---   5. mcp_nutrition_inputs counts excluded sources without measuring them,
---      and answers null without consent, the flag or a live session.
+--   5. mcp_nutrition_targets answers targets and what is left for the
+--      runner's own day, counts hidden activities without measuring them,
+--      never returns the body metrics behind them, and answers null without
+--      consent, the flag or a live session.
+--   5b. The runner's own edit in the app takes an entry back from Claude.
 --   6. Neither `authenticated` nor `anon` can call any of it.
 begin;
-select plan(47);
+select plan(54);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -140,31 +143,88 @@ select is((select array_agg((r.entry ->> 'item_name') || '/' || r.repeated) from
   array['Tea/false'], 'a runner''s own row under an mcp: external_id is not taken for the request''s');
 
 -- ── 5. Targets ──
+-- The setup writes as no one: the claims above would make the record
+-- refresher behind a run insert refuse the other user's run.
 reset role;
+set local "request.jwt.claims" = '';
+update user_settings set prefs = prefs || '{"nutrition_activity_level":"light","time_zone":"UTC"}'::jsonb
+ where user_id = '3f000000-0000-4000-8000-0000000000a1';
+insert into user_settings (user_id, prefs)
+select '3f000000-0000-4000-8000-0000000000a1', '{"nutrition_activity_level":"light","time_zone":"UTC"}'::jsonb
+ where not exists (select 1 from user_settings where user_id = '3f000000-0000-4000-8000-0000000000a1');
 insert into body_metrics (user_id, weight_kg, recorded_at) values
   ('3f000000-0000-4000-8000-0000000000a1', 70, now() - interval '9 days'),
   ('3f000000-0000-4000-8000-0000000000a1', 60, now() - interval '1 day'),
   ('3f000000-0000-4000-8000-0000000000b2', 99, now());
 insert into runs (user_id, started_at, duration_s, distance_m, source) values
-  ('3f000000-0000-4000-8000-0000000000a1', now() - interval '1 hour', 1800, 5000, 'app'),
-  ('3f000000-0000-4000-8000-0000000000a1', now() - interval '3 hours', 3600, 11111, 'garmin'),
-  ('3f000000-0000-4000-8000-0000000000b2', now() - interval '1 hour', 1800, 7777, 'app');
+  ('3f000000-0000-4000-8000-0000000000a1', date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 hour', 3600, 10000, 'app'),
+  ('3f000000-0000-4000-8000-0000000000a1', date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '3 hours', 3600, 11111, 'garmin'),
+  ('3f000000-0000-4000-8000-0000000000b2', date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '1 hour', 1800, 7777, 'app');
+delete from food_log where user_id = '3f000000-0000-4000-8000-0000000000a1'
+   and started_at >= date_trunc('day', now() at time zone 'UTC') at time zone 'UTC';
+insert into food_log (user_id, item_name, started_at, calories, protein_g, carbs_g, fat_g, is_estimate) values
+  ('3f000000-0000-4000-8000-0000000000a1', 'Porridge', date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '2 hours', 400, 20, 60, 8, false),
+  ('3f000000-0000-4000-8000-0000000000a1', 'Snack', date_trunc('day', now() at time zone 'UTC') at time zone 'UTC' + interval '4 hours', 100.4, null, 20, 1, true);
 set local role mcp_connector;
-insert into t select 'inputs', mcp_nutrition_inputs(current_date, now() - interval '12 hours', now() + interval '12 hours');
-select is((select array[v ->> 'weight_kg', v ->> 'height_cm', v ->> 'sex'] from t where k = 'inputs'), array['60.00', '170', 'female'],
-  'the latest weight, height and sex of the token user');
-select is((select (v ->> 'age_years')::int from t where k = 'inputs'), extract(year from age((now() at time zone 'UTC')::date, date '1990-01-01'))::int, 'the age in whole years');
-select ok(not (select v::text like '%1990%' from t where k = 'inputs'), 'the date of birth never leaves');
-select is((select jsonb_array_length(v -> 'run_distances_m') from t where k = 'inputs'), 1, 'one eligible run');
-select is((select (v ->> 'hidden_activities')::int from t where k = 'inputs'), 1, 'the Garmin run is counted');
-select ok(not (select v::text like '%11111%' or v::text like '%7777%' from t where k = 'inputs'), 'its distance is not returned, nor another user''s run');
-select is((select v -> 'plan_assignments' from t where k = 'inputs'), '[]'::jsonb, 'no nutrition plan is an empty list');
+set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000005a","client_id":"c1"}';
+insert into t select 'targets', mcp_nutrition_targets((now() at time zone 'UTC')::date);
+-- 60 kg, 170 cm, female, light: 1771.25 x 1.375 = 1820 base; 10 km at 60 kg is
+-- 622 kcal; the Garmin run is counted, never measured.
+select is((select v -> 'targets' -> 'calories' from t where k = 'targets'),
+  jsonb_build_object('target', 2442, 'eaten_at_least', 500, 'left', 1942, 'left_at_most', 1942, 'entries_missing', 0),
+  'calories: the target, what was eaten and what is left');
+select is((select v -> 'targets' -> 'protein_g' from t where k = 'targets'),
+  jsonb_build_object('target', 108, 'eaten_at_least', 20, 'left', null, 'left_at_most', 88, 'entries_missing', 1),
+  'protein: an entry without it leaves only a most');
+select is((select array[v ->> 'source', v ->> 'hidden_activities', v ->> 'entry_count', v ->> 'estimated_entries'] from t where k = 'targets'),
+  array['body_metrics', '1', '2', '1'], 'the source, the hidden activity count and the entries');
+select is((select v -> 'unknown' from t where k = 'targets'),
+  '[{"value":"protein_g.left","reason":"entries_without_value","entries":1}]'::jsonb, 'what is unknown, and why');
+select ok(not (select v::text ~ '"(weight|height|age|sex|exercise)' or v::text like '%11111%' or v::text like '%1990%' from t where k = 'targets'),
+  'no weight, height, age, sex, exercise calories or hidden distance leaves');
+select throws_ok($$ select mcp_nutrition_targets((now() at time zone 'UTC')::date + 2) $$,
+  'MCPV1', 'the day can be at most tomorrow', 'a day past tomorrow is refused');
+select ok(not exists (select 1 from pg_proc where proname in ('mcp_nutrition_inputs')),
+  'the raw-inputs function is gone');
+select ok(not has_function_privilege('mcp_connector', 'private.nutrition_day_targets(jsonb)', 'execute'),
+  'the token cannot call the pure targets function with inputs of its choosing');
+
+-- No weight: no target, and the reason.
+reset role;
+set local "request.jwt.claims" = '';
+delete from body_metrics where user_id = '3f000000-0000-4000-8000-0000000000a1';
+set local role mcp_connector;
+set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000005a","client_id":"c1"}';
+select is((select mcp_nutrition_targets((now() at time zone 'UTC')::date) -> 'unknown'),
+  '[{"value":"targets","reason":"weight"}]'::jsonb, 'no weight is no target, with the reason');
+
+-- ── 5b. The runner's edit takes the entry back ──
+reset role;
+set local "request.jwt.claims" = '';
+insert into food_log (id, user_id, item_name, logged_by_connector) values
+  ('3f000000-0000-4000-8000-00000000f010', '3f000000-0000-4000-8000-0000000000a1', 'Claude''s soup', true);
+set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+update food_log set last_modified_at = now() where id = '3f000000-0000-4000-8000-00000000f010';
+select ok((select logged_by_connector from food_log where id = '3f000000-0000-4000-8000-00000000f010'),
+  'a sync that changes no content keeps the entry Claude''s');
+update food_log set calories = 250 where id = '3f000000-0000-4000-8000-00000000f010';
+select ok(not (select logged_by_connector from food_log where id = '3f000000-0000-4000-8000-00000000f010'),
+  'the runner''s own edit makes the entry theirs');
+set local role mcp_connector;
+set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000005a","client_id":"c1"}';
+select throws_like($$ select mcp_update_food_entry('3f000000-0000-4000-8000-00000000f010', '{"calories":1}'::jsonb) $$,
+  'That entry was logged in Threkir%', 'so Claude can no longer change it');
+select lives_ok($$ select mcp_update_food_entry((select (r.entry ->> 'id')::uuid from mcp_log_food('{"request_id":"req-own-0001","entries":[{"item_name":"Rice","calories":200,"is_estimate":true}]}'::jsonb) r), '{"calories":210}'::jsonb) $$,
+  'Claude''s own correction keeps the entry Claude''s');
+reset role;
+select ok((select logged_by_connector and calories = 210 from food_log where item_name = 'Rice'),
+  'and the mark stays after it');
 
 reset role;
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
 set local role mcp_connector;
 -- refusal: the inputs are health data behind the flag
-select is(mcp_nutrition_inputs(current_date, now() - interval '12 hours', now()), null, 'null with the food log flag off');
+select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null with the food log flag off');
 select throws_ok($$ select mcp_delete_food_entry('3f000000-0000-4000-8000-00000000f001') $$,
   'MCPF1', 'Logging food from Claude is not switched on.', 'no delete with the flag off');
 reset role;
@@ -174,7 +234,7 @@ update user_profiles set health_data_consent_at = null where id = '3f000000-0000
 alter table public.user_profiles enable trigger user;
 set local role mcp_connector;
 -- refusal: the inputs are health data behind the runner's consent
-select is(mcp_nutrition_inputs(current_date, now() - interval '12 hours', now()), null, 'null without health-data consent');
+select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null without health-data consent');
 select throws_ok($$ select mcp_update_food_entry('3f000000-0000-4000-8000-00000000f001', '{"calories":1}'::jsonb) $$,
   'MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'no update without consent');
 reset role;
@@ -189,7 +249,7 @@ select is_empty(
   $$ select r.r || ' ' || f.f
        from unnest(array['anon', 'authenticated']) as r(r),
             unnest(array['public.mcp_log_food(jsonb)', 'public.mcp_update_food_entry(uuid, jsonb)',
-                         'public.mcp_delete_food_entry(uuid)', 'public.mcp_nutrition_inputs(date, timestamptz, timestamptz)',
+                         'public.mcp_delete_food_entry(uuid)', 'public.mcp_nutrition_targets(date)',
                          'private.mcp_food_write_gate()', 'private.mcp_food_own_entry(uuid)']) as f(f)
       where has_function_privilege(r.r, f.f, 'execute') $$,
   'anon and authenticated can call none of the connector''s food functions');

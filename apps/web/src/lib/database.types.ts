@@ -9795,10 +9795,7 @@ export type Database = {
           week_index: number
         }[]
       }
-      mcp_nutrition_inputs: {
-        Args: { p_day: string; p_from: string; p_to: string }
-        Returns: Json
-      }
+      mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
