@@ -3044,14 +3044,14 @@ $neutralised$;`,
   [
     'mcp_plan_workouts',
     {
-      why: 'drops `p.user_id = auth.uid()` and `private.mcp_session_live()`, and returns notes, pace zone and the completing run without the heart-rate and excluded-source screens; keeps the plan ids, the date window and the race filter the caller named, and the status and template predicates',
+      why: 'drops `p.user_id = auth.uid()` and `private.mcp_session_live()`, and returns notes, pace zone, race name and the completing run without the heart-rate and excluded-source screens; keeps the plan ids, the date window and the race filter the caller named, and the status and template predicates',
       sql: `create or replace function public.mcp_plan_workouts(
    p_plan_ids uuid[], p_from date, p_to date, p_race_only boolean default false)
  returns table(id uuid, plan_id uuid, week_index integer, phase text, scheduled_date date, kind text,
                target_distance_m double precision, target_duration_seconds integer,
                target_pace_sec_per_km integer, target_pace_end_sec_per_km integer,
                target_rpe_min integer, target_rpe_max integer, pace_zone text, race_name text,
-               race_priority text, notes text, notes_withheld boolean, steps jsonb, completed boolean,
+               race_name_withheld boolean, race_priority text, notes text, notes_withheld boolean, steps jsonb, completed boolean,
                completed_run_id uuid, completed_run_started_at timestamptz,
                completed_run_distance_m double precision, completed_by_hidden_run boolean,
                skipped boolean, edited_by_coach boolean)
@@ -3061,7 +3061,7 @@ as $neutralised$
          wo.target_distance_m::double precision, wo.target_duration_seconds::integer,
          wo.target_pace_sec_per_km::integer, wo.target_pace_end_sec_per_km::integer,
          wo.target_rpe_min::integer, wo.target_rpe_max::integer, wo.pace_zone, wo.race_name,
-         wo.race_priority, wo.notes, false, wo.structure,
+         false, wo.race_priority, wo.notes, false, wo.structure,
          wo.completed_run_id is not null or wo.manually_completed,
          r.id, r.started_at, r.distance_m::double precision, false,
          wo.skipped_at is not null, false

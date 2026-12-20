@@ -9782,6 +9782,7 @@ export type Database = {
           phase: string
           plan_id: string
           race_name: string
+          race_name_withheld: boolean
           race_priority: string
           scheduled_date: string
           skipped: boolean

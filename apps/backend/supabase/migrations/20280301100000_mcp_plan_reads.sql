@@ -11,7 +11,8 @@
 --     or coach-written one may carry heart-rate targets. private.mcp_plan_steps
 --     rebuilds it from the keys the recorder runs (expandWorkoutSteps), numbers
 --     and known pace words only; every other key is dropped.
---   * `notes` and `pace_zone` are free text. One that mentions heart rate is
+--   * `notes`, `pace_zone`, `race_name` and the plan's `name` are free text.
+--     A name that mentions heart rate comes back null, flagged. One that mentions heart rate is
 --     withheld WHOLE, with notes_withheld true: leaving out only the sentence
 --     that names it would still send "keep it under 150" from the next one. Health-data
 --     consent does not lift this, because the consent screen says the
@@ -28,13 +29,17 @@
 -- Both answer only for auth.uid() while the grant's session lives. Plans are
 -- the runner's own active and paused ones, never a template.
 --
--- The role loses its direct SELECT on plan_workouts.pace_zone (20280219100000),
--- or PostgREST would still hand over what the function withholds. Between this
--- migration and the function deploy of the same release the previous `mcp`
--- function still selects it, so get_training_plan and list_upcoming_races
--- answer an error for those minutes.
+-- The role keeps the column SELECT it had on `training_plans.name` and
+-- `plan_workouts.pace_zone` / `.race_name` (20280219100000), because the `mcp`
+-- function deployed before this release reads them directly until the same
+-- release redeploys it; revoking them would make its plan and race tools fail
+-- in between. Instead a restrictive policy hides from the role every plan and
+-- workout whose free text mentions heart rate, so a direct PostgREST read
+-- returns no such text at any point. The definer functions below are not
+-- subject to it and screen the text themselves.
 --
--- Lock: functions and grants only; no table is touched
+-- Lock: CREATE POLICY takes a brief ACCESS EXCLUSIVE on training_plans and
+-- plan_workouts and scans nothing; the rest is functions and grants
 -- (docs/backend/migration_locks.md).
 
 create or replace function private.mcp_mentions_heart_rate(p_text text)
@@ -142,7 +147,9 @@ stable
 security definer
 set search_path = ''
 as $$
-  select p.id, p.name, p.status::text, p.goal_event::text, p.goal_distance_m::double precision,
+  select p.id,
+         case when not private.mcp_mentions_heart_rate(p.name) then p.name end,
+         p.status::text, p.goal_event::text, p.goal_distance_m::double precision,
          p.goal_time_seconds, p.start_date, p.end_date, p.trimmed_at, p.paused_at,
          case
            when p.assigned_by_coach_id <> p.user_id then 'coach'
@@ -181,6 +188,7 @@ returns table (
   target_rpe_max integer,
   pace_zone text,
   race_name text,
+  race_name_withheld boolean,
   race_priority text,
   notes text,
   notes_withheld boolean,
@@ -203,7 +211,9 @@ as $$
          wo.target_pace_sec_per_km::integer, wo.target_pace_end_sec_per_km::integer,
          wo.target_rpe_min::integer, wo.target_rpe_max::integer,
          case when not private.mcp_mentions_heart_rate(wo.pace_zone) then wo.pace_zone end,
-         wo.race_name, wo.race_priority,
+         case when not private.mcp_mentions_heart_rate(wo.race_name) then wo.race_name end,
+         private.mcp_mentions_heart_rate(wo.race_name),
+         wo.race_priority,
          case when not private.mcp_mentions_heart_rate(wo.notes) then nullif(btrim(wo.notes), '') end,
          private.mcp_mentions_heart_rate(wo.notes),
          private.mcp_plan_steps(wo.structure),
@@ -232,7 +242,16 @@ $$;
 
 revoke execute on function public.mcp_training_plans() from public, anon, authenticated;
 revoke execute on function public.mcp_plan_workouts(uuid[], date, date, boolean) from public, anon, authenticated;
-revoke select (pace_zone) on public.plan_workouts from mcp_connector;
+set local lock_timeout = '5s';
+
+grant execute on function private.mcp_mentions_heart_rate(text) to mcp_connector;
+
+create policy "mcp connector reads no plan named for heart rate"
+  on public.training_plans as restrictive for select to mcp_connector
+  using (not private.mcp_mentions_heart_rate(name));
+create policy "mcp connector reads no workout text naming heart rate"
+  on public.plan_workouts as restrictive for select to mcp_connector
+  using (not private.mcp_mentions_heart_rate(pace_zone) and not private.mcp_mentions_heart_rate(race_name));
 
 grant execute on function public.mcp_training_plans() to mcp_connector, service_role;
 grant execute on function public.mcp_plan_workouts(uuid[], date, date, boolean) to mcp_connector, service_role;
