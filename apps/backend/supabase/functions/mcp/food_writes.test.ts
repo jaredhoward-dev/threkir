@@ -281,12 +281,12 @@ Deno.test('log_food passes a request_id, and says so when the meal was already l
 
 Deno.test('a failed totals read after the write still reports the log, so Claude does not log twice', async () => {
   const reports: string[] = [];
-  const { handler } = setup({ listFails: true, reports   assertEquals(reports, ['food day totals'], 'the failure reaches Sentry, named');
-});
+  const { handler } = setup({ listFails: true, reports });
   const res = await call(handler, MEAL as unknown as Record<string, unknown>);
   assert(!res.result.isError, JSON.stringify(res));
   assertEquals(res.result.structuredContent.day, null);
   assertStringIncludes(res.result.content[0].text, 'call list_food_log');
+  assertEquals(reports, ['food day totals'], 'the failure reaches Sentry, named');
 });
 
 Deno.test('an unreadable time zone stops a food write before it happens, rather than guessing the day', async () => {
