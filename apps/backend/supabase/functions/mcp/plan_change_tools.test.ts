@@ -81,7 +81,7 @@ function setup(o: { enabled?: boolean; draft?: Partial<DraftReply>; fail?: Error
     recordToolCall: () => Promise.resolve(),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(null),
-    listActivePlans: () => Promise.resolve([]),
+    listPlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),
     listPersonalRecords: () => Promise.resolve([]),
     listWorkoutSessions: () => Promise.resolve([]),
