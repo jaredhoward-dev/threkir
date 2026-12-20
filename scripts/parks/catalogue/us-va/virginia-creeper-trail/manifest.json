@@ -65,6 +65,7 @@
     {
       "slug": "creeper-abingdon-half",
       "name": "Abingdon, half-marathon distance",
+      "short_name": "Abingdon Half",
       "race_distance": "half",
       "course_shape": "out_and_back",
       "distance_m": 21097.5,
@@ -266,6 +267,7 @@
     {
       "slug": "creeper-abingdon-marathon",
       "name": "Abingdon, marathon distance",
+      "short_name": "Abingdon Marathon",
       "race_distance": "marathon",
       "course_shape": "out_and_back",
       "distance_m": 42195,
@@ -603,6 +605,7 @@
     {
       "slug": "creeper-abingdon-50k",
       "name": "Abingdon, 50 km",
+      "short_name": "Abingdon 50K",
       "race_distance": "50k",
       "course_shape": "out_and_back",
       "distance_m": 50000,
@@ -1066,6 +1069,7 @@
     {
       "slug": "creeper-whitetop-to-alvarado-marathon",
       "name": "Whitetop to Alvarado, marathon distance",
+      "short_name": "Whitetop to Alvarado Marathon",
       "race_distance": "marathon",
       "course_shape": "point_to_point",
       "distance_m": 42195,
@@ -1757,6 +1761,7 @@
     {
       "slug": "creeper-whitetop-to-watauga-50k",
       "name": "Whitetop to Watauga, 50 km",
+      "short_name": "Whitetop to Watauga 50K",
       "race_distance": "50k",
       "course_shape": "point_to_point",
       "distance_m": 50000,
@@ -2549,6 +2554,7 @@
     {
       "slug": "creeper-whitetop-out-and-back-half",
       "name": "Whitetop out and back, half-marathon distance",
+      "short_name": "Whitetop out and back Half",
       "race_distance": "half",
       "course_shape": "out_and_back",
       "distance_m": 21097.5,
@@ -2816,6 +2822,7 @@
     {
       "slug": "creeper-whitetop-out-and-back-marathon",
       "name": "Whitetop out and back, marathon distance",
+      "short_name": "Whitetop out and back Marathon",
       "race_distance": "marathon",
       "course_shape": "out_and_back",
       "distance_m": 42195,
@@ -3292,6 +3299,7 @@
     {
       "slug": "creeper-whitetop-out-and-back-50k",
       "name": "Whitetop out and back, 50 km",
+      "short_name": "Whitetop out and back 50K",
       "race_distance": "50k",
       "course_shape": "out_and_back",
       "distance_m": 50000,

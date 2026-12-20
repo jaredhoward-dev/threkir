@@ -41,6 +41,7 @@
     {
       "slug": "great-smoky-mountains-twentymile-half",
       "name": "Great Smoky Mountains National Park, Twentymile half marathon (2 laps)",
+      "short_name": "Twentymile Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

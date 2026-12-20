@@ -61,6 +61,7 @@
     {
       "slug": "wod-ashburn-to-sterling-5k",
       "name": "Ashburn to Sterling, 5 km",
+      "short_name": "Ashburn to Sterling 5K",
       "race_distance": "5k",
       "course_shape": "point_to_point",
       "distance_m": 5000,
@@ -166,6 +167,7 @@
     {
       "slug": "wod-reston-to-vienna-10k",
       "name": "Reston to Vienna, 10 km",
+      "short_name": "Reston to Vienna 10K",
       "race_distance": "10k",
       "course_shape": "point_to_point",
       "distance_m": 10000,
@@ -353,6 +355,7 @@
     {
       "slug": "wod-leesburg-to-sterling-half",
       "name": "Leesburg to Sterling, half-marathon distance",
+      "short_name": "Leesburg to Sterling Half",
       "race_distance": "half",
       "course_shape": "point_to_point",
       "distance_m": 21097.5,
@@ -681,6 +684,7 @@
     {
       "slug": "wod-purcellville-to-reston-marathon",
       "name": "Purcellville to Reston, marathon distance",
+      "short_name": "Purcellville to Reston Marathon",
       "race_distance": "marathon",
       "course_shape": "point_to_point",
       "distance_m": 42195,
@@ -1300,6 +1304,7 @@
     {
       "slug": "wod-purcellville-to-clarks-crossing-50k",
       "name": "Purcellville to Clarks Crossing, 50 km",
+      "short_name": "Purcellville 50K",
       "race_distance": "50k",
       "course_shape": "point_to_point",
       "distance_m": 50000,
@@ -2030,6 +2035,7 @@
     {
       "slug": "wod-purcellville-to-clarks-crossing-100k",
       "name": "Purcellville to Clarks Crossing and back, 100 km",
+      "short_name": "Purcellville 100K",
       "race_distance": "100k",
       "course_shape": "out_and_back",
       "distance_m": 100000,

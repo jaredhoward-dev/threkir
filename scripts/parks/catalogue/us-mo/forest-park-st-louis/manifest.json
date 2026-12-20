@@ -38,6 +38,7 @@
     {
       "slug": "forest-park-dual-path-loop",
       "name": "Forest Park Dual Path Loop",
+      "short_name": "Forest Park Dual Path Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "mixed",
@@ -301,6 +302,7 @@
     {
       "slug": "forest-park-10k",
       "name": "Forest Park, 10 km",
+      "short_name": "Forest 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

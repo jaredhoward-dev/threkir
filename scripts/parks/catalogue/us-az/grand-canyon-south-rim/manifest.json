@@ -47,6 +47,7 @@
     {
       "slug": "grand-canyon-south-rim-10k",
       "name": "Grand Canyon National Park, South Rim 10 km",
+      "short_name": "South Rim 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -446,6 +447,7 @@
     {
       "slug": "grand-canyon-south-rim-half",
       "name": "Grand Canyon National Park, South Rim half marathon (3 laps)",
+      "short_name": "South Rim Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

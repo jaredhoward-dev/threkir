@@ -40,6 +40,7 @@
     {
       "slug": "appomattox-court-house-5k",
       "name": "Appomattox Court House, 5 km",
+      "short_name": "Appomattox Court House 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -238,6 +239,7 @@
     {
       "slug": "appomattox-court-house-10k",
       "name": "Appomattox Court House, 10 km (2 laps)",
+      "short_name": "Appomattox Court House 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

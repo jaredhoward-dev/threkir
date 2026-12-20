@@ -41,6 +41,7 @@
     {
       "slug": "saguaro-king-canyon-half",
       "name": "Saguaro National Park, King Canyon half marathon (2 laps)",
+      "short_name": "King Canyon Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

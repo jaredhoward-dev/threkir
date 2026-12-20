@@ -38,6 +38,7 @@
     {
       "slug": "seymour-lieberman-trail",
       "name": "Seymour Lieberman Trail",
+      "short_name": "Seymour Lieberman Trail",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "trail",
@@ -138,6 +139,7 @@
     {
       "slug": "memorial-park-5k",
       "name": "Memorial Park, 5 km",
+      "short_name": "Memorial 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -250,6 +252,7 @@
     {
       "slug": "memorial-park-10k",
       "name": "Memorial Park, 10 km",
+      "short_name": "Memorial 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

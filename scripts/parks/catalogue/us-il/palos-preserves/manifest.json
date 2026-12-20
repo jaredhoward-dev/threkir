@@ -38,6 +38,7 @@
     {
       "slug": "palos-preserves-5k",
       "name": "Palos Preserves, 5 km",
+      "short_name": "Palos Preserves 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -210,6 +211,7 @@
     {
       "slug": "palos-preserves-10k",
       "name": "Palos Preserves, 10 km",
+      "short_name": "Palos Preserves 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -434,6 +436,7 @@
     {
       "slug": "palos-preserves-half",
       "name": "Palos Preserves, half marathon",
+      "short_name": "Palos Preserves Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

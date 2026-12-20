@@ -39,6 +39,7 @@
     {
       "slug": "chippokes-half",
       "name": "Chippokes State Park, half marathon",
+      "short_name": "Chippokes Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

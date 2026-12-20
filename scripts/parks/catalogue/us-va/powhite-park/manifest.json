@@ -39,6 +39,7 @@
     {
       "slug": "powhite-park-5k",
       "name": "Powhite Park, 5 km",
+      "short_name": "Powhite 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -270,6 +271,7 @@
     {
       "slug": "powhite-park-10k",
       "name": "Powhite Park, 10 km (2 laps)",
+      "short_name": "Powhite 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

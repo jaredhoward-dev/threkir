@@ -38,6 +38,7 @@
     {
       "slug": "discovery-park-loop-trail",
       "name": "Discovery Park Loop Trail",
+      "short_name": "Discovery Park Loop Trail",
       "course_shape": "loop",
       "direction": "clockwise",
       "surface": "trail",

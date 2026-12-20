@@ -41,6 +41,7 @@
     {
       "slug": "sequoia-giant-forest-5k",
       "name": "Sequoia National Park, Giant Forest 5 km",
+      "short_name": "Giant Forest 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -223,6 +224,7 @@
     {
       "slug": "sequoia-giant-forest-10k",
       "name": "Sequoia National Park, Giant Forest 10 km (2 laps)",
+      "short_name": "Giant Forest 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -452,6 +454,7 @@
     {
       "slug": "sequoia-giant-forest-half",
       "name": "Sequoia National Park, Giant Forest half marathon",
+      "short_name": "Giant Forest Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -807,6 +810,7 @@
     {
       "slug": "sequoia-giant-forest-marathon",
       "name": "Sequoia National Park, Giant Forest marathon",
+      "short_name": "Giant Forest Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

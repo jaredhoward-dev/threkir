@@ -39,6 +39,7 @@
     {
       "slug": "grayson-highlands-5k",
       "name": "Grayson Highlands State Park, 5 km",
+      "short_name": "Grayson Highlands 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -203,6 +204,7 @@
     {
       "slug": "grayson-highlands-10k",
       "name": "Grayson Highlands State Park, 10 km",
+      "short_name": "Grayson Highlands 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

@@ -41,6 +41,7 @@
     {
       "slug": "cold-harbor-5k",
       "name": "Cold Harbor, 5 km",
+      "short_name": "Cold Harbor 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -226,6 +227,7 @@
     {
       "slug": "cold-harbor-10k",
       "name": "Cold Harbor, 10 km (2 laps)",
+      "short_name": "Cold Harbor 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

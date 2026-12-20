@@ -41,6 +41,7 @@
     {
       "slug": "yellowstone-fairy-falls-10k",
       "name": "Yellowstone National Park, Fairy Falls 10 km",
+      "short_name": "Fairy Falls 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

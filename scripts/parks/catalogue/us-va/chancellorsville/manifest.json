@@ -40,6 +40,7 @@
     {
       "slug": "chancellorsville-5k",
       "name": "Chancellorsville Battlefield, 5 km",
+      "short_name": "Chancellorsville Battlefield 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -171,6 +172,7 @@
     {
       "slug": "chancellorsville-10k",
       "name": "Chancellorsville Battlefield, 10 km (2 laps)",
+      "short_name": "Chancellorsville Battlefield 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

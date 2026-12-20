@@ -41,6 +41,7 @@
     {
       "slug": "acadia-schoodic-10k",
       "name": "Acadia National Park, Schoodic 10 km",
+      "short_name": "Schoodic 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -212,6 +213,7 @@
     {
       "slug": "acadia-schoodic-half",
       "name": "Acadia National Park, Schoodic half marathon (3 laps)",
+      "short_name": "Schoodic Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

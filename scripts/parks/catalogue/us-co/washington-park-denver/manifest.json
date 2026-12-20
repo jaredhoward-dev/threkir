@@ -38,6 +38,7 @@
     {
       "slug": "washington-park-denver-outer-loop",
       "name": "Washington Park Outer Loop",
+      "short_name": "Washington Park Outer Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "mixed",

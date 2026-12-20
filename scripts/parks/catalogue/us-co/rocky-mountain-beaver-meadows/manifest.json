@@ -41,6 +41,7 @@
     {
       "slug": "rocky-mountain-beaver-meadows-5k",
       "name": "Rocky Mountain National Park, Beaver Meadows 5 km",
+      "short_name": "Beaver Meadows 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

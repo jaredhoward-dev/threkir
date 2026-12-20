@@ -39,6 +39,7 @@
     {
       "slug": "lake-anna-half",
       "name": "Lake Anna State Park, half marathon",
+      "short_name": "Lake Anna Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

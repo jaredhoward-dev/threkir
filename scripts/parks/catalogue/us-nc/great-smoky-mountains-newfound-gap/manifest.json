@@ -41,6 +41,7 @@
     {
       "slug": "great-smoky-mountains-newfound-gap-half",
       "name": "Great Smoky Mountains National Park, Newfound Gap half marathon",
+      "short_name": "Newfound Gap Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

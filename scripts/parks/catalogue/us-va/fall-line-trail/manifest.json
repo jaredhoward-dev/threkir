@@ -39,6 +39,7 @@
     {
       "slug": "flt-ashland-5k",
       "name": "Ashland, 5 km",
+      "short_name": "Ashland 5K",
       "race_distance": "5k",
       "course_shape": "out_and_back",
       "distance_m": 5000,
@@ -162,6 +163,7 @@
     {
       "slug": "flt-ashland-10k",
       "name": "Ashland, 10 km",
+      "short_name": "Ashland 10K",
       "race_distance": "10k",
       "course_shape": "out_and_back",
       "distance_m": 10000,
@@ -329,6 +331,7 @@
     {
       "slug": "flt-ashland-15k",
       "name": "Ashland, 15 km",
+      "short_name": "Ashland 15K",
       "race_distance": "15k",
       "course_shape": "out_and_back",
       "distance_m": 15000,
