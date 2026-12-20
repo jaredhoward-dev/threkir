@@ -10581,6 +10581,7 @@ export type Database = {
           appeal_status: string
           counts_on_boards: boolean
           course_name: string
+          course_short_name: string
           course_slug: string
           effort_id: string
           global_segment_id: string

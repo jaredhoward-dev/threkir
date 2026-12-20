@@ -14,7 +14,7 @@
 
 begin;
 
-select plan(13);
+select plan(14);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -61,6 +61,8 @@ values ('f1f1f1f1-0000-0000-0000-0000000000c1', 'f1f1f1f1-0000-0000-0000-0000000
         'f1f1f1f1-0000-0000-0000-0000000000d1'),
        ('f1f1f1f1-0000-0000-0000-0000000000c2', 'f1f1f1f1-0000-0000-0000-0000000000a1',
         'f1f1f1f1-0000-0000-0000-0000000000e2', 'verified-spur', 'out_and_back', 'osm', null);
+update park_courses set short_name = 'Short ' || slug
+ where park_id = 'f1f1f1f1-0000-0000-0000-0000000000a1';
 
 create temp table pcv_efforts (run_id uuid, user_id uuid, source text, provenance text, t integer, at timestamptz);
 insert into pcv_efforts values
@@ -189,6 +191,14 @@ select results_eq(
      from run_park_course_times('f2f2f2f2-0000-0000-0000-000000000002') $$,
   $$ values (2, 2) $$,
   'run_park_course_times: the season and month places are ordinals, not the verified flag'
+);
+
+-- The same row carries the course's short name (decisions § 3103).
+select results_eq(
+  $$ select course_short_name = 'Short ' || course_slug
+     from run_park_course_times('f2f2f2f2-0000-0000-0000-000000000002') $$,
+  $$ values (true) $$,
+  'run_park_course_times returns the course''s short name'
 );
 
 -- ── The far-course write the matcher never considers ──

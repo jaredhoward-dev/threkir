@@ -227,8 +227,10 @@ decisions § 2383.
   (28 courses carry one). The third-party marks check reads it with the rest
   of the manifest. The build writes it to the manifest, the load stores it
   (a blank or absent one as null), and the course row carries it to any
-  reader, which falls back to the name while it is null. No read RPC returns
-  it and no screen shows it yet (followups).
+  reader, which falls back to the name while it is null.
+  `run_park_course_times` returns it as `course_short_name` (migration
+  `20280226100200`), and the web's and the phone's `RunParkCourseTime` carry
+  it; no screen shows it yet (followups).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of

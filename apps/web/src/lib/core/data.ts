@@ -843,6 +843,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 	return (data ?? []).map((r) => ({
 		effort_id: r.effort_id,
 		course_name: r.course_name,
+		course_short_name: r.course_short_name ?? null,
 		course_slug: r.course_slug,
 		park_name: r.park_name,
 		park_slug: r.park_slug,
