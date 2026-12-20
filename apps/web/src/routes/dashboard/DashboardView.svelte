@@ -621,13 +621,15 @@
 
 	/// Settles once the server has the change or it is queued offline. A
 	/// refusal leaves the editor open with what was typed.
-	async function writeGoals(changesFor: (bag: PrefsBag) => PrefsBag) {
+	async function writeGoals(changes: PrefsBag) {
 		const uid = auth.user?.id;
 		if (!uid || savingGoal) return;
 		savingGoal = true;
 		try {
-			const bag = await updateUniversal(uid, changesFor(peekCachedSettings(uid).universal));
-			goals = goalsFromBag(bag);
+			await updateUniversal(uid, changes);
+			// The saved copy, which holds the server's answer once it has one:
+			// whether a weekly goal was already set is decided there.
+			goals = goalsFromBag(peekCachedSettings(uid).universal);
 			showGoalEditor = false;
 			editingGoal = null;
 		} catch (e) {
@@ -637,13 +639,13 @@
 		}
 	}
 
-	const commitGoal = (g: RunGoal) => writeGoals((bag) => goalSaveChanges(g, bag, newGoalId()));
+	const commitGoal = (g: RunGoal) => writeGoals(goalSaveChanges(g, newGoalId()));
 
 	function deleteGoal() {
 		const id = confirmDeleteGoalId;
 		if (!id) return;
 		confirmDeleteGoalId = null;
-		return writeGoals(() => goalRemoveChanges(id));
+		return writeGoals(goalRemoveChanges(id));
 	}
 
 	/// Goals this browser kept before they moved to the server, sent there once.
@@ -655,7 +657,10 @@
 		if (local.length === 0) return;
 		try {
 			const changes = goalMigrationChanges(local, settings.universal, { weeklyIsCopy: false });
-			if (changes !== null) goals = goalsFromBag(await updateUniversal(uid, changes));
+			if (changes !== null) {
+				await updateUniversal(uid, changes);
+				goals = goalsFromBag(peekCachedSettings(uid).universal);
+			}
 			clearLocalGoals(uid);
 		} catch (e) {
 			console.warn('goals not moved to the account', e);

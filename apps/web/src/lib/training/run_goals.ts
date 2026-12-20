@@ -16,7 +16,7 @@
 /// device holding yesterday's goals cannot drop one added today.
 
 import type { JsonObject } from '../types';
-import { RUN_GOALS_KEY } from '../settings/settings_cache';
+import { NEW_WEEKLY_GOAL_KEY, RUN_GOALS_KEY } from '../settings/settings_cache';
 import { WEEKLY_GOAL_KEY } from '../settings/weekly_goal';
 import type { GoalPeriod, RunGoal } from './goals';
 
@@ -98,14 +98,36 @@ function weeklyExtras(g: RunGoal): JsonObject | null {
 	return Object.keys(e).length > 1 ? e : null;
 }
 
-/// The settings change that saves `goal` over `bag`. A goal with no target is
-/// removed. The first weekly goal with a distance becomes the weekly distance
-/// goal; the weekly distance goal edited into anything else moves to `newId`.
-export function goalSaveChanges(goal: RunGoal, bag: JsonObject, newId: string): JsonObject {
+/// Asks the server to make `goal` the weekly distance goal when none is set
+/// there, and otherwise to keep it as a goal of its own (`'keep'`) or drop all
+/// but its other targets (`'drop'`). Whether one is set is the server's call:
+/// this device's copy of the settings may be behind another device's.
+function newWeeklyGoal(
+	goal: RunGoal,
+	distance: number,
+	newId: string,
+	ifTaken: 'keep' | 'drop',
+): JsonObject {
+	return {
+		[NEW_WEEKLY_GOAL_KEY]: {
+			id: goal.id,
+			distance_m: Math.round(distance),
+			entry: goalToEntry(goal),
+			extras: weeklyExtras(goal),
+			moved_id: newId,
+			if_taken: ifTaken,
+		},
+	};
+}
+
+/// The settings change that saves `goal`. A goal with no target is removed.
+/// A weekly goal with a distance becomes the weekly distance goal if the
+/// server has none (`newWeeklyGoal`); the weekly distance goal edited into
+/// anything else moves to `newId`.
+export function goalSaveChanges(goal: RunGoal, newId: string): JsonObject {
 	if (!isMeasurable(goal)) return goalRemoveChanges(goal.id);
 	const distance = positive(goal.distanceMetres);
 	const isWeeklyDistance = goal.period === 'week' && distance !== undefined;
-	const held = goalsFromBag(bag).find((g) => g.id === WEEKLY_GOAL_ID);
 
 	if (goal.id === WEEKLY_GOAL_ID) {
 		if (isWeeklyDistance) {
@@ -119,11 +141,7 @@ export function goalSaveChanges(goal: RunGoal, bag: JsonObject, newId: string): 
 			[RUN_GOALS_KEY]: { [WEEKLY_GOAL_ID]: null, [newId]: goalToEntry(goal) },
 		};
 	}
-	if (isWeeklyDistance && held?.distanceMetres === undefined) {
-		const goals: JsonObject = { [goal.id]: null, [WEEKLY_GOAL_ID]: weeklyExtras(goal) };
-		if (held !== undefined) goals[newId] = goalToEntry(held);
-		return { [WEEKLY_GOAL_KEY]: Math.round(distance), [RUN_GOALS_KEY]: goals };
-	}
+	if (isWeeklyDistance) return newWeeklyGoal(goal, distance, newId, 'keep');
 	return { [RUN_GOALS_KEY]: { [goal.id]: goalToEntry(goal) } };
 }
 
@@ -147,19 +165,23 @@ function sameTargets(a: RunGoal, b: RunGoal): boolean {
 /// which must be the server's copy; null when the server lacks none of them.
 /// The server's value always wins over this device's, and nothing is dropped:
 ///
-/// - a weekly distance goal fills an unset `weekly_mileage_goal_m`. When the
-///   server has another figure, `weeklyIsCopy` says whether this device's was
-///   only ever a copy of that setting (the phone), so the old figure goes, or
-///   a goal of its own (web), so it is kept as a second one;
+/// - a weekly distance goal becomes the weekly distance goal when the server
+///   has none at the moment it applies the change. When it has one,
+///   `weeklyIsCopy` says whether this device's was only ever a copy of that
+///   setting (the phone), so the old figure goes, or a goal of its own (web),
+///   so it is kept as a second one;
+/// - a copy whose figure the server held when this device last read it
+///   (`weeklyLastSeen`) and holds no longer was cleared elsewhere, and stays
+///   cleared;
 /// - a goal the server already holds, by id or by the same targets, is left.
 export function goalMigrationChanges(
 	local: readonly RunGoal[],
 	bag: JsonObject,
-	opts: { weeklyIsCopy: boolean },
+	opts: { weeklyIsCopy: boolean; weeklyLastSeen?: number },
 ): JsonObject | null {
 	const held = goalsFromBag(bag);
 	const goals: JsonObject = {};
-	let weekly: number | undefined;
+	let claim: JsonObject | null = null;
 	let weeklySeen = false;
 	for (const g of local) {
 		const distance = positive(g.distanceMetres);
@@ -168,8 +190,13 @@ export function goalMigrationChanges(
 		if (!isMeasurable(g) || held.some((h) => h.id === g.id || sameTargets(h, g))) continue;
 		if (isFirstWeekly) {
 			const current = positive(bag[WEEKLY_GOAL_KEY]);
-			if (current === undefined) weekly = Math.round(distance);
-			if (current === undefined || opts.weeklyIsCopy || current === Math.round(distance)) {
+			if (current === undefined) {
+				const lastSeen = positive(opts.weeklyLastSeen);
+				if (opts.weeklyIsCopy && lastSeen !== undefined) continue;
+				claim = newWeeklyGoal(g, distance, `${g.id}-moved`, opts.weeklyIsCopy ? 'drop' : 'keep');
+				continue;
+			}
+			if (opts.weeklyIsCopy || current === Math.round(distance)) {
 				const extras = weeklyExtras(g);
 				const taken = asObject(bag[RUN_GOALS_KEY])?.[WEEKLY_GOAL_ID];
 				if (extras !== null && (taken === undefined || taken === null)) goals[WEEKLY_GOAL_ID] = extras;
@@ -179,8 +206,7 @@ export function goalMigrationChanges(
 		goals[g.id] = goalToEntry(g);
 		held.push(g);
 	}
-	const changes: JsonObject = {};
-	if (weekly !== undefined) changes[WEEKLY_GOAL_KEY] = weekly;
+	const changes: JsonObject = { ...(claim ?? {}) };
 	if (Object.keys(goals).length > 0) changes[RUN_GOALS_KEY] = goals;
 	return Object.keys(changes).length > 0 ? changes : null;
 }
