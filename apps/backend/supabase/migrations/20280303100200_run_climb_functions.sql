@@ -24,6 +24,13 @@ comment on column public.runs.elevation_gain_m is
 -- a re-save would erase what the server filled. Null over a stored value is
 -- kept out while the run still has its track; a run with no track has no other
 -- source, so its owner can still clear it.
+--
+-- A track rewritten in place keeps its path (track_url names one object per
+-- run, runs_track_url_path_shape), so the path cannot say whether the climb
+-- still describes the bytes. runs_climb_track_rewritten below clears the climb
+-- when the object's version changes, and names the run in
+-- `threkir.climb_track_rewritten` for that one write so this trigger lets the
+-- null through.
 create or replace function private.runs_keep_elevation_gain()
 returns trigger
 language plpgsql
@@ -33,7 +40,8 @@ begin
   if new.elevation_gain_m is null
      and old.elevation_gain_m is not null
      and coalesce(new.track_url, '') <> ''
-     and new.track_url is not distinct from old.track_url then
+     and new.track_url is not distinct from old.track_url
+     and coalesce(current_setting('threkir.climb_track_rewritten', true), '') <> new.id::text then
     new.elevation_gain_m := old.elevation_gain_m;
   end if;
   return new;
@@ -67,7 +75,74 @@ $$;
 
 revoke execute on function private.runs_enqueue_climb() from public, anon, authenticated;
 
--- Fills a null, on the track the figure was computed from, and nothing else.
+-- A finished run's track uploaded again (a new Storage version at the same
+-- path, or an object created under a path the row already names): the stored
+-- climb described other bytes, so it is cleared and the job queued, the way
+-- runs_track_object_rewritten (20270719000020) drops the road distance. A
+-- client that sends its own figure with the re-save writes it after this, and
+-- the job then finds it stored and writes nothing. In-progress runs are left
+-- alone: their climb is null and their final write queues the job. The first
+-- upload of a new run matches no row and does nothing, which is how an
+-- import's stated climb survives its track landing after the row (the web
+-- saves the row, uploads, then names the track). Each step is its own
+-- exception block, so the upload never fails over it.
+create or replace function private.runs_climb_track_rewritten()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_run runs%rowtype;
+begin
+  if tg_op = 'UPDATE'
+     and new.name is not distinct from old.name
+     and coalesce(new.version, new.id::text) is not distinct from coalesce(old.version, old.id::text) then
+    return null;
+  end if;
+
+  select r.* into v_run
+    from runs r
+   where r.track_url = new.name
+     and new.name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.json\.gz$';
+  if not found or (v_run.metadata -> 'in_progress') = 'true'::jsonb then
+    return null;
+  end if;
+
+  if v_run.elevation_gain_m is not null then
+    begin
+      perform set_config('threkir.climb_track_rewritten', v_run.id::text, true);
+      update runs set elevation_gain_m = null where id = v_run.id;
+      perform set_config('threkir.climb_track_rewritten', '', true);
+    exception when others then
+      perform set_config('threkir.climb_track_rewritten', '', true);
+      raise warning 'runs_climb_track_rewritten: run % climb not cleared: % (%)', v_run.id, sqlerrm, sqlstate;
+    end;
+  end if;
+
+  begin
+    insert into jobs (kind, payload, scheduled_at)
+    values (
+      'run_climb',
+      jsonb_build_object('run_id', v_run.id, 'user_id', v_run.user_id),
+      job_scheduled_at_for_user(v_run.user_id)
+    )
+    on conflict do nothing;
+  exception when others then
+    raise warning 'runs_climb_track_rewritten: run % not queued: % (%)', v_run.id, sqlerrm, sqlstate;
+  end;
+  return null;
+end;
+$$;
+
+revoke execute on function private.runs_climb_track_rewritten() from public, anon, authenticated;
+
+-- Fills a null, from the bytes the figure was computed from, and nothing else.
+-- The worker reads the track's path and Storage version together
+-- (map_match_track_source) before it downloads, and passes the version here:
+-- the row is locked, then compared against the version stored now, so a
+-- rewrite that landed while the job ran refuses the old bytes' figure, and the
+-- job that rewrite queued computes the new one.
 -- The runner's vert challenges are then re-checked, as an import's are
 -- (20280217130000): the client's own check after the save ran before this
 -- figure existed, and the leaderboard sums it at once whether or not the
@@ -76,6 +151,7 @@ revoke execute on function private.runs_enqueue_climb() from public, anon, authe
 create or replace function public.record_run_climb(
   p_run_id uuid,
   p_track_url text,
+  p_track_version text,
   p_climb_m numeric
 )
 returns boolean
@@ -88,19 +164,22 @@ declare
   v_started_at timestamptz;
   v_challenge  uuid;
 begin
-  if p_climb_m is null then
+  if p_climb_m is null or p_track_version is null then
     return false;
   end if;
 
-  update runs r
-     set elevation_gain_m = p_climb_m
+  select r.user_id, r.started_at into v_user_id, v_started_at
+    from runs r
    where r.id = p_run_id
      and r.track_url = p_track_url
      and r.elevation_gain_m is null
-  returning r.user_id, r.started_at into v_user_id, v_started_at;
-  if not found then
+     for update;
+  if not found
+     or public.runs_track_object_version(p_track_url) is distinct from p_track_version then
     return false;
   end if;
+
+  update runs set elevation_gain_m = p_climb_m where id = p_run_id;
 
   for v_challenge in
     select c.id
@@ -123,11 +202,12 @@ begin
 end;
 $$;
 
-revoke execute on function public.record_run_climb(uuid, text, numeric) from public, anon, authenticated;
-grant execute on function public.record_run_climb(uuid, text, numeric) to service_role;
+revoke execute on function public.record_run_climb(uuid, text, text, numeric) from public, anon, authenticated;
+grant execute on function public.record_run_climb(uuid, text, text, numeric) to service_role;
 
-comment on function public.record_run_climb(uuid, text, numeric) is
-  'Stores a run''s climb over a null on the same track, then re-checks the '
+comment on function public.record_run_climb(uuid, text, text, numeric) is
+  'Stores a run''s climb over a null, only while the track''s Storage version '
+  'is the one it was computed from, then re-checks the '
   'runner''s vert challenges. False when there was nothing to fill. Called by '
   'the run_climb job. Service role only; decisions 3107.';
 

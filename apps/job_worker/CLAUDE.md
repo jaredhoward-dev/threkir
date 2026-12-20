@@ -50,7 +50,8 @@ the run page's rule, `runClimbM`, a one-way port of core_models'
 `run_altitude.dart`: queued by triggers on `runs` when a run lands with a track
 and no climb, and as `{backfill: true, after_run_id}` pages of 50 that queue
 their successor; a track with no altitude keeps null, a stored value is never
-overwritten, decisions § 3107). `segment_match` (catalogue segment scoring, decisions § 2392 / § 2393: the
+overwritten, and the figure is refused unless the track's Storage version is
+still the one read before the download, decisions § 3107). `segment_match` (catalogue segment scoring, decisions § 2392 / § 2393: the
 worker validates the payload and POSTs it to the `segment-match` Edge Function,
 which runs the canonical TS matcher from a generated bundle and writes
 `global_segment_efforts`; the function's 2xx / 5xx / 4xx becomes done / retry /

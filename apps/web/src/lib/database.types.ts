@@ -10456,7 +10456,12 @@ export type Database = {
         Returns: string
       }
       record_run_climb: {
-        Args: { p_climb_m: number; p_run_id: string; p_track_url: string }
+        Args: {
+          p_climb_m: number
+          p_run_id: string
+          p_track_url: string
+          p_track_version: string
+        }
         Returns: boolean
       }
       record_run_signal_quality: {

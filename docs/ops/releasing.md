@@ -674,7 +674,7 @@ and install from there.
   `select id, user_id, metadata->>'duration_s_original' from runs where metadata ? 'duration_repaired';`
   (read-only).
 - **The job_worker that handles `run_climb` ships before the `backend@*`
-  release carrying `20280303100000`–`…100300`** (issue #1672 A2, [decisions
+  release carrying `20280303100000`–`…100310`** (issue #1672 A2, [decisions
   § 3107](../architecture/decisions.md)). The triggers queue a `run_climb` job
   for each run that lands with a track and no climb, and the release's ops task
   `20280303100400_backfill_run_climb` queues the first backfill page; a worker

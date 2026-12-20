@@ -226,11 +226,12 @@ type Backend interface {
 	// Run-climb path — kind='run_climb' (decisions § 3107). ReadRunForClimb
 	// returns ErrRunNotFound for a deleted run. ListRunsMissingClimb pages
 	// the runs with a track and no stored climb by id. RecordRunClimb writes
-	// only over a null on the same track and reports whether it wrote. The
-	// track is read with DownloadRecordedTrack.
+	// only over a null, and only while the track's Storage version is the one
+	// read (with ReadRunTrackSource) before the download, and reports whether
+	// it wrote. The track is read with DownloadRecordedTrack.
 	ReadRunForClimb(ctx context.Context, runID string) (*ClimbRun, error)
 	ListRunsMissingClimb(ctx context.Context, afterID string, limit int) ([]ClimbRun, error)
-	RecordRunClimb(ctx context.Context, runID, trackURL string, climbM float64) (bool, error)
+	RecordRunClimb(ctx context.Context, runID, trackURL, trackVersion string, climbM float64) (bool, error)
 	EnqueueRunClimbBackfill(ctx context.Context, afterID string) error
 	// Health-data consent (decisions § 2514). HealthDataConsented answers
 	// whether a runner may keep heart rate (the strava_event stream). The

@@ -2751,10 +2751,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 347 migrations write a function-level `from public, anon` revoke
-today (323 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 362 migrations write a function-level `from public, anon` revoke
+today (338 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 979 migrations in version order and fails the PR on
+keeps it — it replays all 980 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3093,11 +3093,11 @@ SECURITY DEFINER, `service_role`-only. The observability pair for terminal job f
 
 SECURITY DEFINER. Owner-only manual re-match trigger called by the "Re-match" button on `/runs/[id]`. Resets `run_matched_tracks` (status=pending, attempts=0, error_message=null, …) and inserts a fresh `map_match` row into `jobs`. Self-gates on `auth.uid() = run.user_id`; non-owner calls raise `42501`. Idempotent against in-flight jobs via `jobs_dedupe_map_match`. Migration `20260612_001_enqueue_run_rematch.sql`.
 
-### `record_run_climb(p_run_id, p_track_url, p_climb_m)` and `enqueue_run_climb_backfill(p_after)`
+### `record_run_climb(p_run_id, p_track_url, p_track_version, p_climb_m)` and `enqueue_run_climb_backfill(p_after)`
 
-Migrations `20280303100000`–`20280303100300`, [decisions § 3107](../architecture/decisions.md). Both are SECURITY DEFINER with EXECUTE for `service_role` only (revoked `from public, anon, authenticated`), and back the `run_climb` job kind, which fills `runs.elevation_gain_m` from the stored track. `record_run_climb` writes over a null on the same `track_url` and nothing else, then runs `recompute_challenge_completion` for each `vert` challenge with a goal the owner joined whose window holds the run, ended or not; it returns whether it wrote. `enqueue_run_climb_backfill` queues one page (`{backfill: true, after_run_id}`); `jobs_dedupe_run_climb_backfill` holds it to one queued page, and the worker queues the next. The ops task `20280303100400_backfill_run_climb` starts the walk.
+Migrations `20280303100000`–`20280303100310`, [decisions § 3107](../architecture/decisions.md). Both are SECURITY DEFINER with EXECUTE for `service_role` only (revoked `from public, anon, authenticated`), and back the `run_climb` job kind, which fills `runs.elevation_gain_m` from the stored track. `record_run_climb` writes over a null and nothing else, and only while `runs_track_object_version(track_url)` is still `p_track_version`, the version the worker read with `map_match_track_source` before it downloaded (the row is locked first, so a rewrite and the write serialise); it then runs `recompute_challenge_completion` for each `vert` challenge with a goal the owner joined whose window holds the run, ended or not; it returns whether it wrote. `enqueue_run_climb_backfill` queues one page (`{backfill: true, after_run_id}`); `jobs_dedupe_run_climb_backfill` holds it to one queued page, and the worker queues the next. The ops task `20280303100400_backfill_run_climb` starts the walk.
 
-Three triggers on `runs` go with them. `runs_enqueue_climb_insert` and `runs_enqueue_climb_update` (`private.runs_enqueue_climb`, whose failure is a warning, never a refused run) queue `{run_id, user_id}` when a run has a track and no climb and is not in progress: on insert, when `track_url` changes, or when `in_progress` ends. `runs_keep_elevation_gain` (BEFORE UPDATE, `private.runs_keep_elevation_gain`) keeps the stored climb when a write sends null and the run still has the same track, because a client from before § 3107 upserts null over it. pgtap `run_climb_test.sql`.
+Three triggers on `runs` go with them. `runs_enqueue_climb_insert` and `runs_enqueue_climb_update` (`private.runs_enqueue_climb`, whose failure is a warning, never a refused run) queue `{run_id, user_id}` when a run has a track and no climb and is not in progress: on insert, when `track_url` changes, or when `in_progress` ends. `runs_keep_elevation_gain` (BEFORE UPDATE, `private.runs_keep_elevation_gain`) keeps the stored climb when a write sends null and the run still has the same track, because a client from before § 3107 upserts null over it. A track uploaded again keeps its path, so the path alone cannot tell old bytes from new: `runs_climb_track_rewritten` (AFTER INSERT OR UPDATE on `storage.objects`, migration `20280303100310`, the same version comparison as `runs_track_object_rewritten`) clears the climb of a finished run whose track object gets a new version, letting the null past `runs_keep_elevation_gain` for that one write through the transaction-local `threkir.climb_track_rewritten`, and queues the job. pgtap `run_climb_test.sql`.
 
 ### `request_distance_recompute(p_run_id)`
 
