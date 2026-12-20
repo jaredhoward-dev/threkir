@@ -56,9 +56,7 @@ create temporary table t (k text primary key, r jsonb) on commit drop;
 grant all on t to mcp_connector, authenticated;
 grant usage on schema extensions to mcp_connector;
 create temporary table was on commit drop as select * from plan_workouts;
--- The audit stamp moves on every write, an undo included.
-create function pg_temp.image(p uuid) returns jsonb language sql as
-  $$ select private.plan_workout_image(w) from plan_workouts w where w.id = p $$;
+create temporary table was_image on commit drop as select w.id, private.plan_workout_image(w) as image from plan_workouts w;
 
 set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
 
@@ -79,7 +77,7 @@ set local role mcp_connector;
 select throws_like(format('select mcp_save_plan_change(%L)', (select (r ->> 'draft_id')::uuid from t where k = 'safe')), 'This draft was already saved%', 'a draft is saved once');
 insert into t select 'undone', mcp_undo_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'safe'));
 reset role;
-select is((select count(*)::int from plan_workouts w join was o using (id) where private.plan_workout_image(w) is distinct from pg_temp.image(o.id) or w.scheduled_date <> o.scheduled_date), 0, 'undo puts the day back');
+select is((select count(*)::int from plan_workouts w join was_image o using (id) where private.plan_workout_image(w) is distinct from o.image), 0, 'undo puts the day back');
 set local role mcp_connector;
 select throws_ok(format('select mcp_undo_plan_change(%L)', (select (r ->> 'draft_id')::uuid from t where k = 'safe')), 'MCPV1', 'This change was already undone.', 'and only once');
 
@@ -120,7 +118,7 @@ select ok((select kind = 'easy' and structure is null and target_pace_sec_per_km
 set local role mcp_connector;
 insert into t select 'many_undone', mcp_undo_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'many'));
 reset role;
-select is((select count(*)::int from (select * from plan_workouts except select * from was) d), 0, 'undo restores every column exactly');
+select is((select count(*)::int from plan_workouts w join was_image o using (id) where private.plan_workout_image(w) is distinct from o.image), 0, 'undo restores every column a change can touch');
 select is((select count(*)::int from plan_workouts), (select count(*)::int from was), 'and removes the added row');
 
 -- ── 5. A draft that no longer fits is refused ──
