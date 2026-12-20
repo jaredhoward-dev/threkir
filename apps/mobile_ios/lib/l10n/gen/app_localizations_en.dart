@@ -26529,4 +26529,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Change type';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'You also ran $course in $time';
+  }
+
+  @override
+  String get courseClaimAdd => 'Add to board';
+
+  @override
+  String get courseClaimAdding => 'Adding your time to the board';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: your time is on the board.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Not on the board';
+
+  @override
+  String get courseClaimFailed =>
+      'Couldn\'t add your time to the board. Try again.';
+
+  @override
+  String get courseClaimRefused =>
+      'This time can\'t be added to the board any more.';
+
+  @override
+  String get courseClaimClosed =>
+      'This course is closed, so its board takes no new times.';
 }

@@ -26825,4 +26825,35 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Cambiar tipo';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'También corriste $course en $time';
+  }
+
+  @override
+  String get courseClaimAdd => 'Añadir a la clasificación';
+
+  @override
+  String get courseClaimAdding => 'Añadiendo tu tiempo a la clasificación';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: tu tiempo está en la clasificación.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Fuera de la clasificación';
+
+  @override
+  String get courseClaimFailed =>
+      'No se pudo añadir tu tiempo a la clasificación. Inténtalo de nuevo.';
+
+  @override
+  String get courseClaimRefused =>
+      'Este tiempo ya no se puede añadir a la clasificación.';
+
+  @override
+  String get courseClaimClosed =>
+      'Este recorrido está cerrado, así que su clasificación no admite tiempos nuevos.';
 }

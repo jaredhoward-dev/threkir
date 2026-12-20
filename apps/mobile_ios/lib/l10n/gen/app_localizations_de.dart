@@ -26833,4 +26833,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Typ ändern';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'Du bist auch $course in $time gelaufen';
+  }
+
+  @override
+  String get courseClaimAdd => 'Zur Bestenliste hinzufügen';
+
+  @override
+  String get courseClaimAdding => 'Deine Zeit wird zur Bestenliste hinzugefügt';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: Deine Zeit steht in der Bestenliste.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Nicht in der Bestenliste';
+
+  @override
+  String get courseClaimFailed =>
+      'Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.';
+
+  @override
+  String get courseClaimRefused =>
+      'Diese Zeit kann nicht mehr zur Bestenliste hinzugefügt werden.';
+
+  @override
+  String get courseClaimClosed =>
+      'Diese Strecke ist geschlossen, ihre Bestenliste nimmt keine neuen Zeiten mehr auf.';
 }

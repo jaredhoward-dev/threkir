@@ -423,9 +423,13 @@ class RunParkCourseTime {
   /// that month and in the top 100.
   final int? monthRank;
 
-  /// `ok`, `excluded` or `under_review` (decisions § 2626); only the runner
-  /// sees a non-ok one.
+  /// `ok`, `excluded`, `under_review` (decisions § 2626) or `unclaimed`
+  /// (decisions § 3095); only the runner sees a non-ok one.
   final String state;
+
+  /// The run covered the course without choosing it, so the time is on no
+  /// board until the runner adds it (issue #1661).
+  bool get unclaimed => state == 'unclaimed';
 
   /// The one plain sentence the runner is shown for a non-ok time.
   final String? stateReason;

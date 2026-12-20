@@ -179,6 +179,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     with SingleTickerProviderStateMixin {
   late Run run = widget.run;
   int _parkCourseRefresh = 0;
+  int _parkCourseClaims = 0;
   late final SocialService _social = SocialService();
   final RaceService _raceService = RaceService();
   late final TrainingService _training = TrainingService();
@@ -1918,6 +1919,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           api: widget.apiClient!,
           runId: run.id,
           refresh: _parkCourseRefresh,
+          onClaimed: () {
+            if (mounted) setState(() => _parkCourseClaims++);
+          },
         ),
         RunParkCourseAttempts(
           api: widget.apiClient!,
@@ -1933,6 +1937,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           onCourseTimeLanded: () {
             if (mounted) setState(() => _parkCourseRefresh++);
           },
+          timesRefresh: _parkCourseClaims,
           onChangeActivityType: _changeActivityType,
           isPrivate: _visibility == AudienceLevel.private,
           boardPromptDismissed: widget.preferences.boardPromptDismissed(run.id),

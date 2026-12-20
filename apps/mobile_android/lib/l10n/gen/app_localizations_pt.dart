@@ -26849,6 +26849,37 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Alterar tipo';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'Também correu $course em $time';
+  }
+
+  @override
+  String get courseClaimAdd => 'Adicionar à classificação';
+
+  @override
+  String get courseClaimAdding => 'A adicionar o seu tempo à classificação';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: o seu tempo está na classificação.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Fora da classificação';
+
+  @override
+  String get courseClaimFailed =>
+      'Não foi possível adicionar o seu tempo à classificação. Tente novamente.';
+
+  @override
+  String get courseClaimRefused =>
+      'Este tempo já não pode ser adicionado à classificação.';
+
+  @override
+  String get courseClaimClosed =>
+      'Este percurso está fechado, por isso a classificação não aceita novos tempos.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -53671,4 +53702,35 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Alterar tipo';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'Você também correu $course em $time';
+  }
+
+  @override
+  String get courseClaimAdd => 'Adicionar ao ranking';
+
+  @override
+  String get courseClaimAdding => 'Adicionando seu tempo ao ranking';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: seu tempo está no ranking.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Fora do ranking';
+
+  @override
+  String get courseClaimFailed =>
+      'Não foi possível adicionar seu tempo ao ranking. Tente novamente.';
+
+  @override
+  String get courseClaimRefused =>
+      'Este tempo não pode mais ser adicionado ao ranking.';
+
+  @override
+  String get courseClaimClosed =>
+      'Este percurso está fechado, então o ranking não aceita novos tempos.';
 }

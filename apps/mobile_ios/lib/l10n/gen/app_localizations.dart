@@ -41398,6 +41398,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change type'**
   String get eventEditCategoryChangeConfirm;
+
+  /// Run detail: a park course this run covered without choosing it, with its time; beside the Add to board button (issue #1661)
+  ///
+  /// In en, this message translates to:
+  /// **'You also ran {course} in {time}'**
+  String courseClaimLine(String course, String time);
+
+  /// Run detail: button that puts the runner's own unclaimed park course time on the board
+  ///
+  /// In en, this message translates to:
+  /// **'Add to board'**
+  String get courseClaimAdd;
+
+  /// Run detail: screen reader label of the spinner on Add to board while the call is in flight
+  ///
+  /// In en, this message translates to:
+  /// **'Adding your time to the board'**
+  String get courseClaimAdding;
+
+  /// Run detail: banner after Add to board put the time on the course's board
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your time is on the board.'**
+  String courseClaimAdded(String course);
+
+  /// Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the board'**
+  String get courseClaimNotOnBoard;
+
+  /// Run detail: Add to board did not go through; the line stays so the runner can try again
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add your time to the board. Try again.'**
+  String get courseClaimFailed;
+
+  /// Run detail: the server refused Add to board because the time is no longer the runner's to add
+  ///
+  /// In en, this message translates to:
+  /// **'This time can\'t be added to the board any more.'**
+  String get courseClaimRefused;
+
+  /// Run detail: the server refused Add to board because the course is closed and its board is frozen
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed, so its board takes no new times.'**
+  String get courseClaimClosed;
 }
 
 class _AppLocalizationsDelegate
