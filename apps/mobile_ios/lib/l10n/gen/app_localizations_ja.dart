@@ -13896,6 +13896,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionDelete => '削除';
 
   @override
+  String get nutritionEstimate => '推定値';
+
+  @override
+  String get nutritionEstimateHint => 'この食品の量は推定値です';
+
+  @override
   String nutritionDeleteFailed(String error) {
     return 'エントリーを削除できませんでした：$error';
   }

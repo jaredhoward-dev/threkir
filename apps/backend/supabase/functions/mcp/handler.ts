@@ -93,32 +93,15 @@ import {
   UUID_PATTERN,
   workoutSessionDetail,
 } from './sessions.ts';
-import {
-  FOOD_LOG_DEFAULT_DAYS,
-  FOOD_LOG_MAX_DAYS,
-  FOOD_LOG_MAX_ROWS,
-  foodLogResult,
-  type FoodLogRow,
-  foodLogWindow,
-  NUTRITION_CONSENT_ERROR,
-} from './nutrition.ts';
-import { registerRunTools, type RunDetailDeps } from './run_tools.ts';
+import type { FoodLogRow } from './nutrition.ts';
+import type { NutritionInputs } from './nutrition_targets.ts';
+import { registerFoodWriteTools, registerNutritionTools } from './nutrition_tools.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import type { RecordToolCall } from './audit.ts';
+import type { FoodChanges, FoodWritePayload } from './food_writes.ts';
+import { registerRunTools, type RunDetailDeps } from './run_tools.ts';
 import type { AgeState } from './age_gate.ts';
 import { reportFailure, type ReportFailure } from './failures.ts';
-import {
-  dayTotals,
-  FOOD_WRITE_MAX_ENTRIES,
-  FOOD_WRITE_SCHEMA,
-  foodPayload,
-  foodWriteErrorText,
-  type FoodWritePayload,
-  type LogFoodResult,
-  type LoggedFood,
-  loggedDay,
-  logFoodText,
-} from './food_writes.ts';
 import {
   PLAN_PROPERTIES,
   PLAN_UPDATE_PROPERTIES,
@@ -203,8 +186,8 @@ export interface McpDeps extends RunDetailDeps {
   /// The connector's feature flags (tool_flags.ts), read once per request as
   /// the token. A failed read counts as every flag off.
   readToolFlags: (token: string) => Promise<ToolFlags>;
-  /// Absent, or the `food_log` flag off for the request, and list_food_log is
-  /// not registered at all.
+  /// Absent, or the `food_log` flag off for the request, and list_food_log and
+  /// get_nutrition_targets are not registered at all.
   nutrition?: NutritionDeps;
   /// Spends one tool call against the token user's ceiling before any tool
   /// runs; a refusal or a failure to ask answers a tool error (rate_limit.ts).
@@ -224,7 +207,7 @@ export interface McpDeps extends RunDetailDeps {
   /// same flag (decisions § 3042).
   planWrites?: PlanWriteDeps;
   /// Absent, or the `food_write` or `food_log` flag off for the request, and
-  /// log_food is not registered at all (decisions § 3044).
+  /// the food write tools are not registered at all (decisions § 3044).
   foodWrites?: FoodWriteDeps;
   /// Absent, or the `training_write` flag off for the request, and the
   /// training write tools are not registered at all (decisions § 3045).
@@ -235,11 +218,14 @@ export interface McpDeps extends RunDetailDeps {
 }
 
 export interface FoodWriteDeps {
-  /// Calls public.mcp_log_food as the user and throws a FoodWriteError
-  /// (food_writes.ts) for a refusal the function raised.
+  /// Each calls its SECURITY DEFINER function as the user and throws a
+  /// FoodWriteError (food_writes.ts) for a refusal the function raised.
   /// `repeated` is true when an earlier call with the payload's request_id
   /// logged these rows and nothing new was written.
-  logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: LoggedFood[]; repeated: boolean }>;
+  logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: FoodLogRow[]; repeated: boolean }>;
+  updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: FoodLogRow; previous: FoodLogRow }>;
+  /// Resolves to the row as it was.
+  deleteFoodEntry: (token: string, entryId: string) => Promise<FoodLogRow>;
 }
 
 export interface TrainingWriteDeps {
@@ -271,6 +257,8 @@ export interface NutritionDeps {
     userId: string,
     opts: { fromIso: string; toExclusiveIso: string; limit: number },
   ) => Promise<FoodLogRow[]>;
+  /// What the app's nutrition page reads to work out `day`'s targets.
+  readNutritionInputs: (token: string, day: string, opts: { fromIso: string; toExclusiveIso: string }) => Promise<NutritionInputs>;
 }
 
 interface ConnectorAuth extends AuthInfo {
@@ -284,13 +272,13 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
   });
 }
 
-function connectorAuth(auth: AuthInfo | undefined): ConnectorAuth {
+export function connectorAuth(auth: AuthInfo | undefined): ConnectorAuth {
   const userId = (auth?.extra as { userId?: unknown } | undefined)?.userId;
   if (!auth || typeof userId !== 'string') throw new Error('tool called without a verified connector token');
   return auth as ConnectorAuth;
 }
 
-function toolError(text: string) {
+export function toolError(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
 
@@ -500,9 +488,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   return server;
 }
 
-const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
-function textResult<T extends Record<string, unknown>>(empty: string | null, body: T) {
+export function textResult<T extends Record<string, unknown>>(empty: string | null, body: T) {
   return { content: [{ type: 'text' as const, text: empty ?? JSON.stringify(body) }], structuredContent: body };
 }
 
@@ -715,47 +703,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
   );
 }
 
-function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: NutritionDeps, now: () => number): void {
-  server.registerTool(
-    'list_food_log',
-    {
-      title: 'Food log',
-      description:
-        "Your food log by day, newest first: each day's totals (calories and grams of protein, carbs and fat, as Threkir's nutrition page adds them up) and its entries (time, meal, food name, calories and macros). Days are in your own time zone; days with nothing logged are left out. If the range holds more entries than one reply carries, the oldest days are left out, \"complete\" is false and \"complete_from\" names the first day included whole. Needs health data consent turned on in Threkir.",
-      inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
-        type: 'object',
-        properties: {
-          from: {
-            type: 'string',
-            pattern: DATE_PATTERN,
-            description: `First day, YYYY-MM-DD (default: ${FOOD_LOG_DEFAULT_DAYS} days ending "to"). At most ${FOOD_LOG_MAX_DAYS} days from "from" to "to".`,
-          },
-          to: { type: 'string', pattern: DATE_PATTERN, description: 'Last day, YYYY-MM-DD, included (default today).' },
-        },
-        additionalProperties: false,
-      }),
-      annotations: READ_ONLY,
-    },
-    async (args, ctx) => {
-      const auth = connectorAuth(ctx.http?.authInfo);
-      if (!(await nutrition.readHealthConsent(auth.token, auth.extra.userId))) return toolError(NUTRITION_CONSENT_ERROR);
-      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
-      const w = foodLogWindow(args, day);
-      if (!w.ok) return toolError(w.error);
-      const { window } = w;
-      const rows = await nutrition.listFoodLog(auth.token, auth.extra.userId, {
-        fromIso: window.fromIso,
-        toExclusiveIso: window.toExclusiveIso,
-        limit: FOOD_LOG_MAX_ROWS,
-      });
-      const { days, complete, complete_from } = foodLogResult(rows, day.timeZone);
-      const body = { from: window.from, to: window.to, time_zone: day.timeZone, complete, complete_from, days };
-      return textResult(days.length === 0 && complete ? `Nothing logged from ${window.from} to ${window.to}.` : null, body);
-    },
-  );
-}
-
-const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+export const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
 async function planWriteCall<T extends Record<string, unknown>>(
   run: () => Promise<T>,
@@ -847,55 +795,6 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
         () => writes.deletePlan(auth.token, args.plan_id),
         (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : ''),
       );
-    },
-  );
-}
-
-function registerFoodWriteTools(
-  server: McpServer,
-  deps: McpDeps,
-  nutrition: NutritionDeps,
-  writes: FoodWriteDeps,
-  now: () => number,
-): void {
-  server.registerTool(
-    'log_food',
-    {
-      title: 'Log food',
-      description:
-        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries (food name, and calories and grams of protein, carbs and fat when known) eaten at one time, default now, at most a day ahead and 30 days back. Entries are private to you. Returns what was logged and the day's new totals. Each call adds new entries, so do not repeat a call that succeeded; send a fresh request_id with every meal, so that retrying a call whose reply was lost returns the first result instead of logging the meal twice. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
-      inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
-      annotations: WRITE,
-    },
-    async (args, ctx) => {
-      const auth = connectorAuth(ctx.http?.authInfo);
-      if (args.started_at != null && !isTimestampWithOffset(args.started_at)) {
-        return toolError('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
-      }
-      let logged: LoggedFood[];
-      let repeated: boolean;
-      try {
-        ({ logged, repeated } = await writes.logFood(auth.token, foodPayload(args)));
-      } catch (err) {
-        const refusal = foodWriteErrorText(err);
-        if (refusal === null) throw err;
-        return toolError(refusal);
-      }
-      // The rows are committed: a failed totals read must not read as a
-      // failed log, or Claude would log the meal twice.
-      const day = await (async () => {
-        const tz = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now()).timeZone;
-        const w = logged.length > 0 ? loggedDay(logged[0].started_at, tz) : null;
-        if (!w) return null;
-        const rows = await nutrition.listFoodLog(auth.token, auth.extra.userId, {
-          fromIso: w.fromIso,
-          toExclusiveIso: w.toExclusiveIso,
-          limit: FOOD_LOG_MAX_ROWS,
-        });
-        return dayTotals(w.date, tz, rows);
-      })().catch(() => null);
-      const result: LogFoodResult = { logged, repeated, day };
-      return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
   );
 }

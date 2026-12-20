@@ -7,6 +7,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../local_food_store.dart';
 import '../nutrition_totals.dart';
+import '../widgets/food_estimate_badge.dart';
 
 /// Per-meal detail (mirror of web `/nutrition/[date]/[slot]`): one meal slot's
 /// items + macro breakdown + a trailing 7-day calorie trend for that slot.
@@ -257,6 +258,7 @@ class _NutritionMealDetailScreenState extends State<NutritionMealDetailScreen> {
                                 )),
                       ],
                     ),
+                    if (e.isEstimate) const FoodEstimateBadge(),
                     if (_extendedLine(l10n, e) case final line?)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),

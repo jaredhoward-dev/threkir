@@ -20,6 +20,7 @@ void main() {
       'cholesterol_mg': 0,
       'is_public': true,
       'product_ref': 'off:123',
+      'is_estimate': true,
       'external_id': 'mcp:req-0001:1',
       'last_modified_at': '2026-11-07T12:31:00Z',
       'created_at': '2026-11-07T12:30:05Z',
@@ -40,6 +41,7 @@ void main() {
     expect(e.cholesterolMg, 0.0);
     expect(e.isPublic, isTrue);
     expect(e.productRef, 'off:123');
+    expect(e.isEstimate, isTrue);
     expect(e.externalId, 'mcp:req-0001:1');
     expect(e.lastModifiedAt, DateTime.utc(2026, 11, 7, 12, 31));
     expect(e.createdAt, DateTime.utc(2026, 11, 7, 12, 30, 5));
@@ -58,6 +60,7 @@ void main() {
     final e = FoodEntry.fromRow({'id': 'f2'});
     expect(e.itemName, '');
     expect(e.isPublic, isFalse);
+    expect(e.isEstimate, isFalse);
     expect(e.startedAt, isNull);
     expect(e.mealSlot, isNull);
     for (final v in [

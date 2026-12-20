@@ -15454,6 +15454,9 @@ export interface FoodEntry {
 	sodium_mg: number | null;
 	saturated_fat_g: number | null;
 	cholesterol_mg: number | null;
+	/// The amounts are a guess, not a label or a figure the runner gave; today
+	/// only the Claude connector sets it.
+	is_estimate: boolean;
 	is_public: boolean;
 	/// Catalogue product the entry was logged from, `<source>:<code>`. Repeats
 	/// freely, unlike `external_id`, which is the key of one write (§ 3108).

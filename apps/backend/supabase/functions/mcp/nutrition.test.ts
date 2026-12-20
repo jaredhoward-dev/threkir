@@ -3,6 +3,8 @@ import { makeMcpHandler, type McpDeps, type NutritionDeps } from './handler.ts';
 import { dayContext } from './training.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import {
+  daySummary,
+  daySummaryText,
   FOOD_LOG_MAX_DAYS,
   FOOD_LOG_MAX_ROWS,
   foodLogDays,
@@ -34,6 +36,13 @@ function row(over: Partial<FoodLogRow>): FoodLogRow {
     protein_g: 10,
     carbs_g: 50,
     fat_g: 6,
+    fiber_g: null,
+    sugar_g: null,
+    sodium_mg: null,
+    saturated_fat_g: null,
+    cholesterol_mg: null,
+    is_estimate: false,
+    logged_by_connector: false,
     ...over,
   };
 }
@@ -73,6 +82,7 @@ function setup(o: Opts = {}) {
       calls.push({ dep: 'listFoodLog', token, userId, args });
       return Promise.resolve(userId === 'user-a' ? (o.rows ?? ROWS) : []);
     },
+    readNutritionInputs: () => Promise.reject(new Error('not read here')),
   };
   const deps: McpDeps = {
     enabled: true,
@@ -218,31 +228,88 @@ Deno.test('list_food_log reads as the token\'s user over the whole days asked fo
   assertEquals([body.from, body.to, body.time_zone, body.complete], ['2026-12-16', '2026-12-17', 'UTC', true]);
   assertEquals(body.days.map((d: { date: string }) => d.date), ['2026-12-17', '2026-12-16']);
   const [day] = body.days;
-  assertEquals([day.calories, day.protein_g, day.carbs_g, day.fat_g, day.entry_count], [1045, 32, 165, 6, 3]);
-  assertEquals(day.entries.map((e: { meal: string; food_name: string }) => [e.meal, e.food_name]), [
+  assertEquals(day.entry_count, 3);
+  assertEquals(day.totals, {
+    calories: { total: 1045, at_least: 1045, entries_missing: 0 },
+    protein_g: { total: null, at_least: 32, entries_missing: 1 },
+    carbs_g: { total: 165, at_least: 165, entries_missing: 0 },
+    fat_g: { total: null, at_least: 6, entries_missing: 2 },
+  });
+  assertStringIncludes(body.note, 'never give it as the exact total');
+  assertEquals(day.entries.map((e: { meal_slot: string; item_name: string }) => [e.meal_slot, e.item_name]), [
     ['breakfast', 'Oats'],
     ['dinner', 'Pasta'],
     ['snack', 'Apple'],
   ]);
   assertEquals(day.entries[1], {
+    entry_id: 'f2',
     started_at: '2026-12-17T19:00:00Z',
-    meal: 'dinner',
-    food_name: 'Pasta',
+    local_date: '2026-12-17',
+    local_time: '19:00',
+    meal_slot: 'dinner',
+    item_name: 'Pasta',
     calories: 650.4,
     protein_g: 22.4,
     carbs_g: 90,
     fat_g: null,
+    is_estimate: false,
+    logged_by_claude: false,
   });
-  assert(!JSON.stringify(body).includes('"id"'), 'row ids leave the tool');
+});
+
+Deno.test('a day whose entries all carry every macro has exact macro totals; a nutrient only some carry does not', async () => {
+  const { handler } = setup({ rows: [row({ fiber_g: 5.2, is_estimate: true, logged_by_connector: true }), row({ id: 'g' })] });
+  const { structuredContent: body } = await call(handler, {});
+  const [day] = body.days;
+  assertEquals(day.totals.calories, { total: 600, at_least: 600, entries_missing: 0 });
+  assertEquals(day.totals.fiber_g, { total: null, at_least: 5, entries_missing: 1 });
+  assertEquals(day.totals.sugar_g, undefined);
+  const whole = await call(setup({ rows: [row({})] }).handler, {});
+  assertEquals(whole.structuredContent.note, undefined, 'nothing is missing, so there is no note');
+  assertEquals([day.estimated_entries, day.entries[0].is_estimate, day.entries[0].logged_by_claude], [1, true, true]);
+});
+
+Deno.test('a meal dated tomorrow comes back under dated_ahead by default, and not when "to" is given', async () => {
+  const rows = [row({ id: 'next', started_at: '2026-12-19T08:00:00Z', item_name: 'Race breakfast' }), row({ id: 'f1' })];
+  const { structuredContent: body } = await call(setup({ rows }).handler, {});
+  assertEquals(body.to, '2026-12-18');
+  assertEquals(body.days.map((d: { date: string }) => d.date), ['2026-12-17']);
+  assertEquals(body.dated_ahead.map((d: { date: string; entries: { item_name: string }[] }) => [d.date, d.entries[0].item_name]), [
+    ['2026-12-19', 'Race breakfast'],
+  ]);
+  const { handler, calls } = setup({ rows: [] });
+  await call(handler, { to: '2026-12-18' });
+  assertEquals((calls[1].args as { toExclusiveIso: string }).toExclusiveIso, '2026-12-19T00:00:00.000Z');
+  const onlyAhead = await call(setup({ rows: rows.slice(0, 1) }).handler, {});
+  assert(!onlyAhead.content[0].text.startsWith('Nothing logged'), 'the text names the meal dated tomorrow');
+});
+
+Deno.test('an entry carries the runner\'s local day and time, and the extended nutrients it has', () => {
+  const [day] = foodLogDays([row({ started_at: '2026-12-18T01:30:00Z', sodium_mg: 800 })], 'America/New_York');
+  assertEquals([day.entries[0].local_date, day.entries[0].local_time], ['2026-12-17', '20:30']);
+  assertEquals(day.entries[0].sodium_mg, 800);
+  assert(!('fiber_g' in day.entries[0]));
+});
+
+Deno.test('the day in words never states an exact total while an entry lacks one', () => {
+  const partial = daySummaryText(daySummary('2026-12-17', ROWS.slice(0, 3)));
+  assertEquals(
+    partial,
+    '2026-12-17 so far: 1045 kcal, at least 32 g protein, 165 g carbs, at least 6 g fat. The full total is unknown: of 3 entries, missing protein on 1, fat on 2.',
+  );
+  const whole = daySummaryText(daySummary('2026-12-17', [row({ is_estimate: true })]));
+  assertEquals(whole, '2026-12-17 now totals 300 kcal, 10 g protein, 50 g carbs, 6 g fat. 1 of 1 entry is an estimate.');
+  assertEquals(daySummaryText(daySummary('2026-12-17', [])), '2026-12-17 now has nothing logged.');
 });
 
 Deno.test('list_food_log puts an entry on the runner\'s own day, with the window in their zone', async () => {
   const { handler, calls } = setup({ prefs: { week_start_day: 'monday', time_zone: 'Pacific/Auckland' } });
   const result = await call(handler, {});
-  // 12:00Z on 2026-12-18 is the 19th in Auckland; seven days end there.
+  // 12:00Z on 2026-12-18 is the 19th in Auckland; seven days end there, and the read
+  // reaches the end of the 20th for a meal dated ahead.
   assertEquals(calls[1].args, {
     fromIso: '2026-12-12T11:00:00.000Z',
-    toExclusiveIso: '2026-12-19T11:00:00.000Z',
+    toExclusiveIso: '2026-12-20T11:00:00.000Z',
     limit: FOOD_LOG_MAX_ROWS,
   });
   // 19:00Z on the 17th is breakfast time on the 18th in Auckland.
@@ -267,7 +334,7 @@ Deno.test('the window takes exactly the cap, and the default is a week ending to
   assert(!over.ok);
   const dflt = foodLogWindow({}, ctx);
   assert(dflt.ok);
-  assertEquals([dflt.window.from, dflt.window.to], ['2026-12-12', '2026-12-18']);
+  assertEquals([dflt.window.from, dflt.window.to, dflt.window.readTo], ['2026-12-12', '2026-12-18', '2026-12-19']);
 });
 
 Deno.test('the food log is read newest first, so a cap drops the oldest days, not the newest', async () => {

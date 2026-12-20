@@ -1,5 +1,6 @@
--- Pins migration 20280221100000 (decisions § 3044): the Claude connector's
--- log_food write.
+-- Pins migrations 20280221100000 (decisions § 3044) and 20280305100000
+-- (decisions § 3109): the Claude connector's log_food write. The correction
+-- tools and the targets read are mcp_food_corrections_test.sql's.
 --
 --   1. With a live grant session, both flags on and health-data consent, the
 --      connector role logs a meal to its own user's food log, with the fields
@@ -42,7 +43,7 @@ set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1",
 
 -- ── 1. A meal ──
 select is(
-  (select string_agg(r.item_name || '/' || coalesce(r.meal_slot, '-') || '/' || coalesce(r.calories::text, '-'), ',' order by r.n)
+  (select string_agg((r.entry ->> 'item_name') || '/' || coalesce(r.entry ->> 'meal_slot', '-') || '/' || coalesce(r.entry ->> 'calories', '-'), ',' order by r.n)
      from mcp_log_food($j${
        "meal_slot": "lunch",
        "entries": [
@@ -50,16 +51,16 @@ select is(
          {"item_name": "Apple", "meal_slot": "snack", "calories": 95}
        ]
      }$j$::jsonb || jsonb_build_object('started_at', to_char(now() - interval '2 hours', 'YYYY-MM-DD"T"HH24:MI:SSOF')))
-       with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, repeated, n)),
+       with ordinality as r(entry, repeated, n)),
   'Rice/lunch/205.3,Apple/snack/95.0',
   'log_food returns the entries in order, trimmed, slotted and rounded to one decimal');
 
 reset role;
 select is((select count(*)::int from food_log where user_id = '3e000000-0000-4000-8000-0000000000a1'), 2,
   'both entries are written to the token user''s food log');
-select ok((select bool_and(not is_public and external_id is null and last_modified_at is not null)
+select ok((select bool_and(not is_public and external_id is null and logged_by_connector and last_modified_at is not null)
              from food_log where user_id = '3e000000-0000-4000-8000-0000000000a1'),
-  'entries are private, carry no external_id, and are stamped for sync');
+  'entries are private, marked as the connector''s, carry no external_id, and are stamped for sync');
 select ok((select bool_and(started_at between now() - interval '2 hours 1 minute' and now() - interval '1 hour 59 minutes')
              from food_log where user_id = '3e000000-0000-4000-8000-0000000000a1'),
   'entries share the meal''s started_at');
@@ -130,22 +131,22 @@ create temporary table mcpf (k text, item_name text, repeated boolean, n bigint)
 grant all on mcpf to mcp_connector;
 set local role mcp_connector;
 insert into mcpf
-select 'first', r.item_name, r.repeated, r.n
+select 'first', r.entry ->> 'item_name', r.repeated, r.n
   from mcp_log_food('{"request_id":"7c1d-req-0001","entries":[{"item_name":"Soup"},{"item_name":"Bread"}]}'::jsonb)
-  with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, repeated, n);
+  with ordinality as r(entry, repeated, n);
 insert into mcpf
-select 'again', r.item_name, r.repeated, r.n
+select 'again', r.entry ->> 'item_name', r.repeated, r.n
   from mcp_log_food('{"request_id":"7c1d-req-0001","entries":[{"item_name":"Soup"},{"item_name":"Bread"}]}'::jsonb)
-  with ordinality as r(item_name, meal_slot, started_at, calories, protein_g, carbs_g, fat_g, repeated, n);
+  with ordinality as r(entry, repeated, n);
 reset role;
 select is((select string_agg(item_name, ',' order by n) from mcpf where k = 'again'), 'Soup,Bread',
   'a call repeating a request_id returns the first call''s entries, in order');
 select ok((select bool_and(not repeated) from mcpf where k = 'first') and (select bool_and(repeated) from mcpf where k = 'again'),
   'the first call reports new entries, the repeat reports repeated');
-select is((select string_agg(external_id, ',' order by external_id) from food_log
+select is((select string_agg(regexp_replace(external_id, ':[0-9a-f]{32}:', ':fp:'), ',' order by external_id) from food_log
             where user_id = '3e000000-0000-4000-8000-0000000000a1' and item_name in ('Soup', 'Bread')),
-  'mcp:7c1d-req-0001:1,mcp:7c1d-req-0001:2',
-  'the meal was written once, each entry under mcp:<request_id>:<n>');
+  'mcp:7c1d-req-0001:fp:1,mcp:7c1d-req-0001:fp:2',
+  'the meal was written once, each entry under mcp:<request_id>:<fingerprint>:<n>');
 
 -- ── 4. Daily entry limit ──
 -- Six entries so far (Rice, Apple, Tea, Toast, Soup, Bread); refused calls

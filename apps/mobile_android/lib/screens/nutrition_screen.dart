@@ -37,6 +37,7 @@ import '../nutrition_totals.dart';
 import '../nutrition_week.dart';
 import '../settings_sync.dart';
 import '../widgets/nutrition_log_sheet.dart';
+import '../widgets/food_estimate_badge.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/text_measure.dart';
 import '../widgets/top_banner.dart';
@@ -1825,6 +1826,7 @@ class _NutritionScreenState extends State<NutritionScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(e.itemName, style: theme.textTheme.bodyMedium),
+                        if (e.isEstimate) const FoodEstimateBadge(),
                         Text(
                           _macroLine(e),
                           style: theme.textTheme.bodySmall

@@ -1,5 +1,5 @@
-/// Pure input checks and output shapes for the connector's food log tool
-/// (issue #1659): daily totals and the entries behind them.
+/// Pure input checks and output shapes for the connector's food log tools
+/// (issues #1659 and #1672): daily totals and the entries behind them.
 ///
 /// The food log is special-category health data. The tool exists only while
 /// the `mcp_food_log` feature flag is on (the food_log policy for the
@@ -31,9 +31,15 @@ export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export const MEAL_SLOTS: MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
-/// The `food_log` columns the tool selects; extended nutrients, `is_public`
-/// and `external_id` stay in the database.
-export interface FoodLogRow {
+export const EXTENDED_NUTRIENTS = ['fiber_g', 'sugar_g', 'sodium_mg', 'saturated_fat_g', 'cholesterol_mg'] as const;
+export type ExtendedNutrient = (typeof EXTENDED_NUTRIENTS)[number];
+
+export const TARGET_NUTRIENTS = ['calories', 'protein_g', 'carbs_g', 'fat_g'] as const;
+export type TargetNutrient = (typeof TARGET_NUTRIENTS)[number];
+
+/// The `food_log` columns the tools read; `is_public` and `external_id` stay
+/// in the database. A type alias, so a row passes as a tool's output.
+export type FoodLogRow = {
   id: string;
   started_at: string;
   item_name: string;
@@ -42,7 +48,14 @@ export interface FoodLogRow {
   protein_g: number | null;
   carbs_g: number | null;
   fat_g: number | null;
-}
+  fiber_g: number | null;
+  sugar_g: number | null;
+  sodium_mg: number | null;
+  saturated_fat_g: number | null;
+  cholesterol_mg: number | null;
+  is_estimate: boolean;
+  logged_by_connector: boolean;
+};
 
 export interface FoodMacros {
   calories: number;
@@ -80,8 +93,11 @@ export interface FoodLogWindow {
   from: string;
   to: string;
   fromIso: string;
-  /// Exclusive: the start of the day after `to`.
+  /// Exclusive: the start of the day after `readTo`.
   toExclusiveIso: string;
+  /// The last day read: `to`, or tomorrow when the caller named no `to`, so a
+  /// meal logged ahead is mentioned rather than missing.
+  readTo: string;
 }
 
 /// `from` and `to` are calendar days in the runner's time zone, both
@@ -102,36 +118,123 @@ export function foodLogWindow(
     return { ok: false, error: `The range is ${days} days; ask for at most ${FOOD_LOG_MAX_DAYS} days at a time.` };
   }
   const from = new Date(fromMs).toISOString().slice(0, 10);
+  const readTo = args.to === undefined ? addDays(to, 1) : to;
   return {
     ok: true,
     window: {
       from,
       to,
       fromIso: new Date(localDayStart(from, ctx.timeZone)).toISOString(),
-      toExclusiveIso: new Date(localDayStart(addDays(to, 1), ctx.timeZone)).toISOString(),
+      toExclusiveIso: new Date(localDayStart(addDays(readTo, 1), ctx.timeZone)).toISOString(),
+      readTo,
     },
   };
 }
 
-export interface FoodLogEntry {
+/// An entry as every food tool shows it. The field names are the ones log_food
+/// and update_food_entry take, and an entry with no meal slot reads as a snack
+/// everywhere, as the app files it. An extended nutrient is left out when the
+/// entry does not carry it.
+export type FoodLogEntry = {
+  entry_id: string;
   started_at: string;
-  meal: MealSlot;
-  food_name: string;
+  local_date: string;
+  local_time: string;
+  meal_slot: MealSlot;
+  item_name: string;
   calories: number | null;
   protein_g: number | null;
   carbs_g: number | null;
   fat_g: number | null;
+  is_estimate: boolean;
+  logged_by_claude: boolean;
+} & { [K in ExtendedNutrient]?: number };
+
+function localTime(ms: number, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 }
 
-export interface FoodLogDay {
-  date: string;
-  calories: number;
-  protein_g: number;
-  carbs_g: number;
-  fat_g: number;
-  entry_count: number;
-  entries: FoodLogEntry[];
+export function foodLogEntry(r: FoodLogRow, timeZone: string): FoodLogEntry {
+  const ms = Date.parse(r.started_at);
+  const entry: FoodLogEntry = {
+    entry_id: r.id,
+    started_at: r.started_at,
+    local_date: localDate(ms, timeZone),
+    local_time: localTime(ms, timeZone),
+    meal_slot: mealOf(r),
+    item_name: r.item_name,
+    calories: r.calories,
+    protein_g: r.protein_g,
+    carbs_g: r.carbs_g,
+    fat_g: r.fat_g,
+    is_estimate: r.is_estimate,
+    logged_by_claude: r.logged_by_connector,
+  };
+  for (const k of EXTENDED_NUTRIENTS) {
+    const v = r[k];
+    if (v !== null) entry[k] = v;
+  }
+  return entry;
 }
+
+/// `total` is null when any entry lacks the value: `at_least` is then what the
+/// other entries add up to, never the day's intake (issue #1672, A8 and H1).
+export type NutrientTotal = { total: number | null; at_least: number; entries_missing: number };
+
+export type DayTotals = Record<TargetNutrient, NutrientTotal> & { [K in ExtendedNutrient]?: NutrientTotal };
+
+export type DaySummary = {
+  date: string;
+  entry_count: number;
+  estimated_entries: number;
+  totals: DayTotals;
+};
+
+/// The extended nutrients appear only when an entry of the day carries one.
+export function daySummary(date: string, rows: FoodLogRow[]): DaySummary {
+  const macros = sumMacros(rows);
+  const total = (key: TargetNutrient | ExtendedNutrient, atLeast: number): NutrientTotal => {
+    const missing = rows.filter((r) => r[key] === null).length;
+    return { total: missing > 0 ? null : atLeast, at_least: atLeast, entries_missing: missing };
+  };
+  const totals: DayTotals = {
+    calories: total('calories', macros.calories),
+    protein_g: total('protein_g', macros.proteinG),
+    carbs_g: total('carbs_g', macros.carbsG),
+    fat_g: total('fat_g', macros.fatG),
+  };
+  for (const k of EXTENDED_NUTRIENTS) {
+    if (rows.some((r) => r[k] !== null)) totals[k] = total(k, Math.round(rows.reduce((s, r) => s + (r[k] ?? 0), 0)));
+  }
+  return { date, entry_count: rows.length, estimated_entries: rows.filter((r) => r.is_estimate).length, totals };
+}
+
+const NUTRIENT_LABEL: Record<TargetNutrient, [unit: string, missing: string]> = {
+  calories: ['kcal', 'calories'],
+  protein_g: ['g protein', 'protein'],
+  carbs_g: ['g carbs', 'carbs'],
+  fat_g: ['g fat', 'fat'],
+};
+
+/// The day in one or two sentences; a total with an entry missing is worded
+/// as a minimum and says how many entries lack it.
+export function daySummaryText(d: DaySummary): string {
+  if (d.entry_count === 0) return `${d.date} now has nothing logged.`;
+  const of = `${d.entry_count} entr${d.entry_count === 1 ? 'y' : 'ies'}`;
+  const amounts = TARGET_NUTRIENTS.map((k) => {
+    const t = d.totals[k];
+    return `${t.total === null ? 'at least ' : ''}${t.at_least} ${NUTRIENT_LABEL[k][0]}`;
+  }).join(', ');
+  const missing = TARGET_NUTRIENTS.filter((k) => d.totals[k].entries_missing > 0)
+    .map((k) => `${NUTRIENT_LABEL[k][1]} on ${d.totals[k].entries_missing}`);
+  let text = missing.length === 0
+    ? `${d.date} now totals ${amounts}.`
+    : `${d.date} so far: ${amounts}. The full total is unknown: of ${of}, missing ${missing.join(', ')}.`;
+  if (d.estimated_entries > 0) text += ` ${d.estimated_entries} of ${of} ${d.estimated_entries === 1 ? 'is an estimate' : 'are estimates'}.`;
+  return text;
+}
+
+export type FoodLogDay = DaySummary & { entries: FoodLogEntry[] };
 
 /// Days that have entries, newest first; each day's entries in meal order
 /// (breakfast, lunch, dinner, snack), then by time.
@@ -150,25 +253,8 @@ export function foodLogDays(rows: FoodLogRow[], timeZone: string): FoodLogDay[] 
     const entries = dayRows
       .map((r) => ({ r, meal: mealOf(r), ms: Date.parse(r.started_at) }))
       .sort((a, b) => MEAL_SLOTS.indexOf(a.meal) - MEAL_SLOTS.indexOf(b.meal) || a.ms - b.ms)
-      .map(({ r, meal }) => ({
-        started_at: r.started_at,
-        meal,
-        food_name: r.item_name,
-        calories: r.calories,
-        protein_g: r.protein_g,
-        carbs_g: r.carbs_g,
-        fat_g: r.fat_g,
-      }));
-    const t = sumMacros(dayRows);
-    return {
-      date,
-      calories: t.calories,
-      protein_g: t.proteinG,
-      carbs_g: t.carbsG,
-      fat_g: t.fatG,
-      entry_count: entries.length,
-      entries,
-    };
+      .map(({ r }) => foodLogEntry(r, timeZone));
+    return { ...daySummary(date, dayRows), entries };
   });
 }
 

@@ -4052,6 +4052,8 @@
   "nutritionMealNoItems": "この食事の記録はありません。",
   "nutritionMealTrendHeading": "過去7日間",
   "nutritionDelete": "削除",
+  "nutritionEstimate": "推定値",
+  "nutritionEstimateHint": "この食品の量は推定値です",
   "nutritionDeleteFailed": "エントリーを削除できませんでした：{error}",
   "nutritionOfflineCached": "オフライン — 保存済みの記録を表示しています",
   "nutritionLogTitle": "食事を記録",

@@ -3086,6 +3086,8 @@ class FoodLogRow {
   static const String colSaturatedFatG = 'saturated_fat_g';
   static const String colCholesterolMg = 'cholesterol_mg';
   static const String colProductRef = 'product_ref';
+  static const String colIsEstimate = 'is_estimate';
+  static const String colLoggedByConnector = 'logged_by_connector';
 
   final String id;
   final String userId;
@@ -3106,6 +3108,8 @@ class FoodLogRow {
   final double? saturatedFatG;
   final double? cholesterolMg;
   final String? productRef;
+  final bool isEstimate;
+  final bool loggedByConnector;
 
   const FoodLogRow({
     required this.id,
@@ -3127,6 +3131,8 @@ class FoodLogRow {
     this.saturatedFatG,
     this.cholesterolMg,
     this.productRef,
+    required this.isEstimate,
+    required this.loggedByConnector,
   });
 
   factory FoodLogRow.fromJson(Map<String, dynamic> json) => FoodLogRow(
@@ -3149,6 +3155,8 @@ class FoodLogRow {
     saturatedFatG: _toDoubleOrNull(json['saturated_fat_g']),
     cholesterolMg: _toDoubleOrNull(json['cholesterol_mg']),
     productRef: json['product_ref'] as String?,
+    isEstimate: (json['is_estimate'] as bool?) ?? false,
+    loggedByConnector: (json['logged_by_connector'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3171,6 +3179,8 @@ class FoodLogRow {
     colSaturatedFatG: saturatedFatG,
     colCholesterolMg: cholesterolMg,
     colProductRef: productRef,
+    colIsEstimate: isEstimate,
+    colLoggedByConnector: loggedByConnector,
   };
 
   FoodLogRow copyWith({
@@ -3193,6 +3203,8 @@ class FoodLogRow {
     double? saturatedFatG,
     double? cholesterolMg,
     String? productRef,
+    bool? isEstimate,
+    bool? loggedByConnector,
   }) => FoodLogRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -3213,6 +3225,8 @@ class FoodLogRow {
     saturatedFatG: saturatedFatG ?? this.saturatedFatG,
     cholesterolMg: cholesterolMg ?? this.cholesterolMg,
     productRef: productRef ?? this.productRef,
+    isEstimate: isEstimate ?? this.isEstimate,
+    loggedByConnector: loggedByConnector ?? this.loggedByConnector,
   );
 }
 

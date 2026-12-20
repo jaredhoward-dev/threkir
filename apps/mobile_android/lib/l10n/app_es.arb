@@ -4052,6 +4052,8 @@
   "nutritionMealNoItems": "Nada registrado para esta comida.",
   "nutritionMealTrendHeading": "Últimos 7 días",
   "nutritionDelete": "Eliminar",
+  "nutritionEstimate": "Estimación",
+  "nutritionEstimateHint": "Las cantidades de este alimento son una estimación",
   "nutritionDeleteFailed": "No se pudo eliminar la entrada: {error}",
   "nutritionOfflineCached": "Sin conexión: mostrando entradas guardadas",
   "nutritionLogTitle": "Registrar comida",

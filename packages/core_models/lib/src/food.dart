@@ -20,6 +20,7 @@ class FoodEntry {
     this.sodiumMg,
     this.saturatedFatG,
     this.cholesterolMg,
+    this.isEstimate = false,
     this.isPublic = false,
     this.productRef,
     this.externalId,
@@ -43,6 +44,10 @@ class FoodEntry {
   final double? sodiumMg;
   final double? saturatedFatG;
   final double? cholesterolMg;
+
+  /// The amounts are a guess rather than a label or a figure the runner gave;
+  /// today only the Claude connector sets it.
+  final bool isEstimate;
   final bool isPublic;
 
   /// Catalogue product the entry was logged from, `<source>:<code>`. Repeats
@@ -66,6 +71,7 @@ class FoodEntry {
         sodiumMg: (row[FoodLogRow.colSodiumMg] as num?)?.toDouble(),
         saturatedFatG: (row[FoodLogRow.colSaturatedFatG] as num?)?.toDouble(),
         cholesterolMg: (row[FoodLogRow.colCholesterolMg] as num?)?.toDouble(),
+        isEstimate: (row[FoodLogRow.colIsEstimate] as bool?) ?? false,
         isPublic: (row[FoodLogRow.colIsPublic] as bool?) ?? false,
         productRef: _productRefOf(row),
         externalId: row[FoodLogRow.colExternalId] as String?,

@@ -116,6 +116,36 @@ void main() {
     }
   });
 
+  testWidgets('marks an entry whose amounts are an estimate, and only that one',
+      (tester) async {
+    final f = await _store('estimate_');
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final now = DateTime.now();
+    final at = DateTime(now.year, now.month, now.day, 8).toUtc();
+    Map<String, dynamic> row(String id, String name, bool estimate) => {
+          'id': id,
+          'started_at': at.toIso8601String(),
+          'item_name': name,
+          'meal_slot': 'breakfast',
+          'calories': 300,
+          'is_estimate': estimate,
+          'last_modified_at': at.toIso8601String(),
+        };
+    await tester.runAsync(() => f.store.replaceFromServer([
+          row('3f000000-0000-4000-8000-000000000001', 'Guessed porridge', true),
+          row('3f000000-0000-4000-8000-000000000002', 'Labelled yogurt', false),
+        ]));
+    await tester.pumpWidget(_app(f.store, now, 'breakfast'));
+    await tester.pump();
+    expect(find.text('Guessed porridge'), findsOneWidget);
+    expect(find.text('Labelled yogurt'), findsOneWidget);
+    expect(find.text('Estimate'), findsOneWidget);
+    expect(
+        find.bySemanticsLabel(
+            RegExp('The amounts for this food are an estimate')),
+        findsOneWidget);
+  });
+
   testWidgets('shows the empty-items state for a slot with nothing logged',
       (tester) async {
     final f = await _store('empty_');

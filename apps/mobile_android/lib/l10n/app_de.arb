@@ -4052,6 +4052,8 @@
   "nutritionMealNoItems": "Für diese Mahlzeit nichts erfasst.",
   "nutritionMealTrendHeading": "Letzte 7 Tage",
   "nutritionDelete": "Löschen",
+  "nutritionEstimate": "Schätzung",
+  "nutritionEstimateHint": "Die Mengen für dieses Lebensmittel sind geschätzt",
   "nutritionDeleteFailed": "Eintrag konnte nicht gelöscht werden: {error}",
   "nutritionOfflineCached": "Offline – gespeicherte Einträge werden angezeigt",
   "nutritionLogTitle": "Essen erfassen",
