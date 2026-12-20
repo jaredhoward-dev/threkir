@@ -24,7 +24,9 @@
 --    every source, the ones Claude cannot see (private.mcp_source_hidden,
 --    20280302100000) included.
 -- 4. mcp_log_manual_run, the live body (20280221110000) with: the overlap
---    refusal, which names the run only when Claude may see it; a run that ends
+--    refusal, which names the run only when Claude may see it, and is returned
+--    in a new `refusal` column after the day's slot is spent, so a clash costs
+--    a log (a raise would roll the spend back and leave probing free); a run that ends
 --    in the future or starts before 2000 (the phone form's first day) refused;
 --    the pace bound above; and a request_id reused with other details refused
 --    rather than answered as logged. Its lock is now per runner, so two calls
@@ -241,8 +243,12 @@ $$;
 
 revoke execute on function private.clashing_run(uuid, timestamptz, numeric) from public, anon, authenticated;
 
-create or replace function public.mcp_log_manual_run(payload jsonb)
-returns table (id uuid, started_at timestamptz, is_public boolean, followers_only boolean, repeated boolean)
+-- The new `refusal` column changes the return type, which CREATE OR REPLACE
+-- cannot do.
+drop function if exists public.mcp_log_manual_run(jsonb);
+
+create function public.mcp_log_manual_run(payload jsonb)
+returns table (id uuid, started_at timestamptz, is_public boolean, followers_only boolean, repeated boolean, refusal text)
 language plpgsql
 security definer
 set search_path = ''
@@ -356,7 +362,7 @@ begin
         raise exception 'That request_id already belongs to a run with different details, so nothing was saved. Send a new request_id for a different run; to change a run already logged, use the Threkir app.'
           using errcode = 'MCPV1';
       end if;
-      return query select v_prior.id, v_prior.started_at, v_prior.is_public, v_prior.followers_only, true;
+      return query select v_prior.id, v_prior.started_at, v_prior.is_public, v_prior.followers_only, true, null::text;
       return;
     end if;
   end if;
@@ -383,17 +389,6 @@ begin
       using errcode = 'MCPV1';
   end if;
 
-  select * into v_clash from private.clashing_run(v_uid, v_started, v_duration);
-  if found then
-    if private.mcp_source_hidden(v_clash.source) then
-      raise exception 'An activity is already in the history at that time, from a source Claude cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.'
-        using errcode = 'MCPV1';
-    end if;
-    raise exception 'A run is already in the history at that time (run_id %), so this looks like the same one. If it really is a second activity, the runner can add it in the Threkir app.',
-      v_clash.id
-      using errcode = 'MCPV1';
-  end if;
-
   select c.allowed, c.retry_after_seconds into v_allowed, v_retry
     from public.check_rate_limit(v_uid, 'mcp_manual_run_create_day', c_creates_a_day, 86400) c;
   if not v_allowed then
@@ -403,6 +398,21 @@ begin
       case when v_retry >= 3600 then ceil(v_retry / 3600.0)::integer || ' hour(s)'
            else ceil(v_retry / 60.0)::integer || ' minute(s)' end
       using errcode = 'MCPL1';
+  end if;
+
+  -- After the spend and answered rather than raised: a raise would roll the
+  -- spend back, so a caller could probe for a hidden activity's start and
+  -- length without limit. A clash costs one of the day's logs.
+  select * into v_clash from private.clashing_run(v_uid, v_started, v_duration);
+  if found then
+    if private.mcp_source_hidden(v_clash.source) then
+      return query select null::uuid, null::timestamptz, null::boolean, null::boolean, false,
+        'An activity is already in the history at that time, from a source Claude cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.';
+      return;
+    end if;
+    return query select null::uuid, null::timestamptz, null::boolean, null::boolean, false,
+      format('A run is already in the history at that time (run_id %s), so this looks like the same one. If it really is a second activity, the runner can add it in the Threkir app.', v_clash.id);
+    return;
   end if;
 
   select s.prefs ->> 'privacy_default' into v_pref
@@ -444,7 +454,7 @@ begin
   end loop;
 
   return query
-    select r.id, r.started_at, r.is_public, r.followers_only, false
+    select r.id, r.started_at, r.is_public, r.followers_only, false, null::text
       from public.runs r
      where r.id = v_id;
 end;

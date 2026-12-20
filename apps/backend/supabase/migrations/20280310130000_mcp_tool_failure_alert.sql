@@ -2,10 +2,14 @@
 -- § 3114).
 --
 -- mcp_tool_calls (20280222100000) already records how every call ended, and
--- nothing read it. The shape of the queue alerts (20261201_001,
--- 20270710000004): a *_summary function returning the jsonb that lands in
--- cron.job_run_details.return_message, on a ten-minute schedule, for the same
--- observability scraper. Route it on `alerting`.
+-- nothing read it. A summary function answers the question, and a ten-minute
+-- pg_cron job runs it through private.raise_when_alerting, which raises when
+-- it alerts. pg_cron keeps only a row count or command tag in
+-- cron.job_run_details.return_message for a statement that succeeds, never the
+-- value a function returned, so a raise is the one way the run shows up: its
+-- status is `failed` and return_message carries the summary. The scraper
+-- routes on a failed run of the job. 20280310150000 moves the queue alerts,
+-- which assumed otherwise, onto the same helper.
 --
 -- A failure is our fault: `error` (the tool threw) or `limit_unavailable` (the
 -- limiter could not be asked). `refused` and `rate_limited` are answers, so
@@ -78,8 +82,25 @@ comment on function public.mcp_tool_failures_summary(interval) is
   'limit_unavailable) inside the window, for the observability scraper. Counts '
   'and tool names only. Route the scraper on alerting = true.';
 
+-- Shared by every alert job: pass the summary through, or fail the run with it.
+create or replace function private.raise_when_alerting(p_job text, p_summary jsonb, p_alerting boolean)
+returns jsonb
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  if coalesce(p_alerting, false) then
+    raise exception '% alerting: %', p_job, p_summary using errcode = 'P0001';
+  end if;
+  return p_summary;
+end;
+$$;
+
+revoke execute on function private.raise_when_alerting(text, jsonb, boolean) from public, anon, authenticated;
+
 select cron.schedule(
   'mcp-tool-failures-alert',
   '*/10 * * * *',
-  $$select public.mcp_tool_failures_summary()$$
+  $$select private.raise_when_alerting('mcp-tool-failures-alert', s, (s ->> 'alerting')::boolean) from public.mcp_tool_failures_summary() s$$
 );

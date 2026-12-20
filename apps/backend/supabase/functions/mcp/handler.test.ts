@@ -952,8 +952,9 @@ Deno.test('failures: the limiter, audit, flag read and session check each report
   for (const [where, over] of cases) {
     const r = reporter();
     const { handler } = setup({ reportFailure: r.reportFailure, ...over });
-    const res = await handler(callTool('list_recent_runs', {}));
-    await res.body?.cancel();
+    // Read to the end: the audit write and its report land after the tool
+    // answers, so a cancelled stream asserts before they do.
+    await (await handler(callTool('list_recent_runs', {}))).text();
     assertEquals(r.sent.map((s) => s.where), [where]);
     assertEquals(r.sent[0].message, `${where}: PGRST301`);
   }

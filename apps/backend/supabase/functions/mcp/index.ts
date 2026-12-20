@@ -28,7 +28,7 @@ import type { NutritionInputs } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
-import { type ManualRunResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
+import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
@@ -332,7 +332,17 @@ const handler = makeMcpHandler({
     logManualRun: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_manual_run', { payload }).single();
       if (error) throw trainingWriteFailure(error, 'manual_run_create_failed');
-      const row = data as { id: string; started_at: string; is_public: boolean; followers_only: boolean; repeated: boolean };
+      const row = data as {
+        id: string;
+        started_at: string;
+        is_public: boolean;
+        followers_only: boolean;
+        repeated: boolean;
+        refusal: string | null;
+      };
+      // The function answers a clash rather than raising it, so the day's
+      // slot it spent is kept (decisions § 3114).
+      if (row.refusal) throw new TrainingWriteError('MCPV1', row.refusal);
       return {
         run_id: row.id,
         started_at: row.started_at,
