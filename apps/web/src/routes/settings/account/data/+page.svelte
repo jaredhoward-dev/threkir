@@ -34,6 +34,7 @@
 		formatExportSize,
 		STRAVA_FILES_PER_UPLOAD,
 	} from '#lib/backup/download_my_data.ts';
+	import { downloadAgainFormat, downloadPrimary, downloadScreen } from '#lib/backup/download_screen.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { activeFormatLocale, formatDate } from '#lib/format/time.ts';
 	import { rateLimitWait } from '#lib/i18n/rate_limit_message.ts';
@@ -51,7 +52,10 @@
 	let size = $state<number | null>(null);
 	let pollTimer: ReturnType<typeof setTimeout> | null = null;
 	let pollFailures = 0;
+	let refused = $state<{ format: CloudExportFormat; reason: string } | null>(null);
 	const building = $derived(job !== null && isCloudExportJobActive(job.status));
+	const screen = $derived(downloadScreen(job, refused !== null));
+	const primary = $derived(downloadPrimary(screen));
 	const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
 	let exportingJson = $state(false);
@@ -113,6 +117,7 @@
 	async function requestExport(format: CloudExportFormat, fresh = false) {
 		starting = format === 'backup';
 		exportingGpx = format === 'gpx';
+		refused = null;
 		try {
 			const started = await startCloudExport(format, fresh);
 			if (started.kind === 'ready') {
@@ -142,6 +147,7 @@
 							})
 						: errorCopy(e, m, 'settingsAccount.exportFailed', 'settingsAccount.exportReasonServer');
 			showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
+			refused = { format, reason };
 		} finally {
 			starting = false;
 			exportingGpx = false;
@@ -269,7 +275,10 @@
 	}
 
 	const keptUntil = $derived(job?.status === 'ready' ? exportKeptUntil(job.finished_at) : null);
-	const isEverything = $derived(job?.format === undefined || job.format === 'backup');
+
+	function askAgain() {
+		void requestExport(downloadAgainFormat(job, refused?.format ?? null), true);
+	}
 </script>
 
 <div class="page">
@@ -293,20 +302,27 @@
 				</span>
 			</label>
 		</fieldset>
-		<button class="btn btn-primary" onclick={download} disabled={busy} data-testid="download-my-data-button">
+		<button
+			class="btn"
+			class:btn-primary={primary === 'download'}
+			class:btn-outline={primary !== 'download'}
+			onclick={download}
+			disabled={busy}
+			data-testid="download-my-data-button"
+		>
 			<span class="material-symbols">download</span>
 			{starting ? m('settingsAccount.exporting') : m('dataDownload.download')}
 		</button>
 	</section>
 
-	{#if job && job.status !== 'none'}
-		<section class="card" role="status" data-testid="export-job-state">
-			{#if job.status === 'queued' || job.status === 'running'}
+	{#if screen.kind !== 'idle'}
+		<section class="card" role="status" data-testid="export-job-state" data-state={screen.kind}>
+			{#if screen.kind === 'gettingReady'}
 				<SectionHeader id="download-preparing" label={runCount === null
 					? m('dataDownload.gettingReadyUncounted')
 					: m('dataDownload.gettingReady', { count: runCount })} />
 				<p class="desc">{m('dataDownload.gettingReadyHint')}</p>
-			{:else if job.status === 'ready' && job.url}
+			{:else if screen.kind === 'ready'}
 				<SectionHeader id="download-ready" label={m('dataDownload.ready')} />
 				<p class="desc">
 					{#if size !== null}{m('dataDownload.size', { size: formatExportSize(size, activeFormatLocale()) })}{/if}
@@ -314,7 +330,7 @@
 					{#if keptUntil}{m('dataDownload.keptUntil', { date: formatDate(keptUntil.toISOString()) })}{/if}
 				</p>
 				<div class="btn-row">
-					<a class="btn btn-primary" href={job.url} target="_blank" rel="noopener" data-testid="export-job-download">
+					<a class="btn btn-primary" href={screen.url} target="_blank" rel="noopener" data-testid="export-job-download">
 						<span class="material-symbols">download</span>
 						{m('dataDownload.saveComputer')}
 					</a>
@@ -324,15 +340,12 @@
 							{m('dataDownload.share')}
 						</button>
 					{/if}
-					{#if job.format}
-						{@const format = job.format}
-						<button class="btn btn-outline" data-testid="export-job-fresh" onclick={() => requestExport(format, true)}>
-							<span class="material-symbols">refresh</span>
-							{m('dataDownload.makeNew')}
-						</button>
-					{/if}
+					<button class="btn btn-outline" data-testid="export-job-fresh" onclick={askAgain}>
+						<span class="material-symbols">refresh</span>
+						{m('dataDownload.makeNew')}
+					</button>
 				</div>
-				{#if isEverything}
+				{#if screen.everything}
 					<h3 class="inside-heading">{m('dataDownload.insideHeading')}</h3>
 					<ul class="inside">
 						<li>{m('dataDownload.insideStart')}</li>
@@ -350,18 +363,20 @@
 						<li>{m('dataDownload.insideCopy')}</li>
 					</ul>
 				{/if}
-			{:else if job.status === 'expired'}
-				<p class="desc">{m('dataDownload.expired')}</p>
-				<button class="btn btn-outline" onclick={() => requestExport(job?.format ?? 'backup', true)}>{m('dataDownload.makeNew')}</button>
+			{:else if screen.kind === 'expired'}
+				<p class="desc" data-testid="export-job-expired">{m('dataDownload.expired')}</p>
+				<button class="btn btn-outline" onclick={askAgain} data-testid="export-job-fresh">{m('dataDownload.makeNew')}</button>
 			{:else}
 				<p class="desc" data-testid="export-job-failed">
-					{job.error_code === 'too_large'
-						? m('settingsAccount.exportTooLargeNotice')
-						: job.status === 'stalled'
-							? m('settingsAccount.exportStalledNotice')
-							: m('dataDownload.failed')}
+					{screen.why === 'not_started' && refused
+						? m('settingsAccount.exportFailed', { error: refused.reason })
+						: screen.why === 'too_large'
+							? m('settingsAccount.exportTooLargeNotice')
+							: screen.why === 'stalled'
+								? m('settingsAccount.exportStalledNotice')
+								: m('dataDownload.failed')}
 				</p>
-				<button class="btn btn-primary" onclick={() => requestExport(job?.format ?? 'backup', true)} data-testid="export-job-retry">
+				<button class="btn btn-primary" onclick={askAgain} data-testid="export-job-retry">
 					{m('dataDownload.tryAgain')}
 				</button>
 			{/if}

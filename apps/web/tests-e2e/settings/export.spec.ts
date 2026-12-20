@@ -23,6 +23,25 @@ import { chooseRunsList, chooseEverything, openOtherFormats } from '../fixtures/
 test.describe('/settings/account/data — data export', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
+	test('Your data is two rows: Import runs, where restoring lives, and Download my data', async ({
+		page
+	}) => {
+		await page.goto('/settings/account');
+		const rows = page.getByTestId('your-data').getByRole('link');
+		await expect(rows).toHaveCount(2);
+		await expect(page.getByTestId('your-data-import')).toContainText('Import runs');
+		await expect(page.getByTestId('your-data-import')).toHaveAttribute('href', '/settings/integrations');
+
+		await page.getByTestId('your-data-download').click();
+		await expect(page).toHaveURL(/\/settings\/account\/data$/);
+		await expect(page.getByTestId('download-everything')).toBeChecked();
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
+
+		await page.goto('/settings/integrations');
+		await expect(page.locator('input[type="file"][accept=".zip"]')).toBeAttached();
+	});
+
 	test('Export All Runs (CSV) downloads a dated CSV with seed rows', async ({
 		page
 	}) => {
