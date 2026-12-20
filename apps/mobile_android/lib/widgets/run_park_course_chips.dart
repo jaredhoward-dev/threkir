@@ -92,6 +92,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     } catch (e) {
       debugPrint('run park course chips: read failed: $e');
       if (!mounted) return;
+      if (quiet) return;
       setState(() {
         _failed = true;
         _loading = false;
@@ -291,7 +292,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
                     size: 18, color: theme.colorScheme.primary),
                 label: Text(
                   [
-                    t.courseName,
+                    t.courseShortName ?? t.courseName,
                     formatEffortTime(t.timeSeconds.toDouble()),
                     ?parkCourseRankText(
                       l10n,
