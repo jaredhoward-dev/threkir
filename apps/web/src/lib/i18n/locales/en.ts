@@ -8999,7 +8999,7 @@ export const en = {
 	"oauthConsent.changeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.",
 	"oauthConsent.cannotTracks": "Your GPS tracks or where you ran",
 	"oauthConsent.cannotHeartRate": "Your heart rate",
-	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, and whether one overlaps a run it tries to log",
+	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log",
 	"oauthConsent.cannotChange": "Change, add or delete anything other than what is listed under “It can change”",
 	"oauthConsent.revokeNote": "You can remove this access at any time in Settings, under Integrations.",
 	"oauthConsent.approve": "Allow access",

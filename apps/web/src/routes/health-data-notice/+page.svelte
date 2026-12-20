@@ -66,8 +66,8 @@
 		you approve it on Threkir's consent screen. It never
 		receives your heart rate, heart-rate targets, GPS tracks, notes on your runs, runs imported from Strava or Garmin, or data
 		from Apple Health or Health Connect, beyond how many of those activities a week, a day or a
-		plan check left out, whether one holds a faster record, and whether one overlaps a run it tries
-		to log. The only things it can change are your own session plans, your training (a run you
+		plan check left out, whether one holds a faster record, that one completed a planned workout
+		(so that one happened that day), and whether one overlaps a run it tries to log. The only things it can change are your own session plans, your training (a run you
 		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
 		with an undo) and, only with your health-data consent, your food log (it can add entries, and
 		change or delete the ones it added in the last 30 days), once we switch each on. Its
