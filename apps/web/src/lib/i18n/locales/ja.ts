@@ -5512,6 +5512,7 @@ export const messages = {
 	"workoutTarget.hrAtMost": "上限 {max} bpm",
 	"workoutTarget.hrAtLeast": "{min} bpm 以上",
 	"workoutEditor.structure": "構成",
+	"workoutEditor.clearsSteps": "保存すると、内容が合わなくなったワークアウトのステップは消去されます。",
 	"workoutEditor.structureHint": "セッションはウォームアップ、本体、クールダウンで構成されます。ペース目標を持つのは本体だけで、ウォームアップとクールダウンは楽に走る距離です。",
 	"workoutEditor.warmup": "ウォームアップ",
 	"workoutEditor.bodyOfWorkout": "ワークアウト本編",

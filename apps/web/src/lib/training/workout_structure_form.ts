@@ -5,7 +5,11 @@
 
 import { paceParts } from '../format/pace_format.ts';
 import type { WorkoutStructure } from './training.ts';
-import { kindTakesSteps, readWorkoutStructure } from './workout_structure.ts';
+import {
+	kindTakesSteps,
+	readWorkoutStructure,
+	structureAfterTargetEdit
+} from './workout_structure.ts';
 
 export type StepMeasure = 'distance' | 'time';
 
@@ -169,26 +173,47 @@ export function structureFromForm(
 
 /// Whether the form offers steps for `kind`: a kind that takes them, or the
 /// kind the row was stored as when the row has steps of its own (strides on an
-/// easy run). A rest day never.
+/// easy run). A rest day never, and a new kind on a row with steps neither:
+/// those steps are cleared, as on the phone, and the form says so.
 export function formShowsSteps(kind: string, storedKind: string, stored: unknown): boolean {
 	if (kind === 'rest') return false;
-	return kindTakesSteps(kind) || (kind === storedKind && readWorkoutStructure(stored) != null);
+	const has = readWorkoutStructure(stored) != null;
+	if (has && kind !== storedKind) return false;
+	return kindTakesSteps(kind) || (kind === storedKind && has);
 }
 
-/// The steps a save writes. A kind the form shows no steps for has none. A
-/// save that changed neither the kind nor a step keeps what the row had, so a
-/// workout with no steps doesn't gain the form's defaults from a note edit.
+/// The steps a save writes. A rest day and a new kind on a row with steps
+/// have none. Steps the runner edited are saved as edited. Steps the runner
+/// left alone follow the workout's new distance and pace by the rule the
+/// phone uses (`structureAfterTargetEdit`), so a note edit keeps them as they
+/// were and a workout with no steps doesn't gain the form's defaults.
 export function structureToSave(args: {
 	form: StructureForm;
 	initial: StructureForm;
 	stored: unknown;
 	kind: string;
 	storedKind: string;
-	takesSteps: boolean;
 	unit: 'km' | 'mi';
+	/// The workout's distance and pace as stored, and as the form now holds them.
+	from: { distanceM: number | null; paceSecPerKm: number | null };
+	to: { distanceM: number | null; paceSecPerKm: number | null };
 }): WorkoutStructure | null {
-	if (!args.takesSteps) return null;
+	if (!formShowsSteps(args.kind, args.storedKind, args.stored)) return null;
 	const was = readWorkoutStructure(args.stored);
-	if (args.kind === args.storedKind && same(args.form, args.initial)) return was;
+	if (same(args.form, args.initial)) {
+		if (was != null) {
+			return structureAfterTargetEdit(
+				args.stored,
+				{ kind: args.storedKind, ...args.from },
+				{ kind: args.kind, ...args.to }
+			);
+		}
+		if (args.kind === args.storedKind) return null;
+	}
 	return structureFromForm(args.form, args.initial, args.stored, args.unit);
+}
+
+/// Whether a save would clear steps the row has: the notice both editors show.
+export function saveClearsSteps(args: Parameters<typeof structureToSave>[0]): boolean {
+	return readWorkoutStructure(args.stored) != null && structureToSave(args) == null;
 }
