@@ -434,17 +434,17 @@ type DigestSummary struct {
 // in lockstep so a webhook-ingested run looks byte-identical to
 // one from the strava-import EF.
 type StravaActivity struct {
-	ID                 int64   `json:"id"`
-	Name               string  `json:"name"`
-	Distance           float64 `json:"distance"`             // metres
-	MovingTime         int     `json:"moving_time"`          // seconds
-	ElapsedTime        int     `json:"elapsed_time"`         // seconds
-	TotalElevationGain float64 `json:"total_elevation_gain"` // metres
-	StartDate          string  `json:"start_date"`           // ISO 8601
-	Type               string  `json:"type"`                 // "Run" / "Walk" / "Hike" / "Ride" / ...
-	SportType          string  `json:"sport_type"`           // newer, more granular field
-	AverageHeartrate   float64 `json:"average_heartrate"`
-	HasHeartrate       bool    `json:"has_heartrate"`
+	ID                 int64    `json:"id"`
+	Name               string   `json:"name"`
+	Distance           float64  `json:"distance"`             // metres
+	MovingTime         int      `json:"moving_time"`          // seconds
+	ElapsedTime        int      `json:"elapsed_time"`         // seconds
+	TotalElevationGain *float64 `json:"total_elevation_gain"` // metres; nil when Strava has none
+	StartDate          string   `json:"start_date"`           // ISO 8601
+	Type               string   `json:"type"`                 // "Run" / "Walk" / "Hike" / "Ride" / ...
+	SportType          string   `json:"sport_type"`           // newer, more granular field
+	AverageHeartrate   float64  `json:"average_heartrate"`
+	HasHeartrate       bool     `json:"has_heartrate"`
 	// How Strava says the activity was made (issue #1455). Pointers, so a
 	// payload without the field reads as unknown rather than false; see
 	// StravaImportProvenance.

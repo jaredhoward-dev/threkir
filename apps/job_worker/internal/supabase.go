@@ -1233,8 +1233,8 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if act.Name != "" {
 		metadata[schema.MetaTitle] = act.Name
 	}
-	if act.TotalElevationGain != 0 {
-		metadata[schema.MetaElevationM] = int(math.Round(act.TotalElevationGain))
+	if act.TotalElevationGain != nil {
+		metadata[schema.MetaElevationM] = int(math.Round(*act.TotalElevationGain))
 	}
 	if StravaTrackExpected(act) {
 		metadata[schema.MetaStravaTrack] = "owed"
@@ -1262,9 +1262,11 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		// — same shape mobile ZIP writes. /audit/strava M3.
 		"external_id": "strava:" + stravaIDStr,
 		"metadata":    metadata,
-		// The column the vert challenges sum, beside the metadata key
-		// (20270302_001). 0 is a flat run, not an unknown one.
-		"elevation_gain_m": int(math.Round(act.TotalElevationGain)),
+	}
+	// The column the vert challenges sum, beside the metadata key
+	// (20270302_001). 0 is a flat run; an unknown one leaves it null.
+	if act.TotalElevationGain != nil {
+		row["elevation_gain_m"] = int(math.Round(*act.TotalElevationGain))
 	}
 	payload, err := json.Marshal(row)
 	if err != nil {

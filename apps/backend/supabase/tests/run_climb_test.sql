@@ -1,0 +1,149 @@
+-- runs.elevation_gain_m filled from the stored track (migrations
+-- 20280303100000-20280303100300, decisions § 3107).
+--
+-- Pinned: a run that lands with a track and no climb queues one run_climb job,
+-- whether the track comes with the row or later, and a run with a climb, no
+-- track or still in progress queues none; record_run_climb fills only a null,
+-- only on the track it was computed from, and awards a climb challenge the
+-- figure completes, ended or not, once; a null sent over a stored climb is
+-- kept out while the run has its track; the backfill holds one queued page;
+-- no client role may call either function.
+
+begin;
+
+select plan(24);
+
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values ('00000000-0000-0000-0000-0000c1000001', 'authenticated', 'authenticated', 'owner@cl.local', '', now(), now());
+
+insert into user_profiles (id, display_name)
+values ('00000000-0000-0000-0000-0000c1000001', 'Owner') on conflict (id) do nothing;
+
+create or replace function pg_temp.climb_jobs(p_run uuid)
+returns bigint language sql as $$
+  select count(*) from jobs
+   where kind = 'run_climb' and (payload ->> 'run_id')::uuid = p_run;
+$$;
+
+create or replace function pg_temp.climb(p_run uuid)
+returns numeric language sql as $$
+  select elevation_gain_m from runs where id = p_run;
+$$;
+
+-- ── what queues a job ────────────────────────────────────────────────────
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, track_url, elevation_gain_m, metadata) values
+  ('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001',
+   '2026-06-08 09:00:00+00', 5000, 1800, 'app', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', null, '{"activity_type":"run"}'),
+  ('c1000000-0000-4000-8000-000000000002', '00000000-0000-0000-0000-0000c1000001',
+   '2026-06-09 09:00:00+00', 5000, 1800, 'watch', null, null, '{"activity_type":"run"}'),
+  ('c1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-0000c1000001',
+   '2026-06-10 09:00:00+00', 5000, 1800, 'app', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz', 0, '{"activity_type":"run"}'),
+  ('c1000000-0000-4000-8000-000000000004', '00000000-0000-0000-0000-0000c1000001',
+   '2026-06-11 09:00:00+00', 5000, 1800, 'app', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000004.json.gz', null, '{"activity_type":"run","in_progress":true}');
+
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000001'), 1::bigint,
+  'a run with a track and no climb queues one job');
+select is(
+  (select payload from jobs where kind = 'run_climb'
+      and (payload ->> 'run_id')::uuid = 'c1000000-0000-4000-8000-000000000001'),
+  jsonb_build_object('run_id', 'c1000000-0000-4000-8000-000000000001',
+                     'user_id', '00000000-0000-0000-0000-0000c1000001'),
+  'the job names the run and its owner');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000002'), 0::bigint,
+  'a run with no track queues none');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000003'), 0::bigint,
+  'a flat run that sent 0 is known, so it queues none');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000004'), 0::bigint,
+  'a run in progress queues none');
+
+update runs set track_url = '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000002.json.gz' where id = 'c1000000-0000-4000-8000-000000000002';
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000002'), 1::bigint,
+  'a track that lands after its row queues the job');
+
+update runs set metadata = '{"activity_type":"run"}' where id = 'c1000000-0000-4000-8000-000000000004';
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000004'), 1::bigint,
+  'finishing the run queues it');
+
+delete from jobs where kind = 'run_climb';
+update runs set track_url = track_url, duration_s = 1801
+ where id = 'c1000000-0000-4000-8000-000000000001';
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000001'), 0::bigint,
+  'a later write that keeps the track queues nothing');
+
+-- ── what the worker may write ────────────────────────────────────────────
+
+-- The goal ended long ago; only run 1's climb reaches it.
+insert into challenges (id, creator_id, title, metric, scope, goal_value, starts_at, ends_at, is_public) values
+  ('c1c1c1c1-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001',
+   'Climb', 'vert', 'individual', 200, '2026-06-01 00:00:00+00', '2026-06-30 00:00:00+00', true);
+insert into challenge_participants (challenge_id, user_id) values
+  ('c1c1c1c1-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001');
+
+set local role service_role;
+
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', 'c1/other.json.gz', 250), false,
+  'a climb computed from another track is refused');
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', null), false,
+  'an unknown climb writes nothing');
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz', 250), false,
+  'a stored 0 is never overwritten');
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 250), true,
+  'a null is filled');
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 999), false,
+  'and only once');
+
+reset role;
+
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000001'), 250::numeric, 'the first figure stands');
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000003'), 0::numeric, 'the stored 0 stands');
+select is(
+  (select final_value from challenge_badges
+    where challenge_id = 'c1c1c1c1-0000-4000-8000-000000000001'
+      and user_id = '00000000-0000-0000-0000-0000c1000001'),
+  250::numeric,
+  'the climb challenge it completes is awarded, though it has ended');
+select is(
+  (select count(*) from notifications
+    where kind = 'challenge_complete' and challenge_id = 'c1c1c1c1-0000-4000-8000-000000000001'),
+  1::bigint,
+  'with one notification');
+
+-- ── an older client's null ───────────────────────────────────────────────
+
+update runs set elevation_gain_m = null, duration_s = 1900
+ where id = 'c1000000-0000-4000-8000-000000000001';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000001'), 250::numeric,
+  'a null over a stored climb is kept out');
+select is(
+  (select duration_s from runs where id = 'c1000000-0000-4000-8000-000000000001'), 1900,
+  'and the rest of that write lands');
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, elevation_gain_m, metadata) values
+  ('c1000000-0000-4000-8000-000000000005', '00000000-0000-0000-0000-0000c1000001',
+   '2026-07-12 09:00:00+00', 5000, 1800, 'app', 120, '{"activity_type":"run","manual_entry":true}');
+update runs set elevation_gain_m = null where id = 'c1000000-0000-4000-8000-000000000005';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000005'), null::numeric,
+  'a run with no track can still have its climb cleared');
+
+-- ── the backfill ─────────────────────────────────────────────────────────
+
+set local role service_role;
+select is(public.enqueue_run_climb_backfill(), true, 'the backfill queues its first page');
+select is(public.enqueue_run_climb_backfill('c1000000-0000-4000-8000-000000000001'), false,
+  'a second page is not queued beside it');
+reset role;
+
+-- ── who may call them ────────────────────────────────────────────────────
+
+select ok(
+  not has_function_privilege('authenticated', 'public.record_run_climb(uuid, text, numeric)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.record_run_climb(uuid, text, numeric)', 'EXECUTE'),
+  'no client role may write a climb');
+select ok(
+  not has_function_privilege('authenticated', 'public.enqueue_run_climb_backfill(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.enqueue_run_climb_backfill(uuid)', 'EXECUTE'),
+  'no client role may start the backfill');
+
+select * from finish();
+
+rollback;

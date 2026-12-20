@@ -8771,6 +8771,10 @@ export type Database = {
         Returns: number
       }
       enqueue_route_photo_orphan_sweep: { Args: never; Returns: undefined }
+      enqueue_run_climb_backfill: {
+        Args: { p_after?: string }
+        Returns: boolean
+      }
       enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
@@ -10224,6 +10228,10 @@ export type Database = {
           p_verifier_version: number
         }
         Returns: string
+      }
+      record_run_climb: {
+        Args: { p_climb_m: number; p_run_id: string; p_track_url: string }
+        Returns: boolean
       }
       record_run_signal_quality: {
         Args: {

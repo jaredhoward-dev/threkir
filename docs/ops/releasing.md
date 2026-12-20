@@ -673,6 +673,19 @@ and install from there.
   which remain:
   `select id, user_id, metadata->>'duration_s_original' from runs where metadata ? 'duration_repaired';`
   (read-only).
+- **The job_worker that handles `run_climb` ships before the `backend@*`
+  release carrying `20280303100000`–`…100300`** (issue #1672 A2, [decisions
+  § 3107](../architecture/decisions.md)). The triggers queue a `run_climb` job
+  for each run that lands with a track and no climb, and the release's ops task
+  `20280303100400_backfill_run_climb` queues the first backfill page; a worker
+  without the handler fails each as an unknown kind, and the walk never starts.
+  Order: `worker@*`, confirm its dispatch has `case "run_climb"`, then
+  `backend@*`. Phone and Wear OS builds ship in any order. The walk is done when
+  no `run_climb` job with `payload ? 'backfill'` is queued or running; runs
+  still null then have no altitude in their track. If it stopped on a failed
+  job, or the order was missed, add a new ops task with the same body: it fills
+  only nulls. The task's result states how many runs it will visit and the most
+  climb badges it can award.
 - **The job_worker that knows the route coverage payloads ships before the
   `backend@*` release carrying `20280216110000`–`…110500`** (issue #1636 § 11,
   [decisions § 3011](../architecture/decisions.md)). The migrations queue

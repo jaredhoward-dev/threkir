@@ -223,6 +223,15 @@ type Backend interface {
 	// DownloadRecordedTrack.
 	ReadRunForDurationRepair(ctx context.Context, runID string) (*DurationRepairRun, error)
 	UpdateRunDuration(ctx context.Context, read *DurationRepairRun, durationS int) error
+	// Run-climb path — kind='run_climb' (decisions § 3107). ReadRunForClimb
+	// returns ErrRunNotFound for a deleted run. ListRunsMissingClimb pages
+	// the runs with a track and no stored climb by id. RecordRunClimb writes
+	// only over a null on the same track and reports whether it wrote. The
+	// track is read with DownloadRecordedTrack.
+	ReadRunForClimb(ctx context.Context, runID string) (*ClimbRun, error)
+	ListRunsMissingClimb(ctx context.Context, afterID string, limit int) ([]ClimbRun, error)
+	RecordRunClimb(ctx context.Context, runID, trackURL string, climbM float64) (bool, error)
+	EnqueueRunClimbBackfill(ctx context.Context, afterID string) error
 	// Health-data consent (decisions § 2514). HealthDataConsented answers
 	// whether a runner may keep heart rate (the strava_event stream). The
 	// health_hr_erase path pages the runner's runs and rewrites their
@@ -651,6 +660,8 @@ func (w *Worker) dispatch(ctx context.Context, job *Job) error {
 		return w.handleDistanceRecompute(ctx, job)
 	case "duration_repair":
 		return w.handleDurationRepair(ctx, job)
+	case "run_climb":
+		return w.handleRunClimb(ctx, job)
 	case "health_hr_erase":
 		return w.handleHealthHrErase(ctx, job)
 	case "segment_match":
