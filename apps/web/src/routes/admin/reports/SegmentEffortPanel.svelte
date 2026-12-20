@@ -22,7 +22,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import type { SegmentEffortState } from '#lib/types.ts';
+	import type { SegmentEffortDecision } from '#lib/types.ts';
 	import {
 		EFFORT_REASON_MAX,
 		EFFORT_STATE_LABELS,
@@ -107,7 +107,7 @@
 		}
 	}
 
-	async function decide(state: SegmentEffortState) {
+	async function decide(state: SegmentEffortDecision) {
 		if (!effort || busy || !effortReasonValid(reason)) return;
 		busy = true;
 		try {
@@ -152,55 +152,59 @@
 				<span class="state" data-state={effort.state}>{t(EFFORT_STATE_LABELS[effort.state])}</span>
 			{/if}
 		</p>
-		{#if appeal}
-			<div class="appeal" data-testid="admin-effort-appeal">
-				<strong>{t('admin.reports.effort.appealTitle')}</strong>
-				<span class="muted">· {formatRelativeTime(appeal.created_at)}</span>
-				<p class="notes">{appeal.notes ?? t('admin.reports.effort.appealNoNote')}</p>
-			</div>
-		{/if}
-		<label class="reason">
-			<span>{t('admin.reports.effort.reasonLabel')}</span>
-			<textarea
-				bind:value={reason}
-				rows="2"
-				maxlength={EFFORT_REASON_MAX}
-				placeholder={t('admin.reports.effort.reasonPlaceholder')}
-				data-testid="admin-effort-reason"
-			></textarea>
-		</label>
-		<p class="muted">{t('admin.reports.effort.reasonHint')}</p>
-		{#if appeal}
-			<div class="actions">
-				<button
-					type="button"
-					class="btn btn-secondary"
-					disabled={busy || !effortReasonValid(reason)}
-					data-testid="admin-effort-appeal-restore"
-					onclick={() => (confirmingAppeal = 'restore')}
-				>{t('admin.reports.effort.appealRestore')}</button>
-				{#if effort.state !== 'ok'}
-					<button
-						type="button"
-						class="btn btn-danger"
-						disabled={busy || !effortReasonValid(reason)}
-						data-testid="admin-effort-appeal-keep"
-						onclick={() => (confirmingAppeal = 'keep')}
-					>{t('admin.reports.effort.appealKeep')}</button>
-				{/if}
-			</div>
+		{#if effort.state === 'unclaimed'}
+			<p class="muted" data-testid="admin-effort-unclaimed">{t('courseClaim.adminNote')}</p>
 		{:else}
-			<div class="actions">
-				{#each effortActions(effort.state) as action (action.state)}
+			{#if appeal}
+				<div class="appeal" data-testid="admin-effort-appeal">
+					<strong>{t('admin.reports.effort.appealTitle')}</strong>
+					<span class="muted">· {formatRelativeTime(appeal.created_at)}</span>
+					<p class="notes">{appeal.notes ?? t('admin.reports.effort.appealNoNote')}</p>
+				</div>
+			{/if}
+			<label class="reason">
+				<span>{t('admin.reports.effort.reasonLabel')}</span>
+				<textarea
+					bind:value={reason}
+					rows="2"
+					maxlength={EFFORT_REASON_MAX}
+					placeholder={t('admin.reports.effort.reasonPlaceholder')}
+					data-testid="admin-effort-reason"
+				></textarea>
+			</label>
+			<p class="muted">{t('admin.reports.effort.reasonHint')}</p>
+			{#if appeal}
+				<div class="actions">
 					<button
 						type="button"
-						class={action.destructive ? 'btn btn-danger' : 'btn btn-secondary'}
+						class="btn btn-secondary"
 						disabled={busy || !effortReasonValid(reason)}
-						data-testid={`admin-effort-${action.state}`}
-						onclick={() => (confirming = action)}
-					>{t(action.labelKey)}</button>
-				{/each}
-			</div>
+						data-testid="admin-effort-appeal-restore"
+						onclick={() => (confirmingAppeal = 'restore')}
+					>{t('admin.reports.effort.appealRestore')}</button>
+					{#if effort.state !== 'ok'}
+						<button
+							type="button"
+							class="btn btn-danger"
+							disabled={busy || !effortReasonValid(reason)}
+							data-testid="admin-effort-appeal-keep"
+							onclick={() => (confirmingAppeal = 'keep')}
+						>{t('admin.reports.effort.appealKeep')}</button>
+					{/if}
+				</div>
+			{:else}
+				<div class="actions">
+					{#each effortActions(effort.state) as action (action.state)}
+						<button
+							type="button"
+							class={action.destructive ? 'btn btn-danger' : 'btn btn-secondary'}
+							disabled={busy || !effortReasonValid(reason)}
+							data-testid={`admin-effort-${action.state}`}
+							onclick={() => (confirming = action)}
+						>{t(action.labelKey)}</button>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 		{#if history.length > 0}
 			<h4>{t('admin.reports.effort.historyTitle')}</h4>
