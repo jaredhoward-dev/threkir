@@ -144,10 +144,8 @@ import '../widgets/loaded_workout_card.dart';
 import '../widgets/race_stop_sheet.dart';
 import '../widgets/safety_nudge_banner.dart';
 import '../widgets/top_banner.dart';
-import '../widgets/track_preview.dart' show projectTrack;
 import '../widgets/workout_execution_band.dart';
 import 'help_screen.dart';
-import '../screen_names.dart';
 import '../widgets/activity_chips.dart';
 
 /// Whether the recording view should darken the live map's tiles to save
