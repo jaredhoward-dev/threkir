@@ -186,10 +186,18 @@ WorkoutStructure? _withDistance(WorkoutStructure s, double distanceM) {
   );
 }
 
-// The main part carries the workout's pace: the reps, else the steady part.
-// The recorder prefers a step's own pace to the workout's, so a pace left
-// behind there would coach the old one.
-WorkoutStructure? _withPace(WorkoutStructure s, int? pace) {
+bool _holdsOwnPace(WorkoutStructure s) =>
+    s.repeats?['pace_sec_per_km'] != null ||
+    s.steady?['pace_sec_per_km'] != null;
+
+// On a kind that takes steps the main part (the reps, else the steady part)
+// IS the workout's pace, so it moves with it: the recorder prefers a step's
+// own pace to the workout's, and one left behind would coach the old pace.
+// On an easy, long or recovery run the steps are extras with their own
+// effort (strides, a marathon-pace finish): kept when they hold no pace of
+// their own, cleared when they do, since nothing says what that pace becomes.
+WorkoutStructure? _withPace(WorkoutStructure s, String kind, int? pace) {
+  if (!kindTakesSteps(kind)) return _holdsOwnPace(s) ? null : s;
   if (s.repeats != null && s.steady != null) return null;
   if (pace != null && (pace < stepPaceMinS || pace > stepPaceMaxS)) {
     return null;
@@ -209,8 +217,10 @@ WorkoutStructure? _withPace(WorkoutStructure s, int? pace) {
 /// What a workout's steps become when its kind, distance or pace is changed
 /// on a form that doesn't show the steps. A rest day and a new kind clear
 /// them. A new distance is taken up by the steady part when the steps are
-/// measured by distance and hold no reps; a new or cleared pace moves the main
-/// part's pace. Steps a change would contradict are cleared. An emptied
+/// measured by distance and hold no reps. A new or cleared pace moves the main
+/// part's pace on a kind that takes steps; on an easy, long or recovery run it
+/// keeps steps with no pace of their own and clears the rest. Steps a change
+/// would contradict are cleared. An emptied
 /// distance contradicts nothing.
 WorkoutStructure? structureAfterTargetEdit(
   Object? structure, {
@@ -224,6 +234,6 @@ WorkoutStructure? structureAfterTargetEdit(
     s = _withDistance(s, target);
     if (s == null) return null;
   }
-  if (to.paceSecPerKm != from.paceSecPerKm) s = _withPace(s, to.paceSecPerKm);
+  if (to.paceSecPerKm != from.paceSecPerKm) s = _withPace(s, to.kind, to.paceSecPerKm);
   return s;
 }

@@ -5534,6 +5534,7 @@ export const en = {
 	"workoutTarget.hrAtMost": "Cap {max} bpm",
 	"workoutTarget.hrAtLeast": "At least {min} bpm",
 	"workoutEditor.structure": "Structure",
+	"workoutEditor.clearsSteps": "Saving this clears the workout's steps, because they no longer match.",
 	"workoutEditor.structureHint": "The session is built as a warm-up, a body and a cool-down. Only the body carries a pace target; the warm-up and cool-down are distance run easy.",
 	"workoutEditor.warmup": "Warmup",
 	"workoutEditor.bodyOfWorkout": "Body of workout",

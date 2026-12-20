@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { workoutStructureError } from './workout_structure.ts';
 import {
 	formShowsSteps,
+	saveClearsSteps,
 	structureForm,
 	structureToSave,
 	type StructureForm
@@ -22,7 +24,13 @@ const track = {
 function save(
 	stored: unknown,
 	change: (f: StructureForm) => void = () => {},
-	opts: { storedKind?: string; kind?: string; unit?: 'km' | 'mi' } = {}
+	opts: {
+		storedKind?: string;
+		kind?: string;
+		unit?: 'km' | 'mi';
+		from?: { distanceM: number | null; paceSecPerKm: number | null };
+		to?: { distanceM: number | null; paceSecPerKm: number | null };
+	} = {}
 ) {
 	const storedKind = opts.storedKind ?? 'interval';
 	const kind = opts.kind ?? storedKind;
@@ -36,8 +44,9 @@ function save(
 		stored,
 		kind,
 		storedKind,
-		takesSteps: formShowsSteps(kind, storedKind, stored),
-		unit
+		unit,
+		from: opts.from ?? { distanceM: 8000, paceSecPerKm: 300 },
+		to: opts.to ?? opts.from ?? { distanceM: 8000, paceSecPerKm: 300 }
 	});
 	assert.equal(workoutStructureError(out), null);
 	return out;
@@ -122,6 +131,41 @@ test('a note edit keeps the steps of an easy, long or recovery run', () => {
 	assert.equal(formShowsSteps('easy', 'easy', null), false);
 	assert.equal(formShowsSteps('rest', 'rest', strides), false);
 	assert.equal(save(strides, undefined, { storedKind: 'easy', kind: 'rest' }), null);
+});
+
+test('a new kind on a row with steps clears them, as on the phone', () => {
+	assert.equal(save(track, undefined, { kind: 'tempo' }), null);
+	assert.equal(formShowsSteps('tempo', 'interval', track), false);
+	assert.equal(save(track, (f) => (f.count = 8), { kind: 'tempo' }), null);
+});
+
+interface Side {
+	kind: string;
+	distance_m: number | null;
+	pace_sec_per_km: number | null;
+}
+test('steps left alone follow every shared target-edit case', () => {
+	const edits = (
+		JSON.parse(
+			readFileSync(new URL('../../../../../fixtures/workout_structure_cases.json', import.meta.url), 'utf-8')
+		) as { target_edits: { name: string; structure: unknown; from: Side; to: Side; expect: unknown }[] }
+	).target_edits;
+	for (const c of edits) {
+		const initial = structureForm(c.structure, c.from.kind, 'km');
+		const args = {
+			form: structuredClone(initial),
+			initial,
+			stored: c.structure,
+			kind: c.to.kind,
+			storedKind: c.from.kind,
+			unit: 'km' as const,
+			from: { distanceM: c.from.distance_m, paceSecPerKm: c.from.pace_sec_per_km },
+			to: { distanceM: c.to.distance_m, paceSecPerKm: c.to.pace_sec_per_km }
+		};
+		assert.deepEqual(structureToSave(args), c.expect, c.name);
+		const had = c.structure != null && c.expect == null && !Array.isArray(c.structure);
+		assert.equal(saveClearsSteps(args), had, c.name);
+	}
 });
 
 test('a new unstructured kind has no steps, and broken stored steps are replaced', () => {

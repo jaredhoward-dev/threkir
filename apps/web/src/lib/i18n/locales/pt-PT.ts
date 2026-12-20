@@ -5515,6 +5515,7 @@ export const messages = {
 	"workoutTarget.hrAtMost": "Teto {max} bpm",
 	"workoutTarget.hrAtLeast": "Pelo menos {min} bpm",
 	"workoutEditor.structure": "Estrutura",
+	"workoutEditor.clearsSteps": "Ao guardar, os passos do treino são apagados, porque já não correspondem.",
 	"workoutEditor.structureHint": "A sessão é montada como aquecimento, parte principal e retorno à calma. Só a parte principal carrega alvo de ritmo; aquecimento e retorno à calma são distância corrida leve.",
 	"workoutEditor.warmup": "Aquecimento",
 	"workoutEditor.bodyOfWorkout": "Parte principal do treino",

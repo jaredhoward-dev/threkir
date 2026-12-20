@@ -5516,6 +5516,7 @@ export const messages = {
 	"workoutTarget.hrAtMost": "Plafond {max} bpm",
 	"workoutTarget.hrAtLeast": "Au moins {min} bpm",
 	"workoutEditor.structure": "Structure",
+	"workoutEditor.clearsSteps": "L'enregistrement efface les étapes de la séance, car elles ne correspondent plus.",
 	"workoutEditor.structureHint": "La séance se compose d'un échauffement, d'un corps et d'un retour au calme. Seul le corps porte un objectif d'allure ; l'échauffement et le retour au calme sont de la distance courue en souplesse.",
 	"workoutEditor.warmup": "Échauffement",
 	"workoutEditor.bodyOfWorkout": "Corps de la séance",

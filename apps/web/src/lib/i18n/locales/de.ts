@@ -5516,6 +5516,7 @@ export const messages = {
 	"workoutTarget.hrAtMost": "Max. {max} bpm",
 	"workoutTarget.hrAtLeast": "Mind. {min} bpm",
 	"workoutEditor.structure": "Struktur",
+	"workoutEditor.clearsSteps": "Beim Speichern werden die Schritte des Workouts gelöscht, weil sie nicht mehr passen.",
 	"workoutEditor.structureHint": "Die Einheit besteht aus Aufwärmen, Hauptteil und Auslaufen. Nur der Hauptteil trägt ein Tempoziel; Aufwärmen und Auslaufen sind locker gelaufene Distanz.",
 	"workoutEditor.warmup": "Aufwärmen",
 	"workoutEditor.bodyOfWorkout": "Hauptteil des Workouts",

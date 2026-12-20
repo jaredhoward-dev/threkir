@@ -16,6 +16,7 @@
 	} from '#lib/training/training.ts';
 	import {
 		formShowsSteps,
+		saveClearsSteps,
 		structureForm,
 		structureToSave,
 		type StepSizeField,
@@ -181,6 +182,43 @@
 	const hasLinkedRun = $derived(workout.completed_run_id != null);
 	const showStructure = $derived(formShowsSteps(kind, workout.kind, workout.structure));
 
+	// The distance and pace as typed, or as stored while their fields are as
+	// they opened: the fields round for display, and reading that back would
+	// look like an edit and move steps nobody meant to touch.
+	const openedTargets = untrack(() => ({ distance, paceMin, paceSec }));
+	function typedTargets(): { distanceM: number | null; paceSecPerKm: number | null } {
+		const distanceM =
+			distance === openedTargets.distance
+				? (workout.target_distance_m ?? null)
+				: distance != null
+					? distance * distanceDivisor
+					: null;
+		const paceUnit = paceMin != null ? paceMin * 60 + (paceSec ?? 0) : null;
+		const paceSecPerKm =
+			paceMin === openedTargets.paceMin && paceSec === openedTargets.paceSec
+				? (workout.target_pace_sec_per_km ?? null)
+				: paceUnit != null
+					? Math.round(paceUnit / paceFactor)
+					: null;
+		return { distanceM, paceSecPerKm };
+	}
+	function stepsArgs() {
+		return {
+			form: $state.snapshot(form) as StructureForm,
+			initial: initialForm,
+			stored: workout.structure,
+			kind,
+			storedKind: workout.kind,
+			unit,
+			from: {
+				distanceM: workout.target_distance_m ?? null,
+				paceSecPerKm: workout.target_pace_sec_per_km ?? null
+			},
+			to: typedTargets()
+		};
+	}
+	const clearsSteps = $derived(saveClearsSteps(stepsArgs()));
+
 	const kindOptions: WorkoutKind[] = [
 		'easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest',
 		...untrack(() => (workout.kind === 'walk_run' ? (['walk_run'] as const) : []))
@@ -306,15 +344,7 @@
 			const paceEnd =
 				paceEndUnit != null ? Math.round(paceEndUnit / paceFactor) : null;
 			const isRest = kind === 'rest';
-			const nextStructure = structureToSave({
-				form: $state.snapshot(form) as StructureForm,
-				initial: initialForm,
-				stored: workout.structure,
-				kind,
-				storedKind: workout.kind,
-				takesSteps: formShowsSteps(kind, workout.kind, workout.structure),
-				unit
-			});
+			const nextStructure = structureToSave(stepsArgs());
 			const isRace = kind === 'race';
 			const raceFields = isRace
 				? {
@@ -676,6 +706,10 @@
 					<p class="hint" id="wo-hr-hint">{t('workoutEditor.hrTargetHint')}</p>
 				</fieldset>
 			{/if}
+		{/if}
+
+		{#if clearsSteps}
+			<p class="hint" role="status" data-testid="workout-clears-steps">{t('workoutEditor.clearsSteps')}</p>
 		{/if}
 
 		{#if showStructure}

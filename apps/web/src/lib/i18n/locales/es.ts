@@ -5516,6 +5516,7 @@ export const messages = {
 	"workoutTarget.hrAtMost": "Tope {max} ppm",
 	"workoutTarget.hrAtLeast": "Al menos {min} ppm",
 	"workoutEditor.structure": "Estructura",
+	"workoutEditor.clearsSteps": "Al guardar se borran los pasos del entrenamiento, porque ya no coinciden.",
 	"workoutEditor.structureHint": "La sesión se compone de calentamiento, parte principal y vuelta a la calma. Solo la parte principal lleva objetivo de ritmo; el calentamiento y la vuelta a la calma son distancia suave.",
 	"workoutEditor.warmup": "Calentamiento",
 	"workoutEditor.bodyOfWorkout": "Cuerpo del entrenamiento",
