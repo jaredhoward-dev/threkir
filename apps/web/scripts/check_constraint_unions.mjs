@@ -760,6 +760,35 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'plan_change_drafts.status',
+		clients: [],
+		note: 'written and read by the plan change functions (migration 20280309100000); a client is told the outcome, never the status.',
+	},
+	{
+		tableColumn: 'plan_change_drafts.verdict',
+		clients: [
+			{
+				file: 'apps/backend/supabase/functions/mcp/plan_change_tools.ts',
+				decl: 'PlanChangeVerdict',
+				shape: 'union',
+				allowExtra: ['refused'],
+			},
+		],
+		note: 'refused is an answer the tool gives; a refused change is never stored as a draft.',
+	},
+	{
+		tableColumn: 'plan_changes.verdict',
+		clients: [
+			{
+				file: 'apps/backend/supabase/functions/mcp/plan_change_tools.ts',
+				decl: 'PlanChangeVerdict',
+				shape: 'union',
+				allowExtra: ['refused'],
+			},
+		],
+		note: 'refused is an answer the tool gives; a refused change is never saved.',
+	},
+	{
 		tableColumn: 'plan_change_requests.status',
 		clients: [
 			{ file: 'apps/web/src/lib/training/plan_change.ts', decl: 'PLAN_CHANGE_STATUSES', shape: 'strings' },

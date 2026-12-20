@@ -332,7 +332,7 @@ export type CompletedBy =
 export type WorkoutStatus = PlanWorkoutStatus | 'on_hold';
 
 export interface WorkoutSummary {
-  /// What move_planned_workout takes.
+  /// What draft_plan_change takes.
   workout_id: string;
   /// Several plans can be active at once; this names the one the workout is in.
   plan_id: string;

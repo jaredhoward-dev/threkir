@@ -2393,6 +2393,10 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// mcp_tool_calls — which tools a connected assistant called, the
 		// argument names and the outcome, never the values (90-day record).
 		{name: "mcp_tool_calls.json", table: schema.TableMcpToolCalls, filter: uidEq, sel: "*"},
+		// plan_changes / plan_change_drafts — changes to the subject's plan a
+		// connected assistant saved, and the ones it drafted.
+		{name: "plan_changes.json", table: schema.TablePlanChanges, filter: uidEq, sel: "*"},
+		{name: "plan_change_drafts.json", table: schema.TablePlanChangeDrafts, filter: uidEq, sel: "*"},
 		// live_run_pings — short-TTL but in-flight rows may exist
 		// when an export is taken.
 		{name: "live_run_pings.json", table: schema.TableLiveRunPings, filter: uidEq, sel: "*"},

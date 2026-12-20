@@ -53,9 +53,11 @@ const READ_TOOLS = [
 const WRITE_TOOLS = [
   'create_session_plan',
   'delete_session_plan',
+  'draft_plan_change',
   'log_food',
   'log_manual_run',
-  'move_planned_workout',
+  'save_plan_change',
+  'undo_plan_change',
   'update_session_plan',
 ];
 
@@ -442,24 +444,24 @@ Deno.test({
       );
     });
 
-    await t.step('move_planned_workout moves an upcoming workout and moves it back', async () => {
-      const plan = ok(await runnerMcp.call('get_training_plan', { days: 28 }), 'get_training_plan');
-      // deno-lint-ignore no-explicit-any
-      const w = plan.workouts.find((x: any) => x.status === 'upcoming' && x.kind !== 'race');
+    await t.step('a plan change is drafted, saved on a yes and undone', async () => {
+      const workouts = async () =>
+        // deno-lint-ignore no-explicit-any
+        ok(await runnerMcp.call('get_training_plan', { days: 28 }), 'get_training_plan').workouts as any[];
+      const before = await workouts();
+      const w = before.find((x) => x.status === 'upcoming' && x.kind !== 'race');
       assert(w, 'the seed gives the runner an upcoming workout in the next four weeks');
-      const next = new Date(`${w.date}T12:00:00Z`);
-      next.setUTCDate(next.getUTCDate() + 1);
-      const moved = ok(
-        await runnerMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: isoDay(next) }),
-        'move_planned_workout',
-      );
-      assertEquals(moved.from_date, w.date);
-      assertEquals(moved.to_date, isoDay(next));
-      ok(await runnerMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: w.date }), 'move back');
-      refused(
-        await alexMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: isoDay(next) }),
-        "move_planned_workout on another runner's workout",
-      );
+      const skip = { operations: [{ op: 'skip', workout_id: w.workout_id }] };
+      const draft = ok(await runnerMcp.call('draft_plan_change', skip), 'draft_plan_change');
+      assert(draft.draft_id, JSON.stringify(draft.warnings));
+      assertEquals((await workouts()).find((x) => x.workout_id === w.workout_id)?.status, 'upcoming', 'a draft changes nothing');
+      refused(await alexMcp.call('save_plan_change', { draft_id: draft.draft_id }), "save_plan_change on another runner's draft");
+      refused(await alexMcp.call('draft_plan_change', skip), "draft_plan_change on another runner's workout");
+      const saved = ok(await runnerMcp.call('save_plan_change', { draft_id: draft.draft_id, confirmed: true }), 'save_plan_change');
+      assertEquals(saved.outcome, 'saved');
+      assertEquals((await workouts()).find((x) => x.workout_id === w.workout_id)?.status, 'skipped');
+      ok(await runnerMcp.call('undo_plan_change', { change_id: saved.change_id }), 'undo_plan_change');
+      assertEquals(await workouts(), before, 'the undo puts the plan back');
     });
 
     await t.step('every read tool answers, and a coach reads only their own data', async () => {

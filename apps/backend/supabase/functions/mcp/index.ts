@@ -15,7 +15,7 @@
 /// imports it.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
-import type { Database } from '../_shared/database.ts';
+import type { Database, Json } from '../_shared/database.ts';
 import { publishableKey } from '../_shared/api_keys.ts';
 import { withSentry } from '../_shared/sentry.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
@@ -26,7 +26,8 @@ import type { FoodLogRow } from './nutrition.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodWriteFailure, loggedFood } from './food_writes.ts';
-import { type ManualRunResult, type MoveWorkoutResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
+import { type ManualRunResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
+import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -284,7 +285,7 @@ const handler = makeMcpHandler({
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):
-  // the same pattern as the plan writes, through two definer functions.
+  // the same pattern as the plan writes, through a definer function.
   trainingWrites: {
     logManualRun: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_manual_run', { payload }).single();
@@ -297,18 +298,31 @@ const handler = makeMcpHandler({
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
     },
-    movePlannedWorkout: async (token, workoutId, newDate) => {
-      const { data, error } = await userClient(token)
-        .rpc('mcp_move_planned_workout', { p_workout_id: workoutId, p_new_date: newDate })
-        .single();
-      if (error) throw trainingWriteFailure(error, 'planned_workout_move_failed');
-      const row = data as { workout_id: string; from_date: string; to_date: string; swapped_workout_id: string | null };
-      return {
-        workout_id: row.workout_id,
-        from_date: row.from_date,
-        to_date: row.to_date,
-        swapped_workout_id: row.swapped_workout_id,
-      } satisfies MoveWorkoutResult;
+  },
+  // Same flag (decisions § 3113). The three functions answer jsonb, shaped
+  // for the runner in plan_change_tools.ts.
+  planChanges: {
+    draft: async (token, operations, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_draft_plan_change', {
+        p_operations: operations as unknown as Json,
+        ...(planId === null ? {} : { p_plan_id: planId }),
+      });
+      if (error) throw trainingWriteFailure(error, 'plan_change_draft_failed');
+      return data as unknown as DraftReply;
+    },
+    save: async (token, draftId, { confirmed, applyWithoutCoach }) => {
+      const { data, error } = await userClient(token).rpc('mcp_save_plan_change', {
+        p_draft_id: draftId,
+        p_confirmed: confirmed,
+        p_apply_without_coach: applyWithoutCoach,
+      });
+      if (error) throw trainingWriteFailure(error, 'plan_change_save_failed');
+      return data as unknown as SaveReply;
+    },
+    undo: async (token, changeId) => {
+      const { data, error } = await userClient(token).rpc('mcp_undo_plan_change', { p_change_id: changeId });
+      if (error) throw trainingWriteFailure(error, 'plan_change_undo_failed');
+      return data as unknown as UndoReply;
     },
   },
 });

@@ -1,5 +1,6 @@
 /// Input shapes and error mapping for the connector's training writes (issue
-/// #1650, decisions § 3045): log_manual_run and move_planned_workout.
+/// #1650, decisions § 3045): log_manual_run. Changes to the plan go through
+/// plan_change_tools.ts, which shares the refusal codes here.
 ///
 /// As with the session plan writes (session_writes.ts), the connector role
 /// holds no table write privilege: each tool calls one SECURITY DEFINER
@@ -52,14 +53,6 @@ export type ManualRunResult = {
   repeated: boolean;
 };
 
-export type MoveWorkoutResult = {
-  workout_id: string;
-  from_date: string;
-  to_date: string;
-  /// The workout that was on `to_date` and took `from_date`, or null.
-  swapped_workout_id: string | null;
-};
-
 export class TrainingWriteError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
@@ -80,17 +73,13 @@ export function trainingWriteFailure(error: { code?: string; message: string }, 
   return new Error(error.code ?? fallback);
 }
 
-export type TrainingWriteTool = 'log_manual_run' | 'move_planned_workout';
-
 /// The text Claude gets for a refusal, or null for anything else, which the
 /// tool rethrows rather than dress up.
-export function trainingWriteErrorText(err: unknown, tool: TrainingWriteTool): string | null {
+export function trainingWriteErrorText(err: unknown): string | null {
   if (!(err instanceof TrainingWriteError)) return null;
   switch (err.code) {
     case 'MCPV1':
-      return tool === 'log_manual_run' ? `The run was not logged: ${err.message}` : `The workout was not moved: ${err.message}`;
-    case 'MCPN1':
-      return `${err.message} Call get_training_plan for the workout_id of each planned workout; only your own plans can be changed.`;
+      return `The run was not logged: ${err.message}`;
     case 'MCPF1':
     case 'MCPL1':
       return err.message;
@@ -105,14 +94,6 @@ export function trainingWriteErrorText(err: unknown, tool: TrainingWriteTool): s
 export const TIMESTAMP_WITH_OFFSET_PATTERN = '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$';
 const ISO_WITH_OFFSET = new RegExp(TIMESTAMP_WITH_OFFSET_PATTERN);
 export const isTimestampWithOffset = (v: string): boolean => ISO_WITH_OFFSET.test(v) && !Number.isNaN(Date.parse(v));
-
-const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-export function isIsoDate(v: string): boolean {
-  const m = ISO_DATE.exec(v);
-  if (!m) return false;
-  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
-  return d.toISOString().slice(0, 10) === v;
-}
 
 /// Only the fields the function reads; an absent activity type is a run, as
 /// the app's form defaults it.
@@ -145,10 +126,4 @@ export function manualRunText(r: ManualRunResult): string {
     return `Run ${r.run_id} was already logged by an earlier call with this request_id; nothing new was added. ${VISIBILITY_TEXT[r.visibility]}`;
   }
   return `Logged run ${r.run_id}. ${VISIBILITY_TEXT[r.visibility]}`;
-}
-
-export function moveText(r: MoveWorkoutResult): string {
-  if (r.from_date === r.to_date) return `That workout is already on ${r.to_date}; nothing changed.`;
-  return `Moved the workout from ${r.from_date} to ${r.to_date}.` +
-    (r.swapped_workout_id ? ` The workout that was on ${r.to_date} (${r.swapped_workout_id}) moved to ${r.from_date}.` : '');
 }
