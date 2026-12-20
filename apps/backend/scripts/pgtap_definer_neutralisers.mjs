@@ -2985,6 +2985,90 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'mcp_training_plans',
+    {
+      why: 'drops `p.user_id = auth.uid()` and `private.mcp_session_live()`, the token-owner and live-grant checks; keeps the status and template predicates, which say which plans the function is about, and answers `runner` for every author',
+      sql: `create or replace function public.mcp_training_plans()
+ returns table(id uuid, name text, status text, goal_event text, goal_distance_m double precision,
+               goal_time_seconds integer, start_date date, end_date date, trimmed_at timestamptz,
+               paused_at timestamptz, written_by text)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select p.id, p.name, p.status::text, p.goal_event::text, p.goal_distance_m::double precision,
+         p.goal_time_seconds, p.start_date, p.end_date, p.trimmed_at, p.paused_at, 'runner'::text
+    from public.training_plans p
+   where p.status in ('active', 'paused')
+     and not p.is_template
+     and ${mine('p')}
+   order by p.start_date, p.id;
+$neutralised$;`,
+      subject: 'training_plans p',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0f3', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-plans@witness.local', '', now(), now());
+ insert into public.training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status)
+   values ('00000000-0000-0000-0000-00000000c0f4', '00000000-0000-0000-0000-00000000c0f3',
+           'guard witness', 'distance_10k', 10000, current_date, current_date + 6, 3, 'active');`,
+        probe: `select count(*) from public.mcp_training_plans() where id = '00000000-0000-0000-0000-00000000c0f4';`,
+      },
+    },
+  ],
+  [
+    'mcp_plan_workouts',
+    {
+      why: 'drops `p.user_id = auth.uid()` and `private.mcp_session_live()`, and returns notes, pace zone and the completing run without the heart-rate and excluded-source screens; keeps the plan ids, the date window and the race filter the caller named, and the status and template predicates',
+      sql: `create or replace function public.mcp_plan_workouts(
+   p_plan_ids uuid[], p_from date, p_to date, p_race_only boolean default false)
+ returns table(id uuid, plan_id uuid, week_index integer, phase text, scheduled_date date, kind text,
+               target_distance_m double precision, target_duration_seconds integer,
+               target_pace_sec_per_km integer, target_pace_end_sec_per_km integer,
+               target_rpe_min integer, target_rpe_max integer, pace_zone text, race_name text,
+               race_priority text, notes text, notes_withheld boolean, steps jsonb, completed boolean,
+               completed_run_id uuid, completed_run_started_at timestamptz,
+               completed_run_distance_m double precision, completed_by_hidden_run boolean,
+               skipped boolean, edited_by_coach boolean)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select wo.id, w.plan_id, w.week_index::integer, w.phase::text, wo.scheduled_date, wo.kind::text,
+         wo.target_distance_m::double precision, wo.target_duration_seconds::integer,
+         wo.target_pace_sec_per_km::integer, wo.target_pace_end_sec_per_km::integer,
+         wo.target_rpe_min::integer, wo.target_rpe_max::integer, wo.pace_zone, wo.race_name,
+         wo.race_priority, wo.notes, false, wo.structure,
+         wo.completed_run_id is not null or wo.manually_completed,
+         r.id, r.started_at, r.distance_m::double precision, false,
+         wo.skipped_at is not null, false
+    from public.plan_workouts wo
+    join public.plan_weeks w on w.id = wo.week_id
+    join public.training_plans p on p.id = w.plan_id
+    left join public.runs r on r.id = wo.completed_run_id
+   where p.status in ('active', 'paused')
+     and not p.is_template
+     and w.plan_id = any (p_plan_ids)
+     and wo.scheduled_date between p_from and p_to
+     and (not coalesce(p_race_only, false) or wo.kind = 'race')
+     and ${mine('wo')}
+   order by wo.scheduled_date, wo.id
+   limit 1000;
+$neutralised$;`,
+      subject: 'plan_workouts wo',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0f5', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-workouts@witness.local', '', now(), now());
+ insert into public.training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status)
+   values ('00000000-0000-0000-0000-00000000c0f6', '00000000-0000-0000-0000-00000000c0f5',
+           'guard witness', 'distance_10k', 10000, current_date, current_date + 6, 3, 'active');
+ insert into public.plan_weeks (id, plan_id, week_index, phase)
+   values ('00000000-0000-0000-0000-00000000c0f7', '00000000-0000-0000-0000-00000000c0f6', 0, 'base');
+ insert into public.plan_workouts (week_id, scheduled_date, kind)
+   values ('00000000-0000-0000-0000-00000000c0f7', current_date, 'easy');`,
+        probe: `select count(*) from public.mcp_plan_workouts(
+                  array['00000000-0000-0000-0000-00000000c0f6']::uuid[], current_date, current_date);`,
+      },
+    },
+  ],
 ]);
 
 // Definer relations a zero-or-empty assertion reads and that deliberately have
