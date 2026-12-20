@@ -42,8 +42,13 @@ Deno.test('no targets names what is missing and forbids inventing one', () => {
 });
 
 Deno.test('hidden activities are named only where they understate the target', () => {
-  assertStringIncludes(targetsReply({ ...ROW, hidden_activities: 2 }).notes.join(' '), '2 activities that day');
-  assert(!targetsReply({ ...ROW, source: 'nutrition_plan', hidden_activities: 2 }).notes.join(' ').includes('activities that day'));
+  const hidden = targetsReply({ ...ROW, hidden_activities: 2 });
+  assertStringIncludes(hidden.notes.join(' '), 'This target leaves out 2 activities');
+  assertEquals(hidden.leaves_out_hidden_activities, true);
+  assertEquals(targetsReply(ROW).leaves_out_hidden_activities, false);
+  const planned = targetsReply({ ...ROW, source: 'nutrition_plan', hidden_activities: 2 });
+  assert(!planned.notes.join(' ').includes('leaves out'));
+  assertEquals(planned.leaves_out_hidden_activities, false);
 });
 
 Deno.test('a macro the plan does not set is said to be unset, not zero', () => {

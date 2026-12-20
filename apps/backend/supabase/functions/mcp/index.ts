@@ -321,7 +321,7 @@ const handler = makeMcpHandler({
     deleteFoodEntry: async (token, entryId) => {
       const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
       if (error) throw foodWriteFailure(error);
-      return foodRow(data);
+      return { deleted: foodRow(data), repeated: (data as { repeated?: unknown } | null)?.repeated === true };
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):

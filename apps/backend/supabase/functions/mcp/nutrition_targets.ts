@@ -30,7 +30,12 @@ export type NutritionTargetsRow = {
   estimated_entries: number;
 };
 
-export type TargetsReply = NutritionTargetsRow & { notes: string[] };
+export type TargetsReply = NutritionTargetsRow & {
+  /// True when the day holds activities Claude cannot see and the target, worked
+  /// out from body metrics, leaves their calories out.
+  leaves_out_hidden_activities: boolean;
+  notes: string[];
+};
 
 const MISSING: Record<string, string> = {
   weight: 'their weight',
@@ -57,9 +62,9 @@ export function targetsReply(row: NutritionTargetsRow): TargetsReply {
     if (row.estimated_entries > 0) notes.push('Some entries are estimates, so what is left is approximate.');
     if (row.source === 'body_metrics' && row.hidden_activities > 0) {
       notes.push(
-        `${row.hidden_activities} activities that day come from Apple Health, Health Connect, Strava or Garmin and are not counted here, so the target in Threkir is higher.`,
+        `This target leaves out ${row.hidden_activities} activit${row.hidden_activities === 1 ? 'y' : 'ies'} from Apple Health, Health Connect, Strava or Garmin that Claude cannot see, so it is lower than the target Threkir shows for the day. Tell the runner, and point them to the app for the full figure.`,
       );
     }
   }
-  return { ...row, notes };
+  return { ...row, leaves_out_hidden_activities: row.targets !== null && row.source === 'body_metrics' && row.hidden_activities > 0, notes };
 }

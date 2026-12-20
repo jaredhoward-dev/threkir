@@ -232,8 +232,9 @@ export interface FoodWriteDeps {
   /// logged these rows and nothing new was written.
   logFood: (token: string, payload: FoodWritePayload) => Promise<{ logged: FoodLogRow[]; repeated: boolean }>;
   updateFoodEntry: (token: string, entryId: string, changes: FoodChanges) => Promise<{ entry: FoodLogRow; previous: FoodLogRow }>;
-  /// Resolves to the row as it was.
-  deleteFoodEntry: (token: string, entryId: string) => Promise<FoodLogRow>;
+  /// Resolves to the row as it was; `repeated` when an earlier call within the
+  /// day deleted it and this one changed nothing.
+  deleteFoodEntry: (token: string, entryId: string) => Promise<{ deleted: FoodLogRow; repeated: boolean }>;
 }
 
 export interface TrainingWriteDeps {
