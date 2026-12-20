@@ -771,6 +771,55 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
 
+## A time on a course the run did not choose
+
+Issue #1661 (owner decision 2026-12-19), decisions § 3095. Being near a start
+line is not choosing a course. The server half is built (migration
+`20280225100000`); the phone and web halves follow under the same issue.
+
+**What choosing means.** A run chose a course when one of these holds, read
+in one place, `private.run_chose_global_segment`:
+
+- its `route_id` is the course's route (Run this course, and the watches'
+  Navigate and arm, all follow that route);
+- its `event_id` is an event that names the course (`events.park_course_id`);
+- its runner is going to an occurrence of a group run on the course and the
+  time started in that occurrence's window, 30 minutes before to 2 hours
+  after. A posted group run carries no link on the run, and this is the
+  window the group run's own page lists times by
+  ([Group runs on a course](#group-runs-on-a-course-issue-1627-decisions--3023)),
+  so a time that page would list is one that counts.
+
+**What `segment-match` writes.** It still times every uploaded run against
+every course. A time on a course the run chose is written `ok`, as before. A
+time on any other course is written `unclaimed`: the runner's own, on no
+board, in no record, badge, month notice or challenge, and not on a group
+run's page. Anti-cheat is unchanged for both: the physics check refuses a
+time before it is written, and the checks that act on a new `ok` time (the
+rewritten-track hold, the outlier report, a decision carried over from a
+deleted run) run when an `unclaimed` time becomes `ok`. A catalogue segment
+that is no park course has nothing to choose and is timed `ok`.
+
+**Add to board.** `claim_park_course_effort(effort_id)` moves the caller's
+own `unclaimed` time to `ok` and nothing else, and returns the state the time
+is left in (`under_review` when a check held it). A closed course's board is
+frozen, so a time on it cannot be added. Existing times stay `ok`; a re-score
+never takes a time off the board for this rule, and moves an `unclaimed` time
+to `ok` when the run has chosen the course by then.
+
+**Why no time.** The attempt diagnosis is kept only for a course the run
+chose, so a plain run that passed a start box is not told it missed a
+checkpoint.
+
+**What the runner's own pages show today.** `run_park_course_times` (owner
+only) returns an `unclaimed` time with `state = 'unclaimed'`,
+`counts_on_boards = false` and no place, and the owner can read the row. Every
+other reader of the runner's own times, "Your best" on the Look around map
+(`my_course_bests`), the done ticks, the badges and the recap, reads through
+the boards' rule and leaves it out. The issue suggests an unclaimed time
+should count on the runner's own pages; that is not built, because those
+readers share one rule with the public ones.
+
 ## Show this run on the board?
 
 Issue #1588 (owner decision 2026-12-08), decisions § 2973. A run is private
@@ -3411,6 +3460,14 @@ These gate going live, not the code:
 
 ## Tests
 
+- The chosen-course rule (decisions § 3095): `supabase/tests/park_course_unclaimed_effort_test.sql`
+  (33 assertions): the matcher's write is `unclaimed` for a plain run and
+  `ok` for a run on the course's route, for a going attendee in the group
+  run's window and for a segment that is no park course; a re-score keeps
+  either state; `effort_counts_on_boards` refuses `unclaimed`; attempts are
+  kept only for a chosen course; the claim moves only the caller's own
+  `unclaimed` time, is refused on a closed course, awards as a new time does
+  and writes no decision; a run holding an `unclaimed` time deletes cleanly.
 - Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
 - Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
   (24 assertions): an open or seasonal course can be chosen and a closed or
