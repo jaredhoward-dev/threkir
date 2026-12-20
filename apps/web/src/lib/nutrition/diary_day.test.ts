@@ -8,6 +8,7 @@ import {
 	isDiaryToday,
 	isoDateOf,
 	isWithinWindow,
+	latestDiaryDate,
 	msUntilNextLocalMidnight,
 	parseIsoDate,
 	resolveDiaryDate,
@@ -84,6 +85,29 @@ test('isDiaryToday and canStepForward agree on the boundary', () => {
 	assert.equal(isDiaryToday('2026-08-12', NOW), false);
 	assert.equal(canStepForward('2026-08-13', NOW), false);
 	assert.equal(canStepForward('2026-08-12', NOW), true);
+});
+
+test('latestDiaryDate reaches tomorrow only when an entry is dated there', () => {
+	const at = (d: number, h: number) => new Date(2026, 7, d, h).toISOString();
+	assert.equal(latestDiaryDate([], NOW), '2026-08-13');
+	assert.equal(latestDiaryDate([at(13, 23), at(12, 9), null, 'bad'], NOW), '2026-08-13');
+	assert.equal(latestDiaryDate([at(13, 8), at(14, 0)], NOW), '2026-08-14');
+	assert.equal(latestDiaryDate([at(15, 8)], NOW), '2026-08-13');
+	assert.equal(
+		latestDiaryDate([new Date(2027, 0, 1, 7).toISOString()], new Date(2026, 11, 31, 20)),
+		'2027-01-01',
+	);
+});
+
+test('a later last day opens tomorrow and nothing past it', () => {
+	const last = '2026-08-14';
+	assert.equal(resolveDiaryDate('2026-08-14', NOW, last), '2026-08-14');
+	assert.equal(resolveDiaryDate('2026-08-15', NOW, last), '2026-08-13');
+	assert.equal(resolveDiaryDate(null, NOW, last), '2026-08-13');
+	assert.equal(stepDiaryDate('2026-08-13', 1, NOW, last), '2026-08-14');
+	assert.equal(stepDiaryDate('2026-08-14', 1, NOW, last), '2026-08-14');
+	assert.equal(canStepForward('2026-08-13', NOW, last), true);
+	assert.equal(canStepForward('2026-08-14', NOW, last), false);
 });
 
 test('diaryWindow spans local midnight to the next local midnight', () => {
