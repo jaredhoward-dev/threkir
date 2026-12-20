@@ -9,11 +9,14 @@
 -- stored climb is kept out while the run has its track; a track uploaded again
 -- at the same path clears the climb and queues it, so neither an older client's
 -- null nor a job that read the old bytes can keep the old figure; the backfill
--- holds one queued page; no client role may call either function.
+-- holds one queued page; a row that names its track before the upload is
+-- found by the id in the path; a rewrite the heart-rate erase declared keeps
+-- the climb, and a declaration for other bytes does not; no client role may
+-- call these functions.
 
 begin;
 
-select plan(31);
+select plan(40);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-0000c1000001', 'authenticated', 'authenticated', 'owner@cl.local', '', now(), now());
@@ -159,6 +162,46 @@ update runs set elevation_gain_m = 12 where id = 'c1000000-0000-4000-8000-000000
 select is(pg_temp.climb('c1000000-0000-4000-8000-000000000003'), 12::numeric,
   'a client that sends its own figure with the re-upload keeps it');
 
+-- ── a row that names its track before the upload ────────────────────────
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, track_url, elevation_gain_m, metadata) values
+  ('c1000000-0000-4000-8000-000000000006', '00000000-0000-0000-0000-0000c1000001',
+   '2026-07-13 09:00:00+00', 5000, 1800, 'app', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000006.json.gz', 40, '{"activity_type":"run"}');
+delete from jobs where kind = 'run_climb';
+insert into storage.objects (bucket_id, name, version) values ('runs', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000006.json.gz', 'v1');
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000006'), null::numeric,
+  'an upload under a path the row already names clears the climb it carried');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000006'), 1::bigint,
+  'and queues the job for the uploaded bytes');
+insert into storage.objects (bucket_id, name, version) values
+  ('runs', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000006.hr.json.gz', 'h1'),
+  ('runs', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000009.json.gz', 'x1');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000006'), 1::bigint,
+  'a sidecar beside the track, and a track no run names, queue nothing');
+
+-- ── a rewrite that keeps every altitude sample ──────────────────────────
+
+delete from jobs where kind = 'run_climb';
+set local role service_role;
+select lives_ok(
+  $$ select public.mark_run_track_same_samples('c1000000-0000-4000-8000-000000000003', 'v2') $$,
+  'the heart-rate erase declares its rewrite of the version it read');
+reset role;
+update storage.objects set version = 'v3' where bucket_id = 'runs' and name = '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000003'), 12::numeric,
+  'a declared rewrite keeps the climb');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000003'), 0::bigint,
+  'and queues nothing');
+select is((select count(*) from private.run_track_same_samples
+            where run_id = 'c1000000-0000-4000-8000-000000000003'), 0::bigint,
+  'the declaration is spent by that upload');
+set local role service_role;
+select public.mark_run_track_same_samples('c1000000-0000-4000-8000-000000000003', 'v1');
+reset role;
+update storage.objects set version = 'v4' where bucket_id = 'runs' and name = '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000003'), null::numeric,
+  'a declaration naming bytes already replaced does not keep the climb');
+
 -- ── the backfill ─────────────────────────────────────────────────────────
 
 set local role service_role;
@@ -173,6 +216,10 @@ select ok(
   not has_function_privilege('authenticated', 'public.record_run_climb(uuid, text, text, numeric)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.record_run_climb(uuid, text, text, numeric)', 'EXECUTE'),
   'no client role may write a climb');
+select ok(
+  not has_function_privilege('authenticated', 'public.mark_run_track_same_samples(uuid, text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.mark_run_track_same_samples(uuid, text)', 'EXECUTE'),
+  'no client role may declare a rewrite');
 select ok(
   not has_function_privilege('authenticated', 'public.enqueue_run_climb_backfill(uuid)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.enqueue_run_climb_backfill(uuid)', 'EXECUTE'),

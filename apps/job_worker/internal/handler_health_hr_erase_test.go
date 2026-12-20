@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"sort"
 	"strings"
@@ -19,6 +20,19 @@ type fakeHealthErase struct {
 	listErr error
 	// uploads records each rewritten path, in order.
 	uploads []string
+	// marks records each run_id@version declared to keep its altitude, and
+	// the uploads it preceded.
+	marks []string
+}
+
+func (f *fakeBackend) MarkRunTrackSameSamples(_ context.Context, runID, fromVersion string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.healthErase == nil {
+		return errors.New("fakeBackend: no healthErase state")
+	}
+	f.healthErase.marks = append(f.healthErase.marks, fmt.Sprintf("%s@%s before %d uploads", runID, fromVersion, len(f.healthErase.uploads)))
+	return nil
 }
 
 func (f *fakeBackend) HealthDataConsented(_ context.Context, userID string) (bool, error) {
@@ -142,6 +156,33 @@ func TestHealthHrErase_StripsBpmAndDeletesSidecars(t *testing.T) {
 	want := []string{heUser + "/r1.hr.json.gz", heUser + "/r2.hr.json.gz", heUser + "/r3.hr.json.gz"}
 	if len(b.storageDeleted) != 1 || strings.Join(b.storageDeleted[0], ",") != strings.Join(want, ",") {
 		t.Fatalf("sidecar deletes = %v; want %v", b.storageDeleted, want)
+	}
+}
+
+// Dropping bpm keeps every altitude sample, so the erase declares its rewrite
+// before the upload and the Storage trigger keeps the run's climb.
+func TestHealthHrErase_DeclaresTheRewriteKeepsTheClimb(t *testing.T) {
+	path := heUser + "/r1.json.gz"
+	b := &fakeBackend{storageObjects: map[string][]StorageObject{}, trackURL: path, healthErase: &fakeHealthErase{
+		runs:    []HealthEraseRun{{ID: "r1", TrackURL: strp(path)}},
+		objects: map[string][]byte{path: gz(t, `[{"lat":1,"lng":2,"ele":400,"bpm":150}]`)},
+	}}
+	if err := newTestWorker(b, nil).dispatch(context.Background(), healthEraseJob(t, heUser)); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if strings.Join(b.healthErase.marks, ",") != "r1@v1 before 0 uploads" {
+		t.Fatalf("marks = %v; want the version read before the one upload", b.healthErase.marks)
+	}
+
+	// A track that moved under the run is not declared: its climb is recomputed.
+	b.trackURL = heUser + "/other.json.gz"
+	b.healthErase.marks = nil
+	b.healthErase.objects[path] = gz(t, `[{"lat":1,"lng":2,"bpm":150}]`)
+	if err := newTestWorker(b, nil).dispatch(context.Background(), healthEraseJob(t, heUser)); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if len(b.healthErase.marks) != 0 {
+		t.Fatalf("declared %v for a track the run no longer names", b.healthErase.marks)
 	}
 }
 

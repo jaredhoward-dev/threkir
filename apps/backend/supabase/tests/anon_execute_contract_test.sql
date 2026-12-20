@@ -224,6 +224,7 @@ insert into server_only (fn, keeps_service_role) values
   ('link_strava_gear', true),
   ('live_heart_rate_shared', true),
   ('map_match_track_source', true),
+  ('mark_run_track_same_samples', true),
   ('mcp_create_session_plan', true),
   ('mcp_delete_food_entry', true),
   ('mcp_delete_session_plan', true),

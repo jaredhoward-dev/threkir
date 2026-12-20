@@ -233,6 +233,10 @@ type Backend interface {
 	ListRunsMissingClimb(ctx context.Context, afterID string, limit int) ([]ClimbRun, error)
 	RecordRunClimb(ctx context.Context, runID, trackURL, trackVersion string, climbM float64) (bool, error)
 	EnqueueRunClimbBackfill(ctx context.Context, afterID string) error
+	// MarkRunTrackSameSamples declares that the next upload of a run's track,
+	// replacing fromVersion, keeps every altitude sample, so the Storage
+	// trigger keeps its climb (the heart-rate erase's rewrite).
+	MarkRunTrackSameSamples(ctx context.Context, runID, fromVersion string) error
 	// Health-data consent (decisions § 2514). HealthDataConsented answers
 	// whether a runner may keep heart rate (the strava_event stream). The
 	// health_hr_erase path pages the runner's runs and rewrites their
