@@ -8402,6 +8402,10 @@ export type Database = {
           payload: Json
         }[]
       }
+      claim_park_course_effort: {
+        Args: { p_effort_id: string }
+        Returns: string
+      }
       claim_race_listing: {
         Args: { p_club_id: string; p_listing_id: string }
         Returns: undefined

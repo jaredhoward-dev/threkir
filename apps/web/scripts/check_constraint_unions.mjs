@@ -982,7 +982,16 @@ export const PAIRS = [
 	{
 		// The admin exclude / restore panel on /admin/reports (decisions § 2630).
 		tableColumn: 'global_segment_efforts.state',
-		clients: [{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' }],
+		clients: [
+			{
+				file: TS_TYPES,
+				decl: 'SegmentEffortState',
+				shape: 'union',
+				// The union is the states an admin decides between. `unclaimed` is the
+				// runner's own (claim_park_course_effort, decisions § 3095), never a decision.
+				allowMissing: ['unclaimed'],
+			},
+		],
 	},
 	{
 		tableColumn: 'global_segment_efforts.matched_by',
