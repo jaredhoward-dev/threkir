@@ -16,6 +16,9 @@ export type PlanRace = {
 	distanceM: number | null;
 	goalTimeSec: number | null;
 	workoutId: string | null;
+	/// The runner skipped it: it stays in the plan's list, but no countdown
+	/// leads to it (`nextRace`).
+	skipped: boolean;
 };
 
 type RacePlan = {
@@ -33,6 +36,7 @@ type RaceWorkout = {
 	race_priority?: string | null;
 	target_distance_m: number | null;
 	target_duration_seconds: number | null;
+	skipped_at?: string | null;
 };
 
 function parseRacePriority(value: string | null | undefined): RacePriority | null {
@@ -90,7 +94,8 @@ export function planRaces(plan: RacePlan, workouts: RaceWorkout[]): PlanRace[] {
 			priority: parseRacePriority(w.race_priority) ?? (isGoal ? 'A' : 'C'),
 			distanceM: w.target_distance_m ?? (isGoal ? plan.goal_distance_m : null),
 			goalTimeSec: w.target_duration_seconds ?? (isGoal ? plan.goal_time_seconds : null),
-			workoutId: w.id
+			workoutId: w.id,
+			skipped: w.skipped_at != null
 		};
 	});
 	const goalCovered = weekGoal !== null || raceRows.some((w) => w.scheduled_date === plan.end_date);
@@ -101,7 +106,8 @@ export function planRaces(plan: RacePlan, workouts: RaceWorkout[]): PlanRace[] {
 			priority: 'A',
 			distanceM: plan.goal_distance_m,
 			goalTimeSec: plan.goal_time_seconds,
-			workoutId: null
+			workoutId: null,
+			skipped: false
 		});
 	}
 	return races.sort((a, b) => {
@@ -112,9 +118,9 @@ export function planRaces(plan: RacePlan, workouts: RaceWorkout[]): PlanRace[] {
 	});
 }
 
-/// The first race on or after `todayIso` (race day itself counts), or null
-/// once the last race has passed. Expects `races` sorted, as `planRaces`
-/// returns them.
+/// The first race on or after `todayIso` (race day itself counts) that the
+/// runner has not skipped, or null once none is left. Expects `races` sorted,
+/// as `planRaces` returns them.
 export function nextRace(races: PlanRace[], todayIso: string): PlanRace | null {
-	return races.find((r) => r.date >= todayIso) ?? null;
+	return races.find((r) => r.date >= todayIso && !r.skipped) ?? null;
 }
