@@ -178,14 +178,10 @@ const READS_RUNS = /\b(?:from|join|update|into)\s+(?:public\.)?runs\b/i;
 //   first 7 days only when it recorded one with the phone or a watch
 //   (decisions § 2935); an import or a manual entry says nothing about
 //   whether the app got someone running, so `app` and `watch` only, on purpose.
-// - `mcp_nutrition_inputs` names the sources the Claude connector never
-//   measures (lib.ts EXCLUDED_RUN_SOURCES), which nutrition_targets.test.ts
-//   pins against that list (decisions § 3109).
 /** @type {readonly string[]} */
 export const NARROWED_RUN_SOURCE_FILTERS = [
 	'private.effort_is_verified',
 	'admin_new_account_activation_weeks',
-	'mcp_nutrition_inputs',
 ];
 
 /** @param {Ctx} ctx @returns {Site[]} */

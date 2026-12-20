@@ -59,13 +59,18 @@
 		(distance, duration, pace, elevation), weekly totals, training plans with their workouts'
 		steps and notes (a note that mentions heart rate is held back), races, personal records
 		and follow-along sessions, and, only if you have given health-data consent, your food log
-		(each entry's food, calories, protein, carbs and fat, and each day's totals) and the check-in
+		(each entry's food, calories and nutrients, and each day's totals, and your daily nutrition
+		targets and what is left of them, but not the weight, height, age or sex they are worked out
+		from) and the check-in
 		scores you gave before a follow-along session, and only after
 		you approve it on Threkir's consent screen. It never
 		receives your heart rate, heart-rate targets, GPS tracks, notes on your runs, runs imported from Strava or Garmin, or data
-		from Apple Health or Health Connect. The only things it can change are your own session plans,
-		your training (a run you tell it about, or a planned workout's day) and, only with your
-		health-data consent, your food log (it can add entries), once we switch each on. Its
+		from Apple Health or Health Connect, beyond how many of those activities a week, a day or a
+		plan check left out, whether one holds a faster record, and whether one overlaps a run it tries
+		to log. The only things it can change are your own session plans, your training (a run you
+		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
+		with an undo) and, only with your health-data consent, your food log (it can add entries, and
+		change or delete the ones it added in the last 30 days), once we switch each on. Its
 		provider handles what it reads under that provider's own terms. Disconnect it at any time
 		under Settings → Integrations → Connected apps; the
 		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.

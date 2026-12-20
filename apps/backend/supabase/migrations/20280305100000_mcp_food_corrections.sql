@@ -20,10 +20,14 @@
 --     own connector rows from the last 30 days, the window mcp_log_food
 --     accepts, so a deleted entry can always be logged again. Both return the
 --     row as it was.
---   * mcp_nutrition_inputs returns what the app's nutrition page reads to work
---     out a day's targets, and the function computes them with copies of the
---     page's own helpers (functions/mcp/nutrition_targets.ts). Runs from the
---     sources the connector never shows are counted, never measured.
+--   * mcp_nutrition_targets works out a day's targets in the database, as the
+--     app's nutrition page does (private.nutrition_day_targets, held to the web
+--     and Dart helpers by fixtures/nutrition_day_targets_cases.json), and
+--     returns only targets, what is left, what is unknown and why, and how
+--     many hidden activities the day holds: never the weight, height, age or
+--     sex behind them. The window is the runner's day in their own zone.
+--   * Once the runner edits an entry's content in the app it stops being the
+--     connector's (food_log_runner_edit_takes_ownership).
 --
 -- Calories against macros (private.mcp_food_energy_check), with E the energy
 -- of the macros sent at 4/4/9 kcal a gram:
@@ -39,9 +43,9 @@
 -- MCPV1 invalid, MCPF1 closed, MCPL1 daily limit, MCPN1 not an entry the
 -- connector can change.
 --
--- Lock: two columns with a constant default, a catalogue-only ACCESS EXCLUSIVE
--- on food_log (docs/backend/migration_locks.md); the rest is functions and
--- grants.
+-- Lock: two columns with a constant default and a trigger, catalogue-only
+-- locks on food_log held to commit (docs/backend/migration_locks.md); the
+-- rest is functions and grants.
 
 alter table public.food_log
   add column is_estimate boolean not null default false,
@@ -486,61 +490,321 @@ $$;
 revoke execute on function public.mcp_delete_food_entry(uuid) from public, anon, authenticated;
 grant execute on function public.mcp_delete_food_entry(uuid) to mcp_connector, service_role;
 
+-- ─────────────────────────── The runner's own edits ───────────────────────────
+
+-- Once the runner changes what an entry says in the app, it is theirs: the
+-- connector may no longer change or delete it, so Claude cannot overwrite a
+-- correction. Only a write carrying the connector's own claims keeps the mark;
+-- a phone sync that sends the row back unchanged keeps it too.
+create or replace function private.food_log_runner_edit_takes_ownership()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if old.logged_by_connector and new.logged_by_connector
+     and coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role', '') <> 'mcp_connector'
+     and (new.item_name, new.meal_slot, new.started_at, new.calories, new.protein_g, new.carbs_g, new.fat_g,
+          new.fiber_g, new.sugar_g, new.sodium_mg, new.saturated_fat_g, new.cholesterol_mg, new.is_estimate)
+         is distinct from
+         (old.item_name, old.meal_slot, old.started_at, old.calories, old.protein_g, old.carbs_g, old.fat_g,
+          old.fiber_g, old.sugar_g, old.sodium_mg, old.saturated_fat_g, old.cholesterol_mg, old.is_estimate) then
+    new.logged_by_connector := false;
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function private.food_log_runner_edit_takes_ownership() from public, anon, authenticated;
+
+create trigger food_log_runner_edit_takes_ownership
+  before update on public.food_log
+  for each row execute function private.food_log_runner_edit_takes_ownership();
+
 -- ─────────────────────────── Targets ───────────────────────────
 
--- Null while the grant's session is gone, the food log flag is off or the
--- runner's health-data consent is absent. The age comes back, never the date
--- of birth. `runs` leaves out the sources in lib.ts EXCLUDED_RUN_SOURCES and
--- counts them in `hidden_activities`; nutrition_targets.test.ts pins the list.
-create or replace function public.mcp_nutrition_inputs(p_day date, p_from timestamptz, p_to timestamptz)
-returns jsonb
+-- A discipline label and a keyword reduced to one form, as the web's
+-- disciplineKey does: whitespace collapsed, accents and the kana sound marks
+-- dropped, lower case.
+create or replace function private.nutrition_discipline_key(p_text text)
+returns text
 language sql
+immutable
+set search_path = ''
+as $$
+  select lower(regexp_replace(
+    normalize(btrim(regexp_replace(coalesce(p_text, ''), '[[:space:]\u00a0\u3000]+', ' ', 'g')), nfd),
+    '[\u0300-\u036f\u3099-\u309c\u30fc-\u30fe]', '', 'g'));
+$$;
+
+-- sessionDisciplineMet (exercise_calories.ts): the first rule whose keyword
+-- the label holds, else 3.5.
+create or replace function private.nutrition_session_met(p_discipline text)
+returns double precision
+language sql
+immutable
+set search_path = ''
+as $$
+  with label as (select private.nutrition_discipline_key(p_discipline) as l)
+  select case when (select l from label) = '' then 3.5 else coalesce((
+    select r.met from (values
+      (1, 4.0, array['power yoga', 'ashtanga', 'パワーヨガ']),
+      (2, 3.5, array['surya namaskar', 'sun salutation']),
+      (3, 3.0, array['hot yoga', 'bikram', 'ホットヨガ']),
+      (4, 2.7, array['vinyasa']),
+      (5, 2.3, array['yoga', 'ヨガ']),
+      (6, 2.8, array['pilates', 'ピラティス']),
+      (7, 3.3, array['tai chi', 'taichi', 'tai-chi', 'qigong', 'qi gong', '太極拳', '気功']),
+      (8, 2.3, array['stretch', 'mobility', 'flexib', 'étirement', 'mobilité', 'dehn', 'mobilität', 'beweglichkeit',
+                     'estiramiento', 'movilidad', 'alongamento', 'mobilidade', 'ストレッチ']),
+      (9, 5.0, array['hiit', 'circuit', 'strength', 'bootcamp', 'boot camp', 'conditioning', 'kraft', 'renforcement',
+                     'musculation', 'fuerza', 'força', '筋トレ'])
+    ) as r(n, met, keywords)
+     where exists (select 1 from unnest(r.keywords) k
+                    where strpos((select l from label), private.nutrition_discipline_key(k)) > 0)
+     order by r.n limit 1), 3.5) end::double precision;
+$$;
+
+-- The day's targets from what the app's nutrition page reads, as its helpers
+-- work them out: computeNutritionTargets with exerciseCaloriesForDay
+-- (nutrition_targets.ts, exercise_calories.ts), or, when a nutrition plan
+-- governs the day, activeAssignmentForDate and prescribedTargets
+-- (meal_plan.ts). fixtures/nutrition_day_targets_cases.json holds this, the
+-- web helpers and their Dart twins to the same answers.
+--
+-- p: { day, weight_kg, height_cm, age_years, sex, activity_level, goal,
+--      run_distances_m: [], gym_sessions: [{ duration_s, session_plan_id,
+--      session_discipline }], hidden_activities, plans: [{ id, start_date,
+--      end_date, status, created_at, target_calories, target_protein_g,
+--      target_carbs_g, target_fat_g, training_calories, training_carbs_g }] }
+-- Returns { source, calories, protein_g, carbs_g, fat_g } (a macro the plan
+-- does not set is null), or { source: null, missing: [...] }.
+create or replace function private.nutrition_day_targets(p jsonb)
+returns jsonb
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_plan jsonb;
+  v_trained boolean := jsonb_array_length(coalesce(p -> 'run_distances_m', '[]'))
+    + jsonb_array_length(coalesce(p -> 'gym_sessions', '[]'))
+    + coalesce((p ->> 'hidden_activities')::integer, 0) > 0;
+  v_w double precision := (p ->> 'weight_kg')::double precision;
+  v_h double precision := (p ->> 'height_cm')::double precision;
+  v_age double precision := (p ->> 'age_years')::double precision;
+  v_rest double precision;
+  v_train double precision;
+  v_missing text[] := '{}';
+  v_exercise double precision := 0;
+  v_item jsonb;
+  v_met double precision;
+  v_base double precision;
+  v_cal double precision;
+  v_protein double precision;
+  v_fat double precision;
+begin
+  select x.a into v_plan
+    from jsonb_array_elements(coalesce(p -> 'plans', '[]')) as x(a)
+   where (x.a ->> 'start_date') <= (p ->> 'day')
+     and case when x.a ->> 'end_date' is null then x.a ->> 'status' = 'active'
+              else (p ->> 'day') <= (x.a ->> 'end_date') end
+   order by x.a ->> 'start_date' collate "C" desc, x.a ->> 'created_at' collate "C" desc, x.a ->> 'id' collate "C" desc
+   limit 1;
+  if v_plan is not null and not coalesce((v_plan ->> 'target_calories')::double precision >= 0, false) then
+    return jsonb_build_object('source', null, 'missing', jsonb_build_array('nutrition_plan_calories'));
+  end if;
+  if v_plan is not null then
+    v_rest := (v_plan ->> 'target_calories')::double precision;
+    v_train := case when v_trained and (v_plan ->> 'training_calories')::double precision >= 0
+                    then (v_plan ->> 'training_calories')::double precision end;
+    return jsonb_build_object(
+      'source', 'nutrition_plan',
+      'calories', greatest(1200, floor(coalesce(v_train, v_rest) + 0.5)),
+      'protein_g', floor(case when (v_plan ->> 'target_protein_g')::double precision >= 0
+                              then (v_plan ->> 'target_protein_g')::double precision end + 0.5),
+      'carbs_g', floor(coalesce(
+                   case when v_trained and (v_plan ->> 'training_carbs_g')::double precision >= 0
+                        then (v_plan ->> 'training_carbs_g')::double precision end,
+                   case when (v_plan ->> 'target_carbs_g')::double precision >= 0
+                        then (v_plan ->> 'target_carbs_g')::double precision end) + 0.5),
+      'fat_g', floor(case when (v_plan ->> 'target_fat_g')::double precision >= 0
+                          then (v_plan ->> 'target_fat_g')::double precision end + 0.5));
+  end if;
+
+  if v_w is null then v_missing := v_missing || 'weight'; end if;
+  if v_h is null then v_missing := v_missing || 'height'; end if;
+  if v_age is null then v_missing := v_missing || 'date_of_birth'; end if;
+  if cardinality(v_missing) = 0 and (v_w <= 0 or v_h <= 0 or v_age <= 0 or v_w > 500 or v_h > 300 or v_age > 120) then
+    v_missing := array['body_metrics_out_of_range'];
+  end if;
+  if cardinality(v_missing) > 0 then
+    return jsonb_build_object('source', null, 'missing', to_jsonb(v_missing));
+  end if;
+
+  for v_item in select x.e from jsonb_array_elements(coalesce(p -> 'run_distances_m', '[]')) as x(e) loop
+    if jsonb_typeof(v_item) = 'number' and (v_item #>> '{}')::double precision > 0 then
+      v_exercise := v_exercise + 1.036 * v_w * ((v_item #>> '{}')::double precision / 1000);
+    end if;
+  end loop;
+  for v_item in select x.e from jsonb_array_elements(coalesce(p -> 'gym_sessions', '[]')) as x(e) loop
+    if (v_item ->> 'duration_s')::double precision > 0 then
+      v_met := case when coalesce(v_item ->> 'session_plan_id', '') = '' then 5.0
+                    else private.nutrition_session_met(v_item ->> 'session_discipline') end;
+      v_exercise := v_exercise + v_met * v_w * ((v_item ->> 'duration_s')::double precision / 3600);
+    end if;
+  end loop;
+
+  v_base := (10 * v_w + 6.25 * v_h - 5 * v_age
+             + case p ->> 'sex' when 'male' then 5 when 'female' then -161 else -78 end)
+    * case p ->> 'activity_level'
+        when 'sedentary' then 1.2 when 'light' then 1.375 when 'moderate' then 1.55
+        when 'active' then 1.725 when 'very_active' then 1.9 else 1.55 end
+    + case p ->> 'goal' when 'lose' then -500 when 'gain' then 300 else 0 end;
+  v_cal := greatest(1200, floor(v_base / 10 + 0.5) * 10) + greatest(0, floor(v_exercise + 0.5));
+  v_protein := floor(1.8 * v_w + 0.5);
+  v_fat := floor((0.3 * v_cal) / 9 + 0.5);
+  return jsonb_build_object(
+    'source', 'body_metrics',
+    'calories', v_cal,
+    'protein_g', v_protein,
+    'carbs_g', floor(greatest(0, v_cal - v_protein * 4 - v_fat * 9) / 4 + 0.5),
+    'fat_g', v_fat);
+end;
+$$;
+
+revoke execute on function private.nutrition_discipline_key(text) from public, anon, authenticated;
+revoke execute on function private.nutrition_session_met(text) from public, anon, authenticated;
+revoke execute on function private.nutrition_day_targets(jsonb) from public, anon, authenticated;
+
+-- One day's targets and what is left, for the connector. The window is the
+-- runner's own calendar day in their time zone, worked out here, so a caller
+-- cannot narrow it to find when a hidden activity happened. Only targets,
+-- what was eaten, counts and reasons leave: never the weight, height, age,
+-- sex or exercise calories behind them. Runs from the sources the connector
+-- withholds (private.mcp_source_hidden) count as training but are never
+-- measured; their number comes back. Null while the session is gone, the
+-- food log flag is off or health-data consent is absent.
+create or replace function public.mcp_nutrition_targets(p_day date)
+returns jsonb
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object(
-    'weight_kg', (select b.weight_kg from public.body_metrics b
-                   where b.user_id = p.id order by b.recorded_at desc limit 1),
-    'height_cm', p.height_cm,
-    'age_years', extract(year from age((now() at time zone 'UTC')::date, p.date_of_birth))::integer,
-    'sex', p.gender,
-    'activity_level', s.prefs ->> 'nutrition_activity_level',
-    'goal', s.prefs ->> 'nutrition_goal',
-    'run_distances_m', (
-      select coalesce(jsonb_agg(r.distance_m), '[]'::jsonb) from public.runs r
-       where r.user_id = p.id and r.started_at >= p_from and r.started_at < p_to
-         and r.source not in ('healthkit', 'healthconnect', 'strava', 'garmin')),
-    'hidden_activities', (
-      select count(*) from public.runs r
-       where r.user_id = p.id and r.started_at >= p_from and r.started_at < p_to
-         and r.source in ('healthkit', 'healthconnect', 'strava', 'garmin')),
-    'gym_sessions', (
-      select coalesce(jsonb_agg(jsonb_build_object(
-               'duration_s', g.duration_s,
-               'session_plan_id', g.metadata ->> 'session_plan_id',
-               'session_discipline', g.metadata ->> 'session_discipline')), '[]'::jsonb)
-        from public.gym_workouts g
-       where g.user_id = p.id and g.started_at >= p_from and g.started_at < p_to),
-    'plan_assignments', (
-      select coalesce(jsonb_agg(jsonb_build_object(
-               'id', a.id, 'plan_id', a.plan_id, 'start_date', a.start_date, 'end_date', a.end_date,
-               'status', a.status, 'created_at', a.created_at,
-               'target_calories', n.target_calories, 'target_protein_g', n.target_protein_g,
-               'target_carbs_g', n.target_carbs_g, 'target_fat_g', n.target_fat_g,
-               'training_calories', n.training_calories, 'training_carbs_g', n.training_carbs_g)), '[]'::jsonb)
-        from public.nutrition_plan_assignments a
-        join public.nutrition_plans n on n.id = a.plan_id
-       where a.client_id = p.id and a.start_date <= p_day
-         and (a.end_date is null or a.end_date >= p_day))
-  )
-    from public.user_profiles p
-    left join public.user_settings s on s.user_id = p.id
-   where p.id = auth.uid()
-     and p.health_data_consent_at is not null
-     and private.mcp_session_live()
-     and private.mcp_food_log_enabled();
+declare
+  v_uid uuid := auth.uid();
+  v_tz text;
+  v_from timestamptz;
+  v_to timestamptz;
+  v_hidden integer;
+  v_targets jsonb;
+  v_food record;
+  v_budget jsonb := '{}';
+  v_unknown jsonb := '[]';
+  v_key text;
+  v_target numeric;
+  v_eaten numeric;
+  v_missing integer;
+begin
+  if v_uid is null or not private.mcp_session_live() or not private.mcp_food_log_enabled()
+     or not private.health_data_consented(v_uid) then
+    return null;
+  end if;
+  v_tz := coalesce((select s.prefs ->> 'time_zone' from public.user_settings s where s.user_id = v_uid), 'UTC');
+  begin
+    perform now() at time zone v_tz;
+  exception when invalid_parameter_value then
+    v_tz := 'UTC';
+  end;
+  if p_day is null or p_day > (now() at time zone v_tz)::date + 1 then
+    raise exception 'the day can be at most tomorrow' using errcode = 'MCPV1';
+  end if;
+  v_from := p_day::timestamp at time zone v_tz;
+  v_to := (p_day + 1)::timestamp at time zone v_tz;
+
+  select count(*)::integer into v_hidden from public.runs r
+   where r.user_id = v_uid and r.started_at >= v_from and r.started_at < v_to
+     and private.mcp_source_hidden(r.source);
+
+  v_targets := private.nutrition_day_targets(jsonb_build_object(
+    'day', p_day,
+    'weight_kg', (select b.weight_kg from public.body_metrics b where b.user_id = v_uid order by b.recorded_at desc limit 1),
+    'height_cm', (select u.height_cm from public.user_profiles u where u.id = v_uid),
+    'age_years', (select case when a between 0 and 120 then a end
+                    from (select extract(year from age((now() at time zone 'UTC')::date, u.date_of_birth))::integer as a
+                            from public.user_profiles u where u.id = v_uid) x),
+    'sex', (select u.gender from public.user_profiles u where u.id = v_uid),
+    'activity_level', (select s.prefs ->> 'nutrition_activity_level' from public.user_settings s where s.user_id = v_uid),
+    'goal', (select s.prefs ->> 'nutrition_goal' from public.user_settings s where s.user_id = v_uid),
+    'run_distances_m', (select coalesce(jsonb_agg(r.distance_m order by r.started_at, r.id), '[]') from public.runs r
+                         where r.user_id = v_uid and r.started_at >= v_from and r.started_at < v_to
+                           and not private.mcp_source_hidden(r.source)),
+    'hidden_activities', v_hidden,
+    'gym_sessions', (select coalesce(jsonb_agg(jsonb_build_object(
+                       'duration_s', g.duration_s,
+                       'session_plan_id', g.metadata ->> 'session_plan_id',
+                       'session_discipline', g.metadata ->> 'session_discipline') order by g.started_at, g.id), '[]')
+                       from public.gym_workouts g
+                      where g.user_id = v_uid and g.started_at >= v_from and g.started_at < v_to),
+    'plans', (select coalesce(jsonb_agg(jsonb_build_object(
+                'id', a.id, 'start_date', a.start_date, 'end_date', a.end_date, 'status', a.status,
+                'created_at', a.created_at,
+                'target_calories', n.target_calories, 'target_protein_g', n.target_protein_g,
+                'target_carbs_g', n.target_carbs_g, 'target_fat_g', n.target_fat_g,
+                'training_calories', n.training_calories, 'training_carbs_g', n.training_carbs_g)), '[]')
+                from public.nutrition_plan_assignments a
+                join public.nutrition_plans n on n.id = a.plan_id
+               where a.client_id = v_uid and a.start_date <= p_day)));
+
+  select count(*)::integer as entries,
+         count(*) filter (where f.is_estimate)::integer as estimated,
+         round(coalesce(sum(f.calories), 0)) as calories, count(*) filter (where f.calories is null)::integer as calories_missing,
+         round(coalesce(sum(f.protein_g), 0)) as protein_g, count(*) filter (where f.protein_g is null)::integer as protein_g_missing,
+         round(coalesce(sum(f.carbs_g), 0)) as carbs_g, count(*) filter (where f.carbs_g is null)::integer as carbs_g_missing,
+         round(coalesce(sum(f.fat_g), 0)) as fat_g, count(*) filter (where f.fat_g is null)::integer as fat_g_missing
+    into v_food
+    from public.food_log f
+   where f.user_id = v_uid and f.started_at >= v_from and f.started_at < v_to;
+
+  if v_targets ->> 'source' is null then
+    v_unknown := (select jsonb_agg(jsonb_build_object('value', 'targets', 'reason', x.m))
+                    from jsonb_array_elements_text(v_targets -> 'missing') as x(m));
+  end if;
+  foreach v_key in array array['calories', 'protein_g', 'carbs_g', 'fat_g'] loop
+    v_target := (v_targets ->> v_key)::numeric;
+    v_eaten := (to_jsonb(v_food) ->> v_key)::numeric;
+    v_missing := (to_jsonb(v_food) ->> (v_key || '_missing'))::integer;
+    if v_target is null then
+      v_budget := v_budget || jsonb_build_object(v_key, null);
+      if v_targets ->> 'source' is not null then
+        v_unknown := v_unknown || jsonb_build_object('value', v_key || '.target', 'reason', 'not_in_nutrition_plan');
+      end if;
+    else
+      v_budget := v_budget || jsonb_build_object(v_key, jsonb_build_object(
+        'target', v_target,
+        'eaten_at_least', v_eaten,
+        'left', case when v_missing > 0 then null else v_target - v_eaten end,
+        'left_at_most', v_target - v_eaten,
+        'entries_missing', v_missing));
+      if v_missing > 0 then
+        v_unknown := v_unknown || jsonb_build_object('value', v_key || '.left', 'reason', 'entries_without_value',
+                                                     'entries', v_missing);
+      end if;
+    end if;
+  end loop;
+
+  return jsonb_build_object(
+    'date', p_day,
+    'time_zone', v_tz,
+    'source', v_targets -> 'source',
+    'targets', case when v_targets ->> 'source' is null then null else v_budget end,
+    'unknown', v_unknown,
+    'hidden_activities', v_hidden,
+    'entry_count', v_food.entries,
+    'estimated_entries', v_food.estimated);
+end;
 $$;
 
-revoke execute on function public.mcp_nutrition_inputs(date, timestamptz, timestamptz) from public, anon, authenticated;
-grant execute on function public.mcp_nutrition_inputs(date, timestamptz, timestamptz) to mcp_connector, service_role;
+revoke execute on function public.mcp_nutrition_targets(date) from public, anon, authenticated;
+grant execute on function public.mcp_nutrition_targets(date) to mcp_connector, service_role;

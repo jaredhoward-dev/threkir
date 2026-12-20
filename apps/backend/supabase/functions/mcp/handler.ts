@@ -95,7 +95,7 @@ import {
   workoutSessionDetail,
 } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
-import type { NutritionInputs } from './nutrition_targets.ts';
+import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { registerFoodWriteTools, registerNutritionTools } from './nutrition_tools.ts';
 import { strictInput } from './strict_input.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
@@ -263,8 +263,9 @@ export interface NutritionDeps {
     userId: string,
     opts: { fromIso: string; toExclusiveIso: string; limit: number },
   ) => Promise<FoodLogRow[]>;
-  /// What the app's nutrition page reads to work out `day`'s targets.
-  readNutritionInputs: (token: string, day: string, opts: { fromIso: string; toExclusiveIso: string }) => Promise<NutritionInputs>;
+  /// `day`'s targets and what is left, worked out in the database for the
+  /// runner's own day; null when the database withholds them.
+  readNutritionTargets: (token: string, day: string) => Promise<NutritionTargetsRow | null>;
 }
 
 interface ConnectorAuth extends AuthInfo {

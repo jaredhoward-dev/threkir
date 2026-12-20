@@ -411,10 +411,12 @@
 		<li>
 			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
 			date and time, meal, food name, calories, protein, carbs, fat and any other nutrients it
-			carries, and each day's totals; and <strong>your daily nutrition targets</strong> and what is
-			left of them, with what they are worked out from: your latest weight, height, age, sex,
-			activity level and goal, the day's workouts and any nutrition plan you follow. This is health
-			data; without that consent, or once you withdraw it, the assistant cannot read it.
+			carries, and each day's totals; and <strong>your daily nutrition targets</strong> (calories,
+			protein, carbs and fat) and what is left of them. We work the targets out from your latest
+			weight, height, age, sex, activity level and goal, the day's workouts and any nutrition plan
+			you follow, and send only the targets, never those details, though your protein target
+			follows your weight. This is health data; without that consent, or once you withdraw it, the
+			assistant cannot read it.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-never">
@@ -422,8 +424,11 @@
 		write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
 		anything about your payments or
 		subscription. So that a total is not read as complete when it is not, it is told how many
-		Strava, Garmin, Apple Health and Health Connect activities were left out of each week, and
-		whether one of them holds a faster time at a record distance, but nothing else about them.
+		Strava, Garmin, Apple Health and Health Connect activities were left out of each week, of the
+		day it works out nutrition targets for, and of the recent weeks a change to your planned
+		workouts is checked against; whether one of them holds a faster time at a record distance;
+		and, when it tries to log a run, that one of them overlaps it, which stops the run being
+		logged. It is told nothing else about them.
 	</p>
 	<p data-testid="ai-connector-writes">
 		It can change only the following, each only once we switch it on, and only when you ask it to:
@@ -439,8 +444,9 @@
 			its date, distance, time and climb but no GPS track or heart rate, saved with your default
 			visibility for new runs (so if that is public, anyone can see the run and your followers are
 			notified, as when you add one yourself); and it can change your planned workouts: move,
-			edit, add or skip them. Each change is drafted and checked before it is saved, we keep a
-			record of it, and you can undo it. If your coach gave you the plan, the change goes to your
+			edit, add or skip them, or bring back one it skipped. Each change is drafted and checked
+			before it is saved, we keep a record of it, and you can undo it until the workout is done or
+			changed again. If your coach gave you the plan, the change goes to your
 			coach first unless you choose to apply it yourself, and then your coach is told. It cannot
 			delete or edit a run.
 		</li>

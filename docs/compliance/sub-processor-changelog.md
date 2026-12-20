@@ -206,6 +206,13 @@ need a notarised log of changes prior to a specific date, email
 * **Gate**: the owner approved reading notes and steps on 2026-12-20. The consent screen, the Privacy Policy and the Consumer Health Data notice name them in the same change. A runner who connected before it approved narrower wording: **owner + counsel to decide** whether they must approve again before the release.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
+## Planned — AI assistants a runner connects — food corrections, nutrition targets, planned-workout changes (no new sub-processor)
+
+* **What changes** (issue #1672, decisions § 3109 and § 3113): with the runner's health-data consent and the `mcp_food_log` flag, the assistant also reads the day's nutrition targets and what is left of them. They are worked out in the database; the weight, height, age and sex behind them are never sent, though the protein target follows the weight. With `mcp_food_write` it can change or delete the food log entries it added in the last 30 days, never the runner's own, and an entry the runner edits in the app stops being one it can change. With `mcp_training_write` it can move, edit, add, skip and bring back planned workouts through a draft, a check and an undo. Of the activities it never reads (Strava, Garmin, Apple Health, Health Connect) it now also learns the count for the day of a nutrition target and for the recent weeks a plan change is checked against, and that one overlaps a run it tries to log.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind the same flags; the consent screen and the Privacy Policy name each item before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
 ## Planned — AI assistants a runner connects — the assistant writes the runner's session plans (no new sub-processor)
 
 * **What changes**: a connected assistant can create, edit and delete the runner's own personal session plans when the runner asks it to (issue #1658, decisions § 3042): `create_session_plan`, `update_session_plan`, `delete_session_plan`. No new data reaches the assistant (it already reads session plans); what changes is that it can now write them. It cannot touch club plans, plans shared with the runner, or anything else. Each write is a SECURITY DEFINER function that checks the grant's session, the flag, ownership and the plan's shape; the connector's database role still holds no table write privilege.

@@ -25,6 +25,7 @@ function jwt(payload: Record<string, unknown>): string {
 const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 
 const MEAL: FoodWritePayload = {
+  request_id: '7c1d-req-meal',
   started_at: '2026-12-18T07:30:00-05:00',
   meal_slot: 'breakfast',
   entries: [
@@ -70,6 +71,7 @@ interface Opts {
   fail?: Error;
   listFails?: boolean;
   prefsFail?: boolean;
+  reports?: string[];
   timeZone?: string;
   overCeiling?: boolean;
   repeated?: boolean;
@@ -83,7 +85,7 @@ function setup(o: Opts = {}) {
       calls.push({ dep: 'list', token, args: [userId, opts] });
       return o.listFails ? Promise.reject(new Error('57014')) : Promise.resolve(DAY_ROWS);
     },
-    readNutritionInputs: () => Promise.reject(new Error('not read here')),
+    readNutritionTargets: () => Promise.reject(new Error('not read here')),
   };
   const foodWrites: FoodWriteDeps = {
     logFood: (token, payload) => {
@@ -128,6 +130,10 @@ function setup(o: Opts = {}) {
     ownSessionPlanTitles: () => Promise.resolve(new Map()),
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
+    reportFailure: (where) => {
+      o.reports?.push(where);
+      return Promise.resolve();
+    },
     nutrition,
     ...(o.writes === 'absent' ? {} : { foodWrites }),
     now: () => NOW,
@@ -210,17 +216,18 @@ Deno.test('log_food sends the token and only the fields the function reads, and 
 Deno.test('log_food refuses out-of-range input before calling', async () => {
   const { handler, calls } = setup();
   for (const args of [
-    { started_at: '2026-12-18T07:30:00', entries: [{ item_name: 'A', is_estimate: false }] },
-    { started_at: '2026-12-18', entries: [{ item_name: 'A', is_estimate: false }] },
+    { request_id: 'req-bad-0001', started_at: '2026-12-18T07:30:00', entries: [{ item_name: 'A', is_estimate: false }] },
+    { request_id: 'req-bad-0001', started_at: '2026-12-18', entries: [{ item_name: 'A', is_estimate: false }] },
     { request_id: 'x', entries: [{ item_name: 'A', is_estimate: false }] },
-    { entries: [] },
-    { entries: [{ item_name: 'A', is_estimate: false, calories: 10001 }] },
-    { entries: [{ item_name: 'A', is_estimate: false, protein_g: -1 }] },
-    { entries: [{ item_name: 'A', is_estimate: false, meal_slot: 'brunch' }] },
-    { entries: Array.from({ length: 21 }, (_, i) => ({ item_name: `F${i}`, is_estimate: false })) },
-    { entries: [{ item_name: '', is_estimate: false }] },
-    { entries: [{ item_name: 'No estimate flag', calories: 100 }] },
-    { entries: [{ item_name: 'A', is_estimate: false, weight_g: 100 }] },
+    { entries: [{ item_name: 'No request id', is_estimate: false }] },
+    { request_id: 'req-bad-0001', entries: [] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, calories: 10001 }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, protein_g: -1 }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, meal_slot: 'brunch' }] },
+    { request_id: 'req-bad-0001', entries: Array.from({ length: 21 }, (_, i) => ({ item_name: `F${i}`, is_estimate: false })) },
+    { request_id: 'req-bad-0001', entries: [{ item_name: '', is_estimate: false }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'No estimate flag', calories: 100 }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, weight_g: 100 }] },
   ]) {
     const res = await call(handler, args);
     assert(res.error || res.result?.isError, JSON.stringify(args));
@@ -270,15 +277,17 @@ Deno.test('log_food passes a request_id, and says so when the meal was already l
   assertEquals(res.result.structuredContent.repeated, true);
   assertStringIncludes(res.result.content[0].text, 'already logged by an earlier call with this request_id; nothing new was added');
   const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string }>;
-  assertStringIncludes(list.find((t) => t.name === 'log_food')?.description ?? '', 'send a fresh request_id with every meal');
+  assertStringIncludes(list.find((t) => t.name === 'log_food')?.description ?? '', 'request_id is required');
 });
 
 Deno.test('a failed totals read after the write still reports the log, so Claude does not log twice', async () => {
-  const { handler } = setup({ listFails: true });
+  const reports: string[] = [];
+  const { handler } = setup({ listFails: true, reports });
   const res = await call(handler, MEAL as unknown as Record<string, unknown>);
   assert(!res.result.isError, JSON.stringify(res));
   assertEquals(res.result.structuredContent.day, null);
   assertStringIncludes(res.result.content[0].text, 'call list_food_log');
+  assertEquals(reports, ['food day totals'], 'the failure reaches Sentry, named');
 });
 
 Deno.test('an unreadable time zone stops a food write before it happens, rather than guessing the day', async () => {
@@ -316,10 +325,10 @@ Deno.test('any other failure stays an error whose database message is never show
 });
 
 Deno.test('foodPayload keeps only the fields the function reads and fills nulls', () => {
-  assertEquals(foodPayload({ entries: [{ item_name: 'Tea', is_estimate: false, fiber_g: 1 }] }), {
+  assertEquals(foodPayload({ request_id: 'req-tea-0001', entries: [{ item_name: 'Tea', is_estimate: false, fiber_g: 1 }] }), {
     started_at: null,
     meal_slot: null,
-    request_id: null,
+    request_id: 'req-tea-0001',
     entries: [{
       item_name: 'Tea', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null,
       fiber_g: 1, sugar_g: null, sodium_mg: null, saturated_fat_g: null, cholesterol_mg: null, is_estimate: false,
@@ -356,7 +365,8 @@ Deno.test('delete_food_entry returns log_food arguments that log the entry again
   assertEquals(calls[0], { dep: 'delete', token: TOKEN, args: [ENTRY_ID] });
   const { undo, deleted } = res.result.structuredContent;
   assertEquals(deleted.item_name, 'Coffee');
-  const again = await call(handler, { ...undo, request_id: 'undo-0001' });
+  assert(/^[0-9a-f-]{36}$/.test(undo.request_id), 'the undo carries its own request_id');
+  const again = await call(handler, undo);
   assert(!again.result?.isError && !again.error, 'the undo arguments pass log_food\'s own schema');
   assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).entries[0].item_name, 'Coffee');
 });

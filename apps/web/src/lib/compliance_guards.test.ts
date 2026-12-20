@@ -173,7 +173,9 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'only if you have given health-data consent: it can log a meal',
 		'It can change or delete an entry it added in the last 30 days',
 		'It cannot edit or delete entries you logged yourself',
-		'your latest weight, height, age, sex',
+		'send only the targets, never those details, though your protein target follows your weight',
+		'and, when it tries to log a run, that one of them overlaps it',
+		'you can undo it until the workout is done or changed again',
 		'Without that consent, or once you withdraw it, it cannot add, change or delete anything in your food log',
 		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
 		'Deleting a plan does not delete the follow-along sessions you already did with it',
@@ -198,7 +200,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
 	assert.ok(
-		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries)'),
+		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
 		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
 	);
 	assert.ok(
