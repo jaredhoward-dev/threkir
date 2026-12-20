@@ -76,8 +76,10 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// (migration 20280106001446) added park_course_attempts. The saved place
 	// (migration 20280202100000) added user_saved_places. Group runs posted
 	// without a club (issue #1623) added events_authored. The connector's
-	// tool-call record (migration 20280222100000) added mcp_tool_calls.
-	assertEquals(specs.length, 93, `expected 93 specs, got ${specs.length}`);
+	// tool-call record (migration 20280222100000) added mcp_tool_calls. Plan
+	// changes a connected app made (migration 20280309100000) added
+	// plan_changes + plan_change_drafts.
+	assertEquals(specs.length, 95, `expected 95 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -105,6 +107,8 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'device_tokens.json',
 		'sign_in_devices.json',
 		'mcp_tool_calls.json',
+		'plan_changes.json',
+		'plan_change_drafts.json',
 		'live_run_pings.json',
 		'following.json',
 		'followers.json',
