@@ -69,7 +69,7 @@ set local "request.jwt.claims" = '{"sub":"3d000000-0000-4000-8000-0000000000a1",
 
 -- ── 1. Own plan: create, update, delete ──
 insert into mcpw (k, id, updated_at)
-select 'a', id, updated_at from mcp_create_session_plan($j${
+select 'a', id, updated_at from mcp_create_session_plan($j${"request_id": "pgtap-w-0001",
   "title": "  Morning A  ",
   "discipline": "pilates",
   "wait_between_steps": false,
@@ -184,7 +184,7 @@ select ok((select title = 'Shared flow' and is_public from session_plans where i
 -- ── 8. Update keeps the ids it names ──
 set local role mcp_connector;
 insert into mcpw (k, id, updated_at)
-select 'k', id, updated_at from mcp_create_session_plan($j${
+select 'k', id, updated_at from mcp_create_session_plan($j${"request_id": "pgtap-w-0002",
   "title": "Keep ids",
   "blocks": [
     {"name": "X", "items": [
@@ -259,23 +259,23 @@ select is((select count(*)::int from session_plan_items where plan_id = (select 
 set local role mcp_connector;
 -- per_side x rounds: 3 x (30 x 2) = 180 s.
 insert into mcpw (k, id, updated_at) select 'e1', id, updated_at from mcp_create_session_plan(
-  '{"title":"E1","blocks":[{"rounds":3,"items":[{"movement_name":"A","kind":"hold","duration_s":30,"per_side":true}]}]}'::jsonb);
+  '{"request_id":"pgtap-w-0101","title":"E1","blocks":[{"rounds":3,"items":[{"movement_name":"A","kind":"hold","duration_s":30,"per_side":true}]}]}'::jsonb);
 -- No rest_between_rounds_s falls back to rest_between_s: 2 x (60 + 60 + 60) + 60 = 420 s
 -- (360 s, 6 min, without the fallback).
 insert into mcpw (k, id, updated_at) select 'e2', id, updated_at from mcp_create_session_plan(
-  '{"title":"E2","blocks":[{"rounds":2,"rest_between_s":60,"items":[{"movement_name":"A","kind":"hold","duration_s":60},{"movement_name":"B","kind":"hold","duration_s":60}]}]}'::jsonb);
+  '{"request_id":"pgtap-w-0102","title":"E2","blocks":[{"rounds":2,"rest_between_s":60,"items":[{"movement_name":"A","kind":"hold","duration_s":60},{"movement_name":"B","kind":"hold","duration_s":60}]}]}'::jsonb);
 -- A rest beside a move takes no inserted rest: 60 + 60 + 60 = 180 s (380 s with them).
 insert into mcpw (k, id, updated_at) select 'e3', id, updated_at from mcp_create_session_plan(
-  '{"title":"E3","blocks":[{"rest_between_s":100,"items":[{"movement_name":"A","kind":"hold","duration_s":60},{"movement_name":"R","kind":"rest","duration_s":60},{"movement_name":"B","kind":"hold","duration_s":60}]}]}'::jsonb);
+  '{"request_id":"pgtap-w-0103","title":"E3","blocks":[{"rest_between_s":100,"items":[{"movement_name":"A","kind":"hold","duration_s":60},{"movement_name":"R","kind":"rest","duration_s":60},{"movement_name":"B","kind":"hold","duration_s":60}]}]}'::jsonb);
 -- An untimed hold adds nothing: 0 + 120 = 120 s.
 insert into mcpw (k, id, updated_at) select 'e4', id, updated_at from mcp_create_session_plan(
-  '{"title":"E4","blocks":[{"items":[{"movement_name":"A","kind":"hold"},{"movement_name":"B","kind":"flow","duration_s":120}]}]}'::jsonb);
+  '{"request_id":"pgtap-w-0104","title":"E4","blocks":[{"items":[{"movement_name":"A","kind":"hold"},{"movement_name":"B","kind":"flow","duration_s":120}]}]}'::jsonb);
 -- 90 s rounds half up to 2 min, as Math.round does.
 insert into mcpw (k, id, updated_at) select 'e5', id, updated_at from mcp_create_session_plan(
-  '{"title":"E5","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":90}]}]}'::jsonb);
+  '{"request_id":"pgtap-w-0105","title":"E5","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":90}]}]}'::jsonb);
 -- 20 s rounds to 0, stored as null.
 insert into mcpw (k, id, updated_at) select 'e6', id, updated_at from mcp_create_session_plan(
-  '{"title":"E6","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":20}]}]}'::jsonb);
+  '{"request_id":"pgtap-w-0106","title":"E6","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":20}]}]}'::jsonb);
 reset role;
 select is((select est_duration_min from session_plans where id = (select id from mcpw where k = 'e1')), 3,
   'est: a per-side item counts twice in every round');
@@ -299,7 +299,7 @@ update rate_limits set count = 50
  where user_id = '3d000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_session_plan_create_day';
 set local role mcp_connector;
 select throws_like(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0003","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'Claude can create at most 50 session plans a day; try again in %',
   'the 51st create of the day is refused');
 reset role;
@@ -312,7 +312,7 @@ insert into session_plans (author_id, title)
 select '3d000000-0000-4000-8000-0000000000a1', 'Bulk ' || g from generate_series(1, 200) g;
 set local role mcp_connector;
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0004","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPL1', 'You already have 200 personal session plans, the most Claude can create plans beside; delete some in Threkir before Claude creates another.',
   'a create past 200 personal plans is refused');
 reset role;
@@ -321,31 +321,31 @@ delete from session_plans where author_id = '3d000000-0000-4000-8000-0000000000a
 -- ── 3. Payload rules ──
 set local role mcp_connector;
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"  ","blocks":[{"items":[{"movement_name":"X","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0005","title":"  ","blocks":[{"items":[{"movement_name":"X","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPV1', 'plan: title is required', 'a blank title is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5},{"movement_name":"B","kind":"hold","duration_s":5},{"movement_name":"C","kind":"rest"}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0006","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5},{"movement_name":"B","kind":"hold","duration_s":5},{"movement_name":"C","kind":"rest"}]}]}'::jsonb) $$,
   'MCPV1', 'block 1, item 3: rest needs duration_s', 'a rest with no duration_s is refused, naming the item');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"reps"}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0007","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"reps"}]}]}'::jsonb) $$,
   'MCPV1', 'block 1, item 1: reps needs reps', 'a reps item with no reps is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"Rest","kind":"rest","duration_s":10,"per_side":true}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0008","title":"T","blocks":[{"items":[{"movement_name":"Rest","kind":"rest","duration_s":10,"per_side":true}]}]}'::jsonb) $$,
   'MCPV1', 'block 1, item 1: a rest is never per_side', 'a per-side rest is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"jump","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0009","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"jump","duration_s":5}]}]}'::jsonb) $$,
   'MCPV1', 'block 1, item 1: kind must be hold, reps, flow or rest', 'an unknown kind is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"rounds":11,"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0010","title":"T","blocks":[{"rounds":11,"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPV1', 'block 1: rounds must be a whole number from 1 to 10', 'eleven rounds are refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"rest_between_s":601,"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0011","title":"T","blocks":[{"rest_between_s":601,"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPV1', 'block 1: rest_between_s must be a whole number from 0 to 600', 'a rest past 600 s is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0012","title":"T","blocks":[]}'::jsonb) $$,
   'MCPV1', 'plan: at least one block with at least one item is required', 'a plan with no blocks is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan(jsonb_build_object('title', 'T', 'blocks', jsonb_build_array(jsonb_build_object(
+  $$ select mcp_create_session_plan(jsonb_build_object('request_id', 'pgtap-w-0013', 'title', 'T', 'blocks', jsonb_build_array(jsonb_build_object(
        'items', (select jsonb_agg(jsonb_build_object('movement_name', 'M' || g, 'kind', 'hold', 'duration_s', 5))
                    from generate_series(1, 101) g))))) $$,
   'MCPV1', 'plan: at most 100 items in all', 'more than 100 items are refused');
@@ -367,14 +367,14 @@ select ok(not exists (select 1 from session_plans where id = (select id from mcp
 update private.feature_flags set enabled = false where name = 'mcp_plan_write';
 set local role mcp_connector;
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0014","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPF1', 'Changing session plans from Claude is not switched on.', 'create is refused with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_plan_write';
 delete from auth.sessions where id = '3d000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
+  $$ select mcp_create_session_plan('{"request_id":"pgtap-w-0015","title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPF1', 'Access to Threkir was revoked or has expired; reconnect the connector.', 'create is refused once the session is gone');
 
 -- ── 7. Not for first-party sessions ──

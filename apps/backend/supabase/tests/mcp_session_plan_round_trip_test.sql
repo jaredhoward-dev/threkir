@@ -15,7 +15,7 @@
 --      mobility work that mentions running and one weighted move are not.
 --   6. mcp_session_plan_usage counts the caller's own follow-alongs only.
 begin;
-select plan(43);
+select plan(44);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -125,13 +125,13 @@ select ok((select kind = 'reps' and reps = 8 and duration_s is null from session
 
 -- ── 3. Unknown fields ──
 set local role mcp_connector;
-select throws_ok($$ select mcp_create_session_plan('{"title":"T","is_public":true,"blocks":[{"items":[{"movement_name":"Squat","kind":"reps","reps":5}]}]}') $$,
+select throws_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0001","title":"T","is_public":true,"blocks":[{"items":[{"movement_name":"Squat","kind":"reps","reps":5}]}]}') $$,
   'MCPV1', 'plan: unknown field "is_public"',
   'an unknown plan field is refused by name');
-select throws_ok($$ select mcp_create_session_plan('{"title":"T","blocks":[{"rest_s":5,"items":[{"movement_name":"Squat","kind":"reps","reps":5}]}]}') $$,
+select throws_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0002","title":"T","blocks":[{"rest_s":5,"items":[{"movement_name":"Squat","kind":"reps","reps":5}]}]}') $$,
   'MCPV1', 'block 1: unknown field "rest_s"',
   'an unknown block field is refused by name');
-select throws_ok($$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"Squat","kind":"reps","reps":5,"weight_kg":60}]}]}') $$,
+select throws_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0003","title":"T","blocks":[{"items":[{"movement_name":"Squat","kind":"reps","reps":5,"weight_kg":60}]}]}') $$,
   'MCPV1', 'block 1, item 1: unknown field "weight_kg"; a follow-along plan has no weights, which belong in the runner''s gym log',
   'a weight is refused by name and sent to the gym log');
 select throws_ok($$ select mcp_update_session_plan('3e000000-0000-4000-8000-000000000001', now(), '{"title":"X","is_public":true}') $$,
@@ -141,6 +141,11 @@ reset role;
 select is((select title from session_plans where id = '3e000000-0000-4000-8000-000000000001'), 'Renamed', 'a refused update writes nothing');
 
 -- ── 4. request_id ──
+set local role mcp_connector;
+select throws_ok($$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold"}]}]}') $$,
+  'MCPV1', 'request_id is required: send a new UUID with every create, and the same one only to retry a create whose reply was lost',
+  'a create without a request_id is refused, even called directly');
+reset role;
 create temporary table made (k text primary key, id uuid, repeated boolean) on commit drop;
 grant all on made to mcp_connector;
 set local role mcp_connector;
@@ -165,21 +170,21 @@ select throws_ok($$ select mcp_create_session_plan('{"request_id":"retry-0001","
   'a late retry does not bring a deleted plan back');
 
 -- ── 5. Runs and lifting sessions ──
-select throws_like($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Easy jog", "kind": "flow", "duration_s": 300}, {"movement_name": "Run at 5K pace", "kind": "flow", "duration_s": 900}, {"movement_name": "Cool-down stretch", "kind": "flow", "duration_s": 300}]}]}') $$,
+select throws_like($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0004","title": "T", "blocks": [{"items": [{"movement_name": "Easy jog", "kind": "flow", "duration_s": 300}, {"movement_name": "Run at 5K pace", "kind": "flow", "duration_s": 900}, {"movement_name": "Cool-down stretch", "kind": "flow", "duration_s": 300}]}]}') $$,
   'this is a run,%', 'a mostly-running session is refused');
-select throws_like($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Jog", "kind": "flow", "duration_s": 60}, {"movement_name": "Walk", "kind": "flow", "duration_s": 120}, {"movement_name": "Jog", "kind": "flow", "duration_s": 60}, {"movement_name": "Brisk walk", "kind": "flow", "duration_s": 120}]}]}') $$,
+select throws_like($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0005","title": "T", "blocks": [{"items": [{"movement_name": "Jog", "kind": "flow", "duration_s": 60}, {"movement_name": "Walk", "kind": "flow", "duration_s": 120}, {"movement_name": "Jog", "kind": "flow", "duration_s": 60}, {"movement_name": "Brisk walk", "kind": "flow", "duration_s": 120}]}]}') $$,
   'this is a run,%', 'run and walk intervals are refused');
-select throws_like($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Treadmill run", "kind": "flow", "duration_s": 2100}]}]}') $$,
+select throws_like($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0006","title": "T", "blocks": [{"items": [{"movement_name": "Treadmill run", "kind": "flow", "duration_s": 2100}]}]}') $$,
   'this is a run,%', 'a single treadmill run is refused');
-select throws_like($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Back squat 60 kg", "kind": "reps", "reps": 5}, {"movement_name": "Bench press @ 135 lb", "kind": "reps", "reps": 5}, {"movement_name": "Plank walk-out", "kind": "reps", "reps": 8}]}]}') $$,
+select throws_like($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0007","title": "T", "blocks": [{"items": [{"movement_name": "Back squat 60 kg", "kind": "reps", "reps": 5}, {"movement_name": "Bench press @ 135 lb", "kind": "reps", "reps": 5}, {"movement_name": "Plank walk-out", "kind": "reps", "reps": 8}]}]}') $$,
   'this is a lifting session with loads,%', 'a session of loaded lifts is refused');
-select throws_like($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Deadlift", "kind": "reps", "reps": 5, "cue": "80% of 1RM"}, {"movement_name": "Row", "kind": "reps", "reps": 8, "cue": "40kg"}]}]}') $$,
+select throws_like($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0008","title": "T", "blocks": [{"items": [{"movement_name": "Deadlift", "kind": "reps", "reps": 5, "cue": "80% of 1RM"}, {"movement_name": "Row", "kind": "reps", "reps": 8, "cue": "40kg"}]}]}') $$,
   'this is a lifting session with loads,%', 'loads hidden in cues are refused');
-select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Warm-up jog", "kind": "flow", "duration_s": 300}, {"movement_name": "Hip circles", "kind": "flow", "duration_s": 60}, {"movement_name": "Glute bridge", "kind": "reps", "reps": 12}, {"movement_name": "Side plank", "kind": "flow", "duration_s": 240}]}]}') $$, 'a routine with a short warm-up jog is allowed');
-select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Warm-up jog", "kind": "flow", "duration_s": 600}, {"movement_name": "Mobility flow", "kind": "flow", "duration_s": 900}]}]}') $$, 'a ten-minute jog that is not most of the work is allowed');
-select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Post-run calf stretch", "kind": "flow", "duration_s": 400}, {"movement_name": "Runner''s lunge", "kind": "flow", "duration_s": 400}, {"movement_name": "Running lunge stretch", "kind": "flow", "duration_s": 400}]}]}') $$, 'mobility work that mentions running is allowed');
-select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Run on the spot", "kind": "flow", "duration_s": 300}, {"movement_name": "Bear walk", "kind": "flow", "duration_s": 300}]}]}') $$, 'running on the spot and walking drills are allowed');
-select lives_ok($$ select mcp_create_session_plan('{"title": "T", "blocks": [{"items": [{"movement_name": "Kettlebell halo 8 kg", "kind": "reps", "reps": 8}, {"movement_name": "Cat-cow", "kind": "flow", "duration_s": 60}, {"movement_name": "Pigeon", "kind": "flow", "duration_s": 120}]}]}') $$, 'one weighted move in a mobility routine is allowed');
+select lives_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0009","title": "T", "blocks": [{"items": [{"movement_name": "Warm-up jog", "kind": "flow", "duration_s": 300}, {"movement_name": "Hip circles", "kind": "flow", "duration_s": 60}, {"movement_name": "Glute bridge", "kind": "reps", "reps": 12}, {"movement_name": "Side plank", "kind": "flow", "duration_s": 240}]}]}') $$, 'a routine with a short warm-up jog is allowed');
+select lives_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0010","title": "T", "blocks": [{"items": [{"movement_name": "Warm-up jog", "kind": "flow", "duration_s": 600}, {"movement_name": "Mobility flow", "kind": "flow", "duration_s": 900}]}]}') $$, 'a ten-minute jog that is not most of the work is allowed');
+select lives_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0011","title": "T", "blocks": [{"items": [{"movement_name": "Post-run calf stretch", "kind": "flow", "duration_s": 400}, {"movement_name": "Runner''s lunge", "kind": "flow", "duration_s": 400}, {"movement_name": "Running lunge stretch", "kind": "flow", "duration_s": 400}]}]}') $$, 'mobility work that mentions running is allowed');
+select lives_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0012","title": "T", "blocks": [{"items": [{"movement_name": "Run on the spot", "kind": "flow", "duration_s": 300}, {"movement_name": "Bear walk", "kind": "flow", "duration_s": 300}]}]}') $$, 'running on the spot and walking drills are allowed');
+select lives_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0013","title": "T", "blocks": [{"items": [{"movement_name": "Kettlebell halo 8 kg", "kind": "reps", "reps": 8}, {"movement_name": "Cat-cow", "kind": "flow", "duration_s": 60}, {"movement_name": "Pigeon", "kind": "flow", "duration_s": 120}]}]}') $$, 'one weighted move in a mobility routine is allowed');
 
 
 -- ── 1b. Larger plans ──

@@ -21,7 +21,7 @@
 --   * The length limits are the tables' own (20270503000001). The tempo limit
 --     was 60 here and 16 on the column, so a longer one failed as a database
 --     error rather than a message.
---   * A create takes a request_id, kept with a hash of the payload in
+--   * A create needs a request_id (refused without one), kept with a hash of the payload in
 --     private.mcp_session_plan_requests: a repeat returns the first plan and
 --     spends nothing, and the same id with other content is refused.
 --   * A create whose moves are a run, or a lifting session with loads, is
@@ -493,29 +493,33 @@ begin
   end if;
   v_plan := payload - 'request_id';
 
-  if payload ? 'request_id' and jsonb_typeof(payload -> 'request_id') <> 'null' then
-    if jsonb_typeof(payload -> 'request_id') <> 'string'
-       or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
-      raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID' using errcode = 'MCPV1';
+  -- Required here as well as in the tool's schema: a connector token can call
+  -- this function directly, and a create without one has no retry safety.
+  if not payload ? 'request_id' or jsonb_typeof(payload -> 'request_id') = 'null' then
+    raise exception 'request_id is required: send a new UUID with every create, and the same one only to retry a create whose reply was lost'
+      using errcode = 'MCPV1';
+  end if;
+  if jsonb_typeof(payload -> 'request_id') <> 'string'
+     or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
+    raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID' using errcode = 'MCPV1';
+  end if;
+  v_request := payload ->> 'request_id';
+  v_hash := encode(sha256(convert_to(jsonb_strip_nulls(v_plan)::text, 'UTF8')), 'hex');
+  perform pg_advisory_xact_lock(hashtextextended('mcp_create_session_plan:' || v_uid || ':' || v_request, 0));
+  select r.payload_hash, r.plan_id into v_first_hash, v_id
+    from private.mcp_session_plan_requests r
+   where r.user_id = v_uid and r.request_id = v_request;
+  if found then
+    if v_first_hash <> v_hash then
+      raise exception 'this request_id already created a different plan; send a new request_id for a new plan, or use update_session_plan to change that one'
+        using errcode = 'MCPV1';
     end if;
-    v_request := payload ->> 'request_id';
-    v_hash := encode(sha256(convert_to(jsonb_strip_nulls(v_plan)::text, 'UTF8')), 'hex');
-    perform pg_advisory_xact_lock(hashtextextended('mcp_create_session_plan:' || v_uid || ':' || v_request, 0));
-    select r.payload_hash, r.plan_id into v_first_hash, v_id
-      from private.mcp_session_plan_requests r
-     where r.user_id = v_uid and r.request_id = v_request;
-    if found then
-      if v_first_hash <> v_hash then
-        raise exception 'this request_id already created a different plan; send a new request_id for a new plan, or use update_session_plan to change that one'
-          using errcode = 'MCPV1';
-      end if;
-      if v_id is null then
-        raise exception 'the plan this request_id created has since been deleted; send a new request_id to create it again'
-          using errcode = 'MCPV1';
-      end if;
-      return query select p.id, p.updated_at, true from public.session_plans p where p.id = v_id;
-      return;
+    if v_id is null then
+      raise exception 'the plan this request_id created has since been deleted; send a new request_id to create it again'
+        using errcode = 'MCPV1';
     end if;
+    return query select p.id, p.updated_at, true from public.session_plans p where p.id = v_id;
+    return;
   end if;
 
   -- The counter first: its row lock holds a second create by the same user
