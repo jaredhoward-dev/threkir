@@ -63,8 +63,9 @@ class ServerRefresh {
     if (busy?.value == false && _owed) unawaited(refresh());
   }
 
-  /// Never throws. [force] is a runner asking for it.
-  Future<void> refresh({bool force = false}) {
+  /// Never throws. [force] is a runner asking for it; [only] limits it to
+  /// those reads (the launch, which reads the settings itself).
+  Future<void> refresh({bool force = false, Set<String>? only}) {
     final running = _running;
     if (running != null) return running;
     if (!signedIn()) return Future.value();
@@ -79,27 +80,36 @@ class ServerRefresh {
     }
     _owed = false;
     late final Future<void> run;
-    run = _readAll().whenComplete(() {
+    run = _readAll(only).whenComplete(() {
       if (identical(_running, run)) _running = null;
     });
     return _running = run;
   }
 
-  Future<void> _readAll() async {
+  /// For a read to ask before it applies what it read: a run started while it
+  /// was out is left alone, and the refresh made again when the run ends.
+  bool get mayApply {
+    if (busy?.value != true) return true;
+    _owed = true;
+    return false;
+  }
+
+  Future<void> _readAll(Set<String>? only) async {
     final startedAt = _now();
     var reached = false;
     await Future.wait([
       for (final MapEntry(key: name, value: read) in reads.entries)
-        _readOne(name, read).then((answered) {
-          if (!answered || reached) return;
-          reached = true;
-          _answeredAt = startedAt;
-          try {
-            onServerReached();
-          } catch (e) {
-            debugPrint('server refresh: telling the plan readers failed: $e');
-          }
-        }),
+        if (only == null || only.contains(name))
+          _readOne(name, read).then((answered) {
+            if (!answered || reached || !mayApply) return;
+            reached = true;
+            _answeredAt = startedAt;
+            try {
+              onServerReached();
+            } catch (e) {
+              debugPrint('server refresh: telling the plan readers failed: $e');
+            }
+          }),
     ]);
   }
 

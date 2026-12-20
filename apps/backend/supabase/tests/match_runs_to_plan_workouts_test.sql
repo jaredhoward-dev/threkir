@@ -246,29 +246,29 @@ begin
   w := pg_temp.mk_plan(u, 'active');
   -- Started as the 20th's session by a phone that had not seen it move to the
   -- 23rd; today's session is now another workout.
-  insert into t values ('moved', pg_temp.mk_workout(w, '2031-01-23', 'tempo', 8000));
-  insert into t values ('moved_today', pg_temp.mk_workout(w, '2031-01-20', 'easy', 8000));
-  insert into t values ('moved_run', pg_temp.mk_run(u, '2031-01-20 08:00:00+00', 8000,
-    jsonb_build_object('plan_workout_id', (select v from t where k = 'moved'), 'plan_workout_date', '2031-01-20')));
+  insert into t values ('pwd_moved', pg_temp.mk_workout(w, '2031-01-23', 'tempo', 8000));
+  insert into t values ('pwd_moved_today', pg_temp.mk_workout(w, '2031-01-20', 'easy', 8000));
+  insert into t values ('pwd_moved_run', pg_temp.mk_run(u, '2031-01-20 08:00:00+00', 8000,
+    jsonb_build_object('plan_workout_id', (select v from t where k = 'pwd_moved'), 'plan_workout_date', '2031-01-20')));
 
   -- Run early on purpose: the date the device held is still the workout's.
-  insert into t values ('early', pg_temp.mk_workout(w, '2031-01-28', 'easy', 8000));
-  insert into t values ('early_run', pg_temp.mk_run(u, '2031-01-27 08:00:00+00', 2000,
-    jsonb_build_object('plan_workout_id', (select v from t where k = 'early'), 'plan_workout_date', '2031-01-28')));
+  insert into t values ('pwd_early', pg_temp.mk_workout(w, '2031-01-28', 'easy', 8000));
+  insert into t values ('pwd_early_run', pg_temp.mk_run(u, '2031-01-27 08:00:00+00', 2000,
+    jsonb_build_object('plan_workout_id', (select v from t where k = 'pwd_early'), 'plan_workout_date', '2031-01-28')));
 
-  insert into t values ('baddate', pg_temp.mk_workout(w, '2031-01-30', 'easy', 8000));
-  insert into t values ('baddate_run', pg_temp.mk_run(u, '2031-01-29 08:00:00+00', 2000,
-    jsonb_build_object('plan_workout_id', (select v from t where k = 'baddate'), 'plan_workout_date', 'soon')));
+  insert into t values ('pwd_baddate', pg_temp.mk_workout(w, '2031-01-30', 'easy', 8000));
+  insert into t values ('pwd_baddate_run', pg_temp.mk_run(u, '2031-01-29 08:00:00+00', 2000,
+    jsonb_build_object('plan_workout_id', (select v from t where k = 'pwd_baddate'), 'plan_workout_date', 'soon')));
 end;
 $$;
 
-select is(pg_temp.linked((select v from t where k = 'moved')), null,
+select is(pg_temp.linked((select v from t where k = 'pwd_moved')), null,
   'a run never completes the day its workout was moved to');
-select is(pg_temp.linked((select v from t where k = 'moved_today')), (select v from t where k = 'moved_run'),
+select is(pg_temp.linked((select v from t where k = 'pwd_moved_today')), (select v from t where k = 'pwd_moved_run'),
   'it completes the workout on the day it was run, by the same-day rule');
-select is(pg_temp.linked((select v from t where k = 'early')), (select v from t where k = 'early_run'),
+select is(pg_temp.linked((select v from t where k = 'pwd_early')), (select v from t where k = 'pwd_early_run'),
   'a workout run early on purpose still links');
-select is(pg_temp.linked((select v from t where k = 'baddate')), (select v from t where k = 'baddate_run'),
+select is(pg_temp.linked((select v from t where k = 'pwd_baddate')), (select v from t where k = 'pwd_baddate_run'),
   'a malformed plan_workout_date is ignored');
 
 -- ─────────── two runs on one day ───────────

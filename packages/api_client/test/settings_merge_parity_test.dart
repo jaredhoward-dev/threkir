@@ -34,6 +34,40 @@ void main() {
       });
     });
 
+    test('new_weekly_goal is decided over the bag and never stored', () {
+      final claim = <String, dynamic>{
+        'id': 'g',
+        'distance_m': 30000,
+        'moved_id': 'mv',
+        'if_taken': 'keep',
+        'entry': {'period': 'week', 'distance_m': 30000},
+        'extras': null,
+      };
+      expect(
+        SettingsService.applyPrefsChanges({
+          'run_goals': {
+            'weekly': {'period': 'week', 'run_count': 2}
+          }
+        }, {'new_weekly_goal': claim}),
+        {
+          'weekly_mileage_goal_m': 30000,
+          'run_goals': {
+            'mv': {'period': 'week', 'run_count': 2}
+          },
+        },
+      );
+      expect(
+        SettingsService.applyPrefsChanges({'weekly_mileage_goal_m': 1},
+            {'new_weekly_goal': {...claim, 'if_taken': 'drop'}}),
+        {'weekly_mileage_goal_m': 1},
+      );
+      expect(
+        SettingsService.applyPrefsChanges(
+            const {}, {'new_weekly_goal': {...claim, 'distance_m': 0}}),
+        isEmpty,
+      );
+    });
+
     test('run_goals merges goal by goal, null removing one', () {
       final base = <String, dynamic>{
         'run_goals': {

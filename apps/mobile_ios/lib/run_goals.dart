@@ -1,3 +1,5 @@
+import 'package:api_client/api_client.dart' show SettingsKeys;
+
 import 'goals.dart';
 import 'weekly_goal.dart' show kWeeklyGoalKey;
 
@@ -28,11 +30,11 @@ Map<String, dynamic>? _asObject(Object? v) =>
     v is Map ? v.map((k, e) => MapEntry(k.toString(), e)) : null;
 
 bool _isMeasurable(RunGoal g) => [
-      g.distanceMetres,
-      g.timeSeconds,
-      g.avgPaceSecPerKm,
-      g.runCount,
-    ].any((v) => _positive(v) != null);
+  g.distanceMetres,
+  g.timeSeconds,
+  g.avgPaceSecPerKm,
+  g.runCount,
+].any((v) => _positive(v) != null);
 
 /// A whole number is written as one, as web writes it.
 num _wire(double v) => v == v.roundToDouble() ? v.toInt() : v;
@@ -79,12 +81,15 @@ RunGoal? goalFromEntry(String id, Object? value) {
 /// them in the same order.
 List<RunGoal> goalsFromBag(Map<String, dynamic> bag) {
   final stored = _asObject(bag[kRunGoalsKey]) ?? const <String, dynamic>{};
-  final out = <RunGoal>[
-    for (final e in stored.entries)
-      if (e.key != kWeeklyGoalId) ?goalFromEntry(e.key, e.value),
-  ]..sort((a, b) => a.period != b.period
-      ? (a.period == GoalPeriod.week ? -1 : 1)
-      : a.id.compareTo(b.id));
+  final out =
+      <RunGoal>[
+        for (final e in stored.entries)
+          if (e.key != kWeeklyGoalId) ?goalFromEntry(e.key, e.value),
+      ]..sort(
+        (a, b) => a.period != b.period
+            ? (a.period == GoalPeriod.week ? -1 : 1)
+            : a.id.compareTo(b.id),
+      );
   final weekly = goalFromEntry(kWeeklyGoalId, {
     ...?_asObject(stored[kWeeklyGoalId]),
     'period': 'week',
@@ -95,30 +100,47 @@ List<RunGoal> goalsFromBag(Map<String, dynamic> bag) {
 
 /// What the weekly distance goal carries besides its distance, or null.
 Map<String, dynamic>? _weeklyExtras(RunGoal g) {
-  final e = goalToEntry(RunGoal(
-    id: g.id,
-    period: GoalPeriod.week,
-    title: g.title,
-    timeSeconds: g.timeSeconds,
-    avgPaceSecPerKm: g.avgPaceSecPerKm,
-    runCount: g.runCount,
-  ));
+  final e = goalToEntry(
+    RunGoal(
+      id: g.id,
+      period: GoalPeriod.week,
+      title: g.title,
+      timeSeconds: g.timeSeconds,
+      avgPaceSecPerKm: g.avgPaceSecPerKm,
+      runCount: g.runCount,
+    ),
+  );
   return e.length > 1 ? e : null;
 }
 
-/// The settings change that saves [goal] over [bag]. A goal with no target is
-/// removed. The first weekly goal with a distance becomes the weekly distance
-/// goal; the weekly distance goal edited into anything else moves to [newId].
-Map<String, dynamic> goalSaveChanges(
+/// Asks the server to make [goal] the weekly distance goal when none is set
+/// there, and otherwise to keep it as a goal of its own (`'keep'`) or drop all
+/// but its other targets (`'drop'`). Whether one is set is the server's call:
+/// this device's copy of the settings may be behind another device's.
+Map<String, dynamic> _newWeeklyGoal(
   RunGoal goal,
-  Map<String, dynamic> bag,
+  double distance,
   String newId,
-) {
+  String ifTaken,
+) => {
+  SettingsKeys.newWeeklyGoal: {
+    'id': goal.id,
+    'distance_m': distance.round(),
+    'entry': goalToEntry(goal),
+    'extras': _weeklyExtras(goal),
+    'moved_id': newId,
+    'if_taken': ifTaken,
+  },
+};
+
+/// The settings change that saves [goal]. A goal with no target is removed.
+/// A weekly goal with a distance becomes the weekly distance goal if the
+/// server has none ([_newWeeklyGoal]); the weekly distance goal edited into
+/// anything else moves to [newId].
+Map<String, dynamic> goalSaveChanges(RunGoal goal, String newId) {
   if (!_isMeasurable(goal)) return goalRemoveChanges(goal.id);
   final distance = _positive(goal.distanceMetres);
   final weeklyDistance = goal.period == GoalPeriod.week ? distance : null;
-  final held =
-      goalsFromBag(bag).where((g) => g.id == kWeeklyGoalId).firstOrNull;
 
   if (goal.id == kWeeklyGoalId) {
     if (weeklyDistance != null) {
@@ -132,15 +154,8 @@ Map<String, dynamic> goalSaveChanges(
       kRunGoalsKey: {kWeeklyGoalId: null, newId: goalToEntry(goal)},
     };
   }
-  if (weeklyDistance != null && held?.distanceMetres == null) {
-    return {
-      kWeeklyGoalKey: weeklyDistance.round(),
-      kRunGoalsKey: {
-        goal.id: null,
-        kWeeklyGoalId: _weeklyExtras(goal),
-        if (held != null) newId: goalToEntry(held),
-      },
-    };
+  if (weeklyDistance != null) {
+    return _newWeeklyGoal(goal, weeklyDistance, newId, 'keep');
   }
   return {
     kRunGoalsKey: {goal.id: goalToEntry(goal)},
@@ -148,9 +163,9 @@ Map<String, dynamic> goalSaveChanges(
 }
 
 Map<String, dynamic> goalRemoveChanges(String id) => {
-      if (id == kWeeklyGoalId) kWeeklyGoalKey: null,
-      kRunGoalsKey: {id: null},
-    };
+  if (id == kWeeklyGoalId) kWeeklyGoalKey: null,
+  kRunGoalsKey: {id: null},
+};
 
 bool _sameTargets(RunGoal a, RunGoal b) =>
     a.period == b.period &&
@@ -163,33 +178,47 @@ bool _sameTargets(RunGoal a, RunGoal b) =>
 /// which must be the server's copy; null when the server lacks none of them.
 /// The server's value always wins over this device's, and nothing is dropped:
 ///
-/// - a weekly distance goal fills an unset `weekly_mileage_goal_m`. When the
-///   server has another figure, [weeklyIsCopy] says whether this device's was
-///   only ever a copy of that setting (the phone), so the old figure goes, or
-///   a goal of its own (web), so it is kept as a second one;
+/// - a weekly distance goal becomes the weekly distance goal when the server
+///   has none at the moment it applies the change. When it has one,
+///   [weeklyIsCopy] says whether this device's was only ever a copy of that
+///   setting (the phone), so the old figure goes, or a goal of its own (web),
+///   so it is kept as a second one;
+/// - a copy whose figure the server held when this device last read it
+///   ([weeklyLastSeen]) and holds no longer was cleared elsewhere, and stays
+///   cleared;
 /// - a goal the server already holds, by id or by the same targets, is left.
 Map<String, dynamic>? goalMigrationChanges(
   List<RunGoal> local,
   Map<String, dynamic> bag, {
   required bool weeklyIsCopy,
+  Object? weeklyLastSeen,
 }) {
   final held = goalsFromBag(bag);
   final goals = <String, dynamic>{};
-  int? weekly;
+  Map<String, dynamic>? claim;
   var weeklySeen = false;
   for (final g in local) {
-    final distance = _positive(g.distanceMetres);
-    final isFirstWeekly =
-        g.period == GoalPeriod.week && distance != null && !weeklySeen;
-    if (isFirstWeekly) weeklySeen = true;
+    final weeklyMetres = g.period == GoalPeriod.week && !weeklySeen
+        ? _positive(g.distanceMetres)
+        : null;
+    if (weeklyMetres != null) weeklySeen = true;
     if (!_isMeasurable(g) ||
         held.any((h) => h.id == g.id || _sameTargets(h, g))) {
       continue;
     }
-    if (isFirstWeekly) {
+    if (weeklyMetres != null) {
       final current = _positive(bag[kWeeklyGoalKey]);
-      if (current == null) weekly = distance.round();
-      if (current == null || weeklyIsCopy || current == distance.round()) {
+      if (current == null) {
+        if (weeklyIsCopy && _positive(weeklyLastSeen) != null) continue;
+        claim = _newWeeklyGoal(
+          g,
+          weeklyMetres,
+          '${g.id}-moved',
+          weeklyIsCopy ? 'drop' : 'keep',
+        );
+        continue;
+      }
+      if (weeklyIsCopy || current == weeklyMetres.round()) {
         final extras = _weeklyExtras(g);
         final taken = _asObject(bag[kRunGoalsKey])?[kWeeklyGoalId];
         if (extras != null && taken == null) goals[kWeeklyGoalId] = extras;
@@ -200,7 +229,7 @@ Map<String, dynamic>? goalMigrationChanges(
     held.add(g);
   }
   final changes = <String, dynamic>{
-    if (weekly != null) kWeeklyGoalKey: weekly,
+    ...?claim,
     if (goals.isNotEmpty) kRunGoalsKey: goals,
   };
   return changes.isEmpty ? null : changes;

@@ -14,7 +14,7 @@ import {
 	goalsFromBag,
 } from './run_goals';
 
-const save = (bag: JsonObject, g: RunGoal) => applyPrefsChanges(bag, goalSaveChanges(g, bag, 'fresh'));
+const save = (bag: JsonObject, g: RunGoal) => applyPrefsChanges(bag, goalSaveChanges(g, 'fresh'));
 
 test('the stored keys', () => {
 	assert.equal(RUN_GOALS_KEY, 'run_goals');
@@ -83,11 +83,7 @@ test('goalSaveChanges — a second weekly distance is a goal of its own', () => 
 
 test('goalSaveChanges — a change names only its own goal', () => {
 	assert.deepEqual(
-		goalSaveChanges(
-			{ id: 'g2', period: 'month', timeSeconds: 7200 },
-			{ run_goals: { other: { period: 'week', run_count: 3 } } },
-			'fresh',
-		),
+		goalSaveChanges({ id: 'g2', period: 'month', timeSeconds: 7200 }, 'fresh'),
 		{ run_goals: { g2: { period: 'month', time_s: 7200 } } },
 	);
 });
@@ -116,6 +112,17 @@ test('goalSaveChanges — a new weekly distance keeps the targets a cleared one 
 	});
 });
 
+test('goalSaveChanges — whether a weekly goal is set is the server\'s call, not this copy\'s', () => {
+	const g: RunGoal = { id: 'g1', period: 'week', distanceMetres: 30000 };
+	const changes = goalSaveChanges(g, 'fresh');
+	assert.deepEqual(Object.keys(changes), ['new_weekly_goal']);
+	// The same change over a bag another device has since filled keeps both.
+	assert.deepEqual(applyPrefsChanges({ weekly_mileage_goal_m: 45000 }, changes), {
+		weekly_mileage_goal_m: 45000,
+		run_goals: { g1: { period: 'week', distance_m: 30000 } },
+	});
+});
+
 test('goalSaveChanges — a goal with no target is removed', () => {
 	assert.deepEqual(save({ run_goals: { g: { period: 'week', run_count: 4 } } }, { id: 'g', period: 'week' }), {
 		run_goals: {},
@@ -134,13 +141,16 @@ test('goalRemoveChanges — the weekly distance goal clears both settings', () =
 
 test('goalMigrationChanges — an unset weekly goal is filled, the rest keep their ids', () => {
 	assert.deepEqual(
-		goalMigrationChanges(
-			[
-				{ id: 'a', period: 'week', distanceMetres: 30000, runCount: 4 },
-				{ id: 'b', period: 'month', timeSeconds: 36000 },
-			],
+		applyPrefsChanges(
 			{},
-			{ weeklyIsCopy: true },
+			goalMigrationChanges(
+				[
+					{ id: 'a', period: 'week', distanceMetres: 30000, runCount: 4 },
+					{ id: 'b', period: 'month', timeSeconds: 36000 },
+				],
+				{},
+				{ weeklyIsCopy: true },
+			)!,
 		),
 		{
 			weekly_mileage_goal_m: 30000,
@@ -150,6 +160,16 @@ test('goalMigrationChanges — an unset weekly goal is filled, the rest keep the
 			},
 		},
 	);
+});
+
+test('goalMigrationChanges — a copy of a figure cleared elsewhere since stays cleared', () => {
+	const local: RunGoal[] = [
+		{ id: 'a', period: 'week', distanceMetres: 30000 },
+		{ id: 'b', period: 'month', runCount: 12 },
+	];
+	assert.deepEqual(goalMigrationChanges(local, {}, { weeklyIsCopy: true, weeklyLastSeen: 30000 }), {
+		run_goals: { b: { period: 'month', run_count: 12 } },
+	});
 });
 
 test('goalMigrationChanges — the server figure wins over a stale copy, whose other targets stay', () => {

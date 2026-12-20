@@ -15,7 +15,7 @@
 
 begin;
 
-select plan(18);
+select plan(24);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -131,7 +131,43 @@ select is(
   (select prefs ? 'run_goals' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
   false, 'a null setting still removes every goal');
 
--- 18. anon has no execute grant.
+-- 18-23. `new_weekly_goal` is decided on the server, never stored.
+select merge_my_settings('{"weekly_mileage_goal_m": null, "run_goals": {"weekly": {"period": "week", "run_count": 3}}}'::jsonb);
+select merge_my_settings(jsonb_build_object('new_weekly_goal', jsonb_build_object(
+  'id', 'web1', 'distance_m', 30000.4, 'moved_id', 'mv1', 'if_taken', 'keep',
+  'entry', '{"period": "week", "distance_m": 30000.4, "title": "Base"}'::jsonb,
+  'extras', '{"period": "week", "title": "Base"}'::jsonb)));
+select is(
+  (select prefs - 'privacy_zones' - 'hr_zones' - 'time_zone' - 'weight_unit' from user_settings
+    where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01') - 'locale',
+  '{"weekly_mileage_goal_m": 30000, "run_goals": {"weekly": {"period": "week", "title": "Base"}, "mv1": {"period": "week", "run_count": 3}}}'::jsonb,
+  'with no figure set the goal becomes the weekly one, and a weekly entry held without a figure moves aside');
+select is(
+  (select prefs ? 'new_weekly_goal' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  false, 'the request itself is never stored');
+-- A second device still believing no weekly figure is set.
+select merge_my_settings(jsonb_build_object('new_weekly_goal', jsonb_build_object(
+  'id', 'phone1', 'distance_m', 45000, 'moved_id', 'mv2', 'if_taken', 'keep',
+  'entry', '{"period": "week", "distance_m": 45000}'::jsonb, 'extras', null)));
+select is(
+  (select (prefs ->> 'weekly_mileage_goal_m') || '/' || (prefs -> 'run_goals' -> 'phone1' ->> 'distance_m')
+     from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '30000/45000', 'a figure already set is kept, and the late goal is a second one');
+select merge_my_settings(jsonb_build_object('new_weekly_goal', jsonb_build_object(
+  'id', 'old', 'distance_m', 20000, 'moved_id', 'mv3', 'if_taken', 'drop',
+  'entry', '{"period": "week", "distance_m": 20000}'::jsonb, 'extras', null)));
+select is(
+  (select prefs -> 'run_goals' ? 'old' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  false, 'an old copy of the figure is dropped when one is set');
+select is(
+  (select prefs ->> 'weekly_mileage_goal_m' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '30000', 'and never replaces it');
+select merge_my_settings('{"new_weekly_goal": {"id": "x", "distance_m": -5, "entry": {}}}'::jsonb);
+select is(
+  (select prefs ->> 'weekly_mileage_goal_m' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '30000', 'a malformed request changes nothing');
+
+-- 24. anon has no execute grant.
 set local role anon;
 set local "request.jwt.claims" = '{"role":"anon"}';
 select throws_ok(
