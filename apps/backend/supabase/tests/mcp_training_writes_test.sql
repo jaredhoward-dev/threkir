@@ -1,5 +1,5 @@
 -- Pins migration 20280221110000 (decisions § 3045): the Claude connector logs
--- a manual run and moves a planned workout for its own user.
+-- a manual run for its own user.
 --
 --   1. With a live grant session and the `mcp_training_write` flag on, a
 --      manual run is inserted as the app's Add run writes it, private unless
@@ -13,17 +13,11 @@
 --      on a bike (36 s/km) while the boundary itself is logged.
 --   2b. A repeated request_id returns the first run and writes nothing.
 --   3. Creates stop at 30 a UTC day, spending nothing when refused.
---   4. A planned workout of the caller's own moves, trading days with the
---      row on the new day; a same-day move changes nothing.
---   5. Another runner's workout and a template's are refused as not found; a
---      completed workout, a day held by a completed workout or a race, a day
---      outside the plan week and a day already past are refused. A skipped
---      workout moves, and is traded, keeping its skip, as the app's picker
---      allows (plan_move.ts).
---   6. The flag off, or the session gone, refuses both writes.
---   7. Neither `authenticated` nor `anon` can call them.
+--   4. The flag off, or the session gone, refuses the write.
+--   5. Neither `authenticated` nor `anon` can call it.
+-- Changes to a plan are plan_change_drafts_test.sql (decisions § 3113).
 begin;
-select plan(60);
+select plan(40);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -208,87 +202,25 @@ select is((select sum(count)::int from rate_limits
             where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 30,
   'the refused run spent nothing');
 
--- ── 4. Move a planned workout ──
-set local role mcp_connector;
-select is((select swapped_workout_id from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-06')),
-  '3e000000-0000-4000-8000-000000000024'::uuid, 'moving onto a rest day trades days with it, and names the rest day');
-reset role;
-select is((select scheduled_date from plan_workouts where id = '3e000000-0000-4000-8000-000000000022'), '2031-03-06'::date,
-  'the workout is on its new day');
-select is((select scheduled_date from plan_workouts where id = '3e000000-0000-4000-8000-000000000024'), '2031-03-04'::date,
-  'the rest day took the old day');
-set local role mcp_connector;
-select is((select row(from_date, to_date, swapped_workout_id)::text
-             from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-06')),
-  row('2031-03-06'::date, '2031-03-06'::date, null::uuid)::text, 'a move to the day it is already on changes nothing');
-
--- ── 5. Refusals ──
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000051', '2031-03-05') $$,
-  'MCPN1', 'No planned workout of yours has that id.', 'another runner''s workout is refused as not found');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000041', '2031-03-05') $$,
-  'MCPN1', 'No planned workout of yours has that id.', 'a template''s workout is refused as not found');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000023', '2031-03-03') $$,
-  'MCPV1', 'That workout is done, so it keeps its day.', 'a completed workout keeps its day');
-select is((select swapped_workout_id from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000025', '2031-03-03')),
-  '3e000000-0000-4000-8000-000000000021'::uuid, 'a skipped workout moves, as the app''s picker allows, trading days with the rest day');
-reset role;
-select ok((select scheduled_date = '2031-03-03' and skipped_at is not null
-             from plan_workouts where id = '3e000000-0000-4000-8000-000000000025'),
-  'the skipped workout is on its new day and still skipped');
-set local role mcp_connector;
-select is((select swapped_workout_id from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-03')),
-  '3e000000-0000-4000-8000-000000000025'::uuid, 'a day held by a skipped workout is offered, as in the app, and the two trade days');
-reset role;
-select ok((select scheduled_date = '2031-03-06' and skipped_at is not null
-             from plan_workouts where id = '3e000000-0000-4000-8000-000000000025')
-          and (select scheduled_date = '2031-03-03' and skipped_at is null
-                 from plan_workouts where id = '3e000000-0000-4000-8000-000000000022'),
-  'the skip stays with the skipped workout on its traded day');
-set local role mcp_connector;
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-05') $$,
-  'MCPV1', 'The workout on 2031-03-05 is done, so it keeps its day.', 'a day held by a completed workout is refused');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-08') $$,
-  'MCPV1', 'A race is on 2031-03-08, so it keeps its day.', 'a day held by a race is refused');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-10') $$,
-  'MCPV1', 'A workout moves only within its own plan week, 2031-03-03 to 2031-03-09.', 'a day outside the plan week is refused');
-select throws_like(
-  format($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000031', %L) $$, current_date - 1),
-  '% is already past; a workout can move only to today or later.', 'a day already past is refused');
-select lives_ok(
-  format($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000031', %L) $$, current_date),
-  'a move to today is allowed');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', null) $$,
-  'MCPV1', 'A new date is required.', 'a missing date is refused');
-reset role;
-select is((select scheduled_date from plan_workouts where id = '3e000000-0000-4000-8000-000000000026'), '2031-03-08'::date,
-  'the race kept its day');
-
--- ── 6. Flag off, then session gone ──
+-- ── 4. Flag off, then session gone ──
 update private.feature_flags set enabled = false where name = 'mcp_training_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
   'MCPF1', 'Changing your training from Claude is not switched on.', 'logging is refused with the flag off');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-04') $$,
-  'MCPF1', 'Changing your training from Claude is not switched on.', 'moving is refused with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_training_write';
 delete from auth.sessions where id = '3e000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
   'MCPF1', 'Access to Threkir was revoked or has expired; reconnect the connector.', 'logging is refused once the session is gone');
-select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-04') $$,
-  'MCPF1', 'Access to Threkir was revoked or has expired; reconnect the connector.', 'moving is refused once the session is gone');
 
--- ── 7. Not for first-party sessions ──
+-- ── 5. Not for first-party sessions ──
 reset role;
 select ok(not has_function_privilege('authenticated', 'public.mcp_log_manual_run(jsonb)', 'execute')
-          and not has_function_privilege('authenticated', 'public.mcp_move_planned_workout(uuid, date)', 'execute')
-          and not has_function_privilege('anon', 'public.mcp_log_manual_run(jsonb)', 'execute')
-          and not has_function_privilege('anon', 'public.mcp_move_planned_workout(uuid, date)', 'execute'),
-  'authenticated and anon cannot call the connector training writes');
-select ok(has_function_privilege('mcp_connector', 'public.mcp_log_manual_run(jsonb)', 'execute')
-          and has_function_privilege('mcp_connector', 'public.mcp_move_planned_workout(uuid, date)', 'execute'),
-  'mcp_connector can call both');
+          and not has_function_privilege('anon', 'public.mcp_log_manual_run(jsonb)', 'execute'),
+  'authenticated and anon cannot call the connector''s run log');
+select ok(has_function_privilege('mcp_connector', 'public.mcp_log_manual_run(jsonb)', 'execute'),
+  'mcp_connector can call it');
 
 select * from finish();
 rollback;
