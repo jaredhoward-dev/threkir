@@ -23,7 +23,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runIdleTodaysWorkout => 'Treino de hoje';
 
   @override
-  String get runIdleGuidedRunHint => 'Uma voz orienta-te durante a corrida';
+  String get runIdleGuidedRunHint =>
+      'Uma voz guia a sua corrida do início ao fim';
 
   @override
   String get runIdleRaceStrategyHint =>

@@ -867,6 +867,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(optionsBadge(tester).isLabelVisible, isTrue);
       expect(runOptionsSet(tester), 'Options. Set: Even pace');
+      // No route means no distance, which raises a banner over the row on
+      // its own timer.
+      await tester.pump(kTopBannerMaxDuration);
 
       await openRunOptions(tester);
       final clear = find.byTooltip('Remove race strategy');
@@ -875,8 +878,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(runOptionsSet(tester), isNull);
-      // No route means no distance, which raises a banner on its own timer.
-      await tester.pump(kTopBannerMaxDuration);
       await unmount(tester);
     });
 
@@ -917,8 +918,10 @@ void main() {
           .first);
       final chip = tester.getSize(find.byKey(const ValueKey('run-idle-route')));
       expect(chip.height, row.height, reason: 'one row: nothing wrapped');
-      expect(tester.getSize(find.byTooltip(
-          lookupAppLocalizations(locale).runIdleOptions)).width,
+      expect(find.byTooltip(lookupAppLocalizations(locale).runIdleOptions),
+          findsOneWidget);
+      expect(
+          tester.getSize(find.byKey(const ValueKey('run-idle-options'))).width,
           greaterThanOrEqualTo(48));
       await unmount(tester);
     });

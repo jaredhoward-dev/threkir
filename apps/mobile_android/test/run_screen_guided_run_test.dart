@@ -383,6 +383,7 @@ void main() {
 
     testWidgets('every shipped guided run is offered', (tester) async {
       await pumpRunScreen(tester);
+      await openRunOptions(tester);
       await tester.tap(find.byIcon(Icons.headset_mic_outlined));
       await tester.pumpAndSettle();
       for (final g in guidedRunLibrary(
