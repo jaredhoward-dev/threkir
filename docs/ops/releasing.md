@@ -673,6 +673,36 @@ and install from there.
   which remain:
   `select id, user_id, metadata->>'duration_s_original' from runs where metadata ? 'duration_repaired';`
   (read-only).
+- **The issue #1672 release (the Claude connector round) ships in three
+  steps: `worker@*`, then `backend@*`, then `web@*` and the phones**
+  ([decisions § 3112](../architecture/decisions.md)). The clients in it call
+  what only its migrations create, so a client ahead of the database fails
+  for the runner:
+  1. **`worker@*`**, with `case "run_climb"` in its dispatch (the next item:
+     the backend's triggers queue `run_climb` jobs at once, and an older worker
+     fails each as an unknown kind).
+  2. **Then `backend@*`**, migrations and functions. Each of these is called by
+     the new clients:
+     - `food_log.product_ref` (`20280304100000`): a new web or phone build
+       sends it with every logged food, and PostgREST refuses an insert naming
+       a column the table lacks, so food logging fails.
+     - `save_session_plan` (`20280306120000`): the routine editors save
+       through it, and an older database answers 404, so no routine saves.
+     - `merge_my_settings` merging `run_goals` goal by goal and applying
+       `new_weekly_goal` (`20280308100200`): the old function replaces
+       `run_goals` whole, so a save naming one goal deletes the others, and
+       it stores the `new_weekly_goal` request as a setting instead of
+       acting on it, so a weekly goal set on web or a new phone never reaches
+       `weekly_mileage_goal_m`.
+     - `plan_workout_date` (`20280308100100`): harmless either way, since an
+       older matcher ignores the key, but a run saved before it lands can
+       still complete a moved workout.
+  3. **Then `web@*`, `mobile_android@*` and `mobile_ios@*`**, in any order.
+     Older clients keep working against the new database: they never send
+     the new keys, and an older phone's whole-bag writes never named
+     `run_goals`.
+
+  After this release, nothing to do.
 - **The job_worker that handles `run_climb` ships before the `backend@*`
   release carrying `20280303100000`–`…100300`** (issue #1672 A2, [decisions
   § 3107](../architecture/decisions.md)). The triggers queue a `run_climb` job
