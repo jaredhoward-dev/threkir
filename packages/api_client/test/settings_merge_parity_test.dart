@@ -34,6 +34,32 @@ void main() {
       });
     });
 
+    test('run_goals merges goal by goal, null removing one', () {
+      final base = <String, dynamic>{
+        'run_goals': {
+          'a': {'period': 'week', 'run_count': 4},
+          'b': {'period': 'month'},
+        },
+      };
+      expect(
+        SettingsService.applyPrefsChanges(base, {
+          'run_goals': {
+            'a': null,
+            'c': {'period': 'week'},
+          },
+        }),
+        {
+          'run_goals': {
+            'b': {'period': 'month'},
+            'c': {'period': 'week'},
+          },
+        },
+      );
+      expect(
+          SettingsService.applyPrefsChanges(base, {'run_goals': null}), isEmpty);
+      expect((base['run_goals'] as Map).keys, ['a', 'b']);
+    });
+
     test('base preserved when changes omit a key', () {
       // The load-bearing concurrency property: keys NOT touched by
       // this update must be left intact. Before the re-fetch fix
