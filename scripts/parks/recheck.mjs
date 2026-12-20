@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// The scheduled re-check of waiting courses (issue #1648, decisions § 3104).
+// For each park with a held course, one park at a time: copy the park to a
+// temporary folder, re-fetch its snapshot there with `fetch_snapshot.mjs` (the
+// catalogue's own fetch, with its own retries, Overpass failover and reuse of
+// the elevation of every node that has not moved), rebuild, fetch the course
+// ends, rebuild again, and compare the gate's verdict with the committed
+// manifest. The rules are in lib/course_recheck.mjs.
+//
+// It writes the catalogue only when something changed: a park whose held
+// course now passes gets its rebuilt files and the wait's `cleared_at`, and a
+// live course that would now fail is recorded in `recheck_live_failures.json`
+// with the park's files left alone. The report is written every time, to the
+// paths given, which belong outside the repository.
+//
+// THIS SCRIPT CALLS PUBLIC SERVICES (the OSM API, Overpass, USGS 3DEP). The
+// weekly workflow runs it; by hand, keep `--max-parks` small.
+//
+// Run: node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
+//        [--max-parks 5] [--park <region>/<slug>]
+
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { buildPark } from './build.mjs';
+import {
+	DEFAULT_MAX_PARKS,
+	LIVE_FAILURES_FILE,
+	buildReport,
+	liveFailuresText,
+	mergeLiveFailures,
+	parseLiveFailures,
+	recheckPark,
+	reportMarkdown,
+	selectParks,
+	weekIndex,
+} from './lib/course_recheck.mjs';
+import { readIfExists } from './lib/read_if_exists.mjs';
+import { CATALOGUE, UNBUILT_PARKS, readCatalogueWaits } from './list_waits.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * `fetch_snapshot.mjs` on one park folder, as its own process: the script
+ * runs on import, and a process apiece keeps one park's failure from ending
+ * the run.
+ *
+ * @param {string} dir
+ * @param {'full' | 'course-ends'} mode
+ * @returns {Promise<void>}
+ */
+function fetchSnapshot(dir, mode) {
+	const args = [path.join(HERE, 'fetch_snapshot.mjs'), ...(mode === 'course-ends' ? ['--course-ends-only'] : []), dir];
+	return new Promise((resolve, reject) => {
+		const child = spawn(process.execPath, args, { stdio: ['ignore', 'inherit', 'inherit'] });
+		child.on('error', reject);
+		child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`fetch_snapshot.mjs${mode === 'course-ends' ? ' --course-ends-only' : ''} exited ${code}`))));
+	});
+}
+
+/** @param {string[]} argv */
+function parseArgs(argv) {
+	/** @type {{ reportJson: string | null, reportMd: string | null, maxParks: number, park: string | null }} */
+	const opts = { reportJson: null, reportMd: null, maxParks: DEFAULT_MAX_PARKS, park: null };
+	for (let i = 0; i < argv.length; i += 2) {
+		const value = argv[i + 1];
+		if (value === undefined || value.startsWith('--')) return null;
+		if (argv[i] === '--report-json') opts.reportJson = value;
+		else if (argv[i] === '--report-md') opts.reportMd = value;
+		else if (argv[i] === '--max-parks' && /^[1-9]\d*$/.test(value)) opts.maxParks = Number(value);
+		else if (argv[i] === '--park' && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(value)) opts.park = value;
+		else return null;
+	}
+	return opts.reportJson === null || opts.reportMd === null ? null : opts;
+}
+
+/** @param {string[]} argv */
+async function main(argv) {
+	const opts = parseArgs(argv);
+	if (opts === null) {
+		console.error('usage: node scripts/parks/recheck.mjs --report-json <file> --report-md <file> [--max-parks <n>] [--park <region>/<slug>]');
+		process.exit(2);
+	}
+	const { waits, problems } = readCatalogueWaits(CATALOGUE, UNBUILT_PARKS);
+	if (problems.length > 0) {
+		for (const problem of problems) console.error(problem);
+		process.exit(1);
+	}
+	const now = new Date();
+	const today = now.toISOString().slice(0, 10);
+	const selection = selectParks(opts.park === null ? waits : waits.filter((w) => `${w.region}/${w.park}` === opts.park), { maxParks: opts.maxParks, week: weekIndex(now) });
+
+	/** @type {import('./lib/course_recheck.mjs').ParkOutcome[]} */
+	const outcomes = [];
+	/** @type {import('./lib/course_recheck.mjs').ParkRef[]} */
+	const written = [];
+	/** @type {import('./lib/course_recheck.mjs').RecheckReport['errors']} */
+	const errors = [];
+	for (const ref of selection.rechecked) {
+		const parkDir = path.join(CATALOGUE, ref.region, ref.park);
+		const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'parks-recheck-'));
+		console.log(`rechecking ${ref.region}/${ref.park}`);
+		try {
+			const { outcome, files } = await recheckPark({ ref, parkDir, workDir, today, fetchSnapshot, build: (dir) => buildPark(dir) });
+			outcomes.push(outcome);
+			if (files !== null) {
+				for (const [name, contents] of files) fs.writeFileSync(path.join(parkDir, name), contents);
+				written.push(ref);
+			}
+		} catch (err) {
+			const error = err instanceof Error ? err.message : String(err);
+			errors.push({ ...ref, error });
+			console.error(`${ref.region}/${ref.park}: ${error}`);
+		} finally {
+			fs.rmSync(workDir, { recursive: true, force: true });
+		}
+	}
+
+	const liveFailuresPath = path.join(HERE, LIVE_FAILURES_FILE);
+	const before = readIfExists(liveFailuresPath);
+	const { failures, cleared } = mergeLiveFailures(parseLiveFailures(before), outcomes, today);
+	const after = liveFailuresText(failures);
+	if (after !== before) {
+		if (after === null) fs.rmSync(liveFailuresPath);
+		else fs.writeFileSync(liveFailuresPath, after);
+	}
+
+	const report = buildReport({
+		generatedAt: now.toISOString(),
+		selection,
+		outcomes,
+		written,
+		liveFailuresCleared: cleared,
+		liveFailuresChanged: after !== before,
+		errors,
+	});
+	fs.writeFileSync(opts.reportJson, `${JSON.stringify(report, null, 2)}\n`);
+	fs.writeFileSync(opts.reportMd, reportMarkdown(report));
+	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${report.changed}\n`);
+	console.log(
+		`${selection.rechecked.length} parks rechecked, ${written.length} written, ${report.newly_passes.length} courses now pass, ${report.live_now_fails.length} live courses would now fail, ${errors.length} parks failed to fetch`,
+	);
+	if (selection.rechecked.length > 0 && errors.length === selection.rechecked.length) process.exit(1);
+}
+
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
