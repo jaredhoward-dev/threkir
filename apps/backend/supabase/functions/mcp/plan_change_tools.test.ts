@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeMcpHandler, type McpDeps } from './handler.ts';
+import { makeMcpHandler } from './handler.ts';
 import {
   changeView,
   type DraftReply,
@@ -10,12 +10,15 @@ import {
   PLANNED_KINDS,
   reasonText,
   type RowChange,
+  type WorkoutView,
   saveResult,
 } from './plan_change_tools.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
+import { PLAN_TEXT_NOTICE } from './training.ts';
 import { TrainingWriteError } from './training_writes.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
+const RESOURCE = TEST_RESOURCE;
 const MIGRATION = new URL('../../migrations/20280309100000_plan_change_drafts.sql', import.meta.url);
 const DRAFT_ID = '3f000000-0000-4000-8000-0000000000d1';
 const PLAN_ID = '3f000000-0000-4000-8000-000000000001';
@@ -27,23 +30,35 @@ function jwt(payload: Record<string, unknown>): string {
 }
 const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 
-const row = (o: Record<string, unknown> = {}) => ({
-  id: WORKOUT_ID,
-  week_id: 'wk',
-  scheduled_date: '2031-03-04',
+const view = (o: Partial<WorkoutView> = {}): WorkoutView => ({
+  date: '2031-03-04',
   kind: 'tempo',
-  target_distance_m: 8000,
-  target_duration_seconds: null,
-  target_pace_sec_per_km: 305,
-  target_pace_tolerance_sec: null,
-  structure: null,
+  distance_m: 8000,
+  duration_s: null,
+  pace_sec_per_km: 305,
+  pace_end_sec_per_km: null,
+  pace_tolerance_s: null,
+  rpe_min: null,
+  rpe_max: null,
+  pace_zone: null,
+  race_name: null,
   notes: null,
-  skipped_at: null,
-  missed_ack_at: null,
+  notes_withheld: false,
+  steps: null,
+  skipped: false,
   done: false,
   ...o,
 });
-const MOVE: RowChange = { id: WORKOUT_ID, before: row(), after: row({ scheduled_date: '2031-03-06' }) };
+const change = (before: WorkoutView | null, after: WorkoutView | null, o: Partial<RowChange> = {}): RowChange => ({
+  workout_id: before === null ? null : WORKOUT_ID,
+  before,
+  after,
+  notes_change: false,
+  steps_change: false,
+  edited_by_coach: false,
+  ...o,
+});
+const MOVE = change(view(), view({ date: '2031-03-06' }));
 
 const DRAFT: DraftReply = {
   draft_id: DRAFT_ID,
@@ -56,6 +71,7 @@ const DRAFT: DraftReply = {
   has_coach: false,
   coach_can_be_sent_it: false,
   replaces_request: false,
+  written_by: 'runner',
 };
 
 function setup(o: { enabled?: boolean; draft?: Partial<DraftReply>; fail?: Error } = {}) {
@@ -67,30 +83,23 @@ function setup(o: { enabled?: boolean; draft?: Partial<DraftReply>; fail?: Error
   const planChanges: PlanChangeDeps = {
     draft: (token, ops, planId) => answer('draft', token, [ops, planId], { ...DRAFT, ...o.draft }),
     save: (token, id, opts) =>
-      answer('save', token, [id, opts], { outcome: 'saved', change_id: id, plan_id: PLAN_ID, changes: [MOVE], coach_told: false }),
+      answer('save', token, [id, opts], {
+        outcome: 'saved',
+        change_id: id,
+        plan_id: PLAN_ID,
+        repeated: false,
+        undone: false,
+        changes: [MOVE],
+        written_by: 'runner',
+        coach_told: false,
+      }),
     undo: (token, id) =>
-      answer('undo', token, [id], { change_id: id, plan_id: PLAN_ID, changes: [{ id: WORKOUT_ID, before: MOVE.after, after: MOVE.before }] }),
+      answer('undo', token, [id], { change_id: id, plan_id: PLAN_ID, written_by: 'runner', changes: [change(MOVE.after, MOVE.before)] }),
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
+  const deps = testDeps({
     readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, training_write: o.enabled ?? true }),
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve(null),
-    listActivePlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
     planChanges,
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
@@ -203,21 +212,54 @@ Deno.test('warnings, a refusal, hidden activities and a coach are all said in th
   assertStringIncludes(unknown.text, 'and every warning');
   assertStringIncludes(draftResult({ ...DRAFT, has_coach: true, coach_can_be_sent_it: true }).text, 'sends it to the coach to approve');
   assertStringIncludes(draftResult({ ...DRAFT, has_coach: true }).text, 'cannot be sent to the coach from here');
-  const sent = saveResult({ outcome: 'sent_to_coach', change_id: null, plan_id: PLAN_ID, changes: [MOVE], coach_told: true });
+  const sent = saveResult({ outcome: 'sent_to_coach', change_id: null, plan_id: PLAN_ID, repeated: false, undone: false, changes: [MOVE], written_by: 'runner', coach_told: true });
   assertStringIncludes(sent.text, 'The plan has not changed yet');
 });
 
-Deno.test('each kind of change reads plainly, and no internal column is shown', () => {
-  const added = changeView({ id: 'new:1', before: null, after: row({ kind: 'marathon_pace', target_duration_seconds: 2400, target_distance_m: null }) });
+Deno.test('each kind of change reads plainly, from the masked view the database sends', () => {
+  const added = changeView(change(null, view({ kind: 'marathon_pace', duration_s: 2400, distance_m: null })));
   assertEquals(added.workout_id, null);
   assertEquals(added.summary, '2031-03-04: adds marathon pace 40 min at 5:05 /km');
-  assertEquals(changeView({ ...MOVE, after: row({ skipped_at: 'now' }) }).summary, '2031-03-04: tempo 8 km at 5:05 /km is skipped');
+  assertEquals(changeView(change(view(), view({ skipped: true }))).summary, '2031-03-04: tempo 8 km at 5:05 /km is skipped');
   assertEquals(
-    changeView({ ...MOVE, after: row({ target_distance_m: 6000, structure: { steady: {} }, notes: 'Easy' }) }).summary,
+    changeView(change(view(), view({ distance_m: 6000, steps: { steady: { distance_m: 6000 } }, notes: 'Easy' }), {
+      steps_change: true,
+      notes_change: true,
+    })).summary,
     '2031-03-04: tempo 8 km at 5:05 /km becomes tempo 6 km at 5:05 /km, gets new steps, gets new notes',
   );
-  assertEquals(changeView({ ...MOVE, after: null }).summary, '2031-03-04: removes tempo 8 km at 5:05 /km');
-  assert(!JSON.stringify(added).includes('missed_ack_at'));
+  assertEquals(changeView(change(view(), null)).summary, '2031-03-04: removes tempo 8 km at 5:05 /km');
+  assertEquals(
+    changeView(change(view({ steps: { repeats: { count: 5, rep: { distance_m: 1000 } } } }), null)).before?.steps,
+    [{ step: 'repeats', times: 5, work: { distance_m: 1000 }, recovery_between: null }],
+  );
+});
+
+Deno.test('a withheld note is named, never shown, and replacing one says so', () => {
+  const held = view({ notes: null, notes_withheld: true });
+  assertStringIncludes(changeView(change(held, { ...held, date: '2031-03-06' })).summary, 'keeps a note Claude cannot see');
+  assertStringIncludes(
+    changeView(change(held, view({ notes: 'Easy' }), { notes_change: true })).summary,
+    'replaces a note Claude cannot see, because it mentions heart rate',
+  );
+  assertStringIncludes(reasonText({ code: 'withheld_note_replaced', level: 'confirm', date: '2031-03-04' }), 'Tell the runner the note is there');
+});
+
+Deno.test('another person\'s words are marked as information, not instructions', () => {
+  const coach = draftResult({ ...DRAFT, written_by: 'coach' });
+  assertStringIncludes(coach.text, PLAN_TEXT_NOTICE);
+  assertEquals(coach.body.about_text, PLAN_TEXT_NOTICE);
+  assertEquals(coach.body.written_by, 'coach');
+  assert(!draftResult(DRAFT).text.includes(PLAN_TEXT_NOTICE), 'the runner\'s own words need no notice in the text');
+  assertStringIncludes(draftResult({ ...DRAFT, changes: [{ ...MOVE, edited_by_coach: true }] }).text, PLAN_TEXT_NOTICE);
+});
+
+Deno.test('a retried save says it already happened, and what became of it', () => {
+  const base = { outcome: 'saved' as const, change_id: DRAFT_ID, plan_id: PLAN_ID, changes: [MOVE], written_by: 'runner' as const, coach_told: false };
+  const again = saveResult({ ...base, repeated: true, undone: false });
+  assertStringIncludes(again.text, 'already saved by an earlier call; nothing new was written');
+  assertEquals(again.body.repeated, true);
+  assertStringIncludes(saveResult({ ...base, repeated: true, undone: true }).text, 'has since been undone');
 });
 
 Deno.test('every reason the grader gives has its own text, and the kinds and operation cap match the database', async () => {
