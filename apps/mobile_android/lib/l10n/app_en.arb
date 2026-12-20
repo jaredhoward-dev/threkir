@@ -29502,6 +29502,10 @@
   "@manualDurationSlowFix": {
     "description": "Cancel button: go back to the form to correct the duration"
   },
+  "manualDurationImpossiblyFast": "That's faster than anyone has ever covered this distance. Check the distance and the time.",
+  "@manualDurationImpossiblyFast": {
+    "description": "Banner on Add run and the run edit dialog: the typed time is faster than the world record pace for the distance, so it is not saved"
+  },
   "addRunStartInFuture": "The start time can't be in the future",
   "@addRunStartInFuture": {
     "description": "Shown when the add-run date and time picked lies in the future"

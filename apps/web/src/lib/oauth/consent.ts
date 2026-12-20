@@ -109,6 +109,27 @@ export const TRAINING_READ: AccessLine = {
 	cannot: ['oauthConsent.cannotTracks', 'oauthConsent.cannotHeartRate', 'oauthConsent.cannotHealth', 'oauthConsent.cannotChange'],
 };
 
+/// Connected apps are for adults (decisions § 3114). The database answers for
+/// the signed-in runner from their birth date and their 16+ confirmation, and
+/// refuses the app's token itself, so this only decides what the page says.
+export type ConnectorAge = 'ok' | 'under_18' | 'age_unconfirmed';
+
+export const CONNECTOR_AGE_COPY: Record<Exclude<ConnectorAge, 'ok'>, MessageKey> = {
+	under_18: 'oauthConsent.errorUnder18',
+	age_unconfirmed: 'oauthConsent.errorAgeUnconfirmed',
+};
+
+/// Throws on a failed or unknown answer, so the page never offers Allow
+/// without one.
+export async function connectorAge(
+	read: () => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<ConnectorAge> {
+	const { data, error } = await read();
+	if (error) throw dbError(error);
+	if (data === 'ok' || data === 'under_18' || data === 'age_unconfirmed') return data;
+	throw new Error('unknown connector age state');
+}
+
 export type ConsentRequest =
 	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
 	| { kind: 'redirect'; url: string };

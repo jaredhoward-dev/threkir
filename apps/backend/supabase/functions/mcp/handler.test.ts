@@ -899,3 +899,107 @@ Deno.test('audit: every registered tool records exactly one row per call', async
     assertEquals(audit.rows[0].tool, tool.name);
   }
 });
+
+// ── Failures reach Sentry (decisions § 3114) ──
+
+function reporter() {
+  const sent: Array<{ where: string; message: string; stack: string }> = [];
+  const reportFailure: McpDeps['reportFailure'] = (where, error) => {
+    sent.push({ where, message: error.message, stack: error.stack ?? '' });
+    return Promise.resolve();
+  };
+  return { sent, reportFailure };
+}
+
+Deno.test('failures: a tool that throws is reported once, with its name and code only', async () => {
+  const r = reporter();
+  const { handler } = setup({ reportFailure: r.reportFailure, listRecentRuns: () => Promise.reject(new Error('42P01')) });
+  const res = await handler(callTool('list_recent_runs', { days: 7 }));
+  assertEquals(res.status, 200);
+  assertEquals((await message(res)).result.isError, true);
+  assertEquals(r.sent.map((s) => [s.where, s.message]), [['list_recent_runs', 'list_recent_runs: 42P01']]);
+});
+
+Deno.test('failures: nothing the runner typed, no id and no token is in the report', async () => {
+  const r = reporter();
+  const secret = `error sending request for url (https://x/rest/v1/runs?user_id=eq.user-a) ${CONNECTOR_TOKEN} chicken wrap`;
+  const { handler } = setup({ reportFailure: r.reportFailure, listRecentRuns: () => Promise.reject(new TypeError(secret)) });
+  await message(await handler(callTool('list_recent_runs', {})));
+  assertEquals(r.sent[0].message, 'list_recent_runs: TypeError');
+  for (const leak of ['user-a', CONNECTOR_TOKEN, 'chicken', 'rest/v1']) {
+    assert(!JSON.stringify(r.sent).includes(leak), leak);
+  }
+});
+
+Deno.test('failures: a refusal and a spent limit are answers, not failures', async () => {
+  const r = reporter();
+  const refused = setup({ reportFailure: r.reportFailure });
+  await message(await refused.handler(callTool('get_workout_session', { workout_id: '3c000000-0000-4000-8000-000000000001' })));
+  const limited = setup({ reportFailure: r.reportFailure, spendToolCall: counter(0).spendToolCall });
+  await message(await limited.handler(callTool('list_recent_runs', {})));
+  assertEquals(r.sent, []);
+});
+
+Deno.test('failures: the limiter, audit, flag read and session check each report their own', async () => {
+  const fail = () => Promise.reject(new Error('PGRST301'));
+  const cases: Array<[string, Partial<McpDeps>]> = [
+    ['rate limiter', { spendToolCall: fail }],
+    ['audit write for list_recent_runs', { recordToolCall: fail }],
+    ['tool flags', { readToolFlags: fail }],
+    ['age state', { readAgeState: fail }],
+    ['session check', { checkSession: fail }],
+  ];
+  for (const [where, over] of cases) {
+    const r = reporter();
+    const { handler } = setup({ reportFailure: r.reportFailure, ...over });
+    const res = await handler(callTool('list_recent_runs', {}));
+    await res.body?.cancel();
+    assertEquals(r.sent.map((s) => s.where), [where]);
+    assertEquals(r.sent[0].message, `${where}: PGRST301`);
+  }
+});
+
+Deno.test('failures: a report that cannot be sent changes nothing for the runner', async () => {
+  const { handler } = setup({ reportFailure: () => Promise.reject(new Error('x')), recordToolCall: () => Promise.reject(new Error('PGRST301')) });
+  const { result } = await message(await handler(callTool('list_recent_runs', {})));
+  assertEquals(result.isError, undefined);
+});
+
+// ── Adults only (decisions § 3114) ──
+
+Deno.test('age: an under-18 or unconfirmed account is told why, and nothing is spent or read', async () => {
+  for (const [state, says] of [['under_18', 'aged 18 and over'], ['age_unconfirmed', 'has not confirmed its age']] as const) {
+    const limit = counter(5);
+    const audit = recorder();
+    const { handler, calls } = setup({
+      readAgeState: () => Promise.resolve(state),
+      spendToolCall: limit.spendToolCall,
+      recordToolCall: audit.recordToolCall,
+    });
+    const { result } = await message(await handler(callTool('list_recent_runs', {})));
+    assertEquals(result.isError, true);
+    assertStringIncludes(result.content[0].text, says);
+    assertEquals([limit.spent.length, audit.rows.length, calls.runs.length], [0, 0, 0]);
+  }
+});
+
+Deno.test('age: the state is read as the token, per request, so a corrected date works at once', async () => {
+  let state: 'ok' | 'under_18' = 'under_18';
+  const asked: string[] = [];
+  const { handler } = setup({
+    readAgeState: (token) => {
+      asked.push(token);
+      return Promise.resolve(state);
+    },
+  });
+  assertEquals((await message(await handler(callTool('list_recent_runs', {})))).result.isError, true);
+  state = 'ok';
+  assertEquals((await message(await handler(callTool('list_recent_runs', {})))).result.isError, undefined);
+  assertEquals(asked, [CONNECTOR_TOKEN, CONNECTOR_TOKEN]);
+});
+
+Deno.test('index.ts supplies the failure report and the age read', async () => {
+  const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
+  assertStringIncludes(index, "reportFailure: (where, error) => reportSafeFailure('mcp', where, error)");
+  assertStringIncludes(index, ".rpc('connector_age_state')");
+});

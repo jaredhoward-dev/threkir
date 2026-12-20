@@ -5,6 +5,8 @@ import {
 	MAX_RUN_DURATION_S,
 	MINUTES_SECONDS_MAX_DIGITS,
 	SLOW_PACE_CONFIRM_S_PER_KM,
+	fastestPlausibleSecPerKm,
+	isImpossiblyFast,
 	isImplausiblySlow,
 	isPlausibleRunDuration,
 	validateManualDuration,
@@ -77,4 +79,31 @@ test('isImplausiblySlow flags the typo, not a real slow effort', () => {
 test('isImplausiblySlow has no pace to judge without a distance or a duration', () => {
 	assert.equal(isImplausiblySlow(3600, 0), false);
 	assert.equal(isImplausiblySlow(0, 1000), false);
+});
+
+test('the fastest plausible pace depends on the distance and the activity', () => {
+	// mcp_training_writes_test.sql pins the same cases on the SQL half.
+	assert.equal(fastestPlausibleSecPerKm('run', 399), 90);
+	assert.equal(fastestPlausibleSecPerKm('run', 400), 103);
+	assert.equal(fastestPlausibleSecPerKm('run', 5000), 145);
+	assert.equal(fastestPlausibleSecPerKm('stroller', 10000), 150);
+	assert.equal(fastestPlausibleSecPerKm('run', 21097.5), 155);
+	assert.equal(fastestPlausibleSecPerKm('run', 42195), 163);
+	assert.equal(fastestPlausibleSecPerKm('run', 100000), 210);
+	assert.equal(fastestPlausibleSecPerKm('run', 386243), 260);
+	assert.equal(fastestPlausibleSecPerKm('walk', 5000), 200);
+	assert.equal(fastestPlausibleSecPerKm('hike', 50000), 240);
+	assert.equal(fastestPlausibleSecPerKm('cycle', 10000), 36);
+	assert.equal(fastestPlausibleSecPerKm('cycle', 100000), 60);
+});
+
+test('isImpossiblyFast refuses a time nobody has run, not the bound itself', () => {
+	assert.equal(isImpossiblyFast('run', 600, 5000), true);
+	assert.equal(isImpossiblyFast('run', 724, 5000), true);
+	assert.equal(isImpossiblyFast('run', 725, 5000), false);
+	assert.equal(isImpossiblyFast('run', 7170, 42_195), false);
+	assert.equal(isImpossiblyFast('walk', 725, 5000), true);
+	assert.equal(isImpossiblyFast('cycle', 600, 5000), false);
+	assert.equal(isImpossiblyFast('run', 600, 0), false);
+	assert.equal(isImpossiblyFast('run', 0, 5000), false);
 });

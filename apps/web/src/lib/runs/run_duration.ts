@@ -23,6 +23,48 @@ export const MAX_RUN_DURATION_S = 864_000;
 /// cutoff averages 3.4 km/h.
 export const SLOW_PACE_CONFIRM_S_PER_KM = 3600;
 
+/// The fastest pace taken as human, in seconds per km, by the least distance it
+/// holds from. Each step sits a few percent past the world record for its
+/// distance (marathon 1:59:30, 169.9 s/km, against 163), so a real run never
+/// meets it, and nobody averages faster over a longer distance than the record
+/// for a shorter one, so a step holds until the next. Walks and hikes are held
+/// to race walking, rides to time trials and descents. The SQL half is
+/// `private.fastest_plausible_s_per_km` (decisions § 3114).
+const FASTEST_S_PER_KM: Record<'foot' | 'walk' | 'cycle', readonly (readonly [number, number])[]> = {
+	foot: [
+		[300_000, 260],
+		[160_000, 235],
+		[100_000, 210],
+		[50_000, 185],
+		[42_000, 163],
+		[21_000, 155],
+		[10_000, 150],
+		[5_000, 145],
+		[3_000, 140],
+		[1_500, 130],
+		[800, 120],
+		[400, 103],
+		[0, 90],
+	],
+	walk: [
+		[50_000, 240],
+		[20_000, 220],
+		[10_000, 215],
+		[0, 200],
+	],
+	cycle: [
+		[500_000, 78],
+		[100_000, 60],
+		[50_000, 57],
+		[20_000, 50],
+		[0, 36],
+	],
+};
+
+/// The phone's Add run date picker starts here, and the server refuses an
+/// earlier run from Claude.
+export const EARLIEST_RUN_YEAR = 2000;
+
 /// Input widths. Three hour digits hold 240 h, the whole bound; two are the
 /// most 0–59 ever needs.
 export const HOURS_MAX_DIGITS = 3;
@@ -88,4 +130,26 @@ export function isPlausibleRunDuration(durationS: number): boolean {
 export function isImplausiblySlow(durationS: number, distanceM: number): boolean {
 	if (!(distanceM > 0) || !(durationS > 0)) return false;
 	return durationS / (distanceM / 1000) > SLOW_PACE_CONFIRM_S_PER_KM;
+}
+
+export function fastestPlausibleSecPerKm(activityType: string, distanceM: number): number {
+	const steps =
+		activityType === 'cycle'
+			? FASTEST_S_PER_KM.cycle
+			: activityType === 'walk' || activityType === 'hike'
+				? FASTEST_S_PER_KM.walk
+				: FASTEST_S_PER_KM.foot;
+	return (steps.find(([from]) => distanceM >= from) ?? steps[steps.length - 1])[1];
+}
+
+/// Whether a typed time is faster than any person has gone that distance, so
+/// the form refuses it: a 10-minute 5 km would otherwise become the runner's
+/// record. False with no distance or time, as there is no pace to judge.
+export function isImpossiblyFast(
+	activityType: string,
+	durationS: number,
+	distanceM: number,
+): boolean {
+	if (!(distanceM > 0) || !(durationS > 0)) return false;
+	return durationS < (distanceM / 1000) * fastestPlausibleSecPerKm(activityType, distanceM);
 }

@@ -1,15 +1,20 @@
-/// The connector's per-user ceiling on tool calls (decisions § 3043). The
+/// The connector's ceiling on tool calls (decisions § 3043, § 3114). The
 /// ceiling itself is `public.mcp_spend_tool_call()` (migration
-/// 20280220120000): 30 calls a minute and 1000 a UTC day, keyed on the
-/// token's user, spent as that user because this function holds no secret key.
+/// 20280310120000): 30 calls a minute and 1000 a UTC day for the token's user,
+/// at most 600 of the day through any one connected app, spent as that user
+/// because this function holds no secret key.
 ///
 /// Every tool goes through it, the ones registered later included: the wrapper
 /// replaces `registerTool` before any tool is registered, so a tool cannot be
 /// added without it. Discovery, initialize and tools/list spend nothing. The
-/// same wrapper records each call's outcome (audit.ts, decisions § 3051).
+/// same wrapper records each call's outcome (audit.ts, decisions § 3051),
+/// reports a failure of ours (failures.ts) and refuses a runner the connector
+/// is not for (age_gate.ts).
 
 import type { AuthInfo, McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { ageRefusal } from './age_gate.ts';
 import { auditToolCall, outcomeOf, type RecordToolCall } from './audit.ts';
+import { reportFailure, type ReportFailure } from './failures.ts';
 
 export type ToolCallSpend = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
@@ -50,12 +55,14 @@ export async function toolCallRefusal(spend: SpendToolCall, auth: AuthInfo | und
 export async function toolCallVerdict(
   spend: SpendToolCall,
   auth: AuthInfo | undefined,
+  report?: ReportFailure,
 ): Promise<{ result: ReturnType<typeof refusal>; outcome: 'rate_limited' | 'limit_unavailable' } | null> {
   if (!auth) return { result: refusal(RATE_LIMIT_UNAVAILABLE), outcome: 'limit_unavailable' };
   let verdict: ToolCallSpend;
   try {
     verdict = await spend(auth.token);
-  } catch {
+  } catch (e) {
+    await reportFailure(report, 'rate limiter', e);
     return { result: refusal(RATE_LIMIT_UNAVAILABLE), outcome: 'limit_unavailable' };
   }
   return verdict.allowed ? null : { result: refusal(rateLimitedText(verdict.retryAfterSeconds)), outcome: 'rate_limited' };
@@ -64,26 +71,34 @@ export async function toolCallVerdict(
 /// Wraps `registerTool` so every tool, the ones registered later included,
 /// is limited and then audited (audit.ts): the limiter decides first, so a
 /// refused call is recorded as refused, and the tool runs only when allowed.
-export function limitToolCalls(server: McpServer, spend: SpendToolCall, record: RecordToolCall): void {
+export function limitToolCalls(
+  server: McpServer,
+  spend: SpendToolCall,
+  record: RecordToolCall,
+  report?: ReportFailure,
+): void {
   const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
   server.registerTool = ((name: string, config: unknown, cb: (...a: unknown[]) => unknown) =>
     register(name, config, async (...cbArgs: unknown[]) => {
       const ctx = cbArgs[cbArgs.length - 1] as { http?: { authInfo?: AuthInfo } } | undefined;
       const auth = ctx?.http?.authInfo;
       const args = cbArgs.length > 1 ? cbArgs[0] : undefined;
-      const refused = await toolCallVerdict(spend, auth);
+      // Not audited: the database records nothing for an account it keeps out.
+      const tooYoung = ageRefusal(auth?.extra?.ageState);
+      if (tooYoung) return refusal(tooYoung);
+      const refused = await toolCallVerdict(spend, auth, report);
       if (refused) {
-        await auditToolCall(record, auth, name, args, refused.outcome);
+        await auditToolCall(record, auth, name, args, refused.outcome, report);
         return refused.result;
       }
       let result: unknown;
       try {
         result = await cb(...cbArgs);
       } catch (e) {
-        await auditToolCall(record, auth, name, args, 'error');
+        await Promise.all([reportFailure(report, name, e), auditToolCall(record, auth, name, args, 'error', report)]);
         throw e;
       }
-      await auditToolCall(record, auth, name, args, outcomeOf(result));
+      await auditToolCall(record, auth, name, args, outcomeOf(result), report);
       return result;
     })) as typeof server.registerTool;
 }

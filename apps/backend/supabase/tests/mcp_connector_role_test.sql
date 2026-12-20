@@ -283,7 +283,7 @@ select is_empty(
         and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_tool_flags', 'mcp_session_workouts',
                               'mcp_spend_tool_call', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan',
                               'mcp_log_food', 'mcp_log_manual_run', 'mcp_draft_plan_change', 'mcp_save_plan_change',
-                              'mcp_undo_plan_change', 'mcp_record_tool_call',
+                              'mcp_undo_plan_change', 'mcp_record_tool_call', 'connector_age_state',
                               'mcp_training_plans', 'mcp_plan_workouts',
                               'mcp_hidden_run_counts', 'mcp_personal_records', 'mcp_hand_entered_runs', 'mcp_run_laps', 'mcp_marked_done_workouts')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,

@@ -229,3 +229,11 @@ Deno.test('the write goes through its definer function, never a table write', as
     assert(!new RegExp(`from\\('${table}'\\)\\s*\\.(insert|update|upsert|delete)`).test(index), `${table} written directly`);
   }
 });
+
+Deno.test('a run already in the history reaches Claude as a refusal, in the database\'s words', () => {
+  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source Claude cannot see.');
+  assertEquals(
+    trainingWriteErrorText(clash, 'log_manual_run'),
+    'The run was not logged: An activity is already in the history at that time, from a source Claude cannot see.',
+  );
+});

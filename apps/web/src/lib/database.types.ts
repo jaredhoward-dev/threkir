@@ -8665,6 +8665,7 @@ export type Database = {
         Args: { p_sms_opt_in?: boolean; p_token: string }
         Returns: boolean
       }
+      connector_age_state: { Args: never; Returns: string }
       course_line_survey_source: {
         Args: { p_course_id: string }
         Returns: Json
@@ -9826,6 +9827,7 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      mcp_tool_failures_summary: { Args: { p_within?: string }; Returns: Json }
       mcp_tool_flags: { Args: never; Returns: Json }
       mcp_training_plans: {
         Args: never

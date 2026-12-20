@@ -186,6 +186,33 @@ test.describe('OAuth consent and connected apps', () => {
 		await ctx.close();
 	});
 
+	test('a runner under 18 is told why, and can only go back to the app', async ({ browser }) => {
+		const admin = getAdminClient();
+		const { error } = await admin
+			.from('user_profiles')
+			.update({ date_of_birth: `${new Date().getUTCFullYear() - 16}-01-01` })
+			.eq('id', runner.id);
+		if (error) throw error;
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		const seen: { url: URL | null } = { url: null };
+		await page.route(`${CALLBACK}**`, async (route) => {
+			seen.url = new URL(route.request().url());
+			await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
+		});
+		try {
+			await page.goto(`/oauth/consent?authorization_id=${await startAuthorization()}`);
+			await expect(page.getByTestId('oauth-consent-age')).toHaveAttribute('data-age', 'under_18');
+			await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
+			await page.getByTestId('oauth-consent-back').click();
+			await expect.poll(() => seen.url?.searchParams.get('error') ?? null).toBe('access_denied');
+		} finally {
+			await admin.from('user_profiles').update({ date_of_birth: null }).eq('id', runner.id);
+			await ctx.close();
+		}
+	});
+
 	test('a brand-new account passes both gates and lands back on the same request', async ({ browser }) => {
 		await owesGates(newcomer.id, { consent: true });
 		const ctx = await browser.newContext({ storageState: newcomer.storageStatePath });

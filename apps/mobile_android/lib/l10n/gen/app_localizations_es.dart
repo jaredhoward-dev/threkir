@@ -23188,6 +23188,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get manualDurationSlowFix => 'Corregir';
 
   @override
+  String get manualDurationImpossiblyFast =>
+      'Es más rápido de lo que nadie ha recorrido nunca esta distancia. Revisa la distancia y el tiempo.';
+
+  @override
   String get addRunStartInFuture =>
       'La hora de inicio no puede estar en el futuro';
 

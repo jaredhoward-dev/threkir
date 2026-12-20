@@ -6206,6 +6206,7 @@
   "manualDurationSlowBody": "C'est bien plus lent que la marche pour cette distance. Un chiffre est-il dans la mauvaise case ?",
   "manualDurationSlowSave": "Enregistrer quand même",
   "manualDurationSlowFix": "Corriger",
+  "manualDurationImpossiblyFast": "C'est plus rapide que quiconque n'a jamais parcouru cette distance. Vérifiez la distance et le temps.",
   "addRunStartInFuture": "L'heure de départ ne peut pas être dans le futur",
   "runDetailBlockedDurationTooLong": "Cette course dure plus de {hours} heures, ce qu'aucune course ne peut faire : le stockage cloud la refuse et réessayer ne fonctionnera jamais. Corrigez sa durée pour l'envoyer.",
   "ttsDriveAhead": "Dans {distance} : {kind}, {label}.",

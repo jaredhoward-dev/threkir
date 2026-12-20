@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { en } from '../i18n/locales/en';
 import {
+	CONNECTOR_AGE_COPY,
 	CONSENT_FAILURE_COPY,
 	TRAINING_READ,
 	answerConsentRequest,
 	classifyConsentError,
+	connectorAge,
 	consentFailureOf,
 	isFollowableRedirect,
 	listConnectedApps,
@@ -45,6 +47,7 @@ test('only a failure a second try can fix offers a retry', () => {
 test('every failure and access line names an English message', () => {
 	const keys = [
 		...Object.values(CONSENT_FAILURE_COPY),
+		...Object.values(CONNECTOR_AGE_COPY),
 		TRAINING_READ.heading,
 		...TRAINING_READ.can,
 		...TRAINING_READ.change,
@@ -134,6 +137,14 @@ test('an Auth error surfaces as its classified failure', async () => {
 		}),
 	});
 	await assert.rejects(loadConsentRequest(client, 'a1'), (e) => consentFailureOf(e) === 'gone');
+});
+
+test('the age answer is one of three, and a failed or unknown one throws rather than lets on', async () => {
+	assert.equal(await connectorAge(async () => ({ data: 'ok', error: null })), 'ok');
+	assert.equal(await connectorAge(async () => ({ data: 'under_18', error: null })), 'under_18');
+	assert.equal(await connectorAge(async () => ({ data: 'age_unconfirmed', error: null })), 'age_unconfirmed');
+	await assert.rejects(connectorAge(async () => ({ data: null, error: null })));
+	await assert.rejects(connectorAge(async () => ({ data: null, error: { code: '42501', message: 'x' } })));
 });
 
 test('approve and deny never let supabase-js redirect on its own', async () => {

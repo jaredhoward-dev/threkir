@@ -87,4 +87,33 @@ void main() {
     expect(isImplausiblySlow(3600, 0), isFalse);
     expect(isImplausiblySlow(0, 1000), isFalse);
   });
+
+  test('the fastest plausible pace depends on the distance and the activity',
+      () {
+    // mcp_training_writes_test.sql pins the same cases on the SQL half.
+    expect(fastestPlausibleSecPerKm('run', 399), 90);
+    expect(fastestPlausibleSecPerKm('run', 400), 103);
+    expect(fastestPlausibleSecPerKm('run', 5000), 145);
+    expect(fastestPlausibleSecPerKm('stroller', 10000), 150);
+    expect(fastestPlausibleSecPerKm('run', 21097.5), 155);
+    expect(fastestPlausibleSecPerKm('run', 42195), 163);
+    expect(fastestPlausibleSecPerKm('run', 100000), 210);
+    expect(fastestPlausibleSecPerKm('run', 386243), 260);
+    expect(fastestPlausibleSecPerKm('walk', 5000), 200);
+    expect(fastestPlausibleSecPerKm('hike', 50000), 240);
+    expect(fastestPlausibleSecPerKm('cycle', 10000), 36);
+    expect(fastestPlausibleSecPerKm('cycle', 100000), 60);
+  });
+
+  test('isImpossiblyFast refuses a time nobody has run, not the bound itself',
+      () {
+    expect(isImpossiblyFast('run', 600, 5000), isTrue);
+    expect(isImpossiblyFast('run', 724, 5000), isTrue);
+    expect(isImpossiblyFast('run', 725, 5000), isFalse);
+    expect(isImpossiblyFast('run', 7170, 42195), isFalse);
+    expect(isImpossiblyFast('walk', 725, 5000), isTrue);
+    expect(isImpossiblyFast('cycle', 600, 5000), isFalse);
+    expect(isImpossiblyFast('run', 600, 0), isFalse);
+    expect(isImpossiblyFast('run', 0, 5000), isFalse);
+  });
 }

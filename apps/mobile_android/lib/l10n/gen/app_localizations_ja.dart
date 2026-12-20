@@ -21559,6 +21559,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get manualDurationSlowFix => '修正する';
 
   @override
+  String get manualDurationImpossiblyFast =>
+      'この距離でこれより速く進んだ人はこれまでにいません。距離とタイムを確認してください。';
+
+  @override
   String get addRunStartInFuture => '開始時刻を未来に設定することはできません';
 
   @override
