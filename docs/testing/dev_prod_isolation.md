@@ -54,7 +54,7 @@ The guard ships with two enforcement points and a shared check.
 
 ### 3. Unit tests
 
-`apps/web/scripts/env_isolation.test.mjs` has 22 `node:test` cases covering loopback / prod-URL / live-key / override / multi-finding paths plus the coverage walk over the tree's own URL-shaped env reads. Run via `node --test apps/web/scripts/env_isolation.test.mjs` (or your IDE's test runner). The `env-isolation` job in `ci.yml` runs it on every non-docs PR, and the `CI gate` waits for that job ([decisions § 862](../architecture/decisions.md)) — it used to live in a path-filtered workflow of its own, which no required check waited for.
+`apps/web/scripts/env_isolation.test.mjs` has 23 `node:test` cases covering loopback / prod-URL / live-key / override / multi-finding paths, the coverage walk over the tree's own URL-shaped env reads, and the rule that `.env.development` masks every guarded URL `release-web.yml` writes to `.env`. Run via `node --test apps/web/scripts/env_isolation.test.mjs` (or your IDE's test runner). The `env-isolation` job in `ci.yml` runs it on every non-docs PR, and the `CI gate` waits for that job ([decisions § 862](../architecture/decisions.md)) — it used to live in a path-filtered workflow of its own, which no required check waited for.
 
 ## The override (escape hatch)
 
