@@ -27,6 +27,7 @@ import 'relink_candidates.dart';
 import 'settings_sync.dart' show activeSetting, updateActiveUniversal;
 import 'share_ref.dart';
 import 'training.dart';
+import 'workout_structure.dart' show kindTakesSteps;
 
 /// The window the goal-time check reads efforts from: the same 90 days the
 /// runner's fitness is taken from. Mirrors `GOAL_CHECK_WINDOW_DAYS` on web
@@ -139,6 +140,10 @@ typedef PlanWorkoutTargets = ({double? distanceM, int? paceSecPerKm});
 /// null end clears its column (decisions § 2092).
 typedef PlanWorkoutRange = ({int? min, int? max});
 
+/// A workout's new steps, written by [TrainingService.updateWorkout]; null
+/// [value] clears them.
+typedef PlanWorkoutSteps = ({WorkoutStructure? value});
+
 /// The `plan_workouts` patch [TrainingService.updateWorkout] sends. A null
 /// argument leaves its column alone, except inside [race] and [targets]:
 /// those write their columns as given, nulls included. A `rest` [kind]
@@ -154,7 +159,9 @@ typedef PlanWorkoutRange = ({int? min, int? max});
 /// `updatePlanWorkout`. [rpe] and [hr] write the effort and heart-rate
 /// ranges as given; a null argument leaves them alone, which is how the
 /// sheet keeps a bpm target it may not show (the deploy gate is off). A rest
-/// day clears both, since the table allows neither on one.
+/// day clears both, since the table allows neither on one. [steps] is given
+/// only when the steps change (`structureAfterTargetEdit`): an unstructured
+/// kind clears them here whatever was passed, as web's editor does.
 Map<String, dynamic> planWorkoutPatch({
   String? kind,
   String? fromKind,
@@ -163,6 +170,7 @@ Map<String, dynamic> planWorkoutPatch({
   PlanWorkoutRaceFields? race,
   PlanWorkoutRange? rpe,
   PlanWorkoutRange? hr,
+  PlanWorkoutSteps? steps,
 }) {
   final patch = <String, dynamic>{};
   if (kind != null) patch[PlanWorkoutRow.colKind] = kind;
@@ -200,6 +208,11 @@ Map<String, dynamic> planWorkoutPatch({
     if (hr != null) {
       patch[PlanWorkoutRow.colTargetHrMinBpm] = hr.min;
       patch[PlanWorkoutRow.colTargetHrMaxBpm] = hr.max;
+    }
+    if (kind != null && !kindTakesSteps(kind)) {
+      patch[PlanWorkoutRow.colStructure] = null;
+    } else if (steps != null) {
+      patch[PlanWorkoutRow.colStructure] = steps.value?.toJson();
     }
   }
   if (notes != null) {
@@ -1646,6 +1659,7 @@ class TrainingService extends ChangeNotifier {
     PlanWorkoutRaceFields? race,
     PlanWorkoutRange? rpe,
     PlanWorkoutRange? hr,
+    PlanWorkoutSteps? steps,
   }) async {
     final patch = planWorkoutPatch(
       kind: kind,
@@ -1655,6 +1669,7 @@ class TrainingService extends ChangeNotifier {
       race: race,
       rpe: rpe,
       hr: hr,
+      steps: steps,
     );
     if (patch.isEmpty) return;
     await _c.from(PlanWorkoutRow.table).update(patch).eq('id', workoutId);

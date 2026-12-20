@@ -158,10 +158,16 @@ void main() {
           isNull);
     });
 
-    test('a workout the recorder could not follow is not', () {
-      // No structure and no target distance: the recorder answers "no
-      // structure", so the item would open onto a dead end.
-      expect(todaysOpenWorkout([_workout(distanceM: null)], now), isNull);
+    test('a workout with no distance and no steps is offered', () {
+      // It runs as one timed or open step (issue #1672 M5).
+      final w = _workout(distanceM: null);
+      expect(todaysOpenWorkout([w], now), same(w));
+    });
+
+    test('a workout with broken steps is offered on its plain targets', () {
+      final w = _workout(structure: [1, 2]);
+      expect(todaysOpenWorkout([w], now), same(w));
+      expect(workoutCardSummary(w), (distanceMetres: 5000.0, steps: 1));
     });
 
     test('a structured workout without a target distance still is', () {

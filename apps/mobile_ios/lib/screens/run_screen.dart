@@ -6156,7 +6156,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       rpeTargetLabel(_l10n, wo.targetRpeMin, wo.targetRpeMax),
       if (hrPrescriptionGate)
         hrTargetLabel(_l10n, wo.targetHrMinBpm, wo.targetHrMaxBpm),
-    ].whereType<String>().toList();
+      // An open session is its note: there is no step to read instead.
+      if (_workoutRunner?.steps.firstOrNull?.open ?? false)
+        wo.notes?.trim(),
+    ].whereType<String>().where((s) => s.isNotEmpty).toList();
     return parts.isEmpty ? null : parts.join(' · ');
   }
 

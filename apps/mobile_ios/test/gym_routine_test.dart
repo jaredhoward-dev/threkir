@@ -357,6 +357,17 @@ void main() {
     expect(out.steps[0].targetDistanceM, null);
   });
 
+  test('expandRoutineSteps: a load set as a share of the max is carried, and is null when unset',
+      () {
+    final out = expandRoutineSteps(PlannedRoutine(title: 'P', exercises: [
+      PlannedExercise(exerciseName: 'Bench', position: 0, sets: [
+        const PlannedSet(setIndex: 0, targetRepsMin: 5, targetPercent1rm: 72.5),
+        pset(1, 5, 80),
+      ]),
+    ]));
+    expect(out.steps.map((s) => s.targetPercent1rm), [72.5, null]);
+  });
+
   test('expandRoutineSteps: an empty routine yields no steps', () {
     final out = expandRoutineSteps(const PlannedRoutine(title: 'P', exercises: []));
     expect(out.steps, isEmpty);

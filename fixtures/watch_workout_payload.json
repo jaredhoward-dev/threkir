@@ -96,6 +96,50 @@
           {"kind": "steady", "distance_m": 8000, "pace_s_per_km": 345, "tolerance_s_per_km": 10}
         ]
       }
+    },
+    {
+      "name": "duration_only",
+      "workout": {
+        "id": "pw-duration",
+        "week_id": "wk-1",
+        "scheduled_date": "2026-10-19",
+        "kind": "easy",
+        "target_duration_seconds": 1800,
+        "manually_completed": false
+      },
+      "paces": {"easy": 360},
+      "payload": {
+        "v": 1,
+        "plan_workout_id": "pw-duration",
+        "scheduled_date": "2026-10-19",
+        "workout_kind": "easy",
+        "unpaced": true,
+        "steps": [
+          {"kind": "steady", "duration_s": 1800, "pace_s_per_km": 360, "tolerance_s_per_km": 10}
+        ]
+      }
+    },
+    {
+      "name": "open_note_only",
+      "workout": {
+        "id": "pw-open",
+        "week_id": "wk-1",
+        "scheduled_date": "2026-10-20",
+        "kind": "easy",
+        "notes": "Run as you feel",
+        "manually_completed": false
+      },
+      "paces": {"easy": 360},
+      "payload": {
+        "v": 1,
+        "plan_workout_id": "pw-open",
+        "scheduled_date": "2026-10-20",
+        "workout_kind": "easy",
+        "unpaced": true,
+        "steps": [
+          {"kind": "steady", "open": true, "pace_s_per_km": 360, "tolerance_s_per_km": 10}
+        ]
+      }
     }
   ],
   "none_payloads": [
@@ -104,6 +148,10 @@
     {"v": 1, "plan_workout_id": "", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": []}
   ],
   "rejected_payloads": [
+    {"why": "an open step beside another", "payload": {"v": 1, "plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": [{"kind": "steady", "open": true, "pace_s_per_km": 345, "tolerance_s_per_km": 10}, {"kind": "cooldown", "distance_m": 1000, "pace_s_per_km": 345, "tolerance_s_per_km": 10}]}},
+    {"why": "an open step with an end axis", "payload": {"v": 1, "plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": [{"kind": "steady", "open": true, "distance_m": 1000, "pace_s_per_km": 345, "tolerance_s_per_km": 10}]}},
+    {"why": "an open flag that is false", "payload": {"v": 1, "plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": [{"kind": "steady", "open": false, "pace_s_per_km": 345, "tolerance_s_per_km": 10}]}},
+    {"why": "a total no larger than the steps sent", "payload": {"v": 1, "plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "total_steps": 1, "steps": [{"kind": "steady", "distance_m": 8000, "pace_s_per_km": 345, "tolerance_s_per_km": 10}]}},
     {"why": "unknown version", "payload": {"v": 2, "plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": [{"kind": "steady", "distance_m": 8000, "pace_s_per_km": 345, "tolerance_s_per_km": 10}]}},
     {"why": "no version", "payload": {"plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": [{"kind": "steady", "distance_m": 8000, "pace_s_per_km": 345, "tolerance_s_per_km": 10}]}},
     {"why": "no steps", "payload": {"v": 1, "plan_workout_id": "x", "scheduled_date": "2026-10-18", "workout_kind": "easy", "unpaced": false, "steps": []}},

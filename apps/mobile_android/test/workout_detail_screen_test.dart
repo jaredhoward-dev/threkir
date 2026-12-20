@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:async';
 
 import 'package:core_models/core_models.dart' hide Route;
@@ -785,6 +787,74 @@ void main() {
 
       expect(training.markCalled, isTrue);
       expect(training.lastMarkRunId, isNull);
+    });
+  });
+
+  group('WorkoutDetailScreen — steps as stored (decisions § 3111)', () {
+    Future<void> pump(WidgetTester tester, Object? structure,
+        {double? distanceM = 8000}) async {
+      tester.view.physicalSize = const Size(400, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: WorkoutDetailScreen(
+          training: _FakeTraining(
+            PlanWorkoutRow(
+              id: 'fake-workout-id',
+              weekId: 'week-1',
+              scheduledDate: DateTime(2026, 4, 5),
+              kind: 'interval',
+              targetDistanceM: distanceM,
+              manuallyCompleted: false,
+              structure: structure,
+            ),
+            const [],
+          ),
+          planId: 'fake-plan-id',
+          workoutId: 'fake-workout-id',
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('every broken shape shows the plain targets', (tester) async {
+      final cases = jsonDecode(
+        File('../../fixtures/workout_structure_cases.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      for (final c in (cases['invalid'] as List).cast<Map<String, dynamic>>()) {
+        await tester.pumpWidget(const SizedBox());
+        await pump(tester, c['structure']);
+        expect(tester.takeException(), isNull, reason: c['name'] as String);
+        expect(find.byKey(const Key('workoutDetailHeading')), findsOneWidget,
+            reason: c['name'] as String);
+      }
+    });
+
+    testWidgets('an unknown pace word is shown as unknown', (tester) async {
+      await pump(tester, {
+        'warmup': {'distance_m': 1500, 'pace': 'zippy'},
+        'steady': {'distance_m': 5000},
+      });
+      expect(find.textContaining('unknown pace “zippy”'), findsOneWidget);
+      expect(find.text('@ easy'), findsNothing);
+    });
+
+    testWidgets('a session past the watch limit says so', (tester) async {
+      const notice = Key('workoutDetailWatchShortened');
+      await pump(tester, {
+        'repeats': {'count': 40, 'duration_s': 60, 'recovery_duration_s': 60},
+      });
+      expect(
+          find.text('Your watch shows the first 63 of 79 steps. '
+              'Your phone runs them all.'),
+          findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, {
+        'repeats': {'count': 6, 'duration_s': 60, 'recovery_duration_s': 60},
+      });
+      expect(find.byKey(notice), findsNothing);
     });
   });
 

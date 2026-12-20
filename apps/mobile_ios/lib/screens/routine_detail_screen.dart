@@ -10,6 +10,7 @@ import '../fab_clearance.dart';
 import '../gym_prs.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/number_format.dart';
 import '../l10n/locale_support.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
@@ -748,9 +749,12 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     }
     final reps = _repLabel(s);
     if (modality == 'bodyweight_reps') return reps;
-    final weight = s.targetWeightKg == null
-        ? '—'
-        : WeightFormat.format(s.targetWeightKg!, activeWeightUnit);
+    final percent = s.targetPercent1rm;
+    final weight = s.targetWeightKg != null
+        ? WeightFormat.format(s.targetWeightKg!, activeWeightUnit)
+        : percent != null
+            ? l10n.gymPercentOfMax(formatTrimmed(percent, activeLocaleTag))
+            : '—';
     return '$reps × $weight';
   }
 

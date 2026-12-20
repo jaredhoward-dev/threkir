@@ -9723,6 +9723,8 @@ class ApiClient {
               GymRoutineSetRow.colTargetRepsMin: ex.sets[i].targetRepsMin,
               GymRoutineSetRow.colTargetRepsMax: ex.sets[i].targetRepsMax,
               GymRoutineSetRow.colTargetWeightKg: ex.sets[i].targetWeightKg,
+              GymRoutineSetRow.colTargetPercent1rm:
+                  ex.sets[i].targetPercent1rm,
               GymRoutineSetRow.colTargetRpe: ex.sets[i].targetRpe,
               GymRoutineSetRow.colRestS: ex.sets[i].restS,
               GymRoutineSetRow.colTargetDurationS: ex.sets[i].targetDurationS,
@@ -12471,6 +12473,7 @@ typedef GymRoutineSetInput = ({
   int? targetRepsMin,
   int? targetRepsMax,
   double? targetWeightKg,
+  double? targetPercent1rm,
   double? targetRpe,
   num? restS,
   int? targetDurationS,

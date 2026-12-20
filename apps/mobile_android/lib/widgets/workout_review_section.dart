@@ -148,9 +148,11 @@ class WorkoutReviewSection extends StatelessWidget {
         children: [
           cell(s.localizedLabel(l10n), flex: 3, weight: FontWeight.w600),
           cell(
-            s.isDurationBased
-                ? formatStepDuration(s.targetDurationSec!)
-                : UnitFormat.distance(s.targetDistanceM, activeDistanceUnit),
+            s.isOpen
+                ? '—'
+                : s.isDurationBased
+                    ? formatStepDuration(s.targetDurationSec!)
+                    : UnitFormat.distance(s.targetDistanceM, activeDistanceUnit),
             flex: 2,
             align: TextAlign.right,
           ),
@@ -221,6 +223,9 @@ class WorkoutStepReview {
 
   bool get isDurationBased =>
       targetDurationSec != null && targetDurationSec! > 0;
+
+  /// A session with no size of its own: nothing to set the actual against.
+  bool get isOpen => !isDurationBased && targetDistanceM <= 0;
 
   /// Localized step label. Derives from [kind] (+ optional rep index /
   /// total) so the label follows the device locale at render time;
@@ -334,7 +339,7 @@ class PaceDelta {
 /// The label follows the runner's unit, as the pace column beside it does;
 /// the tone stays on canonical s/km, the workout's own tolerance.
 PaceDelta paceDeltaOf(WorkoutStepReview s, AppLocalizations l10n) {
-  if (s.actualPaceSecPerKm == null) {
+  if (s.actualPaceSecPerKm == null || s.isOpen) {
     return const PaceDelta('—', PaceDeltaTone.neutral, null);
   }
   final diff = s.actualPaceSecPerKm! - s.targetPaceSecPerKm;

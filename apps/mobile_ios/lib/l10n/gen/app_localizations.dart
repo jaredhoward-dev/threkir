@@ -33040,6 +33040,36 @@ abstract class AppLocalizations {
   /// **'@ {pace}'**
   String workoutStructAtPace(String pace);
 
+  /// Shown in place of a pace when a workout step names a pace word the app does not know
+  ///
+  /// In en, this message translates to:
+  /// **'unknown pace “{word}”'**
+  String workoutUnknownPace(String word);
+
+  /// Target of a workout that has no distance and no duration; follows the step name
+  ///
+  /// In en, this message translates to:
+  /// **'no set length'**
+  String get workoutOpenLength;
+
+  /// Under a workout's steps when there are more than a watch can hold
+  ///
+  /// In en, this message translates to:
+  /// **'Your watch shows the first {shown} of {total} steps. Your phone runs them all.'**
+  String workoutWatchShortened(int shown, int total);
+
+  /// Under the distance field of the workout edit form, when the new type or distance no longer fits the stored steps
+  ///
+  /// In en, this message translates to:
+  /// **'Saving this clears the workout\'s steps, because they no longer match.'**
+  String get workoutEditClearsSteps;
+
+  /// A planned set's load as a share of the runner's one-rep max, after the reps: 5 × 75% of your max
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of your max'**
+  String gymPercentOfMax(String percent);
+
   /// Screen-reader label of the proportional segment bar
   ///
   /// In en, this message translates to:

@@ -21340,6 +21340,28 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String workoutUnknownPace(String word) {
+    return 'allure inconnue « $word »';
+  }
+
+  @override
+  String get workoutOpenLength => 'sans durée fixe';
+
+  @override
+  String workoutWatchShortened(int shown, int total) {
+    return 'Votre montre affiche les $shown premières étapes sur $total. Votre téléphone les exécute toutes.';
+  }
+
+  @override
+  String get workoutEditClearsSteps =>
+      'L\'enregistrement efface les étapes de la séance, car elles ne correspondent plus.';
+
+  @override
+  String gymPercentOfMax(String percent) {
+    return '$percent % de votre maximum';
+  }
+
+  @override
   String get workoutTimelineLabel => 'Chronologie des segments de la séance';
 
   @override

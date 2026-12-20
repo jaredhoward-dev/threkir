@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart' show PlanWorkoutRow;
 import 'package:flutter/foundation.dart'
@@ -10,7 +11,8 @@ import 'package:run_recorder/run_recorder.dart'
 import 'plan_workout_steps.dart' show expandPlanWorkoutSteps, planPaceBag;
 import 'training.dart' show toIsoDate;
 import 'training_service.dart' show ActivePlanOverview;
-import 'watch_workout.dart' show encodeWorkoutSteps;
+import 'watch_workout.dart' show encodeWorkoutSteps, kMaxWorkoutSteps;
+import 'workout_structure.dart' show stepDurationMaxS;
 import 'widgets/runner_menu.dart' show todaysOpenWorkout;
 
 /// Version of the today's-workout payload both watches decode. A watch
@@ -30,17 +32,24 @@ const int kWatchWorkoutPayloadVersion = 1;
 /// never re-derives a pace.
 ///
 /// A payload with no `plan_workout_id` is the explicit "nothing today" value:
-/// no plan, a rest day, a workout already done or skipped, or one with
-/// nothing to follow. It is pushed rather than omitted, so a watch holding
+/// no plan, a rest day, or a workout already done or skipped. It is pushed
+/// rather than omitted, so a watch holding
 /// yesterday's push, or a workout the runner has since done on the phone,
 /// drops it. The watch also refuses a push whose `scheduled_date` is not its
 /// own today, so an app left open past midnight cannot arm a stale session.
 ///
 /// The steps are held to the custom watch's `WKT1` plausibility gate
-/// ([encodeWorkoutSteps]): at most 64 steps, one positive end axis each, a
-/// pace inside the 2:00–99:00 /km band, a tolerance inside a byte. A session
-/// that fails it is not offered on any wrist, rather than offered on two and
-/// refused on the third.
+/// ([encodeWorkoutSteps]): one positive end axis each, a pace inside the
+/// 2:00–99:00 /km band, a tolerance inside a byte. A session that fails it is
+/// not offered on any wrist, rather than offered on two and refused on the
+/// third. A session over the watches' 64 steps is cut to the ones that fit
+/// ([stepsForWatch]) with its full count in `total_steps`, so the wrist and
+/// the phone's workout page both say it is shortened.
+///
+/// A session with no size at all (only a note) travels as one step marked
+/// `open`, with neither axis. `WKT1` has no such step, so only the Wear OS and
+/// Apple Watch apps take it; a build older than the flag refuses the payload
+/// and offers nothing, as it did before.
 ///
 /// Shaped so a Wear tile, a watch complication or a phone widget can read the
 /// same value later: everything a "today" glance needs (kind, date, steps,
@@ -53,18 +62,57 @@ Map<String, Object> buildWatchWorkoutPayload(
   if (overview == null) return none;
   final workout = todaysOpenWorkout(overview.workouts, now);
   if (workout == null) return none;
-  final steps = expandPlanWorkoutSteps(
+  final all = expandPlanWorkoutSteps(
     workout,
     paces: planPaceBag(overview.plan),
   );
+  final steps = stepsForWatch(all);
   if (steps.isEmpty) return none;
   try {
-    encodeWorkoutSteps(steps);
+    if (!steps.first.open) encodeWorkoutSteps(steps);
   } on ArgumentError catch (e) {
     debugPrint('watch workout push: ${workout.id} not offered: $e');
     return none;
   }
-  return watchWorkoutPayloadFor(workout, steps);
+  return watchWorkoutPayloadFor(workout, steps, totalSteps: all.length);
+}
+
+/// The steps of [steps] a watch can hold: the first 64, ending on work rather
+/// than on a recovery that leads nowhere. What follows on the phone is left
+/// out, cool-down included, because a cool-down straight after rep 32 of 40
+/// would read as the end of the reps. A timed step past the wire's 18 hours is
+/// held to it. A step whose pace word nothing can read gets the widest
+/// tolerance, so the wrist never grades the runner on a pace nobody chose.
+List<WorkoutStep> stepsForWatch(List<WorkoutStep> steps) {
+  var n = steps.length;
+  if (n > kMaxWorkoutSteps) {
+    n = kMaxWorkoutSteps;
+    while (n > 1 &&
+        (steps[n - 1].kind == WorkoutStepKind.recovery ||
+            steps[n - 1].kind == WorkoutStepKind.walk)) {
+      n--;
+    }
+  }
+  return [
+    for (final s in steps.take(n))
+      if (s.unknownPace == null &&
+          (s.targetDurationSec ?? 0) <= stepDurationMaxS)
+        s
+      else
+        WorkoutStep(
+          kind: s.kind,
+          repIndex: s.repIndex,
+          repTotal: s.repTotal,
+          targetDistanceMetres: s.targetDistanceMetres,
+          targetDurationSec: s.targetDurationSec == null
+              ? null
+              : math.min(s.targetDurationSec!, stepDurationMaxS),
+          targetPaceSecPerKm: s.targetPaceSecPerKm,
+          toleranceSecPerKm: s.unknownPace == null ? s.toleranceSecPerKm : 0xFF,
+          label: s.label,
+          paced: s.paced,
+        ),
+  ];
 }
 
 /// The payload for [workout] expanded to [steps], which must already have
@@ -73,8 +121,9 @@ Map<String, Object> buildWatchWorkoutPayload(
 @visibleForTesting
 Map<String, Object> watchWorkoutPayloadFor(
   PlanWorkoutRow workout,
-  List<WorkoutStep> steps,
-) {
+  List<WorkoutStep> steps, {
+  int? totalSteps,
+}) {
   return <String, Object>{
     'v': kWatchWorkoutPayloadVersion,
     'plan_workout_id': workout.id,
@@ -84,6 +133,8 @@ Map<String, Object> watchWorkoutPayloadFor(
     // session unpaced throughout or not at all, and the gate above refuses a
     // mix.
     'unpaced': steps.every((s) => !s.paced),
+    if (totalSteps != null && totalSteps > steps.length)
+      'total_steps': totalSteps,
     'steps': [for (final s in steps) _stepJson(s)],
   };
 }
@@ -94,7 +145,9 @@ Map<String, Object> _stepJson(WorkoutStep s) => <String, Object>{
       if (s.repTotal != null) 'rep_total': s.repTotal!,
       // One end axis, as on the wire to the custom watch: a duration step
       // carries no distance even when its source block had one.
-      if (s.isDurationBased)
+      if (s.open)
+        'open': true
+      else if (s.isDurationBased)
         'duration_s': s.targetDurationSec!
       else
         'distance_m': s.targetDistanceMetres.round(),

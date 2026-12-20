@@ -448,13 +448,6 @@ class WorkoutStructure {
         if (steady != null) 'steady': steady,
         if (cooldown != null) 'cooldown': cooldown,
       };
-
-  factory WorkoutStructure.fromJson(Map<String, dynamic> j) => WorkoutStructure(
-        warmup: j['warmup'] as Map<String, dynamic>?,
-        repeats: j['repeats'] as Map<String, dynamic>?,
-        steady: j['steady'] as Map<String, dynamic>?,
-        cooldown: j['cooldown'] as Map<String, dynamic>?,
-      );
 }
 
 class GeneratedWorkout {
