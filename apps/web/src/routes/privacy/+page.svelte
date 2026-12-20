@@ -381,9 +381,11 @@
 	<ul>
 		<li>
 			<strong>Run summaries</strong>: the date, activity type, distance, duration, pace, elevation
-			gain, and whether you finished or did not finish (DNF).
+			gain, the distance and time of each lap you marked, whether the run was typed in by hand, and
+			whether you finished or did not finish (DNF).
 		</li>
-		<li><strong>Weekly totals</strong> of your distance and time.</li>
+		<li><strong>Weekly totals</strong> of your distance and time, and the planned workouts you marked
+			done without a run.</li>
 		<li><strong>Your current training plan</strong> and its upcoming workouts.</li>
 		<li><strong>Races</strong> you are training for.</li>
 		<li><strong>Personal records</strong>.</li>
@@ -408,7 +410,9 @@
 		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
 		write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
 		anything about your payments or
-		subscription.
+		subscription. So that a total is not read as complete when it is not, it is told how many
+		Strava, Garmin, Apple Health and Health Connect activities were left out of each week, and
+		whether one of them holds a faster time at a record distance, but nothing else about them.
 	</p>
 	<p data-testid="ai-connector-writes">
 		It can change only the following, each only once we switch it on, and only when you ask it to:
