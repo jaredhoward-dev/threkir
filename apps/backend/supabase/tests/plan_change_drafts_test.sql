@@ -223,6 +223,13 @@ reset role;
 update plan_change_drafts set expires_at = now() - interval '8 days' where status = 'saved';
 insert into t select 'purged', to_jsonb(purge_stale_plan_change_drafts());
 select ok((select (r #>> '{}')::int > 0 from t where k = 'purged') and exists (select 1 from plan_change_drafts) and exists (select 1 from plan_changes), 'the purge takes drafts a week past expiry and no saved change');
+-- The saves above stamped updated_by (on delete set null) with the runner on
+-- rows this transaction inserted. Postgres re-checks a foreign key on an
+-- update of a row its own transaction inserted even when the key is
+-- unchanged, so in one transaction the set-null would meet weeks the cascade
+-- already removed. delete-account deletes in its own transaction, where it
+-- does not; clearing the stamp here tests that cascade and not the artifact.
+update plan_workouts set updated_by = null where updated_by = '3f000000-0000-4000-8000-0000000000a1';
 delete from auth.users where id = '3f000000-0000-4000-8000-0000000000a1';
 select ok(not exists (select 1 from plan_changes) and not exists (select 1 from plan_change_drafts), 'deleting the account takes both with it');
 
