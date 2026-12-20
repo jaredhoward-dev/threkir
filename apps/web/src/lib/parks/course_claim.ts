@@ -39,8 +39,10 @@ export function groupCourseTimes<T extends Pick<RunParkCourseTime, 'state'>>(tim
  * The times once the claim on `effortId` answered `outcome`, before the
  * reload brings its places: the time leaves the unclaimed line at once, so a
  * failed reload cannot offer Add to board on a time that is already claimed.
- * A held outcome does not count on a board; for `ok` the server's own answer
- * is kept until the reload, since the run-level rule may still leave it off.
+ * A held outcome does not count on a board. An `ok` one is taken to count
+ * until the reload answers: the stored row said it did not only because it
+ * was unclaimed, and keeping that would show the run-level "off the board"
+ * note on a time that was just added.
  */
 export function withClaimOutcome<T extends Pick<RunParkCourseTime, 'effort_id' | 'state' | 'counts_on_boards'>>(
 	times: readonly T[],
@@ -49,7 +51,7 @@ export function withClaimOutcome<T extends Pick<RunParkCourseTime, 'effort_id' |
 ): T[] {
 	return times.map((time) =>
 		time.effort_id === effortId
-			? { ...time, state: outcome, counts_on_boards: outcome === 'ok' ? time.counts_on_boards : false }
+			? { ...time, state: outcome, counts_on_boards: outcome === 'ok' }
 			: time,
 	);
 }

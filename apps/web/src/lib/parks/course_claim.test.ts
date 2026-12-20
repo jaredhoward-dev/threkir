@@ -60,8 +60,8 @@ test('withClaimOutcome: the claimed time leaves the unclaimed group and the othe
 	assert.equal(times[0].state, 'unclaimed');
 });
 
-test('withClaimOutcome: an ok claim keeps the server answer on counting until the reload', () => {
-	assert.equal(withClaimOutcome([time('a', 'unclaimed', false)], 'a', 'ok')[0].counts_on_boards, false);
+test('withClaimOutcome: an ok claim counts on the board until the reload answers', () => {
+	assert.equal(withClaimOutcome([time('a', 'unclaimed', false)], 'a', 'ok')[0].counts_on_boards, true);
 });
 
 test('withClaimOutcome: a held claim does not count on a board', () => {
