@@ -494,7 +494,7 @@ as $$
       'sec_per_km', least(greatest(coalesce(
         sum(t.duration_s) filter (where t.duration_s > 0)::double precision * 1000
           / nullif(sum(t.distance_m) filter (where t.duration_s > 0), 0)::double precision, 360), 180), 900),
-      'hidden_activities', count(*) filter (where t.source in ('healthkit', 'healthconnect', 'strava', 'garmin')))
+      'hidden_activities', count(*) filter (where private.mcp_source_hidden(t.source)))
     from (
       select r.distance_m, r.duration_s, r.source,
              floor(greatest(extract(epoch from p_now - r.started_at), 0) / 604800)::integer as week
