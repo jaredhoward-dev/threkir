@@ -2880,10 +2880,64 @@ when a held course has no open entry, when an open entry names a course that
 is now live, when an entry's checks are not the manifest's or not ones the
 gate emits, and when an unbuilt park's entry outlives its folder being added.
 `node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
-every open wait across the catalogue as JSON, for the scheduled re-check the
-issue still owes; today nothing re-fetches a snapshot on its own. The record
+every open wait across the catalogue as JSON, which the weekly re-check below
+reads. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
 Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
+
+**The weekly re-check** (issue #1648, decisions § 3104). The **Park courses
+re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays 07:17 UTC
+and by hand) runs `scripts/parks/recheck.mjs`, which takes the parks with a
+built, held course from the waits record and, one park at a time, copies the
+park to a temporary folder, re-fetches its snapshot there with
+`fetch_snapshot.mjs` (the full fetch, then `--course-ends-only` once the
+manifest is rebuilt), rebuilds and compares the gate's verdict with the
+committed manifest. Each course of a rechecked park is one of three things:
+
+- **Newly passes**: it was held, or its park staged, and the fresh build
+  loads it. The run writes the rebuilt park (snapshot, manifest, GeoJSON) and
+  sets `cleared_at` on its wait. A course of the same park that is still held
+  on other checks gets those checks in its wait, since the guard compares
+  them; its `reason` is left for a person to reword.
+- **Still held**: nothing is written, however much the snapshot moved. A
+  park is only rewritten when a wait clears.
+- **A live course that would now fail** (a trail deleted or retagged, or a
+  build the fresh snapshot refuses): the course stays live and none of its
+  park's files are written, not even for another course of that park that
+  now passes. It is recorded in `scripts/parks/recheck_live_failures.json`
+  (region, park, course, checks, details, the day first seen), which exists
+  only while one fails, and listed in the pull request under **Live courses
+  that would now fail**. A failure already recorded on the same checks
+  changes nothing, so it is raised once, not weekly; the entry goes when the
+  course passes a later run. Only parks that also have a held course are
+  rebuilt, so a live course in a park with no wait is not covered.
+
+When a park was written or that record changed, the run opens one **draft**
+pull request from a `parks-recheck/<run id>` branch with those files and the
+report as its body. Mark it ready for review to start CI: a pull request
+opened with the workflow's own token starts no workflow runs, and a draft's
+gate is red by design. Merging it and publishing a `backend@*` release loads
+the cleared courses. When nothing changed the run writes nothing and opens
+nothing; its report is in the run summary and the `parks-recheck` artifact
+(`report.json`, `report.md`). Merge or close a re-check pull request before
+its parks come round again, or the next run over them opens a second one.
+
+The cap is 5 parks a run (`max_parks` on a manual run). Each park costs one
+OSM API request per way, at most five Overpass queries, and elevation
+requests only for nodes that moved, all through the fetcher's own retries and
+Overpass failover; parks run one after another, and two runs never overlap.
+The window of parks moves on by one cap each week and wraps, with nothing
+stored between runs, so 12 parks are all reached in three weeks. A park whose
+fetch fails is named in the report and taken again when its turn returns; the
+run is red only when every park failed. Unbuilt courses are not rechecked:
+there is no spec to rebuild until one is scouted, so the report lists them as
+waiting. To run it by hand, dispatch the workflow from `main` (optionally
+`park` = `<region>/<slug>` for one park). The script can be run locally with
+`node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
+[--max-parks <n>] [--park <region>/<slug>]`; it calls the public map services
+and writes the catalogue in place, so keep `--max-parks` small and review the
+diff. The first pull request needs the repository setting that lets Actions
+open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
 
 The fixture park in `seed.sql` is fictional and exists only so local and CI
 stacks have something to render.
@@ -3557,6 +3611,14 @@ These gate going live, not the code:
 
 ## Tests
 
+- The weekly re-check (issue #1648, decisions § 3104): `scripts/parks/lib/course_recheck.test.mjs`
+  (22 tests): which parks a run takes under the cap and how the window moves
+  each week, a held course that now passes, one still held on the same or
+  other checks, a live course that would now fail, a refused build, the
+  waits record after a write, the live-failures record (kept byte for byte
+  while a failure lasts, cleared when it passes), `recheckPark` against an
+  injected fetch and build (the committed park is never written), and the
+  pull request body. Nothing in it reaches a network.
 - The waits record (issue #1648, decisions § 3098): `scripts/parks/lib/course_waits.test.mjs`
   (19 tests): the checked parse of a park's `waits.json` and of
   `unbuilt_parks.json`, the reconcile against a manifest (a held course with
