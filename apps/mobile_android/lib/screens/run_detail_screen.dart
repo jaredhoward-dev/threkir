@@ -53,7 +53,6 @@ import '../pace_analysis.dart';
 import '../preferences.dart';
 import '../privacy.dart';
 import '../route_simplify.dart';
-import '../run_altitude.dart';
 import '../grade_adjusted_pace.dart';
 import '../guided_runs.dart';
 import '../run_stats.dart';
@@ -2271,7 +2270,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   // The shared helper, not a third copy of the arithmetic: it carries the last
   // reading across an altitude dropout and gates on the noise band its
-  // altitude source earns (`run_altitude.dart`), so the number here matches
+  // altitude source earns (core_models' `run_altitude.dart`), so the number here matches
   // what save-as-route writes and what web reports.
   double _computeElevationGain() =>
       computeRunElevationGain(run.track, run.source);

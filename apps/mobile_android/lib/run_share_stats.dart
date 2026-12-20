@@ -3,7 +3,6 @@ import 'package:core_models/core_models.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'preferences.dart';
 import 'privacy.dart';
-import 'run_altitude.dart';
 import 'run_stats.dart';
 
 /// The part of [run]'s track every share image draws: the stored track with

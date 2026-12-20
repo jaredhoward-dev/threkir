@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:core_models/core_models.dart';
 
 import 'l10n/gen/app_localizations.dart';
-import 'run_altitude.dart';
 
 /// Localized display name for a best-effort race distance. The dashboard +
 /// run-detail best-effort tables key their maps on the canonical English

@@ -42,6 +42,7 @@ export 'src/route_coverage.dart';
 export 'src/route_follow.dart';
 export 'src/route_link_candidate.dart';
 export 'src/run.dart';
+export 'src/run_altitude.dart';
 export 'src/run_duration.dart';
 export 'src/run_edit.dart';
 export 'src/run_match_info.dart';

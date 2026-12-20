@@ -245,6 +245,46 @@ void main() {
       });
     });
 
+    group('the climb', () {
+      Run tracked(RunSource source, List<double?> eles,
+              {Map<String, dynamic>? metadata}) =>
+          Run(
+            id: 'r',
+            startedAt: DateTime.utc(2026, 5, 1, 7),
+            duration: const Duration(minutes: 30),
+            distanceMetres: 5000,
+            source: source,
+            metadata: metadata,
+            track: [
+              for (final (i, e) in eles.indexed)
+                Waypoint(lat: 47 + i * 0.001, lng: 8, elevationMetres: e),
+            ],
+          );
+      double? stored(Run run) =>
+          runRowFromRun(run, userId: 'owner-1').elevationGainM;
+
+      test('of a recorded run is worked out from its track', () {
+        expect(stored(tracked(RunSource.app, [400, 408, 400, 425])), 25);
+        expect(stored(tracked(RunSource.watch, [400, 408, 400, 425])), 33);
+      });
+
+      test('of an import stays the figure the import stated', () {
+        final run = tracked(RunSource.strava, [400, 408, 400, 425],
+            metadata: {MetadataKeys.elevationM: 211});
+        expect(stored(run), 211);
+      });
+
+      test('is null without an altitude to read', () {
+        expect(stored(tracked(RunSource.app, [null, null])), isNull);
+        expect(stored(_run()), isNull);
+      });
+
+      test('reaches the local index the recap reads', () {
+        final run = tracked(RunSource.app, [400, 425]);
+        expect(RunSummary.fromRun(run, synced: false).elevationM, 25);
+      });
+    });
+
     test('defaults activity_type to run and is_dnf to false', () {
       final row = runRowFromRun(_run(), userId: 'owner-1');
       expect(row.activityType, 'run');

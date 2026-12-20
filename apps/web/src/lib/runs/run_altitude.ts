@@ -5,7 +5,7 @@ import { isOffTrack, trackLine } from './track_line';
 /**
  * Which altitude a recorded run's climb and elevation profile are read from,
  * and the noise band the climb is gated on. Twin of `run_altitude.dart` in
- * `apps/mobile_android/lib/`; keep in lockstep (docs/architecture/parity_pairs.md).
+ * `packages/core_models/lib/src/`; keep in lockstep (docs/architecture/parity_pairs.md).
  *
  * Three cases, in order:
  *

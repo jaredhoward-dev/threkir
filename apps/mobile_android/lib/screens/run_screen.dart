@@ -6,7 +6,11 @@ import 'dart:ui';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart'
-    show ActivityType, DistanceUnit, PlanWorkoutRow;
+    show
+        ActivityType,
+        DistanceUnit,
+        PlanWorkoutRow,
+        RunElevationGainAccumulator;
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
@@ -86,7 +90,6 @@ import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
 import '../route_markers.dart' show kindSpec, parseTarget;
-import '../run_altitude.dart';
 import '../run_route_request.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
