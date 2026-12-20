@@ -16075,6 +16075,15 @@
   "@goalEditorSave": {
     "description": "Button to save the goal"
   },
+  "goalEditorDeleteFailed": "Couldn't delete the goal: {error}",
+  "@goalEditorDeleteFailed": {
+    "description": "Banner shown when deleting a goal fails; the goal is put back",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "goalEditorSaveFailed": "Couldn't save the goal: {error}",
   "@goalEditorSaveFailed": {
     "description": "Banner shown when saving a goal fails",

@@ -12269,6 +12269,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get goalEditorSave => 'Save';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return 'Couldn\'t delete the goal: $error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return 'Couldn\'t save the goal: $error';
   }

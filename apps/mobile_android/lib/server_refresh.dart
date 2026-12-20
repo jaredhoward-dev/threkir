@@ -64,8 +64,18 @@ class ServerRefresh {
   }
 
   /// Never throws. [force] is a runner asking for it; [only] limits it to
-  /// those reads (the launch, which reads the settings itself).
+  /// those reads (the launch, which reads the settings itself). A limited
+  /// refresh stands apart: it neither holds off nor stands in for a whole one,
+  /// so a resume or a pull during it, or just after, still reads everything.
   Future<void> refresh({bool force = false, Set<String>? only}) {
+    if (only != null) {
+      if (!signedIn()) return Future.value();
+      if (busy?.value == true) {
+        _owed = true;
+        return Future.value();
+      }
+      return _readAll(only, whole: false);
+    }
     final running = _running;
     if (running != null) return running;
     if (!signedIn()) return Future.value();
@@ -80,7 +90,7 @@ class ServerRefresh {
     }
     _owed = false;
     late final Future<void> run;
-    run = _readAll(only).whenComplete(() {
+    run = _readAll(null, whole: true).whenComplete(() {
       if (identical(_running, run)) _running = null;
     });
     return _running = run;
@@ -94,7 +104,7 @@ class ServerRefresh {
     return false;
   }
 
-  Future<void> _readAll(Set<String>? only) async {
+  Future<void> _readAll(Set<String>? only, {required bool whole}) async {
     final startedAt = _now();
     var reached = false;
     await Future.wait([
@@ -103,7 +113,7 @@ class ServerRefresh {
           _readOne(name, read).then((answered) {
             if (!answered || reached || !mayApply) return;
             reached = true;
-            _answeredAt = startedAt;
+            if (whole) _answeredAt = startedAt;
             try {
               onServerReached();
             } catch (e) {

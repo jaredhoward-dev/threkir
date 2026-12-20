@@ -85,15 +85,19 @@ final Expando<Future<bool>> _changedPull = Expando('changed runs pull');
 /// Keyed on the server's own modification clock, so a run logged or edited on
 /// web, by an import, a job or a connected assistant reaches the phone. One
 /// pull at a time per store: Home's resume refresh and the Runs tab share it.
+///
+/// [mayApply] is asked once the rows are in: false (a run has started since)
+/// saves nothing and leaves the cursor, so the next pull reads them again.
 Future<bool> pullChangedRuns(
   ApiClient api,
   LocalRunStore store,
-  Preferences preferences,
-) {
+  Preferences preferences, {
+  bool Function()? mayApply,
+}) {
   final running = _changedPull[store];
   if (running != null) return running;
   late final Future<bool> pull;
-  pull = _pullChangedRuns(api, store, preferences).whenComplete(() {
+  pull = _pullChangedRuns(api, store, preferences, mayApply).whenComplete(() {
     if (identical(_changedPull[store], pull)) _changedPull[store] = null;
   });
   return _changedPull[store] = pull;
@@ -103,6 +107,7 @@ Future<bool> _pullChangedRuns(
   ApiClient api,
   LocalRunStore store,
   Preferences preferences,
+  bool Function()? mayApply,
 ) async {
   final userId = api.userId;
   final since = preferences.runsSyncCursor;
@@ -110,6 +115,7 @@ Future<bool> _pullChangedRuns(
   // A sign-out or account switch during the read would otherwise write the
   // previous account's rows into the next one's store.
   if (api.userId != userId) return false;
+  if (mayApply != null && !mayApply()) return false;
   // A delete queued while the rows were in flight must win, as in the
   // reconcile below.
   final pending = store.pendingRemoteDeleteIds;

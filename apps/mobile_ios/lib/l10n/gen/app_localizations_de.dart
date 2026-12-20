@@ -12398,6 +12398,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get goalEditorSave => 'Speichern';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return 'Das Ziel konnte nicht gelöscht werden: $error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return 'Ziel konnte nicht gespeichert werden: $error';
   }

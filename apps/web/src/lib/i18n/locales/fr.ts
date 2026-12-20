@@ -708,6 +708,7 @@ export const messages = {
 	"dash.goalEditorHint": "Remplissez ce que vous voulez. Vide = pas d'objectif pour cette mesure. Enregistrer sans rien remplir supprime l'objectif.",
 	"dash.deleteButton": "Supprimer",
 	"dash.goalSaveFailed": "Impossible d'enregistrer votre objectif : {error}",
+	"dash.goalDeleteFailed": "Impossible de supprimer votre objectif : {error}",
 	"dash.deleteGoalTitle": "Supprimer cet objectif ?",
 	"dash.deleteGoalMessage": "Cet objectif et son suivi de progression seront supprimés. Vous pouvez en créer un nouveau à tout moment.",
 	"dash.cancelButton": "Annuler",

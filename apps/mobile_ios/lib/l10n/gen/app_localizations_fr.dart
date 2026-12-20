@@ -12434,6 +12434,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get goalEditorSave => 'Enregistrer';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return 'Impossible de supprimer l\'objectif : $error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return 'Impossible d\'enregistrer l\'objectif : $error';
   }

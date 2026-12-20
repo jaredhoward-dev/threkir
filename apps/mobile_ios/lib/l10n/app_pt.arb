@@ -3253,6 +3253,7 @@
   "goalEditorDeleteMessage": "Esta meta e o acompanhamento de progresso serão removidos. Pode criar uma nova quando quiser.",
   "goalEditorCancel": "Cancelar",
   "goalEditorSave": "Guardar",
+  "goalEditorDeleteFailed": "Não foi possível eliminar a meta: {error}",
   "goalEditorSaveFailed": "Não foi possível guardar a meta: {error}",
   "goalEditorErrDistance": "Distância: insira um número positivo",
   "goalEditorErrTime": "Tempo: insira um número positivo de minutos",

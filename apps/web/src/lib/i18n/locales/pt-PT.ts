@@ -707,6 +707,7 @@ export const messages = {
 	"dash.goalEditorHint": "Preencha o que quiser. Em branco = sem meta para essa métrica. Guardar sem nada preenchido apaga a meta.",
 	"dash.deleteButton": "Eliminar",
 	"dash.goalSaveFailed": "Não foi possível guardar a sua meta: {error}",
+	"dash.goalDeleteFailed": "Não foi possível eliminar a sua meta: {error}",
 	"dash.deleteGoalTitle": "Eliminar esta meta?",
 	"dash.deleteGoalMessage": "Esta meta e o acompanhamento de progresso serão removidos. Pode criar uma nova quando quiser.",
 	"dash.cancelButton": "Cancelar",

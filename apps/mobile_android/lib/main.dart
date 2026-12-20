@@ -459,12 +459,14 @@ void main() async {
   final heartRate = BleHeartRate();
   final serverApi = api;
   if (serverApi != null) {
+    late final ServerRefresh refresh;
     Future<bool> readRuns() async {
-      await pullChangedRuns(serverApi, store, prefs);
-      return true;
+      var applied = true;
+      await pullChangedRuns(serverApi, store, prefs,
+          mayApply: () => applied = refresh.mayApply);
+      return applied;
     }
 
-    late final ServerRefresh refresh;
     refresh = ServerRefresh(
       reads: {
         if (settingsSync case final sync?)

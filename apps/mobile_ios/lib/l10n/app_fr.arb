@@ -3253,6 +3253,7 @@
   "goalEditorDeleteMessage": "Cet objectif et son suivi de progression seront supprimés. Vous pouvez en créer un nouveau à tout moment.",
   "goalEditorCancel": "Annuler",
   "goalEditorSave": "Enregistrer",
+  "goalEditorDeleteFailed": "Impossible de supprimer l'objectif : {error}",
   "goalEditorSaveFailed": "Impossible d'enregistrer l'objectif : {error}",
   "goalEditorErrDistance": "Distance : saisissez un nombre positif",
   "goalEditorErrTime": "Temps : saisissez un nombre de minutes positif",

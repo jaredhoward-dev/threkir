@@ -75,6 +75,7 @@ class SettingsSyncService extends ChangeNotifier {
   /// (privacy zones included) when [priorUserId] is known.
   Future<void> onSignedOut({String? priorUserId}) async {
     _settings = null;
+    _applied = null;
     _synced = false;
     await preferences.resetAccountScopedPrefs();
     if (priorUserId != null && priorUserId.isNotEmpty) {
@@ -117,7 +118,7 @@ class SettingsSyncService extends ChangeNotifier {
       await onSignedIn();
       return _settings?.isServerHydrated ?? false;
     }
-    final before = held.universal;
+    final before = _applied ?? held.universal;
     await held.load();
     // Signed out, or another account signed in, while the read was out.
     if (!identical(held, _settings)) return false;
@@ -128,6 +129,12 @@ class SettingsSyncService extends ChangeNotifier {
     notifyListeners();
     return true;
   }
+
+  /// The universal bag the phone's settings last reflected. What a removal is
+  /// judged against, and what the weekly figure last read was: [SettingsService]
+  /// replaces its own copy on every read, applied or not, so a read a run held
+  /// back would otherwise hide what changed elsewhere from the next one.
+  Map<String, dynamic>? _applied;
 
   Future<void> _overlay(SettingsService loaded) async {
     _applyUniversal(_withDeviceVoice(loaded));
@@ -145,6 +152,7 @@ class SettingsSyncService extends ChangeNotifier {
       await preferences.markVoiceSettingsSynced();
     }
     await _syncTimeZone(loaded);
+    _applied = Map<String, dynamic>.of(loaded.universal);
   }
 
   /// The universal bag with this phone's own voice choices already over it, so
@@ -184,8 +192,8 @@ class SettingsSyncService extends ChangeNotifier {
         preferences.goals,
         s.universal,
         weeklyIsCopy: true,
-        weeklyLastSeen:
-            s.universalBeforeLoad?[SettingsKeys.weeklyMileageGoalMetres],
+        weeklyLastSeen: (_applied ??
+            s.universalBeforeLoad)?[SettingsKeys.weeklyMileageGoalMetres],
       );
       if (changes != null) await s.updateUniversal(changes);
       if (!identical(s, _settings)) return;

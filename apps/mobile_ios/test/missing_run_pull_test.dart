@@ -130,6 +130,14 @@ void main() {
       expect(api.asked, hasLength(1));
     });
 
+    test('a run started during the read: nothing saved, the cursor kept',
+        () async {
+      final api = _DeltaApi([_run('web', DateTime.utc(2026, 12, 20, 7))]);
+      await pullChangedRuns(api, store, prefs, mayApply: () => false);
+      expect(store.runs, isEmpty);
+      expect(prefs.runsSyncCursor, isNull);
+    });
+
     test('a sign-out during the read writes nothing', () async {
       final api = _DeltaApi([_run('web', DateTime.utc(2026, 12, 20, 7))])
         ..gate = Completer<void>();

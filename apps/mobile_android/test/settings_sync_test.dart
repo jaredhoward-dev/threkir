@@ -939,6 +939,42 @@ void main() {
       expect(prefs.useMiles, isFalse);
     });
 
+    test('the refresh after a run applies what the held-back one read, '
+        'removals included', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'body_weight_kg': 70, 'carbs_per_hour': 90});
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      expect(prefs.bodyWeightKg, 70);
+
+      // Cleared on web while a run was starting: the read is held back.
+      service.server = {'preferred_unit': 'mi'};
+      expect(await svc.refresh(mayApply: () => false), isFalse);
+      expect(prefs.bodyWeightKg, 70);
+
+      expect(await svc.refresh(), isTrue);
+      expect(prefs.bodyWeightKg, isNull);
+      expect(prefs.carbsPerHourG, 60, reason: 'back to the default');
+      expect(prefs.useMiles, isTrue);
+    });
+
+    test('a weekly figure cleared on web stays cleared even when a run held '
+        'back the read that saw it go', () async {
+      final prefs = await freshPrefs();
+      await prefs.upsertGoal(weekly);
+      final service = _BagService({'weekly_mileage_goal_m': 30000},
+          hydrated: false);
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      service
+        ..hydrated = true
+        ..server = {};
+      expect(await svc.refresh(mayApply: () => false), isFalse);
+      await svc.refresh();
+      expect(service.writes, isEmpty);
+      expect(prefs.goals, isEmpty);
+    });
+
     test('the settings page\'s weekly field moves the goal card', () async {
       final prefs = await freshPrefs();
       final svc = syncOver(prefs, _BagService({}));

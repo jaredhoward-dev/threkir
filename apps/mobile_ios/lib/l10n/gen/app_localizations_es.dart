@@ -12386,6 +12386,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get goalEditorSave => 'Guardar';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return 'No se pudo eliminar el objetivo: $error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return 'No se pudo guardar el objetivo: $error';
   }
