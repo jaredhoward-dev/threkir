@@ -4,14 +4,16 @@
 -- Pinned: a run that lands with a track and no climb queues one run_climb job,
 -- whether the track comes with the row or later, and a run with a climb, no
 -- track or still in progress queues none; record_run_climb fills only a null,
--- only on the track it was computed from, and awards a climb challenge the
--- figure completes, ended or not, once; a null sent over a stored climb is
--- kept out while the run has its track; the backfill holds one queued page;
--- no client role may call either function.
+-- only for the Storage version of the track it was computed from, and awards a
+-- climb challenge the figure completes, ended or not, once; a null sent over a
+-- stored climb is kept out while the run has its track; a track uploaded again
+-- at the same path clears the climb and queues it, so neither an older client's
+-- null nor a job that read the old bytes can keep the old figure; the backfill
+-- holds one queued page; no client role may call either function.
 
 begin;
 
-select plan(24);
+select plan(31);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('00000000-0000-0000-0000-0000c1000001', 'authenticated', 'authenticated', 'owner@cl.local', '', now(), now());
@@ -29,6 +31,12 @@ create or replace function pg_temp.climb(p_run uuid)
 returns numeric language sql as $$
   select elevation_gain_m from runs where id = p_run;
 $$;
+
+-- The tracks are in Storage before their rows, as the phone uploads them.
+insert into storage.objects (bucket_id, name, version) values
+  ('runs', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 'v1'),
+  ('runs', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz', 'v1'),
+  ('runs', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000004.json.gz', 'v1');
 
 -- ── what queues a job ────────────────────────────────────────────────────
 
@@ -82,15 +90,15 @@ insert into challenge_participants (challenge_id, user_id) values
 
 set local role service_role;
 
-select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', 'c1/other.json.gz', 250), false,
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', 'c1/other.json.gz', 'v1', 250), false,
   'a climb computed from another track is refused');
-select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', null), false,
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 'v1', null), false,
   'an unknown climb writes nothing');
-select is(public.record_run_climb('c1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz', 250), false,
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000003', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz', 'v1', 250), false,
   'a stored 0 is never overwritten');
-select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 250), true,
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 'v1', 250), true,
   'a null is filled');
-select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 999), false,
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 'v1', 999), false,
   'and only once');
 
 reset role;
@@ -125,6 +133,32 @@ update runs set elevation_gain_m = null where id = 'c1000000-0000-4000-8000-0000
 select is(pg_temp.climb('c1000000-0000-4000-8000-000000000005'), null::numeric,
   'a run with no track can still have its climb cleared');
 
+-- ── the track uploaded again at the same path ───────────────────────────
+
+delete from jobs where kind = 'run_climb';
+update storage.objects set version = 'v2' where bucket_id = 'runs' and name = '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000001'), null::numeric,
+  'a new version of the track clears the climb of the old bytes');
+select is(pg_temp.climb_jobs('c1000000-0000-4000-8000-000000000001'), 1::bigint,
+  'and queues the job for the new ones');
+update runs set elevation_gain_m = null, duration_s = 1950
+ where id = 'c1000000-0000-4000-8000-000000000001';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000001'), null::numeric,
+  'an older client''s null after the rewrite does not bring the old figure back');
+set local role service_role;
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 'v1', 250), false,
+  'a job that read the old bytes cannot store their figure');
+select is(public.record_run_climb('c1000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz', 'v2', 310), true,
+  'the figure for the stored bytes lands');
+reset role;
+update storage.objects set metadata = '{"cacheControl":"max-age=60"}' where bucket_id = 'runs' and name = '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000001.json.gz';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000001'), 310::numeric,
+  'a write to the object that is not a new upload keeps the climb');
+update storage.objects set version = 'v2' where bucket_id = 'runs' and name = '00000000-0000-0000-0000-0000c1000001/c1000000-0000-4000-8000-000000000003.json.gz';
+update runs set elevation_gain_m = 12 where id = 'c1000000-0000-4000-8000-000000000003';
+select is(pg_temp.climb('c1000000-0000-4000-8000-000000000003'), 12::numeric,
+  'a client that sends its own figure with the re-upload keeps it');
+
 -- ── the backfill ─────────────────────────────────────────────────────────
 
 set local role service_role;
@@ -136,8 +170,8 @@ reset role;
 -- ── who may call them ────────────────────────────────────────────────────
 
 select ok(
-  not has_function_privilege('authenticated', 'public.record_run_climb(uuid, text, numeric)', 'EXECUTE')
-  and not has_function_privilege('anon', 'public.record_run_climb(uuid, text, numeric)', 'EXECUTE'),
+  not has_function_privilege('authenticated', 'public.record_run_climb(uuid, text, text, numeric)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.record_run_climb(uuid, text, text, numeric)', 'EXECUTE'),
   'no client role may write a climb');
 select ok(
   not has_function_privilege('authenticated', 'public.enqueue_run_climb_backfill(uuid)', 'EXECUTE')

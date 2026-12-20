@@ -112,6 +112,18 @@ func (w *Worker) storeRunClimb(ctx context.Context, run *ClimbRun) (bool, error)
 	if metaIsTrue(meta, schema.MetaInProgress) {
 		return skip("run is still in progress")
 	}
+	// The path stays when a track is uploaded again, so the version read here
+	// is what record_run_climb checks the figure against.
+	src, err := w.Backend.ReadRunTrackSource(ctx, run.ID)
+	if err != nil {
+		return false, fmt.Errorf("read track version: %w", err)
+	}
+	if src.URL != *run.TrackURL {
+		return skip("track changed since the run was read")
+	}
+	if src.Version == "" {
+		return skip("track object missing")
+	}
 	track, err := w.Backend.DownloadRecordedTrack(ctx, *run.TrackURL)
 	var hErr *HTTPError
 	if errors.As(err, &hErr) && (hErr.StatusCode == http.StatusNotFound || hErr.StatusCode == http.StatusBadRequest) {
@@ -125,7 +137,7 @@ func (w *Worker) storeRunClimb(ctx context.Context, run *ClimbRun) (bool, error)
 	if !ok {
 		return skip("track has no altitude")
 	}
-	wrote, err := w.Backend.RecordRunClimb(ctx, run.ID, *run.TrackURL, climb)
+	wrote, err := w.Backend.RecordRunClimb(ctx, run.ID, *run.TrackURL, src.Version, climb)
 	if err != nil {
 		return false, fmt.Errorf("record climb: %w", err)
 	}

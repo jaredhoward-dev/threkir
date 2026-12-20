@@ -69,11 +69,12 @@ func (c *SupabaseClient) climbRuns(ctx context.Context, q url.Values) ([]ClimbRu
 }
 
 // RecordRunClimb writes climbM through `record_run_climb`, which fills only a
-// null on the same track and then re-checks the runner's climb challenges.
-// false means the run was deleted, replaced or filled since it was read.
-func (c *SupabaseClient) RecordRunClimb(ctx context.Context, runID, trackURL string, climbM float64) (bool, error) {
+// null, only while trackVersion is still the stored object's, and then
+// re-checks the runner's climb challenges. false means the run was deleted,
+// its track uploaded again, or its climb filled since it was read.
+func (c *SupabaseClient) RecordRunClimb(ctx context.Context, runID, trackURL, trackVersion string, climbM float64) (bool, error) {
 	var wrote bool
-	params := map[string]any{"p_run_id": runID, "p_track_url": trackURL, "p_climb_m": climbM}
+	params := map[string]any{"p_run_id": runID, "p_track_url": trackURL, "p_track_version": trackVersion, "p_climb_m": climbM}
 	if err := c.rpc(ctx, "record_run_climb", params, &wrote); err != nil {
 		return false, err
 	}

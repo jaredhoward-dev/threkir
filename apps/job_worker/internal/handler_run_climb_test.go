@@ -16,6 +16,9 @@ type fakeRunClimb struct {
 	runs   map[string]*ClimbRun
 	stored map[string]float64
 	queued []string
+	// version is the Storage version the track has when the figure is
+	// written; "" means unchanged from what ReadRunTrackSource reported ("v1").
+	version string
 }
 
 func (f *fakeBackend) ReadRunForClimb(_ context.Context, runID string) (*ClimbRun, error) {
@@ -47,9 +50,13 @@ func (f *fakeBackend) ListRunsMissingClimb(_ context.Context, afterID string, li
 	return out, nil
 }
 
-func (f *fakeBackend) RecordRunClimb(_ context.Context, runID, trackURL string, climbM float64) (bool, error) {
+func (f *fakeBackend) RecordRunClimb(_ context.Context, runID, trackURL, trackVersion string, climbM float64) (bool, error) {
 	run := f.climb.runs[runID]
-	if run == nil || run.TrackURL == nil || *run.TrackURL != trackURL || run.ElevationGainM != nil {
+	current := f.climb.version
+	if current == "" {
+		current = "v1"
+	}
+	if run == nil || run.TrackURL == nil || *run.TrackURL != trackURL || run.ElevationGainM != nil || trackVersion != current {
 		return false, nil
 	}
 	run.ElevationGainM = &climbM
@@ -154,6 +161,18 @@ func TestRunClimb_StoresOneRun(t *testing.T) {
 	}
 }
 
+func TestRunClimb_RefusesAFigureForBytesUploadedAgainMeanwhile(t *testing.T) {
+	w, b := climbWorker()
+	addClimbRun(b, climbID(1), "app", climbTrack(400, 420))
+	b.climb.version = "v2"
+	if err := w.dispatch(context.Background(), climbJob(t, RunClimbPayload{RunID: climbID(1)})); err != nil {
+		t.Fatal(err)
+	}
+	if len(b.climb.stored) != 0 {
+		t.Fatalf("stored %v over a track that was uploaded again", b.climb.stored)
+	}
+}
+
 func TestRunClimb_SkipsWithoutWriting(t *testing.T) {
 	cases := map[string]func(b *fakeBackend, r *ClimbRun){
 		"already stored":  func(_ *fakeBackend, r *ClimbRun) { r.ElevationGainM = ptr(7.0) },
@@ -251,7 +270,7 @@ func TestSupabaseClient_RunClimbRequests(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].ElevationGainM != nil {
 		t.Fatalf("rows %+v, err %v", rows, err)
 	}
-	wrote, err := client.RecordRunClimb(ctx, climbID(2), "u/x.json.gz", 20)
+	wrote, err := client.RecordRunClimb(ctx, climbID(2), "u/x.json.gz", "ver-1", 20)
 	if err != nil || !wrote {
 		t.Fatalf("wrote %v, err %v", wrote, err)
 	}
@@ -260,7 +279,7 @@ func TestSupabaseClient_RunClimbRequests(t *testing.T) {
 	}
 	want := []string{
 		"/rest/v1/runs gt." + climbID(1) + " is.null ",
-		`/rest/v1/rpc/record_run_climb   {"p_climb_m":20,"p_run_id":"` + climbID(2) + `","p_track_url":"u/x.json.gz"}`,
+		`/rest/v1/rpc/record_run_climb   {"p_climb_m":20,"p_run_id":"` + climbID(2) + `","p_track_url":"u/x.json.gz","p_track_version":"ver-1"}`,
 		`/rest/v1/rpc/enqueue_run_climb_backfill   {"p_after":"` + climbID(2) + `"}`,
 	}
 	if strings.Join(seen, "\n") != strings.Join(want, "\n") {

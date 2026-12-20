@@ -884,7 +884,7 @@ func (f *fakeBackend) LinkRunToRoute(_ context.Context, runID, routeID string) e
 	return nil
 }
 
-func (f *fakeBackend) ReadRunTrackSource(_ context.Context, _ string) (TrackSource, error) {
+func (f *fakeBackend) ReadRunTrackSource(_ context.Context, runID string) (TrackSource, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.readURLErr != nil {
@@ -895,6 +895,11 @@ func (f *fakeBackend) ReadRunTrackSource(_ context.Context, _ string) (TrackSour
 	// Each script returns its next entry, sticking on the last one once it
 	// runs out (extra reads behave like the final state).
 	src := TrackSource{URL: f.trackURL, Version: "v1"}
+	if f.climb != nil {
+		if run := f.climb.runs[runID]; run != nil && run.TrackURL != nil {
+			src.URL = *run.TrackURL
+		}
+	}
 	if len(f.trackURLs) > 0 {
 		src.URL = f.trackURLs[0]
 		if len(f.trackURLs) > 1 {
