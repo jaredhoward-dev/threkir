@@ -2800,6 +2800,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runWorkoutNoStructure => 'This workout has no runnable structure.';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'Your plan has changed. Check today\'s workout, then start again.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

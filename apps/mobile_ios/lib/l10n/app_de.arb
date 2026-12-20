@@ -736,6 +736,7 @@
   "runRecoveryRecoveredBanner": "Unvollendeten Lauf aus einer früheren Sitzung gespeichert ({distance}, {duration}).",
   "runRecoveryDiscardedBanner": "Unvollendete Aufzeichnung aus einer früheren Sitzung verworfen ({distance}, {duration}).",
   "runWorkoutNoStructure": "Dieses Workout hat keine lauffähige Struktur.",
+  "runWorkoutPlanChanged": "Dein Plan hat sich geändert. Sieh dir das heutige Training an und starte dann erneut.",
   "runWorkoutLoaded": "Workout geladen · {count, plural, one{{count} Schritt} other{{count} Schritte}}",
   "runWorkoutLoadedTitle": "Workout geladen: {title}",
   "runUnloadWorkoutTooltip": "Workout entfernen",

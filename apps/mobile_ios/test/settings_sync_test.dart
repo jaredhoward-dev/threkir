@@ -81,6 +81,52 @@ class _FakeSettingsService implements SettingsService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// A settings service over a pretend server: [load] copies [server], a write
+/// merges into both, as `merge_my_settings` does.
+class _BagService implements SettingsService {
+  _BagService(this.server,
+      {this.hydrated = true, this.deviceBag = const <String, dynamic>{}});
+
+  Map<String, dynamic> server;
+  bool hydrated;
+  final Map<String, dynamic> deviceBag;
+  Future<void> Function()? onLoad;
+  bool refuseNext = false;
+  late Map<String, dynamic> _bag = Map.of(server);
+  final List<Map<String, dynamic>> writes = [];
+
+  @override
+  Map<String, dynamic> get universal => _bag;
+  @override
+  Map<String, dynamic> get device => deviceBag;
+  @override
+  bool get isServerHydrated => hydrated;
+  @override
+  T? effective<T>(String key, {T? fallback}) =>
+      (deviceBag[key] ?? _bag[key] ?? fallback) as T?;
+
+  @override
+  Future<SettingsService> load() async {
+    await onLoad?.call();
+    if (hydrated) _bag = Map.of(server);
+    return this;
+  }
+
+  @override
+  Future<void> updateUniversal(Map<String, dynamic> changes) async {
+    if (refuseNext) {
+      refuseNext = false;
+      throw Exception('refused');
+    }
+    writes.add(changes);
+    _bag = SettingsService.applyPrefsChanges(_bag, changes);
+    server = _bag;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -285,53 +331,6 @@ void main() {
       svc.debugApplyUniversal({SettingsKeys.defaultActivityType: ''});
 
       expect(prefs.defaultActivityType, original);
-    });
-
-    test('weekly_mileage_goal_m seeds a weekly distance goal when none exists',
-        () async {
-      final prefs = await freshPrefs();
-      expect(prefs.goals, isEmpty);
-      final svc = SettingsSyncService(preferences: prefs);
-
-      svc.debugApplyUniversal(
-          {SettingsKeys.weeklyMileageGoalMetres: 25000});
-
-      final weekly = prefs.goals
-          .where((g) => g.period == GoalPeriod.week && g.distanceMetres != null);
-      expect(weekly, hasLength(1));
-      expect(weekly.single.distanceMetres, 25000);
-    });
-
-    test('weekly_mileage_goal_m does NOT replace an existing weekly distance goal',
-        () async {
-      final prefs = await freshPrefs();
-      await prefs.upsertGoal(const RunGoal(
-        id: 'pre-existing',
-        period: GoalPeriod.week,
-        distanceMetres: 50000,
-      ));
-      final svc = SettingsSyncService(preferences: prefs);
-
-      svc.debugApplyUniversal(
-          {SettingsKeys.weeklyMileageGoalMetres: 25000});
-
-      final weekly = prefs.goals
-          .where((g) => g.period == GoalPeriod.week && g.distanceMetres != null)
-          .toList();
-      expect(weekly, hasLength(1));
-      expect(weekly.single.id, 'pre-existing');
-      expect(weekly.single.distanceMetres, 50000);
-    });
-
-    test('weekly_mileage_goal_m of 0 or negative is ignored', () async {
-      final prefs = await freshPrefs();
-      final svc = SettingsSyncService(preferences: prefs);
-
-      svc.debugApplyUniversal({SettingsKeys.weeklyMileageGoalMetres: 0});
-      expect(prefs.goals, isEmpty);
-
-      svc.debugApplyUniversal({SettingsKeys.weeklyMileageGoalMetres: -5});
-      expect(prefs.goals, isEmpty);
     });
 
     test('body_weight_kg overlays a positive value into local prefs',
@@ -734,6 +733,205 @@ void main() {
         throwsA(isA<Exception>()),
       );
       expect(svc.synced, isFalse);
+    });
+  });
+
+  group('goals live in the settings bag (decisions § 3112)', () {
+    const weekly = RunGoal(
+        id: 'local', period: GoalPeriod.week, distanceMetres: 30000);
+
+    SettingsSyncService syncOver(Preferences prefs, _BagService service) =>
+        SettingsSyncService(
+          preferences: prefs,
+          serviceLoader: () async => service,
+          timeZoneReader: () async => null,
+        );
+
+    test('a goal set elsewhere replaces the phone\'s copy of it', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'weekly_mileage_goal_m': 30000});
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      expect(prefs.goals.single.distanceMetres, 30000);
+
+      service.server = {
+        'weekly_mileage_goal_m': 45000,
+        'run_goals': {
+          'web': {'period': 'month', 'run_count': 12}
+        },
+      };
+      expect(await svc.refresh(), isTrue);
+
+      expect(prefs.goals.map((g) => g.id), ['weekly', 'web']);
+      expect(prefs.goals.first.distanceMetres, 45000);
+      expect(service.writes, isEmpty, reason: 'reading never writes back');
+    });
+
+    test('goals cleared elsewhere leave the phone', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'weekly_mileage_goal_m': 30000});
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      service.server = {};
+      await svc.refresh();
+      expect(prefs.goals, isEmpty);
+    });
+
+    test('goals only this phone held move to the account once, its figure '
+        'losing to the server\'s', () async {
+      final prefs = await freshPrefs();
+      await prefs.upsertGoal(weekly);
+      await prefs.upsertGoal(const RunGoal(
+          id: 'm', period: GoalPeriod.month, timeSeconds: 36000));
+      final service = _BagService({'weekly_mileage_goal_m': 50000});
+      final svc = syncOver(prefs, service);
+
+      await svc.onSignedIn();
+
+      expect(service.writes, [
+        {
+          'run_goals': {
+            'm': {'period': 'month', 'time_s': 36000}
+          }
+        }
+      ]);
+      expect(prefs.goals.map((g) => (g.id, g.distanceMetres)),
+          [('weekly', 50000.0), ('m', null)]);
+
+      await svc.refresh();
+      expect(service.writes, hasLength(1));
+    });
+
+    test('a saved copy of the bag never decides the move', () async {
+      final prefs = await freshPrefs();
+      await prefs.upsertGoal(weekly);
+      final service = _BagService({}, hydrated: false);
+      final svc = syncOver(prefs, service);
+
+      await svc.onSignedIn();
+      expect(service.writes, isEmpty);
+      expect(prefs.goals.single.id, 'local');
+      expect(prefs.goalsOnServer, isFalse);
+
+      service
+        ..hydrated = true
+        ..server = {'weekly_mileage_goal_m': 50000};
+      await svc.refresh();
+      expect(prefs.goals.single.distanceMetres, 50000);
+    });
+
+    test('saving and removing write only the goal they touch', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({
+        'run_goals': {
+          'web': {'period': 'month', 'run_count': 12}
+        }
+      });
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+
+      await svc.saveGoal(weekly);
+      expect(service.writes.last, {
+        'weekly_mileage_goal_m': 30000,
+        'run_goals': {'local': null, 'weekly': null},
+      });
+      expect(prefs.goals.map((g) => g.id), ['weekly', 'web']);
+
+      await svc.removeGoal('weekly');
+      expect(prefs.goals.map((g) => g.id), ['web']);
+    });
+
+    test('a goal the server would not take is sent again at the next sync',
+        () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({});
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+
+      await prefs.upsertGoal(weekly);
+      service.refuseNext = true;
+      await expectLater(svc.saveGoal(weekly), throwsException);
+      await svc.refresh();
+
+      expect(service.server['weekly_mileage_goal_m'], 30000);
+      expect(prefs.goals.single.id, 'weekly');
+    });
+
+    test('the settings page\'s weekly field moves the goal card', () async {
+      final prefs = await freshPrefs();
+      final svc = syncOver(prefs, _BagService({}));
+      await svc.onSignedIn();
+      await svc.updateUniversal({'weekly_mileage_goal_m': 20000});
+      expect(prefs.goals.single.distanceMetres, 20000);
+    });
+  });
+
+  group('refresh', () {
+    test('picks up a setting changed elsewhere and drops a cleared one',
+        () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'preferred_unit': 'km', 'body_weight_kg': 70});
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => service,
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      expect(prefs.bodyWeightKg, 70);
+
+      service.server = {'preferred_unit': 'mi'};
+      await svc.refresh();
+      expect(prefs.useMiles, isTrue);
+      expect(prefs.bodyWeightKg, isNull);
+    });
+
+    test('an unreachable server changes nothing and says so', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'preferred_unit': 'mi'});
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => service,
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      service
+        ..hydrated = false
+        ..server = {};
+      expect(await svc.refresh(), isFalse);
+      expect(prefs.useMiles, isTrue);
+    });
+
+    test('a sign-out while the read is out is not undone by it', () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'preferred_unit': 'mi'});
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => service,
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      service.onLoad = svc.onSignedOut;
+      expect(await svc.refresh(), isFalse);
+      expect(prefs.useMiles, isFalse);
+      expect(prefs.goals, isEmpty);
+    });
+
+    test('a voice switch set off on this phone is never flipped on in between',
+        () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'voice_feedback_enabled': true},
+          deviceBag: {'voice_feedback_enabled': false});
+      final svc = SettingsSyncService(
+        preferences: prefs,
+        serviceLoader: () async => service,
+        timeZoneReader: () async => null,
+      );
+      await svc.onSignedIn();
+      final seen = <bool>{};
+      prefs.addListener(() => seen.add(prefs.audioCues));
+      service.server = {'voice_feedback_enabled': true, 'preferred_unit': 'mi'};
+      await svc.refresh();
+      expect(seen, {false});
     });
   });
 

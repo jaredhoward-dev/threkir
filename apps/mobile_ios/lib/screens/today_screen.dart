@@ -52,6 +52,7 @@ import '../settings_sync.dart';
 import '../streak_card.dart';
 import '../streaks.dart';
 import '../training_load_inputs.dart';
+import '../server_refresh.dart';
 import '../training_service.dart';
 import '../week_lead.dart';
 import '../widgets/gym_summary_card.dart';
@@ -1515,7 +1516,7 @@ class _TodayScreenState extends State<TodayScreen>
     return RootPage(
       title: l10n.todayTitle,
       actions: actions,
-      body: RefreshIndicator(onRefresh: _refreshAll, child: content),
+      body: RefreshIndicator(onRefresh: () => pullToRefresh(_refreshAll), child: content),
     );
   }
 

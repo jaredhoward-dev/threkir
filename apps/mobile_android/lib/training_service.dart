@@ -380,6 +380,40 @@ class TrainingService extends ChangeNotifier {
   @visibleForTesting
   TrainingService.withClient(SupabaseClient client) : _override = client;
 
+  /// Counts the times [serverMayHaveChanged] fired, for a screen that reloads
+  /// after its own writes and so does not listen to the service itself.
+  final ValueNotifier<int> serverChanges = ValueNotifier(0);
+
+  /// The plan may have changed somewhere else: every plan surface reads again
+  /// (`ServerRefresh`).
+  void serverMayHaveChanged() {
+    serverChanges.value++;
+    _keepOverviewRead = true;
+    try {
+      notifyListeners();
+    } finally {
+      _keepOverviewRead = false;
+    }
+  }
+
+  Future<ActivePlanOverview?>? _overviewRead;
+  DateTime? _overviewReadAt;
+  bool _keepOverviewRead = false;
+
+  /// How old a read still out may be and be shared on a refresh. Today starts
+  /// its own as the app resumes, just before the refresh tells everyone.
+  static const _sharedReadAge = Duration(seconds: 5);
+
+  @override
+  void notifyListeners() {
+    // A read that began before one of this service's own writes may predate it.
+    final at = _overviewReadAt;
+    final recent = at != null &&
+        DateTime.now().difference(at).abs() < _sharedReadAge;
+    if (!_keepOverviewRead || !recent) _overviewRead = null;
+    super.notifyListeners();
+  }
+
   Listenable? _runsLanded;
 
   /// Notifies this service's listeners whenever [runsLanded] fires, so every
@@ -1104,9 +1138,26 @@ class TrainingService extends ChangeNotifier {
 
   /// The overview of the current plan — the one covering today, else the
   /// latest-ended — or, before any has started, of the queued one.
+  ///
+  /// Callers asking while a read is out share it: Home, Today, the Run tab and
+  /// Progress all ask on the same change.
   Future<ActivePlanOverview?> fetchActiveOverview() async {
     final uid = _uid;
     if (uid == null) return null;
+    final running = _overviewRead;
+    if (running != null && _overviewReadFor == uid) return running;
+    late final Future<ActivePlanOverview?> read;
+    read = _readActiveOverview(uid).whenComplete(() {
+      if (identical(_overviewRead, read)) _overviewRead = null;
+    });
+    _overviewReadAt = DateTime.now();
+    _overviewReadFor = uid;
+    return _overviewRead = read;
+  }
+
+  String? _overviewReadFor;
+
+  Future<ActivePlanOverview?> _readActiveOverview(String uid) async {
     try {
       // One deadline for the whole read, owned here rather than by each
       // caller, so a slow link still reaches the saved copy below.

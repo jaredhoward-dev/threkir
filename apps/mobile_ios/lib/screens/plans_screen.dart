@@ -27,6 +27,7 @@ import '../local_run_store.dart';
 import '../plan_labels.dart';
 import '../starter_plans.dart';
 import '../plan_calibration.dart' show PlanCalibration;
+import '../server_refresh.dart';
 import '../training_service.dart';
 import '../backend_timeout.dart';
 import '../fab_clearance.dart';
@@ -303,7 +304,7 @@ class _PlansScreenState extends State<PlansScreen> {
         onPressed: _openNewPlan,
       ),
       filters: _plans.isEmpty ? null : _filterBar(l10n),
-      onRefresh: _load,
+      onRefresh: () => pullToRefresh(_load),
       body: AsyncView<List<TrainingPlanRow>>(
         loading: _loading,
         error: _error,

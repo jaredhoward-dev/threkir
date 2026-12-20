@@ -24,6 +24,8 @@ import '../lib/run_stop_dock.dart';
 import '../lib/widgets/route_picker_sheet.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
+import '../lib/start_planned_workout.dart';
+import '../lib/training.dart' show toIsoDate;
 import '../lib/training_service.dart';
 import '../lib/widgets/idle_setup_chip.dart';
 import '../lib/widgets/todays_workout_card.dart';
@@ -144,7 +146,12 @@ class _BookmarkApi extends _LiveApi {
 /// the active plan has that workout scheduled for today.
 class _IdleTraining extends TrainingService {
   final cm.PlanWorkoutRow? today;
-  _IdleTraining({this.today});
+  final Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow;
+  _IdleTraining({this.today, this.workoutNow});
+
+  @override
+  Future<cm.PlanWorkoutRow?> fetchWorkout(String id) =>
+      workoutNow?.call(id) ?? super.fetchWorkout(id);
 
   @override
   Future<cm.TrainingPlanRow?> fetchPlanForWorkout(cm.PlanWorkoutRow wo) async =>
@@ -315,6 +322,7 @@ void main() {
     cm.Route? initialRoute,
     cm.PlanWorkoutRow? todayWorkout,
     ApiClient? api,
+    Future<cm.PlanWorkoutRow?> Function(String id)? workoutNow,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = preferences = Preferences();
@@ -339,7 +347,7 @@ void main() {
             audioCues: AudioCues(),
             social: social,
             raceController: RaceController(social),
-            training: _IdleTraining(today: todayWorkout),
+            training: _IdleTraining(today: todayWorkout, workoutNow: workoutNow),
             heartRate: BleHeartRate(),
             treadmill: BleTreadmill(),
             initialWorkout: initialWorkout,
@@ -446,6 +454,95 @@ void main() {
       await recordAndFinish(tester, store);
       expect(store.captured.single.metadata?[cm.MetadataKeys.planWorkoutId],
           _workout.id);
+      await unmount(tester);
+    });
+  });
+
+  group("today's workout, changed on the server since the phone read it", () {
+    cm.PlanWorkoutRow on(DateTime day, {double metres = 5000}) =>
+        cm.PlanWorkoutRow(
+          id: 'wo-today',
+          weekId: 'wk-1',
+          scheduledDate: day,
+          kind: 'easy',
+          targetDistanceM: metres,
+          manuallyCompleted: false,
+        );
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final later = DateTime(now.year, now.month, now.day + 3);
+
+    Future<void> start(WidgetTester tester, cm.PlanWorkoutRow wo) async {
+      requestPlannedWorkoutStart(wo);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('moved to another day: nothing starts and the runner is told',
+        (tester) async {
+      await pumpRunScreen(tester, workoutNow: (_) async => on(later));
+      await start(tester, on(today));
+
+      expect(runIdleShowing.value, isTrue);
+      expect(find.textContaining('Your plan has changed'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      // The refused start is spent: a plain run can still begin.
+      await reachRecording(tester);
+      expect(runRecordingActive.value, isTrue);
+      await unmount(tester);
+    });
+
+    testWidgets('gone from the plan: nothing starts', (tester) async {
+      await pumpRunScreen(tester, workoutNow: (_) async => null);
+      await start(tester, on(today));
+      expect(runIdleShowing.value, isTrue);
+      await tester.pump(const Duration(seconds: 6));
+      await unmount(tester);
+    });
+
+    testWidgets('new figures: the run is of the new ones, dated as planned',
+        (tester) async {
+      final store = await pumpRunScreen(tester,
+          workoutNow: (_) async => on(today, metres: 8000));
+      await start(tester, on(today));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      await finishRecording(tester, store);
+
+      final meta = store.captured.single.metadata!;
+      expect((meta['workout_step_results'] as List).first['target_distance_m'],
+          8000);
+      expect(meta['plan_workout_date'], toIsoDate(today));
+      await unmount(tester);
+    });
+
+    testWidgets('another day\'s workout, opened on purpose, still starts',
+        (tester) async {
+      await pumpRunScreen(tester, workoutNow: (_) async => on(later));
+      await start(tester, on(later));
+      expect(runIdleShowing.value, isFalse);
+      await tester.tapAt(const Offset(200, 200));
+      await tester.pump(const Duration(seconds: 6));
+      await unmount(tester);
+    });
+
+    testWidgets('no answer from the server: the held copy starts, with its '
+        'date on the run', (tester) async {
+      final store = await pumpRunScreen(tester,
+          workoutNow: (_) async => throw Exception('offline'));
+      await start(tester, on(today));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      await finishRecording(tester, store);
+      expect(store.captured.single.metadata?['plan_workout_date'],
+          toIsoDate(today));
       await unmount(tester);
     });
   });

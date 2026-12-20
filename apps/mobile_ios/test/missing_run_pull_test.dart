@@ -1,12 +1,15 @@
 // ignore_for_file: avoid_relative_lib_imports
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/local_run_store.dart';
 import '../lib/missing_run_pull.dart';
+import '../lib/preferences.dart';
 
 Run _run(
   String id,
@@ -62,7 +65,83 @@ class _ServerApi extends ApiClient {
   }
 }
 
+/// The server's delta read, counted; [gate] holds its answer back.
+class _DeltaApi extends ApiClient {
+  _DeltaApi(this.rows);
+
+  List<Run> rows;
+  DateTime cursor = DateTime.utc(2026, 12, 20, 9);
+  String? session = 'me';
+  Completer<void>? gate;
+  final List<DateTime?> asked = [];
+
+  @override
+  String? get userId => session;
+
+  @override
+  Future<({List<Run> runs, DateTime? cursor})> getRunsModifiedSince(
+      DateTime? since) async {
+    asked.add(since);
+    await gate?.future;
+    return (runs: rows, cursor: cursor);
+  }
+}
+
 void main() {
+  group('pullChangedRuns', () {
+    late Directory dir;
+    late LocalRunStore store;
+    late Preferences prefs;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = Preferences();
+      await prefs.init();
+      dir = Directory.systemTemp.createTempSync('pull_changed_runs_');
+      store = LocalRunStore();
+      await store.init(overrideDirectory: dir);
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('a run logged elsewhere lands, and the next pull asks from the cursor',
+        () async {
+      final api = _DeltaApi([_run('web', DateTime.utc(2026, 12, 20, 7))]);
+      var landed = 0;
+      store.landed.addListener(() => landed++);
+
+      expect(await pullChangedRuns(api, store, prefs), isTrue);
+      expect(store.runs.single.id, 'web');
+      expect(landed, 1, reason: 'the plan surfaces re-read on it');
+
+      api.rows = const [];
+      expect(await pullChangedRuns(api, store, prefs), isFalse);
+      expect(api.asked, [null, api.cursor]);
+    });
+
+    test('the Runs tab and a resume share one read', () async {
+      final api = _DeltaApi([_run('web', DateTime.utc(2026, 12, 20, 7))])
+        ..gate = Completer<void>();
+      final both = Future.wait([
+        pullChangedRuns(api, store, prefs),
+        pullChangedRuns(api, store, prefs),
+      ]);
+      api.gate!.complete();
+      await both;
+      expect(api.asked, hasLength(1));
+    });
+
+    test('a sign-out during the read writes nothing', () async {
+      final api = _DeltaApi([_run('web', DateTime.utc(2026, 12, 20, 7))])
+        ..gate = Completer<void>();
+      final pull = pullChangedRuns(api, store, prefs);
+      api.session = null;
+      api.gate!.complete();
+      await pull;
+      expect(store.runs, isEmpty);
+      expect(prefs.runsSyncCursor, isNull);
+    });
+  });
+
   group('planMissingRunIds', () {
     test('is the owned ids the device does not hold', () {
       expect(planMissingRunIds(ownedIds: {'a', 'b', 'c'}, localIds: {'a'}), {

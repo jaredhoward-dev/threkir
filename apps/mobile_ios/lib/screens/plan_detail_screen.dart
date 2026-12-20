@@ -47,6 +47,7 @@ import '../race_taper.dart';
 import '../social_service.dart' show ClubView, RecentRunRow, SocialService;
 import '../metrics.dart';
 import '../goal_time.dart' show formatGoalTimeS, formatRaceGoalTimeS;
+import '../server_refresh.dart';
 import '../training.dart';
 import '../training_labels.dart';
 import '../training_load.dart';
@@ -299,12 +300,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scheduleMidnight();
+    widget.training.serverChanges.addListener(_onServerChange);
     _load();
     _loadDisclosure();
   }
 
   @override
   void dispose() {
+    widget.training.serverChanges.removeListener(_onServerChange);
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
     _scroll.dispose();
@@ -436,6 +439,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     setState(() => _disclosure = {..._disclosure, key: open});
     unawaited(writeDisclosureState(
         kPlanDetailDisclosureScope, _viewerId(), _disclosure));
+  }
+
+  /// Only over content already on screen: the first read is still the page's.
+  void _onServerChange() {
+    if (!mounted || _loading) return;
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -2276,7 +2285,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         ],
       ],
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => pullToRefresh(_load),
         child: contentColumn(context, body, maxWidth: _kExpandedBodyMaxWidth),
       ),
     );

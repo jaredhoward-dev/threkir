@@ -2838,6 +2838,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Este treino não tem uma estrutura executável.';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'O seu plano mudou. Verifique o treino de hoje e comece de novo.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -29683,6 +29687,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runWorkoutNoStructure =>
       'Este treino não tem uma estrutura executável.';
+
+  @override
+  String get runWorkoutPlanChanged =>
+      'Seu plano mudou. Confira o treino de hoje e comece de novo.';
 
   @override
   String runWorkoutLoaded(int count) {

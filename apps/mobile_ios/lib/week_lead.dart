@@ -205,10 +205,8 @@ class WeeklyGoalTarget {
 
 /// The week-period targets among the dashboard's goals: the first distance
 /// target and the first run-count target, which need not be the same goal.
-/// `Preferences.goals` already carries the settings-backed weekly mileage
-/// goal only when the runner has no weekly distance goal of their own
-/// (`settings_sync.dart`), so the first match is the one the Goals section
-/// shows.
+/// `Preferences.goals` lists the weekly distance goal first (`goalsFromBag`),
+/// so the first match is the one the Goals section shows.
 WeeklyGoalTarget? weeklyGoalTarget(List<RunGoal> goals) {
   double? distanceM;
   double? runCount;

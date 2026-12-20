@@ -2660,6 +2660,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runWorkoutNoStructure => 'このワークアウトには実行可能な構成がありません。';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'プランが変更されました。今日のワークアウトを確認してから、もう一度スタートしてください。';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

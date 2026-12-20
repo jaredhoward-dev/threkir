@@ -736,6 +736,7 @@
   "runRecoveryRecoveredBanner": "Uma corrida não finalizada de uma sessão anterior foi salva ({distance}, {duration}).",
   "runRecoveryDiscardedBanner": "Uma gravação não finalizada de uma sessão anterior foi descartada ({distance}, {duration}).",
   "runWorkoutNoStructure": "Este treino não tem uma estrutura executável.",
+  "runWorkoutPlanChanged": "Seu plano mudou. Confira o treino de hoje e comece de novo.",
   "runWorkoutLoaded": "Treino carregado · {count, plural, one{{count} etapa} other{{count} etapas}}",
   "runWorkoutLoadedTitle": "Treino carregado: {title}",
   "runUnloadWorkoutTooltip": "Remover treino",

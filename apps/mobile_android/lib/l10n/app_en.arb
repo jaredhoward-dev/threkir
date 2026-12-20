@@ -3561,6 +3561,10 @@
   "@runWorkoutNoStructure": {
     "description": "Banner shown when a selected workout has no runnable steps"
   },
+  "runWorkoutPlanChanged": "Your plan has changed. Check today's workout, then start again.",
+  "@runWorkoutPlanChanged": {
+    "description": "Banner when Start on today's workout finds it was moved, skipped, finished or removed elsewhere since the phone last read the plan; nothing starts"
+  },
   "runWorkoutLoaded": "Workout loaded · {count, plural, one{{count} step} other{{count} steps}}",
   "@runWorkoutLoaded": {
     "description": "Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)",

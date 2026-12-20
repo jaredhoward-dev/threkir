@@ -10,6 +10,8 @@ Live execution loop for running a `plan_workouts` row inside the existing `RunRe
 
 The user opens a planned workout (from `todays_workout_card` or `workout_detail_screen`) and taps **Start workout**. On mobile that starts the run: the recorder loads the workout, then runs its usual permission checks and the cancellable 3-2-1, so the runner is armed before the countdown ends (`start_planned_workout.dart`, issue #1374). They get the familiar run screen plus:
 
+The Start first reads the workout again, for up to four seconds (`_workoutAsPlanned` in `run_screen.dart`, [decisions § 3112](../architecture/decisions.md)). New steps or figures are the ones loaded. When "today's workout" has been moved, skipped, finished or removed elsewhere since the phone last read the plan, nothing starts: the runner is told the plan changed and every plan surface reads again. With no answer the phone's copy starts. Once the run has begun nothing changes it. The run carries the date the workout had at the start (`plan_workout_date`), and the server does not complete a workout that now sits on another day.
+
 - A **top band** on the map showing the current step: `Rep 3/6 · 400 m @ 4:00/km` with a thin progress bar for the step and a green / amber / red pace-adherence pip.
 - **Automatic step advance** when the step's target distance is hit. The band slides to the next step and the recorder keeps running — same GPS, same clock, same distance total.
 - **Audio cues** at step transitions ("Rep 4 of 6, four hundred metres at four per kilometre"), at half-distance, in the last 50 m of each step, and when behind/ahead by more than the tolerance.
