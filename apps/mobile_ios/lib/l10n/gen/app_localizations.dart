@@ -107,6 +107,48 @@ abstract class AppLocalizations {
     Locale('pt', 'BR'),
   ];
 
+  /// Title of the sheet listing the activity types on the idle Run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get runIdleActivityTitle;
+
+  /// Tooltip, screen-reader label and sheet title of the Options icon on the idle Run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get runIdleOptions;
+
+  /// Screen-reader label of the Options icon while something in its sheet is set; items is a comma-separated list of what is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Options. Set: {items}'**
+  String runIdleOptionsSet(String items);
+
+  /// Options sheet row that loads today's plan workout onto the next run.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s workout'**
+  String get runIdleTodaysWorkout;
+
+  /// Description under Guided run in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice coach talks you through the run'**
+  String get runIdleGuidedRunHint;
+
+  /// Description under Race strategy in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace targets for a race distance'**
+  String get runIdleRaceStrategyHint;
+
+  /// Description under Share live link in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone can follow this run as it happens'**
+  String get runIdleLiveLinkHint;
+
   /// Inline error when the invite-code field is empty on submit
   ///
   /// In en, this message translates to:
@@ -3737,12 +3779,6 @@ abstract class AppLocalizations {
   /// **'Start run'**
   String get runStartA11yLabel;
 
-  /// Idle-screen button to pick a route to follow when no route is selected
-  ///
-  /// In en, this message translates to:
-  /// **'Choose route'**
-  String get runChooseRoute;
-
   /// Idle-screen button to change the selected route
   ///
   /// In en, this message translates to:
@@ -3917,12 +3953,6 @@ abstract class AppLocalizations {
   /// **'Keep private'**
   String get runLiveShareKeepPrivate;
 
-  /// Idle-screen button opening the training-plans list when no active plan exists
-  ///
-  /// In en, this message translates to:
-  /// **'Training plans'**
-  String get runTrainingPlans;
-
   /// Hint shown during the pre-run countdown — tapping anywhere aborts the start
   ///
   /// In en, this message translates to:
@@ -3934,12 +3964,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last run'**
   String get runLastRun;
-
-  /// Uppercase label on the route-preview card indicating the run will follow this route
-  ///
-  /// In en, this message translates to:
-  /// **'FOLLOWING'**
-  String get runFollowing;
 
   /// One plain sentence on the Run tab's route card when the followed route is a park course (after Run this course): the course is in the recorder and the runner can press Start once at its start. Above the course page's start-box sentence and its directions button (#1584).
   ///
@@ -4492,12 +4516,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Abandon'**
   String get runAbandon;
-
-  /// Banner shown when the user taps Choose route but has no saved routes
-  ///
-  /// In en, this message translates to:
-  /// **'No routes saved. Import one from the Routes tab.'**
-  String get runNoRoutesSaved;
 
   /// One-time hint shown when notification permission is denied at run start
   ///

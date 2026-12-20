@@ -14,6 +14,7 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
+import '../lib/widgets/idle_setup_chip.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
@@ -104,27 +105,35 @@ void main() {
   });
 
   group('RunScreen — idle state', () {
-    testWidgets('renders the activity-type ChoiceChip row',
-        (tester) async {
-      // Reason: the activity selector is the entry point into the run
-      // — without it, users can't choose between Run / Walk / Cycle /
-      // Hike before tapping Start.
+    IdleSetupChip activityChip(WidgetTester tester) => tester.widget<
+        IdleSetupChip>(find.byKey(const ValueKey('run-idle-activity')));
+
+    testWidgets('shows one activity chip, not a row of them', (tester) async {
+      // Reason: the activity selector is the entry point into the run.
+      // Issue #1662 folds the five chips into one that opens a sheet.
       final s = await _makeStores();
       await _pump(tester, s);
-      // 4 ChoiceChips — one per ActivityType enum value.
-      expect(find.byType(ChoiceChip), findsNWidgets(ActivityType.values.length));
+      expect(find.byKey(const ValueKey('run-idle-activity')), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNothing);
     });
 
-    testWidgets('renders all four activity-type labels', (tester) async {
+    testWidgets('the activity chip lists every activity in a sheet',
+        (tester) async {
       final s = await _makeStores();
       await _pump(tester, s);
-      expect(find.text('Run'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      for (final t in ActivityType.values) {
+        expect(find.byKey(ValueKey('run-idle-activity-${t.name}')),
+            findsOneWidget,
+            reason: t.name);
+      }
+      // "Hike" is labelled "Trail run" so trail runners see themselves
+      // represented in the picker. The enum name stays `hike`.
+      expect(find.text('Trail run'), findsOneWidget);
       expect(find.text('Walk'), findsOneWidget);
       expect(find.text('Cycle'), findsOneWidget);
-      // "Hike" renamed to "Trail run" so trail runners see
-      // themselves represented in the picker. Internal enum
-      // name stays `hike` for back-compat.
-      expect(find.text('Trail run'), findsOneWidget);
     });
 
     testWidgets('shows a Start affordance (the run-ready entry point)',
@@ -146,35 +155,6 @@ void main() {
           reason: 'idle state must surface a tappable Start affordance');
     });
 
-    testWidgets('selecting Walk swaps the active ChoiceChip', (tester) async {
-      // ChoiceChip's `selected` flag drives the active styling. After
-      // tapping the Walk chip, exactly one chip should be selected.
-      // The label widget shape varies (Text vs. Row+Icon+Text), so
-      // assert via the surrounding context — the only chip with the
-      // 'Walk' label that is selected.
-      final s = await _makeStores();
-      await _pump(tester, s);
-
-      await tester.tap(find.text('Walk'));
-      await tester.pump();
-
-      final selectedChips = tester
-          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
-          .where((c) => c.selected)
-          .toList();
-      expect(selectedChips.length, 1, reason: 'exactly one chip selected');
-
-      // The selected chip should contain the 'Walk' label somewhere
-      // in its descendant tree.
-      final selectedFinder = find.byWidgetPredicate(
-        (w) => w is ChoiceChip && w.selected,
-      );
-      expect(
-        find.descendant(of: selectedFinder, matching: find.text('Walk')),
-        findsOneWidget,
-      );
-    });
-
     testWidgets('idle state does NOT instantiate any LiveRunMap yet',
         (tester) async {
       // Map only mounts after begin() — keeping it off the idle widget
@@ -193,36 +173,20 @@ void main() {
           reason: 'LiveRunMap should not mount until recording begins');
     });
 
-    testWidgets('default activity is Run (initial chip selection)',
-        (tester) async {
+    testWidgets('default activity is Run (the chip says so)', (tester) async {
       // Reason: the recorder reads `_activityType` at begin(). A
       // refactor that flipped the default to Walk / Cycle would
-      // silently mis-classify every first-recording per the new
-      // user (until they manually flipped chips). Pin the default.
+      // silently mis-classify every first recording. Pin the default.
       final s = await _makeStores();
       await _pump(tester, s);
-      final selectedChips = tester
-          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
-          .where((c) => c.selected)
-          .toList();
-      expect(selectedChips.length, 1, reason: 'exactly one default chip');
-      // The selected chip wraps a Text('Run').
-      final selectedFinder = find.byWidgetPredicate(
-        (w) => w is ChoiceChip && w.selected,
-      );
-      expect(
-        find.descendant(of: selectedFinder, matching: find.text('Run')),
-        findsOneWidget,
-        reason: 'default activity must be Run',
-      );
+      expect(activityChip(tester).label, 'Run',
+          reason: 'default activity must be Run');
     });
 
-    // The existing "selecting Walk swaps the active ChoiceChip" test
-    // covers one of the four values. The chip-selection switch is one
-    // line, but a per-enum-value typo (e.g. mapping `hike → walk`
-    // accidentally) would only fail on that specific value. Pin the
-    // other three so the whole enum is covered.
+    // One case per enum value: a per-value typo in the sheet (mapping
+    // `hike` to `walk`, say) would only fail on that value.
     for (final spec in const [
+      ('Walk', 'walk'),
       ('Cycle', 'cycle'),
       // Picker label is "Trail run" but the enum slug stays `hike`
       // (the SQL CHECK constraint + Strava / Health Connect
@@ -231,44 +195,44 @@ void main() {
       ('Run', 'run'),
     ]) {
       final (label, slug) = spec;
-      testWidgets('selecting $label sets it as the active chip', (tester) async {
+      testWidgets('picking $label in the sheet sets the activity chip',
+          (tester) async {
         final s = await _makeStores();
         await _pump(tester, s);
 
-        await tester.tap(find.text(label));
+        await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
         await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(ValueKey('run-idle-activity-$slug')));
+        await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-        final selectedChips = tester
-            .widgetList<ChoiceChip>(find.byType(ChoiceChip))
-            .where((c) => c.selected)
-            .toList();
-        expect(selectedChips.length, 1,
-            reason: 'tapping $label must leave exactly one chip selected ($slug)');
-        final selectedFinder = find.byWidgetPredicate(
-          (w) => w is ChoiceChip && w.selected,
-        );
-        expect(
-          find.descendant(of: selectedFinder, matching: find.text(label)),
-          findsOneWidget,
-        );
+        expect(activityChip(tester).label, label);
+        expect(find.byKey(ValueKey('run-idle-activity-$slug')), findsNothing,
+            reason: 'the sheet closes on a pick');
       });
     }
 
-    testWidgets('idle state surfaces Choose route / Share live / Training plans',
+    testWidgets('idle state is one row: activity, route and Options',
         (tester) async {
-      // The three secondary affordances on the idle screen each open
-      // a different sub-flow (route picker, live broadcast share
-      // sheet, plans navigation). A refactor that hid any one of
-      // them would silently strip a feature the user can't recover
-      // from elsewhere on this tab.
+      // The route picker, the live link, the guided run and the race
+      // strategy each open a different sub-flow. A refactor that hid one
+      // would strip a feature the runner cannot reach elsewhere on this
+      // tab. Plans are Home's (issue #1662).
       final s = await _makeStores();
       await _pump(tester, s);
-      expect(find.text('Choose route'), findsOneWidget);
+      expect(find.text('No route'), findsOneWidget);
+      expect(find.text('Share live link'), findsNothing);
+      expect(find.text('Training plans'), findsNothing);
+
+      await tester.tap(find.byTooltip('Options'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Share live link'), findsOneWidget);
-      // "Training plans" is the label when there's no active plan
-      // overview — fall-through path. With a plan, the label is the
-      // plan name (covered separately in plan_detail tests).
-      expect(find.text('Training plans'), findsOneWidget);
+      expect(find.text('Guided run'), findsOneWidget);
+      expect(find.text('Race strategy'), findsOneWidget);
+      expect(find.text("Today's workout"), findsNothing,
+          reason: 'no plan workout today, so no row for one');
     });
   });
 

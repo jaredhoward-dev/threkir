@@ -19,6 +19,14 @@ class IdleSetupChip extends StatelessWidget {
   final VoidCallback? onClear;
   final String? clearTooltip;
 
+  /// Drawn after the label: the arrow of a chip that opens a list.
+  final IconData? trailing;
+
+  /// Fill the width the parent gives, the label taking what is left.
+  final bool expand;
+  final Key? labelKey;
+  final Key? clearKey;
+
   const IdleSetupChip({
     super.key,
     required this.icon,
@@ -27,6 +35,10 @@ class IdleSetupChip extends StatelessWidget {
     required this.onPressed,
     this.onClear,
     this.clearTooltip,
+    this.trailing,
+    this.expand = false,
+    this.labelKey,
+    this.clearKey,
   }) : assert(onClear == null || clearTooltip != null);
 
   @override
@@ -44,9 +56,10 @@ class IdleSetupChip extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
         children: [
           Flexible(
+            fit: expand ? FlexFit.tight : FlexFit.loose,
             child: Semantics(
               button: true,
               selected: isSet,
@@ -59,19 +72,27 @@ class IdleSetupChip extends StatelessWidget {
                     padding: EdgeInsetsDirectional.only(
                         start: 14, end: clearable ? 2 : 16),
                     child: Row(
-                      mainAxisSize: MainAxisSize.min,
+                      mainAxisSize:
+                          expand ? MainAxisSize.max : MainAxisSize.min,
                       children: [
                         Icon(icon, size: 18, color: iconColor),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
                             label,
+                            key: labelKey,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelLarge
                                 ?.copyWith(color: fg),
                           ),
                         ),
+                        if (trailing != null)
+                          Padding(
+                            padding:
+                                const EdgeInsetsDirectional.only(start: 2),
+                            child: Icon(trailing, size: 18, color: fg),
+                          ),
                       ],
                     ),
                   ),
@@ -81,6 +102,7 @@ class IdleSetupChip extends StatelessWidget {
           ),
           if (clearable)
             IconButton(
+              key: clearKey,
               icon: const Icon(Icons.close, size: 18),
               color: fg,
               tooltip: clearTooltip,

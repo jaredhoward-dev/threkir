@@ -1,5 +1,38 @@
 {
   "@@locale": "en",
+  "runIdleActivityTitle": "Activity",
+  "@runIdleActivityTitle": {
+    "description": "Title of the sheet listing the activity types on the idle Run page."
+  },
+  "runIdleOptions": "Options",
+  "@runIdleOptions": {
+    "description": "Tooltip, screen-reader label and sheet title of the Options icon on the idle Run page."
+  },
+  "runIdleOptionsSet": "Options. Set: {items}",
+  "@runIdleOptionsSet": {
+    "description": "Screen-reader label of the Options icon while something in its sheet is set; items is a comma-separated list of what is set.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "runIdleTodaysWorkout": "Today's workout",
+  "@runIdleTodaysWorkout": {
+    "description": "Options sheet row that loads today's plan workout onto the next run."
+  },
+  "runIdleGuidedRunHint": "A voice coach talks you through the run",
+  "@runIdleGuidedRunHint": {
+    "description": "Description under Guided run in the Options sheet."
+  },
+  "runIdleRaceStrategyHint": "Pace targets for a race distance",
+  "@runIdleRaceStrategyHint": {
+    "description": "Description under Race strategy in the Options sheet."
+  },
+  "runIdleLiveLinkHint": "Someone can follow this run as it happens",
+  "@runIdleLiveLinkHint": {
+    "description": "Description under Share live link in the Options sheet."
+  },
   "clubInviteEnterCodeError": "Enter the invite code from your link.",
   "@clubInviteEnterCodeError": {
     "description": "Inline error when the invite-code field is empty on submit"
@@ -2971,10 +3004,6 @@
   "@runStartA11yLabel": {
     "description": "Screen-reader label for the start-run button"
   },
-  "runChooseRoute": "Choose route",
-  "@runChooseRoute": {
-    "description": "Idle-screen button to pick a route to follow when no route is selected"
-  },
   "runChangeRoute": "Change route",
   "@runChangeRoute": {
     "description": "Idle-screen button to change the selected route"
@@ -3111,10 +3140,6 @@
   "@runLiveShareKeepPrivate": {
     "description": "Dialog action that returns the finished live-shared run to the runner's default (not public) visibility"
   },
-  "runTrainingPlans": "Training plans",
-  "@runTrainingPlans": {
-    "description": "Idle-screen button opening the training-plans list when no active plan exists"
-  },
   "runTapToCancel": "Tap to cancel",
   "@runTapToCancel": {
     "description": "Hint shown during the pre-run countdown — tapping anywhere aborts the start"
@@ -3122,10 +3147,6 @@
   "runLastRun": "Last run",
   "@runLastRun": {
     "description": "Label on the last-run card on the idle run screen"
-  },
-  "runFollowing": "FOLLOWING",
-  "@runFollowing": {
-    "description": "Uppercase label on the route-preview card indicating the run will follow this route"
   },
   "runCourseLoaded": "Course loaded and ready to run.",
   "@runCourseLoaded": {
@@ -3599,10 +3620,6 @@
   "runAbandon": "Abandon",
   "@runAbandon": {
     "description": "Confirm action on the abandon-workout dialog"
-  },
-  "runNoRoutesSaved": "No routes saved. Import one from the Routes tab.",
-  "@runNoRoutesSaved": {
-    "description": "Banner shown when the user taps Choose route but has no saved routes"
   },
   "runNotificationsOffHint": "Notifications are off — the live run notification won't show. Recording still works.",
   "@runNotificationsOffHint": {

@@ -9,6 +9,29 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'Activity';
+
+  @override
+  String get runIdleOptions => 'Options';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Options. Set: $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Today\'s workout';
+
+  @override
+  String get runIdleGuidedRunHint => 'A voice coach talks you through the run';
+
+  @override
+  String get runIdleRaceStrategyHint => 'Pace targets for a race distance';
+
+  @override
+  String get runIdleLiveLinkHint => 'Someone can follow this run as it happens';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Enter the invite code from your link.';
 
@@ -2384,9 +2407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runStartA11yLabel => 'Start run';
 
   @override
-  String get runChooseRoute => 'Choose route';
-
-  @override
   String get runChangeRoute => 'Change route';
 
   @override
@@ -2497,16 +2517,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runLiveShareKeepPrivate => 'Keep private';
 
   @override
-  String get runTrainingPlans => 'Training plans';
-
-  @override
   String get runTapToCancel => 'Tap to cancel';
 
   @override
   String get runLastRun => 'Last run';
-
-  @override
-  String get runFollowing => 'FOLLOWING';
 
   @override
   String get runCourseLoaded => 'Course loaded and ready to run.';
@@ -2830,10 +2844,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runAbandon => 'Abandon';
-
-  @override
-  String get runNoRoutesSaved =>
-      'No routes saved. Import one from the Routes tab.';
 
   @override
   String get runNotificationsOffHint =>

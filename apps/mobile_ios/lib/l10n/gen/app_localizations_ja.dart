@@ -9,6 +9,29 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'アクティビティ';
+
+  @override
+  String get runIdleOptions => 'オプション';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'オプション。設定中：$items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => '今日のワークアウト';
+
+  @override
+  String get runIdleGuidedRunHint => '音声コーチがランをガイドします';
+
+  @override
+  String get runIdleRaceStrategyHint => 'レース距離に合わせた目標ペース';
+
+  @override
+  String get runIdleLiveLinkHint => 'このランをリアルタイムで見てもらえます';
+
+  @override
   String get clubInviteEnterCodeError => 'リンクの招待コードを入力してください。';
 
   @override
@@ -2249,9 +2272,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runStartA11yLabel => 'ランを開始';
 
   @override
-  String get runChooseRoute => 'ルートを選択';
-
-  @override
   String get runChangeRoute => 'ルートを変更';
 
   @override
@@ -2359,16 +2379,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runLiveShareKeepPrivate => '非公開にする';
 
   @override
-  String get runTrainingPlans => 'トレーニングプラン';
-
-  @override
   String get runTapToCancel => 'タップしてキャンセル';
 
   @override
   String get runLastRun => '前回のラン';
-
-  @override
-  String get runFollowing => 'フォロー中';
 
   @override
   String get runCourseLoaded => 'コースを読み込みました。いつでも走れます。';
@@ -2689,9 +2703,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runAbandon => '中止';
-
-  @override
-  String get runNoRoutesSaved => '保存済みのルートがありません。ルートタブからインポートしてください。';
 
   @override
   String get runNotificationsOffHint =>
