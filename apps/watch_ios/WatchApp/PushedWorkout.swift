@@ -7,7 +7,8 @@ enum WorkoutStepKind: String, Codable, CaseIterable {
 
 /// One step of today's workout as the phone expanded it. Exactly one of
 /// `distanceMetres` and `durationSeconds` is set: the step ends when that
-/// axis is covered.
+/// axis is covered. A session with no size of its own (only a note) is one
+/// step with neither, which never ends by itself (`isOpen`).
 struct PushedStep: Codable, Equatable {
     let kind: WorkoutStepKind
     let repIndex: Int?
@@ -16,6 +17,8 @@ struct PushedStep: Codable, Equatable {
     let durationSeconds: Int?
     let paceSecondsPerKm: Int
     let toleranceSecondsPerKm: Int
+
+    var isOpen: Bool { distanceMetres == nil && durationSeconds == nil }
 }
 
 /// Today's planned workout, pushed by the phone (`watch_workout_push.dart`)
@@ -31,6 +34,9 @@ struct PushedWorkout: Codable, Equatable {
     /// A walk-run session: no step is a pace test, so no step grades pace.
     let unpaced: Bool
     let steps: [PushedStep]
+    /// How many steps the whole session has on the phone, when `steps` is
+    /// only the first of them; nil when the watch holds them all.
+    var totalSteps: Int?
 
     /// Whether this is today's workout on the watch's own calendar, so a
     /// phone left unopened past midnight cannot arm a stale session. The
@@ -101,12 +107,15 @@ enum WorkoutPush: Equatable {
             guard let step = s.validated() else { return .rejected }
             steps.append(step)
         }
+        if steps.count > 1, steps.contains(where: \.isOpen) { return .rejected }
+        if let total = raw.totalSteps, total <= steps.count { return .rejected }
         return .workout(PushedWorkout(
             planWorkoutId: id,
             scheduledDate: raw.scheduledDate,
             workoutKind: raw.workoutKind,
             unpaced: raw.unpaced,
-            steps: steps
+            steps: steps,
+            totalSteps: raw.totalSteps
         ))
     }
 
@@ -139,11 +148,13 @@ enum WorkoutPush: Equatable {
         let workoutKind: String
         let unpaced: Bool
         let steps: [RawStep]
+        let totalSteps: Int?
 
         enum CodingKeys: String, CodingKey {
             case scheduledDate = "scheduled_date"
             case workoutKind = "workout_kind"
             case unpaced, steps
+            case totalSteps = "total_steps"
         }
     }
 
@@ -155,6 +166,7 @@ enum WorkoutPush: Equatable {
         let duration: Int?
         let hasDistance: Bool
         let hasDuration: Bool
+        let open: Bool?
         let pace: Int
         let tolerance: Int
 
@@ -164,6 +176,7 @@ enum WorkoutPush: Equatable {
             case repTotal = "rep_total"
             case distance = "distance_m"
             case duration = "duration_s"
+            case open
             case pace = "pace_s_per_km"
             case tolerance = "tolerance_s_per_km"
         }
@@ -177,19 +190,21 @@ enum WorkoutPush: Equatable {
             hasDuration = c.contains(.duration)
             distance = try c.decodeIfPresent(Int.self, forKey: .distance)
             duration = try c.decodeIfPresent(Int.self, forKey: .duration)
+            open = try c.decodeIfPresent(Bool.self, forKey: .open)
             pace = try c.decode(Int.self, forKey: .pace)
             tolerance = try c.decode(Int.self, forKey: .tolerance)
         }
 
         func validated() -> PushedStep? {
             guard let kind = WorkoutStepKind(rawValue: kind),
-                  hasDistance != hasDuration,
+                  open != false,
+                  [hasDistance, hasDuration, open == true].filter({ $0 }).count == 1,
                   WorkoutPush.paceRange.contains(pace),
                   WorkoutPush.toleranceRange.contains(tolerance)
             else { return nil }
             if hasDistance {
                 guard let d = distance, WorkoutPush.distanceRange.contains(d) else { return nil }
-            } else {
+            } else if hasDuration {
                 guard let d = duration, WorkoutPush.durationRange.contains(d) else { return nil }
             }
             return PushedStep(

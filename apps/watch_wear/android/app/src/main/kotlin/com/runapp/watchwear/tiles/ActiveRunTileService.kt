@@ -229,6 +229,11 @@ private fun buildTodayLayout(
         glance.stepCount,
         glance.stepCount,
     )
+    val detail = if (glance.headline.isEmpty()) {
+        context.getString(R.string.workout_open)
+    } else {
+        "${glance.headline} · $steps"
+    }
 
     return LayoutElementBuilders.Box.Builder()
         .setWidth(androidx.wear.protolayout.DimensionBuilders.expand())
@@ -255,7 +260,7 @@ private fun buildTodayLayout(
                 )
                 .addContent(verticalSpacer(4))
                 .addContent(
-                    Text.Builder(context, "${glance.headline} · $steps")
+                    Text.Builder(context, detail)
                         .setTypography(Typography.TYPOGRAPHY_BODY2)
                         .setColor(argb(Colors.DEFAULT.onSurface))
                         .setMaxLines(1)

@@ -120,6 +120,29 @@ class WorkoutPushFixtureTest {
     }
 
     @Test
+    fun `an open session runs until the runner stops it`() {
+        val case = fixture["cases"]!!.jsonArray.map { it.jsonObject }
+            .first { it["name"]!!.jsonPrimitive.content == "open_note_only" }
+        val w = (decode(case["payload"]!!.jsonObject) as WorkoutPush.Workout).workout
+        assertTrue(w.steps.single().isOpen)
+        val runner = WorkoutRunner(w)
+        runner.onTotals(0.0, 0.0, 0L)
+        assertEquals(emptyList<WorkoutEvent>(), runner.onTotals(30_000.0, 10_800.0, 1_000L))
+        assertFalse(runner.isComplete)
+        assertEquals("completed", runner.adherence())
+    }
+
+    @Test
+    fun `a shortened session keeps its full step count`() {
+        val payload = buildJsonObject {
+            fixture["cases"]!!.jsonArray.first().jsonObject["payload"]!!.jsonObject
+                .forEach { (k, v) -> put(k, v) }
+            put("total_steps", 81)
+        }
+        assertEquals(81, (decode(payload) as WorkoutPush.Workout).workout.totalSteps)
+    }
+
+    @Test
     fun `a workout is offered only on its own day`() {
         val payload = fixture["cases"]!!.jsonArray.first().jsonObject["payload"]!!.jsonObject
         val w = (decode(payload) as WorkoutPush.Workout).workout

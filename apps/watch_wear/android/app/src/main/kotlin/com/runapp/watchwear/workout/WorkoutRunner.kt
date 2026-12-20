@@ -178,7 +178,8 @@ class WorkoutRunner(val workout: PushedWorkout) {
 
         val warningHit = when {
             step.durationS != null -> step.durationS - secs <= 10 && step.durationS > 20
-            else -> step.distanceM!! - dist <= 50 && step.distanceM > 100
+            step.distanceM != null -> step.distanceM - dist <= 50 && step.distanceM > 100
+            else -> false
         }
         if (!firedWarning && warningHit) {
             firedWarning = true
@@ -196,6 +197,7 @@ class WorkoutRunner(val workout: PushedWorkout) {
 
         while (!isComplete) {
             val cur = steps[idx]
+            if (cur.isOpen) break
             val hit = if (cur.durationS != null) stepSecs >= cur.durationS else stepDistanceM >= cur.distanceM!!
             if (!hit) break
             out += advance(status = STATUS_COMPLETED, carryOvershoot = true)
@@ -211,11 +213,14 @@ class WorkoutRunner(val workout: PushedWorkout) {
     }
 
     /// Results so far, the step in progress included as `skipped` — the
-    /// crash-recovery shape the phone writes on every in-progress save.
+    /// crash-recovery shape the phone writes on every in-progress save. An
+    /// open step is complete however long it lasted.
     fun snapshotResults(): List<WorkoutStepResultRecord> {
         val out = results.toMutableList()
         if (!isComplete && hasTotals) {
-            out += resultFor(idx, steps[idx], stepDistanceM, stepElapsedS, STATUS_SKIPPED)
+            val step = steps[idx]
+            val status = if (step.isOpen) STATUS_COMPLETED else STATUS_SKIPPED
+            out += resultFor(idx, step, stepDistanceM, stepElapsedS, status)
         }
         return out
     }

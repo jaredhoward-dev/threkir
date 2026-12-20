@@ -181,7 +181,7 @@ class ActiveRunComplicationService : ComplicationDataSourceService() {
 
     private fun longText(content: RunComplicationContent): String = when (content.state) {
         ComplicationState.NO_RUN -> getString(R.string.tile_tap_to_start)
-        else -> content.detail
+        else -> content.detail.ifEmpty { getString(R.string.workout_open) }
     }
 
     private fun longTitle(content: RunComplicationContent): ComplicationText = when (content.state) {
@@ -201,7 +201,7 @@ class ActiveRunComplicationService : ComplicationDataSourceService() {
             getString(
                 R.string.complication_desc_today,
                 getString(planKindLabel(content.kind ?: PlanKind.OTHER)),
-                content.detail,
+                content.detail.ifEmpty { getString(R.string.workout_open) },
             )
         ComplicationState.LAST_RUN ->
             getString(R.string.complication_desc_last_run, content.distance, content.elapsed)

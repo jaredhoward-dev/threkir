@@ -453,8 +453,9 @@ enum WorkoutCuePhrase {
             let duration = spokenDuration(seconds: seconds, locale: locale)
             return String(localized: "\(intro). \(duration).", bundle: c.bundle, locale: c.locale)
         }
+        guard let metres = step.distanceMetres else { return intro }
         let distance = spokenDistance(
-            WorkoutCueMath.spokenDistance(metres: step.distanceMetres ?? 0, prefersMiles: prefersMiles),
+            WorkoutCueMath.spokenDistance(metres: metres, prefersMiles: prefersMiles),
             locale: locale
         )
         guard paced else {
