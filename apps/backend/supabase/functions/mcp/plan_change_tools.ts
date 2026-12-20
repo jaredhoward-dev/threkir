@@ -6,6 +6,7 @@
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { UUID_PATTERN } from './sessions.ts';
 import { TrainingWriteError } from './training_writes.ts';
+import { PLAN_TEXT_NOTICE, type PlanRow, type PlanStepsRow, type WorkoutStepSummary, workoutSteps } from './training.ts';
 
 export const PLAN_CHANGE_MAX_OPERATIONS = 20;
 export const PLANNED_KINDS = ['easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'walk_run', 'rest'] as const;
@@ -40,9 +41,37 @@ export type PlanChangeReason = {
   message?: string;
 };
 
-/// A row as private.plan_workout_image returns it.
-type RowImage = Record<string, unknown>;
-export type RowChange = { id: string; before: RowImage | null; after: RowImage | null };
+/// One workout as private.plan_change_view shows it: no heart-rate target, a
+/// note that mentions heart rate withheld, steps as get_training_plan reads them.
+export type WorkoutView = {
+  date: string;
+  kind: string;
+  distance_m: number | null;
+  duration_s: number | null;
+  pace_sec_per_km: number | null;
+  pace_end_sec_per_km: number | null;
+  pace_tolerance_s: number | null;
+  rpe_min: number | null;
+  rpe_max: number | null;
+  pace_zone: string | null;
+  race_name: string | null;
+  notes: string | null;
+  notes_withheld: boolean;
+  steps: PlanStepsRow | null;
+  skipped: boolean;
+  done: boolean;
+};
+
+export type RowChange = {
+  workout_id: string | null;
+  before: WorkoutView | null;
+  after: WorkoutView | null;
+  notes_change: boolean;
+  steps_change: boolean;
+  edited_by_coach: boolean;
+};
+
+type WrittenBy = PlanRow['written_by'] | 'unknown';
 
 export type DraftReply = {
   draft_id: string | null;
@@ -51,6 +80,7 @@ export type DraftReply = {
   verdict: PlanChangeVerdict;
   reasons: PlanChangeReason[];
   changes: RowChange[];
+  written_by: WrittenBy;
   hidden_activities: number;
   has_coach: boolean;
   coach_can_be_sent_it: boolean;
@@ -61,11 +91,16 @@ export type SaveReply = {
   outcome: 'saved' | 'sent_to_coach';
   change_id: string | null;
   plan_id: string;
+  /// A retry of a save whose reply was lost: nothing new was written.
+  repeated: boolean;
+  /// Set on a repeat when the change was undone since.
+  undone: boolean;
   changes: RowChange[];
+  written_by: WrittenBy;
   coach_told: boolean;
 };
 
-export type UndoReply = { change_id: string; plan_id: string; changes: RowChange[] };
+export type UndoReply = { change_id: string; plan_id: string; written_by: WrittenBy; changes: RowChange[] };
 
 export interface PlanChangeDeps {
   /// Each calls its SECURITY DEFINER function as the user and throws a
@@ -75,42 +110,21 @@ export interface PlanChangeDeps {
   undo: (token: string, changeId: string) => Promise<UndoReply>;
 }
 
-export type PlannedWorkoutView = {
-  date: string;
-  kind: string;
-  distance_m: number | null;
-  duration_s: number | null;
-  pace_sec_per_km: number | null;
-  pace_tolerance_s: number | null;
-  notes: string | null;
-  structure: unknown;
-  skipped: boolean;
-};
-
 export type ChangeView = {
   workout_id: string | null;
-  before: PlannedWorkoutView | null;
-  after: PlannedWorkoutView | null;
+  before: ShownWorkout | null;
+  after: ShownWorkout | null;
+  edited_by_coach: boolean;
   summary: string;
 };
 
-function viewOf(row: RowImage | null): PlannedWorkoutView | null {
-  if (row === null) return null;
-  const num = (k: string) => (typeof row[k] === 'number' ? row[k] as number : null);
-  return {
-    date: String(row.scheduled_date),
-    kind: String(row.kind),
-    distance_m: num('target_distance_m'),
-    duration_s: num('target_duration_seconds'),
-    pace_sec_per_km: num('target_pace_sec_per_km'),
-    pace_tolerance_s: num('target_pace_tolerance_sec'),
-    notes: typeof row.notes === 'string' ? row.notes : null,
-    structure: row.structure ?? null,
-    skipped: row.skipped_at !== null && row.skipped_at !== undefined,
-  };
+export type ShownWorkout = Omit<WorkoutView, 'steps'> & { steps: WorkoutStepSummary[] | null };
+
+function shown(w: WorkoutView | null): ShownWorkout | null {
+  return w === null ? null : { ...w, steps: workoutSteps(w.steps).steps };
 }
 
-function sizeText(w: PlannedWorkoutView): string {
+function sizeText(w: WorkoutView): string {
   const parts = [w.kind.replaceAll('_', ' ')];
   if (w.distance_m !== null) parts.push(`${Math.round(w.distance_m / 10) / 100} km`);
   if (w.duration_s !== null) parts.push(`${Math.round(w.duration_s / 6) / 10} min`);
@@ -121,14 +135,13 @@ function sizeText(w: PlannedWorkoutView): string {
   return parts.join(' ');
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const WITHHELD = 'a note Claude cannot see, because it mentions heart rate';
 
 export function changeView(c: RowChange): ChangeView {
-  const before = viewOf(c.before);
-  const after = viewOf(c.after);
-  const parts: string[] = [];
-  if (before === null && after !== null) parts.push(`${after.date}: adds ${sizeText(after)}`);
-  else if (after === null && before !== null) parts.push(`${before.date}: removes ${sizeText(before)}`);
+  const { before, after } = c;
+  let summary = '';
+  if (before === null && after !== null) summary = `${after.date}: adds ${sizeText(after)}`;
+  else if (after === null && before !== null) summary = `${before.date}: removes ${sizeText(before)}`;
   else if (before !== null && after !== null) {
     const what = [];
     if (before.date !== after.date) what.push(`moves to ${after.date}`);
@@ -136,11 +149,20 @@ export function changeView(c: RowChange): ChangeView {
     else if (before.pace_tolerance_s !== after.pace_tolerance_s) what.push('gets a new pace tolerance');
     if (!before.skipped && after.skipped) what.push('is skipped');
     if (before.skipped && !after.skipped) what.push('is no longer skipped');
-    if (!same(before.structure, after.structure)) what.push(after.structure === null ? 'loses its steps' : 'gets new steps');
-    if (before.notes !== after.notes) what.push(after.notes === null ? 'loses its notes' : 'gets new notes');
-    parts.push(`${before.date}: ${sizeText(before)} ${what.length > 0 ? what.join(', ') : 'changes'}`);
+    if (c.steps_change) what.push(after.steps === null ? 'loses its steps' : 'gets new steps');
+    if (c.notes_change) {
+      if (before.notes_withheld) what.push(`replaces ${WITHHELD}`);
+      else what.push(after.notes === null && !after.notes_withheld ? 'loses its notes' : 'gets new notes');
+    } else if (before.notes_withheld) what.push(`keeps ${WITHHELD}`);
+    summary = `${before.date}: ${sizeText(before)} ${what.length > 0 ? what.join(', ') : 'changes'}`;
   }
-  return { workout_id: c.id.startsWith('new:') ? null : c.id, before, after, summary: parts.join('') };
+  return { workout_id: c.workout_id, before: shown(before), after: shown(after), edited_by_coach: c.edited_by_coach, summary };
+}
+
+function othersWords(writtenBy: WrittenBy, changes: RowChange[]): string {
+  const coachRow = changes.some((c) => c.edited_by_coach);
+  if (writtenBy === 'runner' && !coachRow) return '';
+  return `\n${PLAN_TEXT_NOTICE}`;
 }
 
 export function reasonText(r: PlanChangeReason): string {
@@ -163,6 +185,8 @@ export function reasonText(r: PlanChangeReason): string {
       return `The race on ${r.date} would be skipped or removed.`;
     case 'more_near_race':
       return `${r.date} is in the easier days around a race, and this adds running there.`;
+    case 'withheld_note_replaced':
+      return `${r.date}: this replaces or clears a note Claude cannot see, because it mentions heart rate. Tell the runner the note is there before they agree.`;
     case 'history_too_short':
       return 'There is too little recent running in Threkir to say whether this is a safe amount. Do not call it safe.';
     default:
@@ -193,8 +217,10 @@ export function draftResult(r: DraftReply) {
     }
   }
   return {
-    text: `${list}${warned}\n${next}${hiddenText(r.hidden_activities)}`,
+    text: `${list}${warned}\n${next}${hiddenText(r.hidden_activities)}${othersWords(r.written_by, r.changes)}`,
     body: {
+      about_text: PLAN_TEXT_NOTICE,
+      written_by: r.written_by,
       draft_id: r.draft_id,
       expires_at: r.expires_at,
       plan_id: r.plan_id,
@@ -211,17 +237,36 @@ export function draftResult(r: DraftReply) {
 export function saveResult(r: SaveReply) {
   const changes = r.changes.map(changeView);
   const list = changes.map((c) => `- ${c.summary}`).join('\n');
-  const text = r.outcome === 'sent_to_coach'
-    ? `Sent to the coach to approve. The plan has not changed yet:\n${list}\nThe runner can withdraw it, or apply it themselves, in the Threkir app.`
-    : `Saved to the plan:\n${list}\n${r.coach_told ? 'The coach was told. ' : ''}To undo it, call undo_plan_change with change_id ${r.change_id}.`;
-  return { text, body: { outcome: r.outcome, change_id: r.change_id, plan_id: r.plan_id, coach_told: r.coach_told, changes } };
+  const again = r.repeated ? 'This draft was already saved by an earlier call; nothing new was written. ' : '';
+  let text: string;
+  if (r.outcome === 'sent_to_coach') {
+    text = `${again}Sent to the coach to approve. The plan has not changed yet:\n${list}\nThe runner can withdraw it, or apply it themselves, in the Threkir app.`;
+  } else if (r.undone) {
+    text = `${again}It was saved as change ${r.change_id} and has since been undone, so the plan is as it was.`;
+  } else {
+    text = `${again}Saved to the plan:\n${list}\n${r.coach_told ? 'The coach was told. ' : ''}To undo it, call undo_plan_change with change_id ${r.change_id}.`;
+  }
+  return {
+    text: text + othersWords(r.written_by, r.changes),
+    body: {
+      outcome: r.outcome,
+      change_id: r.change_id,
+      plan_id: r.plan_id,
+      repeated: r.repeated,
+      undone: r.undone,
+      coach_told: r.coach_told,
+      about_text: PLAN_TEXT_NOTICE,
+      written_by: r.written_by,
+      changes,
+    },
+  };
 }
 
 export function undoResult(r: UndoReply) {
   const changes = r.changes.map(changeView);
   return {
-    text: `Undone; the plan is back as it was:\n${changes.map((c) => `- ${c.summary}`).join('\n')}`,
-    body: { change_id: r.change_id, plan_id: r.plan_id, changes },
+    text: `Undone; the plan is back as it was:\n${changes.map((c) => `- ${c.summary}`).join('\n')}${othersWords(r.written_by, r.changes)}`,
+    body: { change_id: r.change_id, plan_id: r.plan_id, about_text: PLAN_TEXT_NOTICE, written_by: r.written_by, changes },
   };
 }
 
@@ -334,7 +379,7 @@ export function registerPlanChangeTools(
     {
       title: 'Save a drafted plan change',
       description:
-        'Saves a draft from draft_plan_change to the runner\'s plan. Call it only after showing the runner the draft and getting a yes to that draft. If the draft had warnings, set confirmed to true only when the runner has seen each warning and clearly agreed. For a plan from the runner\'s coach the change goes to the coach to approve; set apply_without_coach only when the runner says they want to apply it themselves, and tell them the coach is told. It is refused when the draft expired, was already used, or the plan changed since: draft it again.',
+        'Saves a draft from draft_plan_change to the runner\'s plan. Call it only after showing the runner the draft and getting a yes to that draft. If the draft had warnings, set confirmed to true only when the runner has seen each warning and clearly agreed. For a plan from the runner\'s coach the change goes to the coach to approve; set apply_without_coach only when the runner says they want to apply it themselves, and tell them the coach is told. Calling it again with the same draft_id after a lost reply answers what the first call did, with repeated true, and changes nothing. It is refused when the draft expired or was replaced, or the plan changed since: draft it again.',
       inputSchema: fromJsonSchema<{ draft_id: string; confirmed?: boolean; apply_without_coach?: boolean }>({
         type: 'object',
         properties: {

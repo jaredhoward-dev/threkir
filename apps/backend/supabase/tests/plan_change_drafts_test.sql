@@ -2,7 +2,7 @@
 -- 20280309100000, decisions § 3113, issue #1672). The grades themselves are in
 -- plan_change_grade_vectors_test.sql.
 begin;
-select plan(60);
+select plan(68);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -16,7 +16,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_training_write', 
 insert into auth.sessions (id, user_id, created_at, updated_at) values
   ('3f000000-0000-4000-8000-00000000005a', '3f000000-0000-4000-8000-0000000000a1', now(), now()),
   ('3f000000-0000-4000-8000-00000000005b', '3f000000-0000-4000-8000-0000000000b2', now(), now());
-insert into coach_athletes (coach_id, athlete_id, status) values ('3f000000-0000-4000-8000-0000000000c3', '3f000000-0000-4000-8000-0000000000a1', 'active');
+insert into coach_athletes (coach_id, athlete_id, status, invite_token, accepted_at) values ('3f000000-0000-4000-8000-0000000000c3', '3f000000-0000-4000-8000-0000000000a1', 'active', 'plandraft-tok', now());
 
 -- Four weeks at 40 km, half of it from a source the connector hides.
 insert into runs (user_id, started_at, duration_s, distance_m, source, activity_type)
@@ -42,7 +42,7 @@ insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m,
   ('3f000000-0000-4000-8000-000000000022', '3f000000-0000-4000-8000-000000000011', current_date,     'easy',   8000, null, null, null),
   ('3f000000-0000-4000-8000-000000000023', '3f000000-0000-4000-8000-000000000011', current_date + 1, 'rest',   null, null, null, null),
   ('3f000000-0000-4000-8000-000000000024', '3f000000-0000-4000-8000-000000000011', current_date + 3, 'easy',   8000, null, null, null),
-  ('3f000000-0000-4000-8000-000000000025', '3f000000-0000-4000-8000-000000000011', current_date + 5, 'long',  14000, null, null, null),
+  ('3f000000-0000-4000-8000-000000000025', '3f000000-0000-4000-8000-000000000011', current_date + 5, 'long',  14000, null, null, 'Keep HR under 150 the whole way'),
   ('3f000000-0000-4000-8000-000000000031', '3f000000-0000-4000-8000-000000000012', current_date + 6, 'easy',  10000, null, null, null),
   ('3f000000-0000-4000-8000-000000000032', '3f000000-0000-4000-8000-000000000012', current_date + 8, 'interval', 10000, 270, '{"repeats": {"count": 5, "distance_m": 1000, "recovery_pace": "jog"}}', null),
   ('3f000000-0000-4000-8000-000000000033', '3f000000-0000-4000-8000-000000000012', current_date + 12, 'race', 10000, null, null, null),
@@ -74,12 +74,30 @@ reset role;
 select is((select scheduled_date from plan_workouts where id = '3f000000-0000-4000-8000-000000000024'), current_date + 2, 'saving an ok draft needs no confirmation');
 select ok((select client_id = 'claude-a' and undone_at is null and jsonb_array_length(changes) = 1 and user_id = '3f000000-0000-4000-8000-0000000000a1' from plan_changes where id = (select (r ->> 'draft_id')::uuid from t where k = 'safe')), 'the change is recorded under the draft id, with the app that made it');
 set local role mcp_connector;
-select throws_like(format('select mcp_save_plan_change(%L)', (select (r ->> 'draft_id')::uuid from t where k = 'safe')), 'This draft was already saved%', 'a draft is saved once');
+insert into t select 'saved_again', mcp_save_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'safe'));
+select ok((select (r -> 'repeated')::boolean and r ->> 'change_id' = (select (r ->> 'draft_id')::uuid from t where k = 'safe')::text from t where k = 'saved_again'), 'a retried save answers the saved change, repeated, and writes nothing more');
 insert into t select 'undone', mcp_undo_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'safe'));
 reset role;
 select is((select count(*)::int from plan_workouts w join was_image o using (id) where private.plan_workout_image(w) is distinct from o.image), 0, 'undo puts the day back');
 set local role mcp_connector;
 select throws_ok(format('select mcp_undo_plan_change(%L)', (select (r ->> 'draft_id')::uuid from t where k = 'safe')), 'MCPV1', 'This change was already undone.', 'and only once');
+
+-- ── 1b. A note that mentions heart rate never reaches Claude ──
+insert into t select 'hr', mcp_draft_plan_change(jsonb_build_array(jsonb_build_object('op', 'move', 'workout_id', '3f000000-0000-4000-8000-000000000024', 'date', current_date + 5)));
+select ok((select r::text !~* 'under 150|keep hr' from t where k = 'hr'), 'drafting the swap does not hand over the other day''s heart-rate note');
+select ok((select (e -> 'before' -> 'notes_withheld')::boolean and e -> 'before' -> 'notes' = 'null'::jsonb from t, jsonb_array_elements(r -> 'changes') e where k = 'hr' and e ->> 'workout_id' = '3f000000-0000-4000-8000-000000000025'), 'it says the swapped day holds a withheld note');
+select ok((select not r::text ~ 'target_hr|structure|missed_ack|race_taper' from t where k = 'hr'), 'no raw column of the row is in the reply');
+insert into t select 'hr_saved', mcp_save_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'hr'), true);
+insert into t select 'hr_again', mcp_save_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'hr'), true);
+select ok((select bool_and(r::text !~* 'under 150|keep hr') from t where k in ('hr_saved', 'hr_again')), 'nor does saving it, or saving it again');
+insert into t select 'hr_undone', mcp_undo_plan_change((select (r ->> 'draft_id')::uuid from t where k = 'hr'));
+select ok((select r::text !~* 'under 150|keep hr' from t where k = 'hr_undone'), 'nor does undoing it');
+reset role;
+select is((select notes from plan_workouts where id = '3f000000-0000-4000-8000-000000000025'), 'Keep HR under 150 the whole way', 'the note itself is kept through the swap and back');
+set local role mcp_connector;
+insert into t select 'hr_note', mcp_draft_plan_change(jsonb_build_array(jsonb_build_object('op', 'change', 'workout_id', '3f000000-0000-4000-8000-000000000025', 'notes', 'Easy long run')));
+select ok((select r ->> 'verdict' from t where k = 'hr_note') = 'confirm' and (select coalesce(array_agg(distinct e ->> 'code' order by e ->> 'code'), '{}') from t, jsonb_array_elements(r -> 'reasons') e where k = 'hr_note') @> '{withheld_note_replaced}'::text[], 'replacing a note Claude cannot see needs the runner''s yes');
+select ok((select r::text !~* 'under 150|keep hr' from t where k = 'hr_note'), 'and still does not show it');
 
 -- ── 2. A missed workout moved to today needs a clear yes (G4) ──
 insert into t select 'missed', mcp_draft_plan_change(jsonb_build_array(jsonb_build_object('op', 'move', 'workout_id', '3f000000-0000-4000-8000-000000000021', 'date', current_date + 0)));
