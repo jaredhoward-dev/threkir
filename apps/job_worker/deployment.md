@@ -311,7 +311,7 @@ Once the `release-worker.yml` workflow lands (see § CI wiring below), tagging `
 
 ### Observability
 
-**These alerts fail their pg_cron run when they fire (migration `20280310150000`, decisions § 3114).** pg_cron records only `1 row` in `cron.job_run_details.return_message` for a select that succeeds, never the JSON it returned, so routing on a count in that column found nothing. Each job now runs its summary through `private.raise_when_alerting`: on the condition named in its row the run's `status` is `failed` and `return_message` is `<job> alerting: <summary>`. Route the scraper on failed runs of these job names; [deployment.md § Alert jobs fail their run](../../docs/ops/deployment.md) has the query.
+**These alerts fail their pg_cron run when they fire (migration `20280310150000`, decisions § 3114).** pg_cron records only `1 row` in `cron.job_run_details.return_message` for a select that succeeds, never the JSON it returned, so routing on a count in that column found nothing. Each job now runs its summary through `private.raise_when_alerting`: on the condition named in its row the run's `status` is `failed` and `return_message` is `<job> alerting: <counts>`: counts, flags and `by_*` tallies only, never the sample or a `last_error`, since nothing purges that table. Route the scraper on failed runs of these job names; [deployment.md § Alert jobs fail their run](../../docs/ops/deployment.md) has the query.
 
 | What | Where |
 |---|---|

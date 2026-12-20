@@ -12,7 +12,17 @@
 --
 -- Each now runs through private.raise_when_alerting (20280310130000): on its
 -- own condition the run raises, its status is `failed` and return_message
--- carries the summary; otherwise it succeeds as before. The summaries are
+-- carries the summary's counts; otherwise it succeeds as before. What goes in
+-- the message, from each summary (the helper keeps numbers, booleans and
+-- numeric `by_*` tallies, and drops the rest):
+--   jobs-stuck-alert:   stuck_count, oldest_age_s (sample: id, kind,
+--                       locked_by, attempts, age_s dropped)
+--   jobs-failed-alert:  failed_count, by_kind (sample with last_error dropped)
+--   jobs-backlog-alert: backlogged_count, oldest_age_s, by_kind (sample
+--                       dropped)
+--   export-retention-overrun-alert: overrun_count, oldest_age_s, by_bucket,
+--                       retention_days, grace_s
+-- checked_at is dropped from all of them; the run has its own time. The summaries are
 -- unchanged, so a direct call answers as it did. The export check now fails
 -- every day an overrun lasts, which § 1234 had avoided; that standing failure
 -- is the alert, and without it there was none.
