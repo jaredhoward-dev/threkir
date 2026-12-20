@@ -1,0 +1,142 @@
+name: Park courses re-check
+
+# Weekly re-check of the park courses the go-live gate holds (issue #1648,
+# decisions § 3104). For a capped number of parks, one at a time,
+# scripts/parks/recheck.mjs re-fetches the park's snapshot into a temporary
+# copy, rebuilds it and runs the gate. When a held course now passes, or a
+# live course would now fail on the fresh map data, the run opens one draft
+# pull request with the rebuilt parks and the report as its body. When
+# nothing changed it writes nothing and opens nothing. A live course is never
+# closed or edited here: it is listed in the pull request for a person.
+on:
+  schedule:
+    # 07:17 UTC every Monday: after the dependency audit, off the top of the
+    # hour when the public Overpass instances and the scheduler are busiest.
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      max_parks:
+        description: Parks to re-check in this run (each is about a dozen requests to public map services)
+        required: false
+        default: '5'
+      park:
+        description: Re-check one park only, as <region>/<slug> (for example us-va/pocahontas)
+        required: false
+        default: ''
+
+# Read-only by default. Only `open-pr`, which runs no repository code and
+# fetches nothing from the map services, may push a branch and open the pull
+# request; the job that runs the build against fetched data cannot write.
+permissions:
+  contents: read
+
+# One run at a time, and a second waits instead of cancelling the first: two
+# runs would ask the same public services for the same parks at once.
+concurrency:
+  group: parks-recheck
+  cancel-in-progress: false
+
+jobs:
+  recheck:
+    name: Rebuild held parks from fresh map data
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      changed: ${{ steps.recheck.outputs.changed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+
+      # The parks scripts import nothing outside the repository and Node's
+      # standard library, so there is no install step. MAX_PARKS is the
+      # per-run cap that keeps a run inside the services' limits: the script
+      # takes a different window of parks each week, so a park past the cap
+      # is reached by a later run.
+      - name: Re-check held courses
+        id: recheck
+        env:
+          MAX_PARKS: ${{ inputs.max_parks || '5' }}
+          ONLY_PARK: ${{ inputs.park }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/parks-recheck"
+          args=(--report-json "$RUNNER_TEMP/parks-recheck/report.json" --report-md "$RUNNER_TEMP/parks-recheck/report.md" --max-parks "$MAX_PARKS")
+          if [ -n "$ONLY_PARK" ]; then
+            args+=(--park "$ONLY_PARK")
+          fi
+          if ! node scripts/parks/recheck.mjs "${args[@]}"; then
+            echo "::error::The park courses re-check stopped: either an input was refused (max_parks must be a whole number of at least 1, park must be <region>/<slug>), the waits record and a manifest disagree (the lines above name the park; node scripts/parks/list_waits.mjs reproduces it offline), or every park in this run failed to fetch from the OSM API, Overpass or USGS 3DEP (the lines above name each park and the request that failed; a later run takes them again). Nothing was written to the repository."
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/parks-recheck/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the changed catalogue files
+        if: steps.recheck.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git add --all -- scripts/parks
+          git diff --cached --binary -- scripts/parks > "$RUNNER_TEMP/parks-recheck/catalogue.patch"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parks-recheck
+          path: ${{ runner.temp }}/parks-recheck/
+          if-no-files-found: error
+          retention-days: 30
+
+  open-pr:
+    name: Open the pull request
+    needs: recheck
+    # A manual run from another branch reports and uploads, and opens nothing:
+    # the pull request is always the default branch plus this run's changes.
+    if: needs.recheck.outputs.changed == 'true' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the re-check branch
+      pull-requests: write # open the draft pull request
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the report and the changed files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parks-recheck
+          path: ${{ runner.temp }}/parks-recheck
+
+      # A draft, because a pull request opened with the workflow token starts
+      # no workflow runs: marking it ready for review by hand is the event
+      # that starts CI on it.
+      - name: Push the branch and open a draft pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.event.repository.default_branch }}
+          BRANCH: parks-recheck/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git apply --index --include='scripts/parks/*' "$RUNNER_TEMP/parks-recheck/catalogue.patch"
+          if git diff --cached --quiet; then
+            echo "::error::The re-check reported a change and its patch changes nothing under scripts/parks/. The report is in this run's parks-recheck artifact."
+            exit 1
+          fi
+          git commit --quiet --message "chore(parks): apply the weekly re-check of held courses"
+          gh auth setup-git
+          git push "https://github.com/$REPO.git" "$BRANCH"
+          gh pr create --repo "$REPO" --draft --base "$BASE" --head "$BRANCH" \
+            --title "chore(parks): apply the weekly re-check of held courses" \
+            --body-file "$RUNNER_TEMP/parks-recheck/report.md"
