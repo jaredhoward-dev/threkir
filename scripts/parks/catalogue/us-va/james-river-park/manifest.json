@@ -38,6 +38,7 @@
     {
       "slug": "forest-hill-park-5k",
       "name": "Forest Hill Park Loop, 5 km",
+      "short_name": "Forest Hill Park Loop 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -200,6 +201,7 @@
     {
       "slug": "forest-hill-park-10k",
       "name": "Forest Hill Park Loop, 10 km (2 laps)",
+      "short_name": "Forest Hill Park Loop 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -425,6 +427,7 @@
     {
       "slug": "pony-pasture-5k",
       "name": "Pony Pasture Loop, 5 km",
+      "short_name": "Pony Pasture Loop 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -712,6 +715,7 @@
     {
       "slug": "pony-pasture-10k",
       "name": "Pony Pasture Loop, 10 km (2 laps)",
+      "short_name": "Pony Pasture Loop 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -1051,6 +1055,7 @@
     {
       "slug": "james-river-park-half",
       "name": "James River Park Loop, half-marathon distance",
+      "short_name": "James River Park Loop Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -1679,6 +1684,7 @@
     {
       "slug": "james-river-park-marathon",
       "name": "James River Park Loop, marathon distance (2 laps)",
+      "short_name": "James River Park Loop Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

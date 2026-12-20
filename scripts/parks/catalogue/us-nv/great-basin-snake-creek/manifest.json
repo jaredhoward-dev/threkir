@@ -41,6 +41,7 @@
     {
       "slug": "great-basin-snake-creek-5k",
       "name": "Great Basin National Park, Snake Creek 5 km",
+      "short_name": "Snake Creek 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -174,6 +175,7 @@
     {
       "slug": "great-basin-snake-creek-10k",
       "name": "Great Basin National Park, Snake Creek 10 km (2 laps)",
+      "short_name": "Snake Creek 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

@@ -41,6 +41,7 @@
     {
       "slug": "haleakala-summit-marathon",
       "name": "Haleakalā National Park, Crater marathon (2 laps)",
+      "short_name": "Crater Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

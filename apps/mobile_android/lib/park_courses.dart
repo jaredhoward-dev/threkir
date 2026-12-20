@@ -408,6 +408,10 @@ RecapParkSummary recapParkSummary(List<RecapParkRow> rows) {
 class RunParkCourseTime {
   final String effortId;
   final String courseName;
+
+  /// The course's short name for a chip (decisions § 3103); null until the
+  /// catalogue has written one, and from a server too old to return it.
+  final String? courseShortName;
   final String courseSlug;
   final String parkName;
   final String parkSlug;
@@ -458,6 +462,7 @@ class RunParkCourseTime {
     this.stateReason,
     this.countsOnBoards = true,
     this.appealStatus,
+    this.courseShortName,
   });
 
   factory RunParkCourseTime.fromRow(Map<String, dynamic> row) => RunParkCourseTime(
@@ -476,6 +481,7 @@ class RunParkCourseTime {
         stateReason: row['state_reason'] as String?,
         countsOnBoards: row['counts_on_boards'] as bool? ?? true,
         appealStatus: parseParkCourseAppealStatus(row['appeal_status']),
+        courseShortName: row['course_short_name'] as String?,
       );
 }
 

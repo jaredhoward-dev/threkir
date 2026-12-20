@@ -38,6 +38,7 @@
     {
       "slug": "central-park-reservoir-track",
       "name": "Central Park Reservoir Running Track",
+      "short_name": "Reservoir Running Track",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "trail",
@@ -121,6 +122,7 @@
     {
       "slug": "central-park-bridle-path-reservoir-loop",
       "name": "Central Park Bridle Path, Reservoir Loop",
+      "short_name": "Bridle Path Reservoir Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "trail",
@@ -206,6 +208,7 @@
     {
       "slug": "central-park-drive-10k",
       "name": "Central Park Drive, 10 km",
+      "short_name": "Central Park Drive 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

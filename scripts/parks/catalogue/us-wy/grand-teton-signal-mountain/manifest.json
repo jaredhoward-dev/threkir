@@ -41,6 +41,7 @@
     {
       "slug": "grand-teton-signal-mountain-5k",
       "name": "Grand Teton National Park, Signal Mountain 5 km",
+      "short_name": "Signal Mountain 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

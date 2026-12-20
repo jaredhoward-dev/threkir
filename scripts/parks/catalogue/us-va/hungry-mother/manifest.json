@@ -39,6 +39,7 @@
     {
       "slug": "hungry-mother-5k",
       "name": "Hungry Mother State Park, 5 km",
+      "short_name": "Hungry Mother 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -168,6 +169,7 @@
     {
       "slug": "hungry-mother-10k",
       "name": "Hungry Mother State Park, 10 km",
+      "short_name": "Hungry Mother 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -317,6 +319,7 @@
     {
       "slug": "hungry-mother-half",
       "name": "Hungry Mother State Park, half marathon",
+      "short_name": "Hungry Mother Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

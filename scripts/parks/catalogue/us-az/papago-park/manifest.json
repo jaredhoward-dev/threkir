@@ -38,6 +38,7 @@
     {
       "slug": "papago-park-5k",
       "name": "Papago Park, 5 km",
+      "short_name": "Papago 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -241,6 +242,7 @@
     {
       "slug": "papago-park-10k",
       "name": "Papago Park, 10 km",
+      "short_name": "Papago 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

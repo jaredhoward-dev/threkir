@@ -39,6 +39,7 @@
     {
       "slug": "james-river-state-park-5k",
       "name": "James River State Park, 5 km",
+      "short_name": "James River 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -193,6 +194,7 @@
     {
       "slug": "james-river-state-park-10k",
       "name": "James River State Park, 10 km",
+      "short_name": "James River 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -411,6 +413,7 @@
     {
       "slug": "james-river-state-park-half",
       "name": "James River State Park, half-marathon distance",
+      "short_name": "James River Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -703,6 +706,7 @@
     {
       "slug": "james-river-state-park-marathon",
       "name": "James River State Park, marathon distance (2 laps)",
+      "short_name": "James River Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

@@ -41,6 +41,7 @@
     {
       "slug": "rocky-mountain-bear-lake-10k",
       "name": "Rocky Mountain National Park, Bear Lake 10 km",
+      "short_name": "Bear Lake 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -277,6 +278,7 @@
     {
       "slug": "rocky-mountain-bear-lake-half",
       "name": "Rocky Mountain National Park, Bear Lake half marathon",
+      "short_name": "Bear Lake Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -587,6 +589,7 @@
     {
       "slug": "rocky-mountain-bear-lake-marathon",
       "name": "Rocky Mountain National Park, Bear Lake marathon",
+      "short_name": "Bear Lake Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

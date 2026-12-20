@@ -39,6 +39,7 @@
     {
       "slug": "frick-park-5k",
       "name": "Frick Park, 5 km",
+      "short_name": "Frick 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -383,6 +384,7 @@
     {
       "slug": "frick-park-10k",
       "name": "Frick Park, 10 km",
+      "short_name": "Frick 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -903,6 +905,7 @@
     {
       "slug": "frick-park-half",
       "name": "Frick Park, half marathon (2 laps)",
+      "short_name": "Frick Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

@@ -41,6 +41,7 @@
     {
       "slug": "yellowstone-canyon-10k",
       "name": "Yellowstone National Park, Canyon 10 km",
+      "short_name": "Canyon 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

@@ -39,6 +39,7 @@
     {
       "slug": "chincoteague-wildlife-loop-5k",
       "name": "Chincoteague Wildlife Loop, 5 km",
+      "short_name": "Chincoteague Wildlife Loop 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

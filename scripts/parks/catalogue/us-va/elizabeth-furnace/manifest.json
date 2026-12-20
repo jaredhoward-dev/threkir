@@ -38,6 +38,7 @@
     {
       "slug": "elizabeth-furnace-5k",
       "name": "Elizabeth Furnace, 5 km",
+      "short_name": "Elizabeth Furnace 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -167,6 +168,7 @@
     {
       "slug": "elizabeth-furnace-10k",
       "name": "Elizabeth Furnace, 10 km",
+      "short_name": "Elizabeth Furnace 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -349,6 +351,7 @@
     {
       "slug": "elizabeth-furnace-half",
       "name": "Elizabeth Furnace and Signal Knob, half marathon",
+      "short_name": "Elizabeth Furnace Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -596,6 +599,7 @@
     {
       "slug": "elizabeth-furnace-marathon",
       "name": "Elizabeth Furnace and Signal Knob, marathon",
+      "short_name": "Elizabeth Furnace Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

@@ -42,6 +42,7 @@
     {
       "slug": "cuyahoga-valley-kendall-lake-5k",
       "name": "Cuyahoga Valley National Park, Kendall Lake 5 km",
+      "short_name": "Kendall Lake 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -235,6 +236,7 @@
     {
       "slug": "cuyahoga-valley-kendall-lake-10k",
       "name": "Cuyahoga Valley National Park, Kendall Lake 10 km (2 laps)",
+      "short_name": "Kendall Lake 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -487,6 +489,7 @@
     {
       "slug": "cuyahoga-valley-kendall-lake-half",
       "name": "Cuyahoga Valley National Park, Kendall Lake half marathon (3 laps)",
+      "short_name": "Kendall Lake Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

@@ -39,6 +39,7 @@
     {
       "slug": "first-landing-5k",
       "name": "First Landing State Park, 5 km",
+      "short_name": "First Landing 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -152,6 +153,7 @@
     {
       "slug": "first-landing-10k",
       "name": "First Landing State Park, 10 km",
+      "short_name": "First Landing 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -321,6 +323,7 @@
     {
       "slug": "first-landing-half",
       "name": "First Landing State Park, half-marathon distance",
+      "short_name": "First Landing Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -561,6 +564,7 @@
     {
       "slug": "first-landing-marathon",
       "name": "First Landing State Park, marathon distance (2 laps)",
+      "short_name": "First Landing Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

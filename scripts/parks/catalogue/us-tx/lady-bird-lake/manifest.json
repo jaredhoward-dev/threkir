@@ -38,6 +38,7 @@
     {
       "slug": "lady-bird-lake-10k",
       "name": "Ann and Roy Butler Hike-and-Bike Trail, 10 km (2 laps)",
+      "short_name": "Butler Trail 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

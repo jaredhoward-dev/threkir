@@ -40,6 +40,7 @@
     {
       "slug": "great-falls-5k",
       "name": "Great Falls Park, 5 km",
+      "short_name": "Great Falls 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -229,6 +230,7 @@
     {
       "slug": "great-falls-10k",
       "name": "Great Falls Park, 10 km (2 laps)",
+      "short_name": "Great Falls 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -460,6 +462,7 @@
     {
       "slug": "great-falls-half",
       "name": "Great Falls Park, half marathon (3 laps)",
+      "short_name": "Great Falls Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

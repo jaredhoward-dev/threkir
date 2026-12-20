@@ -52,6 +52,7 @@
     {
       "slug": "beaver-lake-trail",
       "name": "Beaver Lake Trail",
+      "short_name": "Beaver Lake Trail",
       "course_shape": "loop",
       "direction": "clockwise",
       "surface": "trail",
@@ -159,6 +160,7 @@
     {
       "slug": "swift-creek-5k",
       "name": "Swift Creek Loop, 5 km",
+      "short_name": "Swift Creek Loop 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -303,6 +305,7 @@
     {
       "slug": "swift-creek-10k",
       "name": "Swift Creek Loop, 10 km (2 laps)",
+      "short_name": "Swift Creek Loop 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -511,6 +514,7 @@
     {
       "slug": "swift-creek-half",
       "name": "Swift Creek Forest Loop, half-marathon distance",
+      "short_name": "Swift Creek Forest Loop Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -860,6 +864,7 @@
     {
       "slug": "swift-creek-marathon",
       "name": "Swift Creek Forest Loop, marathon distance (2 laps)",
+      "short_name": "Swift Creek Forest Loop Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,
@@ -1295,6 +1300,7 @@
     {
       "slug": "swift-creek-50k",
       "name": "Swift Creek Forest Loop, 50 km (2 laps)",
+      "short_name": "Swift Creek Forest Loop 50K",
       "race_distance": "50k",
       "course_shape": "loop",
       "distance_m": 50000,

@@ -39,6 +39,7 @@
     {
       "slug": "huckleberry-york-drive-to-merrimac-5k",
       "name": "York Drive to Merrimac, 5 km",
+      "short_name": "York Drive to Merrimac 5K",
       "race_distance": "5k",
       "course_shape": "point_to_point",
       "distance_m": 5000,
@@ -160,6 +161,7 @@
     {
       "slug": "huckleberry-merrimac-to-heritage-park-10k",
       "name": "Merrimac to Heritage Park, 10 km",
+      "short_name": "Merrimac to Heritage 10K",
       "race_distance": "10k",
       "course_shape": "point_to_point",
       "distance_m": 10000,

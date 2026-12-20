@@ -39,6 +39,7 @@
     {
       "slug": "franklin-park-5k",
       "name": "Franklin Park, 5 km",
+      "short_name": "Franklin 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -301,6 +302,7 @@
     {
       "slug": "franklin-park-10k",
       "name": "Franklin Park, 10 km",
+      "short_name": "Franklin 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

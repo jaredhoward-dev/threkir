@@ -212,6 +212,25 @@ decisions § 2383.
   course row carries it to any reader. The web course page, the
   `/share/course` page, the phone's course page, its Run tab and its
   recording map draw it (see The pages).
+- **`short_name`** (text, nullable, 1-32 characters; migration
+  `20280226100100`, issue #1661 § 5, decisions § 3103): what a chip or a
+  one-line row shows where the full name ("Deep Run Park, 10 km (2 laps)")
+  does not fit: "Deep Run 10K". The build derives it by one rule
+  (`scripts/parks/lib/short_name.mjs`): the place the course's name states
+  before its distance (the lap note and the distance phrase come off the end,
+  "X National Park, Y" keeps Y, a trailing designation such as "State Park" or
+  "Park" is dropped), then the race distance's label (`5K`, `10K`, `15K`,
+  `Half`, `Marathon`, `50K`, `50 Mile`, `100K`). A course with no race
+  distance keeps its name. `short_name` on a course in `park.json` overrides
+  the rule; the build refuses one that is empty, padded, over 32 characters
+  or shared by two courses of one park, and names the override as the fix
+  (28 courses carry one). The third-party marks check reads it with the rest
+  of the manifest. The build writes it to the manifest, the load stores it
+  (a blank or absent one as null), and the course row carries it to any
+  reader, which falls back to the name while it is null.
+  `run_park_course_times` returns it as `course_short_name` (migration
+  `20280226100200`), and the web's and the phone's `RunParkCourseTime` carry
+  it; no screen shows it yet (followups).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -841,8 +860,13 @@ no exemption. What an admin sets is `SegmentEffortDecision` (the other
 three). `/admin/reports` shows an unclaimed time as "Not added to a board by
 the runner" with one line saying there is nothing to decide, and no reason
 field and no exclude, hold or restore (`effortActions('unclaimed')` is
-empty). The server function behind the panel still accepts an unclaimed
-effort if called directly; refusing it there is open (followups).
+empty). The server refuses one too, as the next paragraph says.
+
+An `unclaimed` time is no moderation subject. `private.set_segment_effort_state`,
+and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
+`unclaimed`) before it reads or writes anything, so the time stays
+`unclaimed`, keeps no reason and gets no row in the state log
+(`20280226100000`, decisions § 3103). Only its owner's claim moves it.
 
 **Why no time.** The attempt diagnosis is kept only for a course the run
 chose, so a plain run that passed a start box is not told it missed a
@@ -3625,13 +3649,15 @@ These gate going live, not the code:
   no entry, an open entry for a live course, checks that differ), the
   listing, and the committed catalogue's own record.
 - The chosen-course rule (decisions § 3095): `supabase/tests/park_course_unclaimed_effort_test.sql`
-  (33 assertions): the matcher's write is `unclaimed` for a plain run and
+  (39 assertions): the matcher's write is `unclaimed` for a plain run and
   `ok` for a run on the course's route, for a going attendee in the group
   run's window and for a segment that is no park course; a re-score keeps
   either state; `effort_counts_on_boards` refuses `unclaimed`; attempts are
   kept only for a chosen course; the claim moves only the caller's own
   `unclaimed` time, is refused on a closed course, awards as a new time does
-  and writes no decision; a run holding an `unclaimed` time deletes cleanly.
+  and writes no decision; the effort-state writer and the admin RPC refuse
+  an `unclaimed` time and leave its state and the log alone; a run holding
+  an `unclaimed` time deletes cleanly.
 - Add to board on web (issue #1661): `apps/web/src/lib/parks/course_claim.test.ts`
   (10 tests): which times are offered and which are chips, the three states a
   claim answers, the time leaving the line before the reload, and the wording

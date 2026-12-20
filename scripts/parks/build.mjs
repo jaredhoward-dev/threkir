@@ -65,6 +65,7 @@ import { correctGround } from './lib/line_corrections.mjs';
 import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments, pinnedNodes, realignedWays, realignmentSpecs } from './lib/land_manager_connectors.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
 import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
+import { parkShortNames } from './lib/short_name.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
 import { walkIn, walkInFeature } from './lib/walk_in.mjs';
 
@@ -451,14 +452,17 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	const usesRealignment = [...courses, ...raceCourses].some((c) => 'land_manager_realignments' in c);
 	const usesCorrection = [...courses, ...raceCourses].some((c) => 'line_corrections' in c);
 	const landManagerUse = [usesConnector ? 'trail connectors' : null, usesRealignment ? 'realigned trail' : null].filter(Boolean).join(' and ');
+	const shortNames = parkShortNames([...(spec.courses ?? []), ...(spec.race_courses ?? [])]);
+	/** @param {any} entry */
+	const withShortName = ({ slug, name, ...rest }) => ({ slug, name, short_name: shortNames.get(slug), ...rest });
 	const manifest = {
 		park: spec.park,
 		release: releaseFromGate(parkFailures, gated),
 		gate: { version: GATE_VERSION, checks: GATE_CHECKS, park_failures: parkFailures },
 		attribution: `© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP${landManagerUse ? `; ${landManagerUse}: the land manager's trail map, cited per course` : ''}${usesCorrection ? `; ${ADJUSTED_ATTRIBUTION}` : ''}`,
 		snapshot_fetched_at: snapshot.fetched_at,
-		courses,
-		...(raceCourses.length > 0 ? { race_courses: raceCourses } : {}),
+		courses: courses.map(withShortName),
+		...(raceCourses.length > 0 ? { race_courses: raceCourses.map(withShortName) } : {}),
 	};
 	assertNoThirdPartyMarks(manifest, path.join(dir, 'manifest.json'));
 	outputs.set(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

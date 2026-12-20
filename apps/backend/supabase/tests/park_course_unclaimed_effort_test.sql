@@ -16,7 +16,7 @@
 
 begin;
 
-select plan(33);
+select plan(39);
 
 -- ── Fixture ──
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -288,23 +288,69 @@ set local "request.jwt.claims" = '{}';
 -- 24.
 select is(pg_temp.uc_state('5', '1'), 'unclaimed', 'the refused claim left the other runner''s time unclaimed');
 
+-- ── Moderation leaves an unclaimed time alone ──
+
 -- 25.
+select throws_ok(
+  $$ select private.set_segment_effort_state((select id from uc_ids where k = '5' and s = '1'),
+                                             'excluded', 'Not a time to decide.') $$,
+  '55000', null, 'the effort-state writer refuses an unclaimed time');
+
+-- 26.
+select throws_ok(
+  $$ select private.set_segment_effort_state((select id from uc_ids where k = '5' and s = '1'),
+                                             'under_review', 'Not a time to decide.') $$,
+  '55000', null, 'a hold on an unclaimed time is refused too');
+
+-- 27.
+select throws_ok(
+  $$ select private.set_segment_effort_state((select id from uc_ids where k = '5' and s = '1'),
+                                             'ok', 'Not a way onto the board.') $$,
+  '55000', null, 'and so is moving it to ok, which only its owner''s claim does');
+
+insert into app_admins (user_id) values ('00000000-0000-0000-0000-000030950004');
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000030950004","role":"authenticated"}';
+
+-- 28.
+select throws_ok(
+  $$ select admin_set_segment_effort_state((select id from uc_ids where k = '5' and s = '1'),
+                                           'excluded', 'Not a time to decide.') $$,
+  '55000', null, 'an admin is refused the same way');
+
+reset role;
+set local "request.jwt.claims" = '{}';
+
+-- 29.
+select is(
+  (select e.state || ':' || coalesce(e.state_reason, 'no reason')
+     from global_segment_efforts e
+    where e.id = (select id from uc_ids where k = '5' and s = '1')),
+  'unclaimed:no reason', 'the refused decisions left the time unclaimed, with no reason');
+
+-- 30.
+select is(
+  (select count(*)::int from private.segment_effort_state_log l
+    where l.effort_id = (select id from uc_ids where k = '5' and s = '1')),
+  0, 'and wrote no row to the state log');
+
+-- 31.
 select is(
   pg_temp.uc_state('1', '1') || ':' || pg_temp.uc_state('1', '2') || ':' || pg_temp.uc_state('2', '1'),
   'ok:ok:ok', 'the claim moved that one time to ok and nothing else of the owner''s');
 
--- 26.
+-- 32.
 select is(
   private.effort_counts_on_boards('c1a20000-0000-0000-0000-000000000001', pg_temp.uc_state('1', '1')),
   true, 'the claimed time counts on the boards');
 
--- 27.
+-- 33.
 select is(
   (select count(*)::int from private.segment_effort_state_log l
     where l.effort_id = (select id from uc_ids where k = '1' and s = '1')),
   0, 'a claim is no decision: it writes no state log row');
 
--- 28.
+-- 34.
 select is(
   (select count(*)::int from achievements
     where user_id = '00000000-0000-0000-0000-000030950002' and badge_key = 'park_courses'),
@@ -313,12 +359,12 @@ select is(
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000030950002","role":"authenticated"}';
 
--- 29.
+-- 35.
 select throws_ok(
   $$ select claim_park_course_effort((select id from uc_ids where k = '5' and s = '3')) $$,
   '55000', null, 'a time on a closed course cannot be added to its frozen board');
 
--- 30.
+-- 36.
 select is(
   claim_park_course_effort((select id from uc_ids where k = '5' and s = '1')),
   'ok', 'the other runner adds their own time');
@@ -326,7 +372,7 @@ select is(
 reset role;
 set local "request.jwt.claims" = '{}';
 
--- 31.
+-- 37.
 select is(
   (select tier from achievements
     where user_id = '00000000-0000-0000-0000-000030950002' and badge_key = 'park_courses'),
@@ -334,12 +380,12 @@ select is(
 
 -- ── A run deleted with an unclaimed time ──
 
--- 32.
+-- 38.
 select lives_ok(
   $$ delete from runs where id = 'c1a20000-0000-0000-0000-000000000006' $$,
   'a run holding an unclaimed time can be deleted');
 
--- 33.
+-- 39.
 select is(
   (select count(*)::int from private.segment_effort_decision_tombstones
     where user_id = '00000000-0000-0000-0000-000030950003'),

@@ -41,6 +41,7 @@
     {
       "slug": "yosemite-valley-5k",
       "name": "Yosemite National Park, Yosemite Valley 5 km",
+      "short_name": "Yosemite Valley 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -238,6 +239,7 @@
     {
       "slug": "yosemite-valley-10k",
       "name": "Yosemite National Park, Yosemite Valley 10 km",
+      "short_name": "Yosemite Valley 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -499,6 +501,7 @@
     {
       "slug": "yosemite-valley-half",
       "name": "Yosemite National Park, Yosemite Valley half marathon",
+      "short_name": "Yosemite Valley Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -811,6 +814,7 @@
     {
       "slug": "yosemite-valley-marathon",
       "name": "Yosemite National Park, Yosemite Valley marathon (2 laps)",
+      "short_name": "Yosemite Valley Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

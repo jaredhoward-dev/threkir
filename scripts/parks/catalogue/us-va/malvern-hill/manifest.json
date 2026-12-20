@@ -41,6 +41,7 @@
     {
       "slug": "malvern-hill-5k",
       "name": "Malvern Hill, 5 km",
+      "short_name": "Malvern Hill 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -175,6 +176,7 @@
     {
       "slug": "malvern-hill-10k",
       "name": "Malvern Hill, 10 km (2 laps)",
+      "short_name": "Malvern Hill 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

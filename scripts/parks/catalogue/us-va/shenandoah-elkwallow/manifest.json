@@ -42,6 +42,7 @@
     {
       "slug": "shenandoah-elkwallow-half",
       "name": "Shenandoah National Park, Jeremys Run half marathon",
+      "short_name": "Jeremys Run Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

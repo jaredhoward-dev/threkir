@@ -41,6 +41,7 @@
     {
       "slug": "great-smoky-mountains-deep-creek-10k",
       "name": "Great Smoky Mountains National Park, Deep Creek 10 km",
+      "short_name": "Deep Creek 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -213,6 +214,7 @@
     {
       "slug": "great-smoky-mountains-deep-creek-half",
       "name": "Great Smoky Mountains National Park, Deep Creek half marathon (2 laps)",
+      "short_name": "Deep Creek Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

@@ -39,6 +39,7 @@
     {
       "slug": "chattahoochee-river-cochran-shoals-5k",
       "name": "Cochran Shoals, 5 km",
+      "short_name": "Cochran Shoals 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
