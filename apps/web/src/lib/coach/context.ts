@@ -107,6 +107,7 @@ export const COACH_RUN_COLUMNS = [
 	'started_at',
 	'distance_m',
 	'duration_s',
+	'elevation_gain_m',
 	'activity_type',
 	'metadata',
 ] as const satisfies readonly (keyof Row<'runs'>)[];
@@ -269,6 +270,7 @@ export const COACH_CONTEXT_REGISTRY: Readonly<Record<string, CoachContextEntry>>
 	'recent_runs.started_at': RUN_FIELD,
 	'recent_runs.distance_m': RUN_FIELD,
 	'recent_runs.duration_s': RUN_FIELD,
+	'recent_runs.elevation_gain_m': RUN_FIELD,
 	'recent_runs.activity_type': RUN_FIELD,
 	// Narrowed key by key by pickAllowedRunMetadata, avg_bpm only with
 	// health-data consent.
