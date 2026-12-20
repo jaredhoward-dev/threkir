@@ -308,7 +308,7 @@ FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
     hasTurn: hasTurn,
     laps: course.laps,
     courseId: course.id,
-    name: listing.segment.name,
+    name: course.shortName ?? listing.segment.name,
   );
 }
 
