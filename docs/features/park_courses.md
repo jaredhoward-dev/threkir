@@ -212,6 +212,23 @@ decisions § 2383.
   course row carries it to any reader. The web course page, the
   `/share/course` page, the phone's course page, its Run tab and its
   recording map draw it (see The pages).
+- **`short_name`** (text, nullable, 1-32 characters; migration
+  `20280226100100`, issue #1661 § 5, decisions § 3103): what a chip or a
+  one-line row shows where the full name ("Deep Run Park, 10 km (2 laps)")
+  does not fit: "Deep Run 10K". The build derives it by one rule
+  (`scripts/parks/lib/short_name.mjs`): the place the course's name states
+  before its distance (the lap note and the distance phrase come off the end,
+  "X National Park, Y" keeps Y, a trailing designation such as "State Park" or
+  "Park" is dropped), then the race distance's label (`5K`, `10K`, `15K`,
+  `Half`, `Marathon`, `50K`, `50 Mile`, `100K`). A course with no race
+  distance keeps its name. `short_name` on a course in `park.json` overrides
+  the rule; the build refuses one that is empty, padded, over 32 characters
+  or shared by two courses of one park, and names the override as the fix
+  (28 courses carry one). The third-party marks check reads it with the rest
+  of the manifest. The build writes it to the manifest, the load stores it
+  (a blank or absent one as null), and the course row carries it to any
+  reader, which falls back to the name while it is null. No read RPC returns
+  it and no screen shows it yet (followups).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of

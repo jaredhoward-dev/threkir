@@ -163,6 +163,7 @@ test('a valid manifest maps every field the load writes', () => {
 		route_guide: null,
 		route_guide_checked_at: null,
 		shared_use: null,
+		short_name: null,
 		seasonal_closures: [],
 		walk_in: null,
 	});
@@ -585,6 +586,15 @@ test('every committed park builds the payload the production sync loads', () => 
 			if (!fs.existsSync(path.join(dir, 'manifest.json'))) continue;
 			assert.doesNotThrow(() => readPayload(dir), `${region}/${park}`);
 		}
+	}
+});
+
+test('a course carries the short name the build wrote, and a blank, padded or long one is refused', () => {
+	const course = manifest().courses[0];
+	assert.equal(cataloguePayload(manifest(), squareOnly).courses[0].short_name, null);
+	assert.equal(cataloguePayload(manifest({ courses: [{ ...course, short_name: 'Square 5K' }] }), squareOnly).courses[0].short_name, 'Square 5K');
+	for (const bad of ['', ' Square 5K', 'S'.repeat(33), 5]) {
+		assert.throws(() => cataloguePayload(manifest({ courses: [{ ...course, short_name: bad }] }), squareOnly), /short_name must be 1-32 characters/);
 	}
 });
 
