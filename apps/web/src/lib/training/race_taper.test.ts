@@ -133,6 +133,12 @@ test('raceTaperProposals: a race already run, or an A race, gets no window', () 
 	);
 });
 
+test('raceTaperProposals: a race the runner skipped gets no window', () => {
+	const workouts = [wo('w-int', '2027-04-02', 'interval', 10000), wo('w-tmp', '2027-04-06', 'tempo', 8000)];
+	assert.deepEqual(raceTaperProposals({ workouts, races: [{ ...springHalf, skipped: true }], today: TODAY }), []);
+	assert.ok(raceTaperProposals({ workouts, races: [springHalf], today: TODAY }).length > 0);
+});
+
 test('raceTaperProposals: overlapping windows take the stronger rule', () => {
 	const changes = raceTaperProposals({
 		workouts: [wo('w-x', '2027-04-02', 'tempo', 12000), wo('w-y', '2027-03-31', 'easy', 10000)],

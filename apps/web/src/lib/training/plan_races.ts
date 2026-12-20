@@ -124,3 +124,12 @@ export function planRaces(plan: RacePlan, workouts: RaceWorkout[]): PlanRace[] {
 export function nextRace(races: PlanRace[], todayIso: string): PlanRace | null {
 	return races.find((r) => r.date >= todayIso && !r.skipped) ?? null;
 }
+
+/// The day a plan's race countdown runs to: the next race the runner has not
+/// skipped, else the plan's end date, or null when the race on the end date
+/// was skipped, so no surface counts down to a race the runner dropped.
+export function raceCountdownDate(races: PlanRace[], endDate: string, todayIso: string): string | null {
+	const next = nextRace(races, todayIso);
+	if (next) return next.date;
+	return races.some((r) => r.date === endDate && r.skipped) ? null : endDate;
+}

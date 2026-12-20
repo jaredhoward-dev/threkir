@@ -33,6 +33,12 @@ test('upcomingRaceIso: the earliest race ahead', () => {
 		'2026-11-01'
 	);
 });
+test('upcomingRaceIso: a skipped race blocks nothing', () => {
+	assert.equal(
+		upcomingRaceIso([{ ...wo('race', '2026-11-01'), skipped_at: '2026-10-20T08:00:00Z' }, wo('race', '2026-12-01')], '2026-10-18'),
+		'2026-12-01'
+	);
+});
 test('upcomingRaceIso: an unreadable date is ignored', () => {
 	assert.equal(upcomingRaceIso([wo('race', 'soon')], '2026-10-18'), null);
 });

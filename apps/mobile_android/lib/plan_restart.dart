@@ -14,8 +14,10 @@ import 'plan_bulk_ops.dart' show shiftIsoDate;
 class RestartWorkout {
   final String kind;
   final String scheduledDate;
+  final bool skipped;
 
-  const RestartWorkout({required this.kind, required this.scheduledDate});
+  const RestartWorkout(
+      {required this.kind, required this.scheduledDate, this.skipped = false});
 }
 
 /// The same test `create_training_plan` applies: every workout a walk-run,
@@ -26,12 +28,13 @@ bool isWalkRunPlan(List<RestartWorkout> workouts) =>
         (w) => w.kind == 'walk_run' || w.kind == 'rest' || w.kind == 'race');
 
 /// The earliest race on or after [todayIso], which blocks a restart: moving
-/// the plan would move race day off the real date. Null when every race is
-/// behind the runner, or the plan has none.
+/// the plan would move race day off the real date. A race the runner skipped
+/// blocks nothing. Null when every race is behind the runner or skipped, or
+/// the plan has none.
 String? upcomingRaceIso(List<RestartWorkout> workouts, String todayIso) {
   String? best;
   for (final w in workouts) {
-    if (w.kind != 'race') continue;
+    if (w.kind != 'race' || w.skipped) continue;
     final d = daysBetweenIso(todayIso, w.scheduledDate);
     if (d == null || d < 0) continue;
     if (best == null || w.scheduledDate.compareTo(best) < 0) {

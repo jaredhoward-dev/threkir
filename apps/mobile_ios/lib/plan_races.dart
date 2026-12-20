@@ -199,3 +199,13 @@ PlanRace? nextRace(List<PlanRace> races, String todayIso) {
   }
   return null;
 }
+
+/// The day a plan's race countdown runs to: the next race the runner has not
+/// skipped, else [endDate], or null when the race on [endDate] was skipped,
+/// so no surface counts down to a race the runner dropped.
+String? raceCountdownDate(
+    List<PlanRace> races, String endDate, String todayIso) {
+  final next = nextRace(races, todayIso);
+  if (next != null) return next.date;
+  return races.any((r) => r.date == endDate && r.skipped) ? null : endDate;
+}

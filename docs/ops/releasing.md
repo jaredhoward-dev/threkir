@@ -703,6 +703,37 @@ and install from there.
      `run_goals`.
 
   After this release, nothing to do.
+- **In the same release, the Claude connector misbehaves between the
+  migrations and the `mcp` function deploy** (issue #1672, [decisions
+  § 3105](../architecture/decisions.md)). The release applies migrations
+  before it deploys functions, so for those minutes the previous `mcp`
+  function runs against the new database:
+  - Migration `20280301100000` hides from the connector's role every plan
+    whose name, and every planned workout whose pace zone or race name,
+    mentions heart rate (an "FC" or "MAF" race, a "HR zone 2" pace zone). The
+    old function reads those tables directly, so it silently loses those whole
+    plans and workouts: weekly plan totals and race countdowns read low, and a
+    plan whose name matches reads as "no active plan". It ends when the new
+    function is deployed; nothing to undo.
+  - `mcp_log_manual_run` (`20280310110000`) now returns a `refusal` row for a
+    run that clashes with one already logged. The old function does not read
+    that column and reports the refusal as a logged run. `mcp_training_write`
+    is off in `apps/backend/ops/prod_config.json` today; **do not turn it on
+    in this release**, only in a later one, after the new `mcp` function is
+    live.
+
+  - A new `web@*` or phone build against a database still on the old
+    `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the
+    old function stores the `new_weekly_goal` request as an ordinary settings
+    key instead of applying it to `weekly_mileage_goal_m`, so the goal the
+    runner set never takes effect.
+  - Phone builds older than this release still clear an easy run's steps when
+    the runner edits only its note.
+
+  Both are why `backend@*` ships before `web@*` and the phones (step 2 above).
+  The release after this one drops the two row policies and the column grants
+  they stand in for (followups.md, "Drop the connector's heart-rate row
+  policies").
 - **The job_worker that handles `run_climb` ships before the `backend@*`
   release carrying `20280303100000`–`…100310`** (issue #1672 A2, [decisions
   § 3107](../architecture/decisions.md)). The triggers queue a `run_climb` job

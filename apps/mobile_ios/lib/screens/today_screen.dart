@@ -1389,7 +1389,7 @@ class _TodayScreenState extends State<TodayScreen>
       final heroState = todayHeroState(
         hasPlan: plan != null,
         raceToday: plan != null &&
-            NextRaceCard.countdownFor(plan, now).kind ==
+            NextRaceCard.countdownFor(plan, now)?.kind ==
                 PlanRaceCountdownKind.raceDay,
         todayWorkoutKind: plan?.todayWorkout?.kind,
         isNewAccount: false,

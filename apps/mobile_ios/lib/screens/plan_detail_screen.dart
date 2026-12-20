@@ -1430,7 +1430,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final l10n = AppLocalizations.of(context);
     final workouts = [
       for (final w in _byWeek.values.expand((x) => x))
-        RestartWorkout(kind: w.kind, scheduledDate: toIsoDate(w.scheduledDate)),
+        RestartWorkout(
+            kind: w.kind,
+            scheduledDate: toIsoDate(w.scheduledDate),
+            skipped: w.skippedAt != null),
     ];
     final startIso = await showDialog<String>(
       context: context,
@@ -2462,10 +2465,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             .toList()
           ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate)))
         .firstOrNull;
-    final raceToday = planRaceCountdown(
-                toIsoDate(p.startDate), toIsoDate(p.endDate), today)
-            .kind ==
-        PlanRaceCountdownKind.raceDay;
+    final raceToday = toIsoDate(p.endDate) == today &&
+        raceCountdownDate(_planRacesFor(p), today, today) == today;
 
     Widget card({
       required Key key,
@@ -3104,10 +3105,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final today = toIsoDate(widget.now());
     final goalDistanceM = heroRace != null ? heroRace.distanceM : p.goalDistanceM;
     final goalTimeSec = heroRace != null ? heroRace.goalTimeSec : p.goalTimeSeconds;
-    final raceIso = heroRace?.date ?? toIsoDate(p.endDate);
-    final countdown =
-        planRaceCountdown(toIsoDate(p.startDate), raceIso, today);
-    final relation = NextRaceCard.relation(l10n, countdown);
+    final raceIso =
+        raceCountdownDate(_planRacesFor(p), toIsoDate(p.endDate), today);
+    final countdown = raceIso == null
+        ? null
+        : planRaceCountdown(toIsoDate(p.startDate), raceIso, today);
+    final relation =
+        countdown == null ? '' : NextRaceCard.relation(l10n, countdown);
     final notStarted = _notStarted(p);
     final coachId = p.assignedByCoachId;
     final assigned = coachId != null && coachId != _viewerId();
@@ -3139,7 +3143,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       if (relation.isNotEmpty)
         _pill(theme, relation,
             key: const Key('planDetailCountdown'),
-            emphasised: countdown.kind == PlanRaceCountdownKind.raceDay),
+            emphasised: countdown?.kind == PlanRaceCountdownKind.raceDay),
       if (p.status == 'paused')
         _pill(theme, l10n.planDetailPausedChip,
             key: const Key('planDetailPaused'), icon: Icons.pause),

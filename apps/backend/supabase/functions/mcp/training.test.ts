@@ -361,9 +361,13 @@ Deno.test('a skipped race is listed as skipped, with no countdown, and a withhel
   assert(!('days_until' in skipped[0]));
 });
 
-Deno.test('mcp_plan_workouts hides the same run sources as EXCLUDED_RUN_SOURCES', async () => {
+Deno.test('mcp_plan_workouts hides a completing run through the one hidden-source rule', async () => {
   const sql = await Deno.readTextFile(new URL('../../migrations/20280301100000_mcp_plan_reads.sql', import.meta.url));
-  const list = sql.match(/r\.source not in \(([^)]*)\)/)?.[1].split(',').map((s) => s.trim().replaceAll("'", ''));
+  const body = sql.slice(sql.indexOf('create or replace function public.mcp_plan_workouts('));
+  assert(body.includes('not private.mcp_source_hidden(r.source)'), 'mcp_plan_workouts no longer asks private.mcp_source_hidden');
+  assert(!/source\s+not\s+in\s*\(/.test(body), 'mcp_plan_workouts keeps its own list of hidden sources');
+  const rule = await Deno.readTextFile(new URL('../../migrations/20280302100000_mcp_run_reads.sql', import.meta.url));
+  const list = rule.match(/p_source in \(([^)]*)\)/)?.[1].split(',').map((s) => s.trim().replaceAll("'", ''));
   assertEquals(list?.sort(), [...EXCLUDED_RUN_SOURCES].sort());
 });
 

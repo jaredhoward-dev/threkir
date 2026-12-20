@@ -33,10 +33,21 @@
 -- `plan_workouts.pace_zone` / `.race_name` (20280219100000), because the `mcp`
 -- function deployed before this release reads them directly until the same
 -- release redeploys it; revoking them would make its plan and race tools fail
--- in between. Instead a restrictive policy hides from the role every plan and
--- workout whose free text mentions heart rate, so a direct PostgREST read
--- returns no such text at any point. The definer functions below are not
--- subject to it and screen the text themselves.
+-- in between. Instead a restrictive policy hides from the role every plan
+-- whose name, and every workout whose pace zone or race name, mentions heart
+-- rate, so a direct PostgREST read returns no such text in those three
+-- columns at any point (the role has no grant on notes or steps at all). The
+-- cost falls on the deployed function until it is replaced: it silently loses
+-- those whole plans and workouts, so its totals and countdowns can read low
+-- and a matching plan name reads as no plan (docs/ops/releasing.md). The
+-- definer functions below are not subject to the policies and screen the text
+-- themselves.
+--
+-- Temporary: the backend release after the one carrying this migration, once
+-- the new `mcp` function is live, revokes the role's column grants on
+-- training_plans.name and plan_workouts.pace_zone / race_name and drops both
+-- policies (docs/product/followups.md, "Drop the connector's heart-rate row
+-- policies").
 --
 -- Lock: CREATE POLICY takes a brief ACCESS EXCLUSIVE on training_plans and
 -- plan_workouts and scans nothing; the rest is functions and grants
@@ -127,6 +138,21 @@ $$;
 revoke execute on function private.mcp_mentions_heart_rate(text) from public, anon, authenticated;
 revoke execute on function private.mcp_plan_step(jsonb) from public, anon, authenticated;
 revoke execute on function private.mcp_plan_steps(jsonb) from public, anon, authenticated;
+
+-- The connector's one hidden-source rule (EXCLUDED_RUN_SOURCES in
+-- functions/mcp/lib.ts). Its home is 20280302100000_mcp_run_reads, which runs
+-- after this file and re-creates it with the same body; it is created here too
+-- because mcp_plan_workouts below calls it.
+create or replace function private.mcp_source_hidden(p_source text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_source in ('healthkit', 'healthconnect', 'strava', 'garmin');
+$$;
+
+revoke execute on function private.mcp_source_hidden(text) from public, anon, authenticated;
 
 create or replace function public.mcp_training_plans()
 returns table (
@@ -228,7 +254,7 @@ as $$
     left join public.runs r
       on r.id = wo.completed_run_id
      and r.user_id = p.user_id
-     and r.source not in ('healthkit', 'healthconnect', 'strava', 'garmin')
+     and not private.mcp_source_hidden(r.source)
    where p.user_id = auth.uid()
      and private.mcp_session_live()
      and p.status in ('active', 'paused')
