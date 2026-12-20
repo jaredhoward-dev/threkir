@@ -8,9 +8,12 @@ import { activeAssignmentForDate, prescribedTargets } from './meal_plan';
 import { computeNutritionTargets, type ActivityLevel, type WeightGoal } from './nutrition_targets';
 import type { NutritionAssignmentStatus } from '../types';
 
-// Holds fixtures/nutrition_day_targets_cases.json to the nutrition page's own
-// helpers, and generates the pgTAP file that holds
-// private.nutrition_day_targets to the same cases (decisions § 3109):
+// Holds fixtures/nutrition_day_targets_cases.json to the helpers the nutrition
+// page uses, fed the inputs each case states, and generates the pgTAP file that
+// holds private.nutrition_day_targets to the same cases (decisions § 3109).
+// It checks the formulas agree, not that the connector's inputs are the page's:
+// a hidden activity is only a count here, so its calories are left out where
+// the page adds them, and the connector's reply says so.
 //
 //   NUTRITION_DAY_TARGETS_WRITE=1 npx tsx --test src/lib/nutrition/nutrition_day_targets.test.ts
 
@@ -51,7 +54,8 @@ interface Case {
 
 const fixture: { cases: Case[] } = JSON.parse(readFileSync(FIXTURE, 'utf-8'));
 
-/// What the nutrition page (routes/nutrition/+page.svelte) works out for the day.
+/// The page's helpers on the case's inputs, as routes/nutrition/+page.svelte
+/// calls them.
 function appTargets(c: Case): Case['expect'] {
 	const p = c.input;
 	const governing = activeAssignmentForDate(
@@ -118,7 +122,7 @@ function renderPgtap(): string {
 if (process.env.NUTRITION_DAY_TARGETS_WRITE === '1') writeFileSync(PGTAP, renderPgtap());
 
 for (const c of fixture.cases) {
-	test(`nutrition day targets: ${c.name}`, () => {
+	test(`nutrition target formulas agree with the database: ${c.name}`, () => {
 		assert.deepEqual(appTargets(c), c.expect);
 	});
 }

@@ -7,9 +7,10 @@ import '../lib/exercise_calories.dart';
 import '../lib/meal_plan.dart';
 import '../lib/nutrition_targets.dart';
 
-/// The Dart reader of `fixtures/nutrition_day_targets_cases.json`: the same
-/// cases the web helpers and `private.nutrition_day_targets` answer
-/// (decisions § 3109), held here to the Dart twins.
+/// The Dart reader of `fixtures/nutrition_day_targets_cases.json`: the Dart
+/// twins of the nutrition helpers, fed each case's stated inputs, give the
+/// answers `private.nutrition_day_targets` and the web helpers give (decisions
+/// § 3109). It checks the formulas, not how the screen gathers its inputs.
 Map<String, dynamic>? _appTargets(Map<String, dynamic> p) {
   final day = p['day'] as String;
   final plans = (p['plans'] as List).cast<Map<String, dynamic>>();
@@ -85,7 +86,7 @@ void main() {
           File('../../fixtures/nutrition_day_targets_cases.json').readAsStringSync())
       as Map<String, dynamic>;
   for (final c in (fixture['cases'] as List).cast<Map<String, dynamic>>()) {
-    test('nutrition day targets: ${c['name']}', () {
+    test('nutrition target formulas agree with the database: ${c['name']}', () {
       expect(_appTargets(c['input'] as Map<String, dynamic>), c['expect']);
     });
   }
