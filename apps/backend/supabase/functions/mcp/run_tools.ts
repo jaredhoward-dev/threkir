@@ -6,7 +6,7 @@
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { kmOf, type RunRow, summarizeRun } from './lib.ts';
 import { isUuid, UUID_PATTERN } from './sessions.ts';
-import { dayContext, type TrainingPrefs } from './training.ts';
+import { dayContext, type TrainingPrefs, zoneFields } from './training.ts';
 
 export interface RunDetailDeps {
   readTrainingPrefs: (token: string, userId: string) => Promise<TrainingPrefs | null>;
@@ -86,9 +86,10 @@ export function registerRunTools(
         deps.getRunLaps(token, row.id),
         deps.handEnteredRuns(token, [row.id]),
       ]);
-      const { timeZone } = dayContext(prefs, now());
+      const day = dayContext(prefs, now());
+      const timeZone = day.timeZone;
       const body = {
-        time_zone: timeZone,
+        ...zoneFields(day),
         run: { ...summarizeRun(row, timeZone, byHand.has(row.id)), laps: parseLaps(laps) },
       };
       return { content: [{ type: 'text' as const, text: JSON.stringify(body) }], structuredContent: body };

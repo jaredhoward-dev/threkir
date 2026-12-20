@@ -182,7 +182,7 @@ async function call(args: Record<string, unknown>, o: { consent?: boolean } = {}
     checkSession: () => Promise.resolve('live'),
     listRecentRuns: none,
     readTrainingPrefs: () => Promise.resolve({ week_start_day: 'monday', time_zone: 'America/New_York' }),
-    listActivePlans: none,
+    listPlans: none,
     listPlanWorkouts: none,
     listPersonalRecords: none,
     listWorkoutSessions: none,

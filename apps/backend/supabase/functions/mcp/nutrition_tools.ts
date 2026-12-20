@@ -43,7 +43,7 @@ import {
   writeEntryOf,
 } from './food_writes.ts';
 import { DATE_PATTERN, isUuid } from './sessions.ts';
-import { addDays, dayContext } from './training.ts';
+import { addDays, dayContext, type DayContext, zoneFields } from './training.ts';
 import { isTimestampWithOffset } from './training_writes.ts';
 
 const INCOMPLETE_NOTE =
@@ -89,7 +89,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
       const body = {
         from: window.from,
         to: window.to,
-        time_zone: day.timeZone,
+        ...zoneFields(day),
         complete,
         complete_from,
         ...(incomplete ? { note: INCOMPLETE_NOTE } : {}),
@@ -132,7 +132,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
         nutrition.readNutritionInputs(auth.token, date, { fromIso, toExclusiveIso }),
         nutrition.listFoodLog(auth.token, auth.extra.userId, { fromIso, toExclusiveIso, limit: FOOD_LOG_MAX_ROWS }),
       ]);
-      return textResult(null, targetsReply(inputs, daySummary(date, rows), day.timeZone));
+      return textResult(null, { ...targetsReply(inputs, daySummary(date, rows), day.timeZone), ...zoneFields(day) });
     },
   );
 }
@@ -146,14 +146,14 @@ export function registerFoodWriteTools(
 ): void {
   /// Read before the write: without it the reply could name the wrong day, and
   /// failing here leaves nothing written.
-  const timeZone = async (token: string, userId: string): Promise<string> =>
-    dayContext(await deps.readTrainingPrefs(token, userId), now()).timeZone;
+  const zoneOf = async (token: string, userId: string): Promise<DayContext> =>
+    dayContext(await deps.readTrainingPrefs(token, userId), now());
 
   /// The write is committed by now: a failed read here must not read as a
   /// failed write, or Claude would repeat it.
-  const dayAfter = async (token: string, userId: string, startedAt: string, tz: string): Promise<FoodDay | null> => {
+  const dayAfter = async (token: string, userId: string, startedAt: string, zone: DayContext): Promise<FoodDay | null> => {
     try {
-      const w = loggedDay(startedAt, tz);
+      const w = loggedDay(startedAt, zone.timeZone);
       if (!w) return null;
       const rows = await nutrition.listFoodLog(token, userId, {
         fromIso: w.fromIso,
@@ -161,7 +161,7 @@ export function registerFoodWriteTools(
         limit: FOOD_LOG_MAX_ROWS,
       });
       const summary: DaySummary = daySummary(w.date, rows);
-      return { ...summary, time_zone: tz };
+      return { ...summary, ...zoneFields(zone) };
     } catch {
       return null;
     }
@@ -179,14 +179,15 @@ export function registerFoodWriteTools(
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
       if (args.started_at != null && !isTimestampWithOffset(args.started_at)) return toolError(BAD_TIME);
-      const tz = await timeZone(auth.token, auth.extra.userId);
+      const zone = await zoneOf(auth.token, auth.extra.userId);
+      const tz = zone.timeZone;
       const res = await foodWriteCall('logged', () => writes.logFood(auth.token, foodPayload(args)));
       if (!res.ok) return toolError(res.refusal);
       const { logged, repeated } = res.value;
       const result = {
         logged: logged.map((r) => foodLogEntry(r, tz)),
         repeated,
-        day: logged.length > 0 ? await dayAfter(auth.token, auth.extra.userId, logged[0].started_at, tz) : null,
+        day: logged.length > 0 ? await dayAfter(auth.token, auth.extra.userId, logged[0].started_at, zone) : null,
       };
       return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
@@ -206,14 +207,15 @@ export function registerFoodWriteTools(
       const { entry_id, ...fields } = args;
       if (!isUuid(entry_id)) return toolError('"entry_id" is not a food log entry id.');
       if (fields.started_at !== undefined && !isTimestampWithOffset(fields.started_at)) return toolError(BAD_TIME);
-      const tz = await timeZone(auth.token, auth.extra.userId);
+      const zone = await zoneOf(auth.token, auth.extra.userId);
+      const tz = zone.timeZone;
       const res = await foodWriteCall('changed', () => writes.updateFoodEntry(auth.token, entry_id, foodChanges(fields)));
       if (!res.ok) return toolError(res.refusal);
       const { entry, previous } = res.value;
       const result = {
         entry: foodLogEntry(entry, tz),
         undo: { entry_id: previous.id, started_at: previous.started_at, ...writeEntryOf(previous) },
-        day: await dayAfter(auth.token, auth.extra.userId, entry.started_at, tz),
+        day: await dayAfter(auth.token, auth.extra.userId, entry.started_at, zone),
       };
       return { content: [{ type: 'text' as const, text: updateFoodText(result) }], structuredContent: result };
     },
@@ -231,14 +233,15 @@ export function registerFoodWriteTools(
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
       if (!isUuid(args.entry_id)) return toolError('"entry_id" is not a food log entry id.');
-      const tz = await timeZone(auth.token, auth.extra.userId);
+      const zone = await zoneOf(auth.token, auth.extra.userId);
+      const tz = zone.timeZone;
       const res = await foodWriteCall('deleted', () => writes.deleteFoodEntry(auth.token, args.entry_id));
       if (!res.ok) return toolError(res.refusal);
       const deleted = res.value;
       const result = {
         deleted: foodLogEntry(deleted, tz),
         undo: { started_at: deleted.started_at, entries: [writeEntryOf(deleted)] },
-        day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, tz),
+        day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, zone),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };
     },

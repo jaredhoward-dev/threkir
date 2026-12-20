@@ -25,6 +25,10 @@ class PlanRace {
   final int? goalTimeSec;
   final String? workoutId;
 
+  /// The runner skipped it: it stays in the plan's list, but no countdown
+  /// leads to it ([nextRace]).
+  final bool skipped;
+
   const PlanRace({
     required this.date,
     required this.name,
@@ -32,6 +36,7 @@ class PlanRace {
     required this.distanceM,
     required this.goalTimeSec,
     required this.workoutId,
+    this.skipped = false,
   });
 
   @override
@@ -42,15 +47,16 @@ class PlanRace {
       other.priority == priority &&
       other.distanceM == distanceM &&
       other.goalTimeSec == goalTimeSec &&
-      other.workoutId == workoutId;
+      other.workoutId == workoutId &&
+      other.skipped == skipped;
 
   @override
   int get hashCode =>
-      Object.hash(date, name, priority, distanceM, goalTimeSec, workoutId);
+      Object.hash(date, name, priority, distanceM, goalTimeSec, workoutId, skipped);
 
   @override
   String toString() =>
-      'PlanRace($date, $name, $priority, $distanceM, $goalTimeSec, $workoutId)';
+      'PlanRace($date, $name, $priority, $distanceM, $goalTimeSec, $workoutId, $skipped)';
 }
 
 /// The fields of a plan workout [planRaces] reads.
@@ -62,6 +68,7 @@ class PlanRaceWorkout {
   final String? racePriority;
   final double? targetDistanceM;
   final int? targetDurationSeconds;
+  final bool skipped;
 
   const PlanRaceWorkout({
     required this.id,
@@ -71,6 +78,7 @@ class PlanRaceWorkout {
     this.racePriority,
     this.targetDistanceM,
     this.targetDurationSeconds,
+    this.skipped = false,
   });
 
   factory PlanRaceWorkout.fromRow(PlanWorkoutRow w) {
@@ -85,6 +93,7 @@ class PlanRaceWorkout {
       racePriority: w.racePriority,
       targetDistanceM: w.targetDistanceM,
       targetDurationSeconds: w.targetDurationSeconds,
+      skipped: w.skippedAt != null,
     );
   }
 }
@@ -158,6 +167,7 @@ List<PlanRace> planRaces({
       distanceM: w.targetDistanceM ?? (isGoal ? goalDistanceM : null),
       goalTimeSec: w.targetDurationSeconds ?? (isGoal ? goalTimeSec : null),
       workoutId: w.id,
+      skipped: w.skipped,
     ));
   }
   final goalCovered =
@@ -180,12 +190,12 @@ List<PlanRace> planRaces({
   return races;
 }
 
-/// The first race on or after [todayIso] (race day itself counts), or null
-/// once the last race has passed. Expects [races] sorted, as [planRaces]
-/// returns them.
+/// The first race on or after [todayIso] (race day itself counts) that the
+/// runner has not skipped, or null once none is left. Expects [races] sorted,
+/// as [planRaces] returns them.
 PlanRace? nextRace(List<PlanRace> races, String todayIso) {
   for (final r in races) {
-    if (r.date.compareTo(todayIso) >= 0) return r;
+    if (r.date.compareTo(todayIso) >= 0 && !r.skipped) return r;
   }
   return null;
 }

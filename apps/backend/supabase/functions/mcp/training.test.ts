@@ -25,6 +25,8 @@ import {
   weeklyWindow,
   weekStartDate,
   workoutSteps,
+  TIME_ZONE_UNKNOWN_NOTE,
+  zoneFields,
 } from './training.ts';
 import { EXCLUDED_RUN_SOURCES, type RunRow, summarizeRun } from './lib.ts';
 
@@ -57,6 +59,17 @@ Deno.test('week start: Monday unless the setting is exactly sunday', () => {
   for (const v of ['monday', 'Sunday', null, undefined, 7]) assertEquals(resolveWeekStart(v), 'monday');
 });
 
+Deno.test('a reply says when the zone is the UTC fallback, not the runner\'s', () => {
+  const now = Date.parse('2026-12-18T12:00:00Z');
+  for (const tz of [null, '', 'Mars/Olympus', 3]) {
+    const ctx = dayContext({ week_start_day: 'monday', time_zone: tz }, now);
+    assertEquals(zoneFields(ctx), { time_zone: 'UTC', time_zone_known: false, time_zone_note: TIME_ZONE_UNKNOWN_NOTE }, String(tz));
+  }
+  assertEquals(zoneFields(dayContext(null, now)).time_zone_known, false);
+  assertEquals(zoneFields(dayContext({ week_start_day: 'monday', time_zone: 'UTC' }, now)), { time_zone: 'UTC', time_zone_known: true });
+  assertEquals(zoneFields(dayContext({ week_start_day: 'monday', time_zone: 'Europe/Berlin' }, now)).time_zone_known, true);
+});
+
 Deno.test('time zone: an unknown or missing zone reads as UTC', () => {
   assertEquals(resolveTimeZone('Europe/Berlin'), 'Europe/Berlin');
   for (const v of ['Mars/Olympus', '', null, 3]) assertEquals(resolveTimeZone(v), 'UTC');
@@ -80,7 +93,7 @@ Deno.test('localDate is the runner\'s calendar day, not the server\'s', () => {
 
 Deno.test('dayContext reads today in the runner\'s zone', () => {
   const ctx = dayContext({ week_start_day: 'sunday', time_zone: 'Pacific/Auckland' }, Date.parse('2026-12-18T23:30:00Z'));
-  assertEquals(ctx, { todayIso: '2026-12-19', weekStartDay: 'sunday', timeZone: 'Pacific/Auckland' });
+  assertEquals(ctx, { todayIso: '2026-12-19', weekStartDay: 'sunday', timeZone: 'Pacific/Auckland', timeZoneKnown: true });
 });
 
 Deno.test('the weekly read starts early enough for the far side of the date line', () => {
@@ -104,7 +117,7 @@ const run = (started_at: string, over: Partial<RunRow> = {}): RunRow => ({
 });
 
 Deno.test('weeklyTotals buckets by local day, keeps empty weeks and drops runs outside the window', () => {
-  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'America/New_York' };
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'America/New_York', timeZoneKnown: true };
   const rows = [
     run('2026-12-15T12:00:00Z'),
     run('2026-12-15T13:00:00Z', { activity_type: 'cycle', distance_m: 20000, elevation_gain_m: null }),
@@ -154,6 +167,7 @@ const workout = (scheduled_date: string, over: Partial<PlanWorkoutRow> = {}): Pl
   target_rpe_max: null,
   pace_zone: null,
   race_name: null,
+  race_name_withheld: false,
   race_priority: null,
   notes: null,
   notes_withheld: false,
@@ -168,7 +182,7 @@ const workout = (scheduled_date: string, over: Partial<PlanWorkoutRow> = {}): Pl
   ...over,
 });
 
-const FRI = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'America/New_York' };
+const FRI = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'America/New_York', timeZoneKnown: true };
 
 Deno.test('choosePlan: the covering plan and the one queued after it; else the next to start', () => {
   const a = plan('a', '2026-11-01', '2026-12-31');
@@ -330,9 +344,21 @@ Deno.test('a long listing is cut after a whole day and says where to go on', () 
 Deno.test('a paused plan keeps its races, labelled paused', () => {
   const paused = plan('p', '2026-11-01', '2027-01-31', { status: 'paused', written_by: 'club_template' });
   assertEquals(
-    upcomingRaces([paused], [], '2026-12-18', 365).map((r) => [r.date, r.plan_state, r.written_by]),
+    upcomingRaces([paused], [], '2026-12-18', 365).races.map((r) => [r.date, r.plan_state, r.written_by]),
     [['2027-01-31', 'paused', 'club_template']],
   );
+});
+
+Deno.test('a skipped race is listed as skipped, with no countdown, and a withheld name says so', () => {
+  const p = plan('p', '2026-11-01', '2027-01-31');
+  const rows = [
+    workout('2027-01-10', { id: 'b', plan_id: 'p', kind: 'race', race_name: 'Winter 10K', race_priority: 'B', skipped: true }),
+    workout('2027-01-31', { id: 'a', plan_id: 'p', kind: 'race', race_name: null, race_name_withheld: true }),
+  ];
+  const { races, skipped } = upcomingRaces([p], rows, '2026-12-18', 365);
+  assertEquals(races.map((r) => [r.date, r.name, r.name_withheld]), [['2027-01-31', null, true]]);
+  assertEquals(skipped, [{ date: '2027-01-10', name: 'Winter 10K', name_withheld: false, plan_name: 'p', priority: 'B' }]);
+  assert(!('days_until' in skipped[0]));
 });
 
 Deno.test('mcp_plan_workouts hides the same run sources as EXCLUDED_RUN_SOURCES', async () => {
@@ -366,7 +392,7 @@ Deno.test('a record whose every run is left out keeps its distance, with no time
 });
 
 Deno.test('a week\'s climb is null when no activity has one, the known sum with a count when some lack it, 0 when empty', () => {
-  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'UTC' };
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'UTC', timeZoneKnown: true };
   const rows = [
     run('2026-12-15T12:00:00Z', { elevation_gain_m: 120 }),
     run('2026-12-16T12:00:00Z', { elevation_gain_m: null }),
@@ -378,7 +404,7 @@ Deno.test('a week\'s climb is null when no activity has one, the known sum with 
 });
 
 Deno.test('hidden activities and workouts ticked by hand sit in their week, outside the totals', () => {
-  const ctx = { todayIso: '2026-12-18', weekStartDay: 'sunday' as const, timeZone: 'UTC' };
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'sunday' as const, timeZone: 'UTC', timeZoneKnown: true };
   const weeks = weeklyTotals(
     [run('2026-12-15T12:00:00Z')],
     ctx,

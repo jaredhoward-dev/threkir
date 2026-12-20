@@ -1,7 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
-import { dayContext } from './training.ts';
+import { dayContext, TIME_ZONE_UNKNOWN_NOTE } from './training.ts';
 import {
   isUuid,
   parseCheckin,
@@ -197,6 +197,8 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
     from: '2026-12-01',
     to: '2026-12-17',
     time_zone: 'UTC',
+    time_zone_known: false,
+    time_zone_note: TIME_ZONE_UNKNOWN_NOTE,
     sessions: [{
       workout_id: WORKOUT_A,
       started_at: '2026-12-17T07:00:00Z',

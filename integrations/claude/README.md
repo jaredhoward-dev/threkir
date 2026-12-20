@@ -34,7 +34,7 @@ claude plugin validate ./threkir-training
 node scripts/check_claude_plugin.mjs
 ```
 
-The first is Claude Code's own check, run from `integrations/claude`. The second runs from the repo root and in CI (the `parity-matrix` job): it checks what the directory blocks on and that every tool a skill names is still registered in `handler.ts`.
+The first is Claude Code's own check, run from `integrations/claude`. The second runs from the repo root and in CI (the `parity-matrix` job): it checks what the directory blocks on and that every tool a skill names is still registered by a file in `apps/backend/supabase/functions/mcp/`.
 
 ## Submit to the directory
 

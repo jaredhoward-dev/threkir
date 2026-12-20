@@ -228,6 +228,8 @@ A plan used to know one race: its `end_date`, with `goal_distance_m` / `goal_tim
 
 `planRaces(plan, workouts)` lists every race, sorted by date (ties by workout id). An unset priority is **A** on the plan's goal race and **C** anywhere else; the goal race takes the plan goal for a missing distance or goal time. The goal race is the race on the end date or, with none there, the latest race in the final seven days with no priority or A (a plan stored before #1294 ended on the Saturday after its race-week Sunday race). A plan with neither gets a synthetic A race on its end date from the plan goal, so every existing plan still has its race — unless the plan was ended early (`trimmed_at`, set by `trim_training_plan`), whose end date is the day it was cut short and whose goal race no longer happens inside it. `nextRace(races, today)` is the first race on or after today (race day counts).
 
+**A skipped race** (`skipped_at` on its workout) stays in the plan's list with its `skipped` flag, but `nextRace` passes over it, so no countdown, hero or race-week panel leads to a race the runner dropped; a skipped goal race is not replaced by a synthetic one. Home and the plan page still fall back to the plan's end date when no race is left, which for a skipped goal race is the same day (issue #1672 review; decisions § 3105).
+
 **Race priority, one definition everywhere** (#1374, 2026-11-13). What the code does with A, B and C fixes what they mean, and every label, hint and locale says that:
 
 - **A — goal race.** The race the plan peaks for: the plan's phases taper toward it, an unset priority on the goal race reads as A, and the season planner builds one plan per A race.

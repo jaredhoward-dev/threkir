@@ -4,7 +4,7 @@ import type { PlanRace } from './plan_races';
 import { raceTaperAdjustments, raceTaperPatch, raceTaperProposals, type RaceTaperWorkout } from './race_taper';
 
 function race(date: string, priority: 'A' | 'B' | 'C', distanceM: number | null): PlanRace {
-	return { date, name: `race-${date}`, priority, distanceM, goalTimeSec: null, workoutId: `r-${date}` };
+	return { date, name: `race-${date}`, priority, distanceM, goalTimeSec: null, workoutId: `r-${date}`, skipped: false };
 }
 
 function wo(id: string, scheduledDate: string, kind: string, targetDistanceM: number | null, extra: Partial<RaceTaperWorkout> = {}): RaceTaperWorkout {

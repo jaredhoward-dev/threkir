@@ -9,7 +9,7 @@
 --      id, date or distance.
 --   4. Another runner's plan, a template, and a revoked grant read nothing.
 begin;
-select plan(24);
+select plan(28);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -38,12 +38,21 @@ insert into plan_weeks (id, plan_id, week_index, phase) values
 insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m, pace_zone, notes, structure) values
   ('3d000000-0000-4000-8000-000000000a21', '3d000000-0000-4000-8000-000000000a11', current_date - 9, 'interval', 8000, 'I',
    '5 x 1 km, 1 hr in all',
-   '{"warmup":{"distance_m":1500,"pace":"easy","target_hr_max_bpm":140},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_duration_s":90,"recovery_pace":"jog","hr_zone":4},"target_hr_min_bpm":150}'),
+   '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"distance_m":1000,"pace_sec_per_km":240,"recovery_duration_s":90,"recovery_pace":"jog"}}'),
   ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a11', current_date - 8, 'easy', 5000, 'HR zone 2',
    'Easy. Keep HR under 150. Then strides.', null),
   ('3d000000-0000-4000-8000-000000000a23', '3d000000-0000-4000-8000-000000000a11', current_date - 7, 'easy', 5000, null, null, null),
-  ('3d000000-0000-4000-8000-000000000a24', '3d000000-0000-4000-8000-000000000a12', current_date + 1, 'race', 10000, null, null, null),
   ('3d000000-0000-4000-8000-000000000b21', '3d000000-0000-4000-8000-000000000b11', current_date - 9, 'easy', 5000, null, 'B note', null);
+insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m, race_name) values
+  ('3d000000-0000-4000-8000-000000000a24', '3d000000-0000-4000-8000-000000000a12', current_date + 1, 'race', 10000, 'Puls 10K');
+
+-- Steps stored before the validator (20280307100000) can hold keys it now
+-- refuses, a heart-rate target among them; this row stands for one.
+alter table plan_workouts disable trigger plan_workouts_check_structure;
+insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m, structure) values
+  ('3d000000-0000-4000-8000-000000000a25', '3d000000-0000-4000-8000-000000000a12', current_date + 2, 'tempo', 8000,
+   '{"steady":{"distance_m":6000,"pace_sec_per_km":270,"target_hr_max_bpm":165},"target_hr_min_bpm":150}');
+alter table plan_workouts enable trigger plan_workouts_check_structure;
 
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata) values
   ('3d000000-0000-4000-8000-000000000a31', '3d000000-0000-4000-8000-0000000000a1', now() - interval '200 days', 8100, 2500, 'app', '{"activity_type":"run"}'),
@@ -79,7 +88,7 @@ select is(
 select isnt((select paused_at from mcp_training_plans() where status = 'paused'), null, 'a paused plan says when it was paused');
 select is(
   (select count(*)::int from mcp_plan_workouts(array['3d000000-0000-4000-8000-000000000a01']::uuid[], current_date - 30, current_date + 30)),
-  4, 'past and future workouts both come back');
+  5, 'past and future workouts both come back');
 select is(
   (select array_agg(id) from mcp_plan_workouts(array['3d000000-0000-4000-8000-000000000a01']::uuid[], current_date - 30, current_date + 30, true)),
   array['3d000000-0000-4000-8000-000000000a24'::uuid], 'p_race_only returns only races');
@@ -90,14 +99,26 @@ create temp view w as
 select is((select notes from w where id = '3d000000-0000-4000-8000-000000000a21'), '5 x 1 km, 1 hr in all', 'a note is returned');
 select is((select steps from w where id = '3d000000-0000-4000-8000-000000000a21'),
   '{"warmup":{"distance_m":1500,"pace":"easy"},"repeats":{"count":5,"rep":{"distance_m":1000,"pace_sec_per_km":240},"recovery":{"duration_s":90,"pace":"jog"}}}'::jsonb,
-  'the steps hold only what the recorder runs, with no heart-rate key');
+  'the steps come back as warm-up and repeats with rep and recovery');
+-- refusal: heart rate is withheld from the connector whatever the runner's consent
+select is((select steps from w where id = '3d000000-0000-4000-8000-000000000a25'),
+  '{"steady":{"distance_m":6000,"pace_sec_per_km":270}}'::jsonb,
+  'steps stored with a heart-rate target come back without it');
+-- refusal: heart rate is withheld from the connector whatever the runner's consent
+select is((select race_name from w where id = '3d000000-0000-4000-8000-000000000a24'), null, 'a race name that names heart rate is withheld');
+select ok((select race_name_withheld from w where id = '3d000000-0000-4000-8000-000000000a24'), 'and the row says it was withheld');
 -- refusal: heart rate is withheld from the connector whatever the runner's consent
 select is((select notes from w where id = '3d000000-0000-4000-8000-000000000a22'), null, 'a note that names heart rate is withheld whole');
 select ok((select notes_withheld from w where id = '3d000000-0000-4000-8000-000000000a22'), 'and the row says it was withheld');
 -- refusal: heart rate is withheld from the connector whatever the runner's consent
 select is((select pace_zone from w where id = '3d000000-0000-4000-8000-000000000a22'), null, 'a pace zone that names heart rate is withheld');
 
-select throws_ok($$ select pace_zone from plan_workouts $$, '42501', null, 'the pace zone cannot be read past the function that screens it');
+-- refusal: the deployed connector's direct read must not reach text that names heart rate
+select is(
+  (select count(*)::int from plan_workouts where id in ('3d000000-0000-4000-8000-000000000a22', '3d000000-0000-4000-8000-000000000a24')),
+  0, 'a direct read sees no workout whose pace zone or race name names heart rate');
+select is((select count(*)::int from plan_workouts where id = '3d000000-0000-4000-8000-000000000a21'), 1,
+  'a direct read still sees the other workouts, as the deployed connector reads them');
 
 -- ── 3. Completion ──
 select is((select (completed, completed_run_id, completed_run_distance_m, completed_by_hidden_run)::text from w where id = '3d000000-0000-4000-8000-000000000a21'),
