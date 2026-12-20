@@ -2738,6 +2738,27 @@ what its `gate_failures` name, rebuild, commit, and publish a `backend@*`
 release (preview it first with a `dry_run` dispatch: the course moves from
 `staged` to `created`, or from `held_live` to `updated` or `unchanged`).
 
+Every held course, and every course scouted and never built because it would
+fail a check, has an entry in the waits record (issue #1648, decisions
+§ 3098): `scripts/parks/catalogue/<region>/<park>/waits.json` in the park's
+folder, or `scripts/parks/unbuilt_parks.json` for a scouted park with no
+folder yet (Pole Green Park, Bryan Park). An entry has a stable `id`, the
+built `course` slug or `null`, the gate `checks` it fails, a `reason`, the day
+it was `recorded_at`, its `source` (an issue or decision number) and
+`cleared_at`, set on the day the course goes live. The manifest stays the
+authority on what a built course fails; the record adds what the build cannot
+know. To add an entry, copy a neighbour's and fill the fields
+(`scripts/parks/README.md` § Held and unbuilt courses has the field table);
+`scripts/parks/lib/course_waits.test.mjs`, in CI's globbed parks suites, fails
+when a held course has no open entry, when an open entry names a course that
+is now live, when an entry's checks are not the manifest's or not ones the
+gate emits, and when an unbuilt park's entry outlives its folder being added.
+`node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
+every open wait across the catalogue as JSON, for the scheduled re-check the
+issue still owes; today nothing re-fetches a snapshot on its own. The record
+holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
+Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
+
 The fixture park in `seed.sql` is fictional and exists only so local and CI
 stacks have something to render.
 
@@ -3411,6 +3432,11 @@ These gate going live, not the code:
 
 ## Tests
 
+- The waits record (issue #1648, decisions § 3098): `scripts/parks/lib/course_waits.test.mjs`
+  (19 tests): the checked parse of a park's `waits.json` and of
+  `unbuilt_parks.json`, the reconcile against a manifest (a held course with
+  no entry, an open entry for a live course, checks that differ), the
+  listing, and the committed catalogue's own record.
 - Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
 - Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
   (24 assertions): an open or seasonal course can be chosen and a closed or
