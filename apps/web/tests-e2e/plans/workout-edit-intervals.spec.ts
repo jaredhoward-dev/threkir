@@ -137,6 +137,55 @@ test.describe('Workout structured-interval edit (web)', () => {
 		}
 	});
 
+	test('a notes-only save keeps 6 x 3 min exactly (issue #1672)', async ({ page }) => {
+		const admin = getAdminClient();
+		const { data: weeks } = await admin
+			.from('plan_weeks')
+			.select('id')
+			.eq('plan_id', SYDNEY_HALF_PLAN_ID);
+		const wo = (await readMaybeRow(
+			'plan_workouts by week_id+scheduled_date',
+			admin
+				.from('plan_workouts')
+				.select('id, structure, notes')
+				.in('week_id', (weeks ?? []).map((w) => (w as { id: string }).id))
+				.eq('scheduled_date', await seedDateToLive('2026-04-14'))
+				.maybeSingle()
+		)) as { id: string; structure: never; notes: string | null };
+		const timed = {
+			warmup: { duration_s: 600, pace: 'easy' },
+			repeats: { count: 6, duration_s: 180, recovery_duration_s: 120, recovery_pace: 'jog' }
+		};
+		const { error } = await admin
+			.from('plan_workouts')
+			.update({ structure: timed })
+			.eq('id', wo.id);
+		expect(error).toBeNull();
+		try {
+			await page.goto(`/plans/${SYDNEY_HALF_PLAN_ID}`);
+			await page
+				.locator('.weeks .week .day:not(.completed) .day-link', { hasText: /Interval/ })
+				.first()
+				.click();
+			const modal = page.locator('.modal');
+			await expect(modal.getByTestId('measure-rep')).toHaveValue('time');
+			await modal.locator('textarea').fill('Keep it relaxed');
+			await modal.getByRole('button', { name: /^Save/ }).click();
+			await expect(modal).toHaveCount(0);
+			const { data: after } = await admin
+				.from('plan_workouts')
+				.select('structure, notes')
+				.eq('id', wo.id)
+				.maybeSingle();
+			expect(after).toEqual({ structure: timed, notes: 'Keep it relaxed' });
+		} finally {
+			await admin
+				.from('plan_workouts')
+				.update({ structure: wo.structure, notes: wo.notes })
+				.eq('id', wo.id);
+		}
+	});
+
 	test('structure column is cleared when kind transitions to an unstructured kind', async ({
 		page
 	}) => {
