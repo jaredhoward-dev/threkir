@@ -200,6 +200,7 @@ struct ContentView: View {
                 metadata["plan_workout_id"] = review.planWorkoutId
                 metadata["workout_adherence"] = review.adherence
                 metadata["workout_step_results"] = review.steps.map(\.envelopeValue)
+                if let date = review.planWorkoutDate { metadata["plan_workout_date"] = date }
             }
             // Only mark the run synced when WCSession actually queued it.
             // A false means nothing was handed off (session not yet

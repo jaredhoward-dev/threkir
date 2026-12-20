@@ -819,6 +819,7 @@ import WatchConnectivity
         // (decisions § 2079); the other two are the review the run detail
         // renders. Forwarded verbatim; `runFromWatchPayload` validates them.
         if let v = metadata["plan_workout_id"] { payload["plan_workout_id"] = v }
+        if let v = metadata["plan_workout_date"] { payload["plan_workout_date"] = v }
         if let v = metadata["workout_step_results"] { payload["workout_step_results"] = v }
         if let v = metadata["workout_adherence"] { payload["workout_adherence"] = v }
         payload["track"] = track

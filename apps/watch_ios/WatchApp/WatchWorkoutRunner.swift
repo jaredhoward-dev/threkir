@@ -73,6 +73,10 @@ struct WorkoutReview: Codable, Equatable {
     let planWorkoutId: String
     let adherence: String
     let steps: [WorkoutStepResultRecord]
+    /// The workout's `scheduled_date` as the watch held it when the run
+    /// started (`yyyy-MM-dd`), the phone's `metadata.plan_workout_date`. Nil
+    /// on a checkpoint written by an older build.
+    var planWorkoutDate: String? = nil
 }
 
 /// What the running screen shows about the workout.
@@ -241,7 +245,8 @@ final class WatchWorkoutRunner {
     func adherence() -> String {
         let rs = snapshotResults()
         if rs.isEmpty { return "abandoned" }
-        var short = rs.count < steps.count
+        // A session the phone cut to fit the watch was not run in full.
+        var short = rs.count < steps.count || (workout.totalSteps ?? 0) > steps.count
         for r in rs {
             if r.status == Self.skipped {
                 short = true
@@ -257,7 +262,12 @@ final class WatchWorkoutRunner {
     }
 
     func review() -> WorkoutReview {
-        WorkoutReview(planWorkoutId: workout.planWorkoutId, adherence: adherence(), steps: snapshotResults())
+        WorkoutReview(
+            planWorkoutId: workout.planWorkoutId,
+            adherence: adherence(),
+            steps: snapshotResults(),
+            planWorkoutDate: workout.scheduledDate
+        )
     }
 
     /// Signed drift in s/km (positive = slower) when the step is paced and

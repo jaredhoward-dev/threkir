@@ -151,6 +151,7 @@ actor SupabaseService {
                 distance_segments: run.distanceEstimator == nil ? nil : run.distanceSegments.flatMap { $0 >= 1 ? $0 : nil },
                 track_complete: run.trackComplete ? true : nil,
                 plan_workout_id: run.workoutReview?.planWorkoutId,
+                plan_workout_date: run.workoutReview?.planWorkoutDate,
                 workout_adherence: run.workoutReview?.adherence,
                 workout_step_results: run.workoutReview?.steps
             )
@@ -248,6 +249,9 @@ actor SupabaseService {
         /// The run's link to today's workout and its review, together or
         /// not at all, as the WCSession envelope carries them.
         let plan_workout_id: String?
+        /// The date the workout carried on the watch, so a moved workout is
+        /// not completed by this run (decisions § 3112).
+        let plan_workout_date: String?
         let workout_adherence: String?
         let workout_step_results: [WorkoutStepResultRecord]?
     }

@@ -90,6 +90,24 @@ void main() {
         expect(run.metadata![MetadataKeys.workoutStepResults], steps);
       });
 
+      test('carries the workout date the watch held, only as a calendar date',
+          () {
+        Map<String, dynamic>? meta(Object? date) => runFromWatchPayload({
+              ...baseline(),
+              'plan_workout_id': 'pw-1',
+              'workout_adherence': 'completed',
+              'workout_step_results': steps,
+              'plan_workout_date': date,
+            }).metadata;
+        expect(meta('2026-05-19')![MetadataKeys.planWorkoutDate], '2026-05-19');
+        for (final bad in ['soon', '2026-13-40', '2026-5-19', 20260519, null]) {
+          final m = meta(bad)!;
+          expect(m.containsKey(MetadataKeys.planWorkoutDate), isFalse,
+              reason: '$bad');
+          expect(m[MetadataKeys.planWorkoutId], 'pw-1', reason: '$bad');
+        }
+      });
+
       test('a partial or malformed group is dropped whole, and the run kept',
           () {
         final cases = <Map<String, dynamic>>[
