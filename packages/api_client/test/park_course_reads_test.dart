@@ -49,4 +49,20 @@ void main() {
     final api = ApiClient.withClient(signedOut);
     await expectLater(api.fetchParkCourseAttempts('run-1'), throwsA(anything));
   });
+
+  test('claimParkCourseEffort throws on a failed call', () async {
+    final api = ApiClient.withClient(signedOut);
+    await expectLater(api.claimParkCourseEffort('effort-1'), throwsA(anything));
+  });
+
+  test('claimParkCourseEffort posts the effort id and nothing else', () {
+    // A write: never the GET transport the reads beside it use.
+    final src = File('lib/src/api_client.dart').readAsStringSync();
+    final start = src.indexOf('claimParkCourseEffort(String effortId)');
+    expect(start, greaterThan(0));
+    final body = src.substring(start, src.indexOf('fetchParkCourseAttempts(', start));
+    expect(body, contains("'claim_park_course_effort'"));
+    expect(body, contains("params: {'p_effort_id': effortId}"));
+    expect(body, isNot(contains('get: true')));
+  });
 }

@@ -7211,6 +7211,20 @@ class ApiClient {
     ];
   }
 
+  /// Add to board (issue #1661, decisions § 3095): moves the caller's own
+  /// `unclaimed` park course time to `ok` (`claim_park_course_effort`) and
+  /// returns the state it is left in, `ok`, `under_review` or `excluded`,
+  /// because a claimed time goes through the same holds as a new one. Throws
+  /// the [PostgrestException] it refused with: P0002 not the caller's or no
+  /// longer unclaimed, 55000 the course is closed.
+  Future<String> claimParkCourseEffort(String effortId) async {
+    final result = await _client.rpc(
+      'claim_park_course_effort',
+      params: {'p_effort_id': effortId},
+    );
+    return result as String;
+  }
+
   /// Why one of the caller's own runs got no time on each park course it set
   /// out on (`get_run_park_course_attempts`, issue #1446), for run detail's
   /// "no time" cards beside the course chips. Mirrors web
