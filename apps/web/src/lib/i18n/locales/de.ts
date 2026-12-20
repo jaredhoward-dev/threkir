@@ -8933,7 +8933,7 @@ export const messages = {
 	"oauthConsent.cannotHeading": "Nicht sichtbar und nicht erlaubt",
 	"oauthConsent.canRuns": "Deine Laufübersichten: Datum, Aktivitätsart, Distanz, Zeit, Pace, Höhenmeter und ob du ins Ziel gekommen bist",
 	"oauthConsent.canWeekly": "Deine Wochensummen",
-	"oauthConsent.canPlan": "Dein Trainingsplan und anstehende Einheiten",
+	"oauthConsent.canPlan": "Dein Trainingsplan: vergangene und anstehende Einheiten mit ihren Schritten und Notizen, wie jede abgeschlossen wurde und ob der Plan von dir, einem Coach oder aus einer Vorlage stammt. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten",
 	"oauthConsent.canRaces": "Deine Rennen",
 	"oauthConsent.canRecords": "Deine Bestzeiten",
 	"oauthConsent.canSessions": "Deine Mitmach-Einheiten",

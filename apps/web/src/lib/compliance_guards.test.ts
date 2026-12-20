@@ -160,7 +160,11 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'This is off until you connect it yourself',
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
-		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'each with its date, targets, steps and notes, whether it was done, skipped or missed, and which of your runs completed it',
+		'The notes can be ones you wrote or ones a coach or the author of a template wrote',
+		'A note that mentions heart rate is held back whole, and heart-rate targets are never sent',
+		'If a run the assistant cannot read completed a workout, it learns only that the workout was done',
 		'It can change only the following, each only once we switch it on, and only when you ask it to',
 		'it can log a run, walk, hike or ride you tell it you did, with its date, distance, time and climb but no GPS track or heart rate, saved with your default visibility for new runs',
 		'it can move one of your planned workouts to another day of the same plan week',
@@ -193,6 +197,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	assert.ok(
 		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries)'),
 		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
+	);
+	assert.ok(
+		notice.includes("training plans with their workouts' steps and notes (a note that mentions heart rate is held back)"),
+		'/health-data-notice no longer says plan notes reach a connected assistant, less any that mention heart rate',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(

@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-19';
+	const lastUpdated = '2026-12-20';
 
 	let { data } = $props();
 </script>
@@ -384,7 +384,14 @@
 			gain, and whether you finished or did not finish (DNF).
 		</li>
 		<li><strong>Weekly totals</strong> of your distance and time.</li>
-		<li><strong>Your current training plan</strong> and its upcoming workouts.</li>
+		<li data-testid="ai-connector-plan">
+			<strong>Your training plans</strong>, active or paused: their past and upcoming workouts,
+			each with its date, targets, steps and notes, whether it was done, skipped or missed, and
+			which of your runs completed it; and whether you, a coach or a template wrote the plan. The
+			notes can be ones you wrote or ones a coach or the author of a template wrote. A note that
+			mentions heart rate is held back whole, and heart-rate targets are never sent. If a run the
+			assistant cannot read completed a workout, it learns only that the workout was done.
+		</li>
 		<li><strong>Races</strong> you are training for.</li>
 		<li><strong>Personal records</strong>.</li>
 		<li>
@@ -406,7 +413,7 @@
 	</ul>
 	<p data-testid="ai-connector-never">
 		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
-		write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
+		write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
 		anything about your payments or
 		subscription.
 	</p>

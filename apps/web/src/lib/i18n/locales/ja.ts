@@ -8928,7 +8928,7 @@ export const messages = {
 	"oauthConsent.cannotHeading": "閲覧・操作できないもの",
 	"oauthConsent.canRuns": "ランの概要（日付、種目、距離、タイム、ペース、獲得標高、完走したかどうか）",
 	"oauthConsent.canWeekly": "週ごとの合計",
-	"oauthConsent.canPlan": "トレーニングプランと今後のワークアウト",
+	"oauthConsent.canPlan": "トレーニングプラン：過去と今後のワークアウトとそのステップやメモ、それぞれをどう完了したか、プランを作成したのがあなた、コーチ、テンプレートのどれか。心拍数に触れているメモは送信されません",
 	"oauthConsent.canRaces": "レース",
 	"oauthConsent.canRecords": "自己ベスト",
 	"oauthConsent.canSessions": "フォローアロングのセッション",

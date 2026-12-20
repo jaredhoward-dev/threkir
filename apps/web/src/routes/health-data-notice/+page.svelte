@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-12-19';
+	const lastUpdated = '2026-12-20';
 
 	let { data } = $props();
 </script>
@@ -56,12 +56,13 @@
 	</p>
 	<p data-testid="ai-connector">
 		If you connect an AI assistant such as Claude to your account, it can read your run summaries
-		(distance, duration, pace, elevation), weekly totals, training plan, races, personal records
+		(distance, duration, pace, elevation), weekly totals, training plans with their workouts'
+		steps and notes (a note that mentions heart rate is held back), races, personal records
 		and follow-along sessions, and, only if you have given health-data consent, your food log
 		(each entry's food, calories, protein, carbs and fat, and each day's totals) and the check-in
 		scores you gave before a follow-along session, and only after
 		you approve it on Threkir's consent screen. It never
-		receives your heart rate, GPS tracks, notes, runs imported from Strava or Garmin, or data
+		receives your heart rate, heart-rate targets, GPS tracks, notes on your runs, runs imported from Strava or Garmin, or data
 		from Apple Health or Health Connect. The only things it can change are your own session plans,
 		your training (a run you tell it about, or a planned workout's day) and, only with your
 		health-data consent, your food log (it can add entries), once we switch each on. Its

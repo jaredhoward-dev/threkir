@@ -8966,7 +8966,7 @@ export const en = {
 	"oauthConsent.cannotHeading": "It cannot see or do",
 	"oauthConsent.canRuns": "Your run summaries: date, activity type, distance, time, pace, climb and whether you finished",
 	"oauthConsent.canWeekly": "Your weekly totals",
-	"oauthConsent.canPlan": "Your training plan and upcoming workouts",
+	"oauthConsent.canPlan": "Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back",
 	"oauthConsent.canRaces": "Your races",
 	"oauthConsent.canRecords": "Your personal records",
 	"oauthConsent.canSessions": "Your follow-along sessions",

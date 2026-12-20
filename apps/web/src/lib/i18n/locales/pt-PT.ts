@@ -8932,7 +8932,7 @@ export const messages = {
 	"oauthConsent.cannotHeading": "Não pode ver nem fazer",
 	"oauthConsent.canRuns": "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, desnível e se terminou",
 	"oauthConsent.canWeekly": "Os seus totais semanais",
-	"oauthConsent.canPlan": "O seu plano de treino e os próximos treinos",
+	"oauthConsent.canPlan": "O seu plano de treino: os treinos passados e futuros com as respetivas etapas e notas, como cada um foi concluído e se o plano foi escrito por si, por um treinador ou vem de um modelo. Uma nota que menciona a frequência cardíaca não é enviada",
 	"oauthConsent.canRaces": "As suas provas",
 	"oauthConsent.canRecords": "Os seus recordes pessoais",
 	"oauthConsent.canSessions": "As suas sessões guiadas",

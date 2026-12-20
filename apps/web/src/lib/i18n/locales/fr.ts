@@ -8933,7 +8933,7 @@ export const messages = {
 	"oauthConsent.cannotHeading": "Elle ne peut ni voir ni faire",
 	"oauthConsent.canRuns": "Le résumé de vos sorties : date, type d'activité, distance, temps, allure, dénivelé et si vous avez terminé",
 	"oauthConsent.canWeekly": "Vos totaux hebdomadaires",
-	"oauthConsent.canPlan": "Votre plan d'entraînement et vos prochaines séances",
+	"oauthConsent.canPlan": "Votre plan d'entraînement : les séances passées et à venir avec leurs étapes et leurs notes, la façon dont chacune a été réalisée, et si le plan vient de vous, d'un coach ou d'un modèle. Une note qui mentionne la fréquence cardiaque n'est pas transmise",
 	"oauthConsent.canRaces": "Vos épreuves",
 	"oauthConsent.canRecords": "Vos records personnels",
 	"oauthConsent.canSessions": "Vos séances guidées",
