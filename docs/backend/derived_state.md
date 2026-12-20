@@ -81,7 +81,8 @@ retention cron referenced in a comment that was never created.
   improvement and notified for a run of the last seven days. The embedded-best
   branches read their own `fastest_*_s` columns and are unaffected.
 - **A hand-logged run past the fastest plausible pace is no record**
-  (`20280310110000`, decisions § 3114). The whole-run branch skips a
+  (`20280310110000`, decisions § 3114). The whole-run branch of
+  `private.personal_record_candidates()` skips a
   `metadata.manual_entry` run that `private.run_pace_is_impossible()` finds
   faster than any person has gone that distance. The web and phone forms and the
   connector refuse such a run; this covers one from an older app build.

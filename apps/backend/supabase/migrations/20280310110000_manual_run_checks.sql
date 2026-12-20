@@ -9,17 +9,20 @@
 --    (web runs/run_duration.ts, core_models run_duration.dart); the same cases
 --    are pinned in all three. 90 s/km for any distance on foot let a
 --    10-minute 5 km through, which then became the 5 km record.
--- 2. refresh_personal_records_for_user takes no manual run past that pace. The
---    forms and the connector refuse such a run, but an older app build's queue
---    can still send one, and refusing the row there would block that phone's
---    sync. The live body (20271218000002) with that one predicate added.
+-- 2. private.personal_record_candidates takes no manual run past that pace, so
+--    neither the cache nor the connector's records ranks one. The forms and the
+--    connector refuse such a run, but an older app build's queue can still send
+--    one, and refusing the row there would block that phone's sync. The live
+--    body (20280302100000) with that one predicate added;
+--    refresh_personal_records_for_user already reads it and is not redefined.
 -- 3. private.clashing_run: the overlap rule. Two entries are the same run when
 --    they overlap for at least half of the shorter one, or when they start
 --    within 15 minutes of each other and last about as long (within a fifth).
 --    The first allows a remembered start that is some minutes out; the second
 --    catches a short run whose rounded start leaves little overlap. A morning
 --    and an evening run, or a warm-up straight before a race, pass. It reads
---    every source, the ones Claude cannot see included.
+--    every source, the ones Claude cannot see (private.mcp_source_hidden,
+--    20280302100000) included.
 -- 4. mcp_log_manual_run, the live body (20280221110000) with: the overlap
 --    refusal, which names the run only when Claude may see it; a run that ends
 --    in the future or starts before 2000 (the phone form's first day) refused;
@@ -88,142 +91,105 @@ $$;
 revoke execute on function private.fastest_plausible_s_per_km(text, numeric) from public, anon, authenticated;
 revoke execute on function private.run_pace_is_impossible(text, numeric, numeric) from public, anon, authenticated;
 
-CREATE OR REPLACE FUNCTION public.refresh_personal_records_for_user(p_user_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare
-  v_role text := coalesce(
-    nullif(current_setting('request.jwt.claim.role', true), ''),
-    (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role'),
-    ''
-  );
-  v_before jsonb;
-begin
-  if v_role <> 'service_role' and v_role <> '' then
-    if auth.uid() is null or auth.uid() is distinct from p_user_id then
-      raise exception 'refresh_personal_records_for_user: not authorized'
-        using errcode = '42501';
-    end if;
-  end if;
-
-  perform pg_advisory_xact_lock(
-    hashtext('personal_records:' || p_user_id::text)
-  );
-
-  select coalesce(jsonb_object_agg(distance, best_time_s), '{}'::jsonb)
-    into v_before
-    from personal_records
-   where user_id = p_user_id;
-
-  delete from personal_records where user_id = p_user_id;
-
-  insert into personal_records (user_id, distance, best_time_s, run_id, achieved_at)
-  select
-    p_user_id, distance, duration_s, run_id, achieved_at
+create or replace function private.personal_record_candidates(p_user_id uuid)
+returns table (run_id uuid, time_s integer, source text, achieved_at timestamptz, distance text)
+language sql
+stable
+set search_path = public
+as $$
+  select c.run_id, c.time_s, c.source, c.achieved_at, c.distance
   from (
-    select
-      run_id, duration_s, achieved_at, distance,
-      row_number() over (
-        partition by distance
-        order by duration_s asc, achieved_at asc, run_id asc
-      ) as rn
-    from (
-      -- Whole-run candidates, widened brackets, DNFs excluded.
-      select
-        id as run_id,
-        duration_s,
-        started_at as achieved_at,
-        case
-          when distance_m between 1559  and 1659   then '1_mile'
-          when distance_m between 4900  and 5100   then '5k'
-          when distance_m between 7840  and 8160   then '8k'
-          when distance_m between 9800  and 10200  then '10k'
-          when distance_m between 11760 and 12240  then '12k'
-          when distance_m between 20675 and 21519  then 'half_marathon'
-          when distance_m between 41351 and 43039  then 'marathon'
-        end as distance
-      from runs
-      where user_id = p_user_id
-        -- 'parkrun' (certified weekly 5K) + 'race' (chip-timed official results,
-        -- the most authoritative source) are valid runs.source values (#378).
-        and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
-        -- Run family only: a bicycle covers a PR bracket at speeds no runner
-        -- reaches. Mirrors the client's `isRunFamily` in recap.ts.
-        and activity_type <> 'cycle'
-        and distance_m is not null
-        and duration_s is not null
-        and duration_s > 0
-        and private.run_duration_in_bound(duration_s)
-        -- A typed time no human has run is no record (decisions § 3114).
-        and not (
-          coalesce(metadata ->> 'manual_entry', '') = 'true'
-          and private.run_pace_is_impossible(activity_type, distance_m, duration_s)
-        )
-        and is_dnf = false
+  -- Whole-run candidates, widened brackets, DNFs excluded.
+  select
+    id as run_id,
+    duration_s as time_s,
+    source,
+    started_at as achieved_at,
+    case
+      when distance_m between 1559  and 1659   then '1_mile'
+      when distance_m between 4900  and 5100   then '5k'
+      when distance_m between 7840  and 8160   then '8k'
+      when distance_m between 9800  and 10200  then '10k'
+      when distance_m between 11760 and 12240  then '12k'
+      when distance_m between 20675 and 21519  then 'half_marathon'
+      when distance_m between 41351 and 43039  then 'marathon'
+    end as distance
+  from runs
+  where user_id = p_user_id
+    -- 'parkrun' (certified weekly 5K) + 'race' (chip-timed official results,
+    -- the most authoritative source) are valid runs.source values (#378).
+    and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
+    -- Run family only: a bicycle covers a PR bracket at speeds no runner
+    -- reaches. Mirrors the client's `isRunFamily` in recap.ts.
+    and activity_type <> 'cycle'
+    and distance_m is not null
+    and duration_s is not null
+    and duration_s > 0
+    and private.run_duration_in_bound(duration_s)
+    -- A typed time no human has run is no record (decisions § 3114).
+    and not (
+      coalesce(metadata ->> 'manual_entry', '') = 'true'
+      and private.run_pace_is_impossible(activity_type, distance_m, duration_s)
+    )
+    and is_dnf = false
 
-      union all
+  union all
 
-      -- Embedded-best 5k from the promoted fastest_5k_s column.
-      select
-        id as run_id, fastest_5k_s,
-        started_at as achieved_at, '5k' as distance
-      from runs
-      where user_id = p_user_id
-        and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
-        and activity_type <> 'cycle'
-        and fastest_5k_s is not null
-        and fastest_5k_s > 0
-        and is_dnf = false
+  -- Embedded-best 5k from the promoted fastest_5k_s column.
+  select
+    id as run_id, fastest_5k_s, source,
+    started_at as achieved_at, '5k' as distance
+  from runs
+  where user_id = p_user_id
+    and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
+    and activity_type <> 'cycle'
+    and fastest_5k_s is not null
+    and fastest_5k_s > 0
+    and is_dnf = false
 
-      union all
+  union all
 
-      select
-        id as run_id, fastest_10k_s,
-        started_at as achieved_at, '10k' as distance
-      from runs
-      where user_id = p_user_id
-        and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
-        and activity_type <> 'cycle'
-        and fastest_10k_s is not null
-        and fastest_10k_s > 0
-        and is_dnf = false
+  select
+    id as run_id, fastest_10k_s, source,
+    started_at as achieved_at, '10k' as distance
+  from runs
+  where user_id = p_user_id
+    and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
+    and activity_type <> 'cycle'
+    and fastest_10k_s is not null
+    and fastest_10k_s > 0
+    and is_dnf = false
 
-      union all
+  union all
 
-      select
-        id as run_id, fastest_half_marathon_s,
-        started_at as achieved_at, 'half_marathon' as distance
-      from runs
-      where user_id = p_user_id
-        and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
-        and activity_type <> 'cycle'
-        and fastest_half_marathon_s is not null
-        and fastest_half_marathon_s > 0
-        and is_dnf = false
+  select
+    id as run_id, fastest_half_marathon_s, source,
+    started_at as achieved_at, 'half_marathon' as distance
+  from runs
+  where user_id = p_user_id
+    and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
+    and activity_type <> 'cycle'
+    and fastest_half_marathon_s is not null
+    and fastest_half_marathon_s > 0
+    and is_dnf = false
 
-      union all
+  union all
 
-      select
-        id as run_id, fastest_marathon_s,
-        started_at as achieved_at, 'marathon' as distance
-      from runs
-      where user_id = p_user_id
-        and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
-        and activity_type <> 'cycle'
-        and fastest_marathon_s is not null
-        and fastest_marathon_s > 0
-        and is_dnf = false
-    ) candidates
-    where distance is not null
-  ) ranked
-  where rn = 1;
+  select
+    id as run_id, fastest_marathon_s, source,
+    started_at as achieved_at, 'marathon' as distance
+  from runs
+  where user_id = p_user_id
+    and source in ('app', 'watch', 'strava', 'garmin', 'healthkit', 'healthconnect', 'parkrun', 'race')
+    and activity_type <> 'cycle'
+    and fastest_marathon_s is not null
+    and fastest_marathon_s > 0
+    and is_dnf = false
+  ) c
+  where c.distance is not null;
+$$;
 
-  perform private.record_personal_record_improvements(p_user_id, v_before);
-end;
-$function$;
+revoke execute on function private.personal_record_candidates(uuid) from public, anon, authenticated;
 
 do $$
 declare
@@ -239,19 +205,6 @@ begin
   end loop;
 end;
 $$;
-
--- EXCLUDED_RUN_SOURCES in functions/mcp/lib.ts; training_writes.test.ts fails
--- when the two differ.
-create or replace function private.mcp_hidden_run_source(p_source text)
-returns boolean
-language sql
-immutable
-set search_path = pg_catalog
-as $$
-  select coalesce(p_source in ('healthkit', 'healthconnect', 'strava', 'garmin'), false);
-$$;
-
-revoke execute on function private.mcp_hidden_run_source(text) from public, anon, authenticated;
 
 -- A run with no usable duration (a live stub, the repair placeholder) counts
 -- as one minute at its start. No run lasts ten days, so an earlier one cannot
@@ -282,7 +235,7 @@ as $$
        o.overlap_s * 2 >= least(d.secs, p_duration_s)
        or (o.start_gap_s <= 900 and abs(d.secs - p_duration_s) * 5 <= greatest(d.secs, p_duration_s))
      )
-   order by private.mcp_hidden_run_source(r.source), o.start_gap_s, r.id
+   order by private.mcp_source_hidden(r.source), o.start_gap_s, r.id
    limit 1;
 $$;
 
@@ -432,7 +385,7 @@ begin
 
   select * into v_clash from private.clashing_run(v_uid, v_started, v_duration);
   if found then
-    if private.mcp_hidden_run_source(v_clash.source) then
+    if private.mcp_source_hidden(v_clash.source) then
       raise exception 'An activity is already in the history at that time, from a source Claude cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.'
         using errcode = 'MCPV1';
     end if;
