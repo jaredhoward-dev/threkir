@@ -10,7 +10,7 @@
 | `threkir-training/skills/weekly-training-review/SKILL.md` | "How did my week go?" |
 | `threkir-training/skills/race-week-taper-check/SKILL.md` | "Am I easing off right before my race?" |
 
-The skills only read, except that the taper check may propose `move_planned_workout` and calls it only after the runner says yes. That tool is off unless the `mcp_training_write` flag is on (decisions § 3045); the skill says what to do when it is missing.
+The skills only read, except that the taper check may draft a change with `draft_plan_change` and calls `save_plan_change` only after the runner says yes. Those tools are off unless the `mcp_training_write` flag is on (decisions § 3045, § 3113); the skill says what to do when it is missing.
 
 ## Fill in the connector URL
 
