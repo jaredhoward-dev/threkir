@@ -376,7 +376,9 @@
 		Protocol (MCP), and ask it about your training. This is off until you connect it yourself: you
 		start the connection in the assistant, sign in to Threkir, and approve it on Threkir's consent
 		screen, which names the assistant and what it will be able to read. Nothing is sent before you
-		approve. Once connected, the assistant can read, when you ask it something:
+		approve. It is only for members aged 18 and over: Threkir checks the date of birth and age
+		confirmation already on your account, and sends neither to the assistant. Once connected, the
+		assistant can read, when you ask it something:
 	</p>
 	<ul>
 		<li>

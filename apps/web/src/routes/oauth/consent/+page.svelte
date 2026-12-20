@@ -9,22 +9,27 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
+		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
 		TRAINING_READ,
 		answerConsentRequest,
+		connectorAge,
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
 		nameHostMismatch,
 		redirectHost,
 		retryable,
+		type ConnectorAge,
 		type ConsentFailure,
 		type ConsentRequest,
 	} from '#lib/oauth/consent.ts';
 
+	type Ask = Extract<ConsentRequest, { kind: 'ask' }>;
 	type View =
 		| { kind: 'loading' }
-		| { kind: 'ask'; request: Extract<ConsentRequest, { kind: 'ask' }> }
+		| { kind: 'ask'; request: Ask }
+		| { kind: 'ageBlocked'; request: Ask; age: Exclude<ConnectorAge, 'ok'> }
 		| { kind: 'leaving'; host: string }
 		| { kind: 'failed'; failure: ConsentFailure };
 
@@ -51,8 +56,14 @@
 		view = { kind: 'loading' };
 		try {
 			const request = await loadConsentRequest(supabase, authorizationId);
-			if (request.kind === 'redirect') leave(request.url);
-			else view = { kind: 'ask', request };
+			if (request.kind === 'redirect') {
+				leave(request.url);
+				return;
+			}
+			const age = await connectorAge(() =>
+				supabase.rpc('connector_age_state', undefined, { get: true }),
+			);
+			view = age === 'ok' ? { kind: 'ask', request } : { kind: 'ageBlocked', request, age };
 		} catch (e) {
 			console.error('oauth consent: load failed', e);
 			view = { kind: 'failed', failure: consentFailureOf(e) };
@@ -66,7 +77,8 @@
 	});
 
 	async function answer(approve: boolean) {
-		if (answering || view.kind !== 'ask') return;
+		if (answering || (view.kind !== 'ask' && view.kind !== 'ageBlocked')) return;
+		if (approve && view.kind !== 'ask') return;
 		answering = approve ? 'approve' : 'deny';
 		try {
 			leave(await answerConsentRequest(supabase, view.request.authorizationId, approve));
@@ -101,6 +113,21 @@
 			{#if retryable(view.failure)}
 				<button type="button" class="btn btn-outline" onclick={load}>{m('oauthConsent.retry')}</button>
 			{/if}
+		{:else if view.kind === 'ageBlocked'}
+			<PageHeader title={m('oauthConsent.errorTitle')} />
+			<p class="error" role="alert" data-testid="oauth-consent-age" data-age={view.age}>
+				{m(CONNECTOR_AGE_COPY[view.age])}
+			</p>
+			<button
+				type="button"
+				class="btn btn-outline"
+				onclick={() => answer(false)}
+				disabled={answering !== null}
+				aria-busy={answering === 'deny'}
+				data-testid="oauth-consent-back"
+			>
+				{m('oauthConsent.backToApp')}
+			</button>
 		{:else}
 			{@const req = view.request}
 			<PageHeader kicker={m('oauthConsent.title')} title={m('oauthConsent.heading', { name: req.clientName })} />
