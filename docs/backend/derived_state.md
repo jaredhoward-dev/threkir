@@ -80,6 +80,11 @@ retention cron referenced in a comment that was never created.
   faster than the out-of-bound value it replaced, would have been logged as an
   improvement and notified for a run of the last seven days. The embedded-best
   branches read their own `fastest_*_s` columns and are unaffected.
+- **A hand-logged run past the fastest plausible pace is no record**
+  (`20280310110000`, decisions § 3114). The whole-run branch skips a
+  `metadata.manual_entry` run that `private.run_pace_is_impossible()` finds
+  faster than any person has gone that distance. The web and phone forms and the
+  connector refuse such a run; this covers one from an older app build.
 - **Maintained by:** statement-level AFTER INSERT/UPDATE/DELETE triggers on
   `runs` (`20270315_001`; per-row until then) calling the refresher once per
   statement per affected `user_id` from the transition tables — a bulk import
