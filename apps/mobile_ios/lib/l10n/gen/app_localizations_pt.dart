@@ -12407,6 +12407,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get goalEditorSave => 'Guardar';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return 'Não foi possível eliminar a meta: $error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return 'Não foi possível guardar a meta: $error';
   }
@@ -39273,6 +39278,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get goalEditorSave => 'Salvar';
+
+  @override
+  String goalEditorDeleteFailed(String error) {
+    return 'Não foi possível excluir a meta: $error';
+  }
 
   @override
   String goalEditorSaveFailed(String error) {

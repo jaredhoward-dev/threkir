@@ -18975,6 +18975,12 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get goalEditorSave;
 
+  /// Banner shown when deleting a goal fails; the goal is put back
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the goal: {error}'**
+  String goalEditorDeleteFailed(String error);
+
   /// Banner shown when saving a goal fails
   ///
   /// In en, this message translates to:

@@ -96,6 +96,26 @@ void main() {
     expect(reads, {'runs': 1});
   });
 
+  test('a limited refresh neither holds off nor stands in for a whole one',
+      () async {
+    final gate = Completer<bool>();
+    answers['runs'] = () => gate.future;
+    final r = make();
+    final launch = r.refresh(force: true, only: {'runs'});
+    answers['runs'] = () async => true;
+    await r.refresh();
+    expect(reads['settings'], 1, reason: 'a resume during it reads settings');
+    gate.complete(true);
+    await launch;
+    await r.refresh(force: true);
+    expect(reads['settings'], 2);
+    final r2 = make();
+    await r2.refresh(only: {'runs'});
+    await r2.refresh();
+    expect(reads['settings'], 3,
+        reason: 'a limited refresh does not count as the last whole one');
+  });
+
   testWidgets('a run started while a read was out: nobody is told, and the '
       'refresh is made again when it ends', (tester) async {
     final gate = Completer<bool>();

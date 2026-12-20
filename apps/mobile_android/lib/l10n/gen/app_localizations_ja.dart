@@ -11509,6 +11509,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get goalEditorSave => '保存';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return '目標を削除できませんでした：$error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return '目標を保存できませんでした：$error';
   }

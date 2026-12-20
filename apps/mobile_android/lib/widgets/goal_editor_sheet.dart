@@ -466,7 +466,7 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     } catch (e) {
       debugPrint('goal editor save failed: $e');
       if (mounted) {
-        showTopBanner(context, l10n.goalEditorSaveFailed(friendlyError(l10n, e)));
+        showTopBanner(context, l10n.goalEditorDeleteFailed(friendlyError(l10n, e)));
         setState(() => _saving = false);
       }
       return;
@@ -479,7 +479,7 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
         await _restore(widget.existing, id);
         if (mounted) {
           showTopBanner(
-              context, l10n.goalEditorSaveFailed(friendlyError(l10n, e)));
+              context, l10n.goalEditorDeleteFailed(friendlyError(l10n, e)));
           setState(() => _saving = false);
         }
         return;
