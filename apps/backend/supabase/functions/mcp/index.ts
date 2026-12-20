@@ -23,9 +23,10 @@ import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus 
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import type { NutritionInputs } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
-import { foodWriteFailure, loggedFood } from './food_writes.ts';
+import { foodRow, foodWriteFailure } from './food_writes.ts';
 import { type ManualRunResult, type MoveWorkoutResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
@@ -35,9 +36,10 @@ const AUTH_CHECK_TIMEOUT_MS = 5_000;
 
 const SESSION_PLAN_COLUMNS = 'id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at';
 
-/// No extended nutrients, `is_public` or `external_id`: the tool reports the
-/// day's calories and macros and what was eaten, nothing more.
-const FOOD_LOG_COLUMNS = 'id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g';
+/// No `is_public` or `external_id`: the tool reports what was eaten and its
+/// nutrients, nothing more.
+const FOOD_LOG_COLUMNS =
+  'id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g, cholesterol_mg, is_estimate, logged_by_connector';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 
@@ -231,6 +233,15 @@ const handler = makeMcpHandler({
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
       return (data ?? []) as FoodLogRow[];
     },
+    // An RPC: the role holds no grant on body_metrics, user_profiles, the
+    // settings bag or nutrition_plans.
+    readNutritionInputs: async (token, day, { fromIso, toExclusiveIso }) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_nutrition_inputs', { p_day: day, p_from: fromIso, p_to: toExclusiveIso });
+      if (error) throw new Error(error.code ?? 'nutrition_inputs_read_failed');
+      if (data === null) throw new Error('nutrition_inputs_unavailable');
+      return data as unknown as NutritionInputs;
+    },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
   // The role holds no table write privilege: each write is one SECURITY
@@ -259,14 +270,25 @@ const handler = makeMcpHandler({
     },
   },
   // Off unless both `mcp_food_write` and `mcp_food_log` are on (decisions
-  // § 3044). public.mcp_log_food checks the session, both flags, health-data
-  // consent and the payload, and writes only the token user's rows.
+  // § 3044, § 3109). Each definer function checks the session, both flags,
+  // health-data consent and the payload, and writes only the token user's rows.
   foodWrites: {
     logFood: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
       if (error) throw foodWriteFailure(error);
-      const rows = (data ?? []) as Record<string, unknown>[];
-      return { logged: rows.map(loggedFood), repeated: rows.length > 0 && rows[0].repeated === true };
+      const rows = data ?? [];
+      return { logged: rows.map((r) => foodRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
+    },
+    updateFoodEntry: async (token, entryId, changes) => {
+      const { data, error } = await userClient(token).rpc('mcp_update_food_entry', { p_id: entryId, changes });
+      if (error) throw foodWriteFailure(error);
+      const r = data as { entry: unknown; previous: unknown };
+      return { entry: foodRow(r.entry), previous: foodRow(r.previous) };
+    },
+    deleteFoodEntry: async (token, entryId) => {
+      const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
+      if (error) throw foodWriteFailure(error);
+      return foodRow(data);
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):

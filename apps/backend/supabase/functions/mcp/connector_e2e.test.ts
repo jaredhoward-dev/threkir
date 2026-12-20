@@ -38,6 +38,7 @@ const ALEX = { email: 'alex@test.com', password: 'testtest' };
 const SEED_CLUB_PLAN_ID = '5e551011-0000-0000-0000-000000000001';
 
 const READ_TOOLS = [
+  'get_nutrition_targets',
   'get_session_plan',
   'get_training_plan',
   'get_weekly_totals',
@@ -51,10 +52,12 @@ const READ_TOOLS = [
 ];
 const WRITE_TOOLS = [
   'create_session_plan',
+  'delete_food_entry',
   'delete_session_plan',
   'log_food',
   'log_manual_run',
   'move_planned_workout',
+  'update_food_entry',
   'update_session_plan',
 ];
 
@@ -397,7 +400,7 @@ Deno.test({
         const isRead = READ_TOOLS.includes(tool.name);
         assertEquals(a.readOnlyHint, isRead, `${tool.name} readOnlyHint`);
         assertEquals(a.openWorldHint, false, `${tool.name} openWorldHint`);
-        assertEquals(a.destructiveHint, tool.name === 'delete_session_plan', `${tool.name} destructiveHint`);
+        assertEquals(a.destructiveHint, tool.name.startsWith('delete_'), `${tool.name} destructiveHint`);
       }
       assertEquals((await alexMcp.initialize()).status, 200, 'initialize as the second user');
     });
@@ -431,14 +434,21 @@ Deno.test({
 
       ok(
         await runnerMcp.call('log_food', {
-          entries: [{ item_name: loggedItem, meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 50, fat_g: 5 }],
+          entries: [{ item_name: loggedItem, meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 50, fat_g: 5, is_estimate: true }],
         }),
         'log_food',
       );
       refused(
-        await runnerMcp.call('log_food', { entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000 }] }),
+        await runnerMcp.call('log_food', { entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000, is_estimate: false }] }),
         'log_food past the calorie cap',
       );
+      const slip = ok(await runnerMcp.call('log_food', { entries: [{ item_name: 'E2E slip', calories: 90, is_estimate: true }] }), 'log_food to correct');
+      const entry_id = slip.logged[0].entry_id;
+      const changed = ok(await runnerMcp.call('update_food_entry', { entry_id, calories: 95, is_estimate: false }), 'update_food_entry');
+      assertEquals([changed.entry.calories, changed.undo.calories], [95, 90], 'the change and its undo');
+      refused(await alexMcp.call('delete_food_entry', { entry_id }), "delete_food_entry on another user's entry");
+      ok(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry');
+      refused(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry twice');
     });
 
     await t.step('move_planned_workout moves an upcoming workout and moves it back', async () => {
@@ -526,6 +536,8 @@ Deno.test({
 
       const food = ok(await runnerMcp.call('list_food_log', {}), 'list_food_log');
       assert(JSON.stringify(food).includes(loggedItem), 'the food logged through the connector is listed');
+      const targets = ok(await runnerMcp.call('get_nutrition_targets', {}), 'get_nutrition_targets');
+      assert(targets.targets === null ? targets.notes.length > 0 : targets.targets.calories.target > 0, 'targets, or why there are none');
     });
 
     await t.step('session plan writes: create, update, stale update, invalid, delete, and club plans', async () => {
