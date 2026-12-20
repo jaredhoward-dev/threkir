@@ -31,7 +31,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runIdleLiveLinkHint =>
-      'Quelqu’un peut suivre cette sortie en direct';
+      'Quelqu\'un peut suivre cette sortie en direct';
 
   @override
   String get clubInviteEnterCodeError =>

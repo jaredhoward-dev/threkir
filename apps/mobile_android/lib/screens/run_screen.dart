@@ -6386,7 +6386,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       builder: (context, constraints) => Row(
         children: [
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.4),
+            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
             child: IdleSetupChip(
               key: const ValueKey('run-idle-activity'),
               icon: _activityType.icon,
@@ -6639,7 +6639,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                         children: [
                           const SizedBox(height: 4),
                           _buildIdleSetupRow(l10n),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
                           // Only what this run will carry: the race it is armed
                           // for, the route it follows and the workout it loads.
                           // Today's workout, the next club event and the last run

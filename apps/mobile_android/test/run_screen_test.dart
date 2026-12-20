@@ -122,7 +122,8 @@ void main() {
       final s = await _makeStores();
       await _pump(tester, s);
       await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       for (final t in ActivityType.values) {
         expect(find.byKey(ValueKey('run-idle-activity-${t.name}')),
             findsOneWidget,
@@ -200,9 +201,11 @@ void main() {
         await _pump(tester, s);
 
         await tester.tap(find.byKey(const ValueKey('run-idle-activity')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(find.byKey(ValueKey('run-idle-activity-$slug')));
-        await tester.pumpAndSettle();
+        await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
         expect(activityChip(tester).label, label);
         expect(find.byKey(ValueKey('run-idle-activity-$slug')), findsNothing,
@@ -223,7 +226,8 @@ void main() {
       expect(find.text('Training plans'), findsNothing);
 
       await tester.tap(find.byTooltip('Options'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Share live link'), findsOneWidget);
       expect(find.text('Guided run'), findsOneWidget);
       expect(find.text('Race strategy'), findsOneWidget);
