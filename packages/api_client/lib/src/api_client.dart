@@ -9931,9 +9931,25 @@ class ApiClient {
         .from(FoodLogRow.table)
         .select()
         .eq(FoodLogRow.colUserId, uid)
-        .gte(FoodLogRow.colStartedAt, from.toIso8601String())
-        .lt(FoodLogRow.colStartedAt, to.toIso8601String())
+        .gte(FoodLogRow.colStartedAt, from.toUtc().toIso8601String())
+        .lt(FoodLogRow.colStartedAt, to.toUtc().toIso8601String())
         .order(FoodLogRow.colStartedAt, ascending: false);
+    return (data as List)
+        .map((r) => FoodLogRow.fromJson(r as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// The newest [limit] food entries, whatever day they are dated.
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return [];
+    final data = await _client
+        .from(FoodLogRow.table)
+        .select()
+        .eq(FoodLogRow.colUserId, uid)
+        .order(FoodLogRow.colStartedAt, ascending: false)
+        .order(FoodLogRow.colId, ascending: false)
+        .limit(limit);
     return (data as List)
         .map((r) => FoodLogRow.fromJson(r as Map<String, dynamic>))
         .toList();
@@ -9956,7 +9972,7 @@ class ApiClient {
     double? saturatedFatG,
     double? cholesterolMg,
     bool isPublic = false,
-    String? externalId,
+    String? productRef,
     DateTime? lastModifiedAt,
   }) async {
     final uid = _client.auth.currentUser?.id;
@@ -9966,7 +9982,7 @@ class ApiClient {
         .upsert({
           if (id != null) FoodLogRow.colId: id,
           FoodLogRow.colUserId: uid,
-          FoodLogRow.colStartedAt: startedAt.toIso8601String(),
+          FoodLogRow.colStartedAt: startedAt.toUtc().toIso8601String(),
           FoodLogRow.colItemName: itemName,
           FoodLogRow.colMealSlot: mealSlot,
           FoodLogRow.colCalories: calories,
@@ -9979,7 +9995,7 @@ class ApiClient {
           FoodLogRow.colSaturatedFatG: saturatedFatG,
           FoodLogRow.colCholesterolMg: cholesterolMg,
           FoodLogRow.colIsPublic: isPublic,
-          FoodLogRow.colExternalId: externalId,
+          FoodLogRow.colProductRef: productRef,
           if (lastModifiedAt != null)
             FoodLogRow.colLastModifiedAt: lastModifiedAt.toIso8601String(),
         }, onConflict: FoodLogRow.colId)
@@ -10250,32 +10266,6 @@ class ApiClient {
   /// Logged food_log entries are untouched (the recipe is a parallel plan).
   Future<void> deleteRecipe(String id) async {
     await _client.from(RecipeRow.table).delete().eq(RecipeRow.colId, id);
-  }
-
-  /// Insert many food_log rows in one round-trip. Used by the one-tap
-  /// "log a meal template" path (each template item becomes a food_log entry).
-  Future<void> logFoodBatch(List<FoodLogInput> entries) async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) throw Exception('Not authenticated');
-    if (entries.isEmpty) return;
-    final now = DateTime.now().toUtc();
-    await _client.from(FoodLogRow.table).insert([
-      for (final e in entries)
-        {
-          if (e.id != null) FoodLogRow.colId: e.id,
-          FoodLogRow.colUserId: uid,
-          FoodLogRow.colStartedAt:
-              (e.startedAt ?? now).toIso8601String(),
-          FoodLogRow.colItemName: e.itemName,
-          FoodLogRow.colMealSlot: e.mealSlot,
-          FoodLogRow.colCalories: e.calories,
-          FoodLogRow.colProteinG: e.proteinG,
-          FoodLogRow.colCarbsG: e.carbsG,
-          FoodLogRow.colFatG: e.fatG,
-          FoodLogRow.colExternalId: e.externalId,
-          FoodLogRow.colLastModifiedAt: now.toIso8601String(),
-        },
-    ]);
   }
 
   /// The signed-in user's most recent recorded weight (kg), or null when
@@ -12516,20 +12506,6 @@ typedef MealTemplateItemInput = ({
 typedef RecipeIngredientInput = ({
   String itemName,
   double quantity,
-  double? calories,
-  double? proteinG,
-  double? carbsG,
-  double? fatG,
-  String? externalId,
-});
-
-/// One food_log entry for [ApiClient.logFoodBatch]. The one-tap meal-template
-/// log path turns each template item into one of these.
-typedef FoodLogInput = ({
-  String? id,
-  DateTime? startedAt,
-  String itemName,
-  String? mealSlot,
   double? calories,
   double? proteinG,
   double? carbsG,

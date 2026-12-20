@@ -9,7 +9,7 @@ RecipeSourceEntry entry(
   double? proteinG,
   double? carbsG,
   double? fatG,
-  String? externalId,
+  String? productRef,
 }) =>
     RecipeSourceEntry(
       itemName: itemName,
@@ -18,7 +18,7 @@ RecipeSourceEntry entry(
       proteinG: proteinG,
       carbsG: carbsG,
       fatG: fatG,
-      externalId: externalId,
+      productRef: productRef,
     );
 
 PlannedRecipeIngredient ing(
@@ -142,8 +142,8 @@ void main() {
     expect(d.ingredients[0].proteinG, isNull);
   });
 
-  test('recipeFromEntries preserves the Open Food Facts external_id', () {
-    final d = recipeFromEntries('x', [entry('Oats', externalId: 'off:123')]);
+  test('recipeFromEntries preserves the Open Food Facts product', () {
+    final d = recipeFromEntries('x', [entry('Oats', productRef: 'off:123')]);
     expect(d.ingredients[0].externalId, 'off:123');
   });
 
@@ -242,7 +242,7 @@ void main() {
     expect(input!.itemName, 'R');
     expect(input.calories, 405);
     expect(input.proteinG, 10);
-    expect(input.externalId, isNull);
+    expect(input.productRef, isNull);
   });
 
   test('logInputFromRecipe uses the recipe default slot over the override', () {

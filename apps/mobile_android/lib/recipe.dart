@@ -79,7 +79,7 @@ class RecipeSourceEntry {
     this.proteinG,
     this.carbsG,
     this.fatG,
-    this.externalId,
+    this.productRef,
   });
 
   final String itemName;
@@ -88,7 +88,7 @@ class RecipeSourceEntry {
   final double? proteinG;
   final double? carbsG;
   final double? fatG;
-  final String? externalId;
+  final String? productRef;
 }
 
 /// One ingredient within a recipe draft. Mirrors a `recipe_ingredients` row
@@ -203,7 +203,7 @@ class RecipeLogInput {
     required this.proteinG,
     required this.carbsG,
     required this.fatG,
-    required this.externalId,
+    required this.productRef,
   });
 
   final String itemName;
@@ -212,7 +212,7 @@ class RecipeLogInput {
   final double? proteinG;
   final double? carbsG;
   final double? fatG;
-  final String? externalId;
+  final String? productRef;
 }
 
 /// Promote logged food entries into a recipe draft. Blank-named entries are
@@ -228,7 +228,7 @@ RecipeDraft recipeFromEntries(
   for (final e in entries) {
     final itemName = e.itemName.trim();
     if (itemName.isEmpty) continue;
-    final ext = e.externalId;
+    final ref = e.productRef;
     ingredients.add(RecipeDraftIngredient(
       position: ingredients.length,
       itemName: itemName,
@@ -237,7 +237,7 @@ RecipeDraft recipeFromEntries(
       proteinG: _numericOrNull(e.proteinG),
       carbsG: _numericOrNull(e.carbsG),
       fatG: _numericOrNull(e.fatG),
-      externalId: (ext != null && ext.isNotEmpty) ? ext : null,
+      externalId: (ref != null && ref.isNotEmpty) ? ref : null,
     ));
   }
   final trimmed = (name ?? '').trim();
@@ -298,7 +298,7 @@ RecipeMacros sumRecipe({
 /// instantiates into: the recipe's name + its per-serving summed macros, in the
 /// slot the user picked (`slotOverride`) else the recipe's default slot. An
 /// empty recipe (no ingredients) yields null (the caller treats that as a
-/// no-op, not an error). The summed entry carries no `external_id` — it is a
+/// no-op, not an error). The summed entry carries no `product_ref` — it is a
 /// composite, not a single Open Food Facts product.
 RecipeLogInput? logInputFromRecipe(
   PlannedRecipe recipe, {
@@ -316,6 +316,6 @@ RecipeLogInput? logInputFromRecipe(
     proteinG: macros.proteinG,
     carbsG: macros.carbsG,
     fatG: macros.fatG,
-    externalId: null,
+    productRef: null,
   );
 }

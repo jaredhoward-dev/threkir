@@ -277,7 +277,23 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// identity, never an instant: it is only ever assigned from the `diary_day`
   /// helpers, which step through `DateTime(y, m, d + n)` so a 23- or 25-hour
   /// DST day cannot repeat or skip one.
-  String get _viewDate => resolveDiaryDate(_pinnedDate, DateTime.now());
+  String get _viewDate =>
+      resolveDiaryDate(_pinnedDate, DateTime.now(), _latestDate);
+
+  /// The store is newest first, so only the rows past today are read.
+  String get _latestDate {
+    final now = DateTime.now();
+    final today = isoDateOf(now);
+    return latestDiaryDate(
+      widget.store.rows
+          .map((r) => r['started_at'] as String?)
+          .takeWhile((at) {
+        final t = at == null ? null : DateTime.tryParse(at);
+        return t != null && isoDateOf(t).compareTo(today) > 0;
+      }),
+      now,
+    );
+  }
 
   /// The day the resident cache (`_targets`, `_exerciseMinutes`, the store
   /// window) was last filled for. Resuming after it has rolled re-fetches.
@@ -543,7 +559,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             proteinG: e.proteinG,
             carbsG: e.carbsG,
             fatG: e.fatG,
-            externalId: e.externalId,
+            productRef: e.productRef,
           ),
       ],
     );
@@ -623,6 +639,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           proteinG: it.proteinG,
           carbsG: it.carbsG,
           fatG: it.fatG,
+          productRef: it.productRef,
         );
       }
       await _maybeSync();
@@ -819,7 +836,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             proteinG: e.proteinG,
             carbsG: e.carbsG,
             fatG: e.fatG,
-            externalId: e.externalId,
+            productRef: e.productRef,
           ),
       ],
     );
@@ -1182,9 +1199,9 @@ class _NutritionScreenState extends State<NutritionScreen>
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 tooltip: l10n.nutritionDayNext,
-                onPressed: canStepForward(_viewDate, now)
-                    ? () =>
-                        _goToDay(stepDiaryDate(_viewDate, 1, DateTime.now()))
+                onPressed: canStepForward(_viewDate, now, _latestDate)
+                    ? () => _goToDay(stepDiaryDate(
+                        _viewDate, 1, DateTime.now(), _latestDate))
                     : null,
               ),
               if (!_viewingToday)

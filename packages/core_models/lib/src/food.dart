@@ -21,6 +21,7 @@ class FoodEntry {
     this.saturatedFatG,
     this.cholesterolMg,
     this.isPublic = false,
+    this.productRef,
     this.externalId,
     this.lastModifiedAt,
     this.createdAt,
@@ -43,6 +44,10 @@ class FoodEntry {
   final double? saturatedFatG;
   final double? cholesterolMg;
   final bool isPublic;
+
+  /// Catalogue product the entry was logged from, `<source>:<code>`. Repeats
+  /// freely; [externalId] is the key of one write (decisions § 3108).
+  final String? productRef;
   final String? externalId;
   final DateTime? lastModifiedAt;
   final DateTime? createdAt;
@@ -62,8 +67,20 @@ class FoodEntry {
         saturatedFatG: (row[FoodLogRow.colSaturatedFatG] as num?)?.toDouble(),
         cholesterolMg: (row[FoodLogRow.colCholesterolMg] as num?)?.toDouble(),
         isPublic: (row[FoodLogRow.colIsPublic] as bool?) ?? false,
+        productRef: _productRefOf(row),
         externalId: row[FoodLogRow.colExternalId] as String?,
         lastModifiedAt: parseIsoStrictValue(row[FoodLogRow.colLastModifiedAt]),
         createdAt: parseIsoStrictValue(row[FoodLogRow.colCreatedAt]),
       );
+}
+
+final _catalogueId = RegExp('^(off|usda):');
+
+/// Rows cached on a phone or backed up before migration 20280304100000 hold
+/// the product in `external_id`.
+String? _productRefOf(Map<String, dynamic> row) {
+  final ref = row[FoodLogRow.colProductRef] as String?;
+  if (ref != null) return ref;
+  final legacy = row[FoodLogRow.colExternalId] as String?;
+  return legacy != null && _catalogueId.hasMatch(legacy) ? legacy : null;
 }

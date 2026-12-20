@@ -267,10 +267,7 @@ class _ShellApi extends _Api {
       const [];
 
   @override
-  Future<List<cm.FoodLogRow>> fetchFoodLog({
-    required DateTime from,
-    required DateTime to,
-  }) async =>
+  Future<List<cm.FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
       const [];
 }
 

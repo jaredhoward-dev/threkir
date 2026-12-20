@@ -76,6 +76,7 @@
 		entryTimestampFor,
 		isDiaryToday,
 		isoDateOf,
+		latestDiaryDate,
 		msUntilNextLocalMidnight,
 		resolveDiaryDate,
 		stepDiaryDate,
@@ -106,6 +107,8 @@
 	let viewDate = $state(isoDateOf(new Date()));
 	let todayIso = $state(isoDateOf(new Date()));
 	let yesterdayIso = $state(stepDiaryDate(isoDateOf(new Date()), -1, new Date()));
+	// Tomorrow when an entry is dated there, else today; null until asked.
+	let latestDay = $state<string | null>(null);
 	let authReady = $state(false);
 	// Deliberately plain `let`, not `$state`: the URL effect below writes them
 	// and must not re-run on its own writes.
@@ -183,22 +186,48 @@
 		authReady = true;
 	});
 
+	/// Claude can log a meal up to a day ahead, so the diary opens tomorrow when
+	/// something is there. A failed read leaves today as the last day.
+	async function probeLatestDay() {
+		const now = new Date();
+		const today = isoDateOf(now);
+		const ahead = diaryWindow(
+			isoDateOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)),
+		);
+		const res = ahead
+			? await fetchFoodLogWithError(ahead.startIso, ahead.endIso).catch(() => null)
+			: null;
+		if (isoDateOf(new Date()) !== today) return;
+		latestDay = latestDiaryDate(res?.entries.map((e) => e.started_at) ?? [], now);
+	}
+
 	// The URL owns which day is shown, so a back-filled day is linkable and the
 	// browser's back button steps days. `?date=` is resolved fail-closed —
 	// a malformed or future value lands on today rather than an empty day.
 	$effect(() => {
 		const requested = page.url.searchParams.get(DIARY_DATE_PARAM);
 		const now = new Date();
-		todayIso = isoDateOf(now);
-		yesterdayIso = stepDiaryDate(todayIso, -1, now);
-		const next = resolveDiaryDate(requested, now);
+		const today = isoDateOf(now);
+		todayIso = today;
+		yesterdayIso = stepDiaryDate(today, -1, now);
+		// A later day can only be answered once the probe has been.
+		if (latestDay === null && requested !== null && requested > today) {
+			if (authReady) untrack(() => void probeLatestDay());
+			return;
+		}
+		const next = resolveDiaryDate(requested, now, latestDay ?? today);
 		viewDate = next;
 		if (!authReady || next === loadedDate) return;
 		loadedDate = next;
 		// The fetch is a side effect of the URL changing, not a dependency of it:
 		// untracked so `load`'s own synchronous reads (`viewDate`, the auth store)
 		// cannot re-arm the effect that just wrote them.
-		untrack(() => void load());
+		untrack(
+			() =>
+				void load().then(() => {
+					if (latestDay === null) void probeLatestDay();
+				}),
+		);
 	});
 
 	// The effect above is the ONLY thing that recomputed the day, and it fires on
@@ -229,8 +258,10 @@
 			// Re-resolved from the URL, not stepped from `viewDate`: a bare
 			// `/nutrition` means "today" and must follow the clock onto the new day,
 			// while an explicit past `?date=` stays exactly where it is and only
-			// changes its label. Writing these does not re-arm the effect above —
-			// it reads neither.
+			// changes its label. `latestDay` does re-run the effect above, which
+			// finds this day already loaded.
+			latestDay = iso;
+			void probeLatestDay();
 			const next = resolveDiaryDate(page.url.searchParams.get(DIARY_DATE_PARAM), now);
 			if (next !== viewDate) {
 				viewDate = next;
@@ -432,10 +463,11 @@
 	let prevDayBtn = $state<HTMLButtonElement | null>(null);
 
 	async function stepForward() {
-		const next = stepDiaryDate(viewDate, 1, new Date());
-		// Landing on today disables the button that was just pressed, which would
-		// drop focus to the document body. Hand it to its sibling instead.
-		const willDisable = next === todayIso;
+		const last = latestDay ?? todayIso;
+		const next = stepDiaryDate(viewDate, 1, new Date(), last);
+		// Landing on the last day disables the button that was just pressed, which
+		// would drop focus to the document body. Hand it to its sibling instead.
+		const willDisable = next === last;
 		await goToDay(next);
 		if (willDisable) prevDayBtn?.focus();
 	}
@@ -738,7 +770,7 @@
 	);
 
 	const isViewingToday = $derived(viewDate === todayIso);
-	const canGoForward = $derived(viewDate < todayIso);
+	const canGoForward = $derived(viewDate < (latestDay ?? todayIso));
 	const dayLabel = $derived(
 		isViewingToday
 			? m('dash.today')

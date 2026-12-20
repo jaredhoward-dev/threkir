@@ -3,6 +3,9 @@ import 'package:core_models/core_models.dart';
 
 import 'local_gym_store.dart';
 
+/// How many entries the History timeline holds, newest first.
+const int kActivityTimelineLimit = 200;
+
 /// Assemble the unified History timeline from the three offline-first local
 /// stores, newest-first. This replaces the old server-backed
 /// `ApiClient.fetchActivities` so History always reflects every modality the
@@ -29,7 +32,7 @@ List<ActivityRow> buildLocalActivities({
   required List<Run> runs,
   required List<StoredGymWorkout> workouts,
   required List<Map<String, dynamic>> foods,
-  int limit = 200,
+  int limit = kActivityTimelineLimit,
 }) {
   final out = <ActivityRow>[];
 

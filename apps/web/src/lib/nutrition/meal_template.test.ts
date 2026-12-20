@@ -142,8 +142,8 @@ test('templateFromEntries coerces numeric strings and rejects NaN macros', () =>
 	assert.equal(d.items[0].proteinG, null);
 });
 
-test('templateFromEntries preserves the Open Food Facts external_id', () => {
-	const d = templateFromEntries('x', [entry('Oats', { external_id: 'off:123' })]);
+test('templateFromEntries preserves the Open Food Facts product', () => {
+	const d = templateFromEntries('x', [entry('Oats', { product_ref: 'off:123' })]);
 	assert.equal(d.items[0].externalId, 'off:123');
 });
 
@@ -199,7 +199,7 @@ test('entriesFromTemplate slot is null when nothing supplies one', () => {
 	assert.equal(inputs[0].mealSlot, null);
 });
 
-test('entriesFromTemplate carries macros + external_id through', () => {
+test('entriesFromTemplate carries macros + the product through', () => {
 	const inputs = entriesFromTemplate(
 		tpl([
 			pitem(0, 'Oats', {
@@ -218,7 +218,7 @@ test('entriesFromTemplate carries macros + external_id through', () => {
 		proteinG: 10,
 		carbsG: 54,
 		fatG: 6,
-		externalId: 'off:42',
+		productRef: 'off:42',
 	});
 });
 

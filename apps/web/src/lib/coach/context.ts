@@ -17,6 +17,7 @@ import type { Database } from '../database.types';
 import type { MessageKey } from '../i18n/messages';
 import { dbError } from '../core/supabase_error';
 import { distinctExerciseCount } from '../gym/gym_prs';
+import { isKnownTimeZone, wallClockIn } from '../social/zoned_time';
 import { pickCurrentPlan, plansFollowing } from '../training/plan_current';
 import type { CoachPlanScope } from './types';
 
@@ -691,15 +692,17 @@ export async function buildContext(
 	// bounds the worst case (a power-logger).
 	const nutritionLane = (async (): Promise<NutritionSummary | null> => {
 		if (healthConsentGranted && coachContextAllows('nutrition_7d', disclosureVersion)) {
-			const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+			// A day over the window, which is cut to the runner's own days below.
+			const from = new Date(Date.now() - 8 * 86_400_000).toISOString();
 			const { data: foodRows } = await supabase
 				.from(TABLES.food_log)
 				.select('started_at, calories, protein_g, carbs_g, fat_g')
 				.eq('user_id', userId)
-				.gte('started_at', sevenDaysAgo)
+				.gte('started_at', from)
 				.order('started_at', { ascending: false })
 				.limit(200);
-			return summarizeNutrition((foodRows ?? []) as FoodLogRow[], new Date());
+			const zone = (await settingsLane).time_zone;
+			return summarizeNutrition((foodRows ?? []) as FoodLogRow[], new Date(), zone);
 		}
 		return null;
 	})();
@@ -854,22 +857,37 @@ interface FoodLogRow {
 	fat_g: number | null;
 }
 
+/// Days since the epoch of the calendar date `ms` falls on in `zone`.
+function dayNumberIn(ms: number, zone: string): number {
+	const { year, month, day } = wallClockIn(ms, zone);
+	return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
 /// Roll a window of food-log rows into 7-day daily averages. Pure +
-/// unit-tested. Returns null when nothing falls in the trailing 7-day
-/// window so the key is omitted (self-hiding). Averages divide the
+/// unit-tested. The window is the runner's own calendar days, today and the
+/// six before it, in `timeZone` (the `time_zone` pref; UTC when unset or
+/// unknown, as the Claude connector reads it), so an evening meal counts on
+/// the day it was eaten. Returns null when nothing falls in the window so the
+/// key is omitted (self-hiding). Averages divide the
 /// macro total by the number of DAYS LOGGED (not row count), so the
 /// figure reads as "on a day you log, you average X".
 export function summarizeNutrition(
 	rows: FoodLogRow[],
 	now: Date,
+	timeZone: unknown,
 ): NutritionSummary | null {
-	const cutoff = now.getTime() - 7 * 86_400_000;
+	const zone = typeof timeZone === 'string' && isKnownTimeZone(timeZone) ? timeZone : 'UTC';
+	const today = dayNumberIn(now.getTime(), zone);
+	const days = new Set<number>();
 	const recent = rows.filter((r) => {
 		const t = new Date(r.started_at).getTime();
-		return Number.isFinite(t) && t >= cutoff;
+		if (!Number.isFinite(t)) return false;
+		const day = dayNumberIn(t, zone);
+		if (day > today || day <= today - 7) return false;
+		days.add(day);
+		return true;
 	});
 	if (recent.length === 0) return null;
-	const days = new Set<string>();
 	let cal = 0;
 	let calN = 0;
 	let pro = 0;
@@ -879,7 +897,6 @@ export function summarizeNutrition(
 	let fat = 0;
 	let fatN = 0;
 	for (const r of recent) {
-		days.add(r.started_at.slice(0, 10));
 		if (r.calories != null) {
 			cal += r.calories;
 			calN++;

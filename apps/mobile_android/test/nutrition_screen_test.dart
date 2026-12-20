@@ -907,6 +907,31 @@ void _diaryDayTests() {
     }
   });
 
+  testWidgets('an entry dated tomorrow opens tomorrow, and no day past it',
+      (tester) async {
+    final f = await _store('day_ahead_');
+    final n = DateTime.now();
+    await tester.runAsync(() => f.store.createLocal(
+          startedAt: DateTime(n.year, n.month, n.day + 1, 8),
+          itemName: 'Race breakfast',
+          mealSlot: 'breakfast',
+          calories: 500,
+        ));
+    try {
+      await tester.pumpWidget(_app(f.store));
+      await tester.pump();
+      expect(find.text('Race breakfast'), findsNothing);
+      await tester.tap(find.byTooltip('Next day'));
+      await tester.pump();
+      expect(find.text('Race breakfast'), findsOneWidget);
+      final next = tester.widget<IconButton>(find.ancestor(
+          of: find.byTooltip('Next day'), matching: find.byType(IconButton)));
+      expect(next.onPressed, isNull);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('stepping back shows yesterday, its entries, and the hint',
       (tester) async {
     final f = await _store('day_back_');

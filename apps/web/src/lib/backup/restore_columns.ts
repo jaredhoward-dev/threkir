@@ -127,6 +127,7 @@ export const FOOD_LOG_RESTORE_COLUMNS = {
 	item_name: true,
 	last_modified_at: true,
 	meal_slot: true,
+	product_ref: true,
 	protein_g: true,
 	saturated_fat_g: true,
 	sodium_mg: true,

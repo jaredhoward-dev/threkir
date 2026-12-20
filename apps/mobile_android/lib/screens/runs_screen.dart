@@ -366,17 +366,7 @@ class _RunsScreenState extends State<RunsScreen>
     final foodStore = widget.foodStore;
     if (foodStore != null) {
       try {
-        final now = DateTime.now();
-        final weekStart = DateTime(now.year, now.month, now.day - 6);
-        final tomorrow = DateTime(now.year, now.month, now.day + 1);
-        final fresh = await api
-            .fetchFoodLog(from: weekStart, to: tomorrow)
-            .timeout(kBackendLoadTimeout);
-        await foodStore.replaceFromServer(
-          [for (final r in fresh) r.toJson()],
-          windowStart: weekStart,
-          windowEnd: tomorrow,
-        );
+        await foodStore.refreshRecent(api).timeout(kBackendLoadTimeout);
       } catch (e) {
         failed = true;
         debugPrint('History food hydrate failed: $e');

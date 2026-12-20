@@ -15455,6 +15455,9 @@ export interface FoodEntry {
 	saturated_fat_g: number | null;
 	cholesterol_mg: number | null;
 	is_public: boolean;
+	/// Catalogue product the entry was logged from, `<source>:<code>`. Repeats
+	/// freely, unlike `external_id`, which is the key of one write (§ 3108).
+	product_ref: string | null;
 	external_id: string | null;
 	last_modified_at: string;
 	created_at: string;
@@ -15473,7 +15476,7 @@ export interface FoodEntryInput {
 	saturated_fat_g?: number | null;
 	cholesterol_mg?: number | null;
 	started_at?: string;
-	external_id?: string | null;
+	product_ref?: string | null;
 }
 
 /// Food entries whose `started_at` falls in the half-open window
@@ -15524,7 +15527,7 @@ export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntry>
 		saturated_fat_g: input.saturated_fat_g ?? null,
 		cholesterol_mg: input.cholesterol_mg ?? null,
 		started_at: input.started_at ?? now,
-		external_id: input.external_id ?? null,
+		product_ref: input.product_ref ?? null,
 		last_modified_at: now,
 	};
 	markListsStale('history');
@@ -15738,7 +15741,7 @@ export async function logMealTemplate(
 		carbs_g: it.carbsG,
 		fat_g: it.fatG,
 		started_at: startedAt,
-		external_id: it.externalId,
+		product_ref: it.productRef,
 		last_modified_at: nowIso,
 	}));
 	markListsStale('history');
@@ -15935,7 +15938,7 @@ export async function logRecipe(
 		carbs_g: input.carbsG,
 		fat_g: input.fatG,
 		started_at: startedAt,
-		external_id: input.externalId,
+		product_ref: input.productRef,
 		last_modified_at: nowIso,
 	});
 	if (error) throw dbError(error);

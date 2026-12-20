@@ -280,6 +280,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
       sodiumMg: m.sodiumMg?.toDouble(),
       saturatedFatG: m.saturatedFatG?.toDouble(),
       cholesterolMg: m.cholesterolMg?.toDouble(),
+      productRef: '${r.source.name}:${r.code}',
     );
   }
 
@@ -311,6 +312,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
   }) async {
     setState(() {
       _saving = true;
@@ -332,6 +334,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
         sodiumMg: sodiumMg,
         saturatedFatG: saturatedFatG,
         cholesterolMg: cholesterolMg,
+        productRef: productRef,
       );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {

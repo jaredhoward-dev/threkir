@@ -78,6 +78,30 @@ void main() {
     expect(canStepForward('2026-08-12', now), isTrue);
   });
 
+  test('latestDiaryDate reaches tomorrow only when an entry is dated there', () {
+    String at(int d, int h) => DateTime(2026, 8, d, h).toUtc().toIso8601String();
+    expect(latestDiaryDate([], now), '2026-08-13');
+    expect(latestDiaryDate([at(13, 23), at(12, 9), null, 'bad'], now),
+        '2026-08-13');
+    expect(latestDiaryDate([at(13, 8), at(14, 0)], now), '2026-08-14');
+    expect(latestDiaryDate([at(15, 8)], now), '2026-08-13');
+    expect(
+        latestDiaryDate([DateTime(2027, 1, 1, 7).toUtc().toIso8601String()],
+            DateTime(2026, 12, 31, 20)),
+        '2027-01-01');
+  });
+
+  test('a later last day opens tomorrow and nothing past it', () {
+    const last = '2026-08-14';
+    expect(resolveDiaryDate('2026-08-14', now, last), '2026-08-14');
+    expect(resolveDiaryDate('2026-08-15', now, last), '2026-08-13');
+    expect(resolveDiaryDate(null, now, last), '2026-08-13');
+    expect(stepDiaryDate('2026-08-13', 1, now, last), '2026-08-14');
+    expect(stepDiaryDate('2026-08-14', 1, now, last), '2026-08-14');
+    expect(canStepForward('2026-08-13', now, last), isTrue);
+    expect(canStepForward('2026-08-14', now, last), isFalse);
+  });
+
   test('diaryWindow spans local midnight to the next local midnight', () {
     final w = diaryWindow('2026-08-13');
     expect(w, isNotNull);

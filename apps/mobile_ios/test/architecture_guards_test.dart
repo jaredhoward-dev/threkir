@@ -5306,7 +5306,11 @@ void main() {
           if (at < 0) break;
           from = at + 1;
           final before = src.substring(0, at).trimRight();
-          if (before.endsWith('.') || before.endsWith('`')) continue;
+          if (before.endsWith('.') ||
+              before.endsWith('`') ||
+              before.endsWith('await')) {
+            continue;
+          }
           var depth = 0;
           var i = src.indexOf('(', at);
           for (; i < src.length; i++) {

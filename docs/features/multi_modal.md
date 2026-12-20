@@ -827,7 +827,9 @@ redaction-boundary guarantees are pinned by
 > `lib/local_activities.dart` (`buildLocalActivities` over `LocalRunStore` +
 > `LocalGymStore` + `LocalFoodStore`) — offline-first, always all modalities,
 > and live (a run/lift/meal logged from the Log FAB shows at once); History
-> hydrates the gym + food stores itself on mount. Chips appear once the gym
+> hydrates the gym + food stores itself on mount, the food one with the newest
+> 200 entries of any date (the timeline's own cap), so a meal dated weeks back
+> from the web or Claude shows. Chips appear once the gym
 > store is wired in (multi-modal home shell) AND a second modality has data —
 > empty-kind chips hidden; a gym-/meal-only user still sees their timeline
 > rather than a "no runs" dead-end. **Every chip — including Runs — is the

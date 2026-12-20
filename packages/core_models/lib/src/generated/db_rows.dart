@@ -3085,6 +3085,7 @@ class FoodLogRow {
   static const String colSodiumMg = 'sodium_mg';
   static const String colSaturatedFatG = 'saturated_fat_g';
   static const String colCholesterolMg = 'cholesterol_mg';
+  static const String colProductRef = 'product_ref';
 
   final String id;
   final String userId;
@@ -3104,6 +3105,7 @@ class FoodLogRow {
   final double? sodiumMg;
   final double? saturatedFatG;
   final double? cholesterolMg;
+  final String? productRef;
 
   const FoodLogRow({
     required this.id,
@@ -3124,6 +3126,7 @@ class FoodLogRow {
     this.sodiumMg,
     this.saturatedFatG,
     this.cholesterolMg,
+    this.productRef,
   });
 
   factory FoodLogRow.fromJson(Map<String, dynamic> json) => FoodLogRow(
@@ -3145,6 +3148,7 @@ class FoodLogRow {
     sodiumMg: _toDoubleOrNull(json['sodium_mg']),
     saturatedFatG: _toDoubleOrNull(json['saturated_fat_g']),
     cholesterolMg: _toDoubleOrNull(json['cholesterol_mg']),
+    productRef: json['product_ref'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3166,6 +3170,7 @@ class FoodLogRow {
     colSodiumMg: sodiumMg,
     colSaturatedFatG: saturatedFatG,
     colCholesterolMg: cholesterolMg,
+    colProductRef: productRef,
   };
 
   FoodLogRow copyWith({
@@ -3187,6 +3192,7 @@ class FoodLogRow {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
   }) => FoodLogRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -3206,6 +3212,7 @@ class FoodLogRow {
     sodiumMg: sodiumMg ?? this.sodiumMg,
     saturatedFatG: saturatedFatG ?? this.saturatedFatG,
     cholesterolMg: cholesterolMg ?? this.cholesterolMg,
+    productRef: productRef ?? this.productRef,
   );
 }
 

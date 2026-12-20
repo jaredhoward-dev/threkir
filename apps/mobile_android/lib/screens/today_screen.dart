@@ -456,15 +456,7 @@ class _TodayScreenState extends State<TodayScreen>
       });
     }
     try {
-      final now = DateTime.now();
-      final weekStart = DateTime(now.year, now.month, now.day - 6);
-      final tomorrow = DateTime(now.year, now.month, now.day + 1);
-      final fresh = await api.fetchFoodLog(from: weekStart, to: tomorrow);
-      await widget.foodStore.replaceFromServer(
-        [for (final r in fresh) r.toJson()],
-        windowStart: weekStart,
-        windowEnd: tomorrow,
-      );
+      await widget.foodStore.refreshRecent(api);
     } catch (e) {
       debugPrint('dashboard food hydrate failed: $e');
     }

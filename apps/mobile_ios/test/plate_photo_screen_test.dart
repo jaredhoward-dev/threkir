@@ -32,6 +32,7 @@ class _FakeStore extends LocalFoodStore {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
     bool isPublic = false,
   }) async {
     saved.add({'item_name': itemName, 'meal_slot': mealSlot, 'calories': calories});
@@ -56,6 +57,7 @@ class _RecordingStore extends LocalFoodStore {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
     bool isPublic = false,
   }) async {
     saved.add({

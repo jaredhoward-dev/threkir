@@ -17,6 +17,13 @@ class _FakeFoodApi extends ApiClient {
   Set<String> failedUpdates = const {};
   Set<String> failedDeletes = const {};
 
+  final productRefs = <String?>[];
+  List<FoodLogRow> recent = const [];
+
+  @override
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
+      recent.take(limit).toList();
+
   @override
   Future<FoodLogRow> logFood({
     String? id,
@@ -33,10 +40,11 @@ class _FakeFoodApi extends ApiClient {
     double? saturatedFatG,
     double? cholesterolMg,
     bool isPublic = false,
-    String? externalId,
+    String? productRef,
     DateTime? lastModifiedAt,
   }) async {
     calls.add('create:$id');
+    productRefs.add(productRef);
     if (failedCreates.contains(id)) throw StateError('create failed');
     return FoodLogRow(
       id: id ?? 'server-generated',
@@ -49,7 +57,7 @@ class _FakeFoodApi extends ApiClient {
       carbsG: carbsG,
       fatG: fatG,
       isPublic: isPublic,
-      externalId: externalId,
+      productRef: productRef,
       lastModifiedAt: lastModifiedAt ?? DateTime.now().toUtc(),
       createdAt: DateTime.now().toUtc(),
     );
@@ -287,6 +295,75 @@ void main() {
       expect(store.rows, isEmpty,
           reason: 'tombstones don\'t appear in the live list');
       expect(store.hasPending, isTrue);
+    });
+  });
+
+  group('product reference', () {
+    test('the same food logs twice, each push carrying its product', () async {
+      for (var i = 0; i < 2; i++) {
+        await store.createLocal(
+            startedAt: DateTime.utc(2026, 6, 1, 8 + i),
+            itemName: 'Oats',
+            productRef: 'off:111');
+      }
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.productRefs, ['off:111', 'off:111']);
+      expect(store.hasPending, isFalse);
+      expect(store.rows, hasLength(2));
+    });
+
+    test('a restored row from before product_ref pushes its product', () async {
+      await store.restoreFromBackup([
+        {
+          'row': {..._serverRow('old-1'), 'external_id': 'usda:9'},
+          'last_modified_at': DateTime.utc(2026, 6, 1).toIso8601String(),
+        },
+      ]);
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.productRefs, ['usda:9']);
+    });
+  });
+
+  group('refreshRecent', () {
+    FoodLogRow server(String id, DateTime at) =>
+        FoodLogRow.fromJson(_serverRow(id, startedAt: at)..['user_id'] = 'u');
+
+    test('brings in a meal dated weeks ago, and one dated tomorrow', () async {
+      final now = DateTime.now().toUtc();
+      final api = _FakeFoodApi()
+        ..recent = [
+          server('ahead', now.add(const Duration(days: 1))),
+          server('old', now.subtract(const Duration(days: 25))),
+        ];
+      await store.refreshRecent(api);
+      expect([for (final r in store.rows) r['id']], ['ahead', 'old']);
+    });
+
+    test('a page short of the limit is the whole log, so a deleted row goes',
+        () async {
+      await store.replaceFromServer([
+        _serverRow('gone', startedAt: DateTime.utc(2026, 1, 1)),
+      ]);
+      await store.refreshRecent(
+          _FakeFoodApi()..recent = [server('kept', DateTime.utc(2026, 6, 1))]);
+      expect([for (final r in store.rows) r['id']], ['kept']);
+    });
+
+    test('a full page keeps rows older than it, and at its edge', () async {
+      final edge = DateTime.utc(2026, 5, 1);
+      await store.replaceFromServer([
+        _serverRow('older', startedAt: DateTime.utc(2026, 4, 1)),
+        _serverRow('same-meal', startedAt: edge),
+        _serverRow('gone', startedAt: DateTime.utc(2026, 5, 2)),
+      ]);
+      await store.replaceFromServer([
+        _serverRow('new', startedAt: DateTime.utc(2026, 5, 3)),
+        _serverRow('edge', startedAt: edge),
+      ], fetchLimit: 2);
+      expect({for (final r in store.rows) r['id']},
+          {'new', 'edge', 'same-meal', 'older'});
     });
   });
 
