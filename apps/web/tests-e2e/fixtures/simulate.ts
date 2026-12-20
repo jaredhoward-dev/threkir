@@ -265,6 +265,22 @@ export async function scoreRunOnServer(runId: string): Promise<void> {
 	}
 }
 
+/// Puts a run's `unclaimed` park course times on the boards, as the owner's
+/// Add to board does (`claim_park_course_effort`). A run that follows no
+/// course's route is timed `unclaimed` (decisions § 3095), so a spec whose
+/// run has no route calls this after `scoreRunOnServer` when it reads a
+/// board or a place.
+export async function addCourseTimesToBoard(runId: string): Promise<void> {
+	const { error } = await getAdminClient()
+		.from('global_segment_efforts')
+		.update({ state: 'ok' })
+		.eq('run_id', runId)
+		.eq('state', 'unclaimed');
+	if (error) {
+		throw new Error(`simulate.addCourseTimesToBoard failed: ${error.message}`);
+	}
+}
+
 export async function deleteRun(runId: string): Promise<void> {
 	const admin = getAdminClient();
 	// Try to remove the gzipped track from Storage too, if any. List
