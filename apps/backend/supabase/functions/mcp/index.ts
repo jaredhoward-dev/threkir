@@ -22,7 +22,7 @@ import { parseAgeState } from './age_gate.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
-import type { SessionPlanDetailRow, SessionPlanListRow, SessionWorkoutRow } from './sessions.ts';
+import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
@@ -174,11 +174,11 @@ const handler = makeMcpHandler({
   ownSessionPlanTitles: async (token, userId, planIds) => {
     const { data, error } = await userClient(token)
       .from('session_plans')
-      .select('id, title')
+      .select('id, title, club_id, from_club_template')
       .eq('author_id', userId)
       .in('id', planIds);
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
-    return new Map((data ?? []).map((p) => [p.id, p.title]));
+    return new Map((data ?? []).map((p) => [p.id, { title: p.title, written_by: planAuthor(p) }]));
   },
   // The RPC because the role cannot read gym_workouts.metadata, which names
   // the plan a session followed.

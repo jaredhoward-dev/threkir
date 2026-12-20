@@ -9,7 +9,7 @@
 /// text Claude reads. The tools exist only while the flag is on; the functions
 /// read the same flag, so one switch governs both.
 
-import { UUID_PATTERN } from './sessions.ts';
+import { PLAN_MAX_ITEMS, UUID_PATTERN } from './sessions.ts';
 import { REQUEST_ID_SCHEMA } from './training_writes.ts';
 
 export const PLAN_WRITE_MAX_BLOCKS = 20;
@@ -50,7 +50,7 @@ export type PlanCreatePayload = {
   equipment?: string | null;
   wait_between_steps?: boolean | null;
   blocks: PlanWriteBlock[];
-  request_id?: string | null;
+  request_id: string;
 };
 
 /// A field left out keeps its stored value; null clears it.
@@ -174,6 +174,17 @@ const BLOCK_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/// An update may send back what get_session_plan returned: a block the editor
+/// saved with no moves, and a plan past create's limits, up to what the read
+/// returns whole (the function holds the real bounds).
+const BLOCK_UPDATE_SCHEMA = {
+  ...BLOCK_SCHEMA,
+  properties: {
+    ...BLOCK_SCHEMA.properties,
+    items: { type: 'array', minItems: 0, maxItems: PLAN_MAX_ITEMS, items: ITEM_SCHEMA },
+  },
+} as const;
+
 const PLAN_PROPERTIES = {
   title: {
     type: 'string',
@@ -200,7 +211,7 @@ const PLAN_PROPERTIES = {
 export const PLAN_CREATE_SCHEMA = {
   type: 'object',
   properties: { ...PLAN_PROPERTIES, request_id: REQUEST_ID_SCHEMA },
-  required: ['title', 'blocks'],
+  required: ['title', 'blocks', 'request_id'],
   additionalProperties: false,
 } as const;
 
@@ -211,9 +222,12 @@ export const PLAN_UPDATE_SCHEMA = {
     updated_at: { type: 'string', minLength: 1, description: 'The plan\'s updated_at, exactly as get_session_plan returned it.' },
     ...PLAN_PROPERTIES,
     blocks: {
-      ...PLAN_PROPERTIES.blocks,
+      type: 'array',
+      minItems: 0,
+      maxItems: PLAN_MAX_ITEMS + 1,
+      items: BLOCK_UPDATE_SCHEMA,
       description:
-        `Every block and item, in order: one not listed is deleted. Leave blocks out to keep the sequence as it is. At most ${PLAN_WRITE_MAX_ITEMS} items in all.`,
+        `Every block and item, in order: one not listed is deleted. Leave blocks out to keep the sequence as it is. A block may be empty, as the editor allows. At most ${PLAN_WRITE_MAX_ITEMS} items and ${PLAN_WRITE_MAX_BLOCKS} blocks, or as many as the plan already has when that is more (up to ${PLAN_MAX_ITEMS}).`,
     },
   },
   required: ['plan_id', 'updated_at'],
@@ -221,7 +235,7 @@ export const PLAN_UPDATE_SCHEMA = {
 } as const;
 
 export const PLAN_CREATE_DESCRIPTION =
-  'Creates a new personal session plan (a yoga, pilates, mobility or circuit routine to follow along) in Threkir: blocks that each repeat "rounds" times, with timed items (hold, flow, rest: duration_s) or counted ones (reps: reps). Check list_session_plans first and reuse or change a plan that already fits. Never use it for a run: following a plan records no run and completes no planned workout, so a planned run belongs in the training plan, where it is tracked (a short warm-up jog inside a routine is fine). Never use it for a lifting session with loads: a plan cannot record weights, and a load written into a name or cue is lost. A plan that is really either of those is refused. If you have no tool that can do what the runner asked, say so instead of saving a plan in its place. Send a fresh request_id with every new plan, so that retrying a call whose reply was lost returns the first plan instead of making a second. Returns the plan id and its updated_at. Claude can create at most 50 plans a day, and none once the runner has 200 personal plans.';
+  'Creates a new personal session plan (a yoga, pilates, mobility or circuit routine to follow along) in Threkir: blocks that each repeat "rounds" times, with timed items (hold, flow, rest: duration_s) or counted ones (reps: reps). Check list_session_plans first and reuse or change a plan that already fits. Never use it for a run: following a plan records no run and completes no planned workout, so a planned run belongs in the training plan, where it is tracked (a short warm-up jog inside a routine is fine). Never use it for a lifting session with loads: a plan cannot record weights, and a load written into a name or cue is lost. A plan that is really either of those is refused. If you have no tool that can do what the runner asked, say so instead of saving a plan in its place. Send a fresh request_id with every new plan (it is required), so that retrying a call whose reply was lost returns the first plan instead of making a second. Returns the plan id and its updated_at. Claude can create at most 50 plans a day, and none once the runner has 200 personal plans.';
 
 export const PLAN_UPDATE_DESCRIPTION =
-  'Changes one of your own personal session plans. Anything you leave out keeps its value, so a rename needs only plan_id, updated_at and title; null clears a field. "blocks", when you send it, is the whole sequence: a block or item you do not list is deleted. The "plan" get_session_plan returns can be edited and sent back as these arguments; keep the block_id and item_id of everything you keep, so a session in progress on the plan can still resume. Within a block or item you send with its id, a field left out also keeps its value. Pass the updated_at that get_session_plan returned; if the plan changed since, nothing is saved and you should read it again. Do not turn a plan into a run or a lifting session with loads (see create_session_plan). Club plans, plans shared publicly and plans a club class follows cannot be changed.';
+  'Changes one of your own personal session plans. Anything you leave out keeps its value, so a rename needs only plan_id, updated_at and title; null clears a field. "blocks", when you send it, is the whole sequence: a block or item you do not list is deleted. The "plan" get_session_plan returns can be edited and sent back as these arguments; keep the block_id and item_id of everything you keep, so a session in progress on the plan can still resume. Within a block or item you send with its id, a field left out also keeps its value. When about.blocks_editable is false the plan is too large to send back whole: leave blocks out and change only its title, discipline, equipment or wait_between_steps. Pass the updated_at that get_session_plan returned; if the plan changed since, nothing is saved and you should read it again. Do not turn a plan into a run or a lifting session with loads (see create_session_plan). Club plans, plans shared publicly and plans a club class follows cannot be changed.';

@@ -6,11 +6,14 @@
 
 import { fromJsonSchema } from 'npm:@modelcontextprotocol/server@2.5.0';
 
-interface SchemaNode {
-  properties?: Readonly<Record<string, SchemaNode>>;
-  items?: SchemaNode;
-  additionalProperties?: unknown;
-}
+/// Any JSON Schema, `as const` literals included: the index signature keeps a
+/// leaf such as `{ type: 'string' }` from reading as an unrelated type.
+type SchemaNode = {
+  readonly properties?: { readonly [key: string]: SchemaNode };
+  readonly items?: SchemaNode;
+  readonly additionalProperties?: unknown;
+  readonly [keyword: string]: unknown;
+};
 
 /// Where each unknown field sits, e.g. `blocks[0].items[1].weight_kg`, counted
 /// as JSON counts.

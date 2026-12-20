@@ -108,7 +108,7 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
     },
     ownSessionPlanTitles: (token, userId, ids) => {
       log('ownSessionPlanTitles', token, userId, ids);
-      return Promise.resolve(new Map(userId === 'user-a' && ids.includes(PLAN_A) ? [[PLAN_A, 'Hip opener']] : []));
+      return Promise.resolve(new Map(userId === 'user-a' && ids.includes(PLAN_A) ? [[PLAN_A, { title: 'Hip opener', written_by: 'you' as const }]] : []));
     },
     listSessionPlans: (token, userId, opts) => {
       log('listSessionPlans', token, userId, opts);
@@ -190,7 +190,7 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
     dep: 'listWorkoutSessions',
     token: TOKEN,
     userId: 'user-a',
-    args: { fromIso: '2026-12-01T00:00:00.000Z', toExclusiveIso: '2026-12-18T00:00:00.000Z', planId: PLAN_A, limit: 5 },
+    args: { fromIso: '2026-12-01T00:00:00.000Z', toExclusiveIso: '2026-12-18T00:00:00.000Z', planId: PLAN_A, limit: 6 },
   });
   assertEquals(calls[1], { dep: 'ownSessionPlanTitles', token: TOKEN, userId: 'user-a', args: [PLAN_A] });
   assertEquals(result.structuredContent, {
@@ -199,6 +199,7 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
     time_zone: 'UTC',
     time_zone_known: false,
     time_zone_note: TIME_ZONE_UNKNOWN_NOTE,
+    truncated: false,
     sessions: [{
       workout_id: WORKOUT_A,
       started_at: '2026-12-17T07:00:00Z',
@@ -206,6 +207,7 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
       local_time: '07:00',
       plan_id: PLAN_A,
       plan_title: 'Hip opener',
+      written_by: 'you',
       duration_s: 900,
       adherence: 'partial',
       checkin: null,
@@ -248,7 +250,7 @@ Deno.test('list_workout_sessions defaults to the 30 days ending today and 30 ses
     fromIso: '2026-11-19T00:00:00.000Z',
     toExclusiveIso: '2026-12-19T00:00:00.000Z',
     planId: null,
-    limit: 30,
+    limit: 31,
   });
 });
 
@@ -354,7 +356,7 @@ Deno.test('get_workout_session: another user\'s session is a specific not-found,
 Deno.test('list_session_plans reads the token\'s user\'s own plans with the limit asked for', async () => {
   const { handler, calls } = setup();
   const result = await call(handler, 'list_session_plans', { limit: 10 });
-  assertEquals(calls, [{ dep: 'listSessionPlans', token: TOKEN, userId: 'user-a', args: { limit: 10 } }]);
+  assertEquals(calls, [{ dep: 'listSessionPlans', token: TOKEN, userId: 'user-a', args: { limit: 11 } }]);
   assertEquals(result.structuredContent.plans, [{
     plan_id: PLAN_A,
     title: 'Hip opener',
@@ -474,6 +476,7 @@ Deno.test('parseStepResults drops malformed entries instead of passing them thro
 Deno.test('a session followed from someone else\'s plan keeps the title it was logged with', () => {
   const s = summarizeWorkoutSession({ ...WORKOUT, plan_id: PLAN_B, title: 'Club flow', adherence: 'bogus', step_results: [] }, new Map(), 'UTC');
   assertEquals(s.plan_title, 'Club flow');
+  assertEquals(s.written_by, 'unknown');
   assertEquals(s.adherence, null);
   assertEquals(s.steps_total, 0);
 });
@@ -599,4 +602,47 @@ Deno.test('a malformed check-in is dropped rather than guessed', () => {
     assertEquals(parseCheckin(bad), null, JSON.stringify(bad));
   }
   assertEquals(parseCheckin({ label: ' Back ', score: 0 }), { label: 'Back', score: 0 });
+});
+
+Deno.test('a session followed from a club-written plan of the runner\'s says so', () => {
+  const own = new Map([[PLAN_A, { title: 'Hip opener', written_by: 'club' as const }]]);
+  assertEquals(summarizeWorkoutSession(WORKOUT, own, 'UTC').written_by, 'club');
+});
+
+Deno.test('the session and plan lists read one past the limit and say when they were cut', async () => {
+  const many = (n: number) => Array.from({ length: n }, (_, i) => ({ ...WORKOUT, id: `w${i}` }));
+  const deps = (rows: number) => {
+    let asked = 0;
+    const handler = makeMcpHandler({
+      enabled: true,
+      resource: RESOURCE,
+      allowedOrigins: [],
+      checkSession: () => Promise.resolve('live'),
+      listRecentRuns: () => Promise.resolve([]),
+      readTrainingPrefs: () => Promise.resolve(null),
+      listPlanWorkouts: () => Promise.resolve([]),
+      listPersonalRecords: () => Promise.resolve([]),
+      listWorkoutSessions: (_t: string, _u: string, opts: { limit: number }) => {
+        asked = opts.limit;
+        return Promise.resolve(many(Math.min(rows, opts.limit)));
+      },
+      getWorkoutSession: () => Promise.resolve(null),
+      ownSessionPlanTitles: () => Promise.resolve(new Map()),
+      listSessionPlans: (_t: string, _u: string, opts: { limit: number }) =>
+        Promise.resolve(Array.from({ length: Math.min(rows, opts.limit) }, (_, i) => ({ ...PLAN, id: `p${i}` }))),
+      getSessionPlan: () => Promise.resolve(null),
+      spendToolCall: () => Promise.resolve({ allowed: true }),
+      recordToolCall: () => Promise.resolve(),
+      readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
+      now: () => NOW,
+    } as unknown as McpDeps);
+    return { handler, asked: () => asked };
+  };
+  for (const [rows, truncated] of [[3, false], [4, true]] as const) {
+    const d = deps(rows);
+    const s = (await call(d.handler, 'list_workout_sessions', { limit: 3 })).structuredContent;
+    assertEquals([d.asked(), s.truncated, s.sessions.length], [4, truncated, 3]);
+    const p = (await call(d.handler, 'list_session_plans', { limit: 3 })).structuredContent;
+    assertEquals([p.truncated, p.plans.length], [truncated, 3]);
+  }
 });

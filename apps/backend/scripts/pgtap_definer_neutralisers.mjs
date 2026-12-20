@@ -2998,7 +2998,7 @@ as $neutralised$
      and (p_plan_id is null or g.metadata ->> 'session_plan_id' = p_plan_id)
      and ${mine('g')}
    order by g.started_at desc
-   limit least(greatest(coalesce(p_limit, 30), 1), 100);
+   limit least(greatest(coalesce(p_limit, 30), 1), 101);
 $neutralised$;`,
       subject: 'gym_workouts g',
       witness: {

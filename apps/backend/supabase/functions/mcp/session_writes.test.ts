@@ -24,8 +24,11 @@ const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role
 
 const PLAN: PlanCreatePayload = {
   title: 'Morning A',
+  request_id: 'request-0001',
   blocks: [{ name: 'Circuit', rounds: 2, items: [{ movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true }] }],
 };
+
+const { request_id: _request, ...CHANGES } = PLAN;
 
 interface Opts {
   enabled?: boolean | 'throws';
@@ -138,10 +141,10 @@ Deno.test('create sends the token and the plan as Claude wrote it', async () => 
 
 Deno.test('update passes the plan id and the updated_at Claude read, and refuses a bad id without calling', async () => {
   const { handler, calls } = setup();
-  const ok = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...PLAN });
+  const ok = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...CHANGES });
   assert(!ok.result.isError, JSON.stringify(ok));
   assertEquals(calls[0].args.slice(0, 2), [PLAN_ID, UPDATED_AT]);
-  const bad = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: 'yesterday', ...PLAN });
+  const bad = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: 'yesterday', ...CHANGES });
   assert(bad.result.isError);
   assertEquals(calls.length, 1);
 });
@@ -165,7 +168,7 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
   ];
   for (const [code, message, expected] of cases) {
     const { handler } = setup({ fail: new PlanWriteError(code, message) });
-    const res = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...PLAN });
+    const res = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...CHANGES });
     assert(res.result.isError, code);
     assertStringIncludes(res.result.content[0].text, expected);
   }
@@ -215,6 +218,7 @@ Deno.test('create drops ids Claude copied from another plan', async () => {
   const { handler, calls } = setup();
   const res = await call(handler, 'create_session_plan', {
     title: 'Copy',
+    request_id: 'request-0002',
     blocks: [{ block_id: BLOCK_ID, items: [{ item_id: ITEM_ID, movement_name: 'A', kind: 'hold', duration_s: 20 }] }],
   });
   assert(!res.result?.isError, JSON.stringify(res));
@@ -269,6 +273,7 @@ const STORED: SessionPlanDetailRow = {
   blocks: [
     { id: BLOCK_ID, position: 0, name: 'Circuit', rounds: 3, rest_between_s: 15, rest_between_rounds_s: null },
     { id: '3d000000-0000-4000-8000-0000000000b2', position: 1, name: null, rounds: 1, rest_between_s: null, rest_between_rounds_s: 0 },
+    { id: '3d000000-0000-4000-8000-0000000000b4', position: 2, name: 'Empty', rounds: 1, rest_between_s: null, rest_between_rounds_s: null },
   ],
   items: [
     { id: ITEM_ID, block_id: BLOCK_ID, position: 0, movement_name: 'Side plank', kind: 'hold', duration_s: 20, reps: null, per_side: true, tempo: '3-1-1', cue: 'Hips high' },
@@ -331,6 +336,8 @@ Deno.test('an unknown field is refused by name at every level, before anything i
 
 Deno.test('create passes request_id on, and a repeat says nothing new was added', async () => {
   const { handler, calls } = setup({ repeated: true });
+  const missing = await call(handler, 'create_session_plan', { title: 'T', blocks: PLAN.blocks });
+  assert(missing.error || missing.result.isError, 'a create without request_id is refused');
   const res = await call(handler, 'create_session_plan', { ...PLAN, request_id: 'retry-0001' });
   assertEquals((calls[0].args[0] as PlanCreatePayload).request_id, 'retry-0001');
   assertEquals(res.result.structuredContent.repeated, true);
@@ -340,6 +347,29 @@ Deno.test('create passes request_id on, and a repeat says nothing new was added'
   assertEquals(calls.length, 1);
 });
 
+Deno.test('a plan past create\'s limits goes back whole; one past what the read returns says to leave blocks out', async () => {
+  const items = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `3d000000-0000-4000-8000-${String(i).padStart(12, '0')}`, block_id: BLOCK_ID, position: i, movement_name: `Move ${i}`,
+      kind: 'hold', duration_s: 30, reps: null, per_side: false, tempo: null, cue: null,
+    }));
+  const big = { ...STORED, blocks: [STORED.blocks[0]], items: items(150) };
+  const { handler, calls } = setup({ plan: big });
+  const read = (await call(handler, 'get_session_plan', { plan_id: PLAN_ID })).result.structuredContent;
+  assertEquals([read.about.blocks_editable, read.about.note], [true, null]);
+  const sent = await call(handler, 'update_session_plan', read.plan);
+  assert(!sent.error && !sent.result.isError, JSON.stringify(sent));
+  assertEquals(calls.length, 1);
+
+  const huge = setup({ plan: { ...big, items: items(301) } });
+  const cut = (await call(huge.handler, 'get_session_plan', { plan_id: PLAN_ID })).result.structuredContent;
+  assertEquals(cut.about.blocks_editable, false);
+  assertStringIncludes(cut.about.note, 'without "blocks"');
+  const { blocks: _, ...own } = cut.plan;
+  const rename = await call(huge.handler, 'update_session_plan', own);
+  assert(!rename.error && !rename.result.isError, JSON.stringify(rename));
+});
+
 Deno.test('the descriptions say where runs and lifting go, what omission means, and that titles carry no date', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t as unknown as Record<string, never>]));
   const create = JSON.stringify(byName.get('create_session_plan'));
@@ -347,6 +377,7 @@ Deno.test('the descriptions say where runs and lifting go, what omission means, 
     assertStringIncludes(create, phrase);
   }
   assertStringIncludes(JSON.stringify(byName.get('update_session_plan')), 'Anything you leave out keeps its value');
+  assertStringIncludes(JSON.stringify(byName.get('delete_session_plan')), 'only after they say yes');
 });
 
 Deno.test('the function never holds the secret key and the writes go through the definer functions', async () => {
