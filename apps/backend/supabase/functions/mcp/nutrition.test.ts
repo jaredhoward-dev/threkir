@@ -82,7 +82,7 @@ function setup(o: Opts = {}) {
       calls.push({ dep: 'listFoodLog', token, userId, args });
       return Promise.resolve(userId === 'user-a' ? (o.rows ?? ROWS) : []);
     },
-    readNutritionInputs: () => Promise.reject(new Error('not read here')),
+    readNutritionTargets: () => Promise.reject(new Error('not read here')),
   };
   const deps: McpDeps = {
     enabled: true,

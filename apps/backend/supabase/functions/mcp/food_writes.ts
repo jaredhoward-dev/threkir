@@ -53,7 +53,7 @@ export type FoodWritePayload = {
   started_at?: string | null;
   meal_slot?: MealSlot | null;
   entries: FoodWriteEntry[];
-  request_id?: string | null;
+  request_id: string;
 };
 
 export type FoodChanges = Partial<FoodWriteEntry> & { started_at?: string };
@@ -80,7 +80,7 @@ export type UpdateFoodResult = {
 export type DeleteFoodResult = {
   deleted: FoodLogEntry;
   /// The log_food arguments that log the entry again, with a new entry id.
-  undo: { started_at: string; entries: FoodWriteEntry[] };
+  undo: { started_at: string; request_id: string; entries: FoodWriteEntry[] };
   day: FoodDay | null;
 };
 
@@ -126,7 +126,7 @@ export function foodPayload(args: FoodWritePayload): FoodWritePayload {
   return {
     started_at: args.started_at ?? null,
     meal_slot: args.meal_slot ?? null,
-    request_id: args.request_id ?? null,
+    request_id: args.request_id,
     entries: args.entries.map((e) => ({
       item_name: e.item_name,
       meal_slot: e.meal_slot ?? null,
@@ -226,7 +226,7 @@ export const updateFoodText = (r: UpdateFoodResult): string =>
   `Changed ${named(r.entry)}. To undo, call update_food_entry with "undo". ${dayText(r.day)}`;
 
 export const deleteFoodText = (r: DeleteFoodResult): string =>
-  `Deleted ${named(r.deleted)}. To undo, call log_food with "undo" and a new request_id. ${dayText(r.day)}`;
+  `Deleted ${named(r.deleted)}. To undo, call log_food with "undo" exactly as it is. ${dayText(r.day)}`;
 
 const SLOT = { type: ['string', 'null'], enum: [...MEAL_SLOTS, null] } as const;
 const amount = (maximum: number, description: string) =>
@@ -277,7 +277,7 @@ export const FOOD_WRITE_SCHEMA = {
     },
     request_id: REQUEST_ID_SCHEMA,
   },
-  required: ['entries'],
+  required: ['entries', 'request_id'],
   additionalProperties: false,
 } as const;
 

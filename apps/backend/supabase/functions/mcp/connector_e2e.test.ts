@@ -437,20 +437,24 @@ Deno.test({
 
       ok(
         await runnerMcp.call('log_food', {
+          request_id: crypto.randomUUID(),
           entries: [{ item_name: loggedItem, meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 50, fat_g: 5, is_estimate: true }],
         }),
         'log_food',
       );
       refused(
-        await runnerMcp.call('log_food', { entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000, is_estimate: false }] }),
+        await runnerMcp.call('log_food', { request_id: crypto.randomUUID(), entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000, is_estimate: false }] }),
         'log_food past the calorie cap',
       );
-      const slip = ok(await runnerMcp.call('log_food', { entries: [{ item_name: 'E2E slip', calories: 90, is_estimate: true }] }), 'log_food to correct');
+      const slip = ok(await runnerMcp.call('log_food', { request_id: crypto.randomUUID(), entries: [{ item_name: 'E2E slip', calories: 90, is_estimate: true }] }), 'log_food to correct');
       const entry_id = slip.logged[0].entry_id;
       const changed = ok(await runnerMcp.call('update_food_entry', { entry_id, calories: 95, is_estimate: false }), 'update_food_entry');
       assertEquals([changed.entry.calories, changed.undo.calories], [95, 90], 'the change and its undo');
       refused(await alexMcp.call('delete_food_entry', { entry_id }), "delete_food_entry on another user's entry");
-      ok(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry');
+      const removed = ok(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry');
+      const back = ok(await runnerMcp.call('log_food', removed.undo), 'its undo logs it again');
+      const twice = ok(await runnerMcp.call('log_food', removed.undo), 'the undo sent twice');
+      assertEquals([back.repeated, twice.repeated], [false, true], 'a retried undo logs the entry once');
       refused(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry twice');
     });
 

@@ -25,6 +25,7 @@ import {
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
 import { targetsReply } from './nutrition_targets.ts';
+import { reportFailure } from './failures.ts';
 import {
   deleteFoodText,
   FOOD_DELETE_SCHEMA,
@@ -105,7 +106,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
     {
       title: 'Nutrition targets and what is left',
       description:
-        `Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does: from your nutrition plan when one covers the day, otherwise from your body metrics, activity level and goal plus the calories of that day's runs and gym sessions. "targets" is null when you have none set: say so, never invent one. "left" is null when an entry lacks that value; then only "left_at_most" is known. Read "notes" and pass on what they say. Calories and fat are limits; protein and carbs are amounts to reach. Water is kept in the app only and cannot be read. Needs health data consent turned on in Threkir.`,
+        `Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does: from your nutrition plan when one covers the day, otherwise from your body metrics, activity level and goal plus the calories of that day's runs and gym sessions. Your weight, height, age and sex are not sent, only the targets. "targets" is null when you have none set, and "unknown" says what is missing: say so, never invent one. "left" is null when an entry lacks that value; then only "left_at_most" is known. Read "notes" and pass on what they say. Calories and fat are limits; protein and carbs are amounts to reach. Water is kept in the app only and cannot be read. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<{ date?: string }>({
         type: 'object',
         properties: {
@@ -127,12 +128,9 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
       const w = foodLogWindow({ from: date, to: date }, day);
       if (!w.ok) return toolError(`"date" is not a real date in YYYY-MM-DD form: ${date}`);
       if (date > addDays(day.todayIso, 1)) return toolError('"date" can be at most tomorrow.');
-      const { fromIso, toExclusiveIso } = w.window;
-      const [inputs, rows] = await Promise.all([
-        nutrition.readNutritionInputs(auth.token, date, { fromIso, toExclusiveIso }),
-        nutrition.listFoodLog(auth.token, auth.extra.userId, { fromIso, toExclusiveIso, limit: FOOD_LOG_MAX_ROWS }),
-      ]);
-      return textResult(null, targetsReply(inputs, daySummary(date, rows), day.timeZone));
+      const row = await nutrition.readNutritionTargets(auth.token, date);
+      if (row === null) return toolError(NUTRITION_CONSENT_ERROR);
+      return textResult(null, targetsReply(row));
     },
   );
 }
@@ -162,7 +160,8 @@ export function registerFoodWriteTools(
       });
       const summary: DaySummary = daySummary(w.date, rows);
       return { ...summary, time_zone: tz };
-    } catch {
+    } catch (e) {
+      await reportFailure(deps.reportFailure, 'food day totals', e);
       return null;
     }
   };
@@ -172,7 +171,7 @@ export function registerFoodWriteTools(
     {
       title: 'Log food',
       description:
-        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries eaten at one time, default now, at most a day ahead and 30 days back. Before calling, tell the runner the foods, portions and amounts you are about to save and get their yes; when the amounts are your own estimate, say that you are estimating, offer to use a label or a portion size instead, and send is_estimate true. Leave out any amount nobody knows. Never log a "correction" or "adjustment" entry: fix a wrong entry with update_food_entry or delete_food_entry. Calories that cannot fit the macros sent are refused. Entries are private to you. Returns what was logged and where the day now stands. Each call adds new entries, so do not repeat a call that succeeded; send a fresh request_id with every meal, so that retrying a call whose reply was lost returns the first result instead of logging the meal twice. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
+        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries eaten at one time, default now, at most a day ahead and 30 days back. Before calling, tell the runner the foods, portions and amounts you are about to save and get their yes; when the amounts are your own estimate, say that you are estimating, offer to use a label or a portion size instead, and send is_estimate true. Leave out any amount nobody knows. Never log a "correction" or "adjustment" entry: fix a wrong entry with update_food_entry or delete_food_entry. Calories that cannot fit the macros sent are refused. Entries are private to you. Returns what was logged and where the day now stands. Each call adds new entries, so do not repeat a call that succeeded. request_id is required: make a new one for every meal and send the same one only to retry a call whose reply was lost, which then returns the first result instead of logging the meal twice; the same request_id with another meal is refused. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
       annotations: WRITE,
     },
@@ -224,7 +223,7 @@ export function registerFoodWriteTools(
     {
       title: 'Delete a food log entry',
       description:
-        'Deletes one food log entry that Claude logged (logged_by_claude in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again) and where the day now stands.',
+        'Deletes one food log entry that Claude logged (logged_by_claude in list_food_log) in the last 30 days, such as a duplicate or a food that was not eaten. Ask the runner first. To fix an amount, use update_food_entry; never log a "correction" entry to cancel one out. Entries the runner logged in Threkir can only be deleted there. Returns the entry, "undo" (the log_food arguments that log it again, with a request_id of their own: send them unchanged, and a retry cannot log the entry twice) and where the day now stands.',
       inputSchema: fromJsonSchema<{ entry_id: string }>(FOOD_DELETE_SCHEMA),
       annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
@@ -237,7 +236,7 @@ export function registerFoodWriteTools(
       const deleted = res.value;
       const result = {
         deleted: foodLogEntry(deleted, tz),
-        undo: { started_at: deleted.started_at, entries: [writeEntryOf(deleted)] },
+        undo: { started_at: deleted.started_at, request_id: crypto.randomUUID(), entries: [writeEntryOf(deleted)] },
         day: await dayAfter(auth.token, auth.extra.userId, deleted.started_at, tz),
       };
       return { content: [{ type: 'text' as const, text: deleteFoodText(result) }], structuredContent: result };

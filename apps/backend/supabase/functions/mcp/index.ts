@@ -24,7 +24,7 @@ import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus 
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import type { SessionPlanDetailRow, SessionPlanListRow, SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
-import type { NutritionInputs } from './nutrition_targets.ts';
+import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
@@ -268,14 +268,12 @@ const handler = makeMcpHandler({
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
       return (data ?? []) as FoodLogRow[];
     },
-    // An RPC: the role holds no grant on body_metrics, user_profiles, the
-    // settings bag or nutrition_plans.
-    readNutritionInputs: async (token, day, { fromIso, toExclusiveIso }) => {
-      const { data, error } = await userClient(token)
-        .rpc('mcp_nutrition_inputs', { p_day: day, p_from: fromIso, p_to: toExclusiveIso });
-      if (error) throw new Error(error.code ?? 'nutrition_inputs_read_failed');
-      if (data === null) throw new Error('nutrition_inputs_unavailable');
-      return data as unknown as NutritionInputs;
+    // The database works the targets out and returns no body metric: the role
+    // holds no grant on body_metrics, user_profiles or the settings bag.
+    readNutritionTargets: async (token, day) => {
+      const { data, error } = await userClient(token).rpc('mcp_nutrition_targets', { p_day: day });
+      if (error) throw new Error(error.code ?? 'nutrition_targets_read_failed');
+      return data as unknown as NutritionTargetsRow | null;
     },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
