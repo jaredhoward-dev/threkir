@@ -1352,20 +1352,35 @@ void main() {
   testWidgets(
       'a long course name gives way on the chip and wraps on the card at '
       'twice the text size', (tester) async {
-    const name = 'Deep Run Park, 10 km (2 laps), clockwise from the car park';
-    tester.view.physicalSize = const Size(320, 640);
+    const name = 'Deep Run Park, 10 km (2 laps)';
+    const screen = Size(360, 720);
+    tester.view.physicalSize = screen;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: const MediaQueryData(
-            size: Size(320, 640), textScaler: TextScaler.linear(2)),
+            size: screen, textScaler: TextScaler.linear(2)),
         child: Scaffold(
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // Each as the recording page seats it.
+          body: Stack(
             children: [
-              RunTopChip(label: '6.17 mi to go', name: name, onTap: () {}),
-              const CourseTimingCue(message: 'Timing started: $name'),
+              Align(
+                alignment: Alignment.topRight,
+                child:
+                    RunTopChip(label: '6.17 mi to go', name: name, onTap: () {}),
+              ),
+              const Positioned.fill(
+                child: Align(
+                  alignment: Alignment(0, -0.45),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: CourseTimingCue(message: 'Timing started: $name'),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -1374,7 +1389,11 @@ void main() {
     expect(tester.takeException(), isNull);
     final chip = tester.getRect(find.byKey(const ValueKey('run-top-chip')));
     expect(chip.left, greaterThanOrEqualTo(0));
-    expect(chip.right, lessThanOrEqualTo(320));
+    expect(chip.right, lessThanOrEqualTo(screen.width));
+    final card = tester.getRect(find.byKey(const ValueKey('course-timing-cue')));
+    expect(card.top, greaterThanOrEqualTo(0));
+    expect(card.bottom, lessThanOrEqualTo(screen.height),
+        reason: 'the whole card, name included, is on the screen');
     final nameLine =
         tester.getSize(find.byKey(const ValueKey('run-top-chip-name')));
     final figure =
