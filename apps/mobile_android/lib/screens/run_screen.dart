@@ -66,6 +66,7 @@ import '../hr_prescription_gate.dart';
 import '../workout_target_label.dart';
 import '../in_progress_recovery.dart' show inProgressStats;
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/list_format.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../live_broadcaster.dart';
@@ -6459,7 +6460,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               return Semantics(
                 container: true,
                 button: true,
-                label: l10n.runIdleOptionsSet(set.join(', ')),
+                label: l10n.runIdleOptionsSet(formatList(l10n, set)),
                 onTap: _openIdleOptions,
                 excludeSemantics: true,
                 child: button,
