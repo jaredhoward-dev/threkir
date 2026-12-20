@@ -191,13 +191,15 @@ test('the screen names food logging, behind its switch and health-data consent, 
 		'the cannot line points at the change heading the screen shows');
 });
 
-test('the screen names the training writes: a run the runner reports, and a move within the week', () => {
+test('the screen names the training writes: a run the runner reports, and changes to planned workouts', () => {
 	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeTraining'));
 	const line = en['oauthConsent.changeTraining'];
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /log a run you tell it you did/);
 	assert.match(line, /no GPS or heart rate/);
-	assert.match(line, /another day of its week/);
+	assert.match(line, /move, edit, add or skip them/);
+	assert.match(line, /can be undone/);
+	assert.match(line, /goes to your coach first/);
 	assert.match(line, /default visibility for new runs/);
 	assert.match(line, /anyone can see it and your followers are notified/);
 });
