@@ -68,7 +68,7 @@ test.describe('/dashboard', () => {
 	test('goal create + delete round-trip: + Add goal → fill distance → Save → goal-card visible → Delete', async ({
 		page
 	}) => {
-		// Goals live in user_settings.prefs.goals (a jsonb array).
+		// Goals live in two settings, `weekly_mileage_goal_m` and `run_goals`.
 		// The dashboard surfaces them as goal-cards with a progress
 		// ring. "+ Add goal" opens the editor modal; filling
 		// distance + clicking Save persists to user_settings + makes
@@ -80,12 +80,8 @@ test.describe('/dashboard', () => {
 		await page.waitForLoadState('networkidle');
 
 		// runner's seed has `weekly_mileage_goal_m=50000` which the
-		// dashboard surfaces as a synthetic week-period goal-card.
-		// IMPORTANT: creating a *real* week-period distance goal would
-		// REPLACE the synthetic one (see `displayGoals` derived in
-		// dashboard/DashboardView.svelte), so we create a Month-period goal —
-		// the synthetic stays + the real one is added → count goes
-		// from 1 → 2.
+		// dashboard shows as the weekly distance goal's card. A month goal is
+		// added beside it, so the count goes from 1 to 2.
 		const initialCount = await page.locator('.goal-card').count();
 
 		// ── Create ──
@@ -93,7 +89,6 @@ test.describe('/dashboard', () => {
 		await expect(page.locator('.modal-header h2', { hasText: 'Edit goal' }))
 			.toBeVisible({ timeout: 5_000 });
 
-		// Switch period to Month (synthetic-replacement guard).
 		await page
 			.locator('.modal')
 			.getByRole('button', { name: 'Month', exact: true })
@@ -108,9 +103,6 @@ test.describe('/dashboard', () => {
 		await expect(page.locator('.goal-card')).toHaveCount(initialCount + 1);
 
 		// ── Delete via the editor ──
-		// Two cards visible (synthetic Week + new Month). Click the
-		// Month one — clicking the synthetic instead navigates to
-		// /settings/preferences (it's its only edit affordance).
 		await page
 			.locator('.goal-card')
 			.filter({ hasText: 'Month' })

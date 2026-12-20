@@ -193,7 +193,12 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 		cache.writeDevice(userId, deviceId, device);
 		await drainPending(cache, userId, deviceId);
 
-		return { universal, device };
+		// Read back: a change made offline has just been sent, or is still
+		// queued, and the rows read above hold neither.
+		return {
+			universal: cache.readUniversal(userId) ?? universal,
+			device: cache.readDevice(userId, deviceId) ?? device,
+		};
 	} catch {
 		// Network unreachable. Use cached bags so `effective<T>` lookups
 		// resolve to the user's actual settings instead of falling
@@ -204,6 +209,7 @@ export async function loadSettings(userId: string): Promise<LoadedSettings> {
 		return {
 			universal: cachedU !== null ? { ...cachedU } : {},
 			device: cachedD !== null ? { ...cachedD } : {},
+			fromCache: true,
 			...(cachedU === null ? { universalUnknown: true as const } : {}),
 		};
 	}
@@ -310,6 +316,14 @@ async function drainPending(cache: PrefsCache, userId: string, deviceId: string)
 			? pushDevice(cache, userId, deviceId, change.changes)
 			: pushWithoutRefusedHealthPrefs(change.changes, (c) => pushUniversal(cache, userId, c)),
 	);
+	// The bags were just replaced by the server's, which lacks these.
+	for (const { isDevice, changes } of unsent) {
+		if (isDevice) {
+			cache.writeDevice(userId, deviceId, applyPrefsChanges(cache.readDevice(userId, deviceId) ?? {}, changes));
+		} else {
+			cache.writeUniversal(userId, applyPrefsChanges(cache.readUniversal(userId) ?? {}, changes));
+		}
+	}
 	if (unsent.length === queue.length) return;
 	cache.clearPending(userId, deviceId);
 	for (const change of unsent) cache.appendPending(userId, deviceId, change);

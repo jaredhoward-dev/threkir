@@ -242,17 +242,40 @@ export class InMemoryPrefsCache implements PrefsCache {
 	}
 }
 
+/// Declared here rather than in `training/run_goals.ts`, which reads it: the
+/// root layout loads this module, and must not pull a training one in with it.
+export const RUN_GOALS_KEY = 'run_goals';
+
+function isBag(v: unknown): v is PrefsBag {
+	return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function mergeKeys(base: PrefsBag, changes: PrefsBag): PrefsBag {
+	const merged: PrefsBag = { ...base };
+	for (const [k, v] of Object.entries(changes)) {
+		if (v === null || v === undefined) delete merged[k];
+		else merged[k] = v;
+	}
+	return merged;
+}
+
 /// Pure merge helper. Mirrors the in-place loop in the prior
 /// `settings.ts: updateUniversal` and the Dart
 /// `SettingsService.applyPrefsChanges`. Keys whose `changes` value is
 /// `null` or `undefined` are removed from the resulting bag; any
 /// concrete value (including `0`, `''`, `false`) wins. Always returns
 /// a fresh map so callers can store it without aliasing the input.
+///
+/// `run_goals` is the one key merged a level down, goal by goal under the same
+/// rule, as `merge_my_settings` does (decisions § 3112).
 export function applyPrefsChanges(base: PrefsBag, changes: PrefsBag): PrefsBag {
 	const merged: PrefsBag = { ...base };
 	for (const [k, v] of Object.entries(changes)) {
 		if (v === null || v === undefined) delete merged[k];
-		else merged[k] = v;
+		else if (k === RUN_GOALS_KEY && isBag(v)) {
+			const held = merged[k];
+			merged[k] = mergeKeys(isBag(held) ? held : {}, v);
+		} else merged[k] = v;
 	}
 	return merged;
 }

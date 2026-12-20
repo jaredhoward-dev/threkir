@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { formatPace, formatDistance, sourceLabel } from '#lib/core/mock-data.ts';
 	import { sourceColor, sourceInk } from '#lib/runs/source_badge.ts';
 	import { formatDate, formatDateShort, formatDuration, activeFormatLocale } from '#lib/format/time.ts';
@@ -123,7 +122,13 @@
 	import type { PlanWorkout } from '#lib/types.ts';
 	import { loadSettings, peekCachedSettings, effective, updateUniversal } from '#lib/settings/settings.ts';
 	import { relativeAge } from '#lib/runs/pr_recency.ts';
-	import type { LoadedSettings } from '#lib/settings/settings.ts';
+	import type { LoadedSettings, PrefsBag } from '#lib/settings/settings.ts';
+	import {
+		goalMigrationChanges,
+		goalRemoveChanges,
+		goalSaveChanges,
+		goalsFromBag,
+	} from '#lib/training/run_goals.ts';
 	import { fmtKm, fmtPace, formatDistance as formatUnitDistance, formatElevation, formatWeight, setUnit } from '#lib/format/units.svelte.ts';
 	import { fmtOverrun } from '#lib/format/overrun.ts';
 	import { paceMinutesSeconds } from '#lib/format/pace_format.ts';
@@ -135,8 +140,8 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { isPlausibleRunDuration } from '#lib/runs/run_duration.ts';
 	import {
-		loadGoals,
-		saveGoals,
+		loadLocalGoals,
+		clearLocalGoals,
 		evaluateGoal,
 		newGoalId,
 		periodLabel,
@@ -253,11 +258,6 @@
 	let loadError = $state<Error | null>(null);
 	let mileageView = $state<'weekly' | 'monthly' | 'yearly'>('weekly');
 	let sourceFilter = $state<RunSource | 'all'>('all');
-	/// User's weekly mileage goal in metres, from the universal settings
-	/// bag (`weekly_mileage_goal_m` — shared with Android + mobile iOS).
-	/// Null until loaded; null-stays-null if the user hasn't set one yet,
-	/// in which case the progress card hides itself.
-	let weeklyGoalMetres = $state<number | null>(null);
 	let preferredUnit = $state<'km' | 'mi'>('km');
 	let weekStartDay = $state<'monday' | 'sunday'>('monday');
 	let upcomingEvent = $state<Awaited<ReturnType<typeof fetchNextRsvpedEvent>>>(null);
@@ -567,35 +567,12 @@
 			.join(' ');
 	});
 
-	// Multi-metric goals — local-only today, per browser. Load on
-	// mount; every edit writes back synchronously. See `lib/goals.ts`.
+	/// Every goal, from the server's two settings (`run_goals.ts`), the weekly
+	/// distance goal first.
 	let goals = $state<RunGoal[]>([]);
 	let showGoalEditor = $state(false);
 	let editingGoal = $state<RunGoal | null>(null);
 	let confirmDeleteGoalId = $state<string | null>(null);
-
-	/// The legacy `weekly_mileage_goal_m` setting (shared with Android
-	/// via Settings → Preferences) is folded into the same Goals
-	/// section so the dashboard only has ONE goal surface. We surface
-	/// it as a read-only synthetic goal — clicking it routes to
-	/// /settings/training instead of opening the multi-metric
-	/// editor — and skip rendering it if the user already has a
-	/// week-period distance goal of their own.
-	const SYNTHETIC_WEEKLY_GOAL_ID = '__weekly_mileage_pref__';
-	let displayGoals = $derived.by<RunGoal[]>(() => {
-		const userHasWeeklyDistance = goals.some(
-			(g) => g.period === 'week' && (g.distanceMetres ?? 0) > 0,
-		);
-		if (!weeklyGoalMetres || weeklyGoalMetres <= 0 || userHasWeeklyDistance) {
-			return goals;
-		}
-		const synthetic: RunGoal = {
-			id: SYNTHETIC_WEEKLY_GOAL_ID,
-			period: 'week',
-			distanceMetres: weeklyGoalMetres,
-		};
-		return [synthetic, ...goals];
-	});
 
 	/// Today's-workout modal — opened by clicking the today card. Hosted
 	/// on the dashboard directly so we don't need to round-trip through
@@ -640,33 +617,49 @@
 		showGoalEditor = true;
 	}
 
-	function commitGoal(g: RunGoal) {
-		const hasAny =
-			(g.distanceMetres ?? 0) > 0 ||
-			(g.timeSeconds ?? 0) > 0 ||
-			(g.paceSecPerKm ?? 0) > 0 ||
-			(g.runCount ?? 0) > 0;
-		if (!hasAny) {
-			// "Save" on an empty goal is effectively delete.
-			goals = goals.filter((x) => x.id !== g.id);
-		} else {
-			const idx = goals.findIndex((x) => x.id === g.id);
-			if (idx >= 0) goals = goals.map((x, i) => (i === idx ? g : x));
-			else goals = [...goals, g];
+	let savingGoal = $state(false);
+
+	/// Settles once the server has the change or it is queued offline. A
+	/// refusal leaves the editor open with what was typed.
+	async function writeGoals(changesFor: (bag: PrefsBag) => PrefsBag) {
+		const uid = auth.user?.id;
+		if (!uid || savingGoal) return;
+		savingGoal = true;
+		try {
+			const bag = await updateUniversal(uid, changesFor(peekCachedSettings(uid).universal));
+			goals = goalsFromBag(bag);
+			showGoalEditor = false;
+			editingGoal = null;
+		} catch (e) {
+			showToast(m('dash.goalSaveFailed', { error: errorCopy(e, m, 'dash.goalSaveFailed') }), 'error');
+		} finally {
+			savingGoal = false;
 		}
-		saveGoals(auth.user?.id, goals);
-		showGoalEditor = false;
-		editingGoal = null;
 	}
+
+	const commitGoal = (g: RunGoal) => writeGoals((bag) => goalSaveChanges(g, bag, newGoalId()));
 
 	function deleteGoal() {
 		const id = confirmDeleteGoalId;
 		if (!id) return;
-		goals = goals.filter((g) => g.id !== id);
-		saveGoals(auth.user?.id, goals);
 		confirmDeleteGoalId = null;
-		showGoalEditor = false;
-		editingGoal = null;
+		return writeGoals(() => goalRemoveChanges(id));
+	}
+
+	/// Goals this browser kept before they moved to the server, sent there once.
+	/// Only over the server's own copy of the settings: against a saved one, a
+	/// figure set on another device since would read as unset and be replaced.
+	async function moveLocalGoals(uid: string, settings: LoadedSettings) {
+		if (settings.fromCache) return;
+		const local = loadLocalGoals(uid);
+		if (local.length === 0) return;
+		try {
+			const changes = goalMigrationChanges(local, settings.universal, { weeklyIsCopy: false });
+			if (changes !== null) goals = goalsFromBag(await updateUniversal(uid, changes));
+			clearLocalGoals(uid);
+		} catch (e) {
+			console.warn('goals not moved to the account', e);
+		}
 	}
 
 	const sources: { value: RunSource | 'all'; label: string }[] = [
@@ -696,12 +689,9 @@
 	}
 
 	onMount(async () => {
-		// Wait for the auth store to hydrate before reading user-scoped
-		// goals out of localStorage — otherwise auth.user.id is null on
-		// first paint and `loadGoals` returns []. The /coach route uses
-		// the same pattern.
+		// Wait for the auth store to hydrate: auth.user.id is null on first
+		// paint. The /coach route uses the same pattern.
 		await auth.ready();
-		goals = loadGoals(auth.user?.id);
 		const uid = auth.user?.id;
 		// Offline-first: paint every bag-backed widget from the cache before a
 		// single request leaves, so the Fitness + Intensity cards and the
@@ -766,9 +756,9 @@
 		// nothing truthful to render, so state it rather than painting an
 		// empty account over the top of it.
 		loadError = runsRead.error;
-		// A missing bag (new user, or RLS blip) just leaves `weeklyGoalMetres`
-		// null and the goal card hidden.
+		// A missing bag (RLS blip) keeps the goals drawn from the saved copy.
 		if (settingsRead) applyDashboardSettings(settingsRead);
+		if (uid && settingsRead) void moveLocalGoals(uid, settingsRead);
 		if (settingsRead && !settingsRead.universalUnknown) {
 			const stamp = effective<unknown>(settingsRead, PLAN_SUGGESTION_DISMISSED_KEY);
 			recent5kDismissedAt = typeof stamp === 'string' ? stamp : null;
@@ -878,7 +868,7 @@
 	}
 
 	function applyDashboardSettings(settings: LoadedSettings) {
-		weeklyGoalMetres = effective<number>(settings, 'weekly_mileage_goal_m') ?? null;
+		goals = goalsFromBag(settings.universal);
 		const hidden = effective<string[]>(settings, 'hidden_prs');
 		hiddenPrs = Array.isArray(hidden) ? hidden : [];
 		planNudgesDismissed = parseDismissedNudges(effective<unknown>(settings, DISMISSED_NUDGES_KEY));
@@ -1758,14 +1748,14 @@
 
 			<!-- Goals strip: each goal's name and how far along it is, up to
 			     three. The full cards and the editor are on Progress. -->
-			{#if displayGoals.length > 0}
+			{#if goals.length > 0}
 				<a class="card-elevated today-summary" href="/dashboard/progress#goals" data-testid="today-goals-strip">
 					<span class="today-summary-head">
 						<h2>{m('dash.goalsTitle')}</h2>
 						<span class="material-symbols" aria-hidden="true">chevron_right</span>
 					</span>
 					<ul class="goals-strip">
-						{#each displayGoals.slice(0, GOALS_STRIP_MAX) as g (g.id)}
+						{#each goals.slice(0, GOALS_STRIP_MAX) as g (g.id)}
 							{@const p = evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? [])}
 							{@const done = p.overallPercent >= 1}
 							<li>
@@ -1783,7 +1773,7 @@
 							</li>
 						{/each}
 					</ul>
-					{#if displayGoals.length > GOALS_STRIP_MAX}
+					{#if goals.length > GOALS_STRIP_MAX}
 						<p class="goals-strip-more">{m('dash.goalsMore')}</p>
 					{/if}
 				</a>
@@ -1849,7 +1839,7 @@
 				<DashboardWeekLead
 					activities={runs}
 					planWorkouts={planFinished ? null : (planOverview?.workouts ?? null)}
-					weeklyGoal={weeklyGoalTarget(displayGoals)}
+					weeklyGoal={weeklyGoalTarget(goals)}
 					weekStart={weekStartDay}
 					{now}
 					onopensession={(w) => (editingWorkout = w)}
@@ -1933,23 +1923,18 @@
 			     nutrition cards). challenges.md. -->
 			<ChallengesPanel />
 
-			<!-- Multi-metric goals — local-only. Lives directly under the
-			     stat-grid so the "what am I working toward?" lens sits next
-			     to the "where am I right now?" stats. The empty state is the
-			     shared EmptyState card. The legacy `weekly_mileage_goal_m`
-			     setting (still shared with Android via Settings → Preferences)
-			     is surfaced as a synthetic weekly distance goal so it shows
-			     up here without needing a separate card. -->
+			<!-- Goals live directly under the stat-grid so the "what am I working
+			     toward?" lens sits next to the "where am I right now?" stats. -->
 			<section class="goals-section" id="goals">
 				<header class="goals-header">
 					<h2>{m('dash.goalsTitle')}</h2>
-					{#if displayGoals.length > 0}
+					{#if goals.length > 0}
 						<button type="button" class="link-btn" onclick={openNewGoal}>
 							{m('dash.addGoalLink')}
 						</button>
 					{/if}
 				</header>
-				{#if displayGoals.length === 0}
+				{#if goals.length === 0}
 					<EmptyState
 						icon="flag"
 						headingLevel={3}
@@ -1966,16 +1951,14 @@
 					</EmptyState>
 				{:else}
 					<div class="goal-grid">
-						{#each displayGoals as g (g.id)}
+						{#each goals as g (g.id)}
 							{@const p = evaluateGoal(g, runs, new Date(), weekStartDay, planOverview?.workouts ?? [])}
-							{@const isSynthetic = g.id === SYNTHETIC_WEEKLY_GOAL_ID}
 							{@const isDone = p.overallPercent >= 1}
 							<button
 								class="goal-card"
 								class:goal-card-done={isDone}
 								type="button"
-								onclick={() =>
-									isSynthetic ? goto('/settings/training#weekly-distance-goal') : openEditGoal(g)}
+								onclick={() => openEditGoal(g)}
 							>
 								<header class="goal-card-top">
 									<span class="goal-period">{periodLabel(g.period)}</span>
@@ -2010,9 +1993,6 @@
 										</li>
 									{/each}
 								</ul>
-								{#if isSynthetic}
-									<p class="goal-card-footer">{m('dash.fromSettingsEditThere')}</p>
-								{/if}
 							</button>
 						{/each}
 					</div>
@@ -2720,7 +2700,7 @@
 			<button type="button" class="btn btn-secondary" onclick={() => (showGoalEditor = false)}>
 				{m('dash.cancelButton')}
 			</button>
-			<button type="button" class="btn btn-primary" onclick={() => commitGoal(eg)}>
+			<button type="button" class="btn btn-primary" disabled={savingGoal} onclick={() => commitGoal(eg)}>
 				{m('dash.saveButton')}
 			</button>
 		</div>
@@ -3895,12 +3875,6 @@
 		transition: width 0.4s ease;
 	}
 	.goal-target-fill.complete { background: var(--color-success); }
-	.goal-card-footer {
-		margin: var(--space-sm) 0 0;
-		font-size: var(--font-size-section-label);
-		color: var(--color-text-tertiary);
-	}
-
 	/* Goal editor reuses the canonical .modal-* classes from app.css.
 	   Only field-level styling stays local. */
 	:global(.goal-editor-body) { display: grid; gap: var(--space-md); }

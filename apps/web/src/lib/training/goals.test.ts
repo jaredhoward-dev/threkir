@@ -6,8 +6,8 @@ import {
 	periodEnd,
 	weekStartLocal,
 	formatPaceSecPerKm,
-	loadGoals,
-	saveGoals,
+	loadLocalGoals,
+	clearLocalGoals,
 	newGoalId,
 	periodLabel,
 	markedDoneTally,
@@ -407,7 +407,7 @@ test('periodLabel — human-friendly strings', () => {
 	assert.equal(periodLabel('month'), 'This month');
 });
 
-// ─────────────── loadGoals / saveGoals (with localStorage shim) ───────────────
+// ─────────────── loadLocalGoals / clearLocalGoals (with localStorage shim) ───────────────
 
 let storage: Map<string, string>;
 const realLocalStorage =
@@ -447,72 +447,43 @@ afterEach(() => {
 	}
 });
 
-test('loadGoals — empty when no data', () => {
-	assert.deepEqual(loadGoals('user-a'), []);
+test('loadLocalGoals — empty when no data or signed out', () => {
+	assert.deepEqual(loadLocalGoals('user-a'), []);
+	storage.set('run_app.goals_v1:user-a', JSON.stringify([{ id: 'g1', period: 'week', run_count: 3 }]));
+	assert.deepEqual(loadLocalGoals(null), []);
+	assert.deepEqual(loadLocalGoals(undefined), []);
 });
 
-test('saveGoals + loadGoals — round-trip preserves goal fields', () => {
-	const goals: RunGoal[] = [
-		{ id: 'g1', period: 'week', distanceMetres: 30000 },
-		{ id: 'g2', period: 'month', runCount: 12, paceSecPerKm: 300 },
-	];
-	saveGoals('user-a', goals);
-	const back = loadGoals('user-a');
-	assert.equal(back.length, 2);
-	assert.equal(back[0].id, 'g1');
-	assert.equal(back[0].distanceMetres, 30000);
-	assert.equal(back[0].period, 'week');
-	assert.equal(back[1].id, 'g2');
-	assert.equal(back[1].runCount, 12);
-	assert.equal(back[1].paceSecPerKm, 300);
-	assert.equal(back[1].period, 'month');
+test('loadLocalGoals — another user never sees this one’s goals', () => {
+	storage.set('run_app.goals_v1:user-a', JSON.stringify([{ id: 'g1', period: 'week', distance_m: 30000 }]));
+	assert.equal(loadLocalGoals('user-a')[0].distanceMetres, 30000);
+	assert.deepEqual(loadLocalGoals('user-b'), []);
 });
 
-test('loadGoals — keys per-user; another user sees their own data only', () => {
-	saveGoals('user-a', [{ id: 'g1', period: 'week', distanceMetres: 30000 }]);
-	saveGoals('user-b', [{ id: 'g2', period: 'month', runCount: 8 }]);
-	const a = loadGoals('user-a');
-	const b = loadGoals('user-b');
-	assert.equal(a.length, 1);
-	assert.equal(a[0].id, 'g1');
-	assert.equal(b.length, 1);
-	assert.equal(b[0].id, 'g2');
-});
-
-test('loadGoals — null userId returns empty', () => {
-	saveGoals('user-a', [{ id: 'g1', period: 'week', distanceMetres: 30000 }]);
-	assert.deepEqual(loadGoals(null), []);
-	assert.deepEqual(loadGoals(undefined), []);
-});
-
-test('loadGoals — adopts legacy unscoped goals on first load and removes the legacy key', () => {
+test('loadLocalGoals — reads the unscoped key and both wire shapes', () => {
 	storage.set(
 		'run_app.goals_v1',
-		JSON.stringify([{ id: 'g1', period: 'week', distance_m: 30000 }]),
-	);
-	const back = loadGoals('user-a');
-	assert.equal(back.length, 1);
-	assert.equal(back[0].distanceMetres, 30000);
-	// Legacy key should be removed after migration.
-	assert.equal(storage.has('run_app.goals_v1'), false);
-});
-
-test('loadGoals — accepts both legacy camelCase and canonical snake_case wire shapes', () => {
-	storage.set(
-		'run_app.goals_v1:user-a',
 		JSON.stringify([
-			{ id: 'g1', period: 'week', distanceMetres: 25000 }, // camelCase
-			{ id: 'g2', period: 'month', distance_m: 30000 }, // snake_case
+			{ id: 'g1', period: 'week', distanceMetres: 25000 },
+			{ id: 'g2', period: 'month', distance_m: 30000 },
 		]),
 	);
-	const goals = loadGoals('user-a');
+	const goals = loadLocalGoals('user-a');
 	assert.equal(goals[0].distanceMetres, 25000);
 	assert.equal(goals[1].distanceMetres, 30000);
 });
 
-test('loadGoals — corrupt JSON is swallowed and returns empty', () => {
+test('clearLocalGoals — drops this user’s copy and the unscoped one', () => {
+	storage.set('run_app.goals_v1', '[]');
+	storage.set('run_app.goals_v1:user-a', '[]');
+	storage.set('run_app.goals_v1:user-b', '[]');
+	clearLocalGoals('user-a');
+	assert.deepEqual([...storage.keys()], ['run_app.goals_v1:user-b']);
+});
+
+test('loadLocalGoals — corrupt JSON is swallowed and returns empty', () => {
 	storage.set('run_app.goals_v1:user-a', 'not json');
-	assert.deepEqual(loadGoals('user-a'), []);
+	assert.deepEqual(loadLocalGoals('user-a'), []);
 });
 
 test('evaluateGoal — a duration past the ten-day bound counts toward no time or pace target', () => {
