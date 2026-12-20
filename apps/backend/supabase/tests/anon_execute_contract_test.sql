@@ -231,6 +231,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_record_tool_call', true),
   ('mcp_session_workouts', true),
   ('mcp_spend_tool_call', true),
+  ('mcp_tool_failures_summary', true),
   ('mcp_tool_flags', true),
   ('mcp_training_prefs', true),
   ('mcp_update_session_plan', true),
