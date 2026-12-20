@@ -150,16 +150,34 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
         _hrMaxCtl.text,
       ].join('\u0000');
 
-  /// What the steps become with the kind and distance typed so far. The form
-  /// doesn't show them, so [build] says when a save would clear them.
-  WorkoutStructure? _stepsAfter(double? distanceM) => structureAfterTargetEdit(
+  /// What the steps become with the kind, distance and pace typed so far.
+  /// The form doesn't show them, so [build] says when a save would clear them.
+  WorkoutStructure? _stepsAfter(double? distanceM, int? paceSecPerKm) =>
+      structureAfterTargetEdit(
         widget.workout.structure,
         from: (
           kind: widget.workout.kind,
           distanceM: widget.workout.targetDistanceM,
+          paceSecPerKm: widget.workout.targetPaceSecPerKm,
         ),
-        to: (kind: workoutKindDbValue(_kind), distanceM: distanceM),
+        to: (
+          kind: workoutKindDbValue(_kind),
+          distanceM: distanceM,
+          paceSecPerKm: paceSecPerKm,
+        ),
       );
+
+  /// The pace as typed, or the stored one while the field is untouched or
+  /// does not parse yet.
+  int? _typedPaceSecPerKm() {
+    final text = _paceCtl.text.trim();
+    if (text == _initialPaceText) return widget.workout.targetPaceSecPerKm;
+    if (text.isEmpty) return null;
+    final perUnit = _parsePaceMmSs(text);
+    return perUnit == null
+        ? widget.workout.targetPaceSecPerKm
+        : (perUnit / _kmPerUnit).round();
+  }
 
   double? _typedDistanceM() {
     final text = _distanceCtl.text.trim();
@@ -170,7 +188,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
 
   bool get _clearsSteps =>
       readWorkoutStructure(widget.workout.structure) != null &&
-      _stepsAfter(_typedDistanceM()) == null;
+      _stepsAfter(_typedDistanceM(), _typedPaceSecPerKm()) == null;
 
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
@@ -246,11 +264,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 hintText: l10n.workoutEditPaceHint,
                 errorText: _paceError,
               ),
-              onChanged: (_) {
-                if (_paceError != null) {
-                  setState(() => _paceError = null);
-                }
-              },
+              onChanged: (_) => setState(() => _paceError = null),
             ),
             if (_kind != WorkoutKind.rest) ..._targetRangeFields(l10n),
             if (_kind == WorkoutKind.race) ..._raceFields(l10n),
@@ -531,7 +545,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
     }
 
     final stored = widget.workout.structure;
-    final steps = _stepsAfter(distanceM);
+    final steps = _stepsAfter(distanceM, paceSecPerKm);
     final stepsChanged = stored != null &&
         (steps == null ||
             jsonEncode(steps.toJson()) !=

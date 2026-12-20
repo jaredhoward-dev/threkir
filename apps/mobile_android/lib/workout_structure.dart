@@ -157,31 +157,21 @@ WorkoutStructure? readWorkoutStructure(Object? structure) {
 String? unknownPaceWord(Object? word) =>
     word is String && !_recoveryPaces.contains(word) ? word : null;
 
-/// Kinds run as one steady effort, which never carry steps.
+/// Kinds a new workout is given steps for. An easy, long or recovery run may
+/// still carry steps of its own (strides, a marathon-pace finish), so this
+/// decides what a form offers, never whether stored steps are kept.
 bool kindTakesSteps(String kind) =>
     !const ['easy', 'long', 'recovery', 'rest'].contains(kind);
 
-/// What a workout's steps become when its kind or target distance is changed
-/// on a form that doesn't show the steps. A new kind clears them. A new
-/// distance is taken up by the steady part when the steps are measured by
-/// distance and hold no reps; any other steps would contradict it, so they
-/// are cleared. An emptied distance contradicts nothing.
-WorkoutStructure? structureAfterTargetEdit(
-  Object? structure, {
-  required ({String kind, double? distanceM}) from,
-  required ({String kind, double? distanceM}) to,
-}) {
-  final s = readWorkoutStructure(structure);
-  if (s == null || to.kind != from.kind || !kindTakesSteps(to.kind)) {
-    return null;
-  }
-  final target = to.distanceM;
-  if (target == null || target == from.distanceM) return s;
+/// One side of a target edit. [paceSecPerKm] is the workout's own pace.
+typedef TargetEdit = ({String kind, double? distanceM, int? paceSecPerKm});
+
+WorkoutStructure? _withDistance(WorkoutStructure s, double distanceM) {
   final steady = s.steady;
   if (s.repeats != null || steady == null || steady['distance_m'] == null) {
     return null;
   }
-  num rest = target;
+  num rest = distanceM;
   for (final end in [s.warmup, s.cooldown]) {
     if (end == null) continue;
     final d = end['distance_m'];
@@ -194,4 +184,46 @@ WorkoutStructure? structureAfterTargetEdit(
     cooldown: s.cooldown,
     steady: {...steady, 'distance_m': rest},
   );
+}
+
+// The main part carries the workout's pace: the reps, else the steady part.
+// The recorder prefers a step's own pace to the workout's, so a pace left
+// behind there would coach the old one.
+WorkoutStructure? _withPace(WorkoutStructure s, int? pace) {
+  if (s.repeats != null && s.steady != null) return null;
+  if (pace != null && (pace < stepPaceMinS || pace > stepPaceMaxS)) {
+    return null;
+  }
+  final main = s.repeats ?? s.steady;
+  if (main == null) return s;
+  final part = {...main}..remove('pace_sec_per_km');
+  if (pace != null) part['pace_sec_per_km'] = pace;
+  return WorkoutStructure(
+    warmup: s.warmup,
+    cooldown: s.cooldown,
+    repeats: s.repeats == null ? null : part,
+    steady: s.repeats == null ? part : null,
+  );
+}
+
+/// What a workout's steps become when its kind, distance or pace is changed
+/// on a form that doesn't show the steps. A rest day and a new kind clear
+/// them. A new distance is taken up by the steady part when the steps are
+/// measured by distance and hold no reps; a new or cleared pace moves the main
+/// part's pace. Steps a change would contradict are cleared. An emptied
+/// distance contradicts nothing.
+WorkoutStructure? structureAfterTargetEdit(
+  Object? structure, {
+  required TargetEdit from,
+  required TargetEdit to,
+}) {
+  var s = readWorkoutStructure(structure);
+  if (s == null || to.kind == 'rest' || to.kind != from.kind) return null;
+  final target = to.distanceM;
+  if (target != null && target != from.distanceM) {
+    s = _withDistance(s, target);
+    if (s == null) return null;
+  }
+  if (to.paceSecPerKm != from.paceSecPerKm) s = _withPace(s, to.paceSecPerKm);
+  return s;
 }

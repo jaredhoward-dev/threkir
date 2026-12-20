@@ -121,45 +121,30 @@ test('unknownPaceWord names only a word no client can pace', () => {
 	]);
 });
 
-const tempo = {
-	warmup: { distance_m: 1500, pace: 'easy' },
-	steady: { distance_m: 5000, pace_sec_per_km: 270 },
-	cooldown: { distance_m: 1500, pace: 'easy' }
-};
-const reps = { repeats: { count: 6, duration_s: 180, recovery_duration_s: 120, recovery_pace: 'jog' } };
-
-test('an edit that leaves kind and distance alone keeps the steps', () => {
-	const at = { kind: 'interval', distanceM: 9000 };
-	assert.deepEqual(structureAfterTargetEdit(reps, at, at), reps);
-	assert.deepEqual(structureAfterTargetEdit(reps, at, { kind: 'interval', distanceM: null }), reps);
-});
-
-test('a new distance moves the steady part, and clears steps it cannot fit', () => {
-	const from = { kind: 'tempo', distanceM: 8000 };
-	assert.deepEqual(structureAfterTargetEdit(tempo, from, { kind: 'tempo', distanceM: 10000 }), {
-		...tempo,
-		steady: { distance_m: 7000, pace_sec_per_km: 270 }
-	});
-	assert.equal(structureAfterTargetEdit(tempo, from, { kind: 'tempo', distanceM: 3000 }), null);
-	assert.equal(
-		structureAfterTargetEdit(reps, { kind: 'interval', distanceM: 9000 }, { kind: 'interval', distanceM: 10000 }),
-		null
-	);
-	assert.equal(
-		structureAfterTargetEdit(
-			{ ...tempo, warmup: { duration_s: 600, pace: 'easy' } },
-			from,
-			{ kind: 'tempo', distanceM: 10000 }
-		),
-		null
-	);
-});
-
-test('a new kind clears the steps, and broken steps are never kept', () => {
-	const from = { kind: 'tempo', distanceM: 8000 };
-	for (const kind of ['easy', 'interval', 'race', 'rest']) {
-		assert.equal(structureAfterTargetEdit(tempo, from, { kind, distanceM: 8000 }), null);
+interface Side {
+	kind: string;
+	distance_m: number | null;
+	pace_sec_per_km: number | null;
+}
+const edits = (
+	JSON.parse(readFileSync(join(REPO, 'fixtures/workout_structure_cases.json'), 'utf-8')) as {
+		target_edits: { name: string; structure: unknown; from: Side; to: Side; expect: unknown }[];
 	}
-	assert.equal(structureAfterTargetEdit([1], from, from), null);
+).target_edits;
+const side = (x: Side) => ({ kind: x.kind, distanceM: x.distance_m, paceSecPerKm: x.pace_sec_per_km });
+
+test('structureAfterTargetEdit gives every shared case its answer', () => {
+	assert.ok(edits.length >= 15);
+	for (const c of edits) {
+		assert.deepEqual(structureAfterTargetEdit(c.structure, side(c.from), side(c.to)), c.expect, c.name);
+	}
+});
+
+test('a form with no pace field leaves the step paces alone', () => {
+	const tempo = { steady: { distance_m: 5000, pace_sec_per_km: 270 } };
+	assert.deepEqual(
+		structureAfterTargetEdit(tempo, { kind: 'tempo', distanceM: 8000 }, { kind: 'tempo', distanceM: 8000 }),
+		tempo
+	);
 	assert.deepEqual(['tempo', 'walk_run', 'race', 'easy', 'rest'].map(kindTakesSteps), [true, true, true, false, false]);
 });

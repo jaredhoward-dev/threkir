@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kindTakesSteps, workoutStructureError } from './workout_structure.ts';
-import { structureForm, structureToSave, type StructureForm } from './workout_structure_form.ts';
+import { workoutStructureError } from './workout_structure.ts';
+import {
+	formShowsSteps,
+	structureForm,
+	structureToSave,
+	type StructureForm
+} from './workout_structure_form.ts';
 
 const timed = {
 	warmup: { duration_s: 600, pace: 'easy' },
@@ -26,7 +31,13 @@ function save(
 	const form = structuredClone(initial);
 	change(form);
 	const out = structureToSave({
-		form, initial, stored, kind, storedKind, takesSteps: kindTakesSteps(kind), unit
+		form,
+		initial,
+		stored,
+		kind,
+		storedKind,
+		takesSteps: formShowsSteps(kind, storedKind, stored),
+		unit
 	});
 	assert.equal(workoutStructureError(out), null);
 	return out;
@@ -102,7 +113,18 @@ test('switching from reps to steady drops the reps on purpose', () => {
 	);
 });
 
-test('an unstructured kind has no steps, and broken stored steps are replaced', () => {
+test('a note edit keeps the steps of an easy, long or recovery run', () => {
+	const strides = { steady: { distance_m: 6000 }, repeats: { count: 6, duration_s: 20 } };
+	for (const kind of ['easy', 'long', 'recovery']) {
+		assert.deepEqual(save(strides, undefined, { storedKind: kind }), strides, kind);
+		assert.equal(formShowsSteps(kind, kind, strides), true, kind);
+	}
+	assert.equal(formShowsSteps('easy', 'easy', null), false);
+	assert.equal(formShowsSteps('rest', 'rest', strides), false);
+	assert.equal(save(strides, undefined, { storedKind: 'easy', kind: 'rest' }), null);
+});
+
+test('a new unstructured kind has no steps, and broken stored steps are replaced', () => {
 	assert.equal(save(track, undefined, { kind: 'easy' }), null);
 	assert.equal(save([1, 2]), null);
 	assert.deepEqual(save(null, undefined, { storedKind: 'easy', kind: 'tempo' }), {
