@@ -775,8 +775,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
 ## A time on a course the run did not choose
 
 Issue #1661 (owner decision 2026-12-19), decisions § 3095. Being near a start
-line is not choosing a course. The server half is built (migration
-`20280225100000`); the phone and web halves follow under the same issue.
+line is not choosing a course. The server half is migration
+`20280225100000`; Add to board is on web run detail (below), and the phone's
+follows under the same issue.
 
 **What choosing means.** A run chose a course when one of these holds, read
 in one place, `private.run_chose_global_segment`:
@@ -807,6 +808,41 @@ is left in (`under_review` when a check held it). A closed course's board is
 frozen, so a time on it cannot be added. Existing times stay `ok`; a re-score
 never takes a time off the board for this rule, and moves an `unclaimed` time
 to `ok` when the run has chosen the course by then.
+
+**Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
+`run_park_course_times` returns (`groupCourseTimes` in
+`apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
+It is one line under the chips, "You also ran {course} in {time}", with an
+**Add to board** button and "Only you can see this time." beneath. Pressing
+the button calls `claim_park_course_effort` (a POST: the function writes, so
+it never takes `{ get: true }`), takes the time off the line at once with the
+state the server answered, and reads the times again, so the time becomes a
+chip with its month and season places. A time the checks held on the way in
+(`under_review` or `excluded`) becomes a chip with no place, and the "off the
+board" card under it says so in the wording those states already have, with
+its Ask for a review. A refusal stays under the time (`role="alert"`): a
+closed course says its board is taking no new times and keeps the button; a
+time that is no longer waiting (`P0002`, claimed in another tab) says to
+reload and drops the button; anything else says to try again. One claim runs
+at a time and every Add to board is disabled while it does. Leaving the line
+alone writes nothing, and the time is offered again on every visit. The line
+is the owner's alone: the component renders nothing for anyone else, and the
+row itself is hidden from them by the select policy.
+
+**An unclaimed time is never "rank unknown".** The run's Segments list
+(`RunSegmentEfforts.svelte`) reads the owner's own effort rows, so it holds
+the unclaimed one. `effortStanding` (`segments/effort_state.ts`) answers
+`unclaimed` for it and the pill reads "Not on the board" instead of a place
+the ranks read cannot give.
+
+**The admin effort panel.** `SegmentEffortState` in `types.ts` holds all four
+column values, and `check_constraint_unions.mjs` holds it to the CHECK with
+no exemption. What an admin sets is `SegmentEffortDecision` (the other
+three). `/admin/reports` shows an unclaimed time as "Not added to a board by
+the runner" with one line saying there is nothing to decide, and no reason
+field and no exclude, hold or restore (`effortActions('unclaimed')` is
+empty). The server function behind the panel still accepts an unclaimed
+effort if called directly; refusing it there is open (followups).
 
 **Why no time.** The attempt diagnosis is kept only for a course the run
 chose, so a plain run that passed a start box is not told it missed a
@@ -3533,6 +3569,19 @@ These gate going live, not the code:
   kept only for a chosen course; the claim moves only the caller's own
   `unclaimed` time, is refused on a closed course, awards as a new time does
   and writes no decision; a run holding an `unclaimed` time deletes cleanly.
+- Add to board on web (issue #1661): `apps/web/src/lib/parks/course_claim.test.ts`
+  (10 tests): which times are offered and which are chips, the three states a
+  claim answers, the time leaving the line before the reload, and the wording
+  key for a closed course, a time that is gone and any other failure;
+  `segments/effort_state.test.ts` (the "Not on the board" standing) and
+  `routes/admin/reports/segment_effort.test.ts` (no action on an unclaimed
+  time, its own label). `tests-e2e/parks/run-course-claim.spec.ts` (5 tests):
+  a run that followed no route is scored `unclaimed` by the real
+  `segment-match`, the owner sees the line, Add to board is the real
+  `claim_park_course_effort` call and the chip then shows "#1 in May, #1 in
+  2026"; leaving the line changes nothing; the Segments list says "Not on the
+  board"; a closed-course refusal (the RPC's answer mocked) stays under the
+  time; another runner sees neither the line nor the time.
 - Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
 - Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
   (24 assertions): an open or seasonal course can be chosen and a closed or

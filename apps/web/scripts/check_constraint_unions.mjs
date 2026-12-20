@@ -980,18 +980,10 @@ export const PAIRS = [
 		clients: [{ file: TS_TYPES, decl: 'SegmentGateSource', shape: 'union' }],
 	},
 	{
-		// The admin exclude / restore panel on /admin/reports (decisions § 2630).
+		// The admin exclude / restore panel on /admin/reports (decisions § 2630),
+		// and the runner's own Add to board on run detail (§ 3095).
 		tableColumn: 'global_segment_efforts.state',
-		clients: [
-			{
-				file: TS_TYPES,
-				decl: 'SegmentEffortState',
-				shape: 'union',
-				// The union is the states an admin decides between. `unclaimed` is the
-				// runner's own (claim_park_course_effort, decisions § 3095), never a decision.
-				allowMissing: ['unclaimed'],
-			},
-		],
+		clients: [{ file: TS_TYPES, decl: 'SegmentEffortState', shape: 'union' }],
 	},
 	{
 		tableColumn: 'global_segment_efforts.matched_by',
