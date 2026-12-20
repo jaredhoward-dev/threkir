@@ -172,11 +172,10 @@ test.describe('Workout structured-interval edit (web)', () => {
 			await modal.locator('textarea').fill('Keep it relaxed');
 			await modal.getByRole('button', { name: /^Save/ }).click();
 			await expect(modal).toHaveCount(0);
-			const { data: after } = await admin
-				.from('plan_workouts')
-				.select('structure, notes')
-				.eq('id', wo.id)
-				.maybeSingle();
+			const after = await readMaybeRow(
+				'plan_workouts after the save',
+				admin.from('plan_workouts').select('structure, notes').eq('id', wo.id).maybeSingle()
+			);
 			expect(after).toEqual({ structure: timed, notes: 'Keep it relaxed' });
 		} finally {
 			await admin

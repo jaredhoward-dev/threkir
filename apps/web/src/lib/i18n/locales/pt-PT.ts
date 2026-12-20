@@ -6563,7 +6563,7 @@ export const messages = {
 	"gym.duration": "Tempo (s)",
 	"gym.durationValue": "{seconds}s",
 	"gym.distanceValue": "{metres} m",
-	"gym.percentOfMax": "{percent}% do teu máximo",
+	"gym.percentOfMax": "{percent}% do seu máximo",
 	"gym.distanceUnit": "Distância (m)",
 	"gym.setN": "Série {n}",
 	"gym.exercisesShort": "{count, plural, one {# exercício} other {# exercícios}}",
