@@ -86,7 +86,9 @@ INSERT INTO user_settings (user_id, prefs) VALUES (
     'resting_hr_bpm', 52,
     'max_hr_bpm', 188,
     'weekly_mileage_goal_m', 40000,
-    'coach_personality', 'supportive'
+    'coach_personality', 'supportive',
+    -- Answered, so a capture run after dark shows no live-link prompt.
+    'safety_nudge_dismissed_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
   )
 ) ON CONFLICT (user_id) DO UPDATE SET prefs = EXCLUDED.prefs;
 
@@ -360,7 +362,9 @@ INSERT INTO club_posts (club_id, author_id, body, created_at) VALUES
 -- this season's board of the five other runners. Each time is a public run
 -- of theirs this year in the park's timezone, placed between the start of
 -- the year and now so a capture on 1 January still has a board. The demo
--- runner's own runs are pushed by the capture and never matched here.
+-- runner's own runs are pushed by the capture and never matched here. Each
+-- effort is timed line to line (`gate`), or the board would open with the
+-- note about efforts measured the older way.
 DELETE FROM global_segment_efforts WHERE global_segment_id = '5d000000-0000-4000-8000-0000000000e1';
 DELETE FROM runs WHERE id IN (
   '5d000000-0000-4000-8000-0000000000e2', '5d000000-0000-4000-8000-0000000000e3',
@@ -405,9 +409,9 @@ BEGIN
     INSERT INTO runs (id, user_id, started_at, duration_s, distance_m, source, is_public, metadata)
     VALUES (r.run_id, r.user_id, v_from + v_span * r.at, r.secs + 30, 9790, 'app', true,
             '{"activity_type":"run","title":"Park loop"}');
-    INSERT INTO global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
+    INSERT INTO global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, matched_by)
     VALUES ('5d000000-0000-4000-8000-0000000000e1', r.run_id, r.user_id, r.secs,
-            v_from + v_span * r.at + interval '10 seconds');
+            v_from + v_span * r.at + interval '10 seconds', 'gate');
   END LOOP;
 END $$;
 

@@ -58,7 +58,7 @@ import {
 
 /**
  * @typedef {{ name: string, text: string }} WorkflowFile
- * @typedef {{ file: string, line: number, owner: string, os: string, paths: string[], key: string | null, restoreKeys: string[] }} CacheStep
+ * @typedef {{ file: string, line: number, owner: string, os: string, paths: string[], key: string | null, restoreKeys: string[], kind: 'cache' | 'restore' | 'save', cond: string | null }} CacheStep
  */
 
 /** An OS a composite action can run on: all of them. */
@@ -137,6 +137,12 @@ export function cacheSteps(workflows, actions) {
 	const add = (file, step, os) => {
 		if (!CACHE_USES.test(step.body)) return;
 		const key = withInput(step.body, 'key');
+		const kind = /uses:\s*actions\/cache\/restore@/.test(step.body)
+			? 'restore'
+			: /uses:\s*actions\/cache\/save@/.test(step.body)
+				? 'save'
+				: 'cache';
+		const cond = /^\s*if:\s*(.+?)\s*$/m.exec(step.body);
 		out.push({
 			file,
 			line: step.line,
@@ -145,6 +151,8 @@ export function cacheSteps(workflows, actions) {
 			paths: withInput(step.body, 'path').sort(),
 			key: key.length === 0 ? null : key.join(' '),
 			restoreKeys: withInput(step.body, 'restore-keys'),
+			kind,
+			cond: cond === null ? null : cond[1],
 		});
 	};
 	for (const wf of workflows) {
@@ -154,6 +162,48 @@ export function cacheSteps(workflows, actions) {
 		for (const step of parseActionSteps(action.text, action.name)) add(action.name, step, ANY_OS);
 	}
 	return out;
+}
+
+/**
+ * Caches too large to write from a pull request, and why. A plain
+ * `actions/cache` step saves its entry from whatever ref the run is on, and
+ * an entry saved from a PR's merge ref can be read by that PR alone. The
+ * repo's caches sit near GitHub's 10 GB cap, so every such entry evicts one
+ * of main's, and main's Gradle entry going is what sends the Android jobs to
+ * Maven Central cold, where they get 429 Too Many Requests (decisions § 2995,
+ * PR #1626; again in PR #1640, run 50547030058, with the repo at 10.6 GB). A
+ * heavy path is restored with `actions/cache/restore` and written only by an
+ * `actions/cache/save` step whose `if:` names refs/heads/main.
+ * @type {Map<string, string>}
+ */
+export const HEAVY_CACHE_PATHS = new Map([
+	['~/.gradle/caches/modules-2', "the Gradle dependency store, which the Android jobs must find or fetch from Maven Central"],
+	['apps/custom_watch/target', 'the firmware build tree, about 600 MB per job key'],
+	['~/.android/avd/*', 'an emulator snapshot, 2 to 2.6 GB, saving about 30 s over creating one'],
+]);
+
+/**
+ * @param {CacheStep[]} steps
+ * @param {Map<string, string>} heavy
+ * @returns {string[]}
+ */
+export function checkHeavySavedFromMainOnly(steps, heavy) {
+	/** @type {string[]} */
+	const errors = [];
+	for (const s of steps) {
+		const hit = s.paths.find((p) => heavy.has(p));
+		if (hit === undefined) continue;
+		const at = `${s.file}:${s.line} (${s.owner})`;
+		if (s.kind === 'cache') {
+			errors.push(
+				`${at} caches \`${hit}\` (${heavy.get(hit)}) with plain actions/cache, which also saves it from pull requests, where only that PR can read it and it evicts main's entries. ` +
+					'Restore it with actions/cache/restore, and save it with actions/cache/save under `if: github.event_name == \'push\' && github.ref == \'refs/heads/main\'`.',
+			);
+		} else if (s.kind === 'save' && (s.cond === null || !s.cond.includes('refs/heads/main'))) {
+			errors.push(`${at} saves \`${hit}\` (${heavy.get(hit)}) without an \`if:\` naming refs/heads/main, so a pull request run writes it too.`);
+		}
+	}
+	return errors;
 }
 
 const FLUTTER_USES = /^\s*(?:-\s+)?uses:\s*subosito\/flutter-action@/m;
@@ -376,12 +426,14 @@ function main() {
 	const { errors, shared } = checkCacheKeys(steps);
 	errors.push(...checkHashFilesPatterns(patterns, trackedFiles()));
 	errors.push(...checkFlutterSdkCached(flutter, UNCACHED_FLUTTER));
+	errors.push(...checkHeavySavedFromMainOnly(steps, HEAVY_CACHE_PATHS));
 	for (const e of errors) console.log(`::error::${e}`);
 	if (errors.length > 0) return 1;
 	console.log(
 		`${steps.length} actions/cache step(s) read; ${shared} path(s) are cached on more than one runner OS, and every key and restore key for them names the OS. ` +
 			`${patterns.length} hashFiles() pattern(s) read, each matching a tracked file. ` +
-			`${flutter.length} Flutter SDK install(s) read, each cached or a named release exemption.`,
+			`${flutter.length} Flutter SDK install(s) read, each cached or a named release exemption. ` +
+			`Every cache of ${[...HEAVY_CACHE_PATHS.keys()].join(', ')} is saved from main only.`,
 	);
 	return 0;
 }

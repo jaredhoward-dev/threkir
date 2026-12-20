@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show GeolocatorPlatform;
 import 'package:integration_test/integration_test.dart';
 import 'package:permission_handler/permission_handler.dart';
+// ignore: depend_on_referenced_packages
+import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart'
+    show PermissionHandlerPlatform;
 
 import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
@@ -328,10 +331,10 @@ void main() {
     await close();
 
     // ---- the gym routine, device width, dark, also whole. Written into the
-    // device's routine store as the routine editor writes one, and dropped
-    // again after the capture. A pending create is removed outright rather
-    // than tombstoned, so nothing here ever reaches the server, and a copy a
-    // failed run left on a reused emulator is dropped before writing anew.
+    // device's routine store as the routine editor writes one, pushed to the
+    // local stack so the screen carries no unsynced banner, and deleted from
+    // both after the capture. A copy a failed run left on a reused emulator
+    // is dropped before writing anew.
     final routines = LocalRoutineStore();
     await routines.init();
     for (final stale in routines.routines
@@ -341,6 +344,11 @@ void main() {
     }
     final created = await routines.createLocal(
         title: kDemoRoutineTitle, exercises: demoRoutineExercises());
+    if (!await routines.syncRowBriefly(api, created.id,
+        wait: const Duration(seconds: 60))) {
+      fail('the demo routine did not reach the local stack, so its screen '
+          'would show the unsynced-changes banner');
+    }
     await open(StoreSelectors.gymRoutine(app, routines, created.id),
         StoreSelectors.routineHero,
         theme: ThemeMode.dark);
@@ -351,9 +359,12 @@ void main() {
         pixelRatio: deviceDpr,
         sections: {
           'routine-hero': [StoreSelectors.routineHero],
-        }));
+        },
+        forbidden: StoreSelectors.gymRoutineForbidden));
     await close();
     await routines.deleteLocal(created.id);
+    await routines.syncRowBriefly(api, created.id,
+        wait: const Duration(seconds: 60));
 
     // ---- the club, device width, light: its feed with the next event and
     // the members' posts, seeded by store_demo_seed.sql. The hero is scrolled
@@ -387,6 +398,11 @@ void main() {
     await pumpUntil(tester,
         () => StoreSelectors.parkBoardRows.evaluate().length >= kDemoParkBoardSize,
         describe: 'the park board to list its $kDemoParkBoardSize runners');
+    // The season chips scroll sideways, and the chosen year sits partly under
+    // the row's fade at this width.
+    await Scrollable.ensureVisible(
+        tester.element(StoreSelectors.parkBoardYearChip(l10n, found.park.season)),
+        alignment: 0.5);
     await settle(tester, const Duration(seconds: 2));
     final park = parkBoardNumbers(tester);
     shots.captures.add(await captureScreen(tester,
@@ -395,7 +411,8 @@ void main() {
         pixelRatio: deviceDpr,
         sections: {
           'park-board-controls': [StoreSelectors.parkBoardControls],
-        }));
+        },
+        forbidden: StoreSelectors.parkBoardForbidden));
     await close();
 
     // ---- a run in progress, device width, dark: the Run page recording on
@@ -413,6 +430,8 @@ void main() {
     await grantRunPermissions(tester);
     final location = ScriptedLocation();
     final platform = ScriptedLocation.install(location);
+    final permissions =
+        Platform.isIOS ? StoreNotificationsGranted.install() : null;
     final Map<String, Object?> live;
     try {
       await open(StoreSelectors.runScreen(app), StoreSelectors.runIdleStart,
@@ -428,11 +447,13 @@ void main() {
           pixelRatio: deviceDpr,
           sections: {
             'live-stats': [StoreSelectors.liveStats],
-          }));
+          },
+          forbidden: StoreSelectors.liveRunForbidden));
       await close();
     } finally {
       location.dispose();
       GeolocatorPlatform.instance = platform;
+      if (permissions != null) PermissionHandlerPlatform.instance = permissions;
       await app.runStore.clearInProgress();
       orphanedRecording.value = null;
     }
@@ -502,10 +523,10 @@ Future<void> pumpUntilSeedPushed(
 
 /// Ask capture.sh for the Run screen's runtime permissions and, on Android,
 /// wait until every one is granted, so START goes straight to its countdown
-/// instead of behind a system dialog. iOS needs nothing: the app compiles
-/// permission_handler's iOS requests out (no PERMISSION_ macros in its
-/// Podfile), so they answer without a dialog, and location comes through
-/// geolocator, which capture.sh grants with `simctl privacy`.
+/// instead of behind a system dialog. On iOS capture.sh grants location and
+/// motion with `simctl privacy` before the app launches (granting motion to a
+/// running app terminates it), and the notification request, which simctl
+/// cannot grant, is answered by [StoreNotificationsGranted].
 Future<void> grantRunPermissions(WidgetTester tester,
     {Duration timeout = const Duration(seconds: 60)}) async {
   // ignore: avoid_print

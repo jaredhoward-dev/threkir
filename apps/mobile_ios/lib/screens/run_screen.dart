@@ -477,6 +477,31 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     runCountdownShowing.value = next == _ScreenState.countdown;
   }
 
+  /// Puts the cross-widget run signals back to "no run on screen". Called
+  /// from [dispose], which runs while the framework finalises the tree:
+  /// setting them then rebuilds the shell's listeners (HomeScreen's
+  /// `ValueListenableBuilder` on [runRecordingActive]) with the tree locked,
+  /// a "setState() called when widget tree was locked" assertion in a debug
+  /// build (the iOS store capture popping a Run screen it pushed). So inside
+  /// a frame they are set once the frame ends, still before anything can
+  /// read them.
+  void _releaseShellSignals() {
+    void release() {
+      runRecordingActive.value = false;
+      runSummaryShowing.value = false;
+      runIdleShowing.value = true;
+      runCountdownShowing.value = false;
+      runStartPending.value = false;
+    }
+
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) => release());
+    } else {
+      release();
+    }
+  }
+
   RunRecorder? _recorder;
   StreamSubscription<RunSnapshot>? _snapshotSub;
 
@@ -5937,11 +5962,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // A disposed recording surface is no longer recording, so release the
     // nav-shell swipe lock (issue #490) — leaving it latched would trap the
     // shell in non-swipeable state.
-    runRecordingActive.value = false;
-    runSummaryShowing.value = false;
-    runIdleShowing.value = true;
-    runCountdownShowing.value = false;
-    runStartPending.value = false;
+    _releaseShellSignals();
     WidgetsBinding.instance.removeObserver(this);
     pendingStartWorkout.removeListener(_onPendingStartWorkout);
     pendingArmGuidedRun.removeListener(_onPendingArmGuidedRun);

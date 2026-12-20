@@ -55,8 +55,8 @@ jobs:
       preview: ${{ steps.preview.outcome }}
     # The emulator setup is mobile-android-e2e's (ci.yml), with two
     # differences: a Pixel 6 hardware profile, so the screens are a current
-    # phone's 1080x2400 rather than the runner's default small screen, under
-    # its own AVD cache key; and the local Supabase stack, which that job
+    # phone's 1080x2400 rather than the runner's default small screen; and
+    # the local Supabase stack, which that job
     # deliberately does not start (decisions § 1838), because this suite signs
     # in to the demo account.
     steps:
@@ -161,16 +161,12 @@ jobs:
           done
           echo "::error::NDK $version did not install after 3 attempts, so the app cannot build. Nothing here is about the app or its capture."
           exit 1
-      - name: Cache AVD
-        id: avd-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-${{ runner.os }}-34-google_apis-x86_64-pixel_6
-      - name: Create AVD and snapshot it for the cache
-        if: steps.avd-cache.outputs.cache-hit != 'true'
+      # Created on every run, not cached: the 2 GB snapshot saved about a
+      # minute (creating it took 61 s in run 50522649470) and, saved from PRs,
+      # helped push main's Gradle entry out of the repo's 10 GB of caches, so
+      # this job's Gradle build met Maven Central cold and got 429 Too Many
+      # Requests (check_cache_keys.mjs, HEAVY_CACHE_PATHS).
+      - name: Create AVD and snapshot it
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -181,7 +177,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: echo "AVD snapshot generated for the cache."
+          script: echo "AVD snapshot generated."
       # The emulator runner runs each script line as its own command, so the
       # flutter drive invocation lives in assets/store/capture.sh.
       - name: Capture the store screens
@@ -251,7 +247,10 @@ jobs:
     # compose job still renders the Play set.
     name: Capture on the iOS simulator
     runs-on: macos-15-intel
-    timeout-minutes: 105
+    # Measured on run 50099453687: app build 36 min, Docker 6, the Supabase
+    # stack 32, the simulator's first boot 15, so the capture had 12 of 105
+    # minutes left, and its own build and the preview footage come after it.
+    timeout-minutes: 200
     outputs:
       screens: ${{ steps.screens.outcome }}
       preview: ${{ steps.preview.outcome }}
@@ -324,8 +323,9 @@ jobs:
       # Built before Docker starts, with retries: the Swift packages' binary
       # targets (Sentry, gRPC) download at build time, and in run 44318164666
       # both downloads dropped mid-capture with the Colima VM up. Once
-      # resolved into build/ios/SourcePackages, the capture's own build skips
-      # package updates and only recompiles what its dart-defines change.
+      # resolved into build/ios/SourcePackages, the store apps' own builds
+      # (after the stack is up) skip package updates and only recompile what
+      # their target and dart-defines change.
       - name: Build the app for the simulator
         working-directory: apps/mobile_ios
         run: |
@@ -339,15 +339,81 @@ jobs:
           echo "::error::apps/mobile_ios did not build for the simulator after 3 attempts. If every attempt failed on a package download, it is the network; otherwise it is the app, and build-mobile-ios in ci.yml should show the same failure."
           exit 1
 
+      # The projects' own Intel binaries, not Homebrew's: Homebrew stopped
+      # shipping bottles for Intel Macs, so `brew install colima docker`
+      # compiled Go, OpenSSL and Lima for 45 to 54 minutes. psql comes from the
+      # libpq the image already carries.
       - name: Start Docker (Colima)
+        env:
+          COLIMA_VERSION: 0.10.3
+          COLIMA_SHA256: 3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b
+          LIMA_VERSION: 2.3.1
+          LIMA_SHA256: 56a2c9f6a78267d333ebd48da3e254898dc5dce81eb16757e8908404de909baf
+          DOCKER_CLI_VERSION: 29.10.2
+          DOCKER_CLI_SHA256: 9c6e016313cca6e838e902a8506e3da2aed0ebcbe0f1d40ca483e65e5523a14d
+          # Public resolvers, not Lima's host forwarder (192.168.5.1): in run
+          # 50533199875 that forwarder timed out on every lookup of ghcr.io,
+          # so not one image could be pulled. With --dns, Colima turns Lima's
+          # host resolver off and the VM asks these directly.
+          COLIMA_DNS: "--dns 1.1.1.1 --dns 8.8.8.8"
         run: |
-          brew install colima docker libpq
-          if ! colima start --cpu 2 --memory 5 --disk 60; then
+          set -euo pipefail
+          tools="$RUNNER_TEMP/docker-tools"
+          mkdir -p "$tools/bin"
+          fetch() {
+            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$tools/$3" "$1"
+            echo "$2  $tools/$3" | shasum -a 256 -c -
+          }
+          if ! fetch "https://github.com/abiosoft/colima/releases/download/v${COLIMA_VERSION}/colima-Darwin-x86_64" "$COLIMA_SHA256" colima \
+            || ! fetch "https://github.com/lima-vm/lima/releases/download/v${LIMA_VERSION}/lima-${LIMA_VERSION}-Darwin-x86_64.tar.gz" "$LIMA_SHA256" lima.tar.gz \
+            || ! fetch "https://download.docker.com/mac/static/stable/x86_64/docker-${DOCKER_CLI_VERSION}.tgz" "$DOCKER_CLI_SHA256" docker.tgz; then
+            echo "::error::A pinned Docker tool (Colima, Lima or the Docker CLI) did not download or did not match its checksum. Nothing here is about the app."
+            exit 1
+          fi
+          tar -xzf "$tools/lima.tar.gz" -C "$tools"
+          tar -xzf "$tools/docker.tgz" -C "$tools/bin" --strip-components=1 docker/docker
+          install -m 0755 "$tools/colima" "$tools/bin/colima"
+          export PATH="$tools/bin:$PATH"
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          if ! "$(brew --prefix libpq)/bin/psql" --version; then
+            echo "::error::This macOS image no longer carries libpq, so there is no psql to load the store demo account with. Install one here."
+            exit 1
+          fi
+          # shellcheck disable=SC2086 # COLIMA_DNS is two flag pairs
+          if ! colima start --cpu 2 --memory 5 --disk 60 $COLIMA_DNS; then
             echo "::error::Colima could not start a Docker VM on this macOS runner (most likely the image no longer allows a nested VM). The iOS capture needs Docker for the local Supabase stack; nothing here is about the app. The compose job still renders the Play set."
             exit 1
           fi
           echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
           echo "$(brew --prefix libpq)/bin" >> "$GITHUB_PATH"
+          echo "COLIMA_DNS=$COLIMA_DNS" >> "$GITHUB_ENV"
+      # Every image the stack runs comes from ghcr.io, so the VM must resolve
+      # it before `supabase start`, which otherwise spends its pull retries on
+      # a dead resolver and fails naming the image. A VM that cannot resolve
+      # it gets its resolver configuration printed and one restart, then the
+      # step fails: a resolver that is still dead is a runner network fault.
+      - name: Check that the Docker VM resolves ghcr.io
+        run: |
+          set -uo pipefail
+          resolves() { colima ssh -- getent hosts ghcr.io; }
+          if resolves; then
+            exit 0
+          fi
+          echo "::warning::The Colima VM cannot resolve ghcr.io. Its resolver configuration:"
+          colima ssh -- cat /etc/resolv.conf || true
+          colima ssh -- sh -c 'command -v resolvectl >/dev/null && resolvectl status' || true
+          echo "Restarting Colima once."
+          # shellcheck disable=SC2086 # COLIMA_DNS is two flag pairs
+          if ! { colima stop && colima start --cpu 2 --memory 5 --disk 60 $COLIMA_DNS; }; then
+            echo "::error::Colima did not come back after the restart for its resolver. Nothing here is about the app."
+            exit 1
+          fi
+          if resolves; then
+            echo "ghcr.io resolves after the restart."
+            exit 0
+          fi
+          echo "::error::The Colima VM still cannot resolve ghcr.io after one restart, so the stack's images cannot be pulled. This is the runner's network, not the app or the stack."
+          exit 1
       - uses: ./.github/actions/setup-supabase-cli
         with:
           version: 2.84.2
@@ -357,6 +423,12 @@ jobs:
       # starts at 49152. The services the capture never reaches stay off:
       # the edge runtime, the log pipeline (vector cannot mount Colima's
       # socket), Studio and its postgres-meta, imgproxy and the pooler.
+      # Realtime and Mailpit stay off too. Realtime only pushes live updates
+      # to screens that load over REST first (coach, club, races), and in
+      # run 50496497623 its WAL poll was the VM's heaviest load: 1,882 polls
+      # at 405 ms each, with realtime at 312% CPU and kong at 546% in a
+      # 2-CPU VM, while sign-in timed out. Nothing captured sends mail.
+      # decisions § 3089.
       #
       # The CLI's own health wait is not used: on a Storage timeout it
       # removes every container before printing anything (run 44237921645
@@ -369,7 +441,7 @@ jobs:
           GHCR_USER: ${{ github.actor }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin || echo "::warning::ghcr.io login failed; pulling anonymously"
-          if ! supabase start --ignore-health-check -x edge-runtime,vector,logflare,studio,postgres-meta,imgproxy,supavisor; then
+          if ! supabase start --ignore-health-check -x edge-runtime,vector,logflare,studio,postgres-meta,imgproxy,supavisor,realtime,mailpit; then
             echo "::error::supabase start failed inside Colima on the macOS runner before the containers were up. The Android job starts the same stack on Linux; compare its log before suspecting a migration."
             exit 1
           fi
@@ -399,9 +471,25 @@ jobs:
             exit 1
           fi
           echo "anon_key=$ANON_KEY" >> "$GITHUB_OUTPUT"
+      # The two apps the simulator runs, built here, after the stack is up
+      # (they carry its anon key) and driven as prebuilt apps. In run
+      # 50125650687 flutter drive's own build timed out asking xcodebuild for the booted device's build settings, and its
+      # retry launched the plain app built above, which has no test in it:
+      # the driver waited 2 h 10 min until the job limit. build-ios-apps.sh
+      # and drive_env.sh carry the detail.
+      - name: Build the capture and preview apps
+        env:
+          SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
+          MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
+        run: bash assets/store/build-ios-apps.sh "$RUNNER_TEMP/store-apps"
       # The newest Pro Max the image offers, created fresh: the model names
       # rotate with every Xcode, and every Pro Max since the 16 is the 6.9"
       # class the App Store slot wants. The suite fails on any other size.
+      # Booted after the store apps build, not before: booted first, its
+      # first-boot indexing took the build from 10 minutes to 26 (run
+      # 50522649470) and then timed out the build's Xcode settings query
+      # (run 50537564701). The drive scripts wait for the load it leaves to
+      # settle before they launch anything (drive_env.sh).
       - name: Boot a 6.9-inch iPhone simulator
         id: sim
         run: |
@@ -420,10 +508,17 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "Booted $devtype on $runtime as $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      # The Android suite runs in about 4 minutes. 50 is room for the drive's
+      # wait for the simulator's first-boot load to settle (up to 20 minutes;
+      # about 18 measured in run 50509776558), the 10 the app has to connect,
+      # and the suite itself (7 in run 50522649470), and a ceiling so a stuck
+      # driver fails this step, not the whole job at its limit.
       - name: Capture the store screens
         id: screens
+        timeout-minutes: 50
         env:
           STORE_APP: mobile_ios
+          STORE_APP_BINARY: ${{ runner.temp }}/store-apps/capture/Runner.app
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
           MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SIM_UDID: ${{ steps.sim.outputs.udid }}
@@ -434,7 +529,7 @@ jobs:
         # 20 s, so if the runner is killed again its last lines say why.
         run: |
           ( while true; do
-              echo "[resources $(date -u +%T)] $(vm_stat | awk 'NR==1 {ps=$8} /Pages free/ {f=$3} /Pages inactive/ {i=$3} END {printf "free+inactive %.1f GB", (f+i)*ps/1073741824}'), swap $(sysctl -n vm.swapusage | awk '{print $6}'), disk free $(df -h / | awk 'NR==2 {print $4}')"
+              echo "[resources $(date -u +%T)] load $(sysctl -n vm.loadavg | awk '{print $2, $3, $4}'), $(vm_stat | awk 'NR==1 {ps=$8} /Pages free/ {f=$3} /Pages inactive/ {i=$3} END {printf "free+inactive %.1f GB", (f+i)*ps/1073741824}'), swap $(sysctl -n vm.swapusage | awk '{print $6}'), disk free $(df -h / | awk 'NR==2 {print $4}')"
               sleep 20
             done ) &
           sampler=$!
@@ -452,12 +547,37 @@ jobs:
       - name: Record the preview footage
         id: preview
         if: ${{ !cancelled() }}
+        timeout-minutes: 20
         env:
           STORE_APP: mobile_ios
+          STORE_APP_BINARY: ${{ runner.temp }}/store-apps/preview/Runner.app
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
           MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: bash assets/store/record-preview.sh "$SIM_UDID" build/store-preview/ios
+      # Run 50439139258's capture failed on a backend that timed out
+      # (statement timeouts, auth 504s) while the same queries take
+      # milliseconds on a workstation and on the Linux job. What the Colima VM,
+      # its containers and Postgres were doing at that point, and any crash
+      # the simulator app left, are printed here so the next failure says why.
+      - name: Describe the stack and the simulator after a failure
+        if: ${{ !cancelled() && (steps.screens.outcome == 'failure' || steps.preview.outcome == 'failure') }}
+        working-directory: apps/backend
+        run: |
+          echo "load $(sysctl -n vm.loadavg)"
+          echo "flutter and simctl processes still running:"
+          ps -axo pid,ppid,pgid,etime,command | awk '/[f]lutter_tools|[s]imctl/' || true
+          docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} mem {{.MemUsage}}' || true
+          colima ssh -- sh -c 'uptime; top -bn1 | head -25' || true
+          DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
+          psql "$DB_URL" -c "select pid, state, wait_event_type, wait_event, now() - query_start as running, left(query, 120) as query from pg_stat_activity where state <> 'idle' order by query_start" || true
+          psql "$DB_URL" -c "select calls, round(mean_exec_time) as mean_ms, round(total_exec_time) as total_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query from pg_stat_statements order by total_exec_time desc limit 20" || true
+          for report in "$HOME"/Library/Logs/DiagnosticReports/Runner*; do
+            [ -e "$report" ] || continue
+            echo "::group::$report"
+            head -120 "$report"
+            echo "::endgroup::"
+          done
       - name: Upload the preview footage
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

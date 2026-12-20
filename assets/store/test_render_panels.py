@@ -362,8 +362,10 @@ class LayoutTest(unittest.TestCase):
         config = rp.load_config()
         sets = {name: [p["id"] for p in panels]
                 for _, name, panels in rp.panel_sets(config, list(config["targets"]))}
-        self.assertEqual(sets["play-phone"], ["opener", "live-run", "slowest-km", "wrist", "plan", "coach",
+        self.assertEqual(sets["play-phone"], ["opener", "plan", "slowest-km", "coach", "wrist", "live-run",
                                               "club", "park-course"])
+        self.assertEqual(sets["appstore-6.9"], ["opener", "plan", "slowest-km", "coach", "predictor", "live-run",
+                                                "club", "park-course", "session-plan", "gym-routine"])
         self.assertNotIn("play-phone-watch", sets)
         for target in ("appstore-6.9", "appstore-6.3"):
             self.assertNotIn("wrist", sets[target])
@@ -704,7 +706,7 @@ class WatchesTest(unittest.TestCase):
                          ["wear/en-US/01-running.png", "wear/en-US/03-tile.png",
                           "wear/en-US/04-complication.png"])
         _, _, listing = next(rp.panel_sets(config, ["play-phone"]))
-        self.assertEqual(listing[3]["id"], "wrist")
+        self.assertEqual(listing[4]["id"], "wrist")
         self.assertEqual(len(listing), config["targets"]["play-phone"]["max_panels"])
 
     def test_three_round_watches_fill_the_room_under_the_headline(self):
@@ -848,8 +850,8 @@ class RenderTest(unittest.TestCase):
                               for _, folder, panels in sets
                               for i, panel in enumerate(panels, 1))
             self.assertEqual(files, expected)
-            self.assertIn("en/play-phone/04-wrist.png", files)
-            self.assertIn("ja/play-phone/04-wrist.png", files)
+            self.assertIn("en/play-phone/05-wrist.png", files)
+            self.assertIn("ja/play-phone/05-wrist.png", files)
             self.assertNotIn("en/play-phone-watch/04-watch.png", files)
             self.assertIn("en/appstore-6.9-watch/05-watch.png", files)
             self.assertIn("en/appstore-6.3/01-opener.png", files)
