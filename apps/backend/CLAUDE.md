@@ -47,7 +47,8 @@ apps/backend/
         ├── plan-calendar/{index,handler,lib}.ts   # subscribable plan .ics behind a revocable URL token
         ├── mcp/{index,handler,lib}.ts             # Claude connector: MCP over HTTP behind Supabase Auth's OAuth server (§ 3031);
         │                                          # its tokens run as the read-only `mcp_connector` role via the custom access token hook (§ 3036)
-        ├── mcp/{training,sessions,nutrition}.ts   # read tools' input checks and output shapes; plan_{current,races}.ts are byte copies of the web helpers
+        ├── mcp/{training,sessions,nutrition}.ts   # read tools' input checks and output shapes; plan_{current,races}.ts are byte copies of the web helpers;
+        │                                          # plans come through mcp_training_plans() / mcp_plan_workouts(), which withhold heart rate (§ 3105)
         ├── mcp/{session,food,training}_writes.ts  # write tools, each calling one definer function behind its own flag (§ 3042, § 3044, § 3045)
         ├── mcp/tool_flags.ts                      # TOOL_FLAGS + fail-closed parse of public.mcp_tool_flags(), read once per request (§ 3046)
         ├── mcp/rate_limit.ts                      # per-user call ceiling, 30 a minute and 1000 a day, fail-closed (§ 3043)

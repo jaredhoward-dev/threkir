@@ -85,7 +85,7 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
     checkSession: () => Promise.resolve('live'),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(prefs),
-    listActivePlans: () => Promise.resolve([]),
+    listPlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),
     listPersonalRecords: () => Promise.resolve([]),
     listWorkoutSessions: (token, userId, opts) => {
@@ -261,7 +261,7 @@ Deno.test('empty states say so plainly, and no plan titles are asked for no sess
     checkSession: () => Promise.resolve('live'),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(null),
-    listActivePlans: () => Promise.resolve([]),
+    listPlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),
     listPersonalRecords: () => Promise.resolve([]),
     listWorkoutSessions: () => Promise.resolve([]),

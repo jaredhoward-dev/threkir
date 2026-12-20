@@ -86,38 +86,24 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'settings_read_failed');
     return data;
   },
-  listActivePlans: async (token, userId) => {
-    const { data, error } = await userClient(token)
-      .from('training_plans')
-      .select('id, name, goal_event, goal_distance_m, goal_time_seconds, start_date, end_date, days_per_week, trimmed_at')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .eq('is_template', false)
-      .order('start_date', { ascending: true });
+  // Both plan reads are RPCs, not table reads: the connector's role holds no
+  // grant on a workout's free text or step bag, and the functions withhold
+  // heart rate and any run from an excluded source before a row reaches here
+  // (decisions § 3105). They answer only for the token's own user.
+  listPlans: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_training_plans');
     if (error) throw new Error(error.code ?? 'plans_read_failed');
     return (data ?? []) as PlanRow[];
   },
-  listPlanWorkouts: async (token, userId, { planIds, fromIso, toIso, raceOnly }) => {
-    let q = userClient(token)
-      .from('plan_workouts')
-      .select(
-        'id, scheduled_date, kind, target_distance_m, target_duration_seconds, target_pace_sec_per_km, pace_zone, race_name, race_priority, completed_at, skipped_at, plan_weeks!inner(plan_id, week_index, phase, training_plans!inner(user_id))',
-      )
-      .in('plan_weeks.plan_id', planIds)
-      .eq('plan_weeks.training_plans.user_id', userId)
-      .gte('scheduled_date', fromIso)
-      .lte('scheduled_date', toIso)
-      .order('scheduled_date', { ascending: true })
-      .limit(1000);
-    if (raceOnly) q = q.eq('kind', 'race');
-    const { data, error } = await q;
+  listPlanWorkouts: async (token, _userId, { planIds, fromIso, toIso, raceOnly }) => {
+    const { data, error } = await userClient(token).rpc('mcp_plan_workouts', {
+      p_plan_ids: planIds,
+      p_from: fromIso,
+      p_to: toIso,
+      p_race_only: raceOnly,
+    });
     if (error) throw new Error(error.code ?? 'plan_workouts_read_failed');
-    return (data ?? []).map(({ plan_weeks: wk, ...w }) => ({
-      ...w,
-      plan_id: wk.plan_id,
-      week_index: wk.week_index,
-      phase: wk.phase,
-    })) as PlanWorkoutRow[];
+    return (data ?? []) as PlanWorkoutRow[];
   },
   // The inner join on runs drops a record whose run came from a health
   // platform (or was deleted), so no health-platform figure leaves here.
