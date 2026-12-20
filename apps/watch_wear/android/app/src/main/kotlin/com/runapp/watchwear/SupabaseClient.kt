@@ -60,7 +60,8 @@ private val errorBodyJson = Json { ignoreUnknownKeys = true }
 /// the PK, so it produces no 409 of its own.
 ///
 /// `is_public` is OMITTED (not null) when the caller doesn't pass it,
-/// so the DB default (`false`) applies.
+/// so the DB default (`false`) applies. `elevation_gain_m` is omitted the same
+/// way when the climb is unknown.
 internal fun buildSaveRunRowMap(
     runId: String,
     uid: String,
@@ -71,6 +72,7 @@ internal fun buildSaveRunRowMap(
     metadata: JsonObject?,
     isPublic: Boolean?,
     routeId: String? = null,
+    climbM: Double? = null,
 ): Map<String, Any?> = buildMap {
     put(RunRow.COL_ID, runId)
     put(RunRow.COL_USER_ID, uid)
@@ -83,6 +85,7 @@ internal fun buildSaveRunRowMap(
     put(RunRow.COL_EXTERNAL_ID, runId)
     if (isPublic != null) put(RunRow.COL_IS_PUBLIC, isPublic)
     if (routeId != null) put(RunRow.COL_ROUTE_ID, routeId)
+    if (climbM != null) put(RunRow.COL_ELEVATION_GAIN_M, climbM)
 }
 
 /// Whether a refused run insert was refused over its route link: the route
@@ -645,6 +648,14 @@ class SupabaseClient(
         val uid = userId ?: throw IllegalStateException("not authenticated")
 
         val gzFile = trackFile?.let { withContext(Dispatchers.IO) { gzipTrackToTempFile(it) } }
+        // Auxiliary to the save: the server fills a climb the watch did not send.
+        val climbM = trackFile?.let { file ->
+            withContext(Dispatchers.IO) {
+                runCatching { file.reader().use { trackClimbMetres(it) } }
+                    .onFailure { android.util.Log.w("SupabaseClient", "run $runId climb not computed", it) }
+                    .getOrNull()
+            }
+        }
         try {
             var path: String? = null
             if (gzFile != null) {
@@ -663,6 +674,7 @@ class SupabaseClient(
                     metadata = metadata,
                     isPublic = isPublic,
                     routeId = linkedRouteId,
+                    climbM = climbM,
                 )
                 return Request.Builder()
                     .url("$baseUrl/rest/v1/${RunRow.TABLE}")

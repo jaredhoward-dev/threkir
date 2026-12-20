@@ -115,7 +115,7 @@ func TestInsertStravaRunRow(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"id":"run-1","user_id":"user-A"}]`))
 	})
 	private := true
-	act := &StravaActivity{ID: 7, Distance: 6000, MovingTime: 1800, TotalElevationGain: 210.6,
+	act := &StravaActivity{ID: 7, Distance: 6000, MovingTime: 1800, TotalElevationGain: ptr(210.6),
 		StartDate: "2026-05-11T10:00:00Z", SportType: "Hike", Private: &private, Visibility: "only_me"}
 	if _, err := client.InsertStravaRun(context.Background(), "user-A", act); err != nil {
 		t.Fatal(err)
@@ -128,6 +128,14 @@ func TestInsertStravaRunRow(t *testing.T) {
 	}
 	if md := row["metadata"].(map[string]any); md["strava_track"] != "owed" {
 		t.Errorf("strava_track = %v", md["strava_track"])
+	}
+	act.TotalElevationGain = nil
+	row = nil
+	if _, err := client.InsertStravaRun(context.Background(), "user-A", act); err != nil {
+		t.Fatal(err)
+	}
+	if v, ok := row["elevation_gain_m"]; ok {
+		t.Errorf("an unknown climb was stored as %v", v)
 	}
 	if _, err := client.InsertStravaRun(context.Background(), "user-A", &StravaActivity{ID: 8, SportType: "Ride"}); err == nil {
 		t.Error("a ride was inserted")

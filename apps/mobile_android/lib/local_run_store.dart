@@ -509,7 +509,8 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
   Future<Run> _save(Run run) async {
-    Run stamped = _withLastModified(_withCanonicalRoute(run), DateTime.now());
+    Run stamped = _withLastModified(
+        _withClimb(_withCanonicalRoute(run)), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
     // time. Prevents the cross-user contamination bug on a shared
     // device — when User A records a run, signs out, and User B
@@ -890,6 +891,27 @@ class LocalRunStore extends ChangeNotifier {
       source: run.source,
       externalId: run.externalId,
       metadata: run.metadata,
+      createdAt: run.createdAt,
+    );
+  }
+
+  /// [run] carrying its climb under the key the list, the week and the recap
+  /// read, the key a pulled run carries it on (`ApiClient._runFromRow`). A run
+  /// that already states one, or whose track has no altitude, is unchanged.
+  static Run _withClimb(Run run) {
+    if (run.metadata?[MetadataKeys.elevationM] != null) return run;
+    final climb = storableRunClimbMetres(run.track, run.source);
+    if (climb == null) return run;
+    return Run(
+      id: run.id,
+      startedAt: run.startedAt,
+      duration: run.duration,
+      distanceMetres: run.distanceMetres,
+      track: run.track,
+      routeId: run.routeId,
+      source: run.source,
+      externalId: run.externalId,
+      metadata: {...?run.metadata, MetadataKeys.elevationM: climb},
       createdAt: run.createdAt,
     );
   }

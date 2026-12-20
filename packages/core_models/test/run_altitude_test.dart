@@ -1,6 +1,5 @@
 import 'package:core_models/core_models.dart';
-import 'package:flutter_test/flutter_test.dart';
-import '../lib/run_altitude.dart';
+import 'package:test/test.dart';
 
 // Twin of apps/web/src/lib/runs/run_altitude.test.ts; keep the shared cases in
 // lockstep. The loss and live-accumulator groups are mobile-only, as their
@@ -206,6 +205,37 @@ void main() {
       acc.reset();
       acc.addAll([pt(0, 400), pt(1, 415)]);
       expect(acc.gainMetres, 15);
+    });
+  });
+
+  group('storableRunClimbMetres', () {
+    test('is the figure the run page shows, in whole metres', () {
+      expect(storableRunClimbMetres(gpsWander, RunSource.app), 0);
+      expect(storableRunClimbMetres(gpsWander, RunSource.watch), 24);
+      expect(
+        storableRunClimbMetres([pt(0, 0), pt(1, 10.6)], RunSource.watch),
+        11,
+      );
+      expect(
+        storableRunClimbMetres(
+          [pt(0, 400, 400), pt(1, 500), pt(2, 600, 405)],
+          RunSource.app,
+        ),
+        5,
+      );
+    });
+
+    test('is null, never 0, when the line carries no altitude', () {
+      expect(storableRunClimbMetres(const [], RunSource.app), isNull);
+      expect(storableRunClimbMetres([pt(0), pt(1)], RunSource.app), isNull);
+      expect(
+        storableRunClimbMetres(
+          const [Waypoint(lat: 1, lng: 1, elevationMetres: 9, offTrack: true)],
+          RunSource.watch,
+        ),
+        isNull,
+      );
+      expect(storableRunClimbMetres([pt(0, 5)], RunSource.app), 0);
     });
   });
 }

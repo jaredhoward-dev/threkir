@@ -1253,6 +1253,41 @@ void main() {
   // The SyncService consults this tag during drain so User A's runs
   // can't accidentally sync under User B's account on a shared
   // device. See `docs/architecture/decisions.md § 67`.
+  group('the climb of a saved run', () {
+    List<Waypoint> eles(List<double?> values) => [
+          for (final (i, e) in values.indexed)
+            Waypoint(lat: 47 + i * 0.001, lng: 8, elevationMetres: e),
+        ];
+
+    Future<Object?> saved(Run run) async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.save(run);
+      final reloaded = LocalRunStore();
+      await reloaded.init(overrideDirectory: tempDir);
+      return (await reloaded.runById(run.id))!
+          .metadata?[MetadataKeys.elevationM];
+    }
+
+    test('is worked out from its track', () async {
+      expect(await saved(makeRun(track: eles([400, 408, 400, 425]))), 25);
+    });
+
+    test('stays what an import stated', () async {
+      expect(
+        await saved(makeRun(
+          track: eles([400, 425]),
+          metadata: {MetadataKeys.elevationM: 211},
+        )),
+        211,
+      );
+    });
+
+    test('is absent, not zero, without an altitude', () async {
+      expect(await saved(makeRun(track: eles([null, null]))), isNull);
+    });
+  });
+
   group('owner-tag stamping (created_by_user_id)', () {
     test('no provider set → run saved without the tag', () async {
       final store = LocalRunStore();

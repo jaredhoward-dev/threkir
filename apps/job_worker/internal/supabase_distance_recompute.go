@@ -61,6 +61,10 @@ type RecordedTrackPoint struct {
 	// source switch or a continued run and opened a fresh one here, so the
 	// replay starts a fresh one too (replayRecordedTrack).
 	SegmentStart bool `json:"segmentStart,omitempty"`
+	// ElevationM / BaroElevationM are the GPS altitude and the phone's
+	// anchored barometric one. Only the climb reads them (runClimbM).
+	ElevationM     *float64 `json:"ele,omitempty"`
+	BaroElevationM *float64 `json:"baroEle,omitempty"`
 }
 
 // ErrRunNotFound means the run named by a job payload no longer exists

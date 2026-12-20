@@ -119,6 +119,9 @@ type fakeBackend struct {
 	// duration_repair state; nil fails every call. Methods live in
 	// handler_duration_repair_test.go.
 	durationRepair *fakeDurationRepair
+	// run_climb state; nil fails every call. Methods live in
+	// handler_run_climb_test.go.
+	climb *fakeRunClimb
 	// health-data consent and the health_hr_erase state. Methods live in
 	// handler_health_hr_erase_test.go; a nil healthErase fails every call
 	// on that path, and healthConsented answers false for an absent user.

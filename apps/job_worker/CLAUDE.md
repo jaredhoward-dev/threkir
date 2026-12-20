@@ -45,7 +45,12 @@ rewrites `runs.distance_m` + the `fastest_*` bests,
 stamping `distance_estimator = "kalman_v4"` and keeping the recorder's figure
 in `metadata.distance_recorded_m`; a `kalman_v1`, `kalman_v2` or `kalman_v3` recompute is eligible again; imports, indoor /
 pedometer / treadmill, manual and in-progress runs are skipped as no-ops —
-[`../../docs/features/gps_distance.md`](../../docs/features/gps_distance.md)). `segment_match` (catalogue segment scoring, decisions § 2392 / § 2393: the
+[`../../docs/features/gps_distance.md`](../../docs/features/gps_distance.md)). `run_climb` (fills a null `runs.elevation_gain_m` from the stored track by
+the run page's rule, `runClimbM`, a one-way port of core_models'
+`run_altitude.dart`: queued by triggers on `runs` when a run lands with a track
+and no climb, and as `{backfill: true, after_run_id}` pages of 50 that queue
+their successor; a track with no altitude keeps null, a stored value is never
+overwritten, decisions § 3107). `segment_match` (catalogue segment scoring, decisions § 2392 / § 2393: the
 worker validates the payload and POSTs it to the `segment-match` Edge Function,
 which runs the canonical TS matcher from a generated bundle and writes
 `global_segment_efforts`; the function's 2xx / 5xx / 4xx becomes done / retry /
@@ -379,6 +384,8 @@ apps/job_worker/
 │   ├── handler_route_photo_orphan_sweep_test.go # backstop vs paths scoping, empty-paths guard, per-run bound + resume, migration path cap fits one run (read from the last migration defining each function), not-erased detection, partial progress, no paths in logs, dispatch, RPC body
 │   ├── handler_club_logo_orphan_sweep.go # kind='club_logo_orphan_sweep' — erases avatars/clubs/<uuid>/ objects whose club row is gone, worklist from club_logo_orphan_paths (empty while the flag is off), erase through the Storage API
 │   ├── handler_club_logo_orphan_sweep_test.go # erases only the worklist from avatars, empty worklist sends no DELETE, paging + short-batch stop, per-run bound, accepted-but-kept fails, worklist error fails
+│   ├── handler_run_climb.go          # kind='run_climb' — fill elevation_gain_m from the stored track; backfill pages
+│   ├── supabase_run_climb.go         # ReadRunForClimb / ListRunsMissingClimb / RecordRunClimb / EnqueueRunClimbBackfill
 │   ├── handler_distance_recompute.go # kind='distance_recompute' — replay the stored track through gpsdistance, CAS-PATCH distance_m + merged metadata; app/watch sources only
 │   ├── handler_distance_recompute_test.go # skip set, repeat keeps distance_recorded_m, CAS re-read, untimed waypoints, permanent vs transient, PostgREST wire shape
 │   ├── supabase_distance_recompute.go # ReadRunForDistanceRecompute / DownloadRecordedTrack (reads the spec-v1 Doppler keys, raw lat/lng only, fingerprints the inflated bytes) / UpdateRunDistance (conditional on track_url + metadata) / UploadSmoothedSidecar
