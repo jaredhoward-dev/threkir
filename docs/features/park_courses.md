@@ -808,6 +808,12 @@ frozen, so a time on it cannot be added. Existing times stay `ok`; a re-score
 never takes a time off the board for this rule, and moves an `unclaimed` time
 to `ok` when the run has chosen the course by then.
 
+An `unclaimed` time is no moderation subject. `private.set_segment_effort_state`,
+and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
+`unclaimed`) before it reads or writes anything, so the time stays
+`unclaimed`, keeps no reason and gets no row in the state log
+(`20280226100000`, decisions § 3103). Only its owner's claim moves it.
+
 **Why no time.** The attempt diagnosis is kept only for a course the run
 chose, so a plain run that passed a start box is not told it missed a
 checkpoint.
@@ -3486,13 +3492,15 @@ These gate going live, not the code:
   no entry, an open entry for a live course, checks that differ), the
   listing, and the committed catalogue's own record.
 - The chosen-course rule (decisions § 3095): `supabase/tests/park_course_unclaimed_effort_test.sql`
-  (33 assertions): the matcher's write is `unclaimed` for a plain run and
+  (39 assertions): the matcher's write is `unclaimed` for a plain run and
   `ok` for a run on the course's route, for a going attendee in the group
   run's window and for a segment that is no park course; a re-score keeps
   either state; `effort_counts_on_boards` refuses `unclaimed`; attempts are
   kept only for a chosen course; the claim moves only the caller's own
   `unclaimed` time, is refused on a closed course, awards as a new time does
-  and writes no decision; a run holding an `unclaimed` time deletes cleanly.
+  and writes no decision; the effort-state writer and the admin RPC refuse
+  an `unclaimed` time and leave its state and the log alone; a run holding
+  an `unclaimed` time deletes cleanly.
 - Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
 - Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
   (24 assertions): an open or seasonal course can be chosen and a closed or
