@@ -55,6 +55,7 @@ export type WorkoutView = {
   rpe_max: number | null;
   pace_zone: string | null;
   race_name: string | null;
+  race_name_withheld: boolean;
   notes: string | null;
   notes_withheld: boolean;
   steps: PlanStepsRow | null;
