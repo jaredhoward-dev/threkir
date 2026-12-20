@@ -839,6 +839,28 @@ void main() {
     });
   });
 
+  // RunScreen.dispose runs while the framework finalises the tree, so the
+  // run signals it resets there must not rebuild a listener synchronously:
+  // that is a "widget tree was locked" assertion in a debug build, which
+  // failed the iOS store capture when it popped its Run screen.
+  testWidgets('leaving the Run screen releases the run signals after the frame',
+      (tester) async {
+    await pumpRunScreen(tester);
+    runRecordingActive.value = true;
+    runIdleShowing.value = false;
+    await tester.pumpWidget(MaterialApp(
+      home: ValueListenableBuilder<bool>(
+        valueListenable: runRecordingActive,
+        builder: (_, recording, _) => Text(recording ? 'recording' : 'idle'),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+    expect(runRecordingActive.value, isFalse);
+    expect(runIdleShowing.value, isTrue);
+    await tester.pump();
+    expect(find.text('idle'), findsOneWidget);
+  });
+
   group('the card stack', () {
     testWidgets("holds what the run carries, and leaves today's workout to "
         'Home', (tester) async {

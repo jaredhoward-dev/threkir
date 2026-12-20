@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -56,6 +57,7 @@ void main() {
   testWidgets('play the App Preview script', (tester) async {
     final location = ScriptedLocation(startOnListen: false);
     ScriptedLocation.install(location);
+    if (Platform.isIOS) StoreNotificationsGranted.install();
 
     final runs = demoRuns(DateTime.now());
     final seeded = LocalRunStore();

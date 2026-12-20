@@ -11,7 +11,8 @@
 # STORE_APP=mobile_ios records an iOS simulator (xcrun simctl io), the
 # footage the App Store preview must come from; the default, mobile_android,
 # records the Android emulator (adb shell screenrecord) for Play's promo
-# video. MAPTILER_KEY and SUPABASE_URL as in capture.sh.
+# video. MAPTILER_KEY, SUPABASE_URL and STORE_APP_BINARY (here the preview
+# app build-ios-apps.sh built) as in capture.sh.
 #
 # The suite prints THREKIR_PREVIEW_READY once the app is up and then waits
 # five seconds. On that line this script grants the runtime permissions the
@@ -28,18 +29,12 @@ set -euo pipefail
 
 DEVICE="${1:?usage: record-preview.sh <device-id> <output dir>}"
 OUT="${2:?usage: record-preview.sh <device-id> <output dir>}"
-: "${SUPABASE_ANON_KEY:?set SUPABASE_ANON_KEY to the local stack anon key}"
-STORE_APP="${STORE_APP:-mobile_android}"
-case "$STORE_APP" in
-  mobile_android) HOST=10.0.2.2; MODE=--profile ;;
-  mobile_ios) HOST=localhost; MODE=--debug ;;
-  *) echo "error: STORE_APP is mobile_android or mobile_ios, not $STORE_APP" >&2; exit 1 ;;
-esac
-SUPABASE_URL="${SUPABASE_URL:-http://$HOST:24321}"
 BUNDLE=com.threkir.app
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=drive_env.sh
+. "$SCRIPT_DIR/drive_env.sh"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT/recording.mp4" "$OUT/marks.json" "$OUT/recording.json"
@@ -59,58 +54,60 @@ start_recording() {
       adb -s "$DEVICE" shell -n screenrecord --bit-rate 12000000 /sdcard/threkir-preview.mp4 </dev/null &
       ;;
     mobile_ios)
-      xcrun simctl privacy "$DEVICE" grant location "$BUNDLE" </dev/null || true
-      xcrun simctl privacy "$DEVICE" grant motion "$BUNDLE" </dev/null || true
+      # The permissions were granted before launch (drive_env.sh): granting
+      # motion now would terminate the app being filmed.
       xcrun simctl io "$DEVICE" recordVideo --codec=h264 --force "$OUT/recording.mp4" </dev/null &
       ;;
   esac
   recorder=$!
 }
 
+# A recorder that does not finish within STORE_RECORDER_STOP_S (60) of being
+# stopped is killed and fails the run, since its file is then incomplete.
 stop_recording() {
   [ -n "$recorder" ] || return 0
+  local pid="$recorder" limit="${STORE_RECORDER_STOP_S:-60}"
+  recorder=""
   case "$STORE_APP" in
     mobile_android)
-      adb -s "$DEVICE" shell pkill -INT screenrecord || true
-      wait "$recorder" || true
+      adb -s "$DEVICE" shell -n pkill -INT screenrecord </dev/null || true
+      store_wait_within "$pid" "$limit" || { echo "error: screenrecord did not stop within $limit s" >&2; return 1; }
       sleep 2
-      adb -s "$DEVICE" pull /sdcard/threkir-preview.mp4 "$OUT/recording.mp4"
+      adb -s "$DEVICE" pull /sdcard/threkir-preview.mp4 "$OUT/recording.mp4" </dev/null
       ;;
     mobile_ios)
-      kill -INT "$recorder" || true
-      wait "$recorder" || true
+      kill -INT "$pid" 2>/dev/null || true
+      store_wait_within "$pid" "$limit" || { echo "error: simctl io recordVideo did not finish its file within $limit s" >&2; return 1; }
       ;;
   esac
-  recorder=""
 }
 trap stop_recording EXIT
 
 cd "$REPO_ROOT/apps/$STORE_APP"
+store_clear_stale_ios_app
+store_reap_previous_drive
+trap store_stop_drive_on_signal INT TERM HUP
+store_grant_ios_permissions "$DEVICE"
+store_wait_for_quiet_host
 ready_at=""
-drive_exit=""
 # flutter drive's output is read line by line so the recorder starts on the
-# suite's READY line; every line is echoed for the job log.
-# The substitution inherits set -e, so its status is taken with || and not
-# read from $? afterwards: a failed drive would end it before the marker.
-while IFS= read -r line; do
-  printf '%s\n' "$line"
-  [[ "$line" == THREKIR_DRIVE_EXIT=* ]] && drive_exit="${line#*=}"
-  if [ -z "$ready_at" ] && [[ "$line" == *THREKIR_PREVIEW_READY* ]]; then
+# suite's READY line; every line is echoed for the job log (store_read_drive
+# in drive_env.sh).
+on_drive_line() {
+  if [ -z "$ready_at" ] && [[ "$1" == *THREKIR_PREVIEW_READY* ]]; then
     ready_at=$(date +%s.%N)
     start_recording
     started_at=$(date +%s.%N)
     python3 -c "import json,sys; json.dump({'offset_s': round(float(sys.argv[2]) - float(sys.argv[1]), 3)}, open(sys.argv[3], 'w'))" \
       "$ready_at" "$started_at" "$OUT/recording.json" </dev/null
   fi
-done < <(STORE_PREVIEW_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
+}
+export STORE_PREVIEW_DIR="$OUT"
+store_read_drive on_drive_line < <(store_run_drive flutter drive "$MODE" -d "$DEVICE" \
   --driver integration_test/store/app_preview_driver.dart \
   --target integration_test/store/app_preview_capture.dart \
-  --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-  --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-  --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
-  --dart-define=WEB_BASE_URL="http://$HOST:7777" \
-  --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1 && rc=0 || rc=$?; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc")
+  ${STORE_BINARY_ARGS[@]+"${STORE_BINARY_ARGS[@]}"} \
+  "${STORE_DEFINES[@]}")
 stop_recording
 
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the preview script failed (its log is above)" >&2; exit 1; }
