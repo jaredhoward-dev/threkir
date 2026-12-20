@@ -15,7 +15,7 @@
 --   5. Only mcp_connector and service_role can call them; the private helpers
 --      are callable by no client role.
 begin;
-select plan(28);
+select plan(30);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -120,7 +120,17 @@ select is_empty($$ select * from mcp_marked_done_workouts('2026-03-03', '2026-03
 select throws_ok($$ select * from private.personal_record_candidates('3f000000-0000-4000-8000-0000000000b2') $$, '42501', null,
   'the role cannot rank another runner''s records');
 
--- ── 4. A revoked grant ──
+-- ── 4. The tables themselves, as a token calling the API directly reads them ──
+select results_eq(
+  $$ select id from runs order by started_at $$,
+  $$ values ('3f000000-0000-4000-8000-0000000000c5'::uuid), ('3f000000-0000-4000-8000-0000000000c6'::uuid) $$,
+  'the runs policy leaves out the four sources the tools leave out');
+select results_eq(
+  $$ select distance, best_time_s from personal_records order by distance $$,
+  $$ values ('5k'::text, 1500) $$,
+  'a record set in a left-out run is not readable either');
+
+-- ── 5. A revoked grant ──
 reset role;
 delete from auth.sessions where id = '3f000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
