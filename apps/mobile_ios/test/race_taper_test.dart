@@ -178,6 +178,29 @@ void main() {
         isEmpty);
   });
 
+  test('raceTaperProposals: a race the runner skipped gets no window', () {
+    final workouts = [
+      _wo('w-int', '2027-04-02', 'interval', 10000),
+      _wo('w-tmp', '2027-04-06', 'tempo', 8000),
+    ];
+    final skipped = PlanRace(
+      date: _springHalf.date,
+      name: _springHalf.name,
+      priority: _springHalf.priority,
+      distanceM: _springHalf.distanceM,
+      goalTimeSec: _springHalf.goalTimeSec,
+      workoutId: _springHalf.workoutId,
+      skipped: true,
+    );
+    expect(
+        raceTaperProposals(workouts: workouts, races: [skipped], today: _today),
+        isEmpty);
+    expect(
+        raceTaperProposals(
+            workouts: workouts, races: [_springHalf], today: _today),
+        isNotEmpty);
+  });
+
   test('raceTaperProposals: overlapping windows take the stronger rule', () {
     final changes = raceTaperProposals(
       workouts: [

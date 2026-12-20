@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { nextRace, planRaces } from './plan_races';
+import { nextRace, planRaces, raceCountdownDate } from './plan_races';
 
 const plan = {
 	end_date: '2027-06-13',
@@ -207,4 +207,14 @@ test('nextRace: a skipped race keeps its place in the list but gets no countdown
 	const goalSkipped = planRaces(plan, [{ ...comrades, skipped_at: '2027-06-01T08:00:00Z' }]);
 	assert.equal(goalSkipped.length, 1, 'a skipped goal race is not replaced by a synthetic one');
 	assert.equal(nextRace(goalSkipped, '2027-06-01'), null);
+});
+
+test('raceCountdownDate: the next race, else the end date, and nothing when the end-date race was skipped', () => {
+	const races = planRaces(plan, [comrades, twoOceans]);
+	assert.equal(raceCountdownDate(races, plan.end_date, '2027-03-01'), '2027-04-04');
+	assert.equal(raceCountdownDate(races, plan.end_date, '2027-04-05'), '2027-06-13');
+	assert.equal(raceCountdownDate(races, plan.end_date, '2027-06-14'), '2027-06-13', 'a race behind the runner still reads as past');
+	const goalSkipped = planRaces(plan, [{ ...comrades, skipped_at: '2027-06-01T08:00:00Z' }, twoOceans]);
+	assert.equal(raceCountdownDate(goalSkipped, plan.end_date, '2027-03-01'), '2027-04-04');
+	assert.equal(raceCountdownDate(goalSkipped, plan.end_date, '2027-04-05'), null);
 });

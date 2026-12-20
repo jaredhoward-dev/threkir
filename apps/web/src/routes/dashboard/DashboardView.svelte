@@ -36,7 +36,7 @@
 	import { computeTrainingLoadSeries, hasTrimpSignal, isTrimpLowConfidence } from '#lib/training/training_load.ts';
 	import { hrPrescriptionEnabled } from '#lib/training/hr_prescription_gate.ts';
 	import { planRaceCountdown } from '#lib/training/plan_week.ts';
-	import { nextRace, planRaces } from '#lib/training/plan_races.ts';
+	import { nextRace, planRaces, raceCountdownDate } from '#lib/training/plan_races.ts';
 	import { formatISO } from '#lib/training/training.ts';
 	import { goalEventLabel } from '#lib/training/goal_event_label.ts';
 	import {
@@ -1085,11 +1085,14 @@
 		else calendarPct = Math.round(((todayMs - startMs) / (endMs - startMs)) * 100);
 		// The relation is the shared plan_week helper, so mobile's Home card
 		// and this one can never disagree on how many days remain.
-		const countdown = planRaceCountdown(
-			overview.plan.start_date,
-			heroRace?.date ?? overview.plan.end_date,
+		const raceIso = raceCountdownDate(
+			planRaces(overview.plan, overview.workouts),
+			overview.plan.end_date,
 			formatISO(todayMidnight)
 		);
+		// The race on the end date was skipped and none is left: no countdown.
+		if (raceIso == null) return { weekIndex, totalWeeks, calendarPct, relation: null, raceState: 'none' as const };
+		const countdown = planRaceCountdown(overview.plan.start_date, raceIso, formatISO(todayMidnight));
 		let relation: string;
 		let raceState: 'upcoming' | 'today' | 'past';
 		switch (countdown.kind) {
@@ -1429,13 +1432,15 @@
 							<span class="plan-hero-week">
 								{m('dash.weekPrefix', { n: planPosition.weekIndex })} <em>{m('dash.weekOfSuffix', { total: planPosition.totalWeeks })}</em>
 							</span>
-							<span
-								class="plan-hero-relation"
-								class:race-today={planPosition.raceState === 'today'}
-								class:race-past={planPosition.raceState === 'past'}
-							>
-								{planPosition.relation}
-							</span>
+							{#if planPosition.relation}
+								<span
+									class="plan-hero-relation"
+									class:race-today={planPosition.raceState === 'today'}
+									class:race-past={planPosition.raceState === 'past'}
+								>
+									{planPosition.relation}
+								</span>
+							{/if}
 						</div>
 					</header>
 

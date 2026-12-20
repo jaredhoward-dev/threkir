@@ -47,6 +47,15 @@ void main() {
         ], '2026-10-18'),
         '2026-11-01');
   });
+  test('upcomingRaceIso: a skipped race blocks nothing', () {
+    expect(
+        upcomingRaceIso([
+          const RestartWorkout(
+              kind: 'race', scheduledDate: '2026-11-01', skipped: true),
+          _wo('race', '2026-12-01'),
+        ], '2026-10-18'),
+        '2026-12-01');
+  });
   test('upcomingRaceIso: an unreadable date is ignored', () {
     expect(upcomingRaceIso([_wo('race', 'soon')], '2026-10-18'), isNull);
   });
