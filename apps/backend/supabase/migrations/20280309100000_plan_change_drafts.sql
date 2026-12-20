@@ -1049,7 +1049,8 @@ as $$
     'rpe_min', p_image -> 'target_rpe_min',
     'rpe_max', p_image -> 'target_rpe_max',
     'pace_zone', case when not private.mcp_mentions_heart_rate(p_image ->> 'pace_zone') then p_image -> 'pace_zone' end,
-    'race_name', p_image -> 'race_name',
+    'race_name', case when not private.mcp_mentions_heart_rate(p_image ->> 'race_name') then p_image -> 'race_name' end,
+    'race_name_withheld', private.mcp_mentions_heart_rate(p_image ->> 'race_name'),
     'notes', case when not private.mcp_mentions_heart_rate(p_image ->> 'notes')
                   then to_jsonb(nullif(btrim(p_image ->> 'notes'), '')) end,
     'notes_withheld', private.mcp_mentions_heart_rate(p_image ->> 'notes'),
@@ -1087,7 +1088,19 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce((select p.written_by from public.mcp_training_plans() p where p.id = p_plan_id), 'unknown');
+  -- mcp_training_plans' rule, read for any status: undo can run on a plan
+  -- that has ended since, which that function no longer lists.
+  select coalesce((
+    select case
+             when p.assigned_by_coach_id <> p.user_id then 'coach'
+             when p.source_author_id <> p.user_id then 'library'
+             when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
+             when t.user_id <> p.user_id then 'library'
+             else 'runner'
+           end
+      from public.training_plans p
+      left join public.training_plans t on t.id = p.parent_template_id
+     where p.id = p_plan_id), 'unknown');
 $$;
 
 -- ─────────────────────────── Evaluate ───────────────────────────
@@ -1146,7 +1159,9 @@ begin
        and ((private.mcp_mentions_heart_rate(c -> 'before' ->> 'notes')
              and (c -> 'before' -> 'notes') is distinct from (c -> 'after' -> 'notes'))
          or (private.mcp_mentions_heart_rate(c -> 'before' ->> 'pace_zone')
-             and (c -> 'before' -> 'pace_zone') is distinct from (c -> 'after' -> 'pace_zone')))), '[]'::jsonb);
+             and (c -> 'before' -> 'pace_zone') is distinct from (c -> 'after' -> 'pace_zone'))
+         or (private.mcp_mentions_heart_rate(c -> 'before' ->> 'race_name')
+             and (c -> 'before' -> 'race_name') is distinct from (c -> 'after' -> 'race_name')))), '[]'::jsonb);
   if jsonb_array_length(v_withheld) > 0 then
     v_grade := jsonb_build_object(
       'verdict', case when v_grade ->> 'verdict' = 'refused' then 'refused' else 'confirm' end,
@@ -1344,12 +1359,17 @@ begin
   end if;
   -- A retry after a lost reply answers what the first call did.
   if d.status = 'saved' then
-    return (select jsonb_build_object('outcome', 'saved', 'change_id', l.id, 'plan_id', l.plan_id, 'repeated', true,
+    v_result := (select jsonb_build_object('outcome', 'saved', 'change_id', l.id, 'plan_id', l.plan_id, 'repeated', true,
                                       'undone', l.undone_at is not null,
                                       'changes', private.plan_change_reply(l.changes),
                                       'written_by', private.plan_change_written_by(l.plan_id),
                                       'coach_told', private.plan_change_coach(v_uid, l.plan_id) is not null)
               from public.plan_changes l where l.id = d.id);
+    if v_result is null then
+      raise exception 'This draft was saved, but the record of that change is gone; read the plan again before changing it.'
+        using errcode = 'MCPV1';
+    end if;
+    return v_result;
   end if;
   if d.status = 'sent_to_coach' then
     return jsonb_build_object('outcome', 'sent_to_coach', 'change_id', null, 'plan_id', d.plan_id, 'repeated', true,
