@@ -550,6 +550,7 @@ Deno.test('a session carries the check-in the database returned', () => {
   const s = summarizeWorkoutSession(
     { ...WORKOUT, checkin: { label: 'How does your back feel?', score: 3 } },
     new Map(),
+    'UTC',
   );
   assertEquals(s.checkin, { label: 'How does your back feel?', score: 3 });
 });
