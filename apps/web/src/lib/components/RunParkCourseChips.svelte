@@ -130,7 +130,7 @@
 					<li>
 						<a class="park-course-chip" href={href(t)} data-testid="run-park-course-chip">
 							<span class="material-symbols" aria-hidden="true">park</span>
-							<span class="name">{t.course_name}</span>
+							<span class="name">{t.course_short_name ?? t.course_name}</span>
 							<span class="time">{formatDuration(t.time_seconds)}</span>
 							{#if rank(t)}
 								<span class="rank">{rank(t)}</span>
