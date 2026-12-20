@@ -9738,6 +9738,7 @@ export type Database = {
           followers_only: boolean
           id: string
           is_public: boolean
+          refusal: string
           repeated: boolean
           started_at: string
         }[]

@@ -16,15 +16,18 @@
 --      same id with other details is refused.
 --   2c. A run already in the history is not logged again, whatever source
 --      recorded it, without describing one Claude cannot see; a second run
---      the same day, or straight after another, is.
+--      the same day, or straight after another, is. The refusal is returned,
+--      not raised, so it keeps the day's slot it spent: probing for a hidden
+--      activity is bounded by the daily cap.
 --   2d. A hand-logged run past the pace is no personal record however it got
 --      into the table; the pace bounds match the web and phone forms'.
---   3. Creates stop at 30 a UTC day, spending nothing when refused.
+--   3. Creates stop at 30 a UTC day; a run refused by a rule spends nothing,
+--      a clash spends its slot.
 --   4. The flag off, or the session gone, refuses the write.
 --   5. Neither `authenticated` nor `anon` can call it.
 -- Changes to a plan are plan_change_drafts_test.sql (decisions § 3113).
 begin;
-select plan(55);
+select plan(56);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -210,9 +213,8 @@ select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-02T07:00:0
   'MCPV1', null, 'and with a climb the first did not have');
 
 -- ── 2c. Already in the history ──
-select throws_ok(
-  format($$ select mcp_log_manual_run('{"started_at":"2026-01-02T07:05:00Z","distance_m":6100,"duration_s":1800,"request_id":"0b6f2f5e-req-0002"}') $$),
-  'MCPV1',
+select is(
+  (select refusal from mcp_log_manual_run('{"started_at":"2026-01-02T07:05:00Z","distance_m":6100,"duration_s":1800,"request_id":"0b6f2f5e-req-0002"}')),
   format('A run is already in the history at that time (run_id %s), so this looks like the same one. If it really is a second activity, the runner can add it in the Threkir app.',
     (select id from mcpt where k = 'r1')),
   'the same run under a new request_id and a slightly different start is refused, and named');
@@ -225,11 +227,17 @@ insert into runs (id, user_id, started_at, duration_s, distance_m, source) value
   ('3e000000-0000-4000-8000-0000000000e3', '3e000000-0000-4000-8000-0000000000b2', '2026-01-07T07:00:00Z', 1800, 5000, 'app');
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"c1"}';
-select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-05T07:00:00Z","distance_m":8000,"duration_s":2700}') $$,
-  'MCPV1', 'An activity is already in the history at that time, from a source Claude cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.',
+select is((select refusal from mcp_log_manual_run('{"started_at":"2026-01-05T07:00:00Z","distance_m":8000,"duration_s":2700}')),
+  'An activity is already in the history at that time, from a source Claude cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.',
   'a run from a hidden source is refused without its id, time or distance');
-select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-06T07:00:00Z","distance_m":2000,"duration_s":600}') $$,
-  'MCPV1', null, 'a short run whose rounded start leaves no overlap is still the same run');
+reset role;
+select is((select sum(count)::int from rate_limits
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 8,
+  'each clash kept the slot it spent, so a probe for a hidden activity counts against the day');
+set local role mcp_connector;
+select ok((select refusal is not null and id is null
+             from mcp_log_manual_run('{"started_at":"2026-01-06T07:00:00Z","distance_m":2000,"duration_s":600}')),
+  'a short run whose rounded start leaves no overlap is still the same run');
 select lives_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-05T18:00:00Z","distance_m":8000,"duration_s":2700}') $$,
   'an evening run the same day is logged');
 select lives_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-05T07:45:00Z","distance_m":2000,"duration_s":720}') $$,
@@ -265,8 +273,8 @@ select is((select count(*)::int from runs where user_id = '3e000000-0000-4000-80
 
 -- ── 3. The daily cap ──
 select is((select sum(count)::int from rate_limits
-            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 9,
-  'each logged run spends one slot of the day, and a refused one or a repeat spends none');
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 12,
+  'each logged run and each clash spends one slot of the day; a rule refusal or a repeat spends none');
 update rate_limits set count = 30
  where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day';
 set local role mcp_connector;
