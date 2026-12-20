@@ -71,3 +71,15 @@ String formatPercent(double fraction, String localeTag) {
       localeTag, () => NumberFormat.percentPattern(localeTag));
   return fmt.format(fraction);
 }
+
+/// [value] with up to two fraction digits and no trailing zeros: `75`,
+/// `72.5`, `72,5` (de).
+String formatTrimmed(double value, String localeTag) {
+  for (var digits = 0; digits < 2; digits++) {
+    final scaled = value * (digits == 0 ? 1 : 10);
+    if (scaled == scaled.roundToDouble()) {
+      return formatFixed(value, digits, localeTag);
+    }
+  }
+  return formatFixed(value, 2, localeTag);
+}

@@ -176,7 +176,8 @@ void main() {
         const StructureTotalDuration(1710));
     expect(size('walk_run', 2050, null, [1]), isNull);
     expect(size('easy', 8000, 2400, null), const StructureTotalDistance(8000));
-    expect(size('easy', null, 2400, null), isNull);
+    expect(size('easy', null, 2400, null), const StructureTotalDuration(2400));
+    expect(size('race', null, 2400, null), isNull);
     expect(size('easy', 0, null, null), isNull);
     expect(size('rest', 3000, null, null), isNull);
   });

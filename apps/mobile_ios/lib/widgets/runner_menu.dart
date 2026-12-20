@@ -54,10 +54,9 @@ List<RunnerMenuAction> runnerMenuActions({
 /// taken from a cached overview's `todayWorkout`, so a menu opened after
 /// midnight does not offer yesterday's session.
 ///
-/// A rest day, a workout already completed or skipped, and one with nothing
-/// the runner could follow (no structure and no target distance, which the
-/// recorder answers with "no structure") are all left out: each would open
-/// the recorder onto a dead end.
+/// A rest day and a workout already completed or skipped are left out. A
+/// workout with only a duration, or only a note, is offered: it runs as one
+/// timed or open step ([expandPlanWorkoutSteps]).
 PlanWorkoutRow? todaysOpenWorkout(
   Iterable<PlanWorkoutRow> workouts,
   DateTime now,
@@ -68,7 +67,6 @@ PlanWorkoutRow? todaysOpenWorkout(
     if (w.kind == 'rest') continue;
     if (isWorkoutCompleted(w)) continue;
     if (w.skippedAt != null) continue;
-    if (_steps(w).isEmpty) continue;
     return w;
   }
   return null;
@@ -87,7 +85,7 @@ List<WorkoutStep> _steps(PlanWorkoutRow w) => expandPlanWorkoutSteps(w);
     return (distanceMetres: target, steps: steps.length);
   }
   final summed = steps
-      .where((s) => !s.isDurationBased)
+      .where((s) => !s.isDurationBased && !s.open)
       .fold<double>(0, (sum, s) => sum + s.targetDistanceMetres);
   return (distanceMetres: summed > 0 ? summed : null, steps: steps.length);
 }

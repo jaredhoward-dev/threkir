@@ -90,6 +90,30 @@ final class PushedWorkoutTests: XCTestCase {
         XCTAssertEqual(WorkoutPush.decode(try payload(WorkoutPush.maxSteps + 1)), .rejected)
     }
 
+    func testAnOpenSessionRunsUntilTheRunnerStopsIt() throws {
+        let cases = try XCTUnwrap(Self.fixture()["cases"] as? [[String: Any]])
+        let open = try XCTUnwrap(cases.first { $0["name"] as? String == "open_note_only" })
+        guard case .workout(let w) = WorkoutPush.decode(try text(try XCTUnwrap(open["payload"]))) else {
+            return XCTFail("the open session did not decode")
+        }
+        XCTAssertEqual(w.steps.map(\.isOpen), [true])
+        let runner = WatchWorkoutRunner(workout: w)
+        _ = runner.onTotals(distanceMetres: 0, elapsedSeconds: 0, now: 0)
+        XCTAssertEqual(runner.onTotals(distanceMetres: 30_000, elapsedSeconds: 10_800, now: 1).count, 0)
+        XCTAssertFalse(runner.isComplete)
+        XCTAssertEqual(runner.adherence(), "completed")
+    }
+
+    func testAShortenedSessionKeepsItsFullStepCount() throws {
+        let cases = try XCTUnwrap(Self.fixture()["cases"] as? [[String: Any]])
+        var payload = try XCTUnwrap(cases.first?["payload"] as? [String: Any])
+        payload["total_steps"] = 81
+        guard case .workout(let w) = WorkoutPush.decode(try text(payload)) else {
+            return XCTFail("the shortened session did not decode")
+        }
+        XCTAssertEqual(w.totalSteps, 81)
+    }
+
     func testOnlyAWorkoutForTodayIsOffered() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!

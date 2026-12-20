@@ -7,6 +7,8 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart';
+import '../l10n/number_format.dart';
 import '../fab_clearance.dart';
 import '../gym_prs.dart';
 import '../local_gym_store.dart';
@@ -359,6 +361,7 @@ class _RoutinePublicPreviewScreenState
                     targetRepsMin: s.targetRepsMin,
                     targetRepsMax: s.targetRepsMax,
                     targetWeightKg: s.targetWeightKg,
+                    targetPercent1rm: s.targetPercent1rm,
                     targetRpe: s.targetRpe,
                     restS: s.restS,
                     targetDurationS: s.targetDurationS,
@@ -391,9 +394,12 @@ class _RoutinePublicPreviewScreenState
     }
     final reps = _repLabel(s);
     if (modality == 'bodyweight_reps') return reps;
-    final weight = s.targetWeightKg == null
-        ? '—'
-        : WeightFormat.format(s.targetWeightKg!, activeWeightUnit);
+    final percent = s.targetPercent1rm;
+    final weight = s.targetWeightKg != null
+        ? WeightFormat.format(s.targetWeightKg!, activeWeightUnit)
+        : percent != null
+            ? l10n.gymPercentOfMax(formatTrimmed(percent, activeLocaleTag))
+            : '—';
     return '$reps × $weight';
   }
 

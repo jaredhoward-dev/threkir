@@ -107,6 +107,7 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
                             targetRepsMin: s.targetRepsMin,
                             targetRepsMax: s.targetRepsMax,
                             targetWeightKg: s.targetWeightKg,
+                            targetPercent1rm: s.targetPercent1rm,
                             targetRpe: s.targetRpe,
                             restS: s.restS,
                             targetDurationS: s.targetDurationS,

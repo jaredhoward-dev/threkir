@@ -5,6 +5,7 @@ import 'package:run_recorder/run_recorder.dart'
     show WorkoutStep, expandWorkoutSteps;
 
 import 'training.dart' show resolveTrainingPaces;
+import 'workout_structure.dart' show readWorkoutStructure;
 
 /// The symbolic pace bag that resolves `'easy'`, `'jog'`, `'tempo'`, etc. for
 /// [expandWorkoutSteps]. Plans on this codebase don't store an explicit
@@ -43,18 +44,25 @@ Map<String, int> planPaceBag(TrainingPlanRow? plan) {
 
 /// Expand a planned workout into the steps a runner executes, with its own
 /// tolerance and its own fallback target for an unstructured session.
+///
+/// Steps that can't be run (an older row, decisions § 3111) are ignored and
+/// the session falls back to its plain targets: its distance, else its
+/// duration, else one open step, so a session that is only a note can still
+/// be started. Empty for a rest day alone. A race's duration is its goal
+/// time, not how long to run, so it is never a timed step.
 List<WorkoutStep> expandPlanWorkoutSteps(
   PlanWorkoutRow workout, {
   Map<String, int> paces = const {},
 }) {
-  final structure = workout.structure is Map<String, dynamic>
-      ? workout.structure as Map<String, dynamic>
-      : null;
+  if (workout.kind == 'rest') return const [];
   return expandWorkoutSteps(
-    structure: structure,
+    structure: readWorkoutStructure(workout.structure)?.toJson(),
     paces: paces,
     toleranceSecPerKm: workout.targetPaceToleranceSec ?? 10,
     fallbackDistanceMetres: workout.targetDistanceM,
     fallbackPaceSecPerKm: workout.targetPaceSecPerKm,
+    fallbackDurationSec:
+        workout.kind == 'race' ? null : workout.targetDurationSeconds,
+    openWhenEmpty: true,
   );
 }

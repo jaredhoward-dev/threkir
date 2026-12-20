@@ -24,6 +24,7 @@ class _FakeTraining extends TrainingService {
     PlanWorkoutRaceFields? race,
     PlanWorkoutRange? rpe,
     PlanWorkoutRange? hr,
+    PlanWorkoutSteps? steps,
   })? lastUpdate;
   Object? errorToThrow;
 
@@ -40,6 +41,7 @@ class _FakeTraining extends TrainingService {
     PlanWorkoutRaceFields? race,
     PlanWorkoutRange? rpe,
     PlanWorkoutRange? hr,
+    PlanWorkoutSteps? steps,
   }) async {
     await gate?.future;
     if (errorToThrow != null) throw errorToThrow!;
@@ -54,6 +56,7 @@ class _FakeTraining extends TrainingService {
       race: race,
       rpe: rpe,
       hr: hr,
+      steps: steps,
     );
   }
 }
@@ -66,8 +69,10 @@ PlanWorkoutRow _workout({
   int? targetDurationSeconds,
   String? raceName,
   String? racePriority,
+  Object? structure,
 }) =>
     PlanWorkoutRow(
+      structure: structure,
       id: 'wo1',
       weekId: 'wk1',
       scheduledDate: DateTime(2026, 4, 25),
@@ -612,6 +617,81 @@ void main() {
             find.textContaining("needs the runner's health-data consent"),
             findsWidgets);
       });
+    });
+  });
+
+  group('steps follow the kind and distance (decisions § 3111)', () {
+    const tempo = {
+      'warmup': {'distance_m': 1500, 'pace': 'easy'},
+      'steady': {'distance_m': 5000, 'pace_sec_per_km': 270},
+      'cooldown': {'distance_m': 1500, 'pace': 'easy'},
+    };
+    const reps = {
+      'repeats': {'count': 6, 'duration_s': 180, 'recovery_duration_s': 120},
+    };
+    final notice = find.byKey(const Key('workoutEditClearsSteps'));
+
+    Future<_FakeTraining> edit(
+      WidgetTester tester,
+      Object? structure, {
+      String? distance,
+      String? kind,
+    }) async {
+      final training = _FakeTraining();
+      await _pumpSheet(tester, _workout(structure: structure), training);
+      if (distance != null) {
+        await tester.enterText(
+            find.byKey(const Key('workoutEditDistance')), distance);
+        await tester.pump();
+      }
+      if (kind != null) {
+        await tester.tap(find.text('Tempo'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(kind).last);
+        await tester.pumpAndSettle();
+      }
+      return training;
+    }
+
+    Future<void> saveForm(WidgetTester tester) async {
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an unchanged kind and distance send no steps', (tester) async {
+      final training = await edit(tester, reps);
+      expect(notice, findsNothing);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps, isNull);
+    });
+
+    testWidgets('a new distance moves the steady part', (tester) async {
+      final training = await edit(tester, tempo, distance: '10');
+      expect(notice, findsNothing);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps!.value!.steady!['distance_m'], 7000);
+    });
+
+    testWidgets('a new distance on reps says the steps go, and clears them',
+        (tester) async {
+      final training = await edit(tester, reps, distance: '10');
+      expect(notice, findsOneWidget);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps, (value: null));
+    });
+
+    testWidgets('a new kind clears them', (tester) async {
+      final training = await edit(tester, tempo, kind: 'Race');
+      expect(notice, findsOneWidget);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps, (value: null));
+    });
+
+    testWidgets('broken steps are cleared by any save', (tester) async {
+      final training = await edit(tester, [1, 2]);
+      expect(notice, findsNothing);
+      await saveForm(tester);
+      expect(training.lastUpdate!.steps, (value: null));
     });
   });
 

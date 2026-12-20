@@ -27,6 +27,7 @@ PlanWorkoutRow _workout({
   required DateTime date,
   String kind = 'easy',
   double? distanceM = 8000,
+  int? durationS,
   int? paceSecPerKm = 345,
   String? completedRunId,
   DateTime? skippedAt,
@@ -38,6 +39,7 @@ PlanWorkoutRow _workout({
       scheduledDate: date,
       kind: kind,
       targetDistanceM: distanceM,
+      targetDurationSeconds: durationS,
       targetPaceSecPerKm: paceSecPerKm,
       structure: structure,
       completedRunId: completedRunId,
@@ -122,6 +124,78 @@ void main() {
     test('a workout on another day is not offered', () {
       final w = _workout(date: DateTime(2026, 10, 17));
       expect(buildWatchWorkoutPayload(_overview([w], now), now), none);
+    });
+
+    Map<String, dynamic> pushed(PlanWorkoutRow w) =>
+        _wire(buildWatchWorkoutPayload(_overview([w], now), now))
+            as Map<String, dynamic>;
+    final day = DateTime(2026, 10, 16);
+
+    test('a session with only a duration is one timed step', () {
+      final p = pushed(_workout(
+          date: day, distanceM: null, durationS: 1800, paceSecPerKm: 345));
+      expect(p['steps'], [
+        {
+          'kind': 'steady',
+          'duration_s': 1800,
+          'pace_s_per_km': 345,
+          'tolerance_s_per_km': 10,
+        },
+      ]);
+    });
+
+    test('a session that is only a note is one open step', () {
+      final p = pushed(_workout(date: day, distanceM: null, paceSecPerKm: null));
+      final step = (p['steps'] as List).single as Map<String, dynamic>;
+      expect(step['open'], isTrue);
+      expect(step.containsKey('distance_m'), isFalse);
+      expect(step.containsKey('duration_s'), isFalse);
+      expect(p['unpaced'], isTrue);
+    });
+
+    test('a session over 64 steps is cut to the steps that fit', () {
+      final p = pushed(_workout(date: day, structure: {
+        'warmup': {'duration_s': 600, 'pace': 'easy'},
+        'repeats': {
+          'count': 40,
+          'duration_s': 60,
+          'recovery_duration_s': 60,
+          'recovery_pace': 'jog',
+        },
+        'cooldown': {'duration_s': 600, 'pace': 'easy'},
+      }));
+      final steps = (p['steps'] as List).cast<Map<String, dynamic>>();
+      expect(p['total_steps'], 81);
+      expect(steps, hasLength(64));
+      expect(steps.last['kind'], 'rep');
+      expect(steps.last['rep_index'], 32);
+      expect(steps.last['rep_total'], 40);
+    });
+
+    test('a session that fits says nothing about its length', () {
+      expect(pushed(_workout(date: day)).containsKey('total_steps'), isFalse);
+    });
+
+    test('a timed step past the wire limit is held to it', () {
+      final p = pushed(_workout(date: day, distanceM: null, durationS: 90000));
+      expect((p['steps'] as List).single['duration_s'], 65535);
+    });
+
+    test('broken steps fall back to the plain target', () {
+      for (final broken in [
+        'x',
+        [1],
+        {
+          'steady': {'distance_m': '8 km'},
+        },
+        {
+          'repeats': {'count': 9999, 'distance_m': 400},
+        },
+      ]) {
+        final p = pushed(_workout(date: day, structure: broken));
+        expect((p['steps'] as List).single['distance_m'], 8000,
+            reason: '$broken');
+      }
     });
 
     test('a session the WKT1 gate refuses is offered on no wrist', () {

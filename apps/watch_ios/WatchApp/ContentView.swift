@@ -1354,9 +1354,17 @@ extension WorkoutStepKind {
 
 extension PushedWorkout {
     /// The pre-run line: step count and what the session covers, distance
-    /// and time both when it mixes the two axes.
+    /// and time both when it mixes the two axes. A session the phone
+    /// shortened says how many of its steps the watch holds.
     var summary: String {
-        var parts = [String(localized: "\(steps.count) workout steps")]
+        var parts: [String]
+        if let totalSteps {
+            parts = [String(localized: "first \(steps.count) of \(totalSteps) workout steps")]
+        } else if steps.first?.isOpen == true {
+            parts = [String(localized: "no set length")]
+        } else {
+            parts = [String(localized: "\(steps.count) workout steps")]
+        }
         if let d = totalDistanceMetres {
             parts.append(RunFormat.distance(metres: Double(d), fractionDigits: 1))
         }

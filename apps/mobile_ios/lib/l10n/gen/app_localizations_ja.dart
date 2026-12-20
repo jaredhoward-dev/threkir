@@ -19778,6 +19778,27 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String workoutUnknownPace(String word) {
+    return '不明なペース「$word」';
+  }
+
+  @override
+  String get workoutOpenLength => '長さの指定なし';
+
+  @override
+  String workoutWatchShortened(int shown, int total) {
+    return 'ウォッチには全$totalステップのうち最初の$shownステップが表示されます。スマートフォンではすべて実行されます。';
+  }
+
+  @override
+  String get workoutEditClearsSteps => '保存すると、内容が合わなくなったワークアウトのステップは消去されます。';
+
+  @override
+  String gymPercentOfMax(String percent) {
+    return '最大重量の$percent%';
+  }
+
+  @override
   String get workoutTimelineLabel => 'ワークアウトのセグメントタイムライン';
 
   @override

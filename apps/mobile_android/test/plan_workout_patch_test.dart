@@ -12,6 +12,7 @@ void main() {
       'kind': 'long',
       'race_name': null,
       'race_priority': null,
+      'structure': null,
     });
   });
 
@@ -22,6 +23,7 @@ void main() {
       'kind': 'long',
       'race_name': null,
       'race_priority': null,
+      'structure': null,
       'target_duration_seconds': null,
     });
   });
@@ -33,6 +35,7 @@ void main() {
       'kind': 'easy',
       'race_name': null,
       'race_priority': null,
+      'structure': null,
     });
   });
 

@@ -17,6 +17,7 @@ class StoredRoutineSet {
     this.targetRepsMin,
     this.targetRepsMax,
     this.targetWeightKg,
+    this.targetPercent1rm,
     this.targetRpe,
     this.restS,
     this.targetDurationS,
@@ -27,6 +28,7 @@ class StoredRoutineSet {
   final int? targetRepsMin;
   final int? targetRepsMax;
   final double? targetWeightKg;
+  final double? targetPercent1rm;
   final double? targetRpe;
   final num? restS;
   final int? targetDurationS;
@@ -37,6 +39,7 @@ class StoredRoutineSet {
         'target_reps_min': targetRepsMin,
         'target_reps_max': targetRepsMax,
         'target_weight_kg': targetWeightKg,
+        'target_percent_1rm': targetPercent1rm,
         'target_rpe': targetRpe,
         'rest_s': restS,
         'target_duration_s': targetDurationS,
@@ -49,6 +52,7 @@ class StoredRoutineSet {
         targetRepsMin: (json['target_reps_min'] as num?)?.toInt(),
         targetRepsMax: (json['target_reps_max'] as num?)?.toInt(),
         targetWeightKg: (json['target_weight_kg'] as num?)?.toDouble(),
+        targetPercent1rm: (json['target_percent_1rm'] as num?)?.toDouble(),
         targetRpe: (json['target_rpe'] as num?)?.toDouble(),
         restS: json['rest_s'] as num?,
         targetDurationS: (json['target_duration_s'] as num?)?.toInt(),
@@ -448,6 +452,7 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
                   targetRepsMin: s.targetRepsMin,
                   targetRepsMax: s.targetRepsMax,
                   targetWeightKg: s.targetWeightKg,
+                  targetPercent1rm: s.targetPercent1rm,
                   targetRpe: s.targetRpe,
                   restS: s.restS,
                   targetDurationS: s.targetDurationS,

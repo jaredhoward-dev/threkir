@@ -388,17 +388,21 @@ Migration: `apps/backend/supabase/migrations/20260419_001_training_plans.sql`. T
     count: number;
     distance_m?: number;          // distance- OR time-based (one of these)
     duration_s?: number;
-    pace_sec_per_km: number;
+    pace_sec_per_km?: number;     // absent on a public-library copy
     recovery_distance_m?: number;
     recovery_duration_s?: number;
     recovery_pace: 'easy' | 'jog' | 'walk';
   };
-  steady?:   { distance_m?: number; duration_s?: number; pace_sec_per_km: number };
+  steady?:   { distance_m?: number; duration_s?: number; pace_sec_per_km?: number };
   cooldown?: { distance_m?: number; duration_s?: number; pace: 'easy' };
 }
 ```
 
 Kept as `jsonb` because the execution loop (Phase 2 — mobile-primary) will grow the schema (lap markers, HR targets, rep numbering cues) and a migration per revision is overkill for a v1 shape that's still settling. Each step is **distance- or time-based**: `distance_m` wins when both are present, else `duration_s` is used (the runner's `expandWorkoutSteps` already reads either). `recovery_pace: 'walk'` marks a walk break.
+
+**What is accepted** (decisions § 3111, migration `20280307100000`). `private.workout_structure_error(structure)` returns null or a plain reason, and the trigger `plan_workouts_check_structure` runs it on every insert and on every update that changes the steps, whoever writes. Only the parts and fields above are known. Each part present needs a distance (1 to 1,000,000 m) or a duration (1 to 65,535 whole seconds, the watches' limit); a recovery may be 0. `count` is 1 to 200, a pace 120 to 5,940 s/km. The clients carry the same rules in the `workout_structure` pair, and `fixtures/workout_structure_cases.json` holds SQL, web and phone to one set of cases. A row saved before the trigger may still be broken: every screen, the phone's runner and the watch push read it through `readWorkoutStructure` and fall back to the workout's plain targets, a pace word nobody knows is shown as unknown, and the next save of that workout on either platform clears the broken steps. Copying a plan that holds one is refused with the workout's date.
+
+**Editing.** Web's editor shows each part by distance or by time and saves a part nobody touched exactly as it was stored. The phone's form doesn't show the steps, so a new kind clears them, and a new distance moves the steady part or, for reps and timed steps, clears them; the form says so before saving (`structureAfterTargetEdit`).
 
 ### Where the runner starts from, and a runner back from a break (issue #1186, decisions § 2090)
 

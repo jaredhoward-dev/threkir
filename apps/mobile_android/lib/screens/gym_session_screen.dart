@@ -176,6 +176,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
                   targetRepsMin: r.exercises[p].sets[i].targetRepsMin,
                   targetRepsMax: r.exercises[p].sets[i].targetRepsMax,
                   targetWeightKg: r.exercises[p].sets[i].targetWeightKg,
+                  targetPercent1rm: r.exercises[p].sets[i].targetPercent1rm,
                   targetRpe: r.exercises[p].sets[i].targetRpe,
                   setType: r.exercises[p].sets[i].setType,
                   restS: r.exercises[p].sets[i].restS,
@@ -201,6 +202,7 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
             targetRepsMax: (sug?.suggestedRepsMax ?? s.targetRepsMax)?.toInt(),
             targetWeightKg:
                 (sug?.suggestedWeightKg ?? s.targetWeightKg)?.toDouble(),
+            targetPercent1rm: s.targetPercent1rm?.toDouble(),
             targetRpe: s.targetRpe?.toDouble(),
             restS: s.restS?.toInt(),
             targetDurationS: s.targetDurationS?.toInt(),

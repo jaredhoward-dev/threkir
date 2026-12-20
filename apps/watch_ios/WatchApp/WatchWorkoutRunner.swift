@@ -184,6 +184,7 @@ final class WatchWorkoutRunner {
         if let duration = step.durationSeconds {
             warningHit = duration - stepSecs <= 10 && duration > 20
         } else {
+            // Zero on an open step, which then never warns.
             let target = Double(step.distanceMetres ?? 0)
             warningHit = target - stepDistance <= 50 && target > 100
         }
@@ -201,6 +202,7 @@ final class WatchWorkoutRunner {
 
         while !isComplete {
             let cur = steps[idx]
+            if cur.isOpen { break }
             let hit: Bool
             if let duration = cur.durationSeconds {
                 hit = stepSecs >= duration
@@ -221,11 +223,14 @@ final class WatchWorkoutRunner {
     }
 
     /// Results so far, the step in progress included as `skipped`: the
-    /// crash-recovery shape the phone writes on every in-progress save.
+    /// crash-recovery shape the phone writes on every in-progress save. An
+    /// open step is complete however long it lasted.
     func snapshotResults() -> [WorkoutStepResultRecord] {
         var out = results
         if !isComplete, hasTotals {
-            out.append(result(idx, steps[idx], stepDistance, stepElapsed, Self.skipped))
+            let step = steps[idx]
+            let status = step.isOpen ? Self.completed : Self.skipped
+            out.append(result(idx, step, stepDistance, stepElapsed, status))
         }
         return out
     }

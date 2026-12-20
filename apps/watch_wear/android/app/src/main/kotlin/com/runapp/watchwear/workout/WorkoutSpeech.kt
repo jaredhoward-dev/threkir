@@ -130,7 +130,8 @@ fun stepName(step: PushedStep, paced: Boolean, s: SpeechStrings): String {
 fun stepUtterance(step: PushedStep, paced: Boolean, unit: DistanceUnit, s: SpeechStrings): String {
     val intro = stepName(step, paced, s)
     step.durationS?.let { return s.string(R.string.tts_step_duration, intro, spokenDuration(it, s)) }
-    val distance = spokenDistance(step.distanceM!!.toDouble(), unit, s)
+    val metres = step.distanceM ?: return intro
+    val distance = spokenDistance(metres.toDouble(), unit, s)
     if (!paced) return s.string(R.string.tts_step_distance, intro, distance)
     return s.string(R.string.tts_step_distance_pace, intro, distance, spokenStepPace(step.paceSPerKm, unit, s))
 }

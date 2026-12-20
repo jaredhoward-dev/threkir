@@ -283,6 +283,8 @@
         <item quantity="one">%1$d etapa</item>
         <item quantity="other">%1$d etapas</item>
     </plurals>
+    <string name="workout_steps_shortened">primeiras %1$d de %2$d etapas</string>
+    <string name="workout_open">sem duração definida</string>
     <string name="cd_workout_on">Treino de hoje, %1$s, ativado, toque para correr livre</string>
     <string name="cd_workout_off">Treino de hoje, desativado, toque para segui-lo</string>
     <string name="workout_step_warmup">Aquecimento</string>

@@ -1,0 +1,197 @@
+// What `plan_workouts.structure` may hold. The database refuses the same
+// shapes with the same words (`private.workout_structure_error`, decisions
+// § 3111); this copy lets a screen read an older row without failing on it.
+//
+// Parity pair with apps/web/src/lib/training/workout_structure.ts — keep in
+// lockstep (docs/architecture/parity_pairs.md). Shared cases:
+// fixtures/workout_structure_cases.json.
+
+import 'training.dart' show WorkoutStructure;
+
+const int stepDistanceMaxM = 1000000;
+const int stepDurationMaxS = 65535;
+const int stepPaceMinS = 120;
+const int stepPaceMaxS = 5940;
+const int repsMax = 200;
+
+const Map<String, List<String>> _fields = {
+  'warmup': ['distance_m', 'duration_s', 'pace'],
+  'repeats': [
+    'count',
+    'distance_m',
+    'duration_s',
+    'pace_sec_per_km',
+    'recovery_distance_m',
+    'recovery_duration_s',
+    'recovery_pace',
+  ],
+  'steady': ['distance_m', 'duration_s', 'pace_sec_per_km'],
+  'cooldown': ['distance_m', 'duration_s', 'pace'],
+};
+const List<String> _recoveryPaces = ['easy', 'jog', 'walk'];
+
+// An older spelling of a repeats block, `{count, rep: {…}, recovery: {…}}`,
+// that the phone's runner has always read and no writer produces. Read as the
+// flat form every screen shows; refused on a new write.
+Map<Object?, Object?> _flatRepeats(Map<Object?, Object?> structure) {
+  final r = structure['repeats'];
+  if (r is! Map || r['rep'] is! Map) return structure;
+  final rep = r['rep'] as Map;
+  final rest = r['recovery'] is Map ? r['recovery'] as Map : const {};
+  final flat = <Object?, Object?>{
+    'count': r['count'],
+    'distance_m': rep['distance_m'],
+    'duration_s': rep['duration_s'],
+    'pace_sec_per_km': rep['pace_sec_per_km'],
+    'recovery_distance_m': rest['distance_m'],
+    'recovery_duration_s': rest['duration_s'],
+    'recovery_pace': rest['pace'],
+  }..removeWhere((_, v) => v == null);
+  return {...structure, 'repeats': flat};
+}
+
+String? _unknownKey(Map<Object?, Object?> bag, Iterable<String> known) {
+  final extra = [
+    for (final k in bag.keys)
+      if (!known.contains(k)) '$k',
+  ]..sort();
+  return extra.isEmpty ? null : extra.first;
+}
+
+String? _numberError(
+    Map<Object?, Object?> bag, String part, String key, int min, int max,
+    {bool whole = false}) {
+  final v = bag[key];
+  if (v == null) return null;
+  if (v is num &&
+      v >= min &&
+      v <= max &&
+      (!whole || v == v.truncateToDouble())) {
+    return null;
+  }
+  return '$part.$key must be a ${whole ? 'whole ' : ''}number from $min to $max';
+}
+
+String? _partError(String part, Object? v, bool stored) {
+  if (v is! Map) return '$part must be an object';
+  if (!stored) {
+    final extra = _unknownKey(v, _fields[part]!);
+    if (extra != null) return '$part has an unknown field "$extra"';
+  }
+  final own = _numberError(v, part, 'distance_m', 1, stepDistanceMaxM) ??
+      _numberError(v, part, 'duration_s', 1, stepDurationMaxS, whole: true);
+  if (own != null) return own;
+  if (part == 'repeats') {
+    if (v['count'] == null) return 'repeats needs a count';
+    final reps = _numberError(v, part, 'count', 1, repsMax, whole: true) ??
+        _numberError(v, part, 'recovery_distance_m', 0, stepDistanceMaxM) ??
+        _numberError(v, part, 'recovery_duration_s', 0, stepDurationMaxS,
+            whole: true);
+    if (reps != null) return reps;
+    final word = v['recovery_pace'];
+    if (word != null &&
+        !(word is String && (stored || _recoveryPaces.contains(word)))) {
+      return 'repeats.recovery_pace must be one of easy, jog, walk';
+    }
+  }
+  if (part == 'repeats' || part == 'steady') {
+    final pace =
+        _numberError(v, part, 'pace_sec_per_km', stepPaceMinS, stepPaceMaxS);
+    if (pace != null) return pace;
+  } else {
+    final word = v['pace'];
+    if (word != null && !(word is String && (stored || word == 'easy'))) {
+      return '$part.pace must be easy';
+    }
+  }
+  if (v['distance_m'] == null && v['duration_s'] == null) {
+    return '$part needs a distance or a duration';
+  }
+  return null;
+}
+
+/// Null when [structure] is a set of steps every client can run, else a plain
+/// reason. [stored] reads a row already in the table: a word or a field this
+/// version doesn't know is left for the screen to show as unknown, while
+/// anything that can't be run is still refused.
+String? workoutStructureError(Object? structure, {bool stored = false}) {
+  if (structure == null) return null;
+  if (structure is! Map) return 'workout steps must be an object';
+  if (!stored) {
+    final extra = _unknownKey(structure, _fields.keys);
+    if (extra != null) return 'workout steps have an unknown part "$extra"';
+  }
+  final steps = stored ? _flatRepeats(structure) : structure;
+  if (_fields.keys.every((p) => steps[p] == null)) {
+    return 'workout steps are empty';
+  }
+  for (final part in _fields.keys) {
+    if (steps[part] == null) continue;
+    final error = _partError(part, steps[part], stored);
+    if (error != null) return error;
+  }
+  return null;
+}
+
+Map<String, dynamic>? _part(Object? v) =>
+    v is Map ? {for (final e in v.entries) '${e.key}': e.value} : null;
+
+/// The stored steps when they can be run, else null, so the screen falls
+/// back to the workout's plain targets.
+WorkoutStructure? readWorkoutStructure(Object? structure) {
+  if (structure is WorkoutStructure) return structure;
+  if (structure is! Map ||
+      workoutStructureError(structure, stored: true) != null) {
+    return null;
+  }
+  final steps = _flatRepeats(structure);
+  return WorkoutStructure(
+    warmup: _part(steps['warmup']),
+    repeats: _part(steps['repeats']),
+    steady: _part(steps['steady']),
+    cooldown: _part(steps['cooldown']),
+  );
+}
+
+/// A pace word of a stored step that no client can turn into a pace, or null.
+String? unknownPaceWord(Object? word) =>
+    word is String && !_recoveryPaces.contains(word) ? word : null;
+
+/// Kinds run as one steady effort, which never carry steps.
+bool kindTakesSteps(String kind) =>
+    !const ['easy', 'long', 'recovery', 'rest'].contains(kind);
+
+/// What a workout's steps become when its kind or target distance is changed
+/// on a form that doesn't show the steps. A new kind clears them. A new
+/// distance is taken up by the steady part when the steps are measured by
+/// distance and hold no reps; any other steps would contradict it, so they
+/// are cleared. An emptied distance contradicts nothing.
+WorkoutStructure? structureAfterTargetEdit(
+  Object? structure, {
+  required ({String kind, double? distanceM}) from,
+  required ({String kind, double? distanceM}) to,
+}) {
+  final s = readWorkoutStructure(structure);
+  if (s == null || to.kind != from.kind || !kindTakesSteps(to.kind)) {
+    return null;
+  }
+  final target = to.distanceM;
+  if (target == null || target == from.distanceM) return s;
+  final steady = s.steady;
+  if (s.repeats != null || steady == null || steady['distance_m'] == null) {
+    return null;
+  }
+  num rest = target;
+  for (final end in [s.warmup, s.cooldown]) {
+    if (end == null) continue;
+    final d = end['distance_m'];
+    if (d is! num) return null;
+    rest -= d;
+  }
+  if (rest < 1 || rest > stepDistanceMaxM) return null;
+  return WorkoutStructure(
+    warmup: s.warmup,
+    cooldown: s.cooldown,
+    steady: {...steady, 'distance_m': rest},
+  );
+}

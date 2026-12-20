@@ -33,6 +33,7 @@
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import type { PlanWorkout } from '#lib/types.ts';
 	import type { WorkoutStructure } from '#lib/training/training.ts';
+	import { readWorkoutStructure, unknownPaceWord } from '#lib/training/workout_structure.ts';
 	import {
 		paceZoneName,
 		structureSegments,
@@ -122,9 +123,7 @@
 		workout?.completed_run_id ? workoutOverrunMetres(workout.target_distance_m, linkedRunDistance, workout.kind) : null
 	);
 
-	let structure = $derived(
-		(workout?.structure as unknown as WorkoutStructure | null) ?? null
-	);
+	let structure = $derived(readWorkoutStructure(workout?.structure));
 
 	// Unlinking a matched run confirms: putting it back means finding the run
 	// again. A hand mark is set and cleared with one tap, as Skip is, because
@@ -246,10 +245,21 @@
 		}
 	}
 
+	function endPaceLabel(word: unknown): string {
+		const unknown = unknownPaceWord(word);
+		if (unknown != null) return t('workoutDetail.unknownPace', { word: unknown });
+		if (word === 'jog' || word === 'walk') {
+			return t('workoutDetail.atPace', { pace: recoveryEffort(word) ?? word });
+		}
+		return t('workoutDetail.atEasy');
+	}
+
 	function recoveryLabel(r: NonNullable<WorkoutStructure['repeats']>): string | null {
 		if (r.recovery_distance_m == null && r.recovery_duration_s == null) return null;
 		const distance = stepAmount(r.recovery_distance_m, r.recovery_duration_s, 2);
-		const effort = recoveryEffort(r.recovery_pace);
+		const unknown = unknownPaceWord(r.recovery_pace);
+		const effort =
+			unknown == null ? recoveryEffort(r.recovery_pace) : t('workoutDetail.unknownPace', { word: unknown });
 		return effort ? t('workoutDetail.recoveryDetail', { distance, effort }) : distance;
 	}
 
@@ -475,7 +485,7 @@
 							<span class="step-kind">{t('workoutDetail.warmup')}</span>
 							<span class="step-body">
 								<span class="step-main">{stepAmount(structure.warmup.distance_m, structure.warmup.duration_s, 1)}</span>
-								<span class="step-pace">{t('workoutDetail.atEasy')}</span>
+								<span class="step-pace">{endPaceLabel(structure.warmup.pace)}</span>
 							</span>
 						</li>
 					{/if}
@@ -519,7 +529,7 @@
 							<span class="step-kind">{t('workoutDetail.cooldown')}</span>
 							<span class="step-body">
 								<span class="step-main">{stepAmount(structure.cooldown.distance_m, structure.cooldown.duration_s, 1)}</span>
-								<span class="step-pace">{t('workoutDetail.atEasy')}</span>
+								<span class="step-pace">{endPaceLabel(structure.cooldown.pace)}</span>
 							</span>
 						</li>
 					{/if}

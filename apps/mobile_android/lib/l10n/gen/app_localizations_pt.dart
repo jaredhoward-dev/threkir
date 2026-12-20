@@ -21315,6 +21315,28 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String workoutUnknownPace(String word) {
+    return 'ritmo desconhecido “$word”';
+  }
+
+  @override
+  String get workoutOpenLength => 'sem duração definida';
+
+  @override
+  String workoutWatchShortened(int shown, int total) {
+    return 'O seu relógio mostra os primeiros $shown de $total passos. O seu telemóvel executa todos.';
+  }
+
+  @override
+  String get workoutEditClearsSteps =>
+      'Ao guardar, os passos do treino são apagados, porque já não correspondem.';
+
+  @override
+  String gymPercentOfMax(String percent) {
+    return '$percent% do seu máximo';
+  }
+
+  @override
   String get workoutTimelineLabel => 'Linha do tempo dos segmentos do treino';
 
   @override
@@ -48134,6 +48156,28 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String workoutStructAtPace(String pace) {
     return '@ $pace';
+  }
+
+  @override
+  String workoutUnknownPace(String word) {
+    return 'ritmo desconhecido “$word”';
+  }
+
+  @override
+  String get workoutOpenLength => 'sem duração definida';
+
+  @override
+  String workoutWatchShortened(int shown, int total) {
+    return 'Seu relógio mostra os primeiros $shown de $total passos. Seu celular executa todos.';
+  }
+
+  @override
+  String get workoutEditClearsSteps =>
+      'Ao salvar, os passos do treino são apagados, porque não correspondem mais.';
+
+  @override
+  String gymPercentOfMax(String percent) {
+    return '$percent% do seu máximo';
   }
 
   @override

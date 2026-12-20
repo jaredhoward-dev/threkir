@@ -2723,13 +2723,19 @@ private val SummaryDistanceStyle: TextStyle
     )
 
 /// The pre-run chip's summary of today's workout: its step count and what it
-/// covers, distance and time both when it mixes the two axes.
+/// covers, distance and time both when it mixes the two axes. A session the
+/// phone shortened says how many of its steps the watch holds.
 @Composable
 private fun workoutSummaryLabel(
     workout: com.runapp.watchwear.workout.PushedWorkout,
     unit: com.runapp.watchwear.recording.DistanceUnit,
 ): String = listOfNotNull(
-    pluralStringResource(R.plurals.workout_step_count, workout.steps.size, workout.steps.size),
+    when {
+        workout.totalSteps != null ->
+            stringResource(R.string.workout_steps_shortened, workout.steps.size, workout.totalSteps)
+        workout.steps.first().isOpen -> stringResource(R.string.workout_open)
+        else -> pluralStringResource(R.plurals.workout_step_count, workout.steps.size, workout.steps.size)
+    },
     workout.totalDistanceM?.let { distanceLabel(it.toDouble(), unit) },
     workout.totalDurationS?.let { formatDuration(it) },
 ).joinToString(" · ")

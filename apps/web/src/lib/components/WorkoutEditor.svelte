@@ -12,9 +12,15 @@
 		isWorkoutCompleted,
 		isWorkoutSkipped,
 		parseISO,
-		type WorkoutKind,
-		type WorkoutStructure
+		type WorkoutKind
 	} from '#lib/training/training.ts';
+	import { kindTakesSteps } from '#lib/training/workout_structure.ts';
+	import {
+		structureForm,
+		structureToSave,
+		type StepSizeField,
+		type StructureForm
+	} from '#lib/training/workout_structure_form.ts';
 	import { workoutKindLabel } from '#lib/training/workout_labels.ts';
 	import { RACE_GOAL_MAX_HOURS, RACE_PRIORITIES, type RacePriority } from '#lib/training/plan_races.ts';
 	import { raceGoalInputSeconds } from '#lib/training/race_goal_input.ts';
@@ -124,91 +130,8 @@
 	let hrMin = $state<number | null>(untrack(() => workout.target_hr_min_bpm ?? null));
 	let hrMax = $state<number | null>(untrack(() => workout.target_hr_max_bpm ?? null));
 
-	const initialStructure = untrack(
-		() => (workout.structure as WorkoutStructure | null) ?? null
-	);
-
-	function metresToUnit(m: number): number {
-		return +(m / distanceDivisor).toFixed(2);
-	}
-	function unitToMetres(v: number): number {
-		return v * distanceDivisor;
-	}
-
-	let mode = $state<'repeats' | 'steady'>(
-		untrack(() => {
-			if (initialStructure?.repeats) return 'repeats';
-			if (initialStructure?.steady) return 'steady';
-			return workout.kind === 'interval' ? 'repeats' : 'steady';
-		})
-	);
-	let warmupDistance = $state<number | null>(
-		untrack(() =>
-			initialStructure?.warmup ? metresToUnit(initialStructure.warmup.distance_m ?? 0) : 2
-		)
-	);
-	let cooldownDistance = $state<number | null>(
-		untrack(() =>
-			initialStructure?.cooldown
-				? metresToUnit(initialStructure.cooldown.distance_m ?? 0)
-				: 2
-		)
-	);
-	let repeatsCount = $state<number | null>(
-		untrack(() => initialStructure?.repeats?.count ?? 5)
-	);
-	let repeatsDistance = $state<number | null>(
-		untrack(() =>
-			initialStructure?.repeats
-				? metresToUnit(initialStructure.repeats.distance_m ?? 0)
-				: 1
-		)
-	);
-	let repeatsPaceMin = $state<number | null>(
-		untrack(() =>
-			initialStructure?.repeats?.pace_sec_per_km != null
-				? paceParts(paceFromCanonical(initialStructure.repeats.pace_sec_per_km)).minutes
-				: null
-		)
-	);
-	let repeatsPaceSec = $state<number | null>(
-		untrack(() =>
-			initialStructure?.repeats?.pace_sec_per_km != null
-				? paceParts(paceFromCanonical(initialStructure.repeats.pace_sec_per_km)).seconds
-				: null
-		)
-	);
-	let recoveryDistance = $state<number | null>(
-		untrack(() =>
-			initialStructure?.repeats
-				? metresToUnit(initialStructure.repeats.recovery_distance_m ?? 0)
-				: 0.4
-		)
-	);
-	let recoveryPace = $state<'easy' | 'jog' | 'walk'>(
-		untrack(() => initialStructure?.repeats?.recovery_pace ?? 'jog')
-	);
-	let steadyDistance = $state<number | null>(
-		untrack(() =>
-			initialStructure?.steady
-				? metresToUnit(initialStructure.steady.distance_m ?? 0)
-				: null
-		)
-	);
-	let steadyPaceMin = $state<number | null>(
-		untrack(() =>
-			initialStructure?.steady?.pace_sec_per_km != null
-				? paceParts(paceFromCanonical(initialStructure.steady.pace_sec_per_km)).minutes
-				: null
-		)
-	);
-	let steadyPaceSec = $state<number | null>(
-		untrack(() =>
-			initialStructure?.steady?.pace_sec_per_km != null
-				? paceParts(paceFromCanonical(initialStructure.steady.pace_sec_per_km)).seconds
-				: null
-		)
-	);
+	const initialForm = untrack(() => structureForm(workout.structure, workout.kind, unit));
+	let form = $state<StructureForm>(structuredClone(initialForm));
 
 	let busy = $state(false);
 	let error = $state<string | null>(null);
@@ -243,18 +166,7 @@
 		rpeMax,
 		hrMin,
 		hrMax,
-		mode,
-		warmupDistance,
-		cooldownDistance,
-		repeatsCount,
-		repeatsDistance,
-		repeatsPaceMin,
-		repeatsPaceSec,
-		recoveryDistance,
-		recoveryPace,
-		steadyDistance,
-		steadyPaceMin,
-		steadyPaceSec,
+		form: $state.snapshot(form),
 	}));
 
 	// Workouts can be completed two ways: (1) auto-matched from a tracked
@@ -267,14 +179,11 @@
 	const wasCompleted = $derived(isWorkoutCompleted(workout));
 	const wasSkipped = $derived(isWorkoutSkipped(workout));
 	const hasLinkedRun = $derived(workout.completed_run_id != null);
-	const showStructure = $derived(
-		!(['easy', 'long', 'recovery', 'rest'] as const).includes(
-			kind as 'easy' | 'long' | 'recovery' | 'rest'
-		)
-	);
+	const showStructure = $derived(kindTakesSteps(kind));
 
 	const kindOptions: WorkoutKind[] = [
-		'easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest'
+		'easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest',
+		...untrack(() => (workout.kind === 'walk_run' ? (['walk_run'] as const) : []))
 	];
 
 	/// Edits saved on the way to Mark done / Skip whose toggle then failed: the
@@ -341,48 +250,6 @@
 		}
 	}
 
-	function buildStructure(): WorkoutStructure | null {
-		const next: WorkoutStructure = {};
-		if (warmupDistance != null && warmupDistance > 0) {
-			next.warmup = { distance_m: unitToMetres(warmupDistance), pace: 'easy' };
-		}
-		if (mode === 'repeats') {
-			const repPaceUnit =
-				repeatsPaceMin != null ? repeatsPaceMin * 60 + (repeatsPaceSec ?? 0) : null;
-			if (
-				repeatsCount != null &&
-				repeatsCount > 0 &&
-				repeatsDistance != null &&
-				repeatsDistance > 0 &&
-				repPaceUnit != null &&
-				repPaceUnit > 0
-			) {
-				next.repeats = {
-					count: Math.round(repeatsCount),
-					distance_m: unitToMetres(repeatsDistance),
-					pace_sec_per_km: repPaceUnit / paceFactor,
-					recovery_distance_m:
-						recoveryDistance != null ? unitToMetres(recoveryDistance) : 0,
-					recovery_pace: recoveryPace
-				};
-			}
-		} else {
-			const steadyPaceUnit =
-				steadyPaceMin != null ? steadyPaceMin * 60 + (steadyPaceSec ?? 0) : null;
-			if (steadyDistance != null && steadyDistance > 0 && steadyPaceUnit != null) {
-				next.steady = {
-					distance_m: unitToMetres(steadyDistance),
-					pace_sec_per_km: steadyPaceUnit / paceFactor
-				};
-			}
-		}
-		if (cooldownDistance != null && cooldownDistance > 0) {
-			next.cooldown = { distance_m: unitToMetres(cooldownDistance), pace: 'easy' };
-		}
-		const hasAny = next.warmup || next.repeats || next.steady || next.cooldown;
-		return hasAny ? next : null;
-	}
-
 	function rangeError(range: ParsedRange, bounds: RangeBounds): string | null {
 		if (range.ok) return null;
 		if (range.reason === 'reversed') return t('workoutEditor.targetRangeReversed');
@@ -439,9 +306,15 @@
 			const paceEnd =
 				paceEndUnit != null ? Math.round(paceEndUnit / paceFactor) : null;
 			const isRest = kind === 'rest';
-			const unstructuredKinds = ['easy', 'long', 'recovery', 'rest'] as const;
-			const isUnstructured = (unstructuredKinds as readonly string[]).includes(kind);
-			const nextStructure = isUnstructured ? null : buildStructure();
+			const nextStructure = structureToSave({
+				form: $state.snapshot(form) as StructureForm,
+				initial: initialForm,
+				stored: workout.structure,
+				kind,
+				storedKind: workout.kind,
+				takesSteps: kindTakesSteps(kind),
+				unit
+			});
 			const isRace = kind === 'race';
 			const raceFields = isRace
 				? {
@@ -470,9 +343,7 @@
 					isRest || toleranceSec == null ? null : paceToleranceFromUnit(toleranceSec, unit),
 				pace_zone: isRest ? null : zone.trim() || null,
 				notes: notes.trim() || null,
-				structure: isUnstructured
-					? null
-					: (nextStructure as unknown as JsonObject | null),
+				structure: nextStructure as unknown as JsonObject | null,
 				target_rpe_min: rpe.min,
 				target_rpe_max: rpe.max,
 				...(hrPrescription && hr.ok
@@ -497,6 +368,52 @@
 </script>
 
 <UnsavedChangesGuard isDirty={dirty.isDirty} />
+
+{#snippet stepSize(field: StepSizeField, name: string, cls: string, step: string, measure: string)}
+	{#if field.by === 'distance'}
+		<label class={cls}>
+			<span>{name} <span class="hint">{unit}</span></span>
+			<input
+				type="number"
+				min="0"
+				{step}
+				bind:value={field.distance}
+				aria-describedby="wo-measure-hint"
+			/>
+		</label>
+	{:else}
+		<div class="timed {cls}" role="group" aria-label={name} aria-describedby="wo-measure-hint">
+			<span class="field-label" aria-hidden="true">{name}</span>
+			<div class="pace-row">
+				<input
+					type="number"
+					min="0"
+					bind:value={field.minutes}
+					placeholder={t('workoutEditor.min')}
+					aria-label={t('workoutEditor.stepMinutes', { step: name })}
+					aria-describedby="wo-measure-hint"
+				/>
+				<span>:</span>
+				<input
+					type="number"
+					min="0"
+					max="59"
+					bind:value={field.seconds}
+					placeholder={t('workoutEditor.sec')}
+					aria-label={t('workoutEditor.stepSeconds', { step: name })}
+					aria-describedby="wo-measure-hint"
+				/>
+			</div>
+		</div>
+	{/if}
+	<label class="measure">
+		<span>{t('workoutEditor.measuredBy', { step: name })}</span>
+		<select bind:value={field.by} aria-describedby="wo-measure-hint" data-testid={measure}>
+			<option value="distance">{t('workoutEditor.byDistance')}</option>
+			<option value="time">{t('workoutEditor.byTime')}</option>
+		</select>
+	</label>
+{/snippet}
 
 <Modal
 	open={true}
@@ -766,16 +683,9 @@
 				<legend>{t('workoutEditor.structure')}</legend>
 				<p class="hint" id="wo-structure-hint">{t('workoutEditor.structureHint')}</p>
 
-				<label class="warmup">
-					<span>{t('workoutEditor.warmup')} <span class="hint">{unit}</span></span>
-					<input
-						type="number"
-						min="0"
-						step="0.1"
-						bind:value={warmupDistance}
-						aria-describedby="wo-structure-hint"
-					/>
-				</label>
+				<p class="hint" id="wo-measure-hint">{t('workoutEditor.measureHint')}</p>
+
+				{@render stepSize(form.warmup, t('workoutEditor.warmup'), 'warmup', '0.1', 'measure-warmup')}
 
 				<div
 					class="mode-toggle"
@@ -788,8 +698,8 @@
 							type="radio"
 							name="structure-mode"
 							value="repeats"
-							checked={mode === 'repeats'}
-							onchange={() => (mode = 'repeats')}
+							checked={form.mode === 'repeats'}
+							onchange={() => (form.mode = 'repeats')}
 							aria-describedby="wo-mode-hint"
 						/>
 						<span>{t('workoutEditor.repeats')}</span>
@@ -799,8 +709,8 @@
 							type="radio"
 							name="structure-mode"
 							value="steady"
-							checked={mode === 'steady'}
-							onchange={() => (mode = 'steady')}
+							checked={form.mode === 'steady'}
+							onchange={() => (form.mode = 'steady')}
 							aria-describedby="wo-mode-hint"
 						/>
 						<span>{t('workoutEditor.steady')}</span>
@@ -808,7 +718,7 @@
 				</div>
 				<p class="hint" id="wo-mode-hint">{t('workoutEditor.modeHint')}</p>
 
-				{#if mode === 'repeats'}
+				{#if form.mode === 'repeats'}
 					<fieldset class="repeats">
 						<legend>{t('workoutEditor.repeats')}</legend>
 						<label>
@@ -818,20 +728,11 @@
 								min="1"
 								max="40"
 								step="1"
-								bind:value={repeatsCount}
+								bind:value={form.count}
 								aria-describedby="wo-repeats-hint"
 							/>
 						</label>
-						<label>
-							<span>{t('workoutEditor.repDistance')} <span class="hint">{unit}</span></span>
-							<input
-								type="number"
-								min="0"
-								step="0.1"
-								bind:value={repeatsDistance}
-								aria-describedby="wo-repeats-hint"
-							/>
-						</label>
+						{@render stepSize(form.rep, t('workoutEditor.repSize'), 'rep', '0.1', 'measure-rep')}
 						<fieldset>
 							<legend>{t('workoutEditor.repPace')} <span class="hint">{t('workoutEditor.perUnit', { unit })}</span></legend>
 							<div class="pace-row">
@@ -839,7 +740,7 @@
 									type="number"
 									min="0"
 									max="59"
-									bind:value={repeatsPaceMin}
+									bind:value={form.repPace.minutes}
 									placeholder={t('workoutEditor.min')}
 									aria-label={t('workoutEditor.repPaceMinutes')}
 									aria-describedby="wo-repeats-hint"
@@ -849,7 +750,7 @@
 									type="number"
 									min="0"
 									max="59"
-									bind:value={repeatsPaceSec}
+									bind:value={form.repPace.seconds}
 									placeholder={t('workoutEditor.sec')}
 									aria-label={t('workoutEditor.repPaceSeconds')}
 									aria-describedby="wo-repeats-hint"
@@ -857,21 +758,13 @@
 							</div>
 						</fieldset>
 						<p class="hint" id="wo-repeats-hint">{t('workoutEditor.repeatsHint')}</p>
-						<label class="recovery">
-							<span>{t('workoutEditor.recovery')} <span class="hint">{unit}</span></span>
-							<input
-								type="number"
-								min="0"
-								step="0.05"
-								bind:value={recoveryDistance}
-								aria-describedby="wo-recovery-hint"
-							/>
-						</label>
+						{@render stepSize(form.recovery, t('workoutEditor.recovery'), 'recovery', '0.05', 'measure-recovery')}
 						<label>
 							<span>{t('workoutEditor.recoveryPace')}</span>
-							<select bind:value={recoveryPace} aria-describedby="wo-recovery-hint">
+							<select bind:value={form.recoveryPace} aria-describedby="wo-recovery-hint">
 								<option value="jog">{t('workoutEditor.jog')}</option>
 								<option value="easy">{t('workoutEditor.easy')}</option>
+								<option value="walk">{t('workoutDetail.effortWalk')}</option>
 							</select>
 						</label>
 						<p class="hint" id="wo-recovery-hint">{t('workoutEditor.recoveryHint')}</p>
@@ -879,16 +772,7 @@
 				{:else}
 					<fieldset class="steady">
 						<legend>{t('workoutEditor.steady')}</legend>
-						<label>
-							<span>{t('workoutEditor.distance')} <span class="hint">{unit}</span></span>
-							<input
-								type="number"
-								min="0"
-								step="0.1"
-								bind:value={steadyDistance}
-								aria-describedby="wo-steady-hint"
-							/>
-						</label>
+						{@render stepSize(form.steady, t('workoutEditor.steadySize'), 'steady-size', '0.1', 'measure-steady')}
 						<fieldset>
 							<legend>{t('workoutEditor.pace')} <span class="hint">{t('workoutEditor.perUnit', { unit })}</span></legend>
 							<div class="pace-row">
@@ -896,7 +780,7 @@
 									type="number"
 									min="0"
 									max="59"
-									bind:value={steadyPaceMin}
+									bind:value={form.steadyPace.minutes}
 									placeholder={t('workoutEditor.min')}
 									aria-label={t('workoutEditor.steadyPaceMinutes')}
 									aria-describedby="wo-steady-hint"
@@ -906,7 +790,7 @@
 									type="number"
 									min="0"
 									max="59"
-									bind:value={steadyPaceSec}
+									bind:value={form.steadyPace.seconds}
 									placeholder={t('workoutEditor.sec')}
 									aria-label={t('workoutEditor.steadyPaceSeconds')}
 									aria-describedby="wo-steady-hint"
@@ -917,16 +801,7 @@
 					</fieldset>
 				{/if}
 
-				<label class="cooldown">
-					<span>{t('workoutEditor.cooldown')} <span class="hint">{unit}</span></span>
-					<input
-						type="number"
-						min="0"
-						step="0.1"
-						bind:value={cooldownDistance}
-						aria-describedby="wo-structure-hint"
-					/>
-				</label>
+				{@render stepSize(form.cooldown, t('workoutEditor.cooldown'), 'cooldown', '0.1', 'measure-cooldown')}
 			</fieldset>
 		{/if}
 
@@ -1007,6 +882,11 @@
 	fieldset.repeats > fieldset,
 	fieldset.steady > fieldset {
 		grid-column: 1 / -1;
+	}
+	.timed {
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
 	}
 	.mode-toggle {
 		display: flex;

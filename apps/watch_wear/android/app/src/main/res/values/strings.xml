@@ -344,6 +344,8 @@
         <item quantity="one">%1$d step</item>
         <item quantity="other">%1$d steps</item>
     </plurals>
+    <string name="workout_steps_shortened">first %1$d of %2$d steps</string>
+    <string name="workout_open">no set length</string>
     <string name="cd_workout_on">Today\'s workout, %1$s, on, tap to run free</string>
     <string name="cd_workout_off">Today\'s workout, off, tap to follow it</string>
     <string name="workout_step_warmup">Warm-up</string>
