@@ -239,6 +239,7 @@ Deno.test('log_food returns what was logged and the day\'s new totals, in the ru
   assertEquals(body.day, {
     date: '2026-12-18',
     time_zone: 'America/New_York',
+    time_zone_known: true,
     entry_count: 3,
     estimated_entries: 1,
     totals: {

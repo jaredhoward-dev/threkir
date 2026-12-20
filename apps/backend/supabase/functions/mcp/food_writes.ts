@@ -58,7 +58,7 @@ export type FoodWritePayload = {
 
 export type FoodChanges = Partial<FoodWriteEntry> & { started_at?: string };
 
-export type FoodDay = DaySummary & { time_zone: string };
+export type FoodDay = DaySummary & { time_zone: string; time_zone_known: boolean; time_zone_note?: string };
 
 export type LogFoodResult = {
   logged: FoodLogEntry[];

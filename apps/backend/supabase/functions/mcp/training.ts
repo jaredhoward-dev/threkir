@@ -46,6 +46,9 @@ export interface DayContext {
   todayIso: string;
   weekStartDay: WeekStartDay;
   timeZone: string;
+  /// False when the runner has no usable `time_zone` setting, so `timeZone`
+  /// is the UTC fallback, not where they are.
+  timeZoneKnown: boolean;
 }
 
 export function resolveWeekStart(value: unknown): WeekStartDay {
@@ -118,6 +121,19 @@ export function dayContext(prefs: TrainingPrefs | null, nowMs: number): DayConte
     todayIso: localDate(nowMs, timeZone),
     weekStartDay: resolveWeekStart(prefs?.week_start_day),
     timeZone,
+    timeZoneKnown: typeof prefs?.time_zone === 'string' && prefs.time_zone !== '' && timeZone === prefs.time_zone,
+  };
+}
+
+export const TIME_ZONE_UNKNOWN_NOTE =
+  'The runner has no time zone set in Threkir, so days and times here are UTC, not their own: say so, and treat a late-evening activity as possibly on the day before or after.';
+
+/// What every reply that counts days says about the zone it counted them in.
+export function zoneFields(ctx: DayContext): { time_zone: string; time_zone_known: boolean; time_zone_note?: string } {
+  return {
+    time_zone: ctx.timeZone,
+    time_zone_known: ctx.timeZoneKnown,
+    ...(ctx.timeZoneKnown ? {} : { time_zone_note: TIME_ZONE_UNKNOWN_NOTE }),
   };
 }
 
@@ -238,7 +254,8 @@ export function weeklyTotals(
 /// One row of public.mcp_training_plans(): the runner's active and paused plans.
 export interface PlanRow {
   id: string;
-  name: string;
+  /// Null when the name mentions heart rate (decisions § 3105).
+  name: string | null;
   status: 'active' | 'paused';
   goal_event: string;
   goal_distance_m: number;
@@ -282,6 +299,7 @@ export interface PlanWorkoutRow {
   target_rpe_max: number | null;
   pace_zone: string | null;
   race_name: string | null;
+  race_name_withheld: boolean;
   race_priority: string | null;
   notes: string | null;
   notes_withheld: boolean;
@@ -300,7 +318,9 @@ export type PlanState = 'current' | 'paused' | 'ended' | 'not_started';
 
 export interface PlanSummary {
   plan_id: string;
-  name: string;
+  name: string | null;
+  /// The name mentions heart rate, so it is not sent.
+  name_withheld: boolean;
   state: PlanState;
   paused_on: string | null;
   written_by: PlanRow['written_by'];
@@ -349,6 +369,7 @@ export interface WorkoutSummary {
   target_effort_rpe: { min: number | null; max: number | null } | null;
   pace_zone: string | null;
   race_name: string | null;
+  race_name_withheld: boolean;
   steps: WorkoutStepSummary[] | null;
   /// The workout has steps stored that cannot be read, so `steps` is missing
   /// something the runner may see.
@@ -377,6 +398,7 @@ export function summarizePlan(p: PlanRow, ctx: DayContext): PlanSummary {
   return {
     plan_id: p.id,
     name: p.name,
+    name_withheld: p.name === null,
     state: planState(p, ctx.todayIso),
     paused_on: pausedOn(p, ctx.timeZone),
     written_by: p.written_by,
@@ -474,6 +496,7 @@ export function summarizeWorkout(w: PlanWorkoutRow, plans: readonly PlanRow[], c
       : { min: w.target_rpe_min, max: w.target_rpe_max },
     pace_zone: w.pace_zone,
     race_name: w.race_name,
+    race_name_withheld: w.race_name_withheld,
     steps,
     steps_incomplete: incomplete,
     notes: shortened ? w.notes!.slice(0, PLAN_NOTE_MAX_CHARS) : w.notes,
@@ -678,7 +701,9 @@ export interface RaceSummary {
   date: string;
   days_until: number;
   name: string | null;
-  plan_name: string;
+  /// The race's name mentions heart rate, so it is not sent.
+  name_withheld: boolean;
+  plan_name: string | null;
   /// `paused` when the runner has paused the plan the race is in.
   plan_state: PlanState;
   written_by: PlanRow['written_by'];
@@ -687,20 +712,37 @@ export interface RaceSummary {
   goal_time_s: number | null;
 }
 
+export type SkippedRace = Pick<RaceSummary, 'date' | 'name' | 'name_withheld' | 'plan_name' | 'priority'>;
+
 /// Every race in the runner's active and paused plans from today to `today + days`, by
 /// date: the plan's own races and, where none stands on its end date, its
-/// goal race (`planRaces`).
-export function upcomingRaces(plans: PlanRow[], raceRows: PlanWorkoutRow[], todayIso: string, days: number): RaceSummary[] {
+/// goal race (`planRaces`). A race the runner skipped is not upcoming: it is
+/// listed in `skipped`, with no countdown, as Home leaves it out of its own.
+export function upcomingRaces(
+  plans: PlanRow[],
+  raceRows: PlanWorkoutRow[],
+  todayIso: string,
+  days: number,
+): { races: RaceSummary[]; skipped: SkippedRace[] } {
   const last = addDays(todayIso, days);
   const out: RaceSummary[] = [];
+  const skipped: SkippedRace[] = [];
   for (const p of plans) {
-    const rows = raceRows.filter((w) => w.plan_id === p.id);
+    const rows = raceRows
+      .filter((w) => w.plan_id === p.id)
+      .map((w) => ({ ...w, skipped_at: w.skipped ? w.scheduled_date : null }));
     for (const r of planRaces(p, rows)) {
       if (r.date < todayIso || r.date > last) continue;
+      const withheld = r.workoutId !== null && rows.find((w) => w.id === r.workoutId)?.race_name_withheld === true;
+      if (r.skipped) {
+        skipped.push({ date: r.date, name: r.name, name_withheld: withheld, plan_name: p.name, priority: r.priority });
+        continue;
+      }
       out.push({
         date: r.date,
         days_until: Math.round((Date.parse(r.date) - Date.parse(todayIso)) / 86_400_000),
         name: r.name,
+        name_withheld: withheld,
         plan_name: p.name,
         plan_state: planState(p, todayIso),
         written_by: p.written_by,
@@ -710,7 +752,8 @@ export function upcomingRaces(plans: PlanRow[], raceRows: PlanWorkoutRow[], toda
       });
     }
   }
-  return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const byDate = (a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  return { races: out.sort(byDate), skipped: skipped.sort(byDate) };
 }
 
 // ---------------------------------------------------------------- personal records

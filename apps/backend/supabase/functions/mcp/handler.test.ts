@@ -66,6 +66,7 @@ const WORKOUT: PlanWorkoutRow = {
   target_rpe_max: null,
   pace_zone: 'easy',
   race_name: null,
+  race_name_withheld: false,
   race_priority: null,
   notes: 'Last 3 km steady.',
   notes_withheld: false,
@@ -576,6 +577,7 @@ Deno.test('get_training_plan by default holds this week\'s missed workout, the n
     target_effort_rpe: null,
     pace_zone: 'easy',
     race_name: null,
+    race_name_withheld: false,
     steps: [{ step: 'steady', distance_m: 16000, pace_s_per_km: 345 }],
     steps_incomplete: false,
     notes: 'Last 3 km steady.',
@@ -671,8 +673,8 @@ Deno.test('list_upcoming_races lists plan races and the goal race, soonest first
   const read = calls.reads.find((r) => r.dep === 'workouts');
   assertEquals(read?.opts, { planIds: [PLAN_ID], fromIso: '2026-12-11', toIso: '2027-12-18', raceOnly: true });
   assertEquals(result.structuredContent.races, [
-    { date: '2027-01-10', days_until: 23, name: 'Winter 10K', plan_name: 'Spring half', plan_state: 'current', written_by: 'coach', priority: 'B', distance_km: 10, goal_time_s: 2700 },
-    { date: '2027-01-31', days_until: 44, name: null, plan_name: 'Spring half', plan_state: 'current', written_by: 'coach', priority: 'A', distance_km: 21.1, goal_time_s: 6300 },
+    { date: '2027-01-10', days_until: 23, name: 'Winter 10K', name_withheld: false, plan_name: 'Spring half', plan_state: 'current', written_by: 'coach', priority: 'B', distance_km: 10, goal_time_s: 2700 },
+    { date: '2027-01-31', days_until: 44, name: null, name_withheld: false, plan_name: 'Spring half', plan_state: 'current', written_by: 'coach', priority: 'A', distance_km: 21.1, goal_time_s: 6300 },
   ]);
 });
 
