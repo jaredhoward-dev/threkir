@@ -45,6 +45,8 @@ import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
+import 'missing_run_pull.dart' show pullChangedRuns;
+import 'server_refresh.dart';
 import 'settings_cache.dart';
 import 'session_resume_store.dart';
 import 'settings_sync.dart';
@@ -455,6 +457,29 @@ void main() async {
   final training = TrainingService()
     ..followRunsLanded(Listenable.merge([store.landed, watchQueue.landed]));
   final heartRate = BleHeartRate();
+  final serverApi = api;
+  if (serverApi != null) {
+    Future<bool> readRuns() async {
+      await pullChangedRuns(serverApi, store, prefs);
+      return true;
+    }
+
+    final refresh = ServerRefresh(
+      reads: {
+        if (settingsSync case final sync?) 'settings': sync.refresh,
+        'runs': readRuns,
+      },
+      onServerReached: training.serverMayHaveChanged,
+      signedIn: () => serverApi.userId != null,
+      busy: runSessionBusy,
+    )..start();
+    registerActiveServerRefresh(refresh);
+    // The launch itself reads the settings and the plan already.
+    if (serverApi.userId != null) {
+      unawaited(readRuns().then<void>((_) {},
+          onError: (Object e) => debugPrint('launch run pull failed: $e')));
+    }
+  }
   // Kick off auto-reconnect in the background. If the user has paired a
   // strap previously, HR is ready when they tap Start; otherwise it's a
   // no-op and the run records without HR.

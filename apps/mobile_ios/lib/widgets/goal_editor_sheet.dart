@@ -405,14 +405,12 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
       }
       return;
     }
-    // Mirror the *single* weekly distance goal into the universal bag so
-    // it roams to web/iOS. Best-effort (L4): the goal is already saved
-    // locally, so a roam failure must not block the save or strand the
-    // sheet — surface it but still pop.
+    // Best-effort (L4): the goal is already saved on the phone, so a failed
+    // push must not block the save or strand the sheet.
     try {
-      await widget.settingsSync?.pushWeeklyDistanceGoal();
+      await widget.settingsSync?.saveGoal(goal);
     } catch (e) {
-      debugPrint('goal weekly-distance roam push failed: $e');
+      debugPrint('goal push failed: $e');
     }
     if (mounted) Navigator.pop(context, l10n.goalEditorSavedAnnounce);
   }
@@ -455,9 +453,9 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
       return;
     }
     try {
-      await widget.settingsSync?.pushWeeklyDistanceGoal();
+      await widget.settingsSync?.removeGoal(id);
     } catch (e) {
-      debugPrint('goal weekly-distance roam push failed: $e');
+      debugPrint('goal removal push failed: $e');
     }
     if (mounted) Navigator.pop(context, l10n.goalEditorDeletedAnnounce);
   }

@@ -208,6 +208,29 @@ void main() {
   });
 
   group('PlanDetailScreen — narrow-width overflow (issue #666 V7)', () {
+    testWidgets('an open plan reads again when the server may have changed',
+        (tester) async {
+      final training = _FakePlanTraining();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PlanDetailScreen(training: training, planId: 'p1'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(training.reads, 1);
+
+      training.serverMayHaveChanged();
+      await tester.pump();
+      expect(training.reads, 2);
+
+      await tester.pumpWidget(const SizedBox());
+      training.serverMayHaveChanged();
+      expect(training.reads, 2, reason: 'a closed page stops listening');
+    });
+
     testWidgets(
         'renders a loaded plan at a narrow width with the week-header '
         'phase label bounded so a long localized label ellipsizes instead '
@@ -361,13 +384,17 @@ class _TodayPlanTraining extends TrainingService {
 /// included) renders without a backend. The viewer is not the owner, so the
 /// best-effort recent-runs / published-state fetches never fire.
 class _FakePlanTraining extends TrainingService {
+  int reads = 0;
+
   @override
   Future<
       ({
         TrainingPlanRow? plan,
         List<PlanWeekRow> weeks,
         List<PlanWorkoutRow> workouts
-      })> fetchPlan(String id) async => (
+      })> fetchPlan(String id) async {
+    reads++;
+    return (
         plan: TrainingPlanRow(
           id: 'p1',
           userId: 'someone-else',
@@ -402,4 +429,5 @@ class _FakePlanTraining extends TrainingService {
           ),
         ],
       );
+  }
 }

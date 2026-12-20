@@ -139,6 +139,7 @@ class Preferences extends ChangeNotifier {
   static const _kOnboarded = 'onboarded';
   static const _kTargetPaceSecPerKm = 'target_pace_sec_per_km';
   static const _kGoalsJson = 'goals_json';
+  static const _kGoalsOnServer = 'goals_on_server';
   static const _kAdvancedGps = 'advanced_gps';
   static const _kLongCourseSparseFixes = 'long_course_sparse_fixes';
   static const _kSplitIntervalMetres = 'split_interval_metres';
@@ -693,6 +694,7 @@ class Preferences extends ChangeNotifier {
     await setShowGym(null);
     await setShowNutrition(null);
     await clearGoals();
+    await setGoalsOnServer(false);
     await clearRunsSyncCursor();
     // The deferred-onboarding flag belongs to the account that dismissed
     // the wizard offline — the next account must get its own gate decision.
@@ -1218,10 +1220,28 @@ class Preferences extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Drop every goal — the sign-out account reset. A goal is account
-  /// data (the sign-in overlay would seed the prior user's weekly-
-  /// distance value straight into the next account's bag via
-  /// pushWeeklyDistanceGoal on first edit).
+  /// Whether [goals] is a copy of the signed-in account's goal settings
+  /// (`run_goals.dart`). False for goals set signed out or by a build that
+  /// kept them on the phone: those are moved to the account first
+  /// (`SettingsSyncService`).
+  bool get goalsOnServer => _prefs.getBool(_kGoalsOnServer) ?? false;
+
+  Future<void> setGoalsOnServer(bool v) async {
+    await _prefs.setBool(_kGoalsOnServer, v);
+  }
+
+  /// Show exactly [goals], the account's own list.
+  Future<void> replaceGoals(List<RunGoal> goals) async {
+    String wire(List<RunGoal> l) =>
+        jsonEncode([for (final g in l) g.toJson()]);
+    if (wire(goals) == wire(_goals)) return;
+    _goals = List.of(goals);
+    await _persistGoals();
+    notifyListeners();
+  }
+
+  /// Drop every goal — the sign-out account reset. A goal is account data,
+  /// and one left here would be moved into the next account's settings.
   Future<void> clearGoals() async {
     if (_goals.isEmpty) return;
     _goals = [];

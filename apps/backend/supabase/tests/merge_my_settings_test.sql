@@ -15,7 +15,7 @@
 
 begin;
 
-select plan(12);
+select plan(18);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -104,7 +104,34 @@ select is(
     where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01' and device_id = 'device-fresh'),
   'android/Pixel/dark', 'an unprovisioned device row is created with platform + label');
 
--- 12. anon has no execute grant.
+-- 12-17. `run_goals` merges goal by goal (20280308100200), so a device holding
+--        yesterday's goals cannot drop the goal another one added today.
+select merge_my_settings('{"run_goals": {"a": {"period": "week", "run_count": 4}, "gone": null}}'::jsonb);
+select is(
+  (select prefs->'run_goals' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '{"a": {"period": "week", "run_count": 4}}'::jsonb, 'a first goal is stored, nulls dropped');
+select merge_my_settings('{"run_goals": {"b": {"period": "month", "time_s": 36000}}}'::jsonb);
+select is(
+  (select prefs->'run_goals' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '{"a": {"period": "week", "run_count": 4}, "b": {"period": "month", "time_s": 36000}}'::jsonb,
+  'a change naming one goal keeps the others');
+select merge_my_settings('{"run_goals": {"a": {"period": "week", "time_s": 7200}}}'::jsonb);
+select is(
+  (select prefs->'run_goals'->'a' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '{"period": "week", "time_s": 7200}'::jsonb, 'a named goal is replaced whole, not merged field by field');
+select merge_my_settings('{"run_goals": {"a": null}, "weekly_mileage_goal_m": 30000}'::jsonb);
+select is(
+  (select prefs->'run_goals' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '{"b": {"period": "month", "time_s": 36000}}'::jsonb, 'a goal set to null is removed on its own');
+select is(
+  (select prefs->>'weekly_mileage_goal_m' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  '30000', 'the other keys of the same change are set');
+select merge_my_settings('{"run_goals": null}'::jsonb);
+select is(
+  (select prefs ? 'run_goals' from user_settings where user_id = 'dddddddd-dddd-dddd-dddd-dddddddddd01'),
+  false, 'a null setting still removes every goal');
+
+-- 18. anon has no execute grant.
 set local role anon;
 set local "request.jwt.claims" = '{"role":"anon"}';
 select throws_ok(

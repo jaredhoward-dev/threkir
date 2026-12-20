@@ -2837,6 +2837,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dieses Workout hat keine lauffähige Struktur.';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'Dein Plan hat sich geändert. Sieh dir das heutige Training an und starte dann erneut.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

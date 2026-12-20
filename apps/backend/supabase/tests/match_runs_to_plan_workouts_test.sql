@@ -4,7 +4,7 @@
 -- only in active non-template plans, never on a skipped workout, with the
 -- closest run winning, and never stealing a link the runner made by hand.
 begin;
-select plan(43);
+select plan(47);
 
 set local timezone = 'UTC';
 
@@ -234,6 +234,42 @@ select is(pg_temp.linked((select v from t where k = 'foreign')), null,
   'plan_workout_id naming another user''s workout is ignored');
 select is(pg_temp.linked((select v from t where k = 'taken')), (select v from t where k = 'taken_expl'),
   'plan_workout_id takes the workout from an auto-matched run');
+
+-- ─────────── a workout moved since the run started (20280308100100) ───────────
+
+do $$
+declare
+  w uuid;
+  u uuid;
+begin
+  u := pg_temp.mk_user('11860000-0000-0000-0000-0000000000f3', 'UTC');
+  w := pg_temp.mk_plan(u, 'active');
+  -- Started as the 20th's session by a phone that had not seen it move to the
+  -- 23rd; today's session is now another workout.
+  insert into t values ('moved', pg_temp.mk_workout(w, '2031-01-23', 'tempo', 8000));
+  insert into t values ('moved_today', pg_temp.mk_workout(w, '2031-01-20', 'easy', 8000));
+  insert into t values ('moved_run', pg_temp.mk_run(u, '2031-01-20 08:00:00+00', 8000,
+    jsonb_build_object('plan_workout_id', (select v from t where k = 'moved'), 'plan_workout_date', '2031-01-20')));
+
+  -- Run early on purpose: the date the device held is still the workout's.
+  insert into t values ('early', pg_temp.mk_workout(w, '2031-01-28', 'easy', 8000));
+  insert into t values ('early_run', pg_temp.mk_run(u, '2031-01-27 08:00:00+00', 2000,
+    jsonb_build_object('plan_workout_id', (select v from t where k = 'early'), 'plan_workout_date', '2031-01-28')));
+
+  insert into t values ('baddate', pg_temp.mk_workout(w, '2031-01-30', 'easy', 8000));
+  insert into t values ('baddate_run', pg_temp.mk_run(u, '2031-01-29 08:00:00+00', 2000,
+    jsonb_build_object('plan_workout_id', (select v from t where k = 'baddate'), 'plan_workout_date', 'soon')));
+end;
+$$;
+
+select is(pg_temp.linked((select v from t where k = 'moved')), null,
+  'a run never completes the day its workout was moved to');
+select is(pg_temp.linked((select v from t where k = 'moved_today')), (select v from t where k = 'moved_run'),
+  'it completes the workout on the day it was run, by the same-day rule');
+select is(pg_temp.linked((select v from t where k = 'early')), (select v from t where k = 'early_run'),
+  'a workout run early on purpose still links');
+select is(pg_temp.linked((select v from t where k = 'baddate')), (select v from t where k = 'baddate_run'),
+  'a malformed plan_workout_date is ignored');
 
 -- ─────────── two runs on one day ───────────
 

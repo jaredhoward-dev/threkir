@@ -113,6 +113,7 @@ const HOMES: Record<string, Home> = {
 		},
 	},
 	weekly_mileage_goal_m: { page: 'training', via: 'WEEKLY_GOAL_KEY' },
+	run_goals: { none: "written by the dashboard's goal editor, not a settings control" },
 	nutrition_activity_level: { page: 'body' },
 	nutrition_goal: { page: 'body' },
 	carbs_per_hour: { page: 'training' },

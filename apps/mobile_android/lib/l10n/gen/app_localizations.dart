@@ -4451,6 +4451,12 @@ abstract class AppLocalizations {
   /// **'This workout has no runnable structure.'**
   String get runWorkoutNoStructure;
 
+  /// Banner when Start on today's workout finds it was moved, skipped, finished or removed elsewhere since the phone last read the plan; nothing starts
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan has changed. Check today\'s workout, then start again.'**
+  String get runWorkoutPlanChanged;
+
   /// Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)
   ///
   /// In en, this message translates to:

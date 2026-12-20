@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
 import 'local_run_store.dart';
+import 'preferences.dart';
 
 /// The owned server runs this device has never stored.
 ///
@@ -72,6 +73,53 @@ Future<int> dropHeldStravaCopies(
   }
   if (held.isNotEmpty) await store.deleteMany(held);
   return held.length;
+}
+
+final Expando<Future<bool>> _changedPull = Expando('changed runs pull');
+
+/// Bring every owned run changed on the server since the saved cursor into
+/// [store], and move the cursor on. Returns whether it walked every owned row,
+/// which it does with no cursor yet (first sign-in, or the upgrade off the old
+/// device-clock watermark; decisions § 2118). Throws on a failed read.
+///
+/// Keyed on the server's own modification clock, so a run logged or edited on
+/// web, by an import, a job or a connected assistant reaches the phone. One
+/// pull at a time per store: Home's resume refresh and the Runs tab share it.
+Future<bool> pullChangedRuns(
+  ApiClient api,
+  LocalRunStore store,
+  Preferences preferences,
+) {
+  final running = _changedPull[store];
+  if (running != null) return running;
+  late final Future<bool> pull;
+  pull = _pullChangedRuns(api, store, preferences).whenComplete(() {
+    if (identical(_changedPull[store], pull)) _changedPull[store] = null;
+  });
+  return _changedPull[store] = pull;
+}
+
+Future<bool> _pullChangedRuns(
+  ApiClient api,
+  LocalRunStore store,
+  Preferences preferences,
+) async {
+  final userId = api.userId;
+  final since = preferences.runsSyncCursor;
+  final delta = await api.getRunsModifiedSince(since);
+  // A sign-out or account switch during the read would otherwise write the
+  // previous account's rows into the next one's store.
+  if (api.userId != userId) return false;
+  // A delete queued while the rows were in flight must win, as in the
+  // reconcile below.
+  final pending = store.pendingRemoteDeleteIds;
+  await store.saveManyFromRemote([
+    for (final r in delta.runs)
+      if (!pending.contains(r.id)) r,
+  ]);
+  final cursor = delta.cursor;
+  if (cursor != null) await preferences.setRunsSyncCursor(cursor);
+  return since == null;
 }
 
 /// Fetch every owned run [store] lacks and fold it in through

@@ -85,7 +85,20 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   @override
   void initState() {
     super.initState();
+    widget.training.serverChanges.addListener(_onServerChange);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.training.serverChanges.removeListener(_onServerChange);
+    super.dispose();
+  }
+
+  /// Only over content already on screen: the first read is still the page's.
+  void _onServerChange() {
+    if (!mounted || _loading || _writing) return;
+    unawaited(_load());
   }
 
   Future<void> _load() async {

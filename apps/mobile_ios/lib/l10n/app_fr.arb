@@ -736,6 +736,7 @@
   "runRecoveryRecoveredBanner": "Course inachevée d'une session précédente enregistrée ({distance}, {duration}).",
   "runRecoveryDiscardedBanner": "Enregistrement inachevé d'une session précédente supprimé ({distance}, {duration}).",
   "runWorkoutNoStructure": "Cette séance n'a aucune structure exécutable.",
+  "runWorkoutPlanChanged": "Votre plan a changé. Vérifiez la séance du jour, puis relancez le départ.",
   "runWorkoutLoaded": "Séance chargée · {count, plural, one{{count} étape} other{{count} étapes}}",
   "runWorkoutLoadedTitle": "Séance chargée : {title}",
   "runUnloadWorkoutTooltip": "Retirer la séance",

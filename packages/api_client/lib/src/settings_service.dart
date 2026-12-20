@@ -128,6 +128,10 @@ class SettingsKeys {
   /// name Postgres does not know.
   static const timeZone = 'time_zone';
   static const weeklyMileageGoalMetres = 'weekly_mileage_goal_m';
+
+  /// Every goal but the weekly distance, an object keyed by goal id and
+  /// merged goal by goal (`run_goals.dart`, decisions § 3112).
+  static const runGoals = 'run_goals';
   static const weekStartDay = 'week_start_day';
   /// GDPR Art 9 reproductive-health settings behind the cycle / pregnancy
   /// plan adjustment (decisions § 231): written only under the cycle-plans
@@ -520,6 +524,11 @@ class SettingsService {
   Map<String, dynamic> _device = <String, dynamic>{};
   bool _serverHydrated = false;
 
+  /// Local changes settled so far, and those still being pushed, so [load] can
+  /// tell that its reads may be older than what the runner just did.
+  int _localWrites = 0;
+  int _writesInFlight = 0;
+
   String get deviceId => _deviceId;
 
   /// True once the server fetch has succeeded at least once on this
@@ -556,6 +565,9 @@ class SettingsService {
     if (cachedU != null) _universal = Map<String, dynamic>.from(cachedU);
     if (cachedD != null) _device = Map<String, dynamic>.from(cachedD);
 
+    final writesBefore = _localWrites;
+    Map<String, dynamic> serverUniversal;
+    Map<String, dynamic> serverDevice;
     try {
       final universalRes = await _client
           .from(UserSettingRow.table)
@@ -573,9 +585,9 @@ class SettingsService {
           onConflict: UserSettingRow.colUserId,
           ignoreDuplicates: true,
         );
-        _universal = <String, dynamic>{};
+        serverUniversal = <String, dynamic>{};
       } else {
-        _universal = _asMap(universalRes['prefs']);
+        serverUniversal = _asMap(universalRes['prefs']);
       }
 
       final deviceRes = await _client
@@ -597,9 +609,9 @@ class SettingsService {
               '${UserDeviceSettingRow.colUserId},${UserDeviceSettingRow.colDeviceId}',
           ignoreDuplicates: true,
         );
-        _device = <String, dynamic>{};
+        serverDevice = <String, dynamic>{};
       } else {
-        _device = _asMap(deviceRes['prefs']);
+        serverDevice = _asMap(deviceRes['prefs']);
         try {
           await _client
               .from(UserDeviceSettingRow.table)
@@ -610,6 +622,12 @@ class SettingsService {
               .eq(UserDeviceSettingRow.colUserId, userId)
               .eq(UserDeviceSettingRow.colDeviceId, _deviceId);
         } catch (_) {}
+      }
+      // A change the runner made while these reads were out is newer than
+      // what they returned, and its own push hands back the merged bag.
+      if (_localWrites == writesBefore && _writesInFlight == 0) {
+        _universal = serverUniversal;
+        _device = serverDevice;
       }
       _serverHydrated = true;
       await _cache.writeUniversal(userId, _universal);
@@ -631,6 +649,18 @@ class SettingsService {
           : pushWithoutRefusedHealthPrefs(
               change.changes, (c) => _pushUniversal(userId, c)),
     );
+    // The bags were just replaced by the server's, which lacks these.
+    for (final change in unsent) {
+      if (change.isDevice) {
+        _device = applyPrefsChanges(_device, change.changes);
+      } else {
+        _universal = applyPrefsChanges(_universal, change.changes);
+      }
+    }
+    if (unsent.isNotEmpty) {
+      await _cache.writeUniversal(userId, _universal);
+      await _cache.writeDevice(userId, _deviceId, _device);
+    }
     if (unsent.length == queue.length) return;
     await _cache.clearPending(userId, _deviceId);
     for (final change in unsent) {
@@ -679,6 +709,17 @@ class SettingsService {
   /// Same RPC as `apps/web/src/lib/settings/settings.ts: updateUniversal`.
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
     final userId = _requireUser();
+    _writesInFlight++;
+    try {
+      await _writeUniversal(userId, changes);
+    } finally {
+      _writesInFlight--;
+      _localWrites++;
+    }
+  }
+
+  Future<void> _writeUniversal(
+      String userId, Map<String, dynamic> changes) async {
     final base = _universal;
     _universal = applyPrefsChanges(_universal, changes);
     await _cache.writeUniversal(userId, _universal);
@@ -702,6 +743,17 @@ class SettingsService {
   /// and refusal semantics as [updateUniversal].
   Future<void> updateDevice(Map<String, dynamic> changes) async {
     final userId = _requireUser();
+    _writesInFlight++;
+    try {
+      await _writeDevice(userId, changes);
+    } finally {
+      _writesInFlight--;
+      _localWrites++;
+    }
+  }
+
+  Future<void> _writeDevice(
+      String userId, Map<String, dynamic> changes) async {
     final base = _device;
     _device = applyPrefsChanges(_device, changes);
     await _cache.writeDevice(userId, _deviceId, _device);
@@ -786,17 +838,30 @@ class SettingsService {
   /// "delete key" trigger is purely `value == null`. JS treats both
   /// `null` and `undefined` as delete-triggers; the resulting bag
   /// shape is identical.
-  @visibleForTesting
+  ///
+  /// [SettingsKeys.runGoals] is the one key merged a level down, goal by goal
+  /// under the same rule, as `merge_my_settings` does (decisions § 3112).
   static Map<String, dynamic> applyPrefsChanges(
     Map<String, dynamic> base,
     Map<String, dynamic> changes,
   ) {
     final merged = Map<String, dynamic>.from(base);
     for (final entry in changes.entries) {
-      if (entry.value == null) {
+      final value = entry.value;
+      if (value == null) {
         merged.remove(entry.key);
+      } else if (entry.key == SettingsKeys.runGoals && value is Map) {
+        final held = _asMap(merged[entry.key]);
+        for (final goal in value.entries) {
+          if (goal.value == null) {
+            held.remove(goal.key);
+          } else {
+            held[goal.key.toString()] = goal.value;
+          }
+        }
+        merged[entry.key] = held;
       } else {
-        merged[entry.key] = entry.value;
+        merged[entry.key] = value;
       }
     }
     return merged;

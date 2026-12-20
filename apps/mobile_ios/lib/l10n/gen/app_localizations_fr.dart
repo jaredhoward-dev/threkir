@@ -2841,6 +2841,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette séance n\'a aucune structure exécutable.';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'Votre plan a changé. Vérifiez la séance du jour, puis relancez le départ.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

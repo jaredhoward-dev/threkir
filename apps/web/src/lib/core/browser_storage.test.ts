@@ -6,7 +6,7 @@ import { localStore, sessionStore } from './browser_storage.js';
 import { browserReturnStore } from './pending_return.js';
 import { browserSessionStore } from './signup_source.js';
 import { loadTheme, applyTheme } from '../settings/theme.js';
-import { loadGoals, saveGoals } from '../training/goals.js';
+import { clearLocalGoals, loadLocalGoals } from '../training/goals.js';
 import { DEFAULT_SHARE_LOOK, loadShareLook } from '../share/share_look.js';
 
 // Firefox with site data blocked, and Safari in a sandboxed frame, throw from
@@ -60,8 +60,8 @@ test('the root layout theme bootstrap falls back to auto on blocked storage', ()
 });
 
 test('goals and the share look keep their defaults on blocked storage', () => {
-	assert.deepEqual(loadGoals('u1'), []);
-	assert.doesNotThrow(() => saveGoals('u1', []));
+	assert.deepEqual(loadLocalGoals('u1'), []);
+	assert.doesNotThrow(() => clearLocalGoals('u1'));
 	assert.deepEqual(loadShareLook(), DEFAULT_SHARE_LOOK);
 });
 

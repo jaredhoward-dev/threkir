@@ -2829,6 +2829,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Este entrenamiento no tiene una estructura ejecutable.';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'Tu plan ha cambiado. Revisa el entrenamiento de hoy y vuelve a empezar.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

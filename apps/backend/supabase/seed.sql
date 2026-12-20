@@ -2281,7 +2281,9 @@ BEGIN
               -- 20280217113000 strip-list addition:
               'battery', jsonb_build_object(
                 'start_pct', 90, 'end_pct', 84, 'wall_s', 3600, 'sparse_s', 0,
-                'foreground_s', 3600, 'charged', false)
+                'foreground_s', 3600, 'charged', false),
+              -- 20280308100000 strip-list addition:
+              'plan_workout_date', '2031-01-20'
             ))
     RETURNING id INTO v_run_id;
 
@@ -2339,7 +2341,8 @@ BEGIN
      OR v_public_metadata ? 'division_award'
      OR v_public_metadata ? 'division_award_place'
      OR v_public_metadata ? 'course_timing'
-     OR v_public_metadata ? 'battery' THEN
+     OR v_public_metadata ? 'battery'
+     OR v_public_metadata ? 'plan_workout_date' THEN
     RAISE EXCEPTION 'public_runs: metadata strip list incomplete — leaked at least one denylisted key';
   END IF;
 

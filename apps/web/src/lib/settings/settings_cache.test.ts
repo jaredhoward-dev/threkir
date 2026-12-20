@@ -17,6 +17,15 @@ import {
 // implementations are the load-bearing seam that makes a write on web
 // and a write on mobile produce identical bag shapes.
 
+test('applyPrefsChanges: run_goals merges goal by goal, null removing one', () => {
+	const base = { run_goals: { a: { period: 'week', run_count: 4 }, b: { period: 'month' } } };
+	assert.deepEqual(applyPrefsChanges(base, { run_goals: { a: null, c: { period: 'week' } } }), {
+		run_goals: { b: { period: 'month' }, c: { period: 'week' } },
+	});
+	assert.deepEqual(applyPrefsChanges(base, { run_goals: null }), {});
+	assert.deepEqual(base.run_goals.b, { period: 'month' });
+});
+
 test('applyPrefsChanges: empty base + empty changes → empty result', () => {
 	assert.deepEqual(applyPrefsChanges({}, {}), {});
 });

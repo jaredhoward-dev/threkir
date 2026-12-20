@@ -46,7 +46,7 @@ Future<_CountingPrefs> _makeCountingPrefs() async {
 class _ThrowingSync extends SettingsSyncService {
   _ThrowingSync(Preferences prefs) : super(preferences: prefs);
   @override
-  Future<void> pushWeeklyDistanceGoal() async => throw Exception('roam down');
+  Future<void> saveGoal(RunGoal goal) async => throw Exception('roam down');
 }
 
 Future<void> _pumpWithSync(

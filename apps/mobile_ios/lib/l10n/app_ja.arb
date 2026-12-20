@@ -736,6 +736,7 @@
   "runRecoveryRecoveredBanner": "前回のセッションの未完了のランを保存しました（{distance}、{duration}）。",
   "runRecoveryDiscardedBanner": "前回のセッションの未完了の記録を破棄しました（{distance}、{duration}）。",
   "runWorkoutNoStructure": "このワークアウトには実行可能な構成がありません。",
+  "runWorkoutPlanChanged": "プランが変更されました。今日のワークアウトを確認してから、もう一度スタートしてください。",
   "runWorkoutLoaded": "ワークアウトを読み込みました · {count, plural, other{{count}ステップ}}",
   "runWorkoutLoadedTitle": "ワークアウトを読み込みました：{title}",
   "runUnloadWorkoutTooltip": "ワークアウトを外す",
