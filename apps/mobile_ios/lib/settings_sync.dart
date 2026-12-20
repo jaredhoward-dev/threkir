@@ -107,7 +107,11 @@ class SettingsSyncService extends ChangeNotifier {
   /// Re-read both bags from the server and overlay what changed on another
   /// device, on web or through a connector since they were last read. True
   /// when the server answered. Loads the service when sign-in never did.
-  Future<bool> refresh() async {
+  ///
+  /// [mayApply] is asked once the answer is in: false (a run has started since
+  /// the read began) leaves the phone's settings as they were and answers
+  /// false, so the refresh is made again once the run is over.
+  Future<bool> refresh({bool Function()? mayApply}) async {
     final held = _settings;
     if (held == null) {
       await onSignedIn();
@@ -118,6 +122,7 @@ class SettingsSyncService extends ChangeNotifier {
     // Signed out, or another account signed in, while the read was out.
     if (!identical(held, _settings)) return false;
     if (!held.isServerHydrated) return false;
+    if (mayApply != null && !mayApply()) return false;
     _clearRemoved(before, held.universal);
     await _overlay(held);
     notifyListeners();
@@ -179,6 +184,8 @@ class SettingsSyncService extends ChangeNotifier {
         preferences.goals,
         s.universal,
         weeklyIsCopy: true,
+        weeklyLastSeen:
+            s.universalBeforeLoad?[SettingsKeys.weeklyMileageGoalMetres],
       );
       if (changes != null) await s.updateUniversal(changes);
       if (!identical(s, _settings)) return;
@@ -187,26 +194,46 @@ class SettingsSyncService extends ChangeNotifier {
     await preferences.replaceGoals(goalsFromBag(s.universal));
   }
 
-  /// Save [goal] to the account, then show the account's list. Throws with no
-  /// session or on a refusal; the goal is then on this phone only, and the
-  /// next sync moves it across.
-  Future<void> saveGoal(RunGoal goal) async {
-    try {
-      await _writeGoal((bag) => goalSaveChanges(goal, bag, newGoalId()));
-    } catch (_) {
-      await preferences.setGoalsOnServer(false);
-      rethrow;
+  /// Whether the phone's goal [id] is its copy of the account's weekly
+  /// distance figure: before the phone's goals have moved to the account, the
+  /// first weekly goal with a distance is the one older builds kept in step
+  /// with `weekly_mileage_goal_m`, under a random id. Editing or deleting it
+  /// is editing or deleting that figure. Ask before the edit lands locally.
+  bool isWeeklyCopy(String id) {
+    if (preferences.goalsOnServer) return false;
+    for (final g in preferences.goals) {
+      if (g.period == GoalPeriod.week && (g.distanceMetres ?? 0) > 0) {
+        return g.id == id;
+      }
     }
+    return false;
   }
 
-  Future<void> removeGoal(String id) =>
-      _writeGoal((_) => goalRemoveChanges(id));
+  /// Save [goal] to the account, then show the account's list. [asWeekly]
+  /// ([isWeeklyCopy], asked before the edit) saves it as the weekly distance
+  /// goal. Throws with no session or on a refusal, changing nothing on the
+  /// phone; the caller decides what the runner keeps.
+  Future<void> saveGoal(RunGoal goal, {bool asWeekly = false}) {
+    final target = asWeekly
+        ? RunGoal(
+            id: kWeeklyGoalId,
+            period: goal.period,
+            title: goal.title,
+            distanceMetres: goal.distanceMetres,
+            timeSeconds: goal.timeSeconds,
+            avgPaceSecPerKm: goal.avgPaceSecPerKm,
+            runCount: goal.runCount,
+          )
+        : goal;
+    return _writeGoal(goalSaveChanges(target, newGoalId()));
+  }
 
-  Future<void> _writeGoal(
-    Map<String, dynamic> Function(Map<String, dynamic> bag) changesFor,
-  ) async {
+  Future<void> removeGoal(String id, {bool asWeekly = false}) =>
+      _writeGoal(goalRemoveChanges(asWeekly ? kWeeklyGoalId : id));
+
+  Future<void> _writeGoal(Map<String, dynamic> changes) async {
     final s = await _ensureService();
-    await s.updateUniversal(changesFor(s.universal));
+    await s.updateUniversal(changes);
     if (preferences.goalsOnServer) {
       await preferences.replaceGoals(goalsFromBag(s.universal));
     }
@@ -344,12 +371,40 @@ class SettingsSyncService extends ChangeNotifier {
     final s = await _ensureService();
     await s.updateUniversal(changes);
     _mirrorAppleWatchHrZones(s);
-    if (preferences.goalsOnServer &&
-        (changes.containsKey(kRunGoalsKey) ||
-            changes.containsKey(SettingsKeys.weeklyMileageGoalMetres))) {
-      await preferences.replaceGoals(goalsFromBag(s.universal));
+    if (changes.containsKey(kRunGoalsKey) ||
+        changes.containsKey(SettingsKeys.weeklyMileageGoalMetres)) {
+      if (preferences.goalsOnServer) {
+        await preferences.replaceGoals(goalsFromBag(s.universal));
+      } else if (changes.containsKey(SettingsKeys.weeklyMileageGoalMetres)) {
+        await _followWeeklyFigure(
+            changes[SettingsKeys.weeklyMileageGoalMetres]);
+      }
     }
     notifyListeners();
+  }
+
+  /// Before the phone's goals have moved to the account, keep its copy of the
+  /// weekly figure in step with a change made here, as older builds did: a
+  /// cleared figure must not come back from the copy when the goals move.
+  Future<void> _followWeeklyFigure(Object? metres) async {
+    String? copyId;
+    for (final g in preferences.goals) {
+      if (isWeeklyCopy(g.id)) copyId = g.id;
+    }
+    if (metres is! num || metres <= 0) {
+      if (copyId != null) await preferences.removeGoal(copyId);
+      return;
+    }
+    final copy = preferences.goals.where((g) => g.id == copyId).firstOrNull;
+    await preferences.upsertGoal(RunGoal(
+      id: copy?.id ?? newGoalId(),
+      period: GoalPeriod.week,
+      title: copy?.title,
+      distanceMetres: metres.toDouble(),
+      timeSeconds: copy?.timeSeconds,
+      avgPaceSecPerKm: copy?.avgPaceSecPerKm,
+      runCount: copy?.runCount,
+    ));
   }
 
   /// Merge [changes] into the device bag. See [updateUniversal].

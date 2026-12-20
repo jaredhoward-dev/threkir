@@ -59,6 +59,8 @@ class _FakeSettingsService implements SettingsService {
   @override
   Map<String, dynamic> get device => const <String, dynamic>{};
   @override
+  Map<String, dynamic>? get universalBeforeLoad => null;
+  @override
   bool get isServerHydrated => serverHydrated;
   @override
   Future<void> updateUniversal(Map<String, dynamic> changes) async {
@@ -93,7 +95,11 @@ class _BagService implements SettingsService {
   Future<void> Function()? onLoad;
   bool refuseNext = false;
   late Map<String, dynamic> _bag = Map.of(server);
+  Map<String, dynamic>? before;
   final List<Map<String, dynamic>> writes = [];
+
+  @override
+  Map<String, dynamic>? get universalBeforeLoad => before;
 
   @override
   Map<String, dynamic> get universal => _bag;
@@ -108,6 +114,7 @@ class _BagService implements SettingsService {
   @override
   Future<SettingsService> load() async {
     await onLoad?.call();
+    before = Map.of(_bag);
     if (hydrated) _bag = Map.of(server);
     return this;
   }
@@ -831,30 +838,105 @@ void main() {
       await svc.onSignedIn();
 
       await svc.saveGoal(weekly);
-      expect(service.writes.last, {
-        'weekly_mileage_goal_m': 30000,
-        'run_goals': {'local': null, 'weekly': null},
-      });
+      expect(service.writes.last.keys, ['new_weekly_goal']);
+      expect(service.server['weekly_mileage_goal_m'], 30000);
       expect(prefs.goals.map((g) => g.id), ['weekly', 'web']);
 
       await svc.removeGoal('weekly');
       expect(prefs.goals.map((g) => g.id), ['web']);
     });
 
-    test('a goal the server would not take is sent again at the next sync',
-        () async {
+    test('a refused save changes nothing the account holds, and throws for '
+        'the editor to restore and tell', () async {
       final prefs = await freshPrefs();
-      final service = _BagService({});
+      final service = _BagService({
+        'run_goals': {
+          'g': {'period': 'month', 'run_count': 12}
+        }
+      });
       final svc = syncOver(prefs, service);
       await svc.onSignedIn();
 
-      await prefs.upsertGoal(weekly);
       service.refuseNext = true;
-      await expectLater(svc.saveGoal(weekly), throwsException);
+      await expectLater(
+          svc.saveGoal(const RunGoal(
+              id: 'g', period: GoalPeriod.month, runCount: 20)),
+          throwsException);
+      expect(prefs.goalsOnServer, isTrue,
+          reason: 'a refusal must not send the phone back to moving its '
+              'goals, which would skip this id and lose the edit');
       await svc.refresh();
+      expect(prefs.goals.single.runCount, 12);
+    });
 
-      expect(service.server['weekly_mileage_goal_m'], 30000);
-      expect(prefs.goals.single.id, 'weekly');
+    test('the weekly copy deleted before the first goal sync stays deleted, '
+        'offline then online', () async {
+      final prefs = await freshPrefs();
+      await prefs.upsertGoal(weekly);
+      final service = _BagService({'weekly_mileage_goal_m': 30000},
+          hydrated: false);
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      expect(prefs.goalsOnServer, isFalse);
+
+      expect(svc.isWeeklyCopy('local'), isTrue);
+      await prefs.removeGoal('local');
+      await svc.removeGoal('local', asWeekly: true);
+      expect(service.writes.last, {
+        'weekly_mileage_goal_m': null,
+        'run_goals': {'weekly': null},
+      });
+
+      service.hydrated = true;
+      await svc.refresh();
+      expect(service.server.containsKey('weekly_mileage_goal_m'), isFalse);
+      expect(prefs.goals, isEmpty);
+    });
+
+    test('the weekly figure cleared in Settings before the first goal sync '
+        'is not brought back by the copy', () async {
+      final prefs = await freshPrefs();
+      await prefs.upsertGoal(weekly);
+      final service = _BagService({'weekly_mileage_goal_m': 30000},
+          hydrated: false);
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+
+      await svc.updateUniversal({'weekly_mileage_goal_m': null});
+      expect(prefs.goals, isEmpty);
+
+      service.hydrated = true;
+      await svc.refresh();
+      expect(service.server.containsKey('weekly_mileage_goal_m'), isFalse);
+      expect(prefs.goals, isEmpty);
+    });
+
+    test('a weekly figure cleared on web is not brought back by a phone that '
+        'moves its goals later', () async {
+      final prefs = await freshPrefs();
+      await prefs.upsertGoal(weekly);
+      // The phone last saw 30 km; the account has none now.
+      final service = _BagService({'weekly_mileage_goal_m': 30000},
+          hydrated: false);
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      service
+        ..hydrated = true
+        ..server = {};
+      await svc.refresh();
+      expect(service.writes, isEmpty);
+      expect(prefs.goals, isEmpty);
+    });
+
+    test('a run started while the read was out leaves the phone as it was',
+        () async {
+      final prefs = await freshPrefs();
+      final service = _BagService({'preferred_unit': 'km'});
+      final svc = syncOver(prefs, service);
+      await svc.onSignedIn();
+      service.server = {'preferred_unit': 'mi'};
+      expect(await svc.refresh(mayApply: () => false), isFalse);
+      expect(prefs.useMiles, isFalse);
     });
 
     test('the settings page\'s weekly field moves the goal card', () async {

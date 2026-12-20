@@ -15,19 +15,19 @@ void main() {
   late bool signedIn;
 
   ServerRefresh make() => ServerRefresh(
-        reads: {
-          for (final name in ['settings', 'runs'])
-            name: () {
-              reads[name] = (reads[name] ?? 0) + 1;
-              return answers[name]!();
-            },
+    reads: {
+      for (final name in ['settings', 'runs'])
+        name: () {
+          reads[name] = (reads[name] ?? 0) + 1;
+          return answers[name]!();
         },
-        onServerReached: () => told++,
-        signedIn: () => signedIn,
-        busy: busy,
-        readTimeout: const Duration(milliseconds: 50),
-        now: () => now,
-      );
+    },
+    onServerReached: () => told++,
+    signedIn: () => signedIn,
+    busy: busy,
+    readTimeout: const Duration(milliseconds: 50),
+    now: () => now,
+  );
 
   setUp(() {
     now = DateTime(2026, 12, 20, 9);
@@ -91,14 +91,39 @@ void main() {
     expect(reads['runs'], 1);
   });
 
+  test('only the named reads run', () async {
+    await make().refresh(force: true, only: {'runs'});
+    expect(reads, {'runs': 1});
+  });
+
+  testWidgets('a run started while a read was out: nobody is told, and the '
+      'refresh is made again when it ends', (tester) async {
+    final gate = Completer<bool>();
+    answers['runs'] = () => gate.future;
+    answers['settings'] = () => gate.future;
+    final r = make()..start();
+    addTearDown(r.dispose);
+    final first = r.refresh();
+    busy.value = true;
+    gate.complete(true);
+    await first;
+    expect(told, 0);
+    answers = {'settings': () async => true, 'runs': () async => true};
+    busy.value = false;
+    await tester.pump();
+    await tester.pump();
+    expect(told, 1);
+  });
+
   test('signed out reads nothing', () async {
     signedIn = false;
     await make().refresh(force: true);
     expect(reads, isEmpty);
   });
 
-  testWidgets('a resume refreshes; one during a run waits for its end',
-      (tester) async {
+  testWidgets('a resume refreshes; one during a run waits for its end', (
+    tester,
+  ) async {
     final r = make()..start();
     addTearDown(r.dispose);
     void cycle() {

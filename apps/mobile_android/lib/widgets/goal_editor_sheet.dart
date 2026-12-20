@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart' show settingsWriteRejected;
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
@@ -395,6 +396,9 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     );
     if (_saving) return;
     setState(() => _saving = true);
+    final sync = widget.settingsSync;
+    final asWeekly = sync?.isWeeklyCopy(goal.id) ?? false;
+    final onAccount = widget.preferences.goalsOnServer;
     try {
       await widget.preferences.upsertGoal(goal);
     } catch (e) {
@@ -405,12 +409,24 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
       }
       return;
     }
-    // Best-effort (L4): the goal is already saved on the phone, so a failed
-    // push must not block the save or strand the sheet.
+    // Offline the change is queued and this returns. A goal kept only on this
+    // phone (signed out, or not yet moved to the account) stays as saved and
+    // moves at the next sync. Otherwise a failure means the account will not
+    // take it: the phone goes back to what it held, and the runner is told
+    // instead of reading "saved".
     try {
-      await widget.settingsSync?.saveGoal(goal);
+      await sync?.saveGoal(goal, asWeekly: asWeekly);
     } catch (e) {
       debugPrint('goal push failed: $e');
+      if (onAccount || settingsWriteRejected(e)) {
+        await _restore(widget.existing, goal.id);
+        if (mounted) {
+          showTopBanner(
+              context, l10n.goalEditorSaveFailed(friendlyError(l10n, e)));
+          setState(() => _saving = false);
+        }
+        return;
+      }
     }
     if (mounted) Navigator.pop(context, l10n.goalEditorSavedAnnounce);
   }
@@ -442,6 +458,9 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
     if (!ok || _saving) return;
     if (!mounted) return;
     setState(() => _saving = true);
+    final sync = widget.settingsSync;
+    final asWeekly = sync?.isWeeklyCopy(id) ?? false;
+    final onAccount = widget.preferences.goalsOnServer;
     try {
       await widget.preferences.removeGoal(id);
     } catch (e) {
@@ -453,11 +472,33 @@ class _GoalEditorSheetState extends State<_GoalEditorSheet> {
       return;
     }
     try {
-      await widget.settingsSync?.removeGoal(id);
+      await sync?.removeGoal(id, asWeekly: asWeekly);
     } catch (e) {
       debugPrint('goal removal push failed: $e');
+      if (onAccount || settingsWriteRejected(e)) {
+        await _restore(widget.existing, id);
+        if (mounted) {
+          showTopBanner(
+              context, l10n.goalEditorSaveFailed(friendlyError(l10n, e)));
+          setState(() => _saving = false);
+        }
+        return;
+      }
     }
     if (mounted) Navigator.pop(context, l10n.goalEditorDeletedAnnounce);
+  }
+
+  /// Put the phone's goal [id] back to [before] (absent when it was new).
+  Future<void> _restore(RunGoal? before, String id) async {
+    try {
+      if (before == null) {
+        await widget.preferences.removeGoal(id);
+      } else {
+        await widget.preferences.upsertGoal(before);
+      }
+    } catch (e) {
+      debugPrint('goal restore failed: $e');
+    }
   }
 
   int? _parsePace(String s) {

@@ -464,9 +464,11 @@ void main() async {
       return true;
     }
 
-    final refresh = ServerRefresh(
+    late final ServerRefresh refresh;
+    refresh = ServerRefresh(
       reads: {
-        if (settingsSync case final sync?) 'settings': sync.refresh,
+        if (settingsSync case final sync?)
+          'settings': () => sync.refresh(mayApply: () => refresh.mayApply),
         'runs': readRuns,
       },
       onServerReached: training.serverMayHaveChanged,
@@ -474,11 +476,9 @@ void main() async {
       busy: runSessionBusy,
     )..start();
     registerActiveServerRefresh(refresh);
-    // The launch itself reads the settings and the plan already.
-    if (serverApi.userId != null) {
-      unawaited(readRuns().then<void>((_) {},
-          onError: (Object e) => debugPrint('launch run pull failed: $e')));
-    }
+    // The launch itself reads the settings and the plan already. Through the
+    // refresh, so a run recovered at launch is not written under.
+    unawaited(refresh.refresh(force: true, only: const {'runs'}));
   }
   // Kick off auto-reconnect in the background. If the user has paired a
   // strap previously, HR is ready when they tap Start; otherwise it's a
