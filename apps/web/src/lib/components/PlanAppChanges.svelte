@@ -11,7 +11,8 @@
 		undoPlanAppChange,
 		type PlanAppChange,
 		type PlanAppChangeDraft,
-	} from '#lib/core/data.ts';
+	} from '#lib/core/plan_app_changes.ts';
+	import { AppError } from '#lib/core/app_error.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -21,7 +22,6 @@
 	import {
 		appNameFor,
 		planAppChangeLines,
-		undoRefusal,
 		type PlanAppChangeLine,
 		type PlanAppChangeLines,
 		type PlanAppWorkoutState,
@@ -122,27 +122,11 @@
 		}
 	}
 
-	function refusalText(e: unknown): string {
-		const r = undoRefusal(e instanceof Error ? e.message : String(e));
-		const day = (d: string | null) => (d ? dayLabel(d) : m('planAppChange.aDay'));
-		switch (r?.reason) {
-			case 'done':
-				return m('planAppChange.undoRefusedDone', { date: day(r.date) });
-			case 'changed':
-				return m('planAppChange.undoRefusedChanged', { date: day(r.date) });
-			case 'removed':
-				return m('planAppChange.undoRefusedRemoved');
-			case 'dayTaken':
-				return m('planAppChange.undoRefusedDayTaken');
-			case 'steps':
-				return m('planAppChange.undoRefusedSteps');
-			case 'alreadyUndone':
-				return m('planAppChange.undoRefusedAlready');
-			case 'notFound':
-				return m('planAppChange.undoRefusedGone');
-			default:
-				return m('planAppChange.undoFailed', { error: errorCopy(e, m, 'plan app change undo') });
-		}
+	/// The sentence for a refused undo, naming the day the database named.
+	function refusalText(e: unknown): string | null {
+		if (!(e instanceof AppError) || !e.key.startsWith('planAppChange.undoRefused')) return null;
+		const date = e.params?.date;
+		return m(e.key, { date: typeof date === 'string' ? dayLabel(date) : m('planAppChange.aDay') });
 	}
 
 	async function act(card: Card): Promise<void> {
@@ -160,13 +144,14 @@
 			await load(planId);
 			await onchanged?.();
 		} catch (e) {
-			if (card.kind === 'saved' && undoRefusal(e instanceof Error ? e.message : String(e))) {
-				refusals = { ...refusals, [card.row.id]: refusalText(e) };
+			const refusal = card.kind === 'saved' ? refusalText(e) : null;
+			if (refusal) {
+				refusals = { ...refusals, [card.row.id]: refusal };
 				await load(planId);
 			} else {
 				showToast(
 					card.kind === 'saved'
-						? refusalText(e)
+						? m('planAppChange.undoFailed', { error: errorCopy(e, m, 'plan app change undo') })
 						: m('planAppChange.discardFailed', { error: errorCopy(e, m, 'plan app change discard') }),
 					'error',
 				);
@@ -308,16 +293,16 @@
 		font-size: 1.1rem;
 	}
 	time {
-		color: var(--color-text-muted);
+		color: var(--color-text-secondary);
 		font-size: 0.85rem;
 	}
 	.diff {
 		margin: 0.25rem 0;
-		padding-left: 1.25rem;
+		padding-inline-start: 1.25rem;
 		overflow-wrap: anywhere;
 	}
 	.note {
-		color: var(--color-text-muted);
+		color: var(--color-text-secondary);
 		margin: 0.25rem 0;
 	}
 	.refusal {

@@ -11,7 +11,7 @@
 		fetchTrainingPlanDrafts,
 		startDraftedPlan,
 		type TrainingPlanDraft,
-	} from '#lib/core/data.ts';
+	} from '#lib/core/plan_app_changes.ts';
 	import { formatDateRange, DATE_RANGE_SHORT } from '#lib/format/time.ts';
 	import { fmtKm } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -286,15 +286,15 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.25rem 0.75rem;
-		color: var(--color-text-muted);
+		color: var(--color-text-secondary);
 		margin: 0 0 0.25rem;
 	}
 	.reasons {
 		margin: 0.25rem 0;
-		padding-left: 1.25rem;
+		padding-inline-start: 1.25rem;
 	}
 	.note {
-		color: var(--color-text-muted);
+		color: var(--color-text-secondary);
 		margin: 0.25rem 0;
 	}
 	.actions {
