@@ -1,0 +1,131 @@
+import type { GuideTranslation } from '../../types';
+
+export const translation: GuideTranslation = {
+	id: 'connect-claude',
+	title: 'Ligar o Claude ao seu treino',
+	summary: 'Deixe o Claude ler as suas corridas e o seu plano, veja o que pode e não pode ver ou alterar, e retire-lhe o acesso quando quiser.',
+	sections: [
+		{
+			heading: 'Ligar o Claude',
+			blocks: [
+				{
+					type: 'steps',
+					items: [
+						'No Claude, na web ou na aplicação de computador, abra as Definições, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp',
+						'Escolha Ligar. O Claude envia-o para o Threkir; inicie sessão se lhe for pedido.',
+						'O Threkir mostra que aplicação está a pedir, o endereço para onde vai voltar e tudo o que ela poderá ver e alterar. Só permita se tiver sido o próprio a começar a ligação a partir desse endereço.',
+						'Selecione **Permitir acesso** para ligar, ou **Recusar** para parar. Em qualquer dos casos, volta ao Claude.',
+					],
+				},
+				{
+					type: 'p',
+					text: 'Depois de ligado, o Claude pode usar o seu treino em qualquer conversa, incluindo na aplicação Claude no telemóvel. Pergunte-lhe, por exemplo, como correu a sua semana ou o que o seu plano tem para amanhã.',
+				},
+				{
+					type: 'note',
+					tone: 'caution',
+					text: 'As apps ligadas são para membros com 18 anos ou mais, e tem de ter confirmado primeiro a sua idade no Threkir. O Claude Code ainda não consegue iniciar sessão no Threkir.',
+				},
+			],
+		},
+		{
+			heading: 'O que o Claude pode ver',
+			blocks: [
+				{
+					type: 'list',
+					items: [
+						'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, desnível e voltas.',
+						'Os seus totais semanais, as suas provas e os seus recordes pessoais.',
+						'O seu plano de treino, passado e futuro, com os passos e as notas de cada treino. Uma nota que mencione a frequência cardíaca não é enviada.',
+						'As suas sessões guiadas.',
+						'Só se tiver dado consentimento para dados de saúde: o seu registo alimentar, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada.',
+					],
+				},
+			],
+		},
+		{
+			heading: 'O que o Claude pode alterar',
+			blocks: [
+				{
+					type: 'p',
+					text: 'O Claude só pode fazer alterações onde o Threkir as ativou. O ecrã de consentimento enumera-as, por isso aceita tudo de uma só vez.',
+				},
+				{
+					type: 'list',
+					items: [
+						'Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.',
+						'O seu registo alimentar, se tiver dado consentimento para dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ele adicionou nos últimos 30 dias.',
+						'O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou saltar treinos planeados. Uma alteração pode ser anulada até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa.',
+					],
+				},
+			],
+		},
+		{
+			heading: 'O que o Claude não pode ver',
+			blocks: [
+				{
+					type: 'list',
+					items: [
+						'Os seus percursos GPS ou por onde correu.',
+						'A sua frequência cardíaca.',
+						'Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. O Claude só fica a saber alguns factos sobre elas, como quantas atividades ficaram de fora numa semana, para lhe poder dizer quando faltam algumas.',
+						'O seu peso, altura, idade e sexo.',
+					],
+				},
+				{
+					type: 'note',
+					tone: 'tip',
+					text: 'Como essas quatro fontes ficam de fora, os totais semanais do Claude podem ser inferiores aos da aplicação. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados.',
+				},
+			],
+		},
+		{
+			heading: 'Desligar o Claude',
+			blocks: [
+				{
+					type: 'steps',
+					items: [
+						'Na web, abra [[route:/settings/integrations|Integrações]] nas Definições.',
+						'Em **Apps ligadas**, encontre o Claude, selecione **Remover acesso** e confirme.',
+					],
+				},
+				{
+					type: 'p',
+					text: 'O Claude perde o acesso de imediato. Para o voltar a usar, ligue-o de novo a partir do Claude.',
+				},
+			],
+		},
+	],
+	sources: {
+		'title': '243429f98990f181',
+		'summary': 'a62dd741e093c021',
+		's0.heading': 'afbabbba4f2d2481',
+		's0.b0.i0': '7e474de1af2372a0',
+		's0.b0.i1': '9482f2ecd0dba5e3',
+		's0.b0.i2': '83259a825df789f9',
+		's0.b0.i3': '567f0bfda9b46a03',
+		's0.b1': '955f6395e9720d9f',
+		's0.b2': '46b5ab49c5c37ddf',
+		's1.heading': '9de94b078fc1b438',
+		's1.b0.i0': 'f945ed5dcfb3c950',
+		's1.b0.i1': '499906be736aa46f',
+		's1.b0.i2': 'f4027332b856dfed',
+		's1.b0.i3': '3c8e5a2c418f5c1a',
+		's1.b0.i4': '51a9ecfab8f05a74',
+		's2.heading': '8f5a043812a2a1a5',
+		's2.b0': '7f95f67b77f9b049',
+		's2.b1.i0': '516994425ad515d4',
+		's2.b1.i1': 'fad78ac9ccfa371b',
+		's2.b1.i2': '76c4b49b871c1db5',
+		's3.heading': '1c45695d70e34218',
+		's3.b0.i0': 'e097a8ee8903e42b',
+		's3.b0.i1': 'b2e0a2eaaeb3ecb2',
+		's3.b0.i2': 'a5e7b9b14129cf11',
+		's3.b0.i3': '2b6cd5c37e365cc3',
+		's3.b1': 'cd50f859cfb2e2fb',
+		's4.heading': 'e5b80a9287804799',
+		's4.b0.i0': '444fa84698007fb7',
+		's4.b0.i1': 'd31515448c9ae7f8',
+		's4.b1': '0c59a7140cb62c0c',
+	},
+};

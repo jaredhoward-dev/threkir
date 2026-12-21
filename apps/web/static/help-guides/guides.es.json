@@ -1,5 +1,119 @@
 [
   {
+    "id": "connect-claude",
+    "lang": "es",
+    "title": "Conecta Claude a tu entrenamiento",
+    "summary": "Deja que Claude lea tus carreras y tu plan, consulta qué puede y qué no puede ver o cambiar, y quítale el acceso cuando quieras.",
+    "kind": "how-to",
+    "category": "account",
+    "audience": [
+      "runner"
+    ],
+    "platforms": [
+      "web"
+    ],
+    "routes": [
+      "/settings/integrations",
+      "/oauth/consent"
+    ],
+    "sections": [
+      {
+        "heading": "Conectar Claude",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "En Claude, en la web o en la app de escritorio, abre Configuración, luego Conectores, y añade un conector personalizado con esta dirección: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
+              "Elige Conectar. Claude te lleva a Threkir; inicia sesión si te lo pide.",
+              "Threkir muestra qué app lo pide, la dirección a la que te devolverá y todo lo que podrá ver y cambiar. Permítelo solo si empezaste la conexión tú mismo desde esa dirección.",
+              "Selecciona **Permitir acceso** para conectar o **Rechazar** para detenerlo. En ambos casos vuelves a Claude."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Una vez conectado, Claude puede usar tu entrenamiento en cualquier chat, también en la app de Claude para el móvil. Pregúntale, por ejemplo, cómo te fue la semana o qué tiene tu plan para mañana."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Las apps conectadas son para miembros de 18 años o más, y antes tienes que haber confirmado tu edad en Threkir. Claude Code todavía no puede iniciar sesión en Threkir."
+          }
+        ]
+      },
+      {
+        "heading": "Lo que Claude puede ver",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Los resúmenes de tus carreras: fecha, tipo de actividad, distancia, tiempo, ritmo, desnivel y vueltas.",
+              "Tus totales semanales, tus competiciones y tus marcas personales.",
+              "Tu plan de entrenamiento, pasado y futuro, con los pasos y las notas de cada entrenamiento. Una nota que menciona la frecuencia cardíaca no se envía.",
+              "Tus sesiones guiadas.",
+              "Solo si has dado tu consentimiento para datos de salud: tu diario de comidas, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Lo que Claude puede cambiar",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Claude solo puede hacer cambios donde Threkir los ha activado. La pantalla de consentimiento los enumera, así que lo aceptas todo una sola vez."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Tus propios planes de sesión: crearlos, editarlos y eliminarlos.",
+              "Tu diario de comidas, si has dado tu consentimiento para datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.",
+              "Tu entrenamiento: registrar una carrera que le cuentes, y mover, editar, añadir u omitir entrenamientos planificados. Un cambio se puede deshacer hasta que el entrenamiento esté hecho o se vuelva a cambiar, y un cambio en un plan de tu entrenador le llega primero a tu entrenador, salvo que elijas otra cosa."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Lo que Claude no puede ver",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Tus recorridos GPS ni por dónde corriste.",
+              "Tu frecuencia cardíaca.",
+              "Nada de cuatro fuentes: Apple Health, Health Connect, Strava y Garmin. Claude solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.",
+              "Tu peso, tu altura, tu edad y tu sexo."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Como esas cuatro fuentes quedan fuera, los totales semanales de Claude pueden ser menores que los de la app. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]] para saber cómo trata Threkir tus datos."
+          }
+        ]
+      },
+      {
+        "heading": "Desconectar Claude",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "En la web, abre [[route:/settings/integrations|Integraciones]] en Configuración.",
+              "En **Apps conectadas**, busca Claude, selecciona **Quitar acceso** y confirma."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Claude pierde el acceso al instante. Para volver a usarlo, conéctalo de nuevo desde Claude."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "your-data-and-privacy",
+      "import-your-history"
+    ]
+  },
+  {
     "id": "notifications-reactions-and-mentions",
     "lang": "es",
     "title": "Reacciones, menciones y tus notificaciones",
