@@ -288,14 +288,15 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		if (!parsed) return NO_TRACK;
 		return {
 			...NO_TRACK,
-			...(parsed.track.length >= 2
-				? { track: parsed.track, deviceDistance: parsed.distance_stream, fileDistanceM: parsed.distance_m }
-				: {}),
+			...(parsed.track.length >= 2 ? { track: parsed.track, deviceDistance: parsed.distance_stream } : {}),
+			fileDistanceM: parsed.distance_m,
 			hrSeries: parsed.hr_series,
 		};
 	}
-	const { route, hrSeries } = await parseActivityFile(new File([blob], innerName));
-	if (route === null || route.waypoints.length < 2) return { ...NO_TRACK, hrSeries };
+	const { route, hrSeries, indoor } = await parseActivityFile(new File([blob], innerName));
+	if (route === null || route.waypoints.length < 2) {
+		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries };
+	}
 	return {
 		...NO_TRACK,
 		// A TCX carries the device's own distance per point; stamped as `distM`
