@@ -95,6 +95,9 @@ const ALLOWED: Record<string, number> = {
 	// capped by `.limit(COACH_LIFTS_CAP)`; both caps asserted below.
 	"src/lib/coach/context.ts :: .in('week_id', weekIds)": 1,
 	"src/lib/coach/context.ts :: .in('workout_id', ids)": 1,
+	// The connected-app changes on the plans the Coach reads: one plan, or a
+	// season's blocks, themselves bounded by COACH_PLAN_WEEKS_CAP.
+	"src/lib/coach/plan_app_changes_context.ts :: .in('plan_id', [...planIds])": 1,
 	// The coach assistant: the coach and the athlete (always two ids), and the
 	// plan weeks its 14-day window reaches, read with
 	// `.limit(COACH_ASSIST_WINDOW_WEEKS)` (asserted below).

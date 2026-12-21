@@ -82,6 +82,7 @@
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import PlanAiAdjust from '#lib/components/PlanAiAdjust.svelte';
 	import PlanChangeRequests from '#lib/components/PlanChangeRequests.svelte';
+	import PlanAppChanges from '#lib/components/PlanAppChanges.svelte';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
 	import { aiPlanEditEnabled } from '#lib/training/ai_plan_edit_flag.ts';
 	import Modal from '#lib/components/Modal.svelte';
@@ -2024,6 +2025,8 @@
 				</div>
 			</div>
 		</header>
+
+		<PlanAppChanges planId={plan.id} onchanged={load} />
 
 		{#if plan.assigned_by_coach_id}
 			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={load} />

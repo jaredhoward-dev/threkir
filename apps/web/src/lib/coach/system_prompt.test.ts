@@ -212,3 +212,8 @@ test('the Coach takes weekly totals and workout state the way the connector does
 	}
 	assert.match(COACH_SYSTEM_PROMPT, /Only when the runner asks why your numbers differ from Claude's/);
 });
+
+test('the system prompt says a connected app made the changes in plan_app_changes (issue #1672 J4)', () => {
+	assert.match(COACH_SYSTEM_PROMPT, /`plan_app_changes` lists the recent changes a connected app/);
+	assert.match(COACH_SYSTEM_PROMPT, /not by the runner or their coach/);
+});

@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { appNameFor, planAppChangeLines, undoRefusal } from './plan_app_change.ts';
+
+const img = (over: Record<string, unknown> = {}) => ({
+	id: 'w1',
+	scheduled_date: '2028-03-14',
+	kind: 'tempo',
+	target_distance_m: 8000,
+	target_duration_seconds: null,
+	skipped_at: null,
+	...over,
+});
+
+test('an added workout has no before', () => {
+	const { lines, unreadable } = planAppChangeLines([{ id: 'w1', before: null, after: img() }]);
+	assert.equal(unreadable, 0);
+	assert.deepEqual(lines, [
+		{
+			kind: 'added',
+			after: { scheduledDate: '2028-03-14', kind: 'tempo', distanceM: 8000, durationS: null, skipped: false },
+		},
+	]);
+});
+
+test('skip, unskip, move and change are told apart', () => {
+	const { lines } = planAppChangeLines([
+		{ id: 'a', before: img(), after: img({ skipped_at: '2028-03-13T10:00:00Z' }) },
+		{ id: 'b', before: img({ skipped_at: '2028-03-13T10:00:00Z' }), after: img() },
+		{ id: 'c', before: img(), after: img({ scheduled_date: '2028-03-16' }) },
+		{ id: 'd', before: img(), after: img({ target_distance_m: 10000 }) },
+	]);
+	assert.deepEqual(
+		lines.map((l) => l.kind),
+		['skipped', 'unskipped', 'moved', 'changed'],
+	);
+});
+
+test('a move that is also a skip reads as a skip', () => {
+	const { lines } = planAppChangeLines([
+		{ id: 'a', before: img(), after: img({ scheduled_date: '2028-03-16', skipped_at: '2028-03-13T10:00:00Z' }) },
+	]);
+	assert.equal(lines[0].kind, 'skipped');
+});
+
+test('a malformed entry is counted, not guessed at', () => {
+	const { lines, unreadable } = planAppChangeLines([
+		null,
+		{ id: 'x', before: img(), after: { kind: 'easy' } },
+		{ id: 'y', before: { scheduled_date: 'soon' }, after: img() },
+		{ id: 'z', before: img(), after: img() },
+	]);
+	assert.equal(unreadable, 3);
+	assert.equal(lines.length, 1);
+	assert.deepEqual(planAppChangeLines('nope'), { lines: [], unreadable: 0 });
+});
+
+test('a non-positive or non-numeric size is no size', () => {
+	const { lines } = planAppChangeLines([
+		{ id: 'a', before: null, after: img({ target_distance_m: 0, target_duration_seconds: '1800' }) },
+	]);
+	assert.equal(lines[0].kind, 'added');
+	if (lines[0].kind === 'added') {
+		assert.equal(lines[0].after.distanceM, null);
+		assert.equal(lines[0].after.durationS, null);
+	}
+});
+
+test('each refusal undo_plan_change raises maps to its reason', () => {
+	assert.deepEqual(undoRefusal('The workout on 2028-03-14 was done since, so this change cannot be undone.'), {
+		reason: 'done',
+		date: '2028-03-14',
+	});
+	assert.deepEqual(
+		undoRefusal('The workout on 2028-03-15 was changed again since, so this change cannot be undone.'),
+		{ reason: 'changed', date: '2028-03-15' },
+	);
+	assert.deepEqual(undoRefusal('A workout in this change was removed since, so it cannot be undone.'), {
+		reason: 'removed',
+	});
+	assert.deepEqual(
+		undoRefusal('A day this change used is taken by another workout now, so it cannot be undone.'),
+		{ reason: 'dayTaken' },
+	);
+	assert.deepEqual(
+		undoRefusal(
+			'A workout in this change had steps that Threkir no longer accepts, so it cannot be put back exactly; nothing was changed. Draft a new change instead.',
+		),
+		{ reason: 'steps' },
+	);
+	assert.deepEqual(undoRefusal('This change was already undone.'), { reason: 'alreadyUndone' });
+	assert.deepEqual(undoRefusal('No saved plan change of yours has that id.'), { reason: 'notFound' });
+	assert.equal(undoRefusal('Failed to fetch'), null);
+});
+
+test('the app name falls back to another change from the same client', () => {
+	const known = new Map([['client-1', 'Claude']]);
+	assert.equal(appNameFor('client-1', ' Claude for Work ', known), 'Claude for Work');
+	assert.equal(appNameFor('client-1', null, known), 'Claude');
+	assert.equal(appNameFor('client-1', '  ', known), 'Claude');
+	assert.equal(appNameFor('client-2', null, known), null);
+	assert.equal(appNameFor(null, null, known), null);
+});
