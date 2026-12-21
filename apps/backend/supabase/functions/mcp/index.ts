@@ -20,6 +20,7 @@ import { publishableKey } from '../_shared/api_keys.ts';
 import { reportSafeFailure, withSentry } from '../_shared/sentry.ts';
 import { parseAgeState } from './age_gate.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
+import type { RunMotion } from './run_tools.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
@@ -150,6 +151,11 @@ const handler = makeMcpHandler({
     const { data, error } = await userClient(token).rpc('mcp_run_laps', { p_run_id: runId });
     if (error) throw new Error(error.code ?? 'run_laps_read_failed');
     return (data ?? []).map((r) => r.lap);
+  },
+  runMotion: async (token, runIds) => {
+    const { data, error } = await userClient(token).rpc('mcp_run_motion', { p_run_ids: runIds });
+    if (error) throw new Error(error.code ?? 'run_motion_read_failed');
+    return new Map((data ?? []).map((r): [string, RunMotion] => [r.run_id, r]));
   },
   // An RPC, not a `gym_workouts` read: the connector's role holds no grant on
   // `metadata`, which also carries the gym runner's step results and drafts.

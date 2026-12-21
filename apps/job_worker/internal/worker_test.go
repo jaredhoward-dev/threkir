@@ -122,6 +122,9 @@ type fakeBackend struct {
 	// run_climb state; nil fails every call. Methods live in
 	// handler_run_climb_test.go.
 	climb *fakeRunClimb
+	// run_motion state; nil fails every call. Methods live in
+	// handler_run_motion_test.go.
+	motion *fakeRunMotion
 	// health-data consent and the health_hr_erase state. Methods live in
 	// handler_health_hr_erase_test.go; a nil healthErase fails every call
 	// on that path, and healthConsented answers false for an absent user.
@@ -897,6 +900,11 @@ func (f *fakeBackend) ReadRunTrackSource(_ context.Context, runID string) (Track
 	src := TrackSource{URL: f.trackURL, Version: "v1"}
 	if f.climb != nil {
 		if run := f.climb.runs[runID]; run != nil && run.TrackURL != nil {
+			src.URL = *run.TrackURL
+		}
+	}
+	if f.motion != nil {
+		if run := f.motion.runs[runID]; run != nil && run.TrackURL != nil {
 			src.URL = *run.TrackURL
 		}
 	}

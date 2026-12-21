@@ -382,8 +382,10 @@
 	</p>
 	<ul>
 		<li>
-			<strong>Run summaries</strong>: the date, activity type, distance, duration, pace, elevation
-			gain, the distance and time of each lap you marked, whether the run was typed in by hand, and
+			<strong>Run summaries</strong>: the date, activity type, distance, duration, pace, moving
+			time and moving pace, elevation gain, the distance, pace and climb of each kilometre and mile
+			(worked out on our servers from your GPS track; the track itself is never sent), the distance
+			and time of each lap you marked, whether the run was typed in by hand, and
 			whether you finished or did not finish (DNF).
 		</li>
 		<li><strong>Weekly totals</strong> of your distance and time, and the planned workouts you marked

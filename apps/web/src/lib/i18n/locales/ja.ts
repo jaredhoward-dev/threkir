@@ -8950,7 +8950,7 @@ export const messages = {
 	"oauthConsent.readHeading": "トレーニングの閲覧と、下記の項目のみの変更",
 	"oauthConsent.canHeading": "閲覧できるもの",
 	"oauthConsent.cannotHeading": "閲覧・操作できないもの",
-	"oauthConsent.canRuns": "ランの概要（日付、種目、距離、タイム、ペース、獲得標高、ラップ、手入力かどうか、完走したかどうか）",
+	"oauthConsent.canRuns": "ランの概要（日付、種目、距離、タイム、ペース、移動時間と移動ペース、獲得標高、1 kmごと・1マイルごとのスプリット、ラップ、手入力かどうか、完走したかどうか）",
 	"oauthConsent.canWeekly": "週ごとの合計",
 	"oauthConsent.canPlan": "トレーニングプラン：過去と今後のワークアウトとそのステップやメモ、それぞれをどう完了したか、プランを作成したのがあなた、コーチ、テンプレートのどれか。心拍数に触れているメモは送信されません",
 	"oauthConsent.canRaces": "レース",

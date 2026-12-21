@@ -8988,7 +8988,7 @@ export const en = {
 	"oauthConsent.readHeading": "Read your training, and change only what is listed below",
 	"oauthConsent.canHeading": "It can see",
 	"oauthConsent.cannotHeading": "It cannot see or do",
-	"oauthConsent.canRuns": "Your run summaries: date, activity type, distance, time, pace, climb, laps, whether you typed the run in and whether you finished",
+	"oauthConsent.canRuns": "Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished",
 	"oauthConsent.canWeekly": "Your weekly totals",
 	"oauthConsent.canPlan": "Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back",
 	"oauthConsent.canRaces": "Your races",

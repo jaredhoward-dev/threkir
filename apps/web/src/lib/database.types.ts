@@ -6110,6 +6110,68 @@ export type Database = {
           },
         ]
       }
+      run_motion: {
+        Row: {
+          computed_at: string
+          moving_time_s: number | null
+          run_id: string
+          splits_km: Json
+          splits_mi: Json
+          track_url: string
+          track_version: string
+          user_id: string
+        }
+        Insert: {
+          computed_at?: string
+          moving_time_s?: number | null
+          run_id: string
+          splits_km?: Json
+          splits_mi?: Json
+          track_url: string
+          track_version: string
+          user_id: string
+        }
+        Update: {
+          computed_at?: string
+          moving_time_s?: number | null
+          run_id?: string
+          splits_km?: Json
+          splits_mi?: Json
+          track_url?: string
+          track_version?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "coached_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "public_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "shared_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       run_photos: {
         Row: {
           caption: string | null
@@ -8920,6 +8982,10 @@ export type Database = {
         Args: { p_after?: string }
         Returns: boolean
       }
+      enqueue_run_motion_backfill: {
+        Args: { p_after?: string }
+        Returns: boolean
+      }
       enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
@@ -9885,6 +9951,15 @@ export type Database = {
           lap: Json
         }[]
       }
+      mcp_run_motion: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          moving_time_s: number
+          run_id: string
+          splits_km: Json
+          splits_mi: Json
+        }[]
+      }
       mcp_save_plan_change: {
         Args: {
           p_apply_without_coach?: boolean
@@ -10537,6 +10612,17 @@ export type Database = {
         Args: {
           p_climb_m: number
           p_run_id: string
+          p_track_url: string
+          p_track_version: string
+        }
+        Returns: boolean
+      }
+      record_run_motion: {
+        Args: {
+          p_moving_time_s: number
+          p_run_id: string
+          p_splits_km: Json
+          p_splits_mi: Json
           p_track_url: string
           p_track_version: string
         }

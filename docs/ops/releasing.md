@@ -678,9 +678,9 @@ and install from there.
   ([decisions § 3112](../architecture/decisions.md)). The clients in it call
   what only its migrations create, so a client ahead of the database fails
   for the runner:
-  1. **`worker@*`**, with `case "run_climb"` in its dispatch (the next item:
-     the backend's triggers queue `run_climb` jobs at once, and an older worker
-     fails each as an unknown kind), and with the `app_connected`
+  1. **`worker@*`**, with `case "run_climb"` and `case "run_motion"` in its
+     dispatch (the next two items: the backend's triggers queue both kinds at
+     once, and an older worker fails each as an unknown kind), and with the `app_connected`
      `security_email` template (issue #1672 K1): migration `20280319100000`
      queues one when a runner connects an app, and an older worker drops it
      as an unknown template, so that runner is never told.
@@ -770,6 +770,19 @@ and install from there.
   job, or the order was missed, add a new ops task with the same body: it fills
   only nulls. The task's result states how many runs it will visit and the most
   climb badges it can award.
+- **The job_worker that handles `run_motion` ships before the `backend@*`
+  release carrying `20280320100000`–`…100410`** (issue #1672 B7, [decisions
+  § 3123](../architecture/decisions.md)). The triggers queue a `run_motion`
+  job for each finished run with a track and for each track uploaded again, and
+  the release's ops task `20280320100500_backfill_run_motion` queues the first
+  backfill page; a worker without the handler fails each as an unknown kind.
+  Order: `worker@*`, confirm its dispatch has `case "run_motion"`, then
+  `backend@*`, then the Edge Functions (the connector calls `mcp_run_motion`,
+  which only the migration creates, so a connector ahead of it fails
+  `get_run` and `list_recent_runs`). No phone or watch build is involved: the
+  server computes the figures for every source. The walk is done when no
+  `run_motion` job with `payload ? 'backfill'` is queued or running; restart it
+  with a new ops task of the same body, which skips runs already done.
 - **The job_worker that knows the route coverage payloads ships before the
   `backend@*` release carrying `20280216110000`–`…110500`** (issue #1636 § 11,
   [decisions § 3011](../architecture/decisions.md)). The migrations queue

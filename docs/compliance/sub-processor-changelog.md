@@ -243,3 +243,10 @@ need a notarised log of changes prior to a specific date, email
 * **Gate**: built and off. The `mcp_plan_write` row in `private.feature_flags` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off on the consent screen and Privacy Policy wording (docs/ops/deployment.md § Claude connector). Off, the tools are not listed and the functions refuse.
 * **Activation date**: not set. Publish the Privacy Policy wording at least 30 days before turning the flag on, per the policy's notice period for material changes.
 * **Opt-out path**: don't ask the assistant to change plans; disconnect it under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — moving time and splits (no new sub-processor)
+
+* **What changes** (issue #1672 B7, decisions § 3123): `get_run` also gives a run's moving time, moving pace and its splits per kilometre and per mile (distance, pace and net climb of each), and `list_recent_runs` the moving pace. The job worker works them out from the stored GPS track by the run page's own rule; no track, position or heart rate reaches the assistant, and Strava, Garmin, Apple Health and Health Connect activities stay left out.
+* **Why it is not a sub-processor**: as for the entries above, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind `MCP_CONNECTOR_ENABLED`, as every connector read; the consent screen and the Privacy Policy name the new items before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.

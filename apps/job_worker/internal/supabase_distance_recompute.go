@@ -65,6 +65,9 @@ type RecordedTrackPoint struct {
 	// anchored barometric one. Only the climb reads them (runClimbM).
 	ElevationM     *float64 `json:"ele,omitempty"`
 	BaroElevationM *float64 `json:"baroEle,omitempty"`
+	// DistM is the recorder's cumulative credited distance, the axis the
+	// run page measures moving time and splits on (MovingTimeS, RealSplits).
+	DistM *float64 `json:"distM,omitempty"`
 }
 
 // ErrRunNotFound means the run named by a job payload no longer exists
