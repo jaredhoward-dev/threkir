@@ -10,6 +10,7 @@
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { forgetDeviceWater } from '#lib/nutrition/water_move.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { undoStore } from '#lib/stores/undo.svelte.ts';
@@ -875,6 +876,11 @@
 			if (!resp.ok) {
 				const body = await resp.json().catch(() => ({}));
 				throw new Error(body.error ?? `HTTP ${resp.status}`);
+			}
+			try {
+				forgetDeviceWater(localStorage, session.user.id);
+			} catch (e) {
+				console.warn('water left in this browser', e);
 			}
 			await auth.logout();
 			goto('/login');

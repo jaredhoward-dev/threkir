@@ -31,6 +31,10 @@ export interface WaterDaysIo {
 	now(): Date;
 	newId(): string;
 	read(day: string): Promise<number>;
+	/// Moves the counts this browser held before the account did. It runs before
+	/// any stored tap is sent: the import keeps a day's larger count, so a tap
+	/// counted first would be lost under it.
+	moveFirst(): Promise<void>;
 	/// Sends one tap and answers its day's new total. An error's `code` is the
 	/// server's SQLSTATE.
 	adjust(tap: WaterTap): Promise<number>;
@@ -75,6 +79,11 @@ export async function withTabLock(
 	}
 }
 
+function refusedByServer(e: unknown): boolean {
+	const code = (e as { code?: unknown } | null)?.code;
+	return waterTapRefused(typeof code === 'string' ? code : null);
+}
+
 export class WaterDays {
 	#io: WaterDaysIo;
 	#key: string;
@@ -86,6 +95,8 @@ export class WaterDays {
 	#mine = new Set<string>();
 	/// Taps storage would not take, sent straight away instead.
 	#unstored = new Set<string>();
+	/// Taps sent without an answer: the server may have counted them.
+	#unsure = new Set<string>();
 	/// Taps answered here, in case storage still lists one.
 	#answered = new Set<string>();
 	#sending: Promise<void> | null = null;
@@ -171,6 +182,7 @@ export class WaterDays {
 		this.#answered.add(tap.id);
 		this.#mine.delete(tap.id);
 		this.#unstored.delete(tap.id);
+		this.#unsure.delete(tap.id);
 		this.#waiting = removeTap(this.#waiting, tap.id);
 		this.#write((queue) => removeTap(queue, tap.id));
 	}
@@ -186,9 +198,8 @@ export class WaterDays {
 			this.#show(tap.day, s);
 			return true;
 		} catch (e) {
-			const code = (e as { code?: unknown } | null)?.code;
-			const refused = waterTapRefused(typeof code === 'string' ? code : null);
-			if (!refused && !this.#unstored.has(tap.id)) {
+			if (!refusedByServer(e) && !this.#unstored.has(tap.id)) {
+				this.#unsure.add(tap.id);
 				if (this.#mine.has(tap.id)) {
 					this.#write((queue) => (queue.some((t) => t.id === tap.id) ? queue : [...queue, tap]));
 				}
@@ -203,10 +214,20 @@ export class WaterDays {
 
 	async #sendWaiting(): Promise<void> {
 		this.#write((queue) => queue);
+		let moved = false;
 		for (;;) {
 			this.#readAgain(this.#sync());
 			const tap = this.#waiting.find((t) => !this.#unstored.has(t.id));
-			if (!tap || !(await this.#sendTap(tap))) return;
+			if (!tap) return;
+			if (!moved) {
+				try {
+					await this.#io.moveFirst();
+				} catch (e) {
+					if (!refusedByServer(e)) return;
+				}
+				moved = true;
+			}
+			if (!(await this.#sendTap(tap))) return;
 		}
 	}
 
@@ -226,8 +247,8 @@ export class WaterDays {
 
 	/// Reads the day's count. Rejects when it cannot be read: a count already
 	/// known stays, and one that is not is unknown rather than 0. The day's
-	/// waiting taps go first: one whose reply was lost is already in the total,
-	/// and would show twice until it was answered.
+	/// waiting taps go first: one whose reply was lost may already be in the
+	/// total, so while it still has no answer a known count is not read again.
 	async load(day: string): Promise<void> {
 		if (this.#waiting.some((t) => t.day === day)) {
 			let timer: ReturnType<typeof setTimeout> | undefined;
@@ -236,6 +257,10 @@ export class WaterDays {
 			clearTimeout(timer);
 		}
 		const s = this.#state(day);
+		if (s.saved !== null && this.#waiting.some((t) => t.day === day && this.#unsure.has(t.id))) {
+			this.#show(day, s);
+			return;
+		}
 		try {
 			s.saved = await this.#inTurn(s, () => this.#io.read(day));
 			s.failed = false;

@@ -658,6 +658,10 @@
 			now: () => new Date(),
 			newId: () => crypto.randomUUID(),
 			read: async (day) => (await fetchWaterIntake(day)) ?? 0,
+			moveFirst: async () => {
+				const store = localStore();
+				if (store) await moveDeviceWater(store, userId, importDeviceWater);
+			},
 			adjust: async (tap) => {
 				try {
 					return await adjustWaterIntake(userId, tap.day, tap.delta_ml, tap.id);

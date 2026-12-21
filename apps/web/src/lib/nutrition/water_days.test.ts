@@ -37,7 +37,11 @@ class FakeStore {
 
 let ids = 0;
 
-function harness(store: FakeStore | null = new FakeStore(), userId = 'u1') {
+function harness(
+	store: FakeStore | null = new FakeStore(),
+	userId = 'u1',
+	moveFirst: () => Promise<void> = async () => {},
+) {
 	const calls: Call[] = [];
 	const shown: Record<string, WaterDayView> = {};
 	const lost: unknown[] = [];
@@ -49,6 +53,7 @@ function harness(store: FakeStore | null = new FakeStore(), userId = 'u1') {
 		now: () => new Date(NOW),
 		newId: () => `tap-${++ids}`,
 		read: (day) => ask(day, null),
+		moveFirst,
 		adjust: (tap) => ask(tap.day, tap),
 		exclusive: (send) => send(),
 		onchange: (day, view) => (shown[day] = view),
@@ -339,4 +344,34 @@ test('withTabLock runs once under the lock, and plainly without one or when refu
 	await withTabLock(undefined, 'water', send);
 	await withTabLock(refused, 'water', send);
 	assert.equal(runs, 3);
+});
+
+test('a day with an unanswered tap keeps its known count instead of showing the tap twice', async () => {
+	const h = harness();
+	await loaded(h, 'd', 500);
+	const tap = h.water.change('d', 250);
+	await settle();
+	h.calls.at(-1)!.reject(offline());
+	await tap;
+	const again = h.water.load('d');
+	await settle();
+	h.calls.at(-1)!.reject(offline());
+	await again;
+	assert.equal(h.calls.filter((c) => !c.tap).length, 1, 'the total, which may hold the tap, is not read');
+	assert.equal(h.shown.d.ml, 750);
+});
+
+test("a tap waits until this browser's older counts have moved", async () => {
+	let moves = 0;
+	const h = harness(stored(tapOf('tap-old-1', '2026-12-21')), 'u1', async () => {
+		if (++moves === 1) throw offline();
+	});
+	await h.water.send();
+	assert.equal(h.calls.length, 0, 'not sent under counts still to be imported');
+	const sent = h.water.send();
+	await settle();
+	assert.equal(h.calls.at(-1)!.tap!.id, 'tap-old-1');
+	h.calls.at(-1)!.resolve(250);
+	await sent;
+	assert.equal(h.store!.data.has(KEY), false);
 });
