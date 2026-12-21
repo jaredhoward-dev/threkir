@@ -13,8 +13,9 @@ import 'route_parser.dart' show importedElevationGain;
 /// recorded on these devices.
 ///
 /// This parser reads just enough of the FIT spec to extract lat/lng/altitude/
-/// timestamp/heart rate from "record" messages (global message number 20). It ignores
-/// every other message type (session, lap, device info, etc.).
+/// timestamp/heart rate from "record" messages (global message number 20), and
+/// the first "session" message's total distance. It ignores every other
+/// message type (lap, device info, etc.).
 class FitParser {
   /// FIT epoch: December 31, 1989, 00:00:00 UTC.
   static final _fitEpoch = DateTime.utc(1989, 12, 31);
@@ -24,6 +25,10 @@ class FitParser {
 
   /// Record message global number in the FIT profile.
   static const _recordMesgNum = 20;
+
+  /// Session message global number in the FIT profile.
+  static const _sessionMesgNum = 18;
+  static const _sessionFieldTotalDistance = 9;
 
   // Field definition numbers for record messages.
   static const _fieldPositionLat = 0;
@@ -48,6 +53,21 @@ class FitParser {
   /// from the positions.
   static ({Route route, List<double?>? distancesMetres}) parseWithDistances(
       Uint8List bytes) {
+    final file = parseActivity(bytes);
+    return (route: file.route, distancesMetres: file.distancesMetres);
+  }
+
+  /// [parseWithDistances], plus the first session message's `total_distance`
+  /// in whole metres (null when the file has no session or the session no
+  /// distance). A treadmill file has no positions to measure, so the session
+  /// total is the only distance it holds. Lockstep with `parseFitBuffer` in
+  /// apps/web/src/lib/integrations/garmin-fit.ts, which reads the first
+  /// session the same way.
+  static ({
+    Route route,
+    List<double?>? distancesMetres,
+    double? sessionDistanceMetres,
+  }) parseActivity(Uint8List bytes) {
     if (bytes.length < 14) {
       throw const FormatException('FIT file too short');
     }
@@ -77,6 +97,7 @@ class FitParser {
     final waypoints = <Waypoint>[];
     final distances = <double?>[];
     var anyDistance = false;
+    _Session? session;
     void addRecord(_Record? rec) {
       if (rec == null) return;
       waypoints.add(rec.waypoint);
@@ -162,6 +183,8 @@ class FitParser {
 
         if (def.globalMesgNum == _recordMesgNum) {
           addRecord(_parseRecordMessage(bytes, offset, def));
+        } else if (def.globalMesgNum == _sessionMesgNum) {
+          session ??= _parseSessionMessage(bytes, offset, def);
         }
         offset += def.totalFieldSize;
       }
@@ -170,7 +193,25 @@ class FitParser {
     return (
       route: _buildRoute(waypoints),
       distancesMetres: anyDistance ? distances : null,
+      sessionDistanceMetres: session?.distanceMetres,
     );
+  }
+
+  static _Session _parseSessionMessage(
+      Uint8List bytes, int startOffset, _FieldDefinition def) {
+    double? distanceMetres;
+    var offset = startOffset;
+    for (final field in def.fields) {
+      if (offset + field.size > bytes.length) break;
+      if (field.fieldNum == _sessionFieldTotalDistance && field.size >= 4) {
+        final v = def.bigEndian
+            ? _readUint32BE(bytes, offset)
+            : _readUint32LE(bytes, offset);
+        if (v != 0xFFFFFFFF) distanceMetres = (v / 100.0).roundToDouble();
+      }
+      offset += field.size;
+    }
+    return _Session(distanceMetres);
   }
 
   static _Record? _parseRecordMessage(
@@ -352,4 +393,9 @@ class _Record {
   final Waypoint waypoint;
   final double? distanceMetres;
   const _Record(this.waypoint, this.distanceMetres);
+}
+
+class _Session {
+  final double? distanceMetres;
+  const _Session(this.distanceMetres);
 }

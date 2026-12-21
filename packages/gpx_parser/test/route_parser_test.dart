@@ -570,6 +570,68 @@ void main() {
     });
   });
 
+  group('RouteParser.tcxLapDistanceMetres', () {
+    String tcx(String laps) =>
+        '<TrainingCenterDatabase><Activities><Activity Sport="Running">'
+        '$laps</Activity></Activities></TrainingCenterDatabase>';
+
+    test('sums each lap by its own total, else its furthest trackpoint', () {
+      final metres = RouteParser.tcxLapDistanceMetres(tcx(
+        '<Lap><DistanceMeters>2500</DistanceMeters><Track>'
+        '<Trackpoint><DistanceMeters>2400</DistanceMeters></Trackpoint>'
+        '</Track></Lap>'
+        '<Lap><Track>'
+        '<Trackpoint><DistanceMeters>2400</DistanceMeters></Trackpoint>'
+        '<Trackpoint><DistanceMeters>1200</DistanceMeters></Trackpoint>'
+        '<Trackpoint><DistanceMeters>nope</DistanceMeters></Trackpoint>'
+        '</Track></Lap>',
+      ));
+      expect(metres, 4900);
+    });
+
+    test('an activity with no laps totals zero', () {
+      expect(RouteParser.tcxLapDistanceMetres(tcx('')), 0);
+    });
+
+    test('a file with no activity has no total', () {
+      expect(
+        RouteParser.tcxLapDistanceMetres(
+            '<TrainingCenterDatabase><Courses/></TrainingCenterDatabase>'),
+        isNull,
+      );
+    });
+  });
+
+  group('FitParser.parseActivity', () {
+    List<int> u32(int v) =>
+        [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+    // Session definition, local type 1: total_distance (field 9, uint32).
+    const sessionDef = [0x41, 0, 0, 18, 0, 1, 9, 4, 0x86];
+
+    test('reads the first session total_distance of a positionless file', () {
+      final file = FitParser.parseActivity(_fitFile([
+        // Record definition, local type 0: heart_rate only.
+        0x40, 0, 0, 20, 0, 1, 3, 1, 0x02,
+        0x00, 140,
+        ...sessionDef,
+        0x01, ...u32(500049),
+        0x01, ...u32(900000),
+      ]));
+      expect(file.route.waypoints, isEmpty);
+      expect(file.distancesMetres, isNull);
+      expect(file.sessionDistanceMetres, 5000);
+    });
+
+    test('a session with no distance, or no session, has no total', () {
+      expect(
+        FitParser.parseActivity(_fitFile([...sessionDef, 0x01, ...u32(0xFFFFFFFF)]))
+            .sessionDistanceMetres,
+        isNull,
+      );
+      expect(FitParser.parseActivity(_fitFile([])).sessionDistanceMetres, isNull);
+    });
+  });
+
   group('RouteParser.fromGeoJson', () {
     test('parses LineString with [lng, lat, ele] coordinate order', () {
       final geojson = {

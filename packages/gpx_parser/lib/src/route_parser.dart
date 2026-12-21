@@ -233,6 +233,41 @@ class RouteParser {
     );
   }
 
+  /// The first TCX `<Activity>`'s distance as its laps total it, for a
+  /// treadmill run with no positions to measure: a lap's own
+  /// `<DistanceMeters>`, else the furthest Trackpoint distance in the lap.
+  /// Null when the file has no activity. Lockstep with `tcxIndoorSummary` in
+  /// apps/web/src/lib/integrations/import.ts.
+  static double? tcxLapDistanceMetres(String xmlString) {
+    final activity = XmlDocument.parse(xmlString)
+        .descendantElements
+        .where((el) => el.name.local == 'Activity')
+        .firstOrNull;
+    if (activity == null) return null;
+    double? metres(XmlElement parent) {
+      final text =
+          parent.findElements('DistanceMeters').firstOrNull?.innerText.trim();
+      final n = text == null || text.isEmpty ? null : double.tryParse(text);
+      return n != null && n.isFinite && n >= 0 ? n : null;
+    }
+
+    var total = 0.0;
+    for (final lap in activity.findElements('Lap')) {
+      var d = metres(lap);
+      if (d == null) {
+        d = 0;
+        for (final track in lap.findElements('Track')) {
+          for (final pt in track.findElements('Trackpoint')) {
+            final at = metres(pt);
+            if (at != null && at > d!) d = at;
+          }
+        }
+      }
+      total += d!;
+    }
+    return total;
+  }
+
   static ({List<Waypoint> points, List<double?> distances}) _tcxTrack(
       XmlElement scope) {
     final points = <Waypoint>[];
