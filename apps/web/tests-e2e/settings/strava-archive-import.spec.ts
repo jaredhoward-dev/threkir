@@ -128,6 +128,30 @@ test.describe('Strava archive import', () => {
 		await expect(result).toHaveCount(0);
 	});
 
+	test('a treadmill file gives the distance when the csv row has none', async () => {
+		const treadmill = newStravaId();
+		const archive = await buildStravaArchive(
+			[
+				{
+					id: treadmill,
+					startedAt: daysAgo(2),
+					name: 'Treadmill',
+					file: `activities/${treadmill}.tcx`,
+					metres: 0
+				}
+			],
+			{ [`activities/${treadmill}.tcx`]: stravaTcx(daysAgo(2), { gps: false }) }
+		);
+
+		await page.goto('/settings/integrations');
+		const result = await importArchive(page, archive);
+		await expect(result).toContainText('1 run added');
+
+		const [run] = await storedRuns(saga.id);
+		expect(run.track_url).toBeNull();
+		expect(run.distance_m, 'the furthest Trackpoint distance in the file').toBe(333);
+	});
+
 	test('a run already here from the app is left alone', async () => {
 		const admin = getAdminClient();
 		const startedAt = daysAgo(4);
