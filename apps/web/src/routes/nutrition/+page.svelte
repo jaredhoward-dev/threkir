@@ -1009,16 +1009,16 @@
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
-					{#if waterMl !== null}
-						<div class="budget-head" aria-live="polite">
+					<div class="budget-head" aria-live="polite">
+						{#if waterMl !== null}
 							<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
 							{#if waterBudget.reached}
 								<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
 							{:else}
 								<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
 							{/if}
-						</div>
-					{/if}
+						{/if}
+					</div>
 				{/snippet}
 			</SectionHeader>
 			{#if waterFailed}
