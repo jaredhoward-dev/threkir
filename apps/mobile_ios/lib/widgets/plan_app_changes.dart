@@ -318,9 +318,9 @@ String? planDraftRefusalText(AppLocalizations l10n, Object error) {
 }
 
 /// Whole plans a connected app drafted, on the plans list. Only Start plan
-/// here makes one the runner's plan; a yes in the chat never does. The dialog
-/// lists every reason the grade gave (and the plan it would end), and that tap
-/// is the runner's yes. Renders nothing when there are none or the list can't
+/// here makes one the runner's plan; a yes in the chat never does. When the
+/// grade asked for a yes, the dialog lists every reason (and the plan it would
+/// end), and that tap is the runner's yes. Renders nothing when there are none or the list can't
 /// be read.
 class WholePlanDraftsSection extends StatefulWidget {
   const WholePlanDraftsSection({
@@ -362,41 +362,60 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
     final reasons = [for (final r in d.reasons) planDraftReasonText(l10n, tag, r)];
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(l10n.planDraftStartTitle),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l10n.planDraftStartBody),
-                  if (reasons.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(l10n.planDraftStartReasons),
-                    for (final r in reasons)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text('• $r'),
-                      ),
+    final ends = d.reasons.any((r) =>
+        r.code == PlanDraftReasonCode.replacesPlan ||
+        r.code == PlanDraftReasonCode.trimsPlan);
+    // As web: a plan graded ok starts on the tap itself. One that ends or
+    // shortens another plan confirms with error emphasis, naming it; any other
+    // yes the grade asked for is a plain confirm, since nothing is lost.
+    final bool ok;
+    if (!d.needsYes) {
+      ok = true;
+    } else if (ends) {
+      ok = await confirmDestructive(
+        context,
+        title: l10n.planDraftStartTitle,
+        body: [l10n.planDraftStartReasons, for (final r in reasons) '• $r']
+            .join('\n'),
+        confirmLabel: l10n.planDraftStart,
+      );
+    } else {
+      ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text(l10n.planDraftStartTitle),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(l10n.planDraftStartBody),
+                    if (reasons.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(l10n.planDraftStartReasons),
+                      for (final r in reasons)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text('• $r'),
+                        ),
+                    ],
                   ],
-                ],
+                ),
               ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(l10n.commonCancel),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(l10n.planDraftStart),
+                ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: Text(l10n.commonCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: Text(l10n.planDraftStart),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+          ) ??
+          false;
+    }
     if (!ok || !mounted) return;
     setState(() => _busy = d.id);
     try {

@@ -5871,6 +5871,11 @@ void main() {
       // does nothing in either.
       'widgets/park_course_fix_dialogs.dart::l10n.runDetailParkCourseAppealTitle': 1,
       'widgets/park_course_fix_dialogs.dart::l10n.runDetailParkCourseActivityTitle': 1,
+      // Start plan on a drafted plan whose grade asked for a yes but which
+      // ends or shortens no other plan (decisions § 3117): starting adds a
+      // plan and Cancel leaves the draft open, so nothing is lost. A draft
+      // that replaces or trims a plan confirms through confirmDestructive.
+      'widgets/plan_app_changes.dart::l10n.planDraftStartTitle': 1,
     };
 
     test('no AlertDialog outside the reviewed set omits error emphasis', () {

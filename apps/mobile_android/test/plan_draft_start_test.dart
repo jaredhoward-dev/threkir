@@ -7,7 +7,13 @@ import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
 import '../lib/widgets/plan_app_changes.dart';
 
-WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base'}) => WholePlanDraftRow(
+const _replaces = [
+  {'code': 'replaces_plan', 'level': 'confirm', 'plan_id': 'p0', 'name': 'Old plan'},
+];
+
+WholePlanDraftRow _draft(
+        {String verdict = 'confirm', String name = 'Half marathon base', List<Object> reasons = _replaces}) =>
+    WholePlanDraftRow(
       id: 'wp-1',
       appName: 'Claude',
       verdict: verdict,
@@ -15,9 +21,7 @@ WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marath
         {'week_index': 1, 'workouts': []},
         {'week_index': 2, 'workouts': []},
       ]),
-      reasons: planDraftReasons([
-        {'code': 'replaces_plan', 'level': 'confirm', 'plan_id': 'p0', 'name': 'Old plan'},
-      ]),
+      reasons: planDraftReasons(reasons),
     );
 
 class _FakeApi implements PlanAppChangeApi {
@@ -146,6 +150,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Start this plan?'), findsOneWidget);
     expect(find.textContaining('Old plan'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)), findsNothing,
+        reason: 'ending another plan confirms with error emphasis');
     await _confirm(tester, 'Start plan');
 
     expect(api.started, [('wp-1', true)]);
@@ -155,12 +161,30 @@ void main() {
     await _settleBanner(tester);
   });
 
-  testWidgets('a plan graded ok starts without claiming a yes it did not need', (tester) async {
-    final api = _FakeApi([_draft(verdict: 'ok')]);
+  testWidgets('a plan graded ok starts on the tap, as on web, claiming no yes', (tester) async {
+    final api = _FakeApi([_draft(verdict: 'ok', reasons: const [])]);
     await _pump(tester, api);
     await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
-    await _confirm(tester, 'Start plan');
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(api.started, [('wp-1', false)]);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a yes that ends no plan is a plain confirm', (tester) async {
+    final api = _FakeApi([
+      _draft(reasons: const [
+        {'code': 'history_too_short', 'level': 'unknown'},
+      ]),
+    ]);
+    await _pump(tester, api);
+    await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Too little run history to check the load.'), findsOneWidget);
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)), findsOneWidget);
+    await _confirm(tester, 'Start plan');
+    expect(api.started, [('wp-1', true)]);
     await _settleBanner(tester);
   });
 
