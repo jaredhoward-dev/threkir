@@ -7186,7 +7186,7 @@
   "planAppChangeUndoRefusedSteps": "正確には元に戻せません：ワークアウトの以前のステップは現在受け付けられません。何も変更されていません。",
   "planAppChangeUndoRefusedAlready": "この変更はすでに元に戻されています。",
   "planAppChangeUndoRefusedGone": "この変更は見つかりません。",
-  "planAppChangeADay": "ある日",
+  "planAppChangeADay": "該当日",
   "planAppChangeLoadFailed": "連携アプリがこのプランに行った変更を読み込めませんでした。",
   "planAppChangeLineAdded": "追加：{line}",
   "planAppChangeLineSkipped": "スキップ：{line}",

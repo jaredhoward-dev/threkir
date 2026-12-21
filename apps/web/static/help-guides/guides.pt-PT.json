@@ -67,8 +67,8 @@
             "items": [
               "Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.",
               "O seu registo alimentar, se tiver dado consentimento para dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ele adicionou nos últimos 30 dias.",
-              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou saltar treinos planeados. Uma alteração pode ser anulada até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.",
-              "A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser anulada.",
+              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.",
+              "A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser desfeita.",
               "As suas rotinas de ginásio: criar novas e eliminar as que ele criou. As rotinas que fez ficam como estão."
             ]
           }
@@ -89,7 +89,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "Como essas quatro fontes ficam de fora, os totais semanais do Claude podem ser inferiores aos da aplicação. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados."
+            "text": "Como essas quatro fontes ficam de fora, os totais semanais do Claude podem ser inferiores aos da app. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados."
           }
         ]
       },

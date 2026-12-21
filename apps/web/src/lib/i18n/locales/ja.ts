@@ -5823,7 +5823,7 @@ export const messages = {
 	"planAppChange.undoRefusedSteps": "正確には元に戻せません：ワークアウトの以前のステップは現在受け付けられません。何も変更されていません。",
 	"planAppChange.undoRefusedAlready": "この変更はすでに元に戻されています。",
 	"planAppChange.undoRefusedGone": "この変更は見つかりません。",
-	"planAppChange.aDay": "ある日",
+	"planAppChange.aDay": "該当日",
 	"planAppChange.loadFailed": "連携アプリがこのプランに行った変更を読み込めませんでした。",
 	"planAppChange.lineAdded": "追加：{line}",
 	"planAppChange.lineSkipped": "スキップ：{line}",

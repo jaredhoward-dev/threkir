@@ -27018,7 +27018,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get planAppChangeUndoRefusedGone => 'Este cambio ya no se encuentra.';
 
   @override
-  String get planAppChangeADay => 'un día';
+  String get planAppChangeADay => 'día en cuestión';
 
   @override
   String get planAppChangeLoadFailed =>

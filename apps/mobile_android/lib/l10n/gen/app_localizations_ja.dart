@@ -25122,7 +25122,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planAppChangeUndoRefusedGone => 'この変更は見つかりません。';
 
   @override
-  String get planAppChangeADay => 'ある日';
+  String get planAppChangeADay => '該当日';
 
   @override
   String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';

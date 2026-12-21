@@ -26988,11 +26988,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get planAppChangeUndo => 'Anular';
+  String get planAppChangeUndo => 'Desfazer';
 
   @override
   String planAppChangeUndoConfirmTitle(String app) {
-    return 'Anular a alteração feita com $app?';
+    return 'Desfazer a alteração feita com $app?';
   }
 
   @override
@@ -27001,50 +27001,50 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planAppChangeUndoneToast =>
-      'Alteração anulada. O seu plano voltou a ficar como estava.';
+      'Alteração desfeita. O seu plano voltou a ficar como estava.';
 
   @override
   String planAppChangeUndoneAt(String when) {
-    return 'Anulada em $when';
+    return 'Desfeita em $when';
   }
 
   @override
   String planAppChangeUndoFailed(String error) {
-    return 'Não foi possível anular a alteração: $error';
+    return 'Não foi possível desfazer a alteração: $error';
   }
 
   @override
   String planAppChangeUndoRefusedDone(String date) {
-    return 'Não é possível anular: o treino de $date já foi feito entretanto.';
+    return 'Não é possível desfazer: o treino de $date já foi feito entretanto.';
   }
 
   @override
   String planAppChangeUndoRefusedChanged(String date) {
-    return 'Não é possível anular: o treino de $date foi alterado novamente entretanto.';
+    return 'Não é possível desfazer: o treino de $date foi alterado novamente entretanto.';
   }
 
   @override
   String get planAppChangeUndoRefusedRemoved =>
-      'Não é possível anular: um treino desta alteração foi removido entretanto.';
+      'Não é possível desfazer: um treino desta alteração foi removido entretanto.';
 
   @override
   String get planAppChangeUndoRefusedDayTaken =>
-      'Não é possível anular: um dia que ela usava tem agora outro treino.';
+      'Não é possível desfazer: um dia que ela usava tem agora outro treino.';
 
   @override
   String get planAppChangeUndoRefusedSteps =>
-      'Não é possível anular com exatidão: os passos antigos de um treino já não são aceites. Nada foi alterado.';
+      'Não é possível desfazer com exatidão: os passos antigos de um treino já não são aceites. Nada foi alterado.';
 
   @override
   String get planAppChangeUndoRefusedAlready =>
-      'Esta alteração já foi anulada.';
+      'Esta alteração já foi desfeita.';
 
   @override
   String get planAppChangeUndoRefusedGone =>
       'Esta alteração já não foi encontrada.';
 
   @override
-  String get planAppChangeADay => 'um dia';
+  String get planAppChangeADay => 'um dos dias';
 
   @override
   String get planAppChangeLoadFailed =>
@@ -27057,7 +27057,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String planAppChangeLineSkipped(String line) {
-    return 'Saltado: $line';
+    return 'Ignorado: $line';
   }
 
   @override
@@ -27252,11 +27252,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser anulada até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
+      'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
 
   @override
   String get connectedAppsChangeGoals =>
-      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que pode definir, alterar ou remover. Cada alteração pode ser anulada. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
+      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que pode definir, alterar ou remover. Cada alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
 
   @override
   String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
@@ -54292,7 +54292,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Esta alteração não foi encontrada.';
 
   @override
-  String get planAppChangeADay => 'um dia';
+  String get planAppChangeADay => 'um dos dias';
 
   @override
   String get planAppChangeLoadFailed =>
@@ -54305,7 +54305,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String planAppChangeLineSkipped(String line) {
-    return 'Pulado: $line';
+    return 'Ignorado: $line';
   }
 
   @override
