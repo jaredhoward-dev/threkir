@@ -3920,6 +3920,7 @@
   "nutritionWater": "水分",
   "nutritionWaterAdd": "水分を追加",
   "nutritionWaterRemove": "水分を減らす",
+  "nutritionWaterSaveFailed": "水分を保存できませんでした。もう一度お試しください。",
   "nutritionNoTargets": "カロリー・マクロの目標を表示するには、身長・体重・年齢・性別を入力してください。",
   "nutritionAddBodyMetrics": "身体データを入力",
   "nutritionTargetsLink": "目標",

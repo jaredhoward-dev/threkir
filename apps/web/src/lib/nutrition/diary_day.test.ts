@@ -15,6 +15,7 @@ import {
 	stepDiaryDate,
 	trailingDates,
 	waterDayKey,
+	waterKeyDayToIso,
 } from './diary_day';
 
 const NOW = new Date(2026, 7, 13, 14, 22, 9, 250); // Thu 13 Aug 2026, local
@@ -217,6 +218,15 @@ test('waterDayKey keeps the shipped unpadded shape so no stored count is orphane
 
 test('waterDayKey passes an unusable day through rather than colliding on a fallback', () => {
 	assert.equal(waterDayKey('rubbish'), 'rubbish');
+});
+
+test('waterKeyDayToIso turns a stored water key day back into a padded day', () => {
+	assert.equal(waterKeyDayToIso('2026-8-3'), '2026-08-03');
+	assert.equal(waterKeyDayToIso('2026-12-31'), '2026-12-31');
+	assert.equal(waterKeyDayToIso(waterDayKey('2026-01-09')), '2026-01-09');
+	assert.equal(waterKeyDayToIso('2026-2-30'), null);
+	assert.equal(waterKeyDayToIso('rubbish'), null);
+	assert.equal(waterKeyDayToIso('2026-8-3-1'), null);
 });
 
 test('msUntilNextLocalMidnight lands exactly on the next local midnight', () => {

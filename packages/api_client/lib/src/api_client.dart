@@ -347,6 +347,43 @@ class ApiClient {
     return result as String;
   }
 
+  /// Water drunk on [isoDay] (`YYYY-MM-DD`, the runner's local day), or null
+  /// when the account holds none for it (decisions § 3121). Mirrors web
+  /// `fetchWaterIntake`.
+  Future<int?> fetchWaterIntake(String isoDay) async {
+    final uid = userId;
+    if (uid == null) return null;
+    final row = await _client
+        .from('water_intake')
+        .select('ml')
+        .eq('user_id', uid)
+        .eq('day', isoDay)
+        .maybeSingle();
+    return (row?['ml'] as num?)?.toInt();
+  }
+
+  /// Adds [deltaMl] (negative to take away) to [isoDay]'s water and returns
+  /// the new total. A change, never a total, so a device holding an old count
+  /// cannot overwrite a newer one. Mirrors web `adjustWaterIntake`.
+  Future<int> adjustWaterIntake(String isoDay, int deltaMl) async {
+    final result = await _client.rpc(
+      'adjust_water_intake',
+      params: {'p_day': isoDay, 'p_delta_ml': deltaMl},
+    );
+    return (result as num).toInt();
+  }
+
+  /// Moves this device's own per-day water counts to the account once; a day
+  /// the account already holds keeps the larger count. Returns how many days
+  /// were written. Mirrors web `importDeviceWater`.
+  Future<int> importDeviceWater(Map<String, int> days) async {
+    final result = await _client.rpc(
+      'import_device_water',
+      params: {'p_days': days},
+    );
+    return (result as num).toInt();
+  }
+
   /// The minimum and recommended app versions for [platform] (`android` or
   /// `ios`), readable signed out (decisions § 2874). Null when none is set.
   /// Throws what the read threw; the caller treats any failure as "no

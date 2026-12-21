@@ -255,15 +255,79 @@ class _NutritionScreenState extends State<NutritionScreen>
     return 'water_ml_${uid}_${waterDayKey(_viewDate)}';
   }
 
+  /// Signed in, the day's water lives on the account (decisions § 3121):
+  /// this phone's own counts move across once, then every read and tap goes
+  /// to the server. Signed out, it stays on the device as before.
   Future<void> _loadWater() async {
+    final day = _viewDate;
     final prefs = await SharedPreferences.getInstance();
-    if (mounted) setState(() => _waterMl = prefs.getInt(_waterKey()) ?? 0);
+    final local = prefs.getInt(_waterKey()) ?? 0;
+    final api = widget.api;
+    final uid = api?.userId;
+    if (api == null || uid == null) {
+      if (mounted) setState(() => _waterMl = local);
+      return;
+    }
+    await _moveDeviceWater(api, uid, prefs);
+    try {
+      final ml = await api.fetchWaterIntake(day);
+      if (mounted && day == _viewDate) setState(() => _waterMl = ml ?? 0);
+    } catch (e) {
+      debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
+      final still = prefs.getInt(_waterKey()) ?? 0;
+      if (mounted && day == _viewDate) setState(() => _waterMl = still);
+    }
   }
 
-  Future<void> _setWater(int ml) async {
-    setState(() => _waterMl = ml);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_waterKey(), ml);
+  /// Sends every `water_ml_<uid>_<day>` count this phone kept to the account
+  /// once. The keys are removed only after the server took them, so a failed
+  /// move is tried again on the next load.
+  Future<void> _moveDeviceWater(
+      ApiClient api, String uid, SharedPreferences prefs) async {
+    final movedKey = 'water_moved_$uid';
+    if (prefs.getBool(movedKey) ?? false) return;
+    final prefix = 'water_ml_${uid}_';
+    final keys = prefs.getKeys().where((k) => k.startsWith(prefix)).toList();
+    final days = <String, int>{};
+    for (final k in keys) {
+      final iso = waterKeyDayToIso(k.substring(prefix.length));
+      final ml = prefs.get(k);
+      if (iso == null || ml is! int || ml <= 0) continue;
+      days[iso] = math.max(days[iso] ?? 0, ml);
+    }
+    try {
+      if (days.isNotEmpty) await api.importDeviceWater(days);
+      for (final k in keys) {
+        await prefs.remove(k);
+      }
+      await prefs.setBool(movedKey, true);
+    } catch (e) {
+      debugPrint('nutrition_screen: water move failed: ${safeErrorLabel(e)}');
+    }
+  }
+
+  Future<void> _changeWater(int deltaMl) async {
+    final before = _waterMl;
+    final optimistic = math.max(0, before + deltaMl);
+    if (optimistic == before) return;
+    setState(() => _waterMl = optimistic);
+    final api = widget.api;
+    if (api == null || api.userId == null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_waterKey(), optimistic);
+      return;
+    }
+    final day = _viewDate;
+    try {
+      final total = await api.adjustWaterIntake(day, deltaMl);
+      if (mounted && day == _viewDate) setState(() => _waterMl = total);
+    } catch (e) {
+      debugPrint('nutrition_screen: water save failed: ${safeErrorLabel(e)}');
+      if (!mounted) return;
+      if (day == _viewDate) setState(() => _waterMl = before);
+      showTopBanner(
+          context, AppLocalizations.of(context).nutritionWaterSaveFailed);
+    }
   }
 
   /// The day the user explicitly stepped to, or null while the diary is
@@ -1727,7 +1791,7 @@ class _NutritionScreenState extends State<NutritionScreen>
                 tooltip: l10n.nutritionWaterRemove,
                 onPressed: _waterMl <= 0
                     ? null
-                    : () => _setWater(math.max(0, _waterMl - _waterUnitMl)),
+                    : () => _changeWater(-_waterUnitMl),
               ),
               Expanded(
                 child: Wrap(
@@ -1753,7 +1817,7 @@ class _NutritionScreenState extends State<NutritionScreen>
               IconButton(
                 icon: const Icon(Icons.add),
                 tooltip: l10n.nutritionWaterAdd,
-                onPressed: () => _setWater(_waterMl + _waterUnitMl),
+                onPressed: () => _changeWater(_waterUnitMl),
               ),
             ],
           ),
