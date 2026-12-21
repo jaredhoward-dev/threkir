@@ -39,6 +39,7 @@ const _fabKey = ValueKey('test-docked-fab');
 
 bool _supabaseReady = false;
 late Directory _runsDir;
+late _TodayPlanTraining _training;
 
 Future<void> _ensureSupabase() async {
   if (_supabaseReady) return;
@@ -49,8 +50,11 @@ Future<void> _ensureSupabase() async {
 }
 
 class _TodayPlanTraining extends TrainingService {
+  int fetches = 0;
+
   @override
   Future<ActivePlanOverview?> fetchActiveOverview() async {
+    fetches++;
     final today = DateTime.now();
     final workout = PlanWorkoutRow(
       id: 'wo-1',
@@ -124,6 +128,7 @@ Future<RunScreen> _screen(WidgetTester tester) async {
     );
   });
   final social = SocialService();
+  _training = _TodayPlanTraining();
   return RunScreen(
     apiClient: null,
     runStore: runStore,
@@ -132,7 +137,7 @@ Future<RunScreen> _screen(WidgetTester tester) async {
     audioCues: AudioCues(),
     social: social,
     raceController: RaceController(social),
-    training: _TodayPlanTraining(),
+    training: _training,
     heartRate: BleHeartRate(),
     treadmill: BleTreadmill(),
     initialRoute: _route,
@@ -187,9 +192,12 @@ Future<void> _pumpIdle(WidgetTester tester, double textScale,
   await tester.pumpWidget(_shell(screen, textScale, locale: locale));
   await pumpUntil(
     tester,
-    () => find.text('Richmond Marathon block').evaluate().isNotEmpty,
-    describe: 'the plan chip to load',
+    () =>
+        _training.fetches > 0 &&
+        find.text(_route.name).evaluate().isNotEmpty,
+    describe: 'the plan read and the followed route',
   );
+  await tester.pump();
 }
 
 void _expectStartClear(WidgetTester tester, Size logical) {
@@ -257,6 +265,9 @@ void main() {
     const logical = Size(360, 640);
     _useSurface(tester, logical);
     await _pumpIdle(tester, 2.0);
+    // The route card became the setup row's route chip (decisions § 3102);
+    // with no race, course or loaded workout it is the last thing above the
+    // GPS status.
     final lastCard = find.text(_route.name);
     await tester.ensureVisible(lastCard);
     await tester.pump();

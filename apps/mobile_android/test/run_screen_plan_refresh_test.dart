@@ -23,11 +23,12 @@ import 'pump_until.dart';
 
 // A plain run that covers today's plan workout is linked to it by the server
 // as the row is written (decisions § 2079), so nothing on the phone writes to
-// the plan. The Run page is kept alive behind the other tabs, and its plan
-// chip (and, before issue #1374, a today's-workout card) used to keep what it
-// read when the page was first built. These pin the three things that re-read
-// it: a run reaching the server, the page coming back into view, and the app
-// resuming.
+// the plan. The Run page is kept alive behind the other tabs, and what it shows
+// of the plan (once a plan chip and a today's-workout card, now the Options
+// sheet's Today's workout row, which leaves once a run covers it) used to keep
+// what it read when the page was first built. These pin the three things that
+// re-read it: a run reaching the server, the page coming back into view, and
+// the app resuming.
 //
 // No Supabase client is initialized here: RunScreen runs with apiClient null,
 // and a live client registers its own lifecycle observer, whose resume starts
@@ -131,9 +132,10 @@ Future<void> _pump(
   );
   await pumpUntil(
     tester,
-    () => find.text('Richmond Marathon block').evaluate().isNotEmpty,
-    describe: 'the plan chip to load',
+    () => training.fetches > 0,
+    describe: 'the first plan overview read',
   );
+  await tester.pump();
 }
 
 Future<void> _waitForFetches(
