@@ -2,7 +2,7 @@
 -- only by the runner in the app (migration 20280312100000, decisions § 3115,
 -- issue #1672 C3 and J3).
 begin;
-select plan(43);
+select plan(44);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -124,6 +124,13 @@ select is((select written_by from mcp_training_plans() where name = 'New block')
 select ok((select mcp_get_goals() -> 'plans' @> '[{"name":"New block","written_by":"connected_app"}]'), 'nor by the goals read');
 reset role;
 select is(private.plan_written_by((select (r ->> 'plan_id')::uuid from t where k = 'started')), 'connected_app', 'nor by the replies to a plan change');
+savepoint restarted;
+set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+set local role authenticated;
+insert into t select 'again', jsonb_build_object('plan_id', restart_training_plan((select (r ->> 'plan_id')::uuid from t where k = 'started'), current_date + 7));
+reset role;
+select is(private.plan_written_by((select (r ->> 'plan_id')::uuid from t where k = 'again')), 'connected_app', 'a restarted copy still says the app wrote it');
+rollback to savepoint restarted;
 
 -- ── 4. Expired, changed and discarded drafts ──
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
