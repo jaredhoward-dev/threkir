@@ -163,10 +163,10 @@
 		</button>
 	</p>
 {:else if cards.length > 0}
-	<section class="drafts" aria-label={m('planDraft.title')} data-testid="plan-drafts">
+	<section class="plan-drafts" aria-label={m('planDraft.title')} data-testid="plan-drafts">
 		<h2 class="heading">{m('planDraft.title')}</h2>
 		{#each cards as card (card.draft.id)}
-			<article class="draft" data-testid="plan-draft" data-status={card.draft.status}>
+			<article class="plan-draft" data-testid="plan-draft" data-status={card.draft.status}>
 				<p class="badge">
 					<span class="material-symbols" aria-hidden="true">auto_awesome</span>
 					{m('planDraft.madeWith', { app: card.app })}
@@ -250,7 +250,7 @@
 />
 
 <style>
-	.drafts {
+	.plan-drafts {
 		display: flex;
 		flex-direction: column;
 		gap: 0.5rem;
@@ -260,7 +260,7 @@
 		font-size: 1rem;
 		margin: 0;
 	}
-	.draft {
+	.plan-draft {
 		padding: 0.75rem;
 		border: 1px dashed var(--color-border);
 		border-radius: var(--radius-md);

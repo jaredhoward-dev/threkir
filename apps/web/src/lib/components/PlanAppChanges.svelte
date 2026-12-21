@@ -36,7 +36,7 @@
 	let { planId, onchanged }: Props = $props();
 
 	type Card =
-		| { kind: 'draft'; row: PlanAppChangeDraft; app: string; lines: PlanAppChangeLines }
+		| { kind: 'plan-draft'; row: PlanAppChangeDraft; app: string; lines: PlanAppChangeLines }
 		| { kind: 'saved'; row: PlanAppChange; app: string; lines: PlanAppChangeLines };
 
 	let cards = $state<Card[]>([]);
@@ -53,7 +53,7 @@
 				appNameFor(clientId, clientName, appNames) ?? m('planAppChange.unknownApp');
 			cards = [
 				...drafts.map(
-					(row): Card => ({ kind: 'draft', row, app: name(row.client_id, null), lines: planAppChangeLines(row.changes) }),
+					(row): Card => ({ kind: 'plan-draft', row, app: name(row.client_id, null), lines: planAppChangeLines(row.changes) }),
 				),
 				...changes.map(
 					(row): Card => ({
@@ -175,14 +175,14 @@
 		{#each cards as card (card.kind + card.row.id)}
 			<article
 				class="app-change"
-				class:draft={card.kind === 'draft'}
-				data-testid={card.kind === 'draft' ? 'plan-app-change-draft' : 'plan-app-change'}
+				class:plan-draft={card.kind === 'plan-draft'}
+				data-testid={card.kind === 'plan-draft' ? 'plan-app-change-draft' : 'plan-app-change'}
 				data-undone={card.kind === 'saved' && card.row.undone_at ? 'true' : undefined}
 			>
 				<p class="title">
 					<span class="badge" data-testid="plan-app-change-badge">
 						<span class="material-symbols" aria-hidden="true">auto_awesome</span>
-						{card.kind === 'draft'
+						{card.kind === 'plan-draft'
 							? m('planAppChange.draftTitle', { app: card.app })
 							: m('planAppChange.madeWith', { app: card.app })}
 					</span>
@@ -196,7 +196,7 @@
 				{#if card.lines.unreadable > 0}
 					<p class="note">{m('planChange.unreadable')}</p>
 				{/if}
-				{#if card.kind === 'draft'}
+				{#if card.kind === 'plan-draft'}
 					<p class="note">{m('planAppChange.draftHint', { app: card.app })}</p>
 					<div class="actions">
 						<button
@@ -238,15 +238,15 @@
 
 <ConfirmDialog
 	open={confirming !== null}
-	danger={confirming?.kind === 'draft'}
+	danger={confirming?.kind === 'plan-draft'}
 	data-testid="plan-app-change-confirm"
-	title={confirming?.kind === 'draft'
+	title={confirming?.kind === 'plan-draft'
 		? m('planAppChange.discardConfirmTitle')
 		: m('planAppChange.undoConfirmTitle', { app: confirming?.app ?? '' })}
-	message={confirming?.kind === 'draft'
+	message={confirming?.kind === 'plan-draft'
 		? m('planAppChange.discardConfirmMessage')
 		: m('planAppChange.undoConfirmMessage')}
-	confirmLabel={confirming?.kind === 'draft' ? m('planAppChange.discard') : m('planAppChange.undo')}
+	confirmLabel={confirming?.kind === 'plan-draft' ? m('planAppChange.discard') : m('planAppChange.undo')}
 	cancelLabel={m('planChange.keep')}
 	onconfirm={() => {
 		if (confirming) void act(confirming);
@@ -272,7 +272,7 @@
 		background: var(--color-bg);
 		font-size: 0.9rem;
 	}
-	.app-change.draft {
+	.app-change.plan-draft {
 		border-style: dashed;
 	}
 	.title {
