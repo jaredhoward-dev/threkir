@@ -69,6 +69,7 @@ export const TABLES = {
 	plan_change_requests: 'plan_change_requests',
 	plan_changes: 'plan_changes',
 	plan_change_drafts: 'plan_change_drafts',
+	training_plan_drafts: 'training_plan_drafts',
 	integrations: 'integrations',
 	segments: 'segments',
 	segment_efforts: 'segment_efforts',

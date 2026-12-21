@@ -6985,6 +6985,71 @@ export type Database = {
         }
         Relationships: []
       }
+      training_plan_drafts: {
+        Row: {
+          client_id: string | null
+          client_name: string | null
+          created_at: string
+          decided_at: string | null
+          expires_at: string
+          fingerprint: string
+          id: string
+          overlap: string
+          plan: Json
+          plan_id: string | null
+          reasons: Json
+          replaces: Json
+          status: string
+          user_id: string
+          verdict: string
+          weeks: Json
+        }
+        Insert: {
+          client_id?: string | null
+          client_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          fingerprint: string
+          id?: string
+          overlap: string
+          plan: Json
+          plan_id?: string | null
+          reasons?: Json
+          replaces?: Json
+          status?: string
+          user_id: string
+          verdict: string
+          weeks: Json
+        }
+        Update: {
+          client_id?: string | null
+          client_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          fingerprint?: string
+          id?: string
+          overlap?: string
+          plan?: Json
+          plan_id?: string | null
+          reasons?: Json
+          replaces?: Json
+          status?: string
+          user_id?: string
+          verdict?: string
+          weeks?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_plan_drafts_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "training_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       training_plans: {
         Row: {
           assigned_by_coach_id: string | null
@@ -8756,6 +8821,10 @@ export type Database = {
         Returns: number
       }
       discard_plan_change_draft: {
+        Args: { p_draft_id: string }
+        Returns: undefined
+      }
+      discard_training_plan_draft: {
         Args: { p_draft_id: string }
         Returns: undefined
       }
@@ -11267,6 +11336,14 @@ export type Database = {
           retry_after_seconds: number
           spend_id: string
         }[]
+      }
+      start_drafted_plan: {
+        Args: {
+          p_apply_without_coach?: boolean
+          p_confirmed?: boolean
+          p_draft_id: string
+        }
+        Returns: Json
       }
       strava_tracks_owed: {
         Args: { p_limit?: number; p_user_id: string }

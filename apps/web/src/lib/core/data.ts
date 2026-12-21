@@ -84,6 +84,13 @@ import type { BreakChange } from '../training/plan_break';
 import type { RepeatWeekChange } from '../training/plan_repeat_week';
 import type { AiPlanEditPayload } from '../training/plan_edit/season';
 import type { PlanChangeWeekRow, PlanChangeWorkoutRow } from '../training/plan_change';
+import {
+	parsePlanDraftStart,
+	planDraftRefusal,
+	type PlanDraftRefusal,
+	type PlanDraftStartResult,
+} from '../training/plan_draft_start';
+import type { MessageKey } from '../i18n/messages';
 import { shiftIsoDate } from '../training/plan_bulk_ops';
 import type { PlanRecapRecord, PlanRecapRun } from '../training/plan_recap';
 import {
@@ -8255,6 +8262,63 @@ export async function undoPlanAppChange(changeId: string): Promise<void> {
 /// Drops a connected app's open draft, so it can no longer be saved.
 export async function discardPlanAppChangeDraft(draftId: string): Promise<void> {
 	const { error } = await supabase.rpc('discard_plan_change_draft', { p_draft_id: draftId });
+	if (error) throw dbError(error);
+}
+
+export type TrainingPlanDraft = Pick<
+	Database['public']['Tables']['training_plan_drafts']['Row'],
+	'id' | 'client_id' | 'client_name' | 'plan' | 'weeks' | 'replaces' | 'verdict' | 'reasons' | 'status' | 'created_at' | 'expires_at'
+>;
+
+/// Whole plans a connected app drafted that the runner has not started:
+/// open ones, and ones sent to the coach that the runner can still start.
+export async function fetchTrainingPlanDrafts(): Promise<TrainingPlanDraft[]> {
+	if (!auth.user?.id) return [];
+	const { data, error } = await supabase
+		.from(TABLES.training_plan_drafts)
+		.select('id, client_id, client_name, plan, weeks, replaces, verdict, reasons, status, created_at, expires_at')
+		.in('status', ['open', 'sent_to_coach'])
+		.gt('expires_at', new Date().toISOString())
+		.order('created_at', { ascending: false })
+		.limit(5);
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+const PLAN_DRAFT_REFUSAL_KEYS = {
+	expired: 'planDraft.refusedExpired',
+	gone: 'planDraft.refusedGone',
+	planChanged: 'planDraft.refusedPlanChanged',
+	regraded: 'planDraft.refusedRegraded',
+	needsYes: 'planDraft.refusedNeedsYes',
+} as const satisfies Record<PlanDraftRefusal, MessageKey>;
+
+/// Starts a drafted plan (start_drafted_plan). `confirmed` only after the
+/// runner agreed to every reason the draft carries; `applyWithoutCoach` when
+/// they chose to start it over a coach's plan themselves.
+export async function startDraftedPlan(
+	draftId: string,
+	confirmed: boolean,
+	applyWithoutCoach = false,
+): Promise<PlanDraftStartResult> {
+	markListsStale('plans');
+	const { data, error } = await supabase.rpc('start_drafted_plan', {
+		p_draft_id: draftId,
+		p_confirmed: confirmed,
+		p_apply_without_coach: applyWithoutCoach,
+	});
+	if (error) {
+		const refusal = planDraftRefusal(error.code, error.details);
+		if (refusal) throw new AppError(PLAN_DRAFT_REFUSAL_KEYS[refusal], { message: error.message });
+		throw dbError(error);
+	}
+	const result = parsePlanDraftStart(data);
+	if (!result) throw new Error('start_drafted_plan answered an unknown shape');
+	return result;
+}
+
+export async function discardTrainingPlanDraft(draftId: string): Promise<void> {
+	const { error } = await supabase.rpc('discard_training_plan_draft', { p_draft_id: draftId });
 	if (error) throw dbError(error);
 }
 
