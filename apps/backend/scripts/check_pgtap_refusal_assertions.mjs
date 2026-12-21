@@ -2033,6 +2033,15 @@ export const FILTERED_RPC_ARGUMENTS = [
   },
   {
     file: 'whole_plan_drafts_test.sql',
+    description: 'and so does a build from before p_confirmed, whose own dialog asked',
+    columns: CREATED_PLAN_COLUMNS,
+    reason:
+      'The subject is that a call without p_confirmed is let through where an explicit false ' +
+      'was refused two assertions before. The columns written from the jsonb are ' +
+      'atomic_plan_create_test.sql\'s trim case\'s claim, read back there for the same function.',
+  },
+  {
+    file: 'whole_plan_drafts_test.sql',
     description: 'with the yes it does',
     columns: CREATED_PLAN_COLUMNS,
     reason:
