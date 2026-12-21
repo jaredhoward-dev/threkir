@@ -3309,3 +3309,12 @@ insert into private.feature_flags (name, enabled) values ('mcp_food_write', true
 -- open it so the tools and the pgtap suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_training_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Claude connector gym routines (20280315100000) ───────────────
+--
+-- create_gym_routine and delete_gym_routine, and the RPCs behind them, are
+-- fail-closed behind a flag no migration writes, so prod stays off until its
+-- own owner + CISO + counsel sign-off (decisions § 3118). Local stacks and CI
+-- open it so the tools and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

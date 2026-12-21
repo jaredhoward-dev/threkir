@@ -132,7 +132,7 @@ select throws_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0002
   'MCPV1', 'block 1: unknown field "rest_s"',
   'an unknown block field is refused by name');
 select throws_ok($$ select mcp_create_session_plan('{"request_id":"pgtap-rt-0003","title":"T","blocks":[{"items":[{"movement_name":"Squat","kind":"reps","reps":5,"weight_kg":60}]}]}') $$,
-  'MCPV1', 'block 1, item 1: unknown field "weight_kg"; a follow-along plan has no weights, which belong in the runner''s gym log',
+  'MCPV1', 'block 1, item 1: unknown field "weight_kg"; a follow-along plan has no weights: save a lifting session with loads with create_gym_routine',
   'a weight is refused by name and sent to the gym log');
 select throws_ok($$ select mcp_update_session_plan('3e000000-0000-4000-8000-000000000001', now(), '{"title":"X","is_public":true}') $$,
   'MCPV1', 'plan: unknown field "is_public"',
