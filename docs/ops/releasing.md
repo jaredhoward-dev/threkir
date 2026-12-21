@@ -744,13 +744,11 @@ and install from there.
     does not know and lists no gym tools, so nothing misbehaves in between;
     the gym tools appear when the new function is deployed. `mcp_gym_write`
     stays off in `prod_config.json` until its own sign-off.
-  - `create_training_plan` gains `p_confirmed` (`20280312100000`, decisions
-    § 3115): the three-argument form is dropped, and replacing or trimming a
-    plan now needs `p_confirmed`. A `web@*` or phone build from before this
-    release still calls it with three arguments, which PostgREST resolves to
-    the new function's defaults, so a plain create works; but its "replace"
-    or "trim" from the overlap dialog is refused with `PLNC1` until the new
-    clients ship. Ship `web@*` and the phones soon after the backend.
+  - `create_training_plan` keeps its three arguments in `20280312100000`
+    (decisions § 3115), so web and phone builds from either side of the
+    release call it unchanged. The new plan-draft screens call
+    `start_drafted_plan` and `discard_training_plan_draft`, which exist only
+    after the backend release: ship the backend first.
 
   - A new `web@*` or phone build against a database still on the old
     `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the

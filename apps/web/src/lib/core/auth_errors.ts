@@ -21,7 +21,7 @@ export type AuthErrorKind =
 /// PL/pgSQL define, plus the classes this project's own RPCs raise
 /// (`RR` restart_training_plan, `RW` the recurrence dry run, `TR`
 /// trim_training_plan, `PC` the propose_plan_change dry run), and `PT`, PostgREST's
-/// escape for a chosen HTTP status (`PT429`, park-course reports), and `MC`, the Claude connector's session plan writes (`MCPV1` invalid, `MCPC1` stale, `MCPN1` not yours, `MCPF1` off or revoked, `MCPP1` public or class-followed, `MCPL1` create limit), and `PL`, whole training plans (`PLNR1` refused, `PLNC1` needs the runner's yes, `PLND1` a draft that cannot start). A test reads every `errcode` in the migrations and
+/// escape for a chosen HTTP status (`PT429`, park-course reports), and `MC`, the Claude connector's session plan writes (`MCPV1` invalid, `MCPC1` stale, `MCPN1` not yours, `MCPF1` off or revoked, `MCPP1` public or class-followed, `MCPL1` create limit), and `PL`, whole training plans (`PLND1`, a drafted plan that cannot start). A test reads every `errcode` in the migrations and
 /// fails when a new one is not covered here.
 const SQLSTATE_CLASSES = new Set([
 	'00', '01', '02', '03', '08', '09', '0A', '0B', '0F', '0L', '0P', '0Z',

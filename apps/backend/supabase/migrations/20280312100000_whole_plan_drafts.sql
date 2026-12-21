@@ -8,12 +8,12 @@
 --      with an empty `before`, and adds what the new plan ends: a plan it
 --      replaces or trims is a `confirm`, an overlap it may not touch is a
 --      `refused`.
---   2. create_training_plan grades every plan the app saves: a refused plan
---      (a week at 1.5x the four before it, an impossible workout) raises
---      PLNR1, and replacing or trimming a plan raises PLNC1 unless
---      p_confirmed, so `replace` no longer abandons a plan nobody agreed to
---      end. A step-up week and `unknown` (too little history) are allowed
---      here: the app shows its own ramp check and estimated-pace notice.
+--   2. create_training_plan, the app's own save, keeps its three arguments
+--      and is never refused on load: the runner chose the plan in the app,
+--      which shows its own ramp check, and its overlap dialog is their yes to
+--      `replace` or `trim`. Its shape checks and write move into private
+--      functions the start path shares. grade_training_plan answers the same
+--      grade for the app to show. The connector's role cannot call it.
 --   3. mcp_draft_training_plan (the connector) stores a draft; it cannot
 --      start one. mcp_discard_training_plan_draft drops it.
 --   4. start_drafted_plan is the app's "Start plan": refused when the draft
@@ -24,11 +24,11 @@
 --
 -- SQLSTATEs: MCPV1 / MCPN1 / MCPF1 / MCPL1 as 20280221110000; PLND1 a draft
 -- that cannot be started (detail: expired, not_found, not_open,
--- plan_changed, regraded, needs_yes); PLNR1 refused; PLNC1 needs a yes.
+-- plan_changed, regraded, needs_yes).
 --
--- Lock: one new table and functions; create_training_plan gains an argument,
--- so the three-argument form is dropped and replaced in one transaction. No
--- existing table is altered (docs/backend/migration_locks.md).
+-- Lock: one new table and functions; create_training_plan is replaced with
+-- the same arguments, so clients on either side of the release keep calling
+-- it. No existing table is altered (docs/backend/migration_locks.md).
 
 -- ─────────────────────────── Table ───────────────────────────
 
@@ -294,7 +294,7 @@ $$;
 
 -- ─────────────────────────── Writing a plan ───────────────────────────
 
--- create_training_plan's write, for a payload already checked and graded.
+-- create_training_plan's write, for a payload already checked.
 -- Callers pass the user from auth.uid(), never from input.
 create or replace function private.insert_training_plan(p_user uuid, p_plan jsonb, p_weeks jsonb, p_overlap text)
 returns uuid
@@ -415,13 +415,10 @@ $$;
 
 -- ─────────────────────────── create_training_plan ───────────────────────────
 
-drop function if exists public.create_training_plan(jsonb, jsonb, text);
-
 create or replace function public.create_training_plan(
   p_plan jsonb,
   p_weeks jsonb,
-  p_overlap text default 'refuse',
-  p_confirmed boolean default false
+  p_overlap text default 'refuse'
 )
 returns uuid
 language plpgsql
@@ -430,7 +427,6 @@ set search_path = ''
 as $$
 declare
   caller uuid := auth.uid();
-  v_grade jsonb;
 begin
   if caller is null then
     raise exception 'create_training_plan: not authenticated';
@@ -441,30 +437,6 @@ begin
       message = 'create_training_plan: overlap must be refuse, replace or trim';
   end if;
   perform private.check_training_plan_payload(p_plan, p_weeks);
-
-  v_grade := private.grade_whole_plan(caller, p_plan, p_weeks, p_overlap, private.plan_change_today(caller));
-  -- An overlap with `refuse` keeps its old error, which clients already read.
-  if v_grade ->> 'verdict' = 'refused'
-     and not (v_grade -> 'reasons') @> '[{"code":"overlaps_plan"}]'::jsonb
-     and not (v_grade -> 'reasons') @> '[{"code":"trim_impossible"}]'::jsonb then
-    raise exception using
-      errcode = 'PLNR1',
-      message = 'create_training_plan: this plan is past the safe limits',
-      detail = (v_grade -> 'reasons')::text;
-  end if;
-  -- In the app, the runner's yes is for what the plan ends: the overlap
-  -- dialog names those plans. A step-up week is shown by the app's own ramp
-  -- check (plan_ramp.ts) and two hard days side by side are the generator's
-  -- back-to-back weekend for an ultra; grade_training_plan lists both.
-  if ((v_grade -> 'reasons') @> '[{"code":"replaces_plan"}]'::jsonb
-      or (v_grade -> 'reasons') @> '[{"code":"trims_plan"}]'::jsonb)
-     and not coalesce(p_confirmed, false) then
-    raise exception using
-      errcode = 'PLNC1',
-      message = 'create_training_plan: this plan needs the runner''s yes first',
-      detail = (v_grade -> 'reasons')::text;
-  end if;
-
   return private.insert_training_plan(caller, p_plan, p_weeks, p_overlap);
 end;
 $$;
@@ -884,7 +856,7 @@ revoke execute on function private.check_connector_plan(jsonb, jsonb) from publi
 revoke execute on function private.whole_plan_week_list(jsonb, jsonb) from public, anon, authenticated;
 revoke execute on function private.whole_plan_draft_reply(public.training_plan_drafts, jsonb) from public, anon, authenticated;
 
-revoke execute on function public.create_training_plan(jsonb, jsonb, text, boolean) from public, anon;
+revoke execute on function public.create_training_plan(jsonb, jsonb, text) from public, anon;
 revoke execute on function public.grade_training_plan(jsonb, jsonb, text) from public, anon;
 revoke execute on function public.start_drafted_plan(uuid, boolean, boolean) from public, anon;
 revoke execute on function public.discard_training_plan_draft(uuid) from public, anon;
@@ -892,7 +864,7 @@ revoke execute on function public.mcp_draft_training_plan(jsonb, jsonb, text, te
 revoke execute on function public.mcp_discard_training_plan_draft(uuid) from public, anon, authenticated;
 revoke execute on function public.purge_stale_training_plan_drafts() from public, anon, authenticated;
 
-grant execute on function public.create_training_plan(jsonb, jsonb, text, boolean) to authenticated, service_role;
+grant execute on function public.create_training_plan(jsonb, jsonb, text) to authenticated, service_role;
 grant execute on function public.grade_training_plan(jsonb, jsonb, text) to authenticated, service_role;
 grant execute on function public.start_drafted_plan(uuid, boolean, boolean) to authenticated;
 grant execute on function public.discard_training_plan_draft(uuid) to authenticated, service_role;

@@ -162,17 +162,16 @@ select throws_ok(
   $$ select start_drafted_plan((select (r ->> 'draft_id')::uuid from t where k = 'tossed_r'), true) $$,
   'PLND1', 'start_drafted_plan: this draft was discarded', 'a discarded draft cannot be started');
 
--- ── 5. create_training_plan uses the same grader ──
-select throws_ok(
-  $$ select create_training_plan((select r -> 'plan' from t where k = 'big') || '{"start_date":"2099-01-05","end_date":"2099-01-18"}',
-       (select jsonb_agg(w || jsonb_build_object('workouts', (select jsonb_agg(wo || jsonb_build_object('scheduled_date', '2099-01-05'::date + (wo ->> 'scheduled_date')::date - (current_date + 1))) from jsonb_array_elements(w -> 'workouts') wo))) from jsonb_array_elements((select r -> 'weeks' from t where k = 'big')) w)) $$,
-  'PLNR1', 'create_training_plan: this plan is past the safe limits', 'the app''s own create refuses a week past the limit');
-select throws_ok(
-  $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace') $$,
-  'PLNC1', 'create_training_plan: this plan needs the runner''s yes first', 'replace without a yes no longer ends a plan');
+-- ── 5. The app's own create is the runner's choice ──
 select lives_ok(
-  $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace', true) $$,
-  'with the yes it does');
+  $$ select create_training_plan((select r -> 'plan' from t where k = 'big') || '{"name":"Chosen in the app","start_date":"2099-01-05","end_date":"2099-01-18"}',
+       (select jsonb_agg(w || jsonb_build_object('workouts', (select jsonb_agg(wo || jsonb_build_object('scheduled_date', '2099-01-05'::date + (wo ->> 'scheduled_date')::date - (current_date + 1))) from jsonb_array_elements(w -> 'workouts') wo))) from jsonb_array_elements((select r -> 'weeks' from t where k = 'big')) w)) $$,
+  'the app''s own create is not refused on load, which its ramp check shows');
+select is((select r ->> 'verdict' from (select grade_training_plan((select r -> 'plan' from t where k = 'big'), (select r -> 'weeks' from t where k = 'big'), 'replace') as r) x), 'refused',
+  'and grade_training_plan gives the app the same grade Claude''s draft gets');
+select lives_ok(
+  $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace') $$,
+  'replace from the overlap dialog is the runner''s yes, as from older builds');
 reset role;
 
 -- ── 6. Off is off ──
