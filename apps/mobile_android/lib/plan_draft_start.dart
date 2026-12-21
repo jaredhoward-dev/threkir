@@ -153,6 +153,40 @@ List<PlanDraftReason> planDraftReasons(Object? reasons) {
   return out;
 }
 
+/// [planDraftReasons], plus every plan in the draft's `replaces` that no
+/// reason names, so the yes covers each plan starting it would end or cut
+/// short. A plan counts as named when a `replaces_plan` or `trims_plan` reason
+/// carries its id, or its name when either side has no id.
+List<PlanDraftReason> planDraftReasonsWithEnds(
+    Object? reasons, Object? replaces) {
+  final out = planDraftReasons(reasons);
+  if (replaces is! List) return out;
+  final named = [
+    if (reasons is List)
+      for (final r in reasons)
+        if (r is Map &&
+            (r['code'] == 'replaces_plan' || r['code'] == 'trims_plan'))
+          r,
+  ];
+  bool isNamed(Map<dynamic, dynamic> p) => named.any((r) {
+        final a = r['plan_id'];
+        final b = p['plan_id'];
+        return a is String && b is String ? a == b : r['name'] == p['name'];
+      });
+  return [
+    ...out,
+    for (final p in replaces)
+      if (p is Map && !isNamed(p))
+        PlanDraftReason(
+          p['action'] == 'trim'
+              ? PlanDraftReasonCode.trimsPlan
+              : PlanDraftReasonCode.replacesPlan,
+          name: p['name'] is String ? p['name'] as String : '',
+          endsOn: p['action'] == 'trim' ? _isoDate(p['ends_on']) : null,
+        ),
+  ];
+}
+
 enum PlanDraftRefusal { expired, gone, planChanged, regraded, needsYes }
 
 /// The reason start_drafted_plan refused, from the error's SQLSTATE and

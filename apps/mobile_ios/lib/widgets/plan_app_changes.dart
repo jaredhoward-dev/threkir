@@ -407,6 +407,10 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
     final reasons = [for (final r in d.reasons) planDraftReasonText(l10n, tag, r)];
+    // Ending a plan early deletes its later workouts; replacing one keeps it
+    // whole as abandoned (as in `confirmPlanOverlap`).
+    final trims =
+        d.reasons.any((r) => r.code == PlanDraftReasonCode.trimsPlan);
     final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -435,6 +439,12 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                 child: Text(l10n.commonCancel),
               ),
               FilledButton(
+                style: trims
+                    ? FilledButton.styleFrom(
+                        backgroundColor: Theme.of(ctx).colorScheme.error,
+                        foregroundColor: Theme.of(ctx).colorScheme.onError,
+                      )
+                    : null,
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(l10n.planDraftStart),
               ),
