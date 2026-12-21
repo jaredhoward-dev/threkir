@@ -1031,7 +1031,10 @@ func renderSecurityEmail(p SecurityEmailPayload, baseURL, locale string) (Email,
 }
 
 // renderAppConnectedEmail tells the runner an app can now use their account,
-// naming it as Auth holds it. The name is whatever the app's registrant typed,
+// naming it as Auth holds it. Its three access paragraphs restate the web
+// consent screen's lists (oauthConsent.* in apps/web, consent.ts
+// TRAINING_READ); the worker cannot read that catalogue, so a change to one
+// is a change to both. The name is whatever the app's registrant typed,
 // so it is quoted as data, never trusted as a brand; an empty name gets the
 // generic sentence.
 func renderAppConnectedEmail(p SecurityEmailPayload, base, loc string, shared emailShared) Email {
@@ -1047,7 +1050,7 @@ func renderAppConnectedEmail(p SecurityEmailPayload, base, loc string, shared em
 		subject:         s.subject,
 		preheader:       s.preheader,
 		heading:         s.heading,
-		body:            []string{first, s.body[2], s.body[3]},
+		body:            []string{first, s.body[2], s.body[3], s.body[4], s.body[5]},
 		ctaLabel:        s.cta,
 		ctaURL:          base + connectedAppsPath,
 		footer:          shared.footerSecurity,

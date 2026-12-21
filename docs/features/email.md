@@ -529,9 +529,12 @@ neither, and neither carries a `List-Unsubscribe` header.
   `private.oauth_client_name`, `""` when unknown) and `connected_at` (UTC).
   The name is whatever the app's registrant typed, so the email quotes it as
   data and never vouches for it.
-- **Copy:** what a connected app can read, what it can change once Threkir
-  switches each write on, that it never sees GPS tracks, heart rate or the
-  four left-out sources, and the not-you path (remove the app, reset the
+- **Copy:** the web consent screen's three lists restated (`oauthConsent.*`,
+  `TRAINING_READ` in `apps/web/src/lib/oauth/consent.ts`): what a connected
+  app can see, what it can change once Threkir switches each write on, and
+  what it cannot see, with the small facts it does get about the four
+  left-out sources. The worker cannot read the web catalogue, so a change to
+  one is a change to both. Then the not-you path (remove the app, reset the
   password, `security@threkir.com`). CTA **Review connected apps** to the
   Connected apps card. Seven locales.
 - **No opt-out**, like the account-change notices. No in-app notification

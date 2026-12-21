@@ -221,14 +221,19 @@ func TestSecurityEmail_AppConnectedNamesTheAppWhatItCanDoAndWhereToRemoveIt(t *t
 	}
 	for _, want := range []string{
 		"Claude was connected to your Threkir account (2028-03-19 08:30 UTC).",
-		"run summaries", "never sees your GPS tracks", "heart rate",
-		"Strava, Garmin, Apple Health or Health Connect",
+		"run summaries", "moving time and moving pace", "splits", "goals", "gym workouts and routines",
+		"the water you logged", "create gym routines", "draft a whole new plan", "set or change your goals",
+		"cannot see your GPS tracks or your heart rate",
+		"except how many were left out of a week",
 		"https://threkir.test/settings/integrations#connected-apps",
 		"security@threkir.com",
 	} {
 		if !strings.Contains(got.msg.Body, want) {
 			t.Errorf("text body is missing %q:\n%s", want, got.msg.Body)
 		}
+	}
+	if strings.Contains(got.msg.Body, "never sees") {
+		t.Errorf("the email must not claim the app never sees the left-out sources: it gets counts of them")
 	}
 	if got.msg.ListUnsubscribe != "" {
 		t.Errorf("a security notice is transactional, got List-Unsubscribe %q", got.msg.ListUnsubscribe)
