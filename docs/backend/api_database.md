@@ -3434,6 +3434,13 @@ No reply carries a raw row: `private.plan_change_view` shows each workout under 
 
 The `mcp_*` three are EXECUTE for `mcp_connector` and `service_role` and pass `private.mcp_training_write_gate()` first. Pinned by `plan_change_drafts_test.sql` (60) and the generated `plan_change_grade_vectors_test.sql`.
 
+**Goals from a connected app (migration `20280316100000`, decisions § 3119).** The role holds no grant on `user_settings.prefs`, so the goals come through two SECURITY DEFINER functions, EXECUTE for `mcp_connector` and `service_role` only:
+
+- `mcp_get_goals()` → jsonb `{weekly_goal_m, run_goals, week_start_day, time_zone, plans}`: the two goal keys of the bag (`weekly_mileage_goal_m`, rounded, null when unset; `run_goals`, `{}` when unset), the two week keys, and for each of the runner's active or paused non-template plans `{plan_id, name, goal_event, goal_distance_m, goal_time_seconds, start_date, end_date, paused, written_by}` (a name that mentions heart rate is null). Needs `private.mcp_session_live()` (`MCPF1`); no flag.
+- `mcp_set_goals(payload jsonb)` → jsonb `{changed, weekly_goal_m_before, weekly_goal_m, goals: [{id, before, after}], undo, repeated}`. Behind `mcp_goal_write` (`private.mcp_goal_write_enabled()`, `MCPF1`). Takes only `request_id` (required), `runner_agreed` (must be `true`), `weekly_goal_m` (100 to 804672 m, or null to remove) with `expected_weekly_goal_m` (the figure read; a mismatch with the figure held is refused, the settings row locked first), and `run_goals` (1 to 10 goals by id; each `{period, title?, distance_m?, time_s?, pace_s_per_km?, run_count?}` with at least one target, or null to remove; `weekly` never carries `distance_m`); `MCPV1` otherwise. Writes only through `merge_my_settings`: a first weekly figure as `new_weekly_goal` (keeping a held `weekly` entry's extras), a replacement as `weekly_mileage_goal_m`, run goals merged goal by goal; a runner holds at most 30 goals. `undo` is the payload that restores every changed value. 30 saves a UTC day (`mcp_goal_write_day`, `MCPL1`). A repeated `request_id` returns the stored reply with `repeated` true; the same id with another payload is refused. Replies are kept a day in `private.mcp_goal_writes` (PK `user_id, request_id`, cascade on user delete, no client grant).
+
+Pinned by `mcp_goals_test.sql`.
+
 A new `to public` select policy on one of those tables that references a function or another table the role cannot reach makes the connector's reads fail (closed, not open); `tests/mcp_connector_role_test.sql` exercises every table, and the grant goes in the migration that adds the policy.
 
 ### Flutter auth flow

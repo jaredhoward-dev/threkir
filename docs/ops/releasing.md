@@ -703,6 +703,16 @@ and install from there.
      `run_goals`.
 
   After this release, nothing to do.
+- **The connector's goal tools need `backend@*` before the `mcp` function
+  is used against it** (issue #1672 B5/C5, [decisions
+  § 3119](../architecture/decisions.md)). Migration `20280316100000` adds
+  `mcp_get_goals` and `mcp_set_goals` and a `goal_write` key in
+  `mcp_tool_flags()`. The release applies migrations before it deploys
+  functions, so no window misbehaves: the previous `mcp` function never
+  calls the new functions and ignores the new key. `mcp_goal_write` is off in
+  `apps/backend/ops/prod_config.json`; turn it on only in a later release,
+  after the new function is live and the sign-off is linked. No web or phone
+  build depends on it.
 - **In the same release, the Claude connector misbehaves between the
   migrations and the `mcp` function deploy** (issue #1672, [decisions
   § 3105](../architecture/decisions.md)). The release applies migrations
