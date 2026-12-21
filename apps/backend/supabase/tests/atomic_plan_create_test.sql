@@ -3,7 +3,7 @@
 -- workouts in one transaction, and the clone RPCs take the same p_overlap.
 
 begin;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -131,6 +131,11 @@ select is(
    from training_plans where name = 'Autumn half'),
   row('abababab-0000-0000-0000-0000000a0001'::uuid, 'active', 'generated', 'distance_half'::goal_event, null::text, 45.20::numeric(5,2), 1320, '2031-05-09'::date)::text,
   'the new plan is the caller''s, active, generated, for its goal, with blank notes collapsed to null'
+);
+select is(
+  (select row(goal_distance_m, goal_time_seconds, days_per_week)::text from training_plans where name = 'Autumn half'),
+  row(21097.50::numeric(10,2), 6300, 4)::text,
+  'with the goal distance, goal time and days a week it was sent'
 );
 select is(
   (select array_agg(row(w.week_index, wo.kind, wo.race_name, wo.race_priority)::text order by w.week_index)
