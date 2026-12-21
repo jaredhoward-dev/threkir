@@ -9,6 +9,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/main.dart' show pendingArmGuidedRun;
 import '../lib/screens/guided_runs_screen.dart';
+import 'run_idle_options.dart';
 import 'shell_harness.dart';
 import 'worst_case_layout.dart';
 
@@ -212,8 +213,8 @@ void main() {
       expect(shellPage(tester), shellRunPage);
       expect(pendingArmGuidedRun.value, isNull,
           reason: 'the recorder took the id');
-      expect(find.text(run.title), findsOneWidget,
-          reason: "the recorder's guided-run chip names it");
+      expect(runOptionsSet(tester), contains(run.title),
+          reason: "the recorder's Options icon names it as set");
     });
   });
 
