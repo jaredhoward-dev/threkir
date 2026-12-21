@@ -276,6 +276,7 @@ Shared pieces:
 | **Password changed** (security notice, not optional) | GoTrue `password_changed_notification` → `auth-email` hook | every password change a user makes — settings change and recovery reset alike; enabled by `config.toml [auth.email.notification.password_changed]` locally, the Auth → Emails security-notification toggle in prod | ✓ | 1893 |
 | **New-device sign-in** (security notice, opt-out) | `security_email` (`new_device_sign_in`) | `auth.sessions` AFTER INSERT / first-known `user_agent` UPDATE, when the `(browser, platform)` class is new to an account that already had one; gated at send time on `email_new_device_alerts != 'off'` | ✓ | 1894 |
 | **Club verification proof** (confirm link to an address at the club's domain) | `club_verification_email` | `send_club_verification_email` RPC, owner only, ≤ 3 a request a day | ✓ | 2398 |
+| **App connected** (security notice, not optional) | `security_email` (`app_connected`) | `auth.oauth_consents` AFTER INSERT / UPDATE OF `revoked_at`, when a consent becomes active (a first approval, or approving an app again after removing it); names the app as Auth holds it, says what a connected app can read and change and what it never sees, and links `/settings/integrations#connected-apps` to remove it | ✓ | 3122 |
 | **Club verification update** (approved / rejected / revoked / lapsed) | `notification_email` (`club_verification`) + push | `private.notify_club_verification`, to the club's owner and active admins; important kind | ✓ | 2398 |
 | **Park course report** (to app admins) | `notification_email` (`park_course_report`) + push | `submit_park_course_report`, to every `app_admins` row on the first pending report on a course and on every land-manager or rights-holder request; important kind, links `/admin/reports` | ✓ | 2449, 2469 |
 | **Email address changed** (security notice, not optional) | GoTrue `email_changed_notification` → `auth-email` hook | a confirmed email change; sent to the **previous** address (`email_data.old_email`); `config.toml [auth.email.notification.email_changed]` locally — **prod: enable in the dashboard Security list** | ✓ | 1900 |
@@ -514,6 +515,30 @@ neither, and neither carries a `List-Unsubscribe` header.
 - Pinned by `sign_in_devices_test.sql` (pgtap) and
   `handler_security_email_test.go` (send, opt-out, channel-mute independence,
   prefs-read retry, skips, device phrases, every locale renders).
+
+### App connected — `auth.oauth_consents` + `security_email`
+
+- **When it fires:** `private.oauth_consent_app_connected`, an AFTER INSERT
+  or UPDATE OF `revoked_at` trigger on Supabase Auth's `auth.oauth_consents`
+  (migration `20280319100000`, issue #1672 K1), when the row is active and
+  was not before: the first approval of an app, or approving it again after
+  removing it. Approving an app that is still connected sends nothing.
+  Created only where Auth has the table; it traps every error, so a failed
+  enqueue never fails a consent. Anonymous users are skipped.
+- **Payload:** `app_name` (the client's registered name, from
+  `private.oauth_client_name`, `""` when unknown) and `connected_at` (UTC).
+  The name is whatever the app's registrant typed, so the email quotes it as
+  data and never vouches for it.
+- **Copy:** what a connected app can read, what it can change once Threkir
+  switches each write on, that it never sees GPS tracks, heart rate or the
+  four left-out sources, and the not-you path (remove the app, reset the
+  password, `security@threkir.com`). CTA **Review connected apps** to the
+  Connected apps card. Seven locales.
+- **No opt-out**, like the account-change notices. No in-app notification
+  yet: a new `notifications.kind` needs its CHECK, three deep-link guards and
+  the phone's renderer, left for a later round.
+- Pinned by `app_connected_notice_test.sql` (pgTAP) and the
+  `TestSecurityEmail_AppConnected*` cases in `handler_security_email_test.go`.
 
 ## Planned / not built
 

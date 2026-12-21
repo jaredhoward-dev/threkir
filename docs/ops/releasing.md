@@ -680,7 +680,10 @@ and install from there.
   for the runner:
   1. **`worker@*`**, with `case "run_climb"` in its dispatch (the next item:
      the backend's triggers queue `run_climb` jobs at once, and an older worker
-     fails each as an unknown kind).
+     fails each as an unknown kind), and with the `app_connected`
+     `security_email` template (issue #1672 K1): migration `20280319100000`
+     queues one when a runner connects an app, and an older worker drops it
+     as an unknown template, so that runner is never told.
   2. **Then `backend@*`**, migrations and functions. Each of these is called by
      the new clients:
      - `food_log.product_ref` (`20280304100000`): a new web or phone build

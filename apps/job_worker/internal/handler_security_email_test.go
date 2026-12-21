@@ -193,3 +193,99 @@ func TestSecurityEmail_EveryLocaleRendersWithoutAFormatDefect(t *testing.T) {
 		}
 	}
 }
+
+func appConnectedJob(userID, appName string) *Job {
+	p, _ := json.Marshal(SecurityEmailPayload{
+		UserID:      userID,
+		Template:    "app_connected",
+		AppName:     appName,
+		ConnectedAt: "2028-03-19T08:30:00Z",
+	})
+	return &Job{ID: 2, Kind: "security_email", Payload: p}
+}
+
+func TestSecurityEmail_AppConnectedNamesTheAppWhatItCanDoAndWhereToRemoveIt(t *testing.T) {
+	be := &fakeBackend{userEmails: map[string]string{"u1": "runner@test.com"}}
+	sender := &fakeEmailSender{}
+	w := newEmailTestWorker(be, sender)
+
+	if err := w.handleSecurityEmail(context.Background(), appConnectedJob("u1", "Claude")); err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if len(sender.sent) != 1 {
+		t.Fatalf("want 1 notice sent, got %d", len(sender.sent))
+	}
+	got := sender.sent[0]
+	if got.msg.Subject != "An app was connected to your Threkir account" {
+		t.Errorf("unexpected subject %q", got.msg.Subject)
+	}
+	for _, want := range []string{
+		"Claude was connected to your Threkir account (2028-03-19 08:30 UTC).",
+		"run summaries", "never sees your GPS tracks", "heart rate",
+		"Strava, Garmin, Apple Health or Health Connect",
+		"https://threkir.test/settings/integrations#connected-apps",
+		"security@threkir.com",
+	} {
+		if !strings.Contains(got.msg.Body, want) {
+			t.Errorf("text body is missing %q:\n%s", want, got.msg.Body)
+		}
+	}
+	if got.msg.ListUnsubscribe != "" {
+		t.Errorf("a security notice is transactional, got List-Unsubscribe %q", got.msg.ListUnsubscribe)
+	}
+}
+
+func TestSecurityEmail_AppConnectedIgnoresTheNewDeviceOptOut(t *testing.T) {
+	be := &fakeBackend{
+		userEmails: map[string]string{"u1": "runner@test.com"},
+		userPrefs:  map[string]map[string]interface{}{"u1": {newDeviceAlertsPrefKey: "off", "email_notifications": "off"}},
+	}
+	sender := &fakeEmailSender{}
+	w := newEmailTestWorker(be, sender)
+	if err := w.handleSecurityEmail(context.Background(), appConnectedJob("u1", "Claude")); err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if len(sender.sent) != 1 {
+		t.Fatalf("connecting an app has no opt-out; want 1 sent, got %d", len(sender.sent))
+	}
+}
+
+func TestSecurityEmail_AppConnectedEveryLocaleRenders(t *testing.T) {
+	enSubject := ""
+	for _, loc := range emailLocales {
+		for _, name := range []string{"Claude", ""} {
+			e, ok := renderSecurityEmail(SecurityEmailPayload{
+				UserID: "u1", Template: "app_connected", AppName: name, ConnectedAt: "2028-03-19T08:30:00Z",
+			}, "https://example.test", loc)
+			if !ok {
+				t.Fatalf("renderSecurityEmail refused app_connected")
+			}
+			for part, s := range map[string]string{"subject": e.Subject, "body": e.Body, "html": e.HTML} {
+				if d := formatDefect(s); d != "" {
+					t.Errorf("app_connected/%s (%q) %s carries %q", loc, name, part, d)
+				}
+			}
+			if !strings.Contains(e.Body, "2028-03-19 08:30 UTC") {
+				t.Errorf("app_connected/%s does not state the time", loc)
+			}
+			if name != "" && !strings.Contains(e.Body, name) {
+				t.Errorf("app_connected/%s does not name the app", loc)
+			}
+			if !strings.Contains(e.Body, "/settings/integrations#connected-apps") {
+				t.Errorf("app_connected/%s has no link to remove the app", loc)
+			}
+			if loc == "en" {
+				enSubject = e.Subject
+			}
+		}
+	}
+	for _, loc := range emailLocales {
+		if loc == "en" {
+			continue
+		}
+		e, _ := renderSecurityEmail(SecurityEmailPayload{Template: "app_connected", AppName: "Claude"}, "https://example.test", loc)
+		if e.Subject == enSubject {
+			t.Errorf("app_connected/%s subject is the English one", loc)
+		}
+	}
+}

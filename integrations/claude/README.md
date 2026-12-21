@@ -20,7 +20,7 @@ Chat ignores a connector URL built from `${user_config.…}`, so the URL has to 
 
 ## Try it
 
-The connector must be on for that project (`MCP_CONNECTOR_ENABLED=true`, [deployment.md § Claude connector](../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)).
+The connector is on in production; a local or preview project needs `MCP_CONNECTOR_ENABLED=true` too ([deployment.md § Claude connector](../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)).
 
 - **claude.ai or the desktop app:** zip the `threkir-training` folder, then in Claude go to Customize, Plugins, Add, Upload plugin. Open the plugin, connect Threkir on its Connectors tab, sign in and Allow. In a new chat, ask "how did my week go?" or type `/` and pick a skill. The plugin then also shows on the phone.
 - **Claude Code:** from `integrations/claude`, run `claude --plugin-dir ./threkir-training`. The skills are `/threkir-training:weekly-training-review` and `/threkir-training:race-week-taper-check`. Claude Code's own OAuth sign-in is still blocked upstream (roadmap, Claude connector), so expect the connector to fail there for now.

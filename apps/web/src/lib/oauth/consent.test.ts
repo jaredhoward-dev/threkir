@@ -11,6 +11,8 @@ import {
 	consentFailureOf,
 	isFollowableRedirect,
 	listConnectedApps,
+	groupConnectedApps,
+	revokeConnectedAppGroup,
 	loadConsentRequest,
 	nameHostMismatch,
 	redirectHost,
@@ -180,6 +182,46 @@ test('connected apps list newest first, and revoke names the client', async () =
 	assert.deepEqual((await listConnectedApps(client)).map((g) => g.client.id), ['new', 'old']);
 	await revokeConnectedApp(client, 'new');
 	assert.equal(revoked, 'new');
+});
+
+test('several grants named the same app are one row: newest date, every client id', () => {
+	const grant = (id: string, name: string, at: string) => ({ client: { id, name, uri: '', logo_uri: '' }, scopes: [], granted_at: at });
+	const apps = groupConnectedApps([
+		grant('c1', 'Claude', '2026-12-01T00:00:00Z'),
+		grant('x1', 'Other tool', '2026-11-01T00:00:00Z'),
+		grant('c2', 'claude ', '2026-12-20T00:00:00Z'),
+		grant('c3', 'Claude', '2026-10-01T00:00:00Z'),
+		grant('nameless', '  ', '2026-09-01T00:00:00Z'),
+	]);
+	assert.deepEqual(apps, [
+		{ name: 'Claude', clientIds: ['c1', 'c2', 'c3'], latestGrantedAt: '2026-12-20T00:00:00Z' },
+		{ name: 'Other tool', clientIds: ['x1'], latestGrantedAt: '2026-11-01T00:00:00Z' },
+		{ name: 'nameless', clientIds: ['nameless'], latestGrantedAt: '2026-09-01T00:00:00Z' },
+	]);
+});
+
+test('removing an app row revokes every grant behind it and stops at the first failure', async () => {
+	const seen: string[] = [];
+	const client = fakeClient({
+		revokeGrant: async ({ clientId }) => {
+			seen.push(clientId);
+			return clientId === 'c3'
+				? { data: null, error: { name: 'AuthApiError', message: 'boom', status: 500 } as never }
+				: { data: {}, error: null };
+		},
+	});
+	assert.deepEqual(await revokeConnectedAppGroup(client, ['c1', 'c2']), { revoked: ['c1', 'c2'], error: null });
+	const partial = await revokeConnectedAppGroup(client, ['c4', 'c3', 'c5']);
+	assert.deepEqual(partial.revoked, ['c4']);
+	assert.ok(partial.error);
+	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3']);
+});
+
+test('the Connected apps card no longer says a connected app cannot change anything', () => {
+	assert.doesNotMatch(en['connectedApps.access'], /Cannot change anything/);
+	assert.match(en['connectedApps.access'], /Once Threkir switches it on, it can also change/);
+	assert.doesNotMatch(en['connectedApps.description'], /allowed to read/);
+	assert.doesNotMatch(en['oauthConsent.heading'], /read your training/);
 });
 
 test('the screen names plan notes and steps, and that a note mentioning heart rate is held back', () => {
