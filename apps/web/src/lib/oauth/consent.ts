@@ -180,3 +180,49 @@ export async function revokeConnectedApp(client: OAuthServerClient, clientId: st
 	const { error } = await client.auth.oauth.revokeGrant({ clientId });
 	if (error) throw dbError(error);
 }
+
+/// One row per app on the Connected apps card. Supabase Auth registers a new
+/// OAuth client each time an app signs up through dynamic client registration,
+/// and Claude does that again for each place it connects from and each time
+/// the connector is added again, so one runner can hold several
+/// grants all named "Claude". They are one app to the runner: the row shows the
+/// newest connection, how many there are, and removing it revokes every one.
+export type ConnectedApp = {
+	name: string;
+	clientIds: string[];
+	latestGrantedAt: string;
+};
+
+export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[] {
+	const byName = new Map<string, ConnectedApp>();
+	for (const g of grants) {
+		const name = g.client.name?.trim() || g.client.id;
+		const key = name.toLocaleLowerCase();
+		const app = byName.get(key);
+		if (!app) {
+			byName.set(key, { name, clientIds: [g.client.id], latestGrantedAt: g.granted_at });
+			continue;
+		}
+		app.clientIds.push(g.client.id);
+		if (g.granted_at > app.latestGrantedAt) app.latestGrantedAt = g.granted_at;
+	}
+	return [...byName.values()].sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
+}
+
+/// Revokes every grant behind one app row. Stops at the first failure and
+/// returns the ids already removed, so the card can drop exactly those.
+export async function revokeConnectedAppGroup(
+	client: OAuthServerClient,
+	clientIds: readonly string[],
+): Promise<{ revoked: string[]; error: unknown }> {
+	const revoked: string[] = [];
+	for (const id of clientIds) {
+		try {
+			await revokeConnectedApp(client, id);
+		} catch (error) {
+			return { revoked, error };
+		}
+		revoked.push(id);
+	}
+	return { revoked, error: null };
+}
