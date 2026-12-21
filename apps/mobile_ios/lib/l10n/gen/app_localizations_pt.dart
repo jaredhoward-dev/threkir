@@ -27187,6 +27187,17 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'Plano descartado.';
+
+  @override
+  String get planDraftSentToCoachHint =>
+      'Foi enviado ao seu treinador porque substitui um plano que ele lhe deu. Pode iniciá-lo por si em vez disso, e ele será avisado.';
+
+  @override
+  String get planDraftStartMyself => 'Iniciar eu próprio';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'O seu treinador será avisado de que o iniciou por si.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -54347,4 +54358,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planDraftDiscarded => 'Plano descartado.';
+
+  @override
+  String get planDraftSentToCoachHint =>
+      'Foi enviado ao seu treinador porque substitui um plano que ele te deu. Você pode começá-lo por conta própria, e ele será avisado.';
+
+  @override
+  String get planDraftStartMyself => 'Começar eu mesmo';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'Seu treinador será avisado de que você começou por conta própria.';
 }

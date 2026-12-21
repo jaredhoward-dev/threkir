@@ -41884,6 +41884,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan discarded.'**
   String get planDraftDiscarded;
+
+  /// Plans list, a drafted plan sent to the coach because it replaces their plan (decisions § 3117). Same text as web planDraft.sentToCoachHint
+  ///
+  /// In en, this message translates to:
+  /// **'This was sent to your coach, because it replaces a plan they gave you. You can start it yourself instead, and they\'ll be told.'**
+  String get planDraftSentToCoachHint;
+
+  /// Plans list: start a drafted plan sent to the coach yourself. Same text as web planDraft.startMyself
+  ///
+  /// In en, this message translates to:
+  /// **'Start it myself'**
+  String get planDraftStartMyself;
+
+  /// Start confirm for a plan sent to the coach: the coach will be told. Same text as web planDraft.startMyselfHint
+  ///
+  /// In en, this message translates to:
+  /// **'Your coach will be told you started it yourself.'**
+  String get planDraftStartMyselfHint;
 }
 
 class _AppLocalizationsDelegate

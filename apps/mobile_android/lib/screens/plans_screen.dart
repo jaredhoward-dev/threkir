@@ -96,8 +96,8 @@ class _PlansScreenState extends State<PlansScreen> {
 
   Widget _aiDrafts() => switch (_planAppChangeApi) {
         final api? => WholePlanDraftsSection(
-            key: ValueKey(
-                'whole-plan-drafts-${widget.training.serverChanges.value}'),
+            key: const ValueKey('whole-plan-drafts-section'),
+            reloadOn: widget.training.serverChanges,
             api: api,
             onStarted: (_) => _load(),
           ),

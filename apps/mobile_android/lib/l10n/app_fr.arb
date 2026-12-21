@@ -7219,5 +7219,8 @@
   "planDraftRefusedNeedsYes": "Ce plan demande d'abord votre accord. Rouvrez-le et démarrez-le.",
   "planDraftDiscardTitle": "Supprimer ce plan ?",
   "planDraftDiscardMessage": "Il ne pourra plus être démarré. Votre plan actuel reste tel quel.",
-  "planDraftDiscarded": "Plan supprimé."
+  "planDraftDiscarded": "Plan supprimé.",
+  "planDraftSentToCoachHint": "Il a été envoyé à votre coach, car il remplace un plan qu'il vous a donné. Vous pouvez le démarrer vous-même à la place ; votre coach sera prévenu.",
+  "planDraftStartMyself": "Le démarrer moi-même",
+  "planDraftStartMyselfHint": "Votre coach sera prévenu que vous l'avez démarré vous-même."
 }

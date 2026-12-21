@@ -7219,5 +7219,8 @@
   "planDraftRefusedNeedsYes": "Dieser Plan braucht zuerst dein Ja. Öffne ihn erneut und starte ihn.",
   "planDraftDiscardTitle": "Diesen Plan verwerfen?",
   "planDraftDiscardMessage": "Er kann dann nicht mehr gestartet werden. Dein aktueller Plan bleibt, wie er ist.",
-  "planDraftDiscarded": "Plan verworfen."
+  "planDraftDiscarded": "Plan verworfen.",
+  "planDraftSentToCoachHint": "Dieser Plan wurde an deinen Coach geschickt, weil er einen Plan von ihm ersetzt. Du kannst ihn stattdessen selbst starten; dein Coach wird informiert.",
+  "planDraftStartMyself": "Selbst starten",
+  "planDraftStartMyselfHint": "Dein Coach wird informiert, dass du ihn selbst gestartet hast."
 }

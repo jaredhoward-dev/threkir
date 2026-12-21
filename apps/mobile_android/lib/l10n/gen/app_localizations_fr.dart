@@ -27244,4 +27244,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'Plan supprimé.';
+
+  @override
+  String get planDraftSentToCoachHint =>
+      'Il a été envoyé à votre coach, car il remplace un plan qu\'il vous a donné. Vous pouvez le démarrer vous-même à la place ; votre coach sera prévenu.';
+
+  @override
+  String get planDraftStartMyself => 'Le démarrer moi-même';
+
+  @override
+  String get planDraftStartMyselfHint =>
+      'Votre coach sera prévenu que vous l\'avez démarré vous-même.';
 }

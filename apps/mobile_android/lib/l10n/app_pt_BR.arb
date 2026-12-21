@@ -7219,5 +7219,8 @@
   "planDraftRefusedNeedsYes": "Este plano precisa primeiro do seu sim. Abra de novo e comece.",
   "planDraftDiscardTitle": "Descartar este plano?",
   "planDraftDiscardMessage": "Não poderá mais ser começado. Seu plano atual fica como está.",
-  "planDraftDiscarded": "Plano descartado."
+  "planDraftDiscarded": "Plano descartado.",
+  "planDraftSentToCoachHint": "Foi enviado ao seu treinador porque substitui um plano que ele te deu. Você pode começá-lo por conta própria, e ele será avisado.",
+  "planDraftStartMyself": "Começar eu mesmo",
+  "planDraftStartMyselfHint": "Seu treinador será avisado de que você começou por conta própria."
 }

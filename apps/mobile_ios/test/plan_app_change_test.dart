@@ -60,13 +60,16 @@ class _FakeApi implements PlanAppChangeApi {
   Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async => const [];
 
   @override
-  Future<PlanDraftStartResult?> startWholePlan(String draftId, {required bool confirmed}) async => null;
+  Future<PlanDraftStartResult?> startWholePlan(String draftId,
+          {required bool confirmed, bool applyWithoutCoach = false}) async =>
+      null;
 
   @override
   Future<void> discardWholePlan(String draftId) async {}
 }
 
-Future<void> _pump(WidgetTester tester, _FakeApi api, {VoidCallback? onChanged}) async {
+Future<void> _pump(WidgetTester tester, _FakeApi api,
+    {VoidCallback? onChanged, Listenable? reloadOn}) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -76,6 +79,7 @@ Future<void> _pump(WidgetTester tester, _FakeApi api, {VoidCallback? onChanged})
           api: api,
           planId: 'plan-1',
           onChanged: onChanged,
+          reloadOn: reloadOn,
           now: () => DateTime.utc(2027, 11, 15, 10),
         ),
       ),
@@ -224,6 +228,26 @@ void main() {
 
     expect(api.discarded, ['drf-1']);
     expect(find.byKey(const ValueKey('plan-app-changes')), findsNothing);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a refresh while the Undo dialog is open reads again in place, and Undo still works', (tester) async {
+    final api = _FakeApi()..changeRows = [_change()];
+    final serverChanges = ValueNotifier(0);
+    addTearDown(serverChanges.dispose);
+    var changed = 0;
+    await _pump(tester, api, onChanged: () => changed++, reloadOn: serverChanges);
+
+    await tester.tap(find.byKey(const ValueKey('plan-app-change-undo-chg-1')));
+    await tester.pumpAndSettle();
+    serverChanges.value++;
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Undo the change made with Claude?'), findsOneWidget);
+    await _confirm(tester, 'Undo');
+
+    expect(api.undone, ['chg-1']);
+    expect(changed, 1);
     await _settleBanner(tester);
   });
 }

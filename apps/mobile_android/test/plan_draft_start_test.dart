@@ -12,8 +12,12 @@ const _replaces = [
 ];
 
 WholePlanDraftRow _draft(
-        {String verdict = 'confirm', String name = 'Half marathon base', List<Object> reasons = _replaces}) =>
+        {String verdict = 'confirm',
+        String name = 'Half marathon base',
+        List<Object> reasons = _replaces,
+        String status = 'open'}) =>
     WholePlanDraftRow(
+      status: status,
       id: 'wp-1',
       appName: 'Claude',
       verdict: verdict,
@@ -30,6 +34,7 @@ class _FakeApi implements PlanAppChangeApi {
   Object? startError;
   String outcome = 'started';
   final List<(String, bool)> started = [];
+  final List<bool> withoutCoach = [];
   final List<String> discarded = [];
 
   @override
@@ -45,10 +50,12 @@ class _FakeApi implements PlanAppChangeApi {
   Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async => rows;
 
   @override
-  Future<PlanDraftStartResult?> startWholePlan(String draftId, {required bool confirmed}) async {
+  Future<PlanDraftStartResult?> startWholePlan(String draftId,
+      {required bool confirmed, bool applyWithoutCoach = false}) async {
     final e = startError;
     if (e != null) throw e;
     started.add((draftId, confirmed));
+    withoutCoach.add(applyWithoutCoach);
     rows = [];
     return PlanDraftStartResult(outcome, outcome == 'started' ? 'plan-new' : null);
   }
@@ -155,6 +162,7 @@ void main() {
     await _confirm(tester, 'Start plan');
 
     expect(api.started, [('wp-1', true)]);
+    expect(api.withoutCoach, [false]);
     expect(startedPlan, 'plan-new');
     expect(find.text('Plan started.'), findsOneWidget);
     expect(find.byKey(const ValueKey('whole-plan-drafts')), findsNothing);
@@ -221,6 +229,22 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(api.discarded, ['wp-1']);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a plan sent to the coach can still be started by the runner, who is told the coach hears', (tester) async {
+    final api = _FakeApi([_draft(status: 'sent_to_coach')]);
+    await _pump(tester, api);
+    expect(find.byKey(const ValueKey('whole-plan-sent-to-coach-wp-1')), findsOneWidget);
+    expect(find.text('Start it myself'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your coach will be told'), findsOneWidget);
+    await _confirm(tester, 'Start it myself');
+
+    expect(api.started, [('wp-1', true)]);
+    expect(api.withoutCoach, [true]);
     await _settleBanner(tester);
   });
 }

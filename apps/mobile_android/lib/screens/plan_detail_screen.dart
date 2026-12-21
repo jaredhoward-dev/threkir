@@ -2332,7 +2332,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         if (_planAppChangeApi case final ai? when _isOwner(p)) ...[
           const SizedBox(height: 8),
           PlanAppChangesSection(
-            key: ValueKey('plan-app-changes-${p.id}-${widget.training.serverChanges.value}'),
+            key: ValueKey('plan-app-changes-${p.id}'),
+            reloadOn: widget.training.serverChanges,
             api: ai,
             planId: p.id,
             now: widget.now,

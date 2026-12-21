@@ -83,11 +83,16 @@ class PlanAppChangesSection extends StatefulWidget {
     required this.api,
     required this.planId,
     this.onChanged,
+    this.reloadOn,
     this.now = DateTime.now,
   });
 
   final PlanAppChangeApi api;
   final String planId;
+
+  /// Fires when the server may have changed (`TrainingService.serverChanges`):
+  /// the section reads again in place, so a dialog left open stays usable.
+  final Listenable? reloadOn;
   final VoidCallback? onChanged;
   final DateTime Function() now;
 
@@ -104,13 +109,24 @@ class _PlanAppChangesSectionState extends State<PlanAppChangesSection> {
   @override
   void initState() {
     super.initState();
+    widget.reloadOn?.addListener(_load);
     _load();
   }
 
   @override
   void didUpdateWidget(PlanAppChangesSection old) {
     super.didUpdateWidget(old);
+    if (old.reloadOn != widget.reloadOn) {
+      old.reloadOn?.removeListener(_load);
+      widget.reloadOn?.addListener(_load);
+    }
     if (old.planId != widget.planId) _load();
+  }
+
+  @override
+  void dispose() {
+    widget.reloadOn?.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -327,11 +343,15 @@ class WholePlanDraftsSection extends StatefulWidget {
     super.key,
     required this.api,
     this.onStarted,
+    this.reloadOn,
     this.now = DateTime.now,
   });
 
   final PlanAppChangeApi api;
   final void Function(String? planId)? onStarted;
+
+  /// As [PlanAppChangesSection.reloadOn].
+  final Listenable? reloadOn;
   final DateTime Function() now;
 
   @override
@@ -345,7 +365,23 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
   @override
   void initState() {
     super.initState();
+    widget.reloadOn?.addListener(_load);
     _load();
+  }
+
+  @override
+  void didUpdateWidget(WholePlanDraftsSection old) {
+    super.didUpdateWidget(old);
+    if (old.reloadOn != widget.reloadOn) {
+      old.reloadOn?.removeListener(_load);
+      widget.reloadOn?.addListener(_load);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.reloadOn?.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -361,7 +397,10 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     if (_busy != null) return;
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
-    final reasons = [for (final r in d.reasons) planDraftReasonText(l10n, tag, r)];
+    final reasons = [
+      if (d.sentToCoach) l10n.planDraftStartMyselfHint,
+      for (final r in d.reasons) planDraftReasonText(l10n, tag, r),
+    ];
     final ends = d.reasons.any((r) =>
         r.code == PlanDraftReasonCode.replacesPlan ||
         r.code == PlanDraftReasonCode.trimsPlan);
@@ -369,7 +408,7 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     // shortens another plan confirms with error emphasis, naming it; any other
     // yes the grade asked for is a plain confirm, since nothing is lost.
     final bool ok;
-    if (!d.needsYes) {
+    if (!d.needsYes && !d.sentToCoach) {
       ok = true;
     } else if (ends) {
       ok = await confirmDestructive(
@@ -377,7 +416,8 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
         title: l10n.planDraftStartTitle,
         body: [l10n.planDraftStartReasons, for (final r in reasons) '• $r']
             .join('\n'),
-        confirmLabel: l10n.planDraftStart,
+        confirmLabel:
+            d.sentToCoach ? l10n.planDraftStartMyself : l10n.planDraftStart,
       );
     } else {
       ok = await showDialog<bool>(
@@ -409,7 +449,9 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(ctx, true),
-                  child: Text(l10n.planDraftStart),
+                  child: Text(d.sentToCoach
+                      ? l10n.planDraftStartMyself
+                      : l10n.planDraftStart),
                 ),
               ],
             ),
@@ -419,8 +461,11 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     if (!ok || !mounted) return;
     setState(() => _busy = d.id);
     try {
-      final result =
-          await widget.api.startWholePlan(d.id, confirmed: d.needsYes);
+      final result = await widget.api.startWholePlan(
+        d.id,
+        confirmed: d.needsYes || d.sentToCoach,
+        applyWithoutCoach: d.sentToCoach,
+      );
       if (!mounted) return;
       showTopBanner(
         context,
@@ -507,6 +552,13 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,
                     ),
+                    if (d.sentToCoach)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(l10n.planDraftSentToCoachHint,
+                            key: ValueKey('whole-plan-sent-to-coach-${d.id}'),
+                            style: theme.textTheme.bodySmall),
+                      ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -514,7 +566,9 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                         FilledButton(
                           key: ValueKey('whole-plan-start-${d.id}'),
                           onPressed: _busy == null ? () => _start(d) : null,
-                          child: Text(l10n.planDraftStart),
+                          child: Text(d.sentToCoach
+                              ? l10n.planDraftStartMyself
+                              : l10n.planDraftStart),
                         ),
                         TextButton(
                           key: ValueKey('whole-plan-discard-${d.id}'),

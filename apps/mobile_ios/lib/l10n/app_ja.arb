@@ -7199,9 +7199,9 @@
   "planDraftStart": "プランを開始",
   "planDraftStartTitle": "このプランを開始しますか？",
   "planDraftStartBody": "このプランがあなたのプランになり、ワークアウトが「今日」と腕時計に表示されます。",
-  "planDraftStartReasons": "開始すると、次の内容に同意したことになります:",
+  "planDraftStartReasons": "開始すると、次の内容に同意したことになります：",
   "planDraftReasonWeekLoad": "第{week}週は最近のランから大きく増えます。",
-  "planDraftReasonHardDays": "きつい日が連続しています: {first}と{second}。",
+  "planDraftReasonHardDays": "きつい日が連続しています：{first}と{second}。",
   "planDraftReasonHistory": "負荷を確認できるほどのラン履歴がありません。",
   "planDraftReasonNearRace": "{date}のレース直前の練習量が増えます。",
   "planDraftReasonRaceDropped": "{date}のレースが含まれていません。",
@@ -7219,5 +7219,8 @@
   "planDraftRefusedNeedsYes": "このプランにはまず同意が必要です。もう一度開いて開始してください。",
   "planDraftDiscardTitle": "このプランを破棄しますか？",
   "planDraftDiscardMessage": "このプランは開始できなくなります。現在のプランはそのままです。",
-  "planDraftDiscarded": "プランを破棄しました。"
+  "planDraftDiscarded": "プランを破棄しました。",
+  "planDraftSentToCoachHint": "コーチから受け取ったプランを置き換えるため、コーチに送信されました。代わりに自分で開始することもでき、その場合はコーチに通知されます。",
+  "planDraftStartMyself": "自分で開始",
+  "planDraftStartMyselfHint": "自分で開始したことがコーチに通知されます。"
 }
