@@ -14,7 +14,7 @@
 
 begin;
 
-select plan(26);
+select plan(32);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -79,27 +79,27 @@ select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c1'), 0::bigint
 -- ── what the worker may write ────────────────────────────────────────────
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v0',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v0', 5000,
     1700, '[]'::jsonb, '[]'::jsonb), false,
   'figures from bytes that are no longer the track are refused');
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1', 5000,
     1700, '[{"n":1,"distance_m":1000,"pace_s_per_km":300,"elevation_m":null,"avg_bpm":150}]'::jsonb, '[]'::jsonb), false,
   'a split carrying any key past the four stored ones is refused');
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1', 5000,
     -1, '[]'::jsonb, '[]'::jsonb), false,
   'a negative moving time is refused');
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1', 5000,
     1700, '[{"n":1,"distance_m":1000,"pace_s_per_km":300,"avg_bpm":150}, [1]]'::jsonb, '[]'::jsonb), false,
   'a split with another key in place of one of the four, or a split that is not an object, is refused');
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v1', 5000,
     1700, '[{"n":1,"distance_m":1000,"pace_s_per_km":300,"elevation_m":4}]'::jsonb,
     '[{"n":1,"distance_m":1609,"pace_s_per_km":301,"elevation_m":null}]'::jsonb), true,
   'the current bytes'' figures are stored');
@@ -107,21 +107,21 @@ select is((select moving_time_s from run_motion where run_id = '3f000000-0000-40
   'moving time is stored');
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c2',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c2'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c2'), 'v1', 5000,
     null, '[]'::jsonb, '[]'::jsonb), false,
   'a run whose track object is missing stores nothing');
 
 insert into storage.objects (bucket_id, name, version) values
   ('runs', pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c2'), 'v1');
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c2',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c2'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c2'), 'v1', 5000,
     null, '[]'::jsonb, '[]'::jsonb), true,
   'a track with no timestamps stores its row');
 select ok((select moving_time_s is null from run_motion where run_id = '3f000000-0000-4000-8000-0000000007c2'),
   'an unknown moving time stays null, not 0');
 
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007d1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007b2', '3f000000-0000-4000-8000-0000000007d1'), 'v1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007b2', '3f000000-0000-4000-8000-0000000007d1'), 'v1', 5000,
     900, '[]'::jsonb, '[]'::jsonb), true,
   'the other runner''s run is stored too');
 
@@ -136,6 +136,7 @@ select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c1'), 1::bigint
 
 -- ── the connector's read ─────────────────────────────────────────────────
 
+grant usage on schema extensions to mcp_connector, authenticated;
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000007a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000075a","client_id":"c1"}';
 
@@ -152,7 +153,7 @@ select is(
 
 reset role;
 select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
-    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v2',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v2', 5000,
     1650, '[]'::jsonb, '[]'::jsonb), true,
   'the new bytes'' figures replace the old ones');
 -- A left-out source stored by the worker stays out of the connector's reply.
@@ -167,6 +168,41 @@ select is(
   array['3f000000-0000-4000-8000-0000000007c1']::uuid[],
   'recomputed figures are read again, and a Garmin run''s never are');
 reset role;
+
+-- ── a recorder's distance changes ────────────────────────────────────────
+
+delete from jobs where kind = 'run_motion';
+update runs set distance_m = 5040 where id = '3f000000-0000-4000-8000-0000000007c1';
+select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c1'), 1::bigint,
+  'a recompute of a recorder''s distance queues the job');
+
+set local role mcp_connector;
+select is(
+  (select count(*) from public.mcp_run_motion(array['3f000000-0000-4000-8000-0000000007c1']::uuid[])),
+  0::bigint,
+  'splits scaled to the old distance are no longer read');
+reset role;
+
+select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v2', 5000,
+    1650, '[]'::jsonb, '[]'::jsonb), false,
+  'figures scaled to a distance the run no longer has are refused');
+select is(public.record_run_motion('3f000000-0000-4000-8000-0000000007c1',
+    pg_temp.path('3f000000-0000-4000-8000-0000000007a1', '3f000000-0000-4000-8000-0000000007c1'), 'v2', 5040,
+    1650, '[]'::jsonb, '[]'::jsonb), true,
+  'figures on the new distance are stored');
+
+set local role mcp_connector;
+select is(
+  (select count(*) from public.mcp_run_motion(array['3f000000-0000-4000-8000-0000000007c1']::uuid[])),
+  1::bigint,
+  'and read again');
+reset role;
+
+delete from jobs where kind = 'run_motion';
+update runs set distance_m = 5100 where id = '3f000000-0000-4000-8000-0000000007c3';
+select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c3'), 0::bigint,
+  'an import''s distance is not its split axis, so a change to it queues nothing');
 
 -- ── backfill, deletion, grants ───────────────────────────────────────────
 
@@ -186,7 +222,7 @@ select is((select count(*) from run_motion where run_id = '3f000000-0000-4000-80
 
 select is(
   array(select f.sig from unnest(array[
-      'public.record_run_motion(uuid, text, text, integer, jsonb, jsonb)',
+      'public.record_run_motion(uuid, text, text, numeric, integer, jsonb, jsonb)',
       'public.enqueue_run_motion_backfill(uuid)']) f(sig)
     where has_function_privilege('anon', f.sig, 'execute')
        or has_function_privilege('authenticated', f.sig, 'execute')

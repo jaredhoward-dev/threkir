@@ -107,15 +107,33 @@ $$;
 
 revoke execute on function private.run_motion_splits_valid(jsonb) from public, anon, authenticated;
 
+-- The distance a run's split axis is scaled to, the rule of
+-- splitAxisTotalMetres (web run_stats.ts): a recorder's own distance_m, none
+-- for an import.
+create or replace function private.run_motion_axis_m(p_source text, p_distance_m numeric)
+returns numeric
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when p_source in ('app', 'watch') then p_distance_m end;
+$$;
+
+revoke execute on function private.run_motion_axis_m(text, numeric) from public, anon, authenticated;
+
 -- Stores the worker's figures for one run, only while p_track_version is
 -- still the stored object's (the row is locked first, so a rewrite that
 -- landed while the job ran refuses the old bytes' figures and the job it
--- queued computes the new ones). Replaces what was stored for older bytes.
+-- queued computes the new ones). The same for the run's distance, which a
+-- recorder's split axis is scaled to (p_axis_distance_m, null for an import):
+-- a recompute or edit that landed meanwhile queued its own job. Replaces what
+-- was stored for older bytes or an older distance.
 -- A run still in progress is refused: its track is still growing.
 create or replace function public.record_run_motion(
   p_run_id uuid,
   p_track_url text,
   p_track_version text,
+  p_axis_distance_m numeric,
   p_moving_time_s integer,
   p_splits_km jsonb,
   p_splits_mi jsonb
@@ -140,18 +158,20 @@ begin
    where r.id = p_run_id
      and r.track_url = p_track_url
      and (r.metadata -> 'in_progress') is distinct from 'true'::jsonb
+     and private.run_motion_axis_m(r.source, r.distance_m) is not distinct from p_axis_distance_m
      for update;
   if not found
      or public.runs_track_object_version(p_track_url) is distinct from p_track_version then
     return false;
   end if;
 
-  insert into run_motion (run_id, user_id, track_url, track_version, moving_time_s, splits_km, splits_mi, computed_at)
-  values (p_run_id, v_user_id, p_track_url, p_track_version, p_moving_time_s, p_splits_km, p_splits_mi, now())
+  insert into run_motion (run_id, user_id, track_url, track_version, axis_distance_m, moving_time_s, splits_km, splits_mi, computed_at)
+  values (p_run_id, v_user_id, p_track_url, p_track_version, p_axis_distance_m, p_moving_time_s, p_splits_km, p_splits_mi, now())
   on conflict (run_id) do update
      set user_id       = excluded.user_id,
          track_url     = excluded.track_url,
          track_version = excluded.track_version,
+         axis_distance_m = excluded.axis_distance_m,
          moving_time_s = excluded.moving_time_s,
          splits_km     = excluded.splits_km,
          splits_mi     = excluded.splits_mi,
@@ -160,13 +180,13 @@ begin
 end;
 $$;
 
-revoke execute on function public.record_run_motion(uuid, text, text, integer, jsonb, jsonb) from public, anon, authenticated;
-grant execute on function public.record_run_motion(uuid, text, text, integer, jsonb, jsonb) to service_role;
+revoke execute on function public.record_run_motion(uuid, text, text, numeric, integer, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.record_run_motion(uuid, text, text, numeric, integer, jsonb, jsonb) to service_role;
 
-comment on function public.record_run_motion(uuid, text, text, integer, jsonb, jsonb) is
+comment on function public.record_run_motion(uuid, text, text, numeric, integer, jsonb, jsonb) is
   'Stores a run''s moving time and splits, only while the track''s Storage '
-  'version is the one they were computed from. False when the run is gone, '
-  'in progress or its track changed. Called by the run_motion job. Service '
+  'version and the split axis distance are the ones they were computed from. '
+  'False when the run is gone, in progress, or its track or distance changed. Called by the run_motion job. Service '
   'role only; decisions 3123.';
 
 -- Queues the backfill page after p_after (null: the first). The worker walks
@@ -200,7 +220,7 @@ comment on function public.enqueue_run_motion_backfill(uuid) is
 
 -- The connector's read (decisions § 3106's shape): the token's own runs, none
 -- from a left-out source, and only figures that still describe the run's
--- track. No heart rate is stored, so none can be returned.
+-- track and distance. No heart rate is stored, so none can be returned.
 create or replace function public.mcp_run_motion(p_run_ids uuid[])
 returns table (run_id uuid, moving_time_s integer, splits_km jsonb, splits_mi jsonb)
 language sql
@@ -216,7 +236,8 @@ as $$
      and (select private.mcp_session_live())
      and not private.mcp_source_hidden(r.source)
      and m.track_url = r.track_url
-     and m.track_version is not distinct from public.runs_track_object_version(r.track_url);
+     and m.track_version is not distinct from public.runs_track_object_version(r.track_url)
+     and m.axis_distance_m is not distinct from private.run_motion_axis_m(r.source, r.distance_m);
 $$;
 
 revoke execute on function public.mcp_run_motion(uuid[]) from public, anon, authenticated;
