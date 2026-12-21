@@ -6441,6 +6441,7 @@ export const en = {
 	"nutrition.waterAdd": "Add water",
 	"nutrition.waterRemove": "Remove water",
 	"nutrition.waterSaveFailed": "Couldn't save your water: {error}",
+	"nutrition.waterUnknown": "Couldn't load the count. Adding a glass still saves it.",
 	"nutrition.waterRemaining": "{n} L left",
 	"nutrition.waterGoalReached": "Goal reached",
 	"nutrition.empty": "No food logged today yet.",

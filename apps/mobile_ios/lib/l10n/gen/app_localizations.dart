@@ -22743,6 +22743,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t save your water. Try again.'**
   String get nutritionWaterSaveFailed;
 
+  /// No description provided for @nutritionWaterUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the count. Adding a glass still saves it.'**
+  String get nutritionWaterUnknown;
+
   /// No description provided for @nutritionNoTargets.
   ///
   /// In en, this message translates to:
