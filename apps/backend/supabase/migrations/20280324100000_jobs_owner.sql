@@ -17,8 +17,8 @@
 -- private.job_owner reads the run from the payload without a kind list, so it
 -- cannot drift from private.job_lane's: the trigger asks only for a row that
 -- function already put in lane 2. A bulk kind added later whose payload names
--- its run some other way gets a null owner, which the claim serves oldest
--- first as before.
+-- its run some other way gets a null owner, which the claim serves in the
+-- turn the rows without an owner share.
 --
 -- Locks (docs/backend/migration_locks.md): ADD COLUMN of a nullable column
 -- without a default is catalogue-only, and CREATE OR REPLACE FUNCTION takes no
