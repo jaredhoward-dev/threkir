@@ -254,5 +254,5 @@ need a notarised log of changes prior to a specific date, email
 
 * **What changes** (issue #1672 B7, decisions § 3123): `get_run` also gives a run's moving time, moving pace and its splits per kilometre and per mile (distance, pace and net climb of each), and `list_recent_runs` the moving pace. The job worker works them out from the stored GPS track by the run page's own rule; no track, position or heart rate reaches the assistant, and Strava, Garmin, Apple Health and Health Connect activities stay left out.
 * **Why it is not a sub-processor**: as for the entries above, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
-* **Gate**: built and off behind `MCP_CONNECTOR_ENABLED`, as every connector read; the consent screen and the Privacy Policy name the new items before a runner approves.
+* **Gate**: live with the connector (`MCP_CONNECTOR_ENABLED` on), as every connector read; the consent screen and the Privacy Policy name the new items before a runner approves.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
