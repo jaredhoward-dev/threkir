@@ -6,7 +6,7 @@ import { USER_B } from '../fixtures/users';
 
 /**
  * A whole plan a connected app drafted is started by a tap in the app, never
- * by a yes in the chat (issue #1672 C5/C8, decisions § 3113). USER_B has an
+ * by a yes in the chat (issue #1672 C5/C8, decisions § 3115). USER_B has an
  * open draft on /plans, seeded the way mcp_draft_training_plan stores one;
  * Start asks for a yes to its warning, then start_drafted_plan creates the
  * plan and the page opens it. Discard leaves no plan behind.

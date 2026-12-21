@@ -1,6 +1,6 @@
 <script lang="ts">
 	// What connected apps (Claude) did to this plan, issue #1672 J4 and
-	// decisions § 3113: each open draft with Discard, and each saved change
+	// decisions § 3116: each open draft with Discard, and each saved change
 	// labelled with the app's name, its before → after lines, and Undo. Undo
 	// and Discard are RPCs that re-check the caller; a refused undo says why.
 	// Renders nothing when no app has touched the plan.

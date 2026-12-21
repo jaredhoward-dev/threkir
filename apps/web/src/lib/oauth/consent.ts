@@ -7,6 +7,7 @@
 import type { AuthOAuthServerApi, OAuthGrant } from '@supabase/supabase-js';
 import type { MessageKey } from '../i18n/messages';
 import { dbError } from '../core/supabase_error';
+import { clientDisplayName } from './client_name';
 
 export type OAuthServerClient = { auth: { oauth: AuthOAuthServerApi } };
 
@@ -154,7 +155,7 @@ export async function loadConsentRequest(client: OAuthServerClient, authorizatio
 	return {
 		kind: 'ask',
 		authorizationId: data.authorization_id,
-		clientName: data.client.name?.trim() || host,
+		clientName: clientDisplayName(data.client.name) ?? host,
 		host,
 		scope: data.scope,
 		email: data.user.email,
@@ -206,7 +207,7 @@ export type ConnectedApp = {
 export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[] {
 	const byName = new Map<string, ConnectedApp>();
 	for (const g of grants) {
-		const name = g.client.name?.trim() || g.client.id;
+		const name = clientDisplayName(g.client.name) ?? g.client.id;
 		const key = name.toLocaleLowerCase();
 		const app = byName.get(key);
 		if (!app) {
