@@ -405,6 +405,11 @@ async function invalidatePushTokens(
 // audit/account-deletion-completeness High: drain pre-cascade.
 // Mandatory — failure aborts the delete so the user can retry.
 //
+// A queued bulk job (map_match, an import's run_climb ...) names a run, not
+// a user, and carries the runner in `jobs.owner` (20280324100000) until it
+// is claimed. Those rows go too: the run they name is about to cascade away,
+// so the worker could only fail them.
+//
 // Jobs the cascade itself queues (route_photo_orphan_sweep /
 // dm_image_orphan_sweep, `{"paths": ["<uid>/..."]}`) and the receipt
 // enqueued below are NOT drained: they are what erases the bytes and
@@ -419,7 +424,7 @@ async function drainUserJobs(
     const { error, count } = await adminClient
       .from('jobs')
       .delete({ count: 'exact' })
-      .filter('payload->>user_id', 'eq', userId);
+      .or(`payload->>user_id.eq.${userId},owner.eq.${userId}`);
     if (error) return { ok: false, reason: error.message };
     return { ok: true, count: count ?? 0 };
   } catch (e) {

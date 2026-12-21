@@ -4,7 +4,7 @@
 -- row whenever the turn's runner has none to give.
 
 begin;
-select plan(14);
+select plan(15);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -18,14 +18,18 @@ returns uuid language sql immutable as $$
   select ('6b000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid
 $$;
 
+-- A claim clears jobs.owner, so whose a claimed job was is read from a copy
+-- taken before the claims.
+create temp table owned (id bigint primary key, owner uuid);
+
 create or replace function pg_temp.who(p_job bigint)
 returns text language sql as $$
-  select case j.owner
+  select case o.owner
            when '6b000000-0000-4000-8000-0000000000a1' then 'A'
            when '6b000000-0000-4000-8000-0000000000b2' then 'B'
            else '-'
          end
-    from jobs j where j.id = p_job
+    from owned o where o.id = p_job
 $$;
 
 -- Runs 1 to 150 are the first runner's, 1001 to 1005 the second's.
@@ -82,6 +86,7 @@ select is((select kind from claimed where n = 2), 'lifecycle_email',
 -- Only bulk work is left. Turns 2 to 21 alternate between the two runners in
 -- id order (even: the first, odd: the second) until the second has none left.
 truncate claimed;
+insert into owned select j.id, j.owner from jobs j;
 select setval('private.job_bulk_turn', 1);
 do $$
 begin
@@ -98,12 +103,18 @@ select is(
 select is(
   (select array_agg(c.id order by c.n) from claimed c where pg_temp.who(c.id) = 'B'),
   (select array_agg(j.id order by j.scheduled_at, j.id) from jobs j
-    where j.owner = '6b000000-0000-4000-8000-0000000000b2'),
+    join owned o on o.id = j.id
+    where o.owner = '6b000000-0000-4000-8000-0000000000b2'),
   'a runner''s own jobs are still claimed oldest first');
 select is(
   (select string_agg(pg_temp.who(id), '' order by n) from claimed where n > 20),
   'AAAA',
   'with the second import done, every turn is the first runner''s');
+
+select is(
+  (select count(*) filter (where j.owner is null)::int from jobs j
+    where j.status = 'running' and j.lane = 2),
+  24, 'a claimed bulk job no longer carries its owner');
 
 -- A lock held by another session cannot be taken inside one test transaction,
 -- so the fall-through is driven by the other reason a runner's rows are not
@@ -111,6 +122,8 @@ select is(
 update jobs set owner = '6b000000-0000-4000-8000-0000000000b2', scheduled_at = now() + interval '1 hour'
  where id in (select id from jobs where status = 'queued' and lane = 2 order by id desc limit 3);
 truncate claimed;
+truncate owned;
+insert into owned select j.id, j.owner from jobs j;
 select setval('private.job_bulk_turn', 2);
 insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
 select is((select string_agg(pg_temp.who(id), '') from claimed), 'A',
@@ -119,6 +132,8 @@ select is((select string_agg(pg_temp.who(id), '') from claimed), 'A',
 update jobs set owner = null, scheduled_at = now() - interval '2 hours'
  where status = 'queued' and owner = '6b000000-0000-4000-8000-0000000000b2';
 truncate claimed;
+truncate owned;
+insert into owned select j.id, j.owner from jobs j;
 select setval('private.job_bulk_turn', 2);
 insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
 insert into claimed select 2, c.id, c.kind from claim_next_job('w') c;

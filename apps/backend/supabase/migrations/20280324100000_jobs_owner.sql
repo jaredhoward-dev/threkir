@@ -8,10 +8,11 @@
 -- of 20280324100100 holds lane 2 only, so their insert path gains no index
 -- write.
 --
--- No foreign key: the column only orders claims, a stale value is harmless
--- (a deleted runner's rows keep their turn until the worker has dropped
--- them), and a key to auth.users would add a lookup and a lock to every bulk
--- insert and a scan of jobs to every account deletion.
+-- No foreign key: the column only orders claims, and a key to auth.users
+-- would add a lookup and a lock to every bulk insert. It is not left to go
+-- stale either: the claim of 20280324100200 clears it, so only a queued row
+-- carries a runner's id, and delete-account removes the queued rows of the
+-- account it erases.
 --
 -- private.job_owner reads the run from the payload without a kind list, so it
 -- cannot drift from private.job_lane's: the trigger asks only for a row that
@@ -27,7 +28,7 @@
 alter table public.jobs add column owner uuid;
 
 comment on column public.jobs.owner is
-  'For a bulk (lane 2) job, the user_id of the run it names; null otherwise. Set by jobs_set_lane from private.job_owner. No foreign key: claim_next_job reads it only to take turns between importers (decisions § 3129).';
+  'For a queued bulk (lane 2) job, the user_id of the run it names; null otherwise. Set by jobs_set_lane from private.job_owner and cleared by claim_next_job, which reads it only to take turns between importers; delete-account removes an erased account''s queued rows. No foreign key (decisions § 3129).';
 
 create or replace function private.job_owner(p_payload jsonb)
 returns uuid

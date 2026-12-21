@@ -14,6 +14,12 @@
 -- filter) the claim falls through to that same oldest-first query, so it
 -- returns a row whenever the previous body would have.
 --
+-- Every claim clears the row's owner. The column is read for queued rows
+-- only, and a finished row is kept 30 days (private.purge_stale_jobs), so a
+-- row that kept it would hold a deleted runner's id for a month after the
+-- account was erased. In lanes 0 and 1 the column is already null. A bulk row
+-- put back in the queue for a retry is therefore one without an owner.
+--
 -- The turn is a sequence of its own rather than private.job_claim_turn: that
 -- one advances on every claim and bulk goes first only when it is a multiple
 -- of ten, which would hand every such turn to the same runner of two.
@@ -97,7 +103,8 @@ begin
           set status = 'running',
               attempts = j.attempts + 1,
               locked_at = now(),
-              locked_by = worker_id
+              locked_by = worker_id,
+              owner = null
           where j.id = (
             select j2.id
             from jobs j2
@@ -124,7 +131,8 @@ begin
     set status = 'running',
         attempts = j.attempts + 1,
         locked_at = now(),
-        locked_by = worker_id
+        locked_by = worker_id,
+        owner = null
     where j.id = (
       select j2.id
       from jobs j2
