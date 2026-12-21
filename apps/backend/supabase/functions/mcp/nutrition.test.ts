@@ -1,6 +1,7 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeMcpHandler, type McpDeps, type NutritionDeps } from './handler.ts';
+import { makeMcpHandler, type NutritionDeps } from './handler.ts';
 import { dayContext } from './training.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import {
   daySummary,
@@ -16,7 +17,6 @@ import {
   sumMacros,
 } from './nutrition.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 
 function jwt(payload: Record<string, unknown>): string {
@@ -85,38 +85,18 @@ function setup(o: Opts = {}) {
     readNutritionTargets: () => Promise.reject(new Error('not read here')),
     readWaterIntake: () => Promise.reject(new Error('not read here')),
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
+  const deps = testDeps({
     readTrainingPrefs: () => Promise.resolve(o.prefs ?? null),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
     readToolFlags,
     ...(o.nutrition === 'absent' ? {} : { nutrition }),
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
     now: () => NOW,
-  };
+  });
   return { handler: makeMcpHandler(deps), calls, flagReads };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

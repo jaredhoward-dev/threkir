@@ -1,7 +1,8 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeMcpHandler, type McpDeps } from './handler.ts';
+import { makeMcpHandler } from './handler.ts';
 import { NUTRITION_CONSENT_ERROR } from './nutrition.ts';
 import { type NutritionTargetsRow, targetsReply } from './nutrition_targets.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
 const BUDGET = { target: 2442, eaten_at_least: 500, left: 1942, left_at_most: 1942, entries_missing: 0 };
@@ -64,7 +65,6 @@ Deno.test('a macro the plan does not set is said to be unset, not zero', () => {
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const TOKEN = `${enc({ alg: 'ES256' })}.${enc({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' })}.sig`;
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 
 async function call(
   args: Record<string, unknown>,
@@ -72,26 +72,8 @@ async function call(
 ) {
   const reads: unknown[] = [];
   const none = () => Promise.resolve([]);
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
-    listRecentRuns: none,
-    hiddenRunCounts: none,
-    markedDoneWorkouts: none,
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: none,
+  const deps = testDeps({
     readTrainingPrefs: () => Promise.resolve({ week_start_day: 'monday', time_zone: 'America/New_York' }),
-    listPlans: none,
-    listPlanWorkouts: none,
-    listPersonalRecords: none,
-    listWorkoutSessions: none,
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: none,
-    getSessionPlan: () => Promise.resolve(null),
     readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, food_log: true }),
     nutrition: {
       readHealthConsent: () => Promise.resolve(o.consent ?? true),
@@ -105,12 +87,10 @@ async function call(
         return Promise.resolve(o.water === undefined ? { drunk_ml: 750 } : o.water);
       },
     },
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
     now: () => NOW,
-  };
+  });
   const res = await makeMcpHandler(deps)(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
