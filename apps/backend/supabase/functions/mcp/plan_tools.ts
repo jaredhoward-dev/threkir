@@ -99,33 +99,60 @@ export function generateForRace(input: GenerateInput, nowMs: number): { plan: Pl
   const race = dayMs(input.race_date);
   if (Number.isNaN(race)) throw new TrainingWriteError('MCPV1', `${input.race_date} is not a date.`);
   const earliest = dayMs(isoDay(nowMs)) + DAY_MS;
-  const available = Math.floor(((race - earliest) / DAY_MS + 1) / 7);
-  const wanted = input.weeks ??
-    (input.beginner_walk_run ? walkRunDefaultWeeks() : defaultPlanWeeks(input.goal_event, distance));
-  const weeks = Math.min(wanted, available, PLAN_MAX_WEEKS);
-  if (weeks < PLAN_MIN_WEEKS) {
+  const generate = (startDate: string, weeks: number) =>
+    generatePlan({
+      goalEvent: input.goal_event,
+      goalDistanceM: distance,
+      goalTimeSec: input.goal_time_s ?? null,
+      recent5kSec: input.recent_5k_s ?? null,
+      startDate,
+      daysPerWeek: input.days_per_week,
+      weeks,
+      beginnerWalkRun: input.beginner_walk_run === true,
+    });
+  const raceDay = (p: ReturnType<typeof generatePlan>) => {
+    const all = p.weeks.flatMap((w) => w.workouts);
+    const races = all.filter((w) => w.kind === 'race');
+    return (races.length > 0 ? races : all.filter((w) => w.kind !== 'rest'))
+      .reduce((m, w) => (w.scheduled_date > m ? w.scheduled_date : m), '');
+  };
+  // The generator picks the race's weekday itself (a walk-run plan: its last
+  // session), so the start moves until that day is the race day, a week
+  // shorter at a time until the plan starts no earlier than tomorrow.
+  let weeks = Math.min(
+    input.weeks ?? (input.beginner_walk_run ? walkRunDefaultWeeks() : defaultPlanWeeks(input.goal_event, distance)),
+    PLAN_MAX_WEEKS,
+  );
+  let startDate = '';
+  let generated: ReturnType<typeof generatePlan> | null = null;
+  while (generated === null && weeks >= PLAN_MIN_WEEKS) {
+    let start = race - (weeks * 7 - 1) * DAY_MS;
+    for (let tries = 0; tries < 8; tries++) {
+      const plan = generate(isoDay(start), weeks);
+      const off = Math.round((dayMs(raceDay(plan)) - race) / DAY_MS);
+      if (off === 0) {
+        if (start >= earliest) {
+          startDate = isoDay(start);
+          generated = plan;
+        }
+        break;
+      }
+      start -= off * DAY_MS;
+    }
+    if (generated === null) weeks--;
+  }
+  if (generated === null) {
     throw new TrainingWriteError(
       'MCPV1',
       `The race on ${input.race_date} is too close for a plan of at least ${PLAN_MIN_WEEKS} weeks.`,
     );
   }
-  const startDate = isoDay(race - (weeks * 7 - 1) * DAY_MS);
-  const generated = generatePlan({
-    goalEvent: input.goal_event,
-    goalDistanceM: distance,
-    goalTimeSec: input.goal_time_s ?? null,
-    recent5kSec: input.recent_5k_s ?? null,
-    startDate,
-    daysPerWeek: input.days_per_week,
-    weeks,
-    beginnerWalkRun: input.beginner_walk_run === true,
-  });
   const raceName = input.race_name?.trim() || null;
   const fitted = generated.weeks.map((w) => ({
     ...w,
-    workouts: w.workouts.map((wo) =>
-      wo.kind === 'race' ? { ...wo, race_name: raceName, race_priority: 'A' as const } : wo
-    ),
+    workouts: w.workouts
+      .filter((wo) => wo.scheduled_date <= input.race_date)
+      .map((wo) => (wo.kind === 'race' ? { ...wo, race_name: raceName, race_priority: 'A' as const } : wo)),
   }));
   return {
     plan: {
@@ -134,7 +161,7 @@ export function generateForRace(input: GenerateInput, nowMs: number): { plan: Pl
       goal_distance_m: distance,
       goal_time_seconds: input.goal_time_s ?? null,
       start_date: startDate,
-      end_date: generated.endDate,
+      end_date: input.race_date,
       days_per_week: input.days_per_week,
       vdot: generated.vdot === null ? null : Math.round(generated.vdot * 100) / 100,
       current_5k_seconds: input.recent_5k_s ?? null,
