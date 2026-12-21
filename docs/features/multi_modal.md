@@ -1129,7 +1129,11 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   old count cannot overwrite web's, with a request id, so the same tap sent
   twice counts once, and a device's own pre-account counts move
   across once through `import_device_water` (the larger count wins a day both
-  hold). Signed out, the count stays on the device as before.
+  hold). On the phone a tap is stored with its own id before it is sent
+  (`water_queue_<uid>`), so one made offline, or whose reply was lost, is sent
+  again later and counted once; the diary shows the saved count with the
+  waiting taps on top, and the last seven days' counts are remembered for a
+  start with no signal. Signed out, the count stays on the device as before.
 - **Weekly trends** reuse the `mileage_trend_card` pattern (same
   bucketing, same unit-aware rendering) on a second tab/section. The 7-day
   trend header carries two consistency chips from `nutrition_week.ts` (parity
