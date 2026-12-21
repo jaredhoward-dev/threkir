@@ -23,6 +23,7 @@ package schema
 // Table is a PostgREST table name — the `<table>` in `/rest/v1/<table>`.
 const (
 	TableRuns                     = "runs"
+	TableRunMotion                = "run_motion"
 	TableRunMatchedTracks         = "run_matched_tracks"
 	TableRunPhotos                = "run_photos"
 	TableRunGear                  = "run_gear"
