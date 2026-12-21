@@ -1080,29 +1080,6 @@ as $$
     from jsonb_array_elements(coalesce(p_changes, '[]'::jsonb)) with ordinality x(c, o);
 $$;
 
--- Whose words the plan holds, as get_training_plan says it.
-create or replace function private.plan_change_written_by(p_plan_id uuid)
-returns text
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  -- mcp_training_plans' rule, read for any status: undo can run on a plan
-  -- that has ended since, which that function no longer lists.
-  select coalesce((
-    select case
-             when p.assigned_by_coach_id <> p.user_id then 'coach'
-             when p.source_author_id <> p.user_id then 'library'
-             when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
-             when t.user_id <> p.user_id then 'library'
-             else 'runner'
-           end
-      from public.training_plans p
-      left join public.training_plans t on t.id = p.parent_template_id
-     where p.id = p_plan_id), 'unknown');
-$$;
-
 -- ─────────────────────────── Evaluate ───────────────────────────
 
 -- Everything a draft and a save both need, worked out on the plan as it is:
@@ -1203,7 +1180,7 @@ begin
   return (v_built - 'before' - 'after') || v_grade || jsonb_build_object(
     'hidden_activities', v_recent -> 'hidden_activities',
     'has_coach', v_coach is not null,
-    'written_by', private.plan_change_written_by(p_plan_id),
+    'written_by', private.plan_written_by(p_plan_id),
     'coach_request', v_request,
     'replaces_request', v_coach is not null and exists (
       select 1 from public.plan_change_requests q where q.plan_id = p_plan_id and q.status = 'pending'));
@@ -1362,7 +1339,7 @@ begin
     v_result := (select jsonb_build_object('outcome', 'saved', 'change_id', l.id, 'plan_id', l.plan_id, 'repeated', true,
                                       'undone', l.undone_at is not null,
                                       'changes', private.plan_change_reply(l.changes),
-                                      'written_by', private.plan_change_written_by(l.plan_id),
+                                      'written_by', private.plan_written_by(l.plan_id),
                                       'coach_told', private.plan_change_coach(v_uid, l.plan_id) is not null)
               from public.plan_changes l where l.id = d.id);
     if v_result is null then
@@ -1374,7 +1351,7 @@ begin
   if d.status = 'sent_to_coach' then
     return jsonb_build_object('outcome', 'sent_to_coach', 'change_id', null, 'plan_id', d.plan_id, 'repeated', true,
                               'undone', false, 'changes', private.plan_change_reply(d.changes),
-                              'written_by', private.plan_change_written_by(d.plan_id), 'coach_told', true);
+                              'written_by', private.plan_written_by(d.plan_id), 'coach_told', true);
   end if;
   case d.status
     when 'discarded' then
@@ -1492,7 +1469,7 @@ begin
   update public.plan_changes set undone_at = now() where id = v_log.id;
   perform private.notify_coach_of_ai_plan_edit(v_log.plan_id);
   return jsonb_build_object(
-    'change_id', v_log.id, 'plan_id', v_log.plan_id, 'written_by', private.plan_change_written_by(v_log.plan_id),
+    'change_id', v_log.id, 'plan_id', v_log.plan_id, 'written_by', private.plan_written_by(v_log.plan_id),
     'changes', private.plan_change_reply((
       select jsonb_agg(jsonb_build_object('id', e ->> 'id', 'before', e -> 'after', 'after', e -> 'before',
                                           'edited_by_coach', e -> 'edited_by_coach') order by o)
@@ -1598,7 +1575,6 @@ revoke execute on function private.oauth_client_name(text) from public, anon, au
 revoke execute on function private.undo_plan_change(uuid, uuid) from public, anon, authenticated;
 revoke execute on function private.plan_change_view(jsonb) from public, anon, authenticated;
 revoke execute on function private.plan_change_reply(jsonb) from public, anon, authenticated;
-revoke execute on function private.plan_change_written_by(uuid) from public, anon, authenticated;
 
 revoke execute on function public.mcp_draft_plan_change(jsonb, uuid) from public, anon, authenticated;
 revoke execute on function public.mcp_save_plan_change(uuid, boolean, boolean) from public, anon, authenticated;

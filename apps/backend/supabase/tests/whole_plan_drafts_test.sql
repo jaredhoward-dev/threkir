@@ -2,7 +2,7 @@
 -- only by the runner in the app (migration 20280312100000, decisions § 3115,
 -- issue #1672 C3 and J3).
 begin;
-select plan(37);
+select plan(43);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -117,6 +117,14 @@ select ok((select (r -> 'repeated')::boolean and r ->> 'plan_id' = (select r ->>
 reset role;
 select is((select count(*)::int from training_plans where user_id = '3e000000-0000-4000-8000-0000000000a1'), 2, 'and writes no second one');
 
+-- The connector reads the plan as the app's words, in every reply that says.
+set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
+set local role mcp_connector;
+select is((select written_by from mcp_training_plans() where name = 'New block'), 'connected_app', 'a plan an app drafted is not presented as the runner''s own words');
+select ok((select mcp_get_goals() -> 'plans' @> '[{"name":"New block","written_by":"connected_app"}]'), 'nor by the goals read');
+reset role;
+select is(private.plan_written_by((select (r ->> 'plan_id')::uuid from t where k = 'started')), 'connected_app', 'nor by the replies to a plan change');
+
 -- ── 4. Expired, changed and discarded drafts ──
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
 set local role mcp_connector;
@@ -147,6 +155,11 @@ set local role mcp_connector;
 insert into t select 'tossed_r', mcp_draft_training_plan((select r -> 'plan' from t where k = 'tossed'), (select r -> 'weeks' from t where k = 'tossed'), 'refuse', 'req-tossed-01');
 select is((select r ->> 'status' from (select mcp_discard_training_plan_draft((select (r ->> 'draft_id')::uuid from t where k = 'tossed_r')) as r) x), 'discarded', 'the connector can discard its draft');
 select ok((select (r -> 'repeated')::boolean and r ->> 'draft_id' = (select r ->> 'draft_id' from t where k = 'tossed_r') from (select mcp_draft_training_plan((select r -> 'plan' from t where k = 'tossed'), (select r -> 'weeks' from t where k = 'tossed'), 'refuse', 'req-tossed-01') as r) x), 'a retried draft answers the first one');
+select ok((select bool_and(mode = 'ExclusiveLock' and granted) and count(*) = 1 from pg_locks l,
+            lateral (select hashtextextended('mcp_draft_training_plan:3e000000-0000-4000-8000-0000000000a1:req-tossed-01', 0) as h) x
+            where l.pid = pg_backend_pid() and l.locktype = 'advisory' and l.objsubid = 1
+              and ((l.classid::bigint << 32) | l.objid::bigint) = x.h),
+  'a draft holds a lock on its request_id, so a second call at once waits and answers the first');
 select throws_ok(
   $$ select mcp_draft_training_plan((select r -> 'plan' from t where k = 'later'), (select r -> 'weeks' from t where k = 'later'), 'refuse', 'req-tossed-01') $$,
   'MCPV1', 'This request_id was used for a different plan; send a new request_id.', 'a request_id reused for another plan is refused');
@@ -168,14 +181,27 @@ select throws_ok(
        (select jsonb_agg(w || jsonb_build_object('workouts', (select jsonb_agg(wo || jsonb_build_object('scheduled_date', '2099-01-05'::date + ((wo ->> 'scheduled_date')::date - (current_date + 1)))) from jsonb_array_elements(w -> 'workouts') wo))) from jsonb_array_elements((select r -> 'weeks' from t where k = 'big')) w)) $$,
   'PLNR1', 'create_training_plan: this plan is past the safe limits', 'the app''s own create refuses a week past the limit');
 select throws_ok(
-  $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace') $$,
-  'PLNC1', 'create_training_plan: this plan needs the runner''s yes first', 'replace without a yes no longer ends a plan');
+  $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace', false) $$,
+  'PLNC1', 'create_training_plan: this plan needs the runner''s yes first', 'replace sent with a no ends nothing');
 select lives_ok(
   $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace', true) $$,
   'with the yes it does');
+select lives_ok(
+  $$ select create_training_plan(p_plan => (select r -> 'plan' from t where k = 'trim'), p_weeks => (select r -> 'weeks' from t where k = 'trim'), p_overlap => 'replace') $$,
+  'and so does a build from before p_confirmed, whose own dialog asked');
 reset role;
 
--- ── 6. Off is off ──
+-- ── 6. The hidden count is kept with the draft ──
+insert into runs (user_id, started_at, duration_s, distance_m, source, activity_type)
+values ('3e000000-0000-4000-8000-0000000000a1', now() - interval '2 days', 1800, 5000, 'garmin', 'run');
+set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
+set local role mcp_connector;
+insert into t select 'hidden_' || n, mcp_draft_training_plan((select r -> 'plan' from t where k = 'later'), (select r -> 'weeks' from t where k = 'later'), 'refuse', 'req-hidden-01') from generate_series(1, 2) n;
+select is((select array_agg((r ->> 'repeated') || ':' || (r ->> 'hidden_activities') order by k) from t where k like 'hidden\_%'),
+  array['false:1', 'true:1'], 'a retried draft answers the count it was graded with, not 0');
+reset role;
+
+-- ── 7. Off is off ──
 update private.feature_flags set enabled = false where name = 'mcp_training_write';
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
 set local role mcp_connector;

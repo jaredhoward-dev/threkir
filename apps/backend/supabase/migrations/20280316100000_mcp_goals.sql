@@ -118,17 +118,10 @@ begin
            'start_date', p.start_date,
            'end_date', p.end_date,
            'paused', p.status = 'paused' or p.paused_at is not null,
-           'written_by', case
-             when p.assigned_by_coach_id <> p.user_id then 'coach'
-             when p.source_author_id <> p.user_id then 'library'
-             when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
-             when t.user_id <> p.user_id then 'library'
-             else 'runner'
-           end
+           'written_by', private.plan_written_by(p.id)
          ) order by p.end_date, p.id), '[]'::jsonb)
     into v_plans
     from public.training_plans p
-    left join public.training_plans t on t.id = p.parent_template_id
    where p.user_id = v_uid
      and p.status in ('active', 'paused')
      and not p.is_template;

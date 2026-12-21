@@ -154,6 +154,31 @@ $$;
 
 revoke execute on function private.mcp_source_hidden(text) from public, anon, authenticated;
 
+-- Whose words a plan holds, for every connector reply that says so.
+-- 20280312100000 re-creates it with 'connected_app', once a connected app can
+-- draft a plan.
+create or replace function private.plan_written_by(p_plan_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select case
+             when p.assigned_by_coach_id <> p.user_id then 'coach'
+             when p.source_author_id <> p.user_id then 'library'
+             when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
+             when t.user_id <> p.user_id then 'library'
+             else 'runner'
+           end
+      from public.training_plans p
+      left join public.training_plans t on t.id = p.parent_template_id
+     where p.id = p_plan_id), 'unknown');
+$$;
+
+revoke execute on function private.plan_written_by(uuid) from public, anon, authenticated;
+
 create or replace function public.mcp_training_plans()
 returns table (
   id uuid,
@@ -177,15 +202,8 @@ as $$
          case when not private.mcp_mentions_heart_rate(p.name) then p.name end,
          p.status::text, p.goal_event::text, p.goal_distance_m::double precision,
          p.goal_time_seconds, p.start_date, p.end_date, p.trimmed_at, p.paused_at,
-         case
-           when p.assigned_by_coach_id <> p.user_id then 'coach'
-           when p.source_author_id <> p.user_id then 'library'
-           when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
-           when t.user_id <> p.user_id then 'library'
-           else 'runner'
-         end
+         private.plan_written_by(p.id)
     from public.training_plans p
-    left join public.training_plans t on t.id = p.parent_template_id
    where p.user_id = auth.uid()
      and private.mcp_session_live()
      and p.status in ('active', 'paused')
