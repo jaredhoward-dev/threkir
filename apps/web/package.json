@@ -52,11 +52,11 @@
 		"jszip": "^3.10.2",
 		"mdsvex": "^1.2.0",
 		"oauth2-mock-server": "9.3.0",
-		"svelte": "5.60.2",
+		"svelte": "5.61.0",
 		"svelte-check": "4.7.9",
 		"tsx": "^4.23.15",
 		"typescript": "6.0.3",
-		"vite": "8.4.1"
+		"vite": "8.4.2"
 	},
 	"type": "module",
 	"dependencies": {
