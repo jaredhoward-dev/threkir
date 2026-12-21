@@ -9,6 +9,7 @@
 
 import { fromJsonSchema, type McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { REQUEST_ID_SCHEMA, TrainingWriteError } from './training_writes.ts';
+import { strictInput } from './strict_input.ts';
 import { dayContext, PLAN_TEXT_NOTICE, type PlanRow, zoneFields } from './training.ts';
 
 export const GOAL_PERIODS = ['week', 'month'] as const;
@@ -165,7 +166,7 @@ export function registerGoalTools(
       title: 'Set goals',
       description:
         'Sets, changes or removes the runner\'s weekly distance goal and their other run goals. Call get_goals first. Show the runner exactly what will change and ask; send runner_agreed true only after they say yes. To set or change the weekly distance goal send weekly_goal_m in metres (null removes it) and expected_weekly_goal_m, the weekly_goal_m get_goals last returned (null when none): if the runner changed it since, the call is refused, so read again and ask. run_goals changes only the goals it names: a goal object sets that goal whole, null removes it, the rest stay. Use a new id such as a UUID for a new goal. A goal race or target time belongs to a training plan and is not changed here. The reply\'s "undo" is what to send, with a new request_id, to put the old values back. At most 30 saves a day.',
-      inputSchema: fromJsonSchema<GoalChange>({
+      inputSchema: strictInput<GoalChange>({
         type: 'object',
         properties: {
           request_id: REQUEST_ID_SCHEMA,
