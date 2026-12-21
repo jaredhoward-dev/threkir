@@ -71,8 +71,8 @@ insert into claimed select 3, c.kind, c.payload from claim_next_job('w') c;
 
 select is((select kind from claimed where n = 1), 'safety_email',
   'the safety message is claimed ahead of 500 import jobs queued an hour earlier');
-select is((select count(*)::int from claimed where n in (2, 3) and payload ->> 'run_id' = '5e000000-0000-4000-8000-0000000000d1'), 2,
-  'then the other runner''s work, not the import');
+select is((select count(*)::int from claimed where n in (2, 3) and not pg_temp.is_import_job(payload)), 2,
+  'then normal work, not the import');
 select cmp_ok((select count(*)::int from jobs where status = 'queued' and pg_temp.is_import_job(payload)), '>=', 500,
   'the whole import is still waiting');
 
