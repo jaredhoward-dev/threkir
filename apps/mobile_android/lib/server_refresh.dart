@@ -137,6 +137,12 @@ ServerRefresh? _active;
 
 void registerActiveServerRefresh(ServerRefresh? refresh) => _active = refresh;
 
+/// After the runner changed something on the server from this phone (an
+/// Undo, a Start plan, removing an app): read everything again now, so the
+/// plan's readers (the widget, the shortcuts and both watches) follow.
+Future<void> refreshAfterServerChange() =>
+    _active?.refresh(force: true) ?? Future.value();
+
 /// A pull to refresh: the page's [own] read, and everything else the app keeps
 /// from the server beside it. Resolves with the page's own read.
 Future<void> pullToRefresh(Future<void> Function() own) {

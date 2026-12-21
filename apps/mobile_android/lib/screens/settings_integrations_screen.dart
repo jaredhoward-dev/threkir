@@ -19,6 +19,8 @@ import 'package:ui_kit/ui_kit.dart'
         SheetScaffold;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../connected_apps.dart';
+import '../widgets/connected_apps_section.dart';
 import '../fitness_surface_requests.dart';
 import '../auth_error.dart';
 import '../integration_visibility.dart';
@@ -81,6 +83,10 @@ class SettingsIntegrationsScreen extends StatefulWidget {
   /// the screen build its own.
   final RaceService? raceService;
 
+  /// Test-only DI seam for the connected apps list; production reads Supabase
+  /// Auth's grant list.
+  final ConnectedAppsApi? connectedAppsApi;
+
   const SettingsIntegrationsScreen({
     super.key,
     required this.apiClient,
@@ -89,6 +95,7 @@ class SettingsIntegrationsScreen extends StatefulWidget {
     required this.preferences,
     this.settingsSync,
     this.raceService,
+    this.connectedAppsApi,
   });
 
   @override
@@ -112,6 +119,8 @@ class _SettingsIntegrationsScreenState
   /// sync fetches them.
   int _stravaTracksOwed = 0;
   late final RaceService _raceService = widget.raceService ?? RaceService();
+  late final ConnectedAppsApi? _connectedApps = widget.connectedAppsApi ??
+      (ApiClient.isInitialized ? SupabaseConnectedAppsApi() : null);
 
   /// Resolved gate answers, keyed by provider. Starts EMPTY, which every gate
   /// reads as `pending` — so no tile is offered before its gate has answered,
@@ -634,6 +643,10 @@ class _SettingsIntegrationsScreenState
                 subtitle: Text(l10n.integrationsSignInSubtitle),
               ),
             ]),
+            if (_connectedApps case final apps? when signedIn)
+              SettingsSection(label: l10n.connectedAppsHeading, rows: [
+                ConnectedAppsSection(api: apps),
+              ]),
             SettingsSection(label: l10n.integrationsSectionSensors, rows: [
               HeartRateMonitorTile(heartRate: widget.heartRate),
               TreadmillTile(treadmill: widget.treadmill),

@@ -173,4 +173,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(reads['runs'], 2);
   });
+
+  test('a change made from this phone reads again at once', () async {
+    final refresh = make();
+    await refresh.refresh();
+    registerActiveServerRefresh(refresh);
+    addTearDown(() => registerActiveServerRefresh(null));
+    await refreshAfterServerChange();
+    expect(reads, {'settings': 2, 'runs': 2});
+    expect(told, 2);
+  });
+
+  test('with no refresh registered it does nothing', () async {
+    registerActiveServerRefresh(null);
+    await refreshAfterServerChange();
+    expect(reads, isEmpty);
+  });
 }
