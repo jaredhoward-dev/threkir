@@ -45,6 +45,8 @@ const READ_TOOLS = [
   'get_weekly_totals',
   'get_workout_session',
   'list_food_log',
+  'list_gym_routines',
+  'list_gym_workouts',
   'list_personal_records',
   'list_recent_runs',
   'list_session_plans',
@@ -52,8 +54,10 @@ const READ_TOOLS = [
   'list_workout_sessions',
 ];
 const WRITE_TOOLS = [
+  'create_gym_routine',
   'create_session_plan',
   'delete_food_entry',
+  'delete_gym_routine',
   'delete_session_plan',
   'draft_plan_change',
   'log_food',

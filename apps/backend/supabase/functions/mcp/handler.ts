@@ -359,7 +359,6 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
 
   registerTrainingTools(server, deps, now);
   registerRunTools(server, deps, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
-  if (deps.gym) registerGymTools(server, deps.gym, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   server.registerTool(
     'list_workout_sessions',
     {
@@ -504,6 +503,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     },
   );
 
+  if (deps.gym) registerGymTools(server, deps.gym, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   if (flags.food_log && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
   if (flags.plan_write && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
   if (flags.food_log && flags.food_write && deps.nutrition && deps.foodWrites) {
