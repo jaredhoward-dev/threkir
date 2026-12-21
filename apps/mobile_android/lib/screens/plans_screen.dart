@@ -19,6 +19,8 @@ import 'package:ui_kit/ui_kit.dart'
         LoadingState,
         PrimaryAction;
 
+import '../plan_app_change_api.dart';
+import '../widgets/plan_app_changes.dart';
 import '../auth_error.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -69,8 +71,15 @@ class PlansScreen extends StatefulWidget {
   /// gate (gated OFF by default). Null when no run store is in scope.
   final LocalRunStore? runStore;
 
+  /// Whole plans a connected app drafted, for Start plan. Null reads Supabase.
+  final PlanAppChangeApi? planAppChangeApi;
+
   const PlansScreen(
-      {super.key, required this.training, this.apiClient, this.runStore});
+      {super.key,
+      required this.training,
+      this.apiClient,
+      this.runStore,
+      this.planAppChangeApi});
 
   @override
   State<PlansScreen> createState() => _PlansScreenState();
@@ -82,6 +91,18 @@ class _PlansScreenState extends State<PlansScreen> {
   _PlansLoadError? _error;
   _StatusFilter _filter;
   String? _creatingStarterId;
+  late final PlanAppChangeApi? _planAppChangeApi = widget.planAppChangeApi ??
+      (ApiClient.isInitialized ? SupabasePlanAppChangeApi() : null);
+
+  Widget _aiDrafts() => switch (_planAppChangeApi) {
+        final api? => WholePlanDraftsSection(
+            key: ValueKey(
+                'whole-plan-drafts-${widget.training.serverChanges.value}'),
+            api: api,
+            onStarted: (_) => _load(),
+          ),
+        null => const SizedBox.shrink(),
+      };
 
   @override
   void initState() {
@@ -320,6 +341,7 @@ class _PlansScreenState extends State<PlansScreen> {
           footer: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _aiDrafts(),
               _Starters(
                 today: DateTime.now(),
                 creatingId: _creatingStarterId,
@@ -393,9 +415,15 @@ class _PlansScreenState extends State<PlansScreen> {
           SizedBox(height: i == 0 ? 0 : AppInsets.itemGap),
       itemBuilder: (ctx, i) {
         if (i == 0) {
-          return ListSummary(
-            key: const ValueKey('plans-summary'),
-            text: l10n.plansCountMeta(shown.length, plans.length),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _aiDrafts(),
+              ListSummary(
+                key: const ValueKey('plans-summary'),
+                text: l10n.plansCountMeta(shown.length, plans.length),
+              ),
+            ],
           );
         }
         final p = shown[i - 1];

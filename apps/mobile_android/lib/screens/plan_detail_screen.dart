@@ -11,8 +11,10 @@ import '../adaptive_fitness_flag.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/plan_app_changes.dart';
 import '../widgets/plan_change_requests.dart';
 import '../widgets/plan_details_sheet.dart';
+import '../plan_app_change_api.dart';
 import '../plan_repace.dart';
 import '../plan_bulk_ops.dart' show shiftIsoDate;
 import '../plan_race_date.dart';
@@ -159,6 +161,9 @@ class PlanDetailScreen extends StatefulWidget {
   /// (decisions § 2382). Null uses the app's, when one is initialised.
   final ApiClient? planChangeApi;
 
+  /// What connected apps drafted or saved on this plan. Null reads Supabase.
+  final PlanAppChangeApi? planAppChangeApi;
+
   /// Clock for every "today" this screen derives. The adherence surfaces are
   /// windowed on the days of the current week that have already ended, so on
   /// a Monday nothing has and the banner correctly does not render -- which
@@ -205,6 +210,7 @@ class PlanDetailScreen extends StatefulWidget {
     this.viewerIdOverride,
     this.runStore,
     this.planChangeApi,
+    this.planAppChangeApi,
     this.now = DateTime.now,
     this.cyclePlanConfig = readCyclePlanConfig,
     this.openResume = false,
@@ -225,6 +231,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
   late final ApiClient? _planChangeApi = widget.planChangeApi ??
       (ApiClient.isInitialized ? ApiClient() : null);
+  late final PlanAppChangeApi? _planAppChangeApi = widget.planAppChangeApi ??
+      (ApiClient.isInitialized ? SupabasePlanAppChangeApi() : null);
   List<PlanWeekRow> _weeks = const [];
   Map<String, List<PlanWorkoutRow>> _byWeek = const {};
   bool _loading = true;
@@ -2318,6 +2326,16 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             key: ValueKey('plan-changes-${p.id}'),
             api: _planChangeApi,
             planId: p.id,
+            onChanged: _load,
+          ),
+        ],
+        if (_planAppChangeApi case final ai? when _isOwner(p)) ...[
+          const SizedBox(height: 8),
+          PlanAppChangesSection(
+            key: ValueKey('plan-app-changes-${p.id}-${widget.training.serverChanges.value}'),
+            api: ai,
+            planId: p.id,
+            now: widget.now,
             onChanged: _load,
           ),
         ],
