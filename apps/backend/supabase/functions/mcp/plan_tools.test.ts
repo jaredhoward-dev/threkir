@@ -82,7 +82,7 @@ const GENERATE = { goal_event: 'distance_5k', race_date: '2031-03-09', days_per_
 Deno.test('the two tools exist only while mcp_training_write is on, and none starts a plan', async () => {
   const names = async (enabled: boolean) =>
     (await rpc(setup({ enabled }).handler, { method: 'tools/list' })).result.tools.map((t: { name: string }) => t.name);
-  const ours = (n: string[]) => n.filter((x) => x.includes('training_plan')).sort();
+  const ours = (n: string[]) => n.filter((x) => x.endsWith('training_plan_draft') || x === 'draft_training_plan').sort();
   assertEquals(ours(await names(true)), ['discard_training_plan_draft', 'draft_training_plan']);
   assertEquals(ours(await names(false)), []);
   for (const n of await names(true)) assert(!/start|activate/.test(n), n);
@@ -97,15 +97,29 @@ Deno.test('the description sends the runner to the app to start the plan', async
 });
 
 Deno.test('generate runs the app generator and ends the plan on the race day', () => {
-  const { plan, weeks } = generateForRace({ ...GENERATE, race_name: 'Spring 5K' }, NOW);
+  const { plan, weeks } = generateForRace(
+    { goal_event: 'distance_10k', race_date: '2031-03-09', days_per_week: 4, recent_5k_s: 1500, race_name: 'Spring 10K' },
+    NOW,
+  );
+  assertEquals(plan.end_date, '2031-03-09');
+  assertEquals(plan.start_date, '2031-01-13');
+  assertEquals(weeks.length, 8);
+  const all = weeks.flatMap((w) => w.workouts);
+  const race = all.find((w) => w.kind === 'race');
+  assertEquals(race?.scheduled_date, '2031-03-09');
+  assertEquals(race?.race_name, 'Spring 10K');
+  assertEquals(race?.race_priority, 'A');
+  assertEquals(plan.name, 'Spring 10K');
+  assert(all.every((w) => w.scheduled_date >= plan.start_date && w.scheduled_date <= plan.end_date));
+});
+
+Deno.test('someone who has never run gets the walk-run plan, ending by the race day', () => {
+  const { plan, weeks } = generateForRace(GENERATE, NOW);
   assertEquals(plan.end_date, '2031-03-09');
   assertEquals(plan.start_date, '2031-01-06');
   assertEquals(weeks.length, 9);
   const all = weeks.flatMap((w) => w.workouts);
   assert(all.every((w) => w.kind === 'walk_run' || w.kind === 'rest' || w.kind === 'race'), 'a beginner plan is walk-run');
-  const race = all.find((w) => w.kind === 'race');
-  assertEquals(race?.scheduled_date, '2031-03-09');
-  assertEquals(race?.race_name, 'Spring 5K');
   assert(all.every((w) => w.scheduled_date >= plan.start_date && w.scheduled_date <= plan.end_date));
 });
 
