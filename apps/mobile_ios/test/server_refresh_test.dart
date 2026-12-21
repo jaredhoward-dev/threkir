@@ -189,4 +189,41 @@ void main() {
     await refreshAfterServerChange();
     expect(reads, isEmpty);
   });
+
+  test('a change made during a refresh reads again once it ends', () async {
+    final gate = Completer<bool>();
+    answers['runs'] = () => gate.future;
+    final refresh = make();
+    final first = refresh.refresh();
+    registerActiveServerRefresh(refresh);
+    addTearDown(() => registerActiveServerRefresh(null));
+    final again = refreshAfterServerChange();
+    final twice = refreshAfterServerChange();
+    expect(reads, {'settings': 1, 'runs': 1});
+    answers['runs'] = () async => true;
+    gate.complete(true);
+    await first;
+    await again;
+    await twice;
+    expect(reads, {'settings': 2, 'runs': 2},
+        reason: 'one more whole read after the one in flight, however many asked');
+    expect(told, 2);
+  });
+
+  test('a forced re-run still waits out a run being recorded', () async {
+    final gate = Completer<bool>();
+    answers['runs'] = () => gate.future;
+    final refresh = make();
+    final first = refresh.refresh();
+    final again = refresh.refresh(force: true, afterChange: true);
+    busy.value = true;
+    answers['runs'] = () async => true;
+    gate.complete(true);
+    await first;
+    await again;
+    expect(reads, {'settings': 1, 'runs': 1});
+    busy.value = false;
+    await refresh.refresh();
+    expect(reads['runs'], 2, reason: 'the run ended and nothing was answered');
+  });
 }

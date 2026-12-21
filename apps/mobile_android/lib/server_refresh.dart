@@ -46,6 +46,7 @@ class ServerRefresh {
   AppLifecycleListener? _lifecycle;
   DateTime? _answeredAt;
   Future<void>? _running;
+  Future<void>? _forcedAgain;
   bool _owed = false;
 
   void start() {
@@ -63,11 +64,17 @@ class ServerRefresh {
     if (busy?.value == false && _owed) unawaited(refresh());
   }
 
-  /// Never throws. [force] is a runner asking for it; [only] limits it to
+  /// Never throws. [afterChange] is a change this phone just made on the
+  /// server: a refresh already in flight may have read before it, so one more
+  /// whole read follows it. [force] is a runner asking for it; [only] limits it to
   /// those reads (the launch, which reads the settings itself). A limited
   /// refresh stands apart: it neither holds off nor stands in for a whole one,
   /// so a resume or a pull during it, or just after, still reads everything.
-  Future<void> refresh({bool force = false, Set<String>? only}) {
+  Future<void> refresh({
+    bool force = false,
+    Set<String>? only,
+    bool afterChange = false,
+  }) {
     if (only != null) {
       if (!signedIn()) return Future.value();
       if (busy?.value == true) {
@@ -77,7 +84,15 @@ class ServerRefresh {
       return _readAll(only, whole: false);
     }
     final running = _running;
-    if (running != null) return running;
+    if (running != null) {
+      if (!afterChange) return running;
+      // Its reads may predate the change that asked for this one, so read
+      // again once it ends rather than handing back its answer.
+      return _forcedAgain ??= running.then((_) {
+        _forcedAgain = null;
+        return refresh(force: true);
+      });
+    }
     if (!signedIn()) return Future.value();
     if (busy?.value == true) {
       _owed = true;
@@ -141,7 +156,7 @@ void registerActiveServerRefresh(ServerRefresh? refresh) => _active = refresh;
 /// Undo, a Start plan, removing an app): read everything again now, so the
 /// plan's readers (the widget, the shortcuts and both watches) follow.
 Future<void> refreshAfterServerChange() =>
-    _active?.refresh(force: true) ?? Future.value();
+    _active?.refresh(force: true, afterChange: true) ?? Future.value();
 
 /// A pull to refresh: the page's [own] read, and everything else the app keeps
 /// from the server beside it. Resolves with the page's own read.
