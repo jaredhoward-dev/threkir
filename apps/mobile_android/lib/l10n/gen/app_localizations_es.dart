@@ -14766,6 +14766,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nutritionWaterRemove => 'Quitar agua';
 
   @override
+  String get nutritionWaterSaveFailed =>
+      'No se pudo guardar el agua. Inténtalo de nuevo.';
+
+  @override
   String get nutritionNoTargets =>
       'Añade tu altura, peso, edad y género para ver los objetivos de calorías y macros.';
 

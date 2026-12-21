@@ -213,6 +213,13 @@ need a notarised log of changes prior to a specific date, email
 * **Gate**: built and off behind the same flags; the consent screen and the Privacy Policy name each item before a runner approves.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
+## Planned — AI assistants a runner connects — the water the runner logged (no new sub-processor)
+
+* **What changes** (issue #1672 B8, decisions § 3121): water intake moves from the browser and the phone to the account (`public.water_intake`, one row per day), so the data export carries it as `water_intake.json` and account deletion removes it. With the runner's health-data consent and the `mcp_food_log` flag, `get_nutrition_targets` also returns the millilitres logged that day. No new data category reaches the assistant beyond that number.
+* **Why it is not a sub-processor**: as for the entries above, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind `mcp_food_log`; the consent screen, the health-data notice and the Privacy Policy name it before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
 ## Planned — AI assistants a runner connects — the assistant writes the runner's session plans (no new sub-processor)
 
 * **What changes**: a connected assistant can create, edit and delete the runner's own personal session plans when the runner asks it to (issue #1658, decisions § 3042): `create_session_plan`, `update_session_plan`, `delete_session_plan`. No new data reaches the assistant (it already reads session plans); what changes is that it can now write them. It cannot touch club plans, plans shared with the runner, or anything else. Each write is a SECURITY DEFINER function that checks the grant's session, the flag, ownership and the plan's shape; the connector's database role still holds no table write privilege.

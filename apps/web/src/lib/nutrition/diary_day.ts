@@ -218,3 +218,12 @@ export function waterDayKey(iso: string): string {
 	if (!base) return iso;
 	return `${base.y}-${base.m}-${base.d}`;
 }
+
+/// The padded `YYYY-MM-DD` day a [waterDayKey] names, or null when it names
+/// no real day. Used once, to move this device's counts to the account.
+export function waterKeyDayToIso(dayKey: string): string | null {
+	const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(dayKey);
+	if (!match) return null;
+	const iso = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+	return parseIsoDate(iso) ? iso : null;
+}

@@ -14794,6 +14794,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionWaterRemove => 'Remover água';
 
   @override
+  String get nutritionWaterSaveFailed =>
+      'Não foi possível guardar a água. Tente novamente.';
+
+  @override
   String get nutritionNoTargets =>
       'Introduza a sua altura, peso, idade e género para ver as metas de calorias e macros.';
 
@@ -41666,6 +41670,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nutritionWaterRemove => 'Remover água';
+
+  @override
+  String get nutritionWaterSaveFailed =>
+      'Não foi possível salvar a água. Tente novamente.';
 
   @override
   String get nutritionNoTargets =>

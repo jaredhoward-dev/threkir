@@ -83,6 +83,7 @@ function setup(o: Opts = {}) {
       return Promise.resolve(userId === 'user-a' ? (o.rows ?? ROWS) : []);
     },
     readNutritionTargets: () => Promise.reject(new Error('not read here')),
+    readWaterIntake: () => Promise.reject(new Error('not read here')),
   };
   const deps: McpDeps = {
     enabled: true,

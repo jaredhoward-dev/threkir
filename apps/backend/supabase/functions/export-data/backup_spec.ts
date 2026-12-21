@@ -58,6 +58,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	user_device_settings: 'user_id,device_id',
 	user_follows: 'follower_id,followee_id',
 	user_settings: 'user_id',
+	water_intake: 'user_id,day',
 };
 
 export function orderForTable(table: string): string {
@@ -539,6 +540,8 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// food_log — Phase 4 nutrition diary (calories + macros per item,
 		// migration 20261204_001). Owner-scoped Art 20 personal data.
 		{ entry: 'food_log.json', table: 'food_log', filter: uidEq, select: '*' },
+		// water_intake — ml drunk per local day (migration 20280318100000).
+		{ entry: 'water_intake.json', table: 'water_intake', filter: uidEq, select: '*' },
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no

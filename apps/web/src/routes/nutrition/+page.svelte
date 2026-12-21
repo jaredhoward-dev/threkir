@@ -26,6 +26,9 @@
 		logRecipe,
 		fetchHealthDataConsented,
 		isFoodConsentRequiredError,
+		fetchWaterIntake,
+		adjustWaterIntake,
+		importDeviceWater,
 		fetchNutritionPlansWithError,
 		fetchNutritionPlansByIds,
 		fetchMyNutritionAssignmentsWithError,
@@ -89,6 +92,7 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { formatDecimal } from '#lib/format/number.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { deviceWaterFor, waterMovedKey } from '#lib/nutrition/water_move.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -419,8 +423,9 @@
 				protein: Math.round(proByDay.get(iso) ?? 0),
 			}));
 
-			const stored = localStore()?.getItem(waterStorageKey()) ?? null;
-			waterMl = stored ? Number(stored) || 0 : 0;
+			const water = await loadWater(day);
+			if (!current()) return;
+			waterMl = water;
 
 			await loadTemplates();
 			await loadRecipes();
@@ -640,16 +645,71 @@
 		}
 	}
 
+	function localWater(): number {
+		const stored = localStore()?.getItem(waterStorageKey()) ?? null;
+		return stored ? Number(stored) || 0 : 0;
+	}
+
+	// Signed in, water lives on the account (decisions § 3121): this
+	// browser's own counts move there once, then the account is read. A failed
+	// read falls back to what this browser last held rather than showing 0.
+	async function loadWater(day: string): Promise<number> {
+		const userId = auth.user?.id;
+		if (!userId) return localWater();
+		await moveDeviceWater(userId);
+		try {
+			return (await fetchWaterIntake(day)) ?? 0;
+		} catch (e) {
+			console.warn('water read failed', e);
+			return localWater();
+		}
+	}
+
+	async function moveDeviceWater(userId: string) {
+		const store = localStore();
+		if (!store || store.getItem(waterMovedKey(userId)) !== null) return;
+		const entries: [string, string | null][] = [];
+		for (let i = 0; i < store.length; i++) {
+			const key = store.key(i);
+			if (key !== null) entries.push([key, store.getItem(key)]);
+		}
+		const { days, keys } = deviceWaterFor(userId, entries);
+		try {
+			if (Object.keys(days).length > 0) await importDeviceWater(days);
+			for (const key of keys) store.removeItem(key);
+			store.setItem(waterMovedKey(userId), '1');
+		} catch (e) {
+			// Kept for the next visit: nothing is removed until the account holds it.
+			console.warn('water move failed', e);
+		}
+	}
+
+	let waterWrites = 0;
+	async function changeWater(deltaMl: number) {
+		const before = waterMl;
+		waterMl = Math.max(0, waterMl + deltaMl);
+		if (!auth.user?.id) {
+			saveWater();
+			return;
+		}
+		const write = ++waterWrites;
+		try {
+			const total = await adjustWaterIntake(viewDate, deltaMl);
+			if (write === waterWrites) waterMl = total;
+		} catch (e) {
+			if (write === waterWrites) waterMl = before;
+			showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error');
+		}
+	}
 	function addWater() {
-		waterMl += WATER_UNIT_ML;
-		saveWater();
+		void changeWater(WATER_UNIT_ML);
 	}
 	function removeWater() {
-		waterMl = Math.max(0, waterMl - WATER_UNIT_ML);
-		saveWater();
+		if (waterMl <= 0) return;
+		void changeWater(-WATER_UNIT_ML);
 	}
-	// The count is this device's only record of the day's water, but a full
-	// or blocked storage must not stop the tap from counting on screen.
+	// Signed out, the count is this device's only record of the day's water,
+	// and a full or blocked storage must not stop the tap counting on screen.
 	function saveWater() {
 		try {
 			localStore()?.setItem(waterStorageKey(), String(waterMl));

@@ -13680,6 +13680,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionWaterRemove => '水分を減らす';
 
   @override
+  String get nutritionWaterSaveFailed => '水分を保存できませんでした。もう一度お試しください。';
+
+  @override
   String get nutritionNoTargets => 'カロリー・マクロの目標を表示するには、身長・体重・年齢・性別を入力してください。';
 
   @override

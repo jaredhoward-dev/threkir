@@ -14630,6 +14630,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionWaterRemove => 'Remove water';
 
   @override
+  String get nutritionWaterSaveFailed => 'Couldn’t save your water. Try again.';
+
+  @override
   String get nutritionNoTargets =>
       'Add your height, weight, age and gender to see calorie + macro targets.';
 

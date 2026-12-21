@@ -141,6 +141,7 @@ void main() {
   group('macro ring rendering', _ringRenderingTests);
   group('diary day navigation', _diaryDayTests);
   group('a keep-alive tab that tracks reality', _livenessTests);
+  group('water kept on the account', _serverWaterTests);
 
   setUpAll(() => initializeDateFormatting());
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -1272,6 +1273,131 @@ class _NoConsentApi extends ApiClient {
 
   @override
   Future<bool> fetchHealthDataConsented() async => false;
+}
+
+/// A signed-in runner whose water lives on the account (decisions § 3121).
+class _WaterApi extends _SlowFoodApi {
+  _WaterApi({this.serverMl, this.failAdjust = false});
+
+  int? serverMl;
+  final bool failAdjust;
+  final List<List<Object>> adjusts = [];
+  final List<Map<String, int>> imports = [];
+
+  @override
+  Future<int?> fetchWaterIntake(String isoDay) async => serverMl;
+
+  @override
+  Future<int> adjustWaterIntake(String isoDay, int deltaMl) async {
+    adjusts.add([isoDay, deltaMl]);
+    if (failAdjust) throw StateError('offline');
+    serverMl = (serverMl ?? 0) + deltaMl + 250;
+    return serverMl!;
+  }
+
+  @override
+  Future<int> importDeviceWater(Map<String, int> days) async {
+    imports.add(days);
+    return days.length;
+  }
+}
+
+void _serverWaterTests() {
+  setUpAll(() => initializeDateFormatting());
+
+  Widget page(ApiClient api, LocalFoodStore store) => MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NutritionScreen(api: api, store: store),
+      );
+
+  testWidgets('the day\'s water is read from the account', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_');
+    try {
+      await tester.pumpWidget(page(_WaterApi(serverMl: 750), f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('3 × 250 ml')),
+          describe: 'the account\'s count to show');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a tap sends a change, not a total, and shows the account\'s '
+      'answer', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_tap_');
+    final api = _WaterApi(serverMl: 500);
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      await tester.tap(find.byTooltip('Add water'));
+      // The fake answers 250 ml more than the tap added, as another device
+      // would: the screen shows the account's total, not its own guess.
+      await _pumpUntil(tester, () => tester.any(find.text('4 × 250 ml')),
+          describe: 'the account\'s total to replace the optimistic count');
+      expect(api.adjusts, [
+        [isoDateOf(DateTime.now()), 250]
+      ]);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a refused tap puts the count back and says so', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_fail_');
+    try {
+      await tester.pumpWidget(page(_WaterApi(serverMl: 500, failAdjust: true), f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(
+          tester,
+          () => tester
+              .any(find.text("Couldn’t save your water. Try again.")),
+          describe: 'the failure banner');
+      expect(find.text('2 × 250 ml'), findsOneWidget);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('this phone\'s own counts move to the account once',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'water_ml_u1_2026-8-3': 750,
+      'water_ml_u1_2026-12-1': 0,
+      'water_ml_u1_nonsense': 500,
+      'water_ml_u2_2026-8-3': 1000,
+    });
+    final f = await _store('server_water_move_');
+    final api = _WaterApi(serverMl: 0);
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => api.imports.isNotEmpty,
+          describe: 'the move to run');
+      await tester.runAsync(() async {
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('water_moved_u1'), isTrue);
+        expect(prefs.getKeys().where((k) => k.startsWith('water_ml_u1_')),
+            isEmpty);
+        expect(prefs.getInt('water_ml_u2_2026-8-3'), 1000,
+            reason: 'another account\'s count is not this runner\'s');
+      });
+      expect(api.imports, [
+        {'2026-08-03': 750}
+      ]);
+
+      await tester.tap(find.byTooltip('Previous day'));
+      await tester.pump();
+      await tester.pump();
+      expect(api.imports.length, 1, reason: 'the move runs once');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
 }
 
 void _livenessTests() {

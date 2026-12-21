@@ -22737,6 +22737,12 @@ abstract class AppLocalizations {
   /// **'Remove water'**
   String get nutritionWaterRemove;
 
+  /// No description provided for @nutritionWaterSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your water. Try again.'**
+  String get nutritionWaterSaveFailed;
+
   /// No description provided for @nutritionNoTargets.
   ///
   /// In en, this message translates to:

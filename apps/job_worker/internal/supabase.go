@@ -1511,6 +1511,7 @@ var orderByTable = map[string]string{
 	schema.TableUserDeviceSettings:       "user_id,device_id",
 	schema.TableUserFollows:              "follower_id,followee_id",
 	schema.TableUserSettings:             "user_id",
+	schema.TableWaterIntake:              "user_id,day",
 }
 
 func orderForExportTable(table string) string {
@@ -2711,6 +2712,8 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// migration 20261204_001). Owner-scoped personal data the subject
 		// has an Art 20 right to receive.
 		{name: "food_log.json", table: schema.TableFoodLog, filter: uidEq, sel: "*"},
+		// water_intake — ml drunk per local day (migration 20280318100000).
+		{name: "water_intake.json", table: schema.TableWaterIntake, filter: uidEq, sel: "*"},
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no

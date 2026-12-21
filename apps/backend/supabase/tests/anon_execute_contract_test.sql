@@ -250,6 +250,7 @@ insert into server_only (fn, keeps_service_role) values
   ('mcp_undo_plan_change', true),
   ('mcp_update_food_entry', true),
   ('mcp_update_session_plan', true),
+  ('mcp_water_intake', true),
   ('notify_data_export_failed', true),
   ('notify_data_export_ready', true),
   ('park_nps_sweep_targets', true),

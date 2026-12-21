@@ -86,6 +86,7 @@ function setup(o: Opts = {}) {
       return o.listFails ? Promise.reject(new Error('57014')) : Promise.resolve(DAY_ROWS);
     },
     readNutritionTargets: () => Promise.reject(new Error('not read here')),
+    readWaterIntake: () => Promise.reject(new Error('not read here')),
   };
   const foodWrites: FoodWriteDeps = {
     logFood: (token, payload) => {

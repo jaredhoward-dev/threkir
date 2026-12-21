@@ -411,7 +411,7 @@
 		<li>
 			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
 			date and time, meal, food name, calories, protein, carbs, fat and any other nutrients it
-			carries, and each day's totals; and <strong>your daily nutrition targets</strong> (calories,
+			carries, and each day's totals; the water you logged each day; and <strong>your daily nutrition targets</strong> (calories,
 			protein, carbs and fat) and what is left of them. We work the targets out from your latest
 			weight, height, age, sex, activity level and goal, the day's workouts and any nutrition plan
 			you follow, and send only the targets, never those details, though your protein target

@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
-import { browserDayAt, waterStorageKey } from '../fixtures/dates';
+import { browserDate, browserDayAt, waterStorageKey } from '../fixtures/dates';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
@@ -76,11 +76,10 @@ test.describe('/nutrition — daily grouping + water decrement', () => {
 	});
 
 	test('the water tracker decrements and floors at zero', async ({ page }) => {
+		const admin = getAdminClient();
+		// Start from a clean day on the account (decisions § 3121).
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 		await page.goto('/nutrition');
-
-		// Start from a clean per-day counter (the tracker is client-only).
-		await page.evaluate((key) => localStorage.removeItem(key), waterStorageKey(USER_A.id));
-		await page.reload();
 
 		const units = page.locator('.water-units');
 		await expect(units).toContainText('0 × 250 ml', { timeout: 10_000 });
@@ -97,8 +96,37 @@ test.describe('/nutrition — daily grouping + water decrement', () => {
 		await removeBtn.click();
 		await expect(units).toContainText('0 × 250 ml');
 
-		// Cleanup so the shared seed user starts clean next run.
-		await page.evaluate((key) => localStorage.removeItem(key), waterStorageKey(USER_A.id));
+		await expect
+			.poll(async () => (await admin.from('water_intake').select('ml').eq('user_id', USER_A.id).eq('day', browserDate()).maybeSingle()).data?.ml)
+			.toBe(0);
+
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
+	});
+
+	test("this browser's own water count moves to the account once and keeps the larger", async ({ page }) => {
+		const admin = getAdminClient();
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
+		await admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(-1), ml: 1000 });
+		await page.goto('/nutrition');
+		await page.evaluate(
+			({ today, yesterday, moved }) => {
+				localStorage.setItem(today, '750');
+				localStorage.setItem(yesterday, '500');
+				localStorage.removeItem(moved);
+			},
+			{ today: waterStorageKey(USER_A.id), yesterday: waterStorageKey(USER_A.id, -1), moved: `water_moved_${USER_A.id}` },
+		);
+		await page.reload();
+
+		await expect(page.locator('.water-units')).toContainText('3 × 250 ml', { timeout: 10_000 });
+		const rows = await readRows(
+			'water_intake by user_id',
+			admin.from('water_intake').select('day, ml').eq('user_id', USER_A.id).in('day', [browserDate(), browserDate(-1)]),
+		);
+		expect(Object.fromEntries(rows.map((r) => [r.day, r.ml]))).toEqual({ [browserDate()]: 750, [browserDate(-1)]: 1000 });
+		expect(await page.evaluate((key) => localStorage.getItem(key), waterStorageKey(USER_A.id))).toBeNull();
+
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).in('day', [browserDate(), browserDate(-1)]);
 	});
 
 	test('a manual entry with no slot picked defaults to Breakfast', async ({ page }) => {

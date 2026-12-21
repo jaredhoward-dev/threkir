@@ -224,6 +224,16 @@ void main() {
     expect(waterDayKey('rubbish'), 'rubbish');
   });
 
+  test('waterKeyDayToIso turns a stored water key day back into a padded day',
+      () {
+    expect(waterKeyDayToIso('2026-8-3'), '2026-08-03');
+    expect(waterKeyDayToIso('2026-12-31'), '2026-12-31');
+    expect(waterKeyDayToIso(waterDayKey('2026-01-09')), '2026-01-09');
+    expect(waterKeyDayToIso('2026-2-30'), isNull);
+    expect(waterKeyDayToIso('rubbish'), isNull);
+    expect(waterKeyDayToIso('2026-8-3-1'), isNull);
+  });
+
   test('msUntilNextLocalMidnight lands exactly on the next local midnight', () {
     final n = DateTime(2026, 8, 13, 14, 22, 9, 250);
     final at = n.add(Duration(milliseconds: msUntilNextLocalMidnight(n)));

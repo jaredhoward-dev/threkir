@@ -3920,6 +3920,7 @@
   "nutritionWater": "Agua",
   "nutritionWaterAdd": "Añadir agua",
   "nutritionWaterRemove": "Quitar agua",
+  "nutritionWaterSaveFailed": "No se pudo guardar el agua. Inténtalo de nuevo.",
   "nutritionNoTargets": "Añade tu altura, peso, edad y género para ver los objetivos de calorías y macros.",
   "nutritionAddBodyMetrics": "Añadir datos corporales",
   "nutritionTargetsLink": "Objetivos",

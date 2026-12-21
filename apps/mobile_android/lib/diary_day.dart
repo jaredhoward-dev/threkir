@@ -215,3 +215,13 @@ String waterDayKey(String iso) {
   if (base == null) return iso;
   return '${base.y}-${base.m}-${base.d}';
 }
+
+/// The padded `YYYY-MM-DD` day a [waterDayKey] names, or null when it names
+/// no real day. Used once, to move this device's counts to the account.
+String? waterKeyDayToIso(String dayKey) {
+  final match = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(dayKey);
+  if (match == null) return null;
+  final iso = '${match.group(1)}-${match.group(2)!.padLeft(2, '0')}-'
+      '${match.group(3)!.padLeft(2, '0')}';
+  return parseIsoDate(iso) == null ? null : iso;
+}

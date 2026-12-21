@@ -18771,6 +18771,7 @@
   "nutritionWater": "Water",
   "nutritionWaterAdd": "Add water",
   "nutritionWaterRemove": "Remove water",
+  "nutritionWaterSaveFailed": "Couldn’t save your water. Try again.",
   "nutritionNoTargets": "Add your height, weight, age and gender to see calorie + macro targets.",
   "nutritionAddBodyMetrics": "Add body metrics",
   "@nutritionAddBodyMetrics": {
