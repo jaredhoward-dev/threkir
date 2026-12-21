@@ -1,5 +1,121 @@
 [
   {
+    "id": "connect-claude",
+    "lang": "pt-BR",
+    "title": "Conecte o Claude ao seu treino",
+    "summary": "Deixe o Claude ler suas corridas e seu plano, veja o que ele pode e não pode ver ou alterar, e remova o acesso quando quiser.",
+    "kind": "how-to",
+    "category": "account",
+    "audience": [
+      "runner"
+    ],
+    "platforms": [
+      "web"
+    ],
+    "routes": [
+      "/settings/integrations",
+      "/oauth/consent"
+    ],
+    "sections": [
+      {
+        "heading": "Conectar o Claude",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "No Claude, na web ou no aplicativo para computador, abra Configurações, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
+              "Escolha Conectar. O Claude leva você ao Threkir; faça login se for pedido.",
+              "O Threkir mostra qual app está pedindo, o endereço para onde você vai voltar e tudo o que ele poderá ver e alterar. Só permita se você mesmo começou a conexão a partir desse endereço.",
+              "Selecione **Permitir acesso** para conectar, ou **Recusar** para parar. Nos dois casos, você volta ao Claude."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Depois de conectado, o Claude pode usar seu treino em qualquer conversa, inclusive no app do Claude no celular. Pergunte, por exemplo, como foi sua semana ou o que seu plano tem para amanhã."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Os apps conectados são para membros com 18 anos ou mais, e você precisa ter confirmado sua idade no Threkir antes. Para usar o Threkir no Claude Code, adicione-o no Claude como mostrado acima e faça login no Claude Code com a mesma conta do Claude. Adicionar este endereço direto no Claude Code ainda não funciona."
+          }
+        ]
+      },
+      {
+        "heading": "O que o Claude pode ver",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, ganho de elevação, parciais e voltas.",
+              "Seus totais semanais, suas metas, suas provas e seus recordes pessoais.",
+              "Seu plano de treino, passado e futuro, com as etapas e as notas de cada treino. Uma nota que menciona a frequência cardíaca não é enviada.",
+              "Suas sessões guiadas, seus treinos de academia (exercícios, séries, repetições e cargas) e suas rotinas de academia.",
+              "Só se você deu consentimento para dados de saúde: seu registro alimentar, a água que você registrou em cada dia, suas metas nutricionais diárias e a nota de check-in que você deu antes de uma sessão guiada."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "O que o Claude pode alterar",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "O Claude só pode fazer alterações onde o Threkir as ativou. A tela de consentimento lista todas, então você aceita tudo uma única vez."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Seus próprios planos de sessão: criar, editar e excluir.",
+              "Seu registro alimentar, se você deu consentimento para dados de saúde: adicionar refeições, e alterar ou excluir refeições que ele adicionou nos últimos 30 dias.",
+              "Seu treino: registrar uma corrida que você contar a ele, e mover, editar, adicionar ou ignorar treinos planejados. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo, e uma alteração em um plano do seu treinador vai primeiro para o seu treinador, a menos que você escolha outra coisa. Ele também pode preparar um plano novo inteiro, que só começa quando você mesmo o iniciar no app.",
+              "Sua meta de distância semanal e suas outras metas de corrida, só depois que você disser sim: definir, alterar ou remover. Toda alteração pode ser desfeita.",
+              "Suas rotinas de academia: criar novas e excluir as que ele criou. As rotinas que você fez ficam como estão."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "O que o Claude não pode ver",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Seus trajetos de GPS ou por onde você correu.",
+              "Sua frequência cardíaca.",
+              "Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. O Claude só fica sabendo de alguns fatos sobre elas, como quantas atividades ficaram de fora em uma semana, para poder avisar quando faltam algumas.",
+              "Seu peso, altura, idade e sexo."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Como essas quatro fontes ficam de fora, os totais semanais do Claude podem ser menores que os do app. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]] para saber como o Threkir trata seus dados."
+          }
+        ]
+      },
+      {
+        "heading": "Desconectar o Claude",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "Na web, abra [[route:/settings/integrations|Integrações]] em Configurações.",
+              "Em **Apps conectados**, encontre o Claude, selecione **Remover acesso** e confirme."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "O Claude perde o acesso na hora. Para usar de novo, conecte-o outra vez pelo Claude."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "your-data-and-privacy",
+      "import-your-history"
+    ]
+  },
+  {
     "id": "notifications-reactions-and-mentions",
     "lang": "pt-BR",
     "title": "Reações, menções e suas notificações",

@@ -225,6 +225,18 @@ test('gym and food from an older phone backup restore too', async () => {
 	assert.equal(db.food.get(FOOD)!.item_name, 'Oats');
 });
 
+test('a food entry keeps the product it was logged from', async () => {
+	const { ZipWriter, BlobWriter, TextReader } = await import('@zip.js/zip.js');
+	const zip = new ZipWriter(new BlobWriter());
+	const add = (name: string, body: unknown) => zip.add(name, new TextReader(JSON.stringify(body)));
+	await add('manifest.json', { format: 'run-app-backup', version: 1, exported_by_user_id: ALICE });
+	await add('food_log.json', [{ id: FOOD, item_name: 'Oats', product_ref: 'off:111' }]);
+	const db = new Database();
+	const result = await restoreInto(db, ALICE, new Uint8Array(await (await zip.close()).arrayBuffer()));
+	assert.deepEqual(result.warnings, []);
+	assert.equal(db.food.get(FOOD)!.product_ref, 'off:111');
+});
+
 test('the page can tell whose backup it is before asking', async () => {
 	const file = await backupOf();
 	assert.equal(await isBackupFromAnotherAccount(file, ALICE), false);

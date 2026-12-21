@@ -53,6 +53,7 @@
 						targetRepsMin: s.target_reps_min,
 						targetRepsMax: s.target_reps_max,
 						targetWeightKg: s.target_weight_kg,
+						targetPercent1rm: s.target_percent_1rm,
 						targetRpe: s.target_rpe,
 						restS: s.rest_s,
 						targetDurationS: s.target_duration_s,

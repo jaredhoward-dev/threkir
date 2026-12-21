@@ -20,7 +20,9 @@ class FoodEntry {
     this.sodiumMg,
     this.saturatedFatG,
     this.cholesterolMg,
+    this.isEstimate = false,
     this.isPublic = false,
+    this.productRef,
     this.externalId,
     this.lastModifiedAt,
     this.createdAt,
@@ -42,7 +44,15 @@ class FoodEntry {
   final double? sodiumMg;
   final double? saturatedFatG;
   final double? cholesterolMg;
+
+  /// The amounts are a guess rather than a label or a figure the runner gave;
+  /// today only the Claude connector sets it.
+  final bool isEstimate;
   final bool isPublic;
+
+  /// Catalogue product the entry was logged from, `<source>:<code>`. Repeats
+  /// freely; [externalId] is the key of one write (decisions § 3108).
+  final String? productRef;
   final String? externalId;
   final DateTime? lastModifiedAt;
   final DateTime? createdAt;
@@ -61,9 +71,22 @@ class FoodEntry {
         sodiumMg: (row[FoodLogRow.colSodiumMg] as num?)?.toDouble(),
         saturatedFatG: (row[FoodLogRow.colSaturatedFatG] as num?)?.toDouble(),
         cholesterolMg: (row[FoodLogRow.colCholesterolMg] as num?)?.toDouble(),
+        isEstimate: (row[FoodLogRow.colIsEstimate] as bool?) ?? false,
         isPublic: (row[FoodLogRow.colIsPublic] as bool?) ?? false,
+        productRef: _productRefOf(row),
         externalId: row[FoodLogRow.colExternalId] as String?,
         lastModifiedAt: parseIsoStrictValue(row[FoodLogRow.colLastModifiedAt]),
         createdAt: parseIsoStrictValue(row[FoodLogRow.colCreatedAt]),
       );
+}
+
+final _catalogueId = RegExp('^(off|usda):');
+
+/// Rows cached on a phone or backed up before migration 20280304100000 hold
+/// the product in `external_id`.
+String? _productRefOf(Map<String, dynamic> row) {
+  final ref = row[FoodLogRow.colProductRef] as String?;
+  if (ref != null) return ref;
+  final legacy = row[FoodLogRow.colExternalId] as String?;
+  return legacy != null && _catalogueId.hasMatch(legacy) ? legacy : null;
 }

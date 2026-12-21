@@ -3,9 +3,9 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { RUNNER_PUBLIC_RUN_ID } from '../fixtures/seeded-data';
-import { deleteRun, insertRun } from '../fixtures/simulate';
+import { deleteRun, insertRun, setUserSetting } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
-import { acceptCookieConsent, setStorageOnLoad, showAllPlanWeeks, planSectionsOpen } from '../fixtures/helpers';
+import { acceptCookieConsent, showAllPlanWeeks, planSectionsOpen } from '../fixtures/helpers';
 import {
 	createThrowawayPlan,
 	deleteThrowawayPlan,
@@ -27,14 +27,12 @@ import {
  * cross-user/kudos but not on the run page itself).
  */
 
-const GOAL_KEY = `run_app.goals_v1:${USER_A.id}`;
-
 test.describe('runs ↔ goals on /dashboard/progress', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	let runId: string | null = null;
 
-	test.afterEach(async ({ context }) => {
+	test.afterEach(async () => {
 		if (runId) {
 			try {
 				await deleteRun(runId);
@@ -43,27 +41,15 @@ test.describe('runs ↔ goals on /dashboard/progress', () => {
 			}
 			runId = null;
 		}
-		// Clear the planted goal so the next test sees the default
-		// (synthetic-only) goal-card set. The init-script wrote to
-		// localStorage on the page that just ran; nuke it on every
-		// open page so the in-memory view doesn't carry over.
-		await context.clearCookies();
+		await setUserSetting(USER_A.id, 'run_goals', {});
 	});
 
 	test('a 30 km run this week lifts a planted 25 km/week goal-card to 100%', async ({
-		page,
-		context
+		page
 	}) => {
-		// Plant the goal in localStorage BEFORE the dashboard mounts.
-		// addInitScript runs on every navigation in the context. The
-		// dashboard reads goals via loadGoals(auth.user?.id) which
-		// keys by user-scoped storage key (legacy 'run_app.goals_v1'
-		// migration is irrelevant — we write the new key).
-		const goalId = `e2e-goal-${Date.now()}`;
-		const goalJson = JSON.stringify([
-			{ id: goalId, period: 'week', distance_m: 25_000 }
-		]);
-		await setStorageOnLoad(context, { local: { [GOAL_KEY]: goalJson } });
+		await setUserSetting(USER_A.id, 'run_goals', {
+			[`e2e-goal-${Date.now()}`]: { period: 'week', distance_m: 25_000 },
+		});
 
 		// Plant a 30 km run RIGHT NOW so it lands in the current week
 		// regardless of week-start preference (Mon vs Sun). 30 km

@@ -17,6 +17,30 @@ import {
 // implementations are the load-bearing seam that makes a write on web
 // and a write on mobile produce identical bag shapes.
 
+test('applyPrefsChanges: run_goals merges goal by goal, null removing one', () => {
+	const base = { run_goals: { a: { period: 'week', run_count: 4 }, b: { period: 'month' } } };
+	assert.deepEqual(applyPrefsChanges(base, { run_goals: { a: null, c: { period: 'week' } } }), {
+		run_goals: { b: { period: 'month' }, c: { period: 'week' } },
+	});
+	assert.deepEqual(applyPrefsChanges(base, { run_goals: null }), {});
+	assert.deepEqual(base.run_goals.b, { period: 'month' });
+});
+
+test('applyPrefsChanges: new_weekly_goal is decided over the bag and never stored', () => {
+	const claim = {
+		id: 'g', distance_m: 30000, moved_id: 'mv', if_taken: 'keep',
+		entry: { period: 'week', distance_m: 30000 }, extras: null,
+	};
+	assert.deepEqual(applyPrefsChanges({ run_goals: { weekly: { period: 'week', run_count: 2 } } }, { new_weekly_goal: claim }), {
+		weekly_mileage_goal_m: 30000,
+		run_goals: { mv: { period: 'week', run_count: 2 } },
+	});
+	assert.deepEqual(applyPrefsChanges({ weekly_mileage_goal_m: 1 }, { new_weekly_goal: { ...claim, if_taken: 'drop' } }), {
+		weekly_mileage_goal_m: 1,
+	});
+	assert.deepEqual(applyPrefsChanges({}, { new_weekly_goal: { ...claim, distance_m: 0 } }), {});
+});
+
 test('applyPrefsChanges: empty base + empty changes → empty result', () => {
 	assert.deepEqual(applyPrefsChanges({}, {}), {});
 });

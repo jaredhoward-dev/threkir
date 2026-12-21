@@ -570,6 +570,7 @@ PlanRecap assemblePlanRecap({
             racePriority: w.racePriority,
             targetDistanceM: w.targetDistanceM,
             targetDurationSeconds: w.targetDurationSeconds,
+            skipped: w.skippedAt != null,
           ),
       ],
     ),

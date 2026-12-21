@@ -2297,10 +2297,13 @@ export type Database = {
           fat_g: number | null
           fiber_g: number | null
           id: string
+          is_estimate: boolean
           is_public: boolean
           item_name: string
           last_modified_at: string
+          logged_by_connector: boolean
           meal_slot: string | null
+          product_ref: string | null
           protein_g: number | null
           saturated_fat_g: number | null
           sodium_mg: number | null
@@ -2317,10 +2320,13 @@ export type Database = {
           fat_g?: number | null
           fiber_g?: number | null
           id?: string
+          is_estimate?: boolean
           is_public?: boolean
           item_name: string
           last_modified_at?: string
+          logged_by_connector?: boolean
           meal_slot?: string | null
+          product_ref?: string | null
           protein_g?: number | null
           saturated_fat_g?: number | null
           sodium_mg?: number | null
@@ -2337,10 +2343,13 @@ export type Database = {
           fat_g?: number | null
           fiber_g?: number | null
           id?: string
+          is_estimate?: boolean
           is_public?: boolean
           item_name?: string
           last_modified_at?: string
+          logged_by_connector?: boolean
           meal_slot?: string | null
+          product_ref?: string | null
           protein_g?: number | null
           saturated_fat_g?: number | null
           sodium_mg?: number | null
@@ -4417,6 +4426,62 @@ export type Database = {
         }
         Relationships: []
       }
+      plan_change_drafts: {
+        Row: {
+          changes: Json
+          client_id: string | null
+          created_at: string
+          decided_at: string | null
+          expires_at: string
+          fingerprint: string
+          id: string
+          operations: Json
+          plan_id: string
+          reasons: Json
+          status: string
+          user_id: string
+          verdict: string
+        }
+        Insert: {
+          changes: Json
+          client_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          fingerprint: string
+          id?: string
+          operations: Json
+          plan_id: string
+          reasons?: Json
+          status?: string
+          user_id: string
+          verdict: string
+        }
+        Update: {
+          changes?: Json
+          client_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          fingerprint?: string
+          id?: string
+          operations?: Json
+          plan_id?: string
+          reasons?: Json
+          status?: string
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_change_drafts_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "training_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plan_change_requests: {
         Row: {
           athlete_id: string
@@ -4463,6 +4528,53 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "plan_change_requests_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "training_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plan_changes: {
+        Row: {
+          changes: Json
+          client_id: string | null
+          client_name: string | null
+          created_at: string
+          id: string
+          plan_id: string
+          reasons: Json
+          undone_at: string | null
+          user_id: string
+          verdict: string
+        }
+        Insert: {
+          changes: Json
+          client_id?: string | null
+          client_name?: string | null
+          created_at?: string
+          id: string
+          plan_id: string
+          reasons?: Json
+          undone_at?: string | null
+          user_id: string
+          verdict: string
+        }
+        Update: {
+          changes?: Json
+          client_id?: string | null
+          client_name?: string | null
+          created_at?: string
+          id?: string
+          plan_id?: string
+          reasons?: Json
+          undone_at?: string | null
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_changes_plan_id_fkey"
             columns: ["plan_id"]
             isOneToOne: false
             referencedRelation: "training_plans"
@@ -5998,6 +6110,68 @@ export type Database = {
           },
         ]
       }
+      run_motion: {
+        Row: {
+          computed_at: string
+          moving_time_s: number | null
+          run_id: string
+          splits_km: Json
+          splits_mi: Json
+          track_url: string
+          track_version: string
+          user_id: string
+        }
+        Insert: {
+          computed_at?: string
+          moving_time_s?: number | null
+          run_id: string
+          splits_km?: Json
+          splits_mi?: Json
+          track_url: string
+          track_version: string
+          user_id: string
+        }
+        Update: {
+          computed_at?: string
+          moving_time_s?: number | null
+          run_id?: string
+          splits_km?: Json
+          splits_mi?: Json
+          track_url?: string
+          track_version?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "coached_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "public_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_motion_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "shared_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       run_photos: {
         Row: {
           caption: string | null
@@ -6795,6 +6969,7 @@ export type Database = {
           discipline: string | null
           equipment: string | null
           est_duration_min: number | null
+          from_club_template: boolean
           id: string
           is_public: boolean
           title: string
@@ -6809,6 +6984,7 @@ export type Database = {
           discipline?: string | null
           equipment?: string | null
           est_duration_min?: number | null
+          from_club_template?: boolean
           id?: string
           is_public?: boolean
           title: string
@@ -6823,6 +6999,7 @@ export type Database = {
           discipline?: string | null
           equipment?: string | null
           est_duration_min?: number | null
+          from_club_template?: boolean
           id?: string
           is_public?: boolean
           title?: string
@@ -6869,6 +7046,77 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      training_plan_drafts: {
+        Row: {
+          client_id: string | null
+          client_name: string | null
+          created_at: string
+          decided_at: string | null
+          expires_at: string
+          fingerprint: string
+          hidden_activities: number
+          id: string
+          overlap: string
+          plan: Json
+          plan_id: string | null
+          reasons: Json
+          replaces: Json
+          request_id: string | null
+          status: string
+          user_id: string
+          verdict: string
+          weeks: Json
+        }
+        Insert: {
+          client_id?: string | null
+          client_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          fingerprint: string
+          hidden_activities?: number
+          id?: string
+          overlap: string
+          plan: Json
+          plan_id?: string | null
+          reasons?: Json
+          replaces?: Json
+          request_id?: string | null
+          status?: string
+          user_id: string
+          verdict: string
+          weeks: Json
+        }
+        Update: {
+          client_id?: string | null
+          client_name?: string | null
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          fingerprint?: string
+          hidden_activities?: number
+          id?: string
+          overlap?: string
+          plan?: Json
+          plan_id?: string | null
+          reasons?: Json
+          replaces?: Json
+          request_id?: string | null
+          status?: string
+          user_id?: string
+          verdict?: string
+          weeks?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "training_plan_drafts_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "training_plans"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       training_plans: {
         Row: {
@@ -7229,6 +7477,27 @@ export type Database = {
           dm_read_receipts?: boolean
           dm_requests?: boolean
           prefs?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      water_intake: {
+        Row: {
+          day: string
+          ml: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          day: string
+          ml: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          ml?: number
           updated_at?: string
           user_id?: string
         }
@@ -7936,6 +8205,10 @@ export type Database = {
           value_num: number
         }[]
       }
+      adjust_water_intake: {
+        Args: { p_day: string; p_delta_ml: number; p_request_id: string }
+        Returns: number
+      }
       admin_decide_segment_effort_appeal: {
         Args: { p_effort_id: string; p_reason: string; p_restore: boolean }
         Returns: string
@@ -8562,6 +8835,7 @@ export type Database = {
         Args: { p_sms_opt_in?: boolean; p_token: string }
         Returns: boolean
       }
+      connector_age_state: { Args: never; Returns: string }
       course_line_survey_source: {
         Args: { p_course_id: string }
         Returns: Json
@@ -8579,7 +8853,12 @@ export type Database = {
       }
       create_live_overlay_token: { Args: never; Returns: string }
       create_training_plan: {
-        Args: { p_overlap?: string; p_plan: Json; p_weeks: Json }
+        Args: {
+          p_confirmed?: boolean
+          p_overlap?: string
+          p_plan: Json
+          p_weeks: Json
+        }
         Returns: string
       }
       cron_schedule_status: { Args: { p_jobname: string }; Returns: Json }
@@ -8638,6 +8917,14 @@ export type Database = {
       delete_user_provider_secrets: {
         Args: { p_provider: string; p_user_id: string }
         Returns: number
+      }
+      discard_plan_change_draft: {
+        Args: { p_draft_id: string }
+        Returns: undefined
+      }
+      discard_training_plan_draft: {
+        Args: { p_draft_id: string }
+        Returns: undefined
       }
       discoverable_routes_in_bbox: {
         Args: {
@@ -8771,7 +9058,15 @@ export type Database = {
         Returns: number
       }
       enqueue_route_photo_orphan_sweep: { Args: never; Returns: undefined }
+      enqueue_run_climb_backfill: {
+        Args: { p_after?: string }
+        Returns: boolean
+      }
       enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
+      enqueue_run_motion_backfill: {
+        Args: { p_after?: string }
+        Returns: boolean
+      }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
       enqueue_segment_backfill: {
@@ -8849,6 +9144,17 @@ export type Database = {
           layer: string
           lng: number
           name: string
+        }[]
+      }
+      export_connected_apps: {
+        Args: { p_user_id: string }
+        Returns: {
+          client_id: string
+          client_name: string
+          granted_at: string
+          id: string
+          revoked_at: string
+          scopes: string
         }[]
       }
       export_held_strava_activities: {
@@ -9409,6 +9715,7 @@ export type Database = {
         }[]
       }
       hr_prescription_enabled: { Args: never; Returns: boolean }
+      import_device_water: { Args: { p_days: Json }; Returns: number }
       increment_coach_usage: { Args: { p_user_id: string }; Returns: number }
       invite_to_group: {
         Args: { p_conversation_id: string; p_invitees: string[] }
@@ -9567,11 +9874,32 @@ export type Database = {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
       }
+      mark_run_track_same_samples: {
+        Args: { p_from_version: string; p_run_id: string }
+        Returns: undefined
+      }
+      mcp_create_gym_routine: {
+        Args: { payload: Json }
+        Returns: {
+          id: string
+          repeated: boolean
+        }[]
+      }
       mcp_create_session_plan: {
         Args: { payload: Json }
         Returns: {
           id: string
+          repeated: boolean
           updated_at: string
+        }[]
+      }
+      mcp_delete_food_entry: { Args: { p_id: string }; Returns: Json }
+      mcp_delete_gym_routine: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          title: string
+          workouts_kept: number
         }[]
       }
       mcp_delete_session_plan: {
@@ -9582,17 +9910,73 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_discard_training_plan_draft: {
+        Args: { p_draft_id: string }
+        Returns: Json
+      }
+      mcp_draft_plan_change: {
+        Args: { p_operations: Json; p_plan_id?: string }
+        Returns: Json
+      }
+      mcp_draft_training_plan: {
+        Args: {
+          p_overlap?: string
+          p_plan: Json
+          p_request_id?: string
+          p_weeks: Json
+        }
+        Returns: Json
+      }
+      mcp_get_goals: { Args: never; Returns: Json }
+      mcp_gym_routines: {
+        Args: never
+        Returns: {
+          exercise_count: number
+          exercises: Json
+          id: string
+          is_public_template: boolean
+          made_by_claude: boolean
+          notes: string
+          notes_withheld: boolean
+          title: string
+          title_withheld: boolean
+          updated_at: string
+        }[]
+      }
+      mcp_gym_workouts: {
+        Args: { p_from: string; p_limit?: number; p_to: string }
+        Returns: {
+          duration_s: number
+          from_routine_id: string
+          id: string
+          notes: string
+          notes_withheld: boolean
+          set_count: number
+          sets: Json
+          started_at: string
+          title: string
+          title_withheld: boolean
+          volume_kg: number
+        }[]
+      }
+      mcp_hand_entered_runs: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          run_id: string
+        }[]
+      }
+      mcp_hidden_run_counts: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          hidden_count: number
+          week_start: string
+        }[]
+      }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {
-          calories: number
-          carbs_g: number
-          fat_g: number
-          item_name: string
-          meal_slot: string
-          protein_g: number
+          entry: Json
           repeated: boolean
-          started_at: string
         }[]
       }
       mcp_log_manual_run: {
@@ -9601,22 +9985,100 @@ export type Database = {
           followers_only: boolean
           id: string
           is_public: boolean
+          refusal: string
           repeated: boolean
           started_at: string
         }[]
       }
-      mcp_move_planned_workout: {
-        Args: { p_new_date: string; p_workout_id: string }
+      mcp_marked_done_workouts: {
+        Args: { p_from: string; p_to: string }
         Returns: {
-          from_date: string
-          swapped_workout_id: string
-          to_date: string
-          workout_id: string
+          kind: string
+          scheduled_date: string
+          target_distance_m: number
+        }[]
+      }
+      mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
+      mcp_personal_records: {
+        Args: never
+        Returns: {
+          achieved_at: string
+          best_time_s: number
+          distance: string
+          entered_by_hand: boolean
+          faster_hidden: boolean
+        }[]
+      }
+      mcp_plan_workouts: {
+        Args: {
+          p_from: string
+          p_plan_ids: string[]
+          p_race_only?: boolean
+          p_to: string
+        }
+        Returns: {
+          completed: boolean
+          completed_by_hidden_run: boolean
+          completed_run_distance_m: number
+          completed_run_id: string
+          completed_run_started_at: string
+          edited_by_coach: boolean
+          id: string
+          kind: string
+          notes: string
+          notes_withheld: boolean
+          pace_zone: string
+          phase: string
+          plan_id: string
+          race_name: string
+          race_name_withheld: boolean
+          race_priority: string
+          scheduled_date: string
+          skipped: boolean
+          steps: Json
+          target_distance_m: number
+          target_duration_seconds: number
+          target_pace_end_sec_per_km: number
+          target_pace_sec_per_km: number
+          target_rpe_max: number
+          target_rpe_min: number
+          week_index: number
         }[]
       }
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
+      }
+      mcp_run_laps: {
+        Args: { p_run_id: string }
+        Returns: {
+          lap: Json
+        }[]
+      }
+      mcp_run_motion: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          moving_time_s: number
+          run_id: string
+          splits_km: Json
+          splits_mi: Json
+        }[]
+      }
+      mcp_save_plan_change: {
+        Args: {
+          p_apply_without_coach?: boolean
+          p_confirmed?: boolean
+          p_draft_id: string
+        }
+        Returns: Json
+      }
+      mcp_session_plan_usage: {
+        Args: never
+        Returns: {
+          last_followed_at: string
+          plan_id: string
+          times_followed: number
+        }[]
       }
       mcp_session_workouts: {
         Args: {
@@ -9637,6 +10099,7 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_set_goals: { Args: { payload: Json }; Returns: Json }
       mcp_spend_tool_call: {
         Args: never
         Returns: {
@@ -9644,13 +10107,35 @@ export type Database = {
           retry_after_seconds: number
         }[]
       }
+      mcp_tool_failures_summary: { Args: { p_within?: string }; Returns: Json }
       mcp_tool_flags: { Args: never; Returns: Json }
+      mcp_training_plans: {
+        Args: never
+        Returns: {
+          end_date: string
+          goal_distance_m: number
+          goal_event: string
+          goal_time_seconds: number
+          id: string
+          name: string
+          paused_at: string
+          start_date: string
+          status: string
+          trimmed_at: string
+          written_by: string
+        }[]
+      }
       mcp_training_prefs: {
         Args: never
         Returns: {
           time_zone: string
           week_start_day: string
         }[]
+      }
+      mcp_undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
+      mcp_update_food_entry: {
+        Args: { changes: Json; p_id: string }
+        Returns: Json
       }
       mcp_update_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }
@@ -9659,6 +10144,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      mcp_water_intake: { Args: { p_day: string }; Returns: Json }
       merge_my_device_settings: {
         Args: {
           p_changes: Json
@@ -10062,6 +10548,8 @@ export type Database = {
       }
       publish_plan_to_library: { Args: { p_plan_id: string }; Returns: string }
       purge_stale_mcp_tool_calls: { Args: never; Returns: number }
+      purge_stale_plan_change_drafts: { Args: never; Returns: number }
+      purge_stale_training_plan_drafts: { Args: never; Returns: number }
       race_course_review_queue: {
         Args: never
         Returns: {
@@ -10224,6 +10712,26 @@ export type Database = {
           p_verifier_version: number
         }
         Returns: string
+      }
+      record_run_climb: {
+        Args: {
+          p_climb_m: number
+          p_run_id: string
+          p_track_url: string
+          p_track_version: string
+        }
+        Returns: boolean
+      }
+      record_run_motion: {
+        Args: {
+          p_moving_time_s: number
+          p_run_id: string
+          p_splits_km: Json
+          p_splits_mi: Json
+          p_track_url: string
+          p_track_version: string
+        }
+        Returns: boolean
       }
       record_run_signal_quality: {
         Args: {
@@ -10633,6 +11141,13 @@ export type Database = {
           started_at: string
         }[]
       }
+      save_session_plan: {
+        Args: { p_expected_updated_at: string; p_id: string; payload: Json }
+        Returns: {
+          status: string
+          updated_at: string
+        }[]
+      }
       saved_place_enabled: { Args: never; Returns: boolean }
       search_clubs: {
         Args: {
@@ -11019,6 +11534,14 @@ export type Database = {
           spend_id: string
         }[]
       }
+      start_drafted_plan: {
+        Args: {
+          p_apply_without_coach?: boolean
+          p_confirmed?: boolean
+          p_draft_id: string
+        }
+        Returns: Json
+      }
       strava_tracks_owed: {
         Args: { p_limit?: number; p_user_id: string }
         Returns: {
@@ -11079,6 +11602,7 @@ export type Database = {
         Returns: boolean
       }
       unblock_user: { Args: { p_target: string }; Returns: undefined }
+      undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
       unsend_direct_message: {
         Args: { p_message_id: string }

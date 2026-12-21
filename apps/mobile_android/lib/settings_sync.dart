@@ -9,6 +9,7 @@ import 'apple_watch_prefs_bridge.dart';
 import 'device_timezone.dart';
 import 'goals.dart';
 import 'preferences.dart';
+import 'run_goals.dart';
 import 'time_zone_pref.dart';
 import 'undo_queue.dart';
 
@@ -74,6 +75,7 @@ class SettingsSyncService extends ChangeNotifier {
   /// (privacy zones included) when [priorUserId] is known.
   Future<void> onSignedOut({String? priorUserId}) async {
     _settings = null;
+    _applied = null;
     _synced = false;
     await preferences.resetAccountScopedPrefs();
     if (priorUserId != null && priorUserId.isNotEmpty) {
@@ -93,21 +95,155 @@ class SettingsSyncService extends ChangeNotifier {
     try {
       final loaded = await _loadService();
       _settings = loaded;
-      _applyUniversal(loaded.universal);
-      _applyDevice(loaded.device);
-      _mirrorAppleWatchHrZones(loaded);
       _synced = true;
-      // Only a bag the server returned makes an absent voice key mean "on":
-      // a cache-only load after a reinstall is empty, not the runner's
-      // choice (decisions § 2656).
-      if (loaded.isServerHydrated) {
-        await preferences.markVoiceSettingsSynced();
-      }
-      await _syncTimeZone(loaded);
+      await _overlay(loaded);
     } catch (e) {
       debugPrint('[SettingsSyncService] settings load failed: $e');
       _settings = null;
       _synced = false;
+    }
+    notifyListeners();
+  }
+
+  /// Re-read both bags from the server and overlay what changed on another
+  /// device, on web or through a connector since they were last read. True
+  /// when the server answered. Loads the service when sign-in never did.
+  ///
+  /// [mayApply] is asked once the answer is in: false (a run has started since
+  /// the read began) leaves the phone's settings as they were and answers
+  /// false, so the refresh is made again once the run is over.
+  Future<bool> refresh({bool Function()? mayApply}) async {
+    final held = _settings;
+    if (held == null) {
+      await onSignedIn();
+      return _settings?.isServerHydrated ?? false;
+    }
+    final before = _applied ?? held.universal;
+    await held.load();
+    // Signed out, or another account signed in, while the read was out.
+    if (!identical(held, _settings)) return false;
+    if (!held.isServerHydrated) return false;
+    if (mayApply != null && !mayApply()) return false;
+    _clearRemoved(before, held.universal);
+    await _overlay(held);
+    notifyListeners();
+    return true;
+  }
+
+  /// The universal bag the phone's settings last reflected. What a removal is
+  /// judged against, and what the weekly figure last read was: [SettingsService]
+  /// replaces its own copy on every read, applied or not, so a read a run held
+  /// back would otherwise hide what changed elsewhere from the next one.
+  Map<String, dynamic>? _applied;
+
+  Future<void> _overlay(SettingsService loaded) async {
+    _applyUniversal(_withDeviceVoice(loaded));
+    _applyDevice(loaded.device);
+    _mirrorAppleWatchHrZones(loaded);
+    try {
+      await _applyGoals(loaded);
+    } catch (e) {
+      debugPrint('[SettingsSyncService] goals not synced: $e');
+    }
+    // Only a bag the server returned makes an absent voice key mean "on":
+    // a cache-only load after a reinstall is empty, not the runner's
+    // choice (decisions § 2656).
+    if (loaded.isServerHydrated) {
+      await preferences.markVoiceSettingsSynced();
+    }
+    await _syncTimeZone(loaded);
+    _applied = Map<String, dynamic>.of(loaded.universal);
+  }
+
+  /// The universal bag with this phone's own voice choices already over it, so
+  /// re-applying both bags on every resume never flips a cue off and on.
+  static Map<String, dynamic> _withDeviceVoice(SettingsService s) {
+    final out = Map<String, dynamic>.of(s.universal);
+    final enabled = s.device[SettingsKeys.voiceFeedbackEnabled];
+    if (enabled is bool) out[SettingsKeys.voiceFeedbackEnabled] = enabled;
+    final cues = s.device[SettingsKeys.voiceCueTypes];
+    final shared = out[SettingsKeys.voiceCueTypes];
+    if (cues is Map && shared is Map) {
+      out[SettingsKeys.voiceCueTypes] = {...shared, ...cues};
+    }
+    return out;
+  }
+
+  /// Reset the mirrors of keys another device removed. [_applyUniversal] reads
+  /// only the keys a bag holds, so a body weight cleared on web would
+  /// otherwise stay on the phone until sign-out.
+  void _clearRemoved(Map<String, dynamic> before, Map<String, dynamic> after) {
+    bool removed(String key) => before[key] != null && after[key] == null;
+    if (removed(SettingsKeys.bodyWeightKg)) preferences.setBodyWeightKg(null);
+    if (removed(SettingsKeys.carbsPerHour)) preferences.setCarbsPerHourG(null);
+    if (removed(SettingsKeys.fluidPerHour)) preferences.setFluidPerHourMl(null);
+    if (removed(SettingsKeys.showGym)) preferences.setShowGym(null);
+    if (removed(SettingsKeys.showNutrition)) preferences.setShowNutrition(null);
+  }
+
+  /// Make the phone's goals the account's. Goals this phone kept before they
+  /// lived in the settings bag, or that were set signed out, are moved across
+  /// first, and only over a bag the server returned: against a saved copy, a
+  /// figure set elsewhere since would read as unset and be replaced.
+  Future<void> _applyGoals(SettingsService s) async {
+    if (!preferences.goalsOnServer) {
+      if (!s.isServerHydrated) return;
+      final changes = goalMigrationChanges(
+        preferences.goals,
+        s.universal,
+        weeklyIsCopy: true,
+        weeklyLastSeen: (_applied ??
+            s.universalBeforeLoad)?[SettingsKeys.weeklyMileageGoalMetres],
+      );
+      if (changes != null) await s.updateUniversal(changes);
+      if (!identical(s, _settings)) return;
+      await preferences.setGoalsOnServer(true);
+    }
+    await preferences.replaceGoals(goalsFromBag(s.universal));
+  }
+
+  /// Whether the phone's goal [id] is its copy of the account's weekly
+  /// distance figure: before the phone's goals have moved to the account, the
+  /// first weekly goal with a distance is the one older builds kept in step
+  /// with `weekly_mileage_goal_m`, under a random id. Editing or deleting it
+  /// is editing or deleting that figure. Ask before the edit lands locally.
+  bool isWeeklyCopy(String id) {
+    if (preferences.goalsOnServer) return false;
+    for (final g in preferences.goals) {
+      if (g.period == GoalPeriod.week && (g.distanceMetres ?? 0) > 0) {
+        return g.id == id;
+      }
+    }
+    return false;
+  }
+
+  /// Save [goal] to the account, then show the account's list. [asWeekly]
+  /// ([isWeeklyCopy], asked before the edit) saves it as the weekly distance
+  /// goal. Throws with no session or on a refusal, changing nothing on the
+  /// phone; the caller decides what the runner keeps.
+  Future<void> saveGoal(RunGoal goal, {bool asWeekly = false}) {
+    final target = asWeekly
+        ? RunGoal(
+            id: kWeeklyGoalId,
+            period: goal.period,
+            title: goal.title,
+            distanceMetres: goal.distanceMetres,
+            timeSeconds: goal.timeSeconds,
+            avgPaceSecPerKm: goal.avgPaceSecPerKm,
+            runCount: goal.runCount,
+          )
+        : goal;
+    return _writeGoal(goalSaveChanges(target, newGoalId()));
+  }
+
+  Future<void> removeGoal(String id, {bool asWeekly = false}) =>
+      _writeGoal(goalRemoveChanges(asWeekly ? kWeeklyGoalId : id));
+
+  Future<void> _writeGoal(Map<String, dynamic> changes) async {
+    final s = await _ensureService();
+    await s.updateUniversal(changes);
+    if (preferences.goalsOnServer) {
+      await preferences.replaceGoals(goalsFromBag(s.universal));
     }
     notifyListeners();
   }
@@ -243,7 +379,40 @@ class SettingsSyncService extends ChangeNotifier {
     final s = await _ensureService();
     await s.updateUniversal(changes);
     _mirrorAppleWatchHrZones(s);
+    if (changes.containsKey(kRunGoalsKey) ||
+        changes.containsKey(SettingsKeys.weeklyMileageGoalMetres)) {
+      if (preferences.goalsOnServer) {
+        await preferences.replaceGoals(goalsFromBag(s.universal));
+      } else if (changes.containsKey(SettingsKeys.weeklyMileageGoalMetres)) {
+        await _followWeeklyFigure(
+            changes[SettingsKeys.weeklyMileageGoalMetres]);
+      }
+    }
     notifyListeners();
+  }
+
+  /// Before the phone's goals have moved to the account, keep its copy of the
+  /// weekly figure in step with a change made here, as older builds did: a
+  /// cleared figure must not come back from the copy when the goals move.
+  Future<void> _followWeeklyFigure(Object? metres) async {
+    String? copyId;
+    for (final g in preferences.goals) {
+      if (isWeeklyCopy(g.id)) copyId = g.id;
+    }
+    if (metres is! num || metres <= 0) {
+      if (copyId != null) await preferences.removeGoal(copyId);
+      return;
+    }
+    final copy = preferences.goals.where((g) => g.id == copyId).firstOrNull;
+    await preferences.upsertGoal(RunGoal(
+      id: copy?.id ?? newGoalId(),
+      period: GoalPeriod.week,
+      title: copy?.title,
+      distanceMetres: metres.toDouble(),
+      timeSeconds: copy?.timeSeconds,
+      avgPaceSecPerKm: copy?.avgPaceSecPerKm,
+      runCount: copy?.runCount,
+    ));
   }
 
   /// Merge [changes] into the device bag. See [updateUniversal].
@@ -363,40 +532,6 @@ class SettingsSyncService extends ChangeNotifier {
     if (nutrition is bool && nutrition != preferences.showNutrition) {
       preferences.setShowNutrition(nutrition);
     }
-    // Seed a weekly distance RunGoal from the universal bag value when
-    // the local list doesn't already have one. We never *replace* an
-    // existing local goal — the dashboard's editor is the richer
-    // surface (multi-target, monthly, etc.) and wins on edit. Pushing
-    // the *other* direction (local → bag) is handled in
-    // [pushWeeklyDistanceGoal].
-    final raw = prefs[SettingsKeys.weeklyMileageGoalMetres];
-    if (raw is num && raw > 0) {
-      final hasWeeklyDistance = preferences.goals.any((g) =>
-          g.period == GoalPeriod.week && g.distanceMetres != null);
-      if (!hasWeeklyDistance) {
-        preferences.upsertGoal(RunGoal(
-          id: newGoalId(),
-          period: GoalPeriod.week,
-          distanceMetres: raw.toDouble(),
-        ));
-      }
-    }
-  }
-
-  /// Push the user's *single* weekly-distance goal back to the universal
-  /// bag, or clear the bag when it's removed. Multi-target / monthly /
-  /// pace goals stay client-only — the bag scalar can't represent them.
-  Future<void> pushWeeklyDistanceGoal() async {
-    final s = await _ensureService();
-    final weekly = preferences.goals.firstWhere(
-      (g) => g.period == GoalPeriod.week && g.distanceMetres != null,
-      orElse: () => const RunGoal(id: '', period: GoalPeriod.week),
-    );
-    await s.updateUniversal(<String, dynamic>{
-      SettingsKeys.weeklyMileageGoalMetres:
-          weekly.distanceMetres == null ? null : weekly.distanceMetres!.round(),
-    });
-    notifyListeners();
   }
 
   void _applyDevice(Map<String, dynamic> prefs) {

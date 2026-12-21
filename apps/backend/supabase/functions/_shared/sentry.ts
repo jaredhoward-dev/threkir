@@ -79,6 +79,24 @@ export function withSentry(
   };
 }
 
+/// Reports a failure the handler answered itself, so withSentry never sees it.
+/// The caller passes an error it has already stripped (mcp/failures.ts). The
+/// breadcrumbs go too: the SDK records each fetch with its query string, which
+/// names the user. Waits for the send, as an isolate may stop after replying.
+export async function reportSafeFailure(efName: string, where: string, err: Error): Promise<void> {
+  if (!ensureInit()) return;
+  Sentry.withScope((scope) => {
+    scope.setTag('ef', efName);
+    scope.setTag('where', where);
+    scope.addEventProcessor((event) => {
+      delete event.breadcrumbs;
+      return event;
+    });
+    Sentry.captureException(err);
+  });
+  await Sentry.flush(2000);
+}
+
 export function captureException(err: unknown, efName: string, ctx?: Record<string, unknown>) {
   if (!ensureInit()) {
     console.error(

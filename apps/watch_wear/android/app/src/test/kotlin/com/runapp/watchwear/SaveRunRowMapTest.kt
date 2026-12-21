@@ -104,6 +104,23 @@ class SaveRunRowMapTest {
         assertEquals("my-run-id-42", row[RunRow.COL_EXTERNAL_ID])
     }
 
+    @Test fun `the climb is a column when known and omitted when not`() {
+        fun row(climbM: Double?) = buildSaveRunRowMap(
+            runId = "abc",
+            uid = "u",
+            startedAtIso = "2026-01-01T00:00:00Z",
+            durationS = 60,
+            distanceM = 1000.0,
+            trackPath = "u/abc.json.gz",
+            metadata = null,
+            isPublic = null,
+            climbM = climbM,
+        )
+        assertEquals(212.0, row(212.0)[RunRow.COL_ELEVATION_GAIN_M])
+        assertEquals(0.0, row(0.0)[RunRow.COL_ELEVATION_GAIN_M])
+        assertFalse(row(null).containsKey(RunRow.COL_ELEVATION_GAIN_M))
+    }
+
     @Test fun `is_public OMITTED when caller passes null`() {
         // Null privacy default → omit the column entirely so the DB
         // default (false / private) applies. Sending `null`

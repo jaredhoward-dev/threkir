@@ -45,6 +45,8 @@ import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
+import 'missing_run_pull.dart' show pullChangedRuns;
+import 'server_refresh.dart';
 import 'settings_cache.dart';
 import 'session_resume_store.dart';
 import 'settings_sync.dart';
@@ -62,6 +64,7 @@ import 'training_service.dart';
 import 'today_widget.dart' show TodayWidgetBridge;
 import 'watch_ingest.dart';
 import 'watch_ingest_queue.dart';
+import 'water_days.dart';
 import 'wear_auth_bridge.dart';
 import 'wear_routes_bridge.dart';
 import 'watch_park_courses.dart' show WatchParkCourses;
@@ -440,6 +443,7 @@ void main() async {
       runStore: store,
       routeStore: routeStore,
     ),
+    waterDays: api == null ? null : WaterDays.of(api),
   );
   syncService.start();
   // An import the app was closed in carries on; a finished one nobody has
@@ -455,6 +459,33 @@ void main() async {
   final training = TrainingService()
     ..followRunsLanded(Listenable.merge([store.landed, watchQueue.landed]));
   final heartRate = BleHeartRate();
+  final serverApi = api;
+  if (serverApi != null) {
+    late final ServerRefresh refresh;
+    Future<bool> readRuns() async {
+      var applied = true;
+      await pullChangedRuns(serverApi, store, prefs,
+          mayApply: () => applied = refresh.mayApply);
+      return applied;
+    }
+
+    refresh = ServerRefresh(
+      reads: {
+        if (settingsSync case final sync?)
+          'settings': () => sync.refresh(mayApply: () => refresh.mayApply),
+        'runs': readRuns,
+        'water': WaterDays.of(serverApi).send,
+      },
+      onServerReached: ({required forced}) =>
+          training.serverMayHaveChanged(shareReadsOut: !forced),
+      signedIn: () => serverApi.userId != null,
+      busy: runSessionBusy,
+    )..start();
+    registerActiveServerRefresh(refresh);
+    // The launch itself reads the settings and the plan already. Through the
+    // refresh, so a run recovered at launch is not written under.
+    unawaited(refresh.refresh(force: true, only: const {'runs'}));
+  }
   // Kick off auto-reconnect in the background. If the user has paired a
   // strap previously, HR is ready when they tap Start; otherwise it's a
   // no-op and the run records without HR.
@@ -593,6 +624,8 @@ void main() async {
         // The active plan saved for offline reads (today's workout on Home,
         // the Run tab and the dashboard) belongs to the departing account.
         unawaited(clearActivePlanCache());
+        // Water taps still waiting to be sent go too, as unsynced food does.
+        unawaited(WaterDays.of(apiNonNull).clear());
         // Unsent message drafts, and the kudos and follows remembered this
         // session, are the departing account's too (issue #1374 round 2).
         DmDrafts.clear();

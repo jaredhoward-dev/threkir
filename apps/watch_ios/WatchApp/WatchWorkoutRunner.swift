@@ -73,6 +73,10 @@ struct WorkoutReview: Codable, Equatable {
     let planWorkoutId: String
     let adherence: String
     let steps: [WorkoutStepResultRecord]
+    /// The workout's `scheduled_date` as the watch held it when the run
+    /// started (`yyyy-MM-dd`), the phone's `metadata.plan_workout_date`. Nil
+    /// on a checkpoint written by an older build.
+    var planWorkoutDate: String? = nil
 }
 
 /// What the running screen shows about the workout.
@@ -184,6 +188,7 @@ final class WatchWorkoutRunner {
         if let duration = step.durationSeconds {
             warningHit = duration - stepSecs <= 10 && duration > 20
         } else {
+            // Zero on an open step, which then never warns.
             let target = Double(step.distanceMetres ?? 0)
             warningHit = target - stepDistance <= 50 && target > 100
         }
@@ -201,6 +206,7 @@ final class WatchWorkoutRunner {
 
         while !isComplete {
             let cur = steps[idx]
+            if cur.isOpen { break }
             let hit: Bool
             if let duration = cur.durationSeconds {
                 hit = stepSecs >= duration
@@ -221,11 +227,14 @@ final class WatchWorkoutRunner {
     }
 
     /// Results so far, the step in progress included as `skipped`: the
-    /// crash-recovery shape the phone writes on every in-progress save.
+    /// crash-recovery shape the phone writes on every in-progress save. An
+    /// open step is complete however long it lasted.
     func snapshotResults() -> [WorkoutStepResultRecord] {
         var out = results
         if !isComplete, hasTotals {
-            out.append(result(idx, steps[idx], stepDistance, stepElapsed, Self.skipped))
+            let step = steps[idx]
+            let status = step.isOpen ? Self.completed : Self.skipped
+            out.append(result(idx, step, stepDistance, stepElapsed, status))
         }
         return out
     }
@@ -236,7 +245,8 @@ final class WatchWorkoutRunner {
     func adherence() -> String {
         let rs = snapshotResults()
         if rs.isEmpty { return "abandoned" }
-        var short = rs.count < steps.count
+        // A session the phone cut to fit the watch was not run in full.
+        var short = rs.count < steps.count || (workout.totalSteps ?? 0) > steps.count
         for r in rs {
             if r.status == Self.skipped {
                 short = true
@@ -252,7 +262,12 @@ final class WatchWorkoutRunner {
     }
 
     func review() -> WorkoutReview {
-        WorkoutReview(planWorkoutId: workout.planWorkoutId, adherence: adherence(), steps: snapshotResults())
+        WorkoutReview(
+            planWorkoutId: workout.planWorkoutId,
+            adherence: adherence(),
+            steps: snapshotResults(),
+            planWorkoutDate: workout.scheduledDate
+        )
     }
 
     /// Signed drift in s/km (positive = slower) when the step is paced and

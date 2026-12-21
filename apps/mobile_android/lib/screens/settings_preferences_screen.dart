@@ -18,7 +18,6 @@ import 'package:ui_kit/ui_kit.dart'
 import '../adaptive_width.dart';
 import '../dashboard_layout.dart';
 import '../disclosure.dart';
-import '../goals.dart';
 import '../hr_prescription_gate.dart';
 import '../hr_zones.dart'
     show kMaxHrBpmMax, kMaxHrBpmMin, kRestingHrBpmMax, kRestingHrBpmMin;
@@ -1535,31 +1534,9 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     if (picked == null) return;
     if (picked == -1.0) {
       await _putUniversal(SettingsKeys.weeklyMileageGoalMetres, null);
-      final existing = widget.preferences.goals.firstWhere(
-        (g) => g.period == GoalPeriod.week && g.distanceMetres != null,
-        orElse: () => const RunGoal(id: '', period: GoalPeriod.week),
-      );
-      if (existing.id.isNotEmpty) {
-        await widget.preferences.removeGoal(existing.id);
-      }
     } else {
-      final metres = weeklyGoalFromInput(picked, unit, stored)!;
-      await _putUniversal(SettingsKeys.weeklyMileageGoalMetres, metres);
-      final existing = widget.preferences.goals.firstWhere(
-        (g) => g.period == GoalPeriod.week && g.distanceMetres != null,
-        orElse: () => const RunGoal(id: '', period: GoalPeriod.week),
-      );
-      await widget.preferences.upsertGoal(
-        RunGoal(
-          id: existing.id.isEmpty ? newGoalId() : existing.id,
-          period: GoalPeriod.week,
-          distanceMetres: metres.toDouble(),
-          title: existing.title,
-          timeSeconds: existing.timeSeconds,
-          avgPaceSecPerKm: existing.avgPaceSecPerKm,
-          runCount: existing.runCount,
-        ),
-      );
+      await _putUniversal(SettingsKeys.weeklyMileageGoalMetres,
+          weeklyGoalFromInput(picked, unit, stored)!);
     }
   }
 

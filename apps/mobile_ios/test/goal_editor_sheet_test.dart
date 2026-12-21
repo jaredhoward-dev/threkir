@@ -46,7 +46,8 @@ Future<_CountingPrefs> _makeCountingPrefs() async {
 class _ThrowingSync extends SettingsSyncService {
   _ThrowingSync(Preferences prefs) : super(preferences: prefs);
   @override
-  Future<void> pushWeeklyDistanceGoal() async => throw Exception('roam down');
+  Future<void> saveGoal(RunGoal goal, {bool asWeekly = false}) async =>
+      throw Exception('roam down');
 }
 
 Future<void> _pumpWithSync(
@@ -339,6 +340,53 @@ void main() {
       // The roam threw, but the local save committed and the sheet popped.
       expect(result, 'Goal saved');
       expect(prefs.goals, isNotEmpty);
+    });
+
+    testWidgets(
+        'an edit the account will not take is put back, the runner is told, '
+        'and the sheet stays open', (tester) async {
+      final prefs = await _makePrefs();
+      await prefs.setGoalsOnServer(true);
+      const before =
+          RunGoal(id: 'g1', period: GoalPeriod.week, runCount: 3);
+      await prefs.upsertGoal(before);
+      await tester.binding.setSurfaceSize(const Size(400, 900));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () => showGoalEditorSheet(ctx,
+                    preferences: prefs,
+                    settingsSync: _ThrowingSync(prefs),
+                    existing: before),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final distanceField = find.ancestor(
+        of: find.textContaining('km'),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(distanceField.first, '10');
+      await tester.ensureVisible(find.text('Save'));
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.textContaining("Couldn't save the goal"), findsOneWidget);
+      expect(prefs.goals.single.distanceMetres, isNull,
+          reason: 'the phone goes back to the goal the account still holds');
+      expect(prefs.goals.single.runCount, 3);
+      expect(find.text('Save'), findsOneWidget, reason: 'the sheet stays open');
+      await tester.pump(const Duration(seconds: 4));
     });
 
     testWidgets('a failed local save surfaces a banner and keeps the sheet open',

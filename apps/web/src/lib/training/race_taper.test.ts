@@ -4,7 +4,7 @@ import type { PlanRace } from './plan_races';
 import { raceTaperAdjustments, raceTaperPatch, raceTaperProposals, type RaceTaperWorkout } from './race_taper';
 
 function race(date: string, priority: 'A' | 'B' | 'C', distanceM: number | null): PlanRace {
-	return { date, name: `race-${date}`, priority, distanceM, goalTimeSec: null, workoutId: `r-${date}` };
+	return { date, name: `race-${date}`, priority, distanceM, goalTimeSec: null, workoutId: `r-${date}`, skipped: false };
 }
 
 function wo(id: string, scheduledDate: string, kind: string, targetDistanceM: number | null, extra: Partial<RaceTaperWorkout> = {}): RaceTaperWorkout {
@@ -131,6 +131,12 @@ test('raceTaperProposals: a race already run, or an A race, gets no window', () 
 		raceTaperProposals({ workouts, races: [race('2027-04-04', 'A', 42195)], today: TODAY }),
 		[]
 	);
+});
+
+test('raceTaperProposals: a race the runner skipped gets no window', () => {
+	const workouts = [wo('w-int', '2027-04-02', 'interval', 10000), wo('w-tmp', '2027-04-06', 'tempo', 8000)];
+	assert.deepEqual(raceTaperProposals({ workouts, races: [{ ...springHalf, skipped: true }], today: TODAY }), []);
+	assert.ok(raceTaperProposals({ workouts, races: [springHalf], today: TODAY }).length > 0);
 });
 
 test('raceTaperProposals: overlapping windows take the stronger rule', () => {

@@ -543,6 +543,10 @@ Fully offline by construction — no GPS/recorder stream. Instantiation reads lo
 
 **Defer; ship mobile + web only this round.** The watch clients are a *wrist-only complement, not a pocket-app mirror*. A gym session is a stationary, two-hands-near-the-phone activity where the phone is glanceable on the floor by the rack — the opposite of running (phone pocketed, wrist is the only surface), which is *why* the run watch follow-along earns its place. Reps/load number entry on a 1.4" screen is exactly the fiddly interaction the watch scope rule pushes to the phone. A new Compose-for-Wear + SwiftUI screen, a new sync path (watches don't carry `LocalRoutineStore`), and a phone↔watch handoff are disproportionate cost. **Trigger to reopen:** a minimal wrist **rest-timer + set-advance haptic** *only if* mobile data shows users executing routines away from their phone. Record this one-liner in **both** `apps/watch_wear/CLAUDE.md` and `apps/watch_ios/CLAUDE.md` scope sections so a future session doesn't re-litigate it.
 
+## Connected assistants (Claude)
+
+A connected assistant reads the gym log and the runner's own routines, and, behind `mcp_gym_write`, creates routines and deletes the ones it created (issue #1672, decisions § 3118; tools in `apps/backend/supabase/functions/mcp/gym_tools.ts`, functions in migration `20280315100000`, reference in [api_database.md](../backend/api_database.md)). A routine it creates is an ordinary personal routine, so every surface above shows and runs it unchanged. Loads go in each set's own field, converted to kg from the `kg` or `lb` the payload names; a load written into an exercise name, title or note is refused, so the guided runner always has a target to log against. `create_session_plan` refuses a lifting session with loads and names `create_gym_routine`.
+
 ## Persistence
 
 | What | Where | Notes |

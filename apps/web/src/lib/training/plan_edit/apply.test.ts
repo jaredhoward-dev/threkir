@@ -325,7 +325,7 @@ test('a race already run keeps its recovery window protected from a scale-up', (
 test('a race in a neighbouring block holds the workouts its window reaches', () => {
 	const base = fixture();
 	const nearby = [
-		{ date: '2026-10-21', name: null, priority: 'C' as const, distanceM: 10_000, goalTimeSec: null, workoutId: 'elsewhere' },
+		{ date: '2026-10-21', name: null, priority: 'C' as const, distanceM: 10_000, goalTimeSec: null, workoutId: 'elsewhere', skipped: false },
 	];
 	// A C race on Wednesday 10-21 in another block: Thursday's easy run (10-22)
 	// is in its two-day recovery, Saturday's (10-24) is not.

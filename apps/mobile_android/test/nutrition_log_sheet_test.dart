@@ -45,6 +45,7 @@ class _ThrowingFoodStore extends LocalFoodStore {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
     bool isPublic = false,
   }) async {
     throw StateError('disk write failed');
@@ -416,6 +417,31 @@ void main() {
       expect(find.textContaining('No product found'), findsNothing);
       expect(find.textContaining('Scan failed'), findsNothing);
       expect(f.store.rows, isEmpty);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a picked product is kept on the entry as its product reference',
+      (tester) async {
+    final f = await _store('product_');
+    try {
+      await tester.pumpWidget(
+          _host(f.store, fetcher: (u) async => jsonEncode(_sample)));
+      await tester.pump();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Search for a food'), 'oats');
+      await tester.pump(const Duration(milliseconds: 400));
+      await pumpUntil(tester, () => tester.any(find.text('Rolled Oats')),
+          describe: 'the result to render');
+      await tester.tap(find.text('Rolled Oats'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+      await pumpUntil(tester, f.persisted, describe: 'the entry to persist');
+      expect(f.store.rows.single['product_ref'], 'off:111');
+      expect(f.store.rows.single['external_id'], isNull);
     } finally {
       f.dir.deleteSync(recursive: true);
     }

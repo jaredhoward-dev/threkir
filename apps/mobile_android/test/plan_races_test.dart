@@ -206,4 +206,59 @@ void main() {
       ['w-houston', 'C'],
     ]);
   });
+
+  test('nextRace: a skipped race keeps its place in the list but gets no countdown',
+      () {
+    final skippedTwoOceans = PlanRaceWorkout(
+      id: 'w-two-oceans',
+      scheduledDate: '2027-04-04',
+      kind: 'race',
+      raceName: 'Two Oceans Ultra',
+      racePriority: 'B',
+      targetDistanceM: 56000,
+      targetDurationSeconds: 23400,
+      skipped: true,
+    );
+    final races = _races([_comrades, skippedTwoOceans, _parkrun]);
+    expect([
+      for (final r in races) [r.workoutId, r.skipped]
+    ], [
+      ['w-parkrun', false],
+      ['w-two-oceans', true],
+      ['w-comrades', false],
+    ]);
+    expect(nextRace(races, '2027-02-07')?.workoutId, 'w-comrades');
+    const skippedComrades = PlanRaceWorkout(
+      id: 'w-comrades',
+      scheduledDate: '2027-06-13',
+      kind: 'race',
+      raceName: 'Comrades',
+      skipped: true,
+    );
+    final goalSkipped = _races([skippedComrades]);
+    expect(goalSkipped.length, 1,
+        reason: 'a skipped goal race is not replaced by a synthetic one');
+    expect(nextRace(goalSkipped, '2027-06-01'), isNull);
+  });
+
+  test(
+      'raceCountdownDate: the next race, else the end date, and nothing when the end-date race was skipped',
+      () {
+    final races = _races([_comrades, _twoOceans]);
+    expect(raceCountdownDate(races, '2027-06-13', '2027-03-01'), '2027-04-04');
+    expect(raceCountdownDate(races, '2027-06-13', '2027-04-05'), '2027-06-13');
+    expect(raceCountdownDate(races, '2027-06-13', '2027-06-14'), '2027-06-13',
+        reason: 'a race behind the runner still reads as past');
+    const skippedComrades = PlanRaceWorkout(
+      id: 'w-comrades',
+      scheduledDate: '2027-06-13',
+      kind: 'race',
+      raceName: 'Comrades',
+      skipped: true,
+    );
+    final goalSkipped = _races([skippedComrades, _twoOceans]);
+    expect(raceCountdownDate(goalSkipped, '2027-06-13', '2027-03-01'),
+        '2027-04-04');
+    expect(raceCountdownDate(goalSkipped, '2027-06-13', '2027-04-05'), isNull);
+  });
 }

@@ -150,6 +150,16 @@ test('the run-detail elevation cell is gated on a track that measured altitude',
 	);
 });
 
+test('the /runs card reads the stored climb through the one reader', () => {
+	const list = readFileSync(resolve(import.meta.dirname, '../../routes/runs/+page.svelte'), 'utf-8');
+	assert.match(list, /\{@const climbM = storedElevationGainM\(run\)\}/);
+	assert.doesNotMatch(
+		list,
+		/\belevation_m\b/,
+		'a recorded run stores its climb in the column only, so a card reading the metadata key shows none',
+	);
+});
+
 test('the key-stats grid renders the derived cell list, and counts itself from it', () => {
 	assert.match(
 		page,

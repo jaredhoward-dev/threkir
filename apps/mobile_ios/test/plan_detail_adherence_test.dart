@@ -65,6 +65,7 @@ class _FakeTraining extends TrainingService {
     PlanWorkoutRaceFields? race,
     PlanWorkoutRange? rpe,
     PlanWorkoutRange? hr,
+    PlanWorkoutSteps? steps,
   }) async {
     final distanceM = targets?.distanceM;
     if (distanceM != null) updated[workoutId] = distanceM;

@@ -1560,6 +1560,49 @@ void main() {
       expect(find.text('Check the duration'), findsNothing);
     });
 
+    // Reason: a typed 10-minute 5 km used to save, and became the 5 km record
+    // (issue #1672 G6).
+    testWidgets('the edit dialog refuses a time nobody has run', (tester) async {
+      final run = _run(distanceMetres: 5000);
+      await _pump(tester, run);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.enterText(find.widgetWithText(TextField, '25'), '10');
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.textContaining('faster than anyone has ever covered this distance'),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 8));
+    });
+
+    testWidgets('an older run past the bound keeps its notes editable',
+        (tester) async {
+      final run = _run(
+        distanceMetres: 5000,
+        duration: const Duration(minutes: 10),
+      );
+      await _pump(tester, run);
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(
+        find.textContaining('faster than anyone has ever covered this distance'),
+        findsNothing,
+      );
+      await tester.pump(const Duration(seconds: 8));
+    });
+
     testWidgets('renders activity type label', (tester) async {
       final run = _run(title: 'Easy run');
       await _pump(tester, run);

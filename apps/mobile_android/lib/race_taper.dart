@@ -297,7 +297,8 @@ List<RaceTaperChange> raceTaperProposals({
   final candidates = [
     for (final r in races)
       if ((r.priority == 'B' || r.priority == 'C') &&
-          r.date.compareTo(today) > 0)
+          r.date.compareTo(today) > 0 &&
+          !r.skipped)
         r,
   ];
   final changes = <RaceTaperChange>[];

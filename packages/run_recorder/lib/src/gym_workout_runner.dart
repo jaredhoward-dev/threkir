@@ -12,6 +12,9 @@ class GymRunnerStep {
   final int? targetRepsMin;
   final int? targetRepsMax;
   final double? targetWeightKg;
+
+  /// A load as a share of the runner's max, for a set with no weight.
+  final double? targetPercent1rm;
   final double? targetRpe;
   final int? restS;
   final int? targetDurationS;
@@ -26,6 +29,7 @@ class GymRunnerStep {
     this.targetRepsMin,
     this.targetRepsMax,
     this.targetWeightKg,
+    this.targetPercent1rm,
     this.targetRpe,
     this.restS,
     this.targetDurationS,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -16,6 +18,7 @@ import '../training_labels.dart';
 import '../training_service.dart';
 import '../typed_decimal.dart';
 import '../workout_prescription.dart';
+import '../workout_structure.dart';
 import 'full_screen_form.dart';
 import 'workout_move_sheet.dart';
 import '../screen_names.dart';
@@ -147,6 +150,46 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
         _hrMaxCtl.text,
       ].join('\u0000');
 
+  /// What the steps become with the kind, distance and pace typed so far.
+  /// The form doesn't show them, so [build] says when a save would clear them.
+  WorkoutStructure? _stepsAfter(double? distanceM, int? paceSecPerKm) =>
+      structureAfterTargetEdit(
+        widget.workout.structure,
+        from: (
+          kind: widget.workout.kind,
+          distanceM: widget.workout.targetDistanceM,
+          paceSecPerKm: widget.workout.targetPaceSecPerKm,
+        ),
+        to: (
+          kind: workoutKindDbValue(_kind),
+          distanceM: distanceM,
+          paceSecPerKm: paceSecPerKm,
+        ),
+      );
+
+  /// The pace as typed, or the stored one while the field is untouched or
+  /// does not parse yet.
+  int? _typedPaceSecPerKm() {
+    final text = _paceCtl.text.trim();
+    if (text == _initialPaceText) return widget.workout.targetPaceSecPerKm;
+    if (text.isEmpty) return null;
+    final perUnit = _parsePaceMmSs(text);
+    return perUnit == null
+        ? widget.workout.targetPaceSecPerKm
+        : (perUnit / _kmPerUnit).round();
+  }
+
+  double? _typedDistanceM() {
+    final text = _distanceCtl.text.trim();
+    if (text == _initialDistanceText) return widget.workout.targetDistanceM;
+    final v = parseTypedDecimal(text);
+    return v == null || v <= 0 ? null : v * _metresPerUnit;
+  }
+
+  bool get _clearsSteps =>
+      readWorkoutStructure(widget.workout.structure) != null &&
+      _stepsAfter(_typedDistanceM(), _typedPaceSecPerKm()) == null;
+
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
 
@@ -200,12 +243,17 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 hintText: l10n.workoutEditDistanceHint,
                 errorText: _distanceError,
               ),
-              onChanged: (_) {
-                if (_distanceError != null) {
-                  setState(() => _distanceError = null);
-                }
-              },
+              onChanged: (_) => setState(() => _distanceError = null),
             ),
+            if (_clearsSteps)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  l10n.workoutEditClearsSteps,
+                  key: const Key('workoutEditClearsSteps'),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
             TextField(
               key: const Key('workoutEditPace'),
               controller: _paceCtl,
@@ -216,11 +264,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
                 hintText: l10n.workoutEditPaceHint,
                 errorText: _paceError,
               ),
-              onChanged: (_) {
-                if (_paceError != null) {
-                  setState(() => _paceError = null);
-                }
-              },
+              onChanged: (_) => setState(() => _paceError = null),
             ),
             if (_kind != WorkoutKind.rest) ..._targetRangeFields(l10n),
             if (_kind == WorkoutKind.race) ..._raceFields(l10n),
@@ -500,6 +544,13 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
       return;
     }
 
+    final stored = widget.workout.structure;
+    final steps = _stepsAfter(distanceM, paceSecPerKm);
+    final stepsChanged = stored != null &&
+        (steps == null ||
+            jsonEncode(steps.toJson()) !=
+                jsonEncode(readWorkoutStructure(stored)?.toJson()));
+
     setState(() {
       _saving = true;
       _error = null;
@@ -522,6 +573,7 @@ class _WorkoutEditSheetState extends State<_WorkoutEditSheet> {
         hr: isRest || !widget.hrPrescription
             ? null
             : (min: hr.min, max: hr.max),
+        steps: stepsChanged ? (value: steps) : null,
       ).timeout(kBackendLoadTimeout);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {

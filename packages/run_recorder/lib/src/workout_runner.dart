@@ -135,6 +135,7 @@ class WorkoutRunner {
   double get progressFraction {
     final s = currentStep;
     if (s == null) return 1.0;
+    if (s.open) return 0;
     if (s.isDurationBased) {
       final target = s.targetDurationSec!;
       if (target <= 0) return 1.0;
@@ -155,7 +156,7 @@ class WorkoutRunner {
 
   PaceAdherence get paceAdherence {
     final s = currentStep;
-    if (s == null || !s.paced) return PaceAdherence.onPace;
+    if (s == null || !s.gradesPace) return PaceAdherence.onPace;
     final actual = stepLivePaceSecPerKm;
     if (actual == null) return PaceAdherence.onPace;
     final diff = actual - s.targetPaceSecPerKm; // positive = slower
@@ -210,7 +211,7 @@ class WorkoutRunner {
     if (!_firedHalfway &&
         halfwayHit &&
         step.kind == WorkoutStepKind.rep &&
-        step.paced) {
+        step.gradesPace) {
       _firedHalfway = true;
       _events.add(StepProgressEvent(
         step: step,
@@ -269,6 +270,8 @@ class WorkoutRunner {
     // (each iteration increments _idx).
     while (!isComplete) {
       final cur = steps[_idx];
+      // An open step has no target: it lasts until the runner skips or stops.
+      if (cur.open) break;
       final hit = cur.isDurationBased
           ? stepElapsed.inSeconds >= cur.targetDurationSec!
           : stepDistanceMetres >= cur.targetDistanceMetres;
@@ -336,7 +339,9 @@ class WorkoutRunner {
         step: steps[_idx],
         actualDistance: stepDistanceMetres,
         actualElapsed: stepElapsed,
-        status: WorkoutStepStatus.skipped,
+        status: steps[_idx].open
+            ? WorkoutStepStatus.completed
+            : WorkoutStepStatus.skipped,
       ));
     }
     return out;
@@ -527,6 +532,13 @@ class WorkoutStep {
   // intervals are effort-led, not a pace test. [targetPaceSecPerKm] still
   // carries the plan's easy pace for distance estimates.
   final bool paced;
+  // A session with no size of its own ("as you feel", only a note): the step
+  // never ends by itself and is complete however long it lasted.
+  final bool open;
+  // The pace word an older row stored that nothing here can turn into a pace.
+  // [targetPaceSecPerKm] is then only an estimate, so the step is not graded
+  // and a screen shows the word instead of a pace nobody chose.
+  final String? unknownPace;
 
   const WorkoutStep({
     required this.kind,
@@ -538,7 +550,11 @@ class WorkoutStep {
     this.toleranceSecPerKm = 10,
     required this.label,
     this.paced = true,
+    this.open = false,
+    this.unknownPace,
   });
+
+  bool get gradesPace => paced && unknownPace == null;
 
   bool get isDurationBased =>
       targetDurationSec != null && targetDurationSec! > 0;
@@ -660,16 +676,35 @@ class WorkoutAbandonedEvent extends WorkoutExecEvent {
 /// - [fallbackDistanceMetres] / [fallbackPaceSecPerKm] —
 ///   `plan_workouts.target_distance_m` and `target_pace_sec_per_km`,
 ///   used when [structure] is null.
+/// - [fallbackDurationSec] — `target_duration_seconds`, used when there is no
+///   structure and no distance: one timed step.
+/// - [openWhenEmpty] — with none of those, return one [WorkoutStep.open] step
+///   instead of nothing, for a session that only says what to do in a note.
 List<WorkoutStep> expandWorkoutSteps({
   required Map<String, dynamic>? structure,
   required Map<String, int> paces,
   required int toleranceSecPerKm,
   double? fallbackDistanceMetres,
   int? fallbackPaceSecPerKm,
+  int? fallbackDurationSec,
+  bool openWhenEmpty = false,
 }) {
   if (structure == null || structure.isEmpty) {
     if (fallbackDistanceMetres == null || fallbackDistanceMetres <= 0) {
-      return const [];
+      final timed = fallbackDurationSec != null && fallbackDurationSec > 0;
+      if (!timed && !openWhenEmpty) return const [];
+      return [
+        WorkoutStep(
+          kind: WorkoutStepKind.steady,
+          targetDistanceMetres: 0,
+          targetDurationSec: timed ? fallbackDurationSec : null,
+          targetPaceSecPerKm: fallbackPaceSecPerKm ?? paces['easy'] ?? 360,
+          toleranceSecPerKm: toleranceSecPerKm,
+          label: 'Steady',
+          paced: fallbackPaceSecPerKm != null,
+          open: !timed,
+        ),
+      ];
     }
     return [
       WorkoutStep(
@@ -696,6 +731,22 @@ List<WorkoutStep> expandWorkoutSteps({
     return paces[fallbackKey ?? 'easy'] ?? 360;
   }
 
+  num? readNumber(Object? v) => v is num && v.isFinite ? v : null;
+
+  // With an empty bag every word resolves to the default, so only the words
+  // the bag is built from are known whatever the bag holds.
+  const knownPaces = {
+    'easy', 'jog', 'walk', 'marathon', 'tempo', 'interval', 'repetition', //
+  };
+  String? unknownPaceOf(Map block) {
+    final word = block['pace_sec_per_km'] ?? block['pace'];
+    return word is String &&
+            !knownPaces.contains(word) &&
+            !paces.containsKey(word)
+        ? word
+        : null;
+  }
+
   // Walk-run sessions (recovery_pace == 'walk') relabel the work/rest
   // intervals as Run / Walk and tag the rest step as a walk so the
   // recorder's TTS announces "Run"/"Walk" instead of "Rep"/"Recovery"
@@ -720,8 +771,8 @@ List<WorkoutStep> expandWorkoutSteps({
     int? repIndex,
     int? repTotal,
   }) {
-    final dist = (block['distance_m'] as num?)?.toDouble();
-    final dur = (block['duration_s'] as num?)?.toInt();
+    final dist = readNumber(block['distance_m'])?.toDouble();
+    final dur = readNumber(block['duration_s'])?.toInt();
     if (dist != null && dist > 0) {
       return WorkoutStep(
         kind: kind,
@@ -732,6 +783,7 @@ List<WorkoutStep> expandWorkoutSteps({
         toleranceSecPerKm: toleranceSecPerKm,
         label: label,
         paced: !isWalkRun,
+        unknownPace: unknownPaceOf(block),
       );
     }
     if (dur != null && dur > 0) {
@@ -745,6 +797,7 @@ List<WorkoutStep> expandWorkoutSteps({
         toleranceSecPerKm: toleranceSecPerKm,
         label: label,
         paced: !isWalkRun,
+        unknownPace: unknownPaceOf(block),
       );
     }
     return null;
@@ -770,7 +823,7 @@ List<WorkoutStep> expandWorkoutSteps({
   // Both shapes can now use `duration_s` instead of `distance_m` for
   // either the rep or the recovery (v2 time-based reps).
   if (repeats is Map) {
-    final count = (repeats['count'] as num?)?.toInt() ?? 0;
+    final count = readNumber(repeats['count'])?.toInt() ?? 0;
     if (count > 0) {
       Map repBlock;
       Map? recBlock;

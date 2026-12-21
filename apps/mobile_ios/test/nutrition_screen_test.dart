@@ -10,6 +10,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart' show ListCard, StatusPill;
 
 import '../lib/l10n/gen/app_localizations.dart';
@@ -141,6 +142,7 @@ void main() {
   group('macro ring rendering', _ringRenderingTests);
   group('diary day navigation', _diaryDayTests);
   group('a keep-alive tab that tracks reality', _livenessTests);
+  group('water kept on the account', _serverWaterTests);
 
   setUpAll(() => initializeDateFormatting());
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -907,6 +909,31 @@ void _diaryDayTests() {
     }
   });
 
+  testWidgets('an entry dated tomorrow opens tomorrow, and no day past it',
+      (tester) async {
+    final f = await _store('day_ahead_');
+    final n = DateTime.now();
+    await tester.runAsync(() => f.store.createLocal(
+          startedAt: DateTime(n.year, n.month, n.day + 1, 8),
+          itemName: 'Race breakfast',
+          mealSlot: 'breakfast',
+          calories: 500,
+        ));
+    try {
+      await tester.pumpWidget(_app(f.store));
+      await tester.pump();
+      expect(find.text('Race breakfast'), findsNothing);
+      await tester.tap(find.byTooltip('Next day'));
+      await tester.pump();
+      expect(find.text('Race breakfast'), findsOneWidget);
+      final next = tester.widget<IconButton>(find.ancestor(
+          of: find.byTooltip('Next day'), matching: find.byType(IconButton)));
+      expect(next.onPressed, isNull);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('stepping back shows yesterday, its entries, and the hint',
       (tester) async {
     final f = await _store('day_back_');
@@ -1247,6 +1274,368 @@ class _NoConsentApi extends ApiClient {
 
   @override
   Future<bool> fetchHealthDataConsented() async => false;
+}
+
+/// A signed-in runner whose water lives on the account (decisions § 3121).
+class _WaterApi extends _SlowFoodApi {
+  _WaterApi({this.serverMl, this.uid = 'u1'});
+
+  final String uid;
+  int? serverMl;
+  bool failRead = false;
+
+  /// Thrown instead of an answer, before the change is counted.
+  Object? adjustError;
+
+  /// Counts the change, then loses the reply.
+  bool loseReply = false;
+
+  /// What another device adds while a tap is out.
+  int elsewhere = 0;
+  final List<List<Object>> adjusts = [];
+  final List<String> ids = [];
+  final Set<String> _counted = {};
+  final List<Map<String, int>> imports = [];
+
+  @override
+  String? get userId => uid;
+
+  void goOffline() {
+    failRead = true;
+    adjustError = StateError('offline');
+  }
+
+  @override
+  Future<int?> fetchWaterIntake(String isoDay) async {
+    if (failRead) throw StateError('offline');
+    return serverMl;
+  }
+
+  @override
+  Future<int> adjustWaterIntake(
+      String isoDay, int deltaMl, String requestId) async {
+    adjusts.add([isoDay, deltaMl]);
+    ids.add(requestId);
+    final error = adjustError;
+    if (error != null) throw error;
+    if (_counted.add(requestId)) {
+      serverMl = (serverMl ?? 0) + deltaMl + elsewhere;
+    }
+    if (loseReply) throw TimeoutException('no reply');
+    return serverMl!;
+  }
+
+  @override
+  Future<int> importDeviceWater(Map<String, int> days) async {
+    imports.add(days);
+    return days.length;
+  }
+}
+
+void _serverWaterTests() {
+  setUpAll(() => initializeDateFormatting());
+
+  Widget page(ApiClient api, LocalFoodStore store) => MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NutritionScreen(api: api, store: store),
+      );
+
+  testWidgets('the day\'s water is read from the account', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_');
+    try {
+      await tester.pumpWidget(page(_WaterApi(serverMl: 750), f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('3 × 250 ml')),
+          describe: 'the account\'s count to show');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a tap sends a change, not a total, and shows the account\'s '
+      'answer', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_tap_');
+    final api = _WaterApi(serverMl: 500)..elsewhere = 250;
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      await tester.tap(find.byTooltip('Add water'));
+      // The fake answers 250 ml more than the tap added, as another device
+      // would: the screen shows the account's total, not its own guess.
+      await _pumpUntil(tester, () => tester.any(find.text('4 × 250 ml')),
+          describe: 'the account\'s total to replace the optimistic count');
+      expect(api.adjusts, [
+        [isoDateOf(DateTime.now()), 250]
+      ]);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a refused tap puts the count back and says so', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_fail_');
+    try {
+      final api = _WaterApi(serverMl: 500)
+        ..adjustError =
+            const PostgrestException(message: 'day out of range', code: '22023');
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(
+          tester,
+          () => tester
+              .any(find.text("Couldn’t save your water. Try again.")),
+          describe: 'the failure banner');
+      expect(find.text('2 × 250 ml'), findsOneWidget);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a count that cannot be read says so instead of 0, and Retry '
+      'reads it', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('server_water_unread_');
+    final api = _WaterApi(serverMl: 500)..failRead = true;
+    final failed = find.byKey(const Key('nutritionWaterLoadFailed'));
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(failed),
+          describe: 'the failed read to show');
+      expect(find.textContaining('× 250 ml'), findsNothing);
+      expect(find.text("Couldn't load your water for this day."),
+          findsOneWidget);
+      expect(find.byTooltip('Remove water'), findsNothing);
+      api.failRead = false;
+      final retry =
+          find.descendant(of: failed, matching: find.text('Retry'));
+      await tester.ensureVisible(retry);
+      await tester.tap(retry);
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  final waiting = find.byKey(const Key('nutritionWaterWaiting'));
+  const banner = "Couldn’t save your water. Try again.";
+
+  void resume(WidgetTester tester) {
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  testWidgets('a tap made offline survives a restart with no signal and is '
+      'sent once on resume', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('water_offline_');
+    try {
+      final before = _WaterApi(serverMl: 500);
+      await tester.pumpWidget(page(before, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      before.goOffline();
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(tester, () => tester.any(waiting),
+          describe: 'the tap to be kept');
+      expect(find.text('3 × 250 ml'), findsOneWidget);
+      expect(find.text(banner), findsNothing);
+
+      // A new client is a new process: only the phone's storage carries over.
+      await tester.pumpWidget(const SizedBox());
+      final api = _WaterApi(serverMl: 500)..goOffline();
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('3 × 250 ml')),
+          describe: 'the remembered count with the waiting tap');
+      expect(waiting, findsOneWidget);
+
+      api
+        ..failRead = false
+        ..adjustError = null;
+      resume(tester);
+      await _pumpUntil(tester, () => !tester.any(waiting),
+          describe: 'the tap to be sent');
+      expect(find.text('3 × 250 ml'), findsOneWidget);
+      expect(api.serverMl, 750);
+      final sent = api.ids.length;
+      resume(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(api.ids.length, sent, reason: 'nothing is left to send');
+      expect({...before.ids, ...api.ids}, hasLength(1));
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a tap whose reply was lost is sent again with the same id',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('water_lost_');
+    final api = _WaterApi(serverMl: 500);
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      api.loseReply = true;
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(tester, () => tester.any(waiting),
+          describe: 'the tap to be kept');
+      api.loseReply = false;
+      resume(tester);
+      await _pumpUntil(tester, () => !tester.any(waiting),
+          describe: 'the tap to be sent again');
+      expect(find.text('3 × 250 ml'), findsOneWidget);
+      expect(api.ids, hasLength(2));
+      expect(api.ids.toSet(), hasLength(1));
+      expect(api.serverMl, 750);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('another account sees and sends none of the waiting taps',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('water_other_');
+    try {
+      final first = _WaterApi(serverMl: 500);
+      await tester.pumpWidget(page(first, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('2 × 250 ml')),
+          describe: 'the account\'s count to show');
+      first.goOffline();
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(tester, () => tester.any(waiting),
+          describe: 'the tap to be kept');
+
+      await tester.pumpWidget(const SizedBox());
+      final second = _WaterApi(uid: 'u2')..goOffline();
+      await tester.pumpWidget(page(second, f.store));
+      await _pumpUntil(
+          tester,
+          () => tester
+              .any(find.byKey(const Key('nutritionWaterLoadFailed'))),
+          describe: 'the second account\'s unknown count');
+      expect(waiting, findsNothing);
+      expect(find.textContaining('× 250 ml'), findsNothing);
+      expect(second.ids, isEmpty);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a tap on a day never read is kept and counted once it can be',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final f = await _store('water_unknown_');
+    final api = _WaterApi(serverMl: 500)..goOffline();
+    final failed = find.byKey(const Key('nutritionWaterLoadFailed'));
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(failed),
+          describe: 'the failed read to show');
+      await tester.ensureVisible(find.byTooltip('Add water'));
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(tester, () => tester.any(waiting),
+          describe: 'the tap to be kept');
+      expect(find.textContaining('× 250 ml'), findsNothing);
+      api
+        ..failRead = false
+        ..adjustError = null;
+      resume(tester);
+      await _pumpUntil(tester, () => tester.any(find.text('3 × 250 ml')),
+          describe: 'the tap to be counted');
+      expect(failed, findsNothing);
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a read that fails just after the move keeps the moved count',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'water_ml_u1_${waterDayKey(isoDateOf(DateTime.now()))}': 750,
+    });
+    final f = await _store('server_water_moved_unread_');
+    final api = _WaterApi()..failRead = true;
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('3 × 250 ml')),
+          describe: 'the moved count to show');
+      expect(api.imports, hasLength(1));
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('signed out, a tap right after a step counts for that day only',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'water_ml_anon_${waterDayKey(isoDateOf(DateTime.now()))}': 1000,
+    });
+    final f = await _store('anon_water_step_');
+    try {
+      await tester.pumpWidget(page(_NoConsentApi(), f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('4 × 250 ml')),
+          describe: 'today\'s count to show');
+      await tester.tap(find.byTooltip('Previous day'));
+      await tester.tap(find.byTooltip('Add water'));
+      await _pumpUntil(tester, () => tester.any(find.text('1 × 250 ml')),
+          describe: 'the previous day\'s own first glass');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('this phone\'s own counts move to the account, an earlier move '
+      'or not',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'water_moved_u1': true,
+      'water_ml_u1_2026-8-3': 750,
+      'water_ml_u1_2026-12-1': 0,
+      'water_ml_u1_nonsense': 500,
+      'water_ml_u2_2026-8-3': 1000,
+    });
+    final f = await _store('server_water_move_');
+    final api = _WaterApi(serverMl: 0);
+    try {
+      await tester.pumpWidget(page(api, f.store));
+      await _pumpUntil(tester, () => api.imports.isNotEmpty,
+          describe: 'the move to run');
+      await tester.runAsync(() async {
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getKeys().where((k) => k.startsWith('water_ml_u1_')),
+            isEmpty);
+        expect(prefs.getInt('water_ml_u2_2026-8-3'), 1000,
+            reason: 'another account\'s count is not this runner\'s');
+      });
+      expect(api.imports, [
+        {'2026-08-03': 750}
+      ]);
+
+      await tester.tap(find.byTooltip('Previous day'));
+      await tester.pump();
+      await tester.pump();
+      expect(api.imports.length, 1, reason: 'nothing is left to move');
+    } finally {
+      f.dir.deleteSync(recursive: true);
+    }
+  });
 }
 
 void _livenessTests() {

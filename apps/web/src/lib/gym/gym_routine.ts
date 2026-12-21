@@ -84,6 +84,8 @@ export interface PlannedSet {
 	restS?: number | null;
 	targetDurationS?: number | null;
 	targetDistanceM?: number | null;
+	/// A load as a share of the runner's max, for a set with no weight.
+	targetPercent1rm?: number | null;
 }
 
 /// One flattened per-set step of an expanded routine (gym_programming.md P2).
@@ -104,6 +106,7 @@ export interface RoutineStep {
 	restS: number | null;
 	targetDurationS: number | null;
 	targetDistanceM: number | null;
+	targetPercent1rm: number | null;
 }
 
 export interface ExpandedRoutine {
@@ -246,6 +249,7 @@ function stepFor(ex: PlannedExercise, s: PlannedSet): RoutineStep {
 		restS: s.restS ?? null,
 		targetDurationS: s.targetDurationS ?? null,
 		targetDistanceM: s.targetDistanceM ?? null,
+		targetPercent1rm: s.targetPercent1rm ?? null,
 	};
 }
 

@@ -58,6 +58,9 @@ var exportGuardExclusions = map[string]string{
 	// double-export them.
 	"runs":   "exported via FetchExportRuns (GPX/CSV) + the runs projection, not the generic spec",
 	"routes": "exported via FetchExportRoutes, not the generic spec",
+	// Derived from the run's own track, which ships in the export; the
+	// figures are recomputable from it and carry nothing the track does not.
+	"run_motion": "moving time and splits derived from the run's track, which FetchExportRuns ships",
 
 	// Operational tables keyed by user_id that are not Art-20 portable
 	// personal data the subject *provided*. They're drained on account

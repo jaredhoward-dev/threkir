@@ -46,7 +46,7 @@ insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m,
   race_name, race_priority)
 values
   ('aaaaaaaa-0000-0000-0000-0000000e0100', 'a9a9a9a9-0000-0000-0000-0000000e0010', current_date - 14, 'easy', 5000,
-   360, 3, 4, '{"warmup_m": 1000}'::jsonb, 'go easy', true, null, null, null),
+   360, 3, 4, '{"steady": {"distance_m": 5000}}'::jsonb, 'go easy', true, null, null, null),
   ('aaaaaaaa-0000-0000-0000-0000000e0101', 'a9a9a9a9-0000-0000-0000-0000000e0010', current_date - 12, 'race', 5000,
    300, null, null, null, null, false, null, 'Parkrun', 'C'),
   ('aaaaaaaa-0000-0000-0000-0000000e0110', 'a9a9a9a9-0000-0000-0000-0000000e0011', current_date - 6, 'tempo', 8000,
@@ -145,7 +145,7 @@ select is(
               pwo.structure::text, pwo.notes)::text
    from plan_workouts pwo join plan_weeks pw on pw.id = pwo.week_id
    where pw.plan_id = (select id from restarted) and pwo.kind = 'easy'),
-  '(5000.00,360,3,4,"{""warmup_m"": 1000}","go easy")', 'its targets, structure and notes carry over');
+  '(5000.00,360,3,4,"{""steady"": {""distance_m"": 5000}}","go easy")', 'its targets, structure and notes carry over');
 select is(
   (select row(pwo.scheduled_date, pwo.race_name, pwo.race_priority)::text
    from plan_workouts pwo join plan_weeks pw on pw.id = pwo.week_id

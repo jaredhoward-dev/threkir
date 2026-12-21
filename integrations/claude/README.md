@@ -10,7 +10,7 @@
 | `threkir-training/skills/weekly-training-review/SKILL.md` | "How did my week go?" |
 | `threkir-training/skills/race-week-taper-check/SKILL.md` | "Am I easing off right before my race?" |
 
-The skills only read, except that the taper check may propose `move_planned_workout` and calls it only after the runner says yes. That tool is off unless the `mcp_training_write` flag is on (decisions § 3045); the skill says what to do when it is missing.
+The skills only read, except that the taper check may draft a change with `draft_plan_change` and calls `save_plan_change` only after the runner says yes. Those tools are off unless the `mcp_training_write` flag is on (decisions § 3045, § 3113); the skill says what to do when it is missing.
 
 ## Fill in the connector URL
 
@@ -20,7 +20,7 @@ Chat ignores a connector URL built from `${user_config.…}`, so the URL has to 
 
 ## Try it
 
-The connector must be on for that project (`MCP_CONNECTOR_ENABLED=true`, [deployment.md § Claude connector](../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)).
+The connector is on in production; a local or preview project needs `MCP_CONNECTOR_ENABLED=true` too ([deployment.md § Claude connector](../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)).
 
 - **claude.ai or the desktop app:** zip the `threkir-training` folder, then in Claude go to Customize, Plugins, Add, Upload plugin. Open the plugin, connect Threkir on its Connectors tab, sign in and Allow. In a new chat, ask "how did my week go?" or type `/` and pick a skill. The plugin then also shows on the phone.
 - **Claude Code:** from `integrations/claude`, run `claude --plugin-dir ./threkir-training`. The skills are `/threkir-training:weekly-training-review` and `/threkir-training:race-week-taper-check`. Claude Code's own OAuth sign-in is still blocked upstream (roadmap, Claude connector), so expect the connector to fail there for now.
@@ -34,7 +34,7 @@ claude plugin validate ./threkir-training
 node scripts/check_claude_plugin.mjs
 ```
 
-The first is Claude Code's own check, run from `integrations/claude`. The second runs from the repo root and in CI (the `parity-matrix` job): it checks what the directory blocks on and that every tool a skill names is still registered in `handler.ts`.
+The first is Claude Code's own check, run from `integrations/claude`. The second runs from the repo root and in CI (the `parity-matrix` job): it checks what the directory blocks on and that every tool a skill names is still registered by a file in `apps/backend/supabase/functions/mcp/`.
 
 ## Submit to the directory
 

@@ -69,7 +69,7 @@ internal fun todayGlance(
         planWorkoutId = workout.planWorkoutId,
         kind = PlanKind.of(workout.workoutKind),
         headline = workoutHeadline(workout, unit, locale),
-        stepCount = workout.steps.size,
+        stepCount = workout.totalSteps ?: workout.steps.size,
         validUntilEpochMs = startOfNextDayMs(today, zone),
     )
 }
@@ -79,7 +79,7 @@ internal fun todayGlance(
 /// target on one axis; rep distances stay in metres whatever the unit,
 /// because that is how track reps are written in both systems. Anything else
 /// is named by its total distance in [unit], or its total time when no step
-/// has a distance.
+/// has a distance. Empty for an open session, which has neither.
 internal fun workoutHeadline(
     workout: PushedWorkout,
     unit: DistanceUnit,
@@ -95,7 +95,7 @@ internal fun workoutHeadline(
         if (duration != null) return "${reps.size} × ${formatClock(duration)}"
     }
     workout.totalDistanceM?.let { return formatDistanceLabel(it.toDouble(), unit, locale) }
-    return formatClock(workout.totalDurationS ?: 0)
+    return workout.totalDurationS?.let { formatClock(it) } ?: ""
 }
 
 /// `m:ss`, or `h:mm:ss` from an hour. Digits only, so the locale is fixed.

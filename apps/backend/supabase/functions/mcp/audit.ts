@@ -4,7 +4,7 @@
 /// `public.mcp_record_tool_call()` (migration 20280222100000), written as the
 /// token's user, which takes the user and the OAuth client from the token.
 ///
-/// A failed audit write is logged and the call goes on. The rate limiter
+/// A failed audit write is reported and the call goes on. The rate limiter
 /// fails closed because it is a protection: without it nothing bounds what
 /// a looping client costs. The audit is a record of calls the role, the live
 /// session check and the limiter already bounded; failing the runner's
@@ -12,6 +12,7 @@
 /// table an availability dependency of every tool and protect nothing.
 
 import type { AuthInfo } from 'npm:@modelcontextprotocol/server@2.5.0';
+import { reportFailure, type ReportFailure } from './failures.ts';
 
 export type ToolCallOutcome = 'ok' | 'refused' | 'error' | 'rate_limited' | 'limit_unavailable';
 
@@ -47,11 +48,12 @@ export async function auditToolCall(
   tool: string,
   args: unknown,
   outcome: ToolCallOutcome,
+  report?: ReportFailure,
 ): Promise<void> {
   if (!auth) return;
   try {
     await record(auth.token, { tool, argKeys: argumentShape(args), outcome });
   } catch (e) {
-    console.error(`mcp audit write failed for ${tool}: ${e instanceof Error ? e.message : 'unknown'}`);
+    await reportFailure(report, `audit write for ${tool}`, e);
   }
 }

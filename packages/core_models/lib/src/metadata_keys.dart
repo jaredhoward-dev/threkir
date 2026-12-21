@@ -65,6 +65,7 @@ class MetadataKeys {
   static const String overallPlace = 'overall_place';
   static const String pacingStrategy = 'pacing_strategy';
   static const String perceivedEffort = 'perceived_effort';
+  static const String planWorkoutDate = 'plan_workout_date';
   static const String planWorkoutId = 'plan_workout_id';
   static const String position = 'position';
   static const String raceName = 'race_name';

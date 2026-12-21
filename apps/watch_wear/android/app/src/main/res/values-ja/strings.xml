@@ -271,6 +271,8 @@
     <plurals name="workout_step_count">
         <item quantity="other">%1$d ステップ</item>
     </plurals>
+    <string name="workout_steps_shortened">%2$dステップ中、最初の%1$d</string>
+    <string name="workout_open">長さの指定なし</string>
     <string name="cd_workout_on">今日のワークアウト、%1$s、オン、タップして自由に走る</string>
     <string name="cd_workout_off">今日のワークアウト、オフ、タップして従う</string>
     <string name="workout_step_warmup">ウォームアップ</string>

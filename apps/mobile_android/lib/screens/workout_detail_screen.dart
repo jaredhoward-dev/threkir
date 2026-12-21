@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
+import 'package:run_recorder/run_recorder.dart' show WorkoutStep;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -21,6 +22,8 @@ import '../training_service.dart';
 import '../backend_timeout.dart';
 import '../hr_prescription_gate.dart';
 import '../plan_current.dart' show PlanWorkoutStatus;
+import '../plan_workout_steps.dart' show expandPlanWorkoutSteps;
+import '../watch_workout_push.dart' show stepsForWatch;
 import '../widgets/error_state.dart';
 import '../widgets/plan_workout_status_style.dart';
 import '../widgets/top_banner.dart';
@@ -28,6 +31,7 @@ import '../workout_kind_color.dart';
 import '../workout_summary.dart';
 import '../workout_summary_format.dart';
 import '../workout_prescription.dart';
+import '../workout_structure.dart' show readWorkoutStructure, unknownPaceWord;
 import '../workout_target_label.dart';
 import '../widgets/loading_skeletons.dart';
 
@@ -81,7 +85,20 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   @override
   void initState() {
     super.initState();
+    widget.training.serverChanges.addListener(_onServerChange);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.training.serverChanges.removeListener(_onServerChange);
+    super.dispose();
+  }
+
+  /// Only over content already on screen: the first read is still the page's.
+  void _onServerChange() {
+    if (!mounted || _loading || _writing) return;
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -282,9 +299,8 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     }
     final theme = Theme.of(context);
     final kind = workoutKindFromDb(w.kind);
-    final structure = w.structure == null
-        ? null
-        : WorkoutStructure.fromJson(w.structure!);
+    final structure = readWorkoutStructure(w.structure);
+    final steps = expandPlanWorkoutSteps(w);
 
     return DetailPage(
       title: _headingOf(l10n, w, kind),
@@ -299,7 +315,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
                 Text(w.notes!, style: theme.textTheme.bodyMedium)),
           if (structure != null)
             _card(theme, l10n.workoutSectionStructure,
-                _structureBody(theme, l10n, structure, kind))
+                _structureBody(theme, l10n, structure, kind, steps))
           else if (kind != WorkoutKind.rest)
             _card(theme, l10n.workoutSectionStructure,
                 _freeForm(theme, l10n)),
@@ -741,7 +757,8 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
   }
 
   Widget _structureBody(ThemeData theme, AppLocalizations l10n,
-      WorkoutStructure s, WorkoutKind kind) {
+      WorkoutStructure s, WorkoutKind kind, List<WorkoutStep> steps) {
+    final onWatch = stepsForWatch(steps).length;
     final segments = structureSegments(s);
     final total = structureTotal(s);
     final rows = <Widget>[];
@@ -817,7 +834,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     if (s.warmup != null) {
       add(SegmentRole.warmup, l10n.workoutStructWarmup,
           _stepAmount(s.warmup!, 1),
-          pace: l10n.workoutStructAtEasy);
+          pace: _effortLabel(l10n, s.warmup!['pace']));
     }
     if (s.repeats != null) {
       final r = s.repeats!;
@@ -841,7 +858,7 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     if (s.cooldown != null) {
       add(SegmentRole.cooldown, l10n.workoutStructCooldown,
           _stepAmount(s.cooldown!, 1),
-          pace: l10n.workoutStructAtEasy);
+          pace: _effortLabel(l10n, s.cooldown!['pace']));
     }
 
     return Column(
@@ -873,6 +890,16 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
             ),
           ),
         ...rows,
+        if (onWatch < steps.length)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              l10n.workoutWatchShortened(onWatch, steps.length),
+              key: const Key('workoutDetailWatchShortened'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
         if (total != null) ...[
           const Divider(height: 24),
           Text(
@@ -891,6 +918,15 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
     );
   }
 
+  static String _effortLabel(AppLocalizations l10n, Object? word) =>
+      switch (word) {
+        _ when unknownPaceWord(word) != null =>
+          l10n.workoutUnknownPace(unknownPaceWord(word)!),
+        'jog' => l10n.workoutStructAtPace(l10n.workoutEffortJog),
+        'walk' => l10n.workoutStructAtPace(l10n.workoutEffortWalk),
+        _ => l10n.workoutStructAtEasy,
+      };
+
   String? _recoveryLabel(AppLocalizations l10n, Map<String, dynamic> r) {
     if (r['recovery_distance_m'] == null && r['recovery_duration_s'] == null) {
       return null;
@@ -900,7 +936,10 @@ class _WorkoutDetailScreenState extends State<WorkoutDetailScreen> {
       'jog' => l10n.workoutEffortJog,
       'easy' => l10n.workoutEffortEasy,
       'walk' => l10n.workoutEffortWalk,
-      _ => null,
+      final word => switch (unknownPaceWord(word)) {
+          final unknown? => l10n.workoutUnknownPace(unknown),
+          null => null,
+        },
     };
     return effort == null
         ? amount

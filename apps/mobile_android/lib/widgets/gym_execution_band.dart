@@ -5,6 +5,8 @@ import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../gym_prs.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart';
+import '../l10n/number_format.dart';
 import '../preferences.dart';
 
 /// The bottom band that surfaces the current [GymWorkoutRunner] step while a
@@ -294,6 +296,8 @@ class _Band extends StatelessWidget {
     final kg = step.targetWeightKg;
     if (kg != null) {
       parts.add(WeightFormat.format(kg, activeWeightUnit));
+    } else if (step.targetPercent1rm case final percent?) {
+      parts.add(l10n.gymPercentOfMax(formatTrimmed(percent, activeLocaleTag)));
     }
     final repWeight = parts.join(' × ');
     final extras = <String>[];

@@ -1,5 +1,121 @@
 [
   {
+    "id": "connect-claude",
+    "lang": "fr",
+    "title": "Connecter Claude à votre entraînement",
+    "summary": "Laissez Claude lire vos courses et votre plan, voyez ce qu'il peut voir ou modifier et ce qu'il ne peut pas, et retirez son accès quand vous le souhaitez.",
+    "kind": "how-to",
+    "category": "account",
+    "audience": [
+      "runner"
+    ],
+    "platforms": [
+      "web"
+    ],
+    "routes": [
+      "/settings/integrations",
+      "/oauth/consent"
+    ],
+    "sections": [
+      {
+        "heading": "Connecter Claude",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "Dans Claude sur le web ou dans l'application de bureau, ouvrez les Paramètres, puis Connecteurs, et ajoutez un connecteur personnalisé avec cette adresse : https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
+              "Choisissez Connecter. Claude vous envoie vers Threkir ; connectez-vous si on vous le demande.",
+              "Threkir indique quelle application demande l'accès, l'adresse vers laquelle vous serez renvoyé et tout ce qu'elle pourra voir et modifier. N'autorisez que si vous avez vous-même lancé la connexion depuis cette adresse.",
+              "Sélectionnez **Autoriser l'accès** pour connecter, ou **Refuser** pour arrêter. Dans les deux cas, vous revenez à Claude."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Une fois connecté, Claude peut utiliser votre entraînement dans n'importe quelle conversation, y compris dans l'application Claude sur téléphone. Demandez-lui par exemple comment s'est passée votre semaine ou ce que votre plan prévoit demain."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Les applications connectées sont réservées aux membres de 18 ans et plus, et vous devez d'abord avoir confirmé votre âge sur Threkir. Pour utiliser Threkir dans Claude Code, ajoutez-le dans Claude comme ci-dessus, puis connectez-vous à Claude Code avec le même compte Claude. Ajouter cette adresse directement dans Claude Code ne fonctionne pas encore."
+          }
+        ]
+      },
+      {
+        "heading": "Ce que Claude peut voir",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Les résumés de vos courses : date, type d'activité, distance, temps, allure, temps en mouvement et allure en mouvement, dénivelé, temps intermédiaires et tours.",
+              "Vos totaux hebdomadaires, vos objectifs, vos épreuves et vos records personnels.",
+              "Votre plan d'entraînement, passé et à venir, avec les étapes et les notes de chaque séance. Une note qui mentionne la fréquence cardiaque n'est pas transmise.",
+              "Vos séances guidées, vos séances de musculation (exercices, séries, répétitions et charges) et vos routines de musculation.",
+              "Seulement si vous avez donné votre consentement pour les données de santé : votre journal alimentaire, l'eau que vous avez notée chaque jour, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Ce que Claude peut modifier",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Claude ne peut modifier que ce que Threkir a activé. L'écran de consentement en dresse la liste, vous acceptez donc l'ensemble une seule fois."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Vos propres plans de séance : les créer, les modifier et les supprimer.",
+              "Votre journal alimentaire, si vous avez donné votre consentement pour les données de santé : ajouter des repas, et modifier ou supprimer les repas qu'il a ajoutés au cours des 30 derniers jours.",
+              "Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n'est pas faite ou modifiée à nouveau, et une modification d'un plan de votre coach lui est d'abord envoyée, sauf si vous en décidez autrement. Il peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l'app.",
+              "Votre objectif de distance hebdomadaire et vos autres objectifs de course, seulement après votre accord : les définir, les modifier ou les supprimer. Chaque modification peut être annulée.",
+              "Vos routines de musculation : en créer de nouvelles et supprimer celles qu'il a créées. Les routines que vous avez faites restent inchangées."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Ce que Claude ne peut pas voir",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Vos traces GPS ou les endroits où vous avez couru.",
+              "Votre fréquence cardiaque.",
+              "Tout ce qui vient de quatre sources : Apple Health, Health Connect, Strava et Garmin. Claude n'en apprend que quelques faits, comme le nombre d'activités laissées de côté dans une semaine, pour pouvoir vous dire quand il en manque.",
+              "Votre poids, votre taille, votre âge et votre sexe."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Comme ces quatre sources sont laissées de côté, les totaux hebdomadaires de Claude peuvent être inférieurs à ceux de l'application. Consultez [[guide:your-data-and-privacy|Vos données et votre vie privée]] pour savoir comment Threkir traite vos données."
+          }
+        ]
+      },
+      {
+        "heading": "Déconnecter Claude",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "Sur le web, ouvrez [[route:/settings/integrations|Intégrations]] dans les Réglages.",
+              "Sous **Applications connectées**, trouvez Claude, sélectionnez **Retirer l'accès**, puis confirmez."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Claude perd l'accès immédiatement. Pour l'utiliser à nouveau, reconnectez-le depuis Claude."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "your-data-and-privacy",
+      "import-your-history"
+    ]
+  },
+  {
     "id": "notifications-reactions-and-mentions",
     "lang": "fr",
     "title": "Réactions, mentions et vos notifications",

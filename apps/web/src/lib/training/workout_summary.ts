@@ -7,6 +7,7 @@
 // lockstep (docs/architecture/parity_pairs.md).
 
 import type { WorkoutStructure } from './training';
+import { readWorkoutStructure } from './workout_structure.ts';
 
 export type SegmentRole = 'warmup' | 'work' | 'recovery' | 'steady' | 'cooldown';
 
@@ -148,18 +149,16 @@ export function walkRunPattern(s: WorkoutStructure | null | undefined): WalkRunP
 /// for any kind but `walk_run` and for a structure with no readable pattern.
 export function plannedWalkRunPattern(w: { kind: string; structure: unknown }): WalkRunPattern | null {
 	if (w.kind !== 'walk_run') return null;
-	const s =
-		w.structure != null && typeof w.structure === 'object' && !Array.isArray(w.structure)
-			? (w.structure as WorkoutStructure)
-			: null;
-	return walkRunPattern(s);
+	return walkRunPattern(readWorkoutStructure(w.structure));
 }
 
 /// What a plan card states a session's size as. A walk-run session is
 /// prescribed in time (decisions § 91) and its `target_distance_m` is an
 /// estimate at a pace nobody chose, so it reads as its minutes; the
 /// graduation 5K reads as the distance it ends on. Any other session reads
-/// as its target distance. Null for a rest day or nothing to state.
+/// as its target distance, or its minutes when it has only a duration (a
+/// race's duration is its goal time, so a race never does). Null for a rest
+/// day or nothing to state.
 export function plannedWorkoutSize(w: {
 	kind: string;
 	targetDistanceM: number | null | undefined;
@@ -169,7 +168,9 @@ export function plannedWorkoutSize(w: {
 	if (w.kind === 'rest') return null;
 	if (w.kind !== 'walk_run') {
 		const metres = positive(w.targetDistanceM);
-		return metres == null ? null : { kind: 'distance', metres };
+		if (metres != null) return { kind: 'distance', metres };
+		const timed = w.kind === 'race' ? null : positive(w.targetDurationS);
+		return timed == null ? null : { kind: 'duration', seconds: timed };
 	}
 	const p = plannedWalkRunPattern({ kind: w.kind, structure: w.structure });
 	if (p?.runM != null) return { kind: 'distance', metres: p.runM };

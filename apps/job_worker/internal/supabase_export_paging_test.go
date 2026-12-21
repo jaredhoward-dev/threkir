@@ -419,3 +419,30 @@ func TestStreamExportPersonalDataTables_HeldActivitiesReadShortIsSaid(t *testing
 		t.Errorf("incomplete=%v; a held section read short must be named", comp.Incomplete)
 	}
 }
+
+// The apps the subject connected live in Supabase Auth's schema, which the
+// API does not serve, so the export reads them through the service-only RPC,
+// paged and ordered by the consent's key (issue #1672 N6).
+func TestStreamExportPersonalDataTables_CarriesConnectedApps(t *testing.T) {
+	apps := &clampedTable{table: "rpc/" + connectedAppsRPC, total: 3, failFromOffset: -1}
+	client := clampedServer(t, apps)
+
+	out, comp, err := collectExportTables(client, context.Background(), "user-A")
+	if err != nil {
+		t.Fatalf("StreamExportPersonalDataTables: %v", err)
+	}
+	if got := len(out[connectedAppsEntry]); got != 3 {
+		t.Fatalf("connected apps=%d; want all 3", got)
+	}
+	if connectedAppsEntry != "connected_apps.json" || connectedAppsRPC != "export_connected_apps" {
+		t.Errorf("entry/RPC drifted from the Edge Function's connectedAppsSpec")
+	}
+	if comp.Totals["connected_apps"] != 3 {
+		t.Errorf("manifest count=%d; want 3", comp.Totals["connected_apps"])
+	}
+	for _, o := range apps.orders {
+		if o != "id" {
+			t.Errorf("order=%q; want the consent's key", o)
+		}
+	}
+}

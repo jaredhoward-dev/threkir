@@ -1,6 +1,7 @@
 import 'generated/db_rows.dart';
 import 'metadata_keys.dart';
 import 'run.dart';
+import 'run_altitude.dart';
 
 /// Metadata keys the `runs` table also stores in a column and which are
 /// therefore DROPPED from the persisted bag. The column is the only stored
@@ -123,6 +124,12 @@ double? runPromotedDouble(Map<String, dynamic>? metadata, String key) {
 /// an archive carries — so a newly promoted column cannot land on one and not
 /// the other, which is how the archive came to omit `elevation_gain_m`.
 ///
+/// The climb is the bag's `elevation_m` when it has one (an import's own figure,
+/// or the column read back), else worked out from the track, so a recorded, a
+/// recovered, a queued and a watch-relayed run all store what the run page
+/// shows. A run loaded without its track has neither and sends null, which the
+/// server keeps from erasing a stored value (decisions § 3107).
+///
 /// [startedAt] is forced to UTC: `toIso8601String()` on a local `DateTime`
 /// emits a naive string with no offset, which a `timestamptz` reads as UTC —
 /// off by the runner's offset and potentially a whole calendar day.
@@ -153,7 +160,8 @@ RunRow runRowFromRun(
     activityType: (meta?[MetadataKeys.activityType] as String?) ?? 'run',
     eventId: runPromotedId(meta, MetadataKeys.eventId),
     isDnf: meta?[MetadataKeys.isDnf] == true,
-    elevationGainM: runPromotedDouble(meta, MetadataKeys.elevationM),
+    elevationGainM: runPromotedDouble(meta, MetadataKeys.elevationM) ??
+        storableRunClimbMetres(run.track, run.source),
     fastest5kS: runEmbeddedBestSeconds(meta, MetadataKeys.fastest5kS),
     fastest10kS: runEmbeddedBestSeconds(meta, MetadataKeys.fastest10kS),
     fastestHalfMarathonS:

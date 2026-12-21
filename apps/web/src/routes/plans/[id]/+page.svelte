@@ -82,6 +82,7 @@
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import PlanAiAdjust from '#lib/components/PlanAiAdjust.svelte';
 	import PlanChangeRequests from '#lib/components/PlanChangeRequests.svelte';
+	import PlanAppChanges from '#lib/components/PlanAppChanges.svelte';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
 	import { aiPlanEditEnabled } from '#lib/training/ai_plan_edit_flag.ts';
 	import Modal from '#lib/components/Modal.svelte';
@@ -134,7 +135,7 @@
 		planWorkoutProgress
 	} from '#lib/training/plan_progress.ts';
 	import { planToMarkdown, planToJson, type ExportPlan } from '#lib/training/plan_serialize.ts';
-	import { nextRace, planRaces } from '#lib/training/plan_races.ts';
+	import { nextRace, planRaces, raceCountdownDate } from '#lib/training/plan_races.ts';
 	import { planSlug } from '#lib/training/plan_slug.ts';
 	import { workoutKindLabel, planPhaseLabel, planWeekNote } from '#lib/training/workout_labels.ts';
 	import { planWorkoutAriaLabel, planWorkoutStatusOf } from '#lib/training/plan_workout_view.ts';
@@ -1581,7 +1582,8 @@
 		if (!plan) return null;
 		const start = parseISO(plan.start_date);
 		const end = parseISO(plan.end_date);
-		const raceDate = parseISO(upcomingRace?.date ?? plan.end_date);
+		const raceIso = raceCountdownDate(races, plan.end_date, today);
+		const raceDate = parseISO(raceIso ?? plan.end_date);
 		// A named race before the plan's end reads as "<name> in N days".
 		const namedRace =
 			upcomingRace && upcomingRace.name && upcomingRace.date !== plan.end_date
@@ -1602,6 +1604,9 @@
 			const d = Math.round((start.getTime() - t.getTime()) / dayMs);
 			relation = m('planDetail.startsIn', { d });
 			raceState = 'upcoming';
+		} else if (raceIso == null) {
+			// The race on the end date was skipped and none is left: no countdown.
+			return { weekIndex, totalWeeks, totalDays, calendarPct, relation: null, raceState: 'none' as const };
 		} else if (t > end) {
 			relation = m('planDetail.raceDayPast');
 			raceState = 'past';
@@ -1994,13 +1999,15 @@
 							{m('planDetail.weekPillPrefix', { n: planPosition.weekIndex })} <em>{m('planDetail.weekPillOf', { total: planPosition.totalWeeks })}</em>
 						</button>
 					{/if}
-					<span
-						class="relation-pill"
-						class:race-today={planPosition.raceState === 'today'}
-						class:race-past={planPosition.raceState === 'past'}
-					>
-						{planPosition.relation}
-					</span>
+					{#if planPosition.relation}
+						<span
+							class="relation-pill"
+							class:race-today={planPosition.raceState === 'today'}
+							class:race-past={planPosition.raceState === 'past'}
+						>
+							{planPosition.relation}
+						</span>
+					{/if}
 				{/if}
 				<div
 					class="progress-ring"
@@ -2018,6 +2025,8 @@
 				</div>
 			</div>
 		</header>
+
+		<PlanAppChanges planId={plan.id} onchanged={load} />
 
 		{#if plan.assigned_by_coach_id}
 			<PlanChangeRequests scope={{ planId: plan.id }} onchanged={load} />

@@ -44,6 +44,10 @@ const _englishByDesign = <String, (int, String)>{
     'the header row of a CSV file other tools parse, and a toString() check'
   ),
   'lib/screens/run_screen.dart': (1, 'an assert message'),
+  'lib/plan_app_change.dart': (
+    1,
+    "part of the database's refusal of an undo, matched to pick a translated reason"
+  ),
   'lib/crash_context.dart': (
     1,
     'the title of a Sentry event the team reads, never shown to the runner'

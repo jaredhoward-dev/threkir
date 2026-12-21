@@ -16,10 +16,12 @@
  *   hiding the last hour's entries ([decisions.md § 589] — that exact bug was
  *   fixed in the mobile nutrition day window). Every step here goes through
  *   `new Date(y, m, d + n)`, which normalises through the calendar.
- * - **The diary never shows a future day.** A `started_at` in the future sits
- *   outside every "today" window the rings, the dashboard card and the Coach
- *   context read, so a hand-edited or stale `?date=` resolves to today rather
- *   than to a day nobody can have eaten.
+ * - **The diary ends today, unless an entry is dated tomorrow.** A `started_at`
+ *   in the future sits outside every "today" window the rings, the dashboard
+ *   card and the Coach context read, so a hand-edited or stale `?date=` resolves
+ *   to today. Claude may log up to a day ahead, though, and an entry the diary
+ *   could not open could not be read, fixed or deleted either, so a caller that
+ *   knows of one passes [latestDiaryDate] as the last day to show.
  *
  * Web-only; the mobile mirror is tracked in docs/product/followups.md.
  */
@@ -62,26 +64,53 @@ export function parseIsoDate(iso: string | null | undefined): CalendarDate | nul
 	return { y, m, d };
 }
 
+/// The last day the diary can open: tomorrow when one of `startedAts` falls on
+/// it, else today. Never further: nothing logs more than a day ahead, so a
+/// later date is a wrong clock.
+export function latestDiaryDate(
+	startedAts: Iterable<string | null | undefined>,
+	now: Date,
+): string {
+	const tomorrow = isoDateOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+	const window = diaryWindow(tomorrow);
+	if (window) {
+		for (const at of startedAts) {
+			if (isWithinWindow(at, window)) return tomorrow;
+		}
+	}
+	return isoDateOf(now);
+}
+
 /// The day the diary should show for a `?date=` value: the parameter when it
-/// is a real, non-future calendar date, else today. Fail-safe by design — a
+/// is a real calendar date no later than `latest`, else today. Fail-safe by
+/// design — a
 /// typo'd, stale or hand-edited URL lands on today rather than on an empty day
 /// the user cannot explain.
-export function resolveDiaryDate(param: string | null | undefined, now: Date): string {
+export function resolveDiaryDate(
+	param: string | null | undefined,
+	now: Date,
+	latest: string = isoDateOf(now),
+): string {
 	const today = isoDateOf(now);
 	if (!parseIsoDate(param)) return today;
 	// Zero-padded fixed-width dates sort lexicographically in calendar order,
 	// so a string compare is the whole future test.
-	return (param as string) > today ? today : (param as string);
+	return (param as string) > latest ? today : (param as string);
 }
 
 /// `iso` moved `deltaDays` calendar days, clamped so the diary never steps
-/// past today. An unparseable input resolves to today.
-export function stepDiaryDate(iso: string, deltaDays: number, now: Date): string {
+/// past `latest` (today by default). An unparseable input resolves to today.
+export function stepDiaryDate(
+	iso: string,
+	deltaDays: number,
+	now: Date,
+	latest: string = isoDateOf(now),
+): string {
 	const today = isoDateOf(now);
 	const base = parseIsoDate(iso);
 	if (!base) return today;
 	const stepped = isoDateOf(new Date(base.y, base.m - 1, base.d + deltaDays));
-	return stepped > today ? today : stepped;
+	return stepped > latest ? latest : stepped;
 }
 
 export function isDiaryToday(iso: string, now: Date): boolean {
@@ -100,10 +129,14 @@ export function msUntilNextLocalMidnight(now: Date): number {
 	return next.getTime() - now.getTime();
 }
 
-/// Whether the diary can step forward — false on today, and on any day a bad
-/// `?date=` resolved forward to today.
-export function canStepForward(iso: string, now: Date): boolean {
-	return iso < isoDateOf(now);
+/// Whether the diary can step forward — false on `latest` (today by default),
+/// and on any day a bad `?date=` resolved forward to today.
+export function canStepForward(
+	iso: string,
+	now: Date,
+	latest: string = isoDateOf(now),
+): boolean {
+	return iso < latest;
 }
 
 export interface DiaryWindow {
@@ -154,8 +187,8 @@ export function trailingDates(iso: string, n: number): string[] {
 
 /// The `started_at` an entry logged while viewing `iso` should carry.
 ///
-/// On today it is simply now, so meal ordering keeps its real clock time. On a
-/// past day it is the same wall-clock time on that date: inside the day in
+/// On today it is simply now, so meal ordering keeps its real clock time. On
+/// another day it is the same wall-clock time on that date: inside the day in
 /// every case, and monotonic across a logging session so several back-filled
 /// items keep the order they were entered. On a spring-forward date a
 /// non-existent local time normalises forward an hour — still the same day,
@@ -184,4 +217,13 @@ export function waterDayKey(iso: string): string {
 	const base = parseIsoDate(iso);
 	if (!base) return iso;
 	return `${base.y}-${base.m}-${base.d}`;
+}
+
+/// The padded `YYYY-MM-DD` day a [waterDayKey] names, or null when it names
+/// no real day. Used once, to move this device's counts to the account.
+export function waterKeyDayToIso(dayKey: string): string | null {
+	const match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(dayKey);
+	if (!match) return null;
+	const iso = `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+	return parseIsoDate(iso) ? iso : null;
 }

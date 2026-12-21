@@ -26,7 +26,9 @@ class LoadedWorkoutCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final title = l10n.runWorkoutLoadedTitle(
         workoutKindLabel(l10n, workoutKindFromDb(workout.kind)));
-    final size = plannedSizeLabel(l10n, workout);
+    final note = workout.notes?.trim() ?? '';
+    final size =
+        plannedSizeLabel(l10n, workout) ?? (note.isEmpty ? null : note);
     return Material(
       color: theme.colorScheme.surfaceContainerHighest,
       shape: RoundedRectangleBorder(

@@ -39,7 +39,7 @@ function run(id: string, date: string, distanceM: number, durationS: number, ext
 }
 
 function race(date: string, priority: 'A' | 'B' | 'C', workoutId: string | null, distanceM = 21097.5): PlanRace {
-	return { date, name: null, priority, distanceM, goalTimeSec: null, workoutId };
+	return { date, name: null, priority, distanceM, goalTimeSec: null, workoutId, skipped: false };
 }
 
 test('recapGoalRace: the end-date race, else the last A race, else the last race', () => {

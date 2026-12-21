@@ -673,6 +673,136 @@ and install from there.
   which remain:
   `select id, user_id, metadata->>'duration_s_original' from runs where metadata ? 'duration_repaired';`
   (read-only).
+- **The issue #1672 release (the Claude connector round) ships in three
+  steps: `worker@*`, then `backend@*`, then `web@*` and the phones**
+  ([decisions § 3112](../architecture/decisions.md)). The clients in it call
+  what only its migrations create, so a client ahead of the database fails
+  for the runner:
+  1. **`worker@*`**, with `case "run_climb"` and `case "run_motion"` in its
+     dispatch (the next two items: the backend's triggers queue both kinds at
+     once, and an older worker fails each as an unknown kind), and with the `app_connected`
+     `security_email` template (issue #1672 K1): migration `20280319100000`
+     queues one when a runner connects an app, and an older worker drops it
+     as an unknown template, so that runner is never told.
+  2. **Then `backend@*`**, migrations and functions. Each of these is called by
+     the new clients:
+     - `food_log.product_ref` (`20280304100000`): a new web or phone build
+       sends it with every logged food, and PostgREST refuses an insert naming
+       a column the table lacks, so food logging fails.
+     - `save_session_plan` (`20280306120000`): the routine editors save
+       through it, and an older database answers 404, so no routine saves.
+     - `merge_my_settings` merging `run_goals` goal by goal and applying
+       `new_weekly_goal` (`20280308100200`): the old function replaces
+       `run_goals` whole, so a save naming one goal deletes the others, and
+       it stores the `new_weekly_goal` request as a setting instead of
+       acting on it, so a weekly goal set on web or a new phone never reaches
+       `weekly_mileage_goal_m`.
+     - `plan_workout_date` (`20280308100100`): harmless either way, since an
+       older matcher ignores the key, but a run saved before it lands can
+       still complete a moved workout.
+     - `water_intake`, `adjust_water_intake` and `import_device_water`
+       (`20280318100000`, decisions § 3121): a new web or phone build reads
+       and writes the day's water there. Against an older database a tap
+       fails and is kept on the device, and the device's own counts stay on
+       it, until the migration lands; both are sent then. `adjust_water_intake`
+       takes a request id with every tap; no released build calls it, so there
+       is no form without one.
+  3. **Then `web@*`, `mobile_android@*` and `mobile_ios@*`**, in any order.
+     Older clients keep working against the new database: they never send
+     the new keys, and an older phone's whole-bag writes never named
+     `run_goals`.
+
+  After this release, nothing to do.
+- **The connector's goal tools need `backend@*` before the `mcp` function
+  is used against it** (issue #1672 B5/C5, [decisions
+  § 3119](../architecture/decisions.md)). Migration `20280316100000` adds
+  `mcp_get_goals` and `mcp_set_goals` and a `goal_write` key in
+  `mcp_tool_flags()`. The release applies migrations before it deploys
+  functions, so no window misbehaves: the previous `mcp` function never
+  calls the new functions and ignores the new key. `mcp_goal_write` is off in
+  `apps/backend/ops/prod_config.json`; turn it on only in a later release,
+  after the new function is live and the sign-off is linked. No web or phone
+  build depends on it.
+- **In the same release, the Claude connector misbehaves between the
+  migrations and the `mcp` function deploy** (issue #1672, [decisions
+  § 3105](../architecture/decisions.md)). The release applies migrations
+  before it deploys functions, so for those minutes the previous `mcp`
+  function runs against the new database:
+  - Migration `20280301100000` hides from the connector's role every plan
+    whose name, and every planned workout whose pace zone or race name,
+    mentions heart rate (an "FC" or "MAF" race, a "HR zone 2" pace zone). The
+    old function reads those tables directly, so it silently loses those whole
+    plans and workouts: weekly plan totals and race countdowns read low, and a
+    plan whose name matches reads as "no active plan". It ends when the new
+    function is deployed; nothing to undo.
+  - `mcp_log_manual_run` (`20280310110000`) now returns a `refusal` row for a
+    run that clashes with one already logged. The old function does not read
+    that column and reports the refusal as a logged run. `mcp_training_write`
+    is off in `apps/backend/ops/prod_config.json` today; **do not turn it on
+    in this release**, only in a later one, after the new `mcp` function is
+    live.
+  - Migration `20280315100000` (decisions § 3118) adds the gym reads and the
+    `gym_write` key to `mcp_tool_flags()`. The old function drops a key it
+    does not know and lists no gym tools, so nothing misbehaves in between;
+    the gym tools appear when the new function is deployed. `mcp_gym_write`
+    stays off in `prod_config.json` until its own sign-off.
+  - `create_training_plan` gains `p_confirmed` (`20280312100000`, decisions
+    § 3115): the three-argument form is dropped. A `web@*` or phone build from
+    before this release still calls it with three arguments, which PostgREST
+    resolves to the new function with `p_confirmed` null. Null counts as the
+    runner's yes, because that build showed its own overlap dialog, so its
+    "replace" and "trim" keep working; only an explicit `false` is refused
+    with `PLNC1`.
+  - The same function now refuses, for old and new builds alike, a plan with
+    a workout that cannot be run (over 300 km, a distance and duration that
+    do not fit) or that sits outside its week (`PLNR1`). How fast the weeks
+    grow does not refuse the runner's own plan: the app's ramp check warns
+    and Save works, as before. Only a plan a connected app drafts is held to
+    the load limit (owner, 2026-12-21).
+  - `20280319100000` installs the app-connected notice's trigger on Auth's
+    `oauth_consents`. Where Auth has no such table, or does not grant it, the
+    release goes on and its log says `app_connected notice not installed`. To
+    check afterwards (read-only): `select tgname from pg_trigger where tgname
+    = 'oauth_consents_app_connected';`.
+
+  - A new `web@*` or phone build against a database still on the old
+    `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the
+    old function stores the `new_weekly_goal` request as an ordinary settings
+    key instead of applying it to `weekly_mileage_goal_m`, so the goal the
+    runner set never takes effect.
+  - Phone builds older than this release still clear an easy run's steps when
+    the runner edits only its note.
+
+  Both are why `backend@*` ships before `web@*` and the phones (step 2 above).
+  The release after this one drops the two row policies and the column grants
+  they stand in for (followups.md, "Drop the connector's heart-rate row
+  policies").
+- **The job_worker that handles `run_climb` ships before the `backend@*`
+  release carrying `20280303100000`–`…100310`** (issue #1672 A2, [decisions
+  § 3107](../architecture/decisions.md)). The triggers queue a `run_climb` job
+  for each run that lands with a track and no climb, and the release's ops task
+  `20280303100400_backfill_run_climb` queues the first backfill page; a worker
+  without the handler fails each as an unknown kind, and the walk never starts.
+  Order: `worker@*`, confirm its dispatch has `case "run_climb"`, then
+  `backend@*`. Phone and Wear OS builds ship in any order. The walk is done when
+  no `run_climb` job with `payload ? 'backfill'` is queued or running; runs
+  still null then have no altitude in their track. If it stopped on a failed
+  job, or the order was missed, add a new ops task with the same body: it fills
+  only nulls. The task's result states how many runs it will visit and the most
+  climb badges it can award.
+- **The job_worker that handles `run_motion` ships before the `backend@*`
+  release carrying `20280320100000`–`…100410`** (issue #1672 B7, [decisions
+  § 3123](../architecture/decisions.md)). The triggers queue a `run_motion`
+  job for each finished run with a track and for each track uploaded again, and
+  the release's ops task `20280320100500_backfill_run_motion` queues the first
+  backfill page; a worker without the handler fails each as an unknown kind.
+  Order: `worker@*`, confirm its dispatch has `case "run_motion"`, then
+  `backend@*`, then the Edge Functions (the connector calls `mcp_run_motion`,
+  which only the migration creates, so a connector ahead of it fails
+  `get_run` and `list_recent_runs`). No phone or watch build is involved: the
+  server computes the figures for every source. The walk is done when no
+  `run_motion` job with `payload ? 'backfill'` is queued or running; restart it
+  with a new ops task of the same body, which skips runs already done.
 - **The job_worker that knows the route coverage payloads ships before the
   `backend@*` release carrying `20280216110000`–`…110500`** (issue #1636 § 11,
   [decisions § 3011](../architecture/decisions.md)). The migrations queue

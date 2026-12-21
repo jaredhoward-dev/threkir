@@ -254,6 +254,7 @@ export async function handleCoach(
 	// A failed plan read throws rather than reading as "no plan": the coach
 	// would otherwise answer confidently about a plan it could not see. The
 	// slot this request spent is given back, as on a provider failure.
+	const nowMs = (config.now ?? Date.now)();
 	let context: Awaited<ReturnType<typeof buildContext>>;
 	try {
 		context = await buildContext(
@@ -262,11 +263,12 @@ export async function handleCoach(
 			body.plan_id ?? null,
 			runsLimit,
 			profileRow,
-			resolveToday(body.today, (config.now ?? Date.now)()),
+			resolveToday(body.today, nowMs),
 			// The Coach needs only v1, but some lanes of its context need more:
 			// buildContext withholds each one the accepted version doesn't cover.
 			disclosure.version,
 			body.plan_scope ?? 'plan',
+			nowMs,
 		);
 	} catch (e) {
 		console.error('[coach] context read failed', { message: thrownMessage(e) });

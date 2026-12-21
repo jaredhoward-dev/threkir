@@ -2281,7 +2281,9 @@ BEGIN
               -- 20280217113000 strip-list addition:
               'battery', jsonb_build_object(
                 'start_pct', 90, 'end_pct', 84, 'wall_s', 3600, 'sparse_s', 0,
-                'foreground_s', 3600, 'charged', false)
+                'foreground_s', 3600, 'charged', false),
+              -- 20280308100000 strip-list addition:
+              'plan_workout_date', '2031-01-20'
             ))
     RETURNING id INTO v_run_id;
 
@@ -2339,7 +2341,8 @@ BEGIN
      OR v_public_metadata ? 'division_award'
      OR v_public_metadata ? 'division_award_place'
      OR v_public_metadata ? 'course_timing'
-     OR v_public_metadata ? 'battery' THEN
+     OR v_public_metadata ? 'battery'
+     OR v_public_metadata ? 'plan_workout_date' THEN
     RAISE EXCEPTION 'public_runs: metadata strip list incomplete — leaked at least one denylisted key';
   END IF;
 
@@ -3300,9 +3303,23 @@ insert into private.feature_flags (name, enabled) values ('mcp_food_write', true
 
 -- ─────────────── Claude connector training writes (20280221110000) ───────────────
 --
--- log_manual_run and move_planned_workout, and the RPCs behind them, are
+-- log_manual_run and the plan change tools, and the RPCs behind them, are
 -- fail-closed behind a flag no migration writes, so prod stays off until its
--- own owner + CISO + counsel sign-off (decisions § 3045). Local stacks and CI
+-- own owner + CISO + counsel sign-off (decisions § 3045, § 3113). Local stacks and CI
 -- open it so the tools and the pgtap suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_training_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- set_goals and mcp_set_goals are fail-closed behind their own flag, which no
+-- migration writes, so prod stays off until its sign-off (decisions § 3119).
+insert into private.feature_flags (name, enabled) values ('mcp_goal_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Claude connector gym routines (20280315100000) ───────────────
+--
+-- create_gym_routine and delete_gym_routine, and the RPCs behind them, are
+-- fail-closed behind a flag no migration writes, so prod stays off until its
+-- own owner + CISO + counsel sign-off (decisions § 3118). Local stacks and CI
+-- open it so the tools and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_gym_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

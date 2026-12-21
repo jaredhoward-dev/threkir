@@ -4,27 +4,33 @@
 	// /login by the root layout with this URL as return_to, so the request
 	// survives the sign-in (issue #1650, decisions § 3032).
 	import { page } from '$app/state';
+	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
+		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
 		TRAINING_READ,
 		answerConsentRequest,
+		connectorAge,
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
 		nameHostMismatch,
 		redirectHost,
 		retryable,
+		type ConnectorAge,
 		type ConsentFailure,
 		type ConsentRequest,
 	} from '#lib/oauth/consent.ts';
 
+	type Ask = Extract<ConsentRequest, { kind: 'ask' }>;
 	type View =
 		| { kind: 'loading' }
-		| { kind: 'ask'; request: Extract<ConsentRequest, { kind: 'ask' }> }
+		| { kind: 'ask'; request: Ask }
+		| { kind: 'ageBlocked'; request: Ask; age: Exclude<ConnectorAge, 'ok'> }
 		| { kind: 'leaving'; host: string }
 		| { kind: 'failed'; failure: ConsentFailure };
 
@@ -51,8 +57,14 @@
 		view = { kind: 'loading' };
 		try {
 			const request = await loadConsentRequest(supabase, authorizationId);
-			if (request.kind === 'redirect') leave(request.url);
-			else view = { kind: 'ask', request };
+			if (request.kind === 'redirect') {
+				leave(request.url);
+				return;
+			}
+			const age = await connectorAge(() =>
+				supabase.rpc('connector_age_state', undefined, { get: true }),
+			);
+			view = age === 'ok' ? { kind: 'ask', request } : { kind: 'ageBlocked', request, age };
 		} catch (e) {
 			console.error('oauth consent: load failed', e);
 			view = { kind: 'failed', failure: consentFailureOf(e) };
@@ -66,7 +78,8 @@
 	});
 
 	async function answer(approve: boolean) {
-		if (answering || view.kind !== 'ask') return;
+		if (answering || (view.kind !== 'ask' && view.kind !== 'ageBlocked')) return;
+		if (approve && view.kind !== 'ask') return;
 		answering = approve ? 'approve' : 'deny';
 		try {
 			leave(await answerConsentRequest(supabase, view.request.authorizationId, approve));
@@ -101,6 +114,21 @@
 			{#if retryable(view.failure)}
 				<button type="button" class="btn btn-outline" onclick={load}>{m('oauthConsent.retry')}</button>
 			{/if}
+		{:else if view.kind === 'ageBlocked'}
+			<PageHeader title={m('oauthConsent.errorTitle')} />
+			<p class="error" role="alert" data-testid="oauth-consent-age" data-age={view.age}>
+				{m(CONNECTOR_AGE_COPY[view.age])}
+			</p>
+			<button
+				type="button"
+				class="btn btn-outline"
+				onclick={() => answer(false)}
+				disabled={answering !== null}
+				aria-busy={answering === 'deny'}
+				data-testid="oauth-consent-back"
+			>
+				{m('oauthConsent.backToApp')}
+			</button>
 		{:else}
 			{@const req = view.request}
 			<PageHeader kicker={m('oauthConsent.title')} title={m('oauthConsent.heading', { name: req.clientName })} />
@@ -118,18 +146,7 @@
 
 			<div class="access">
 				<h2>{m(TRAINING_READ.heading)}</h2>
-				<h3>{m('oauthConsent.canHeading')}</h3>
-				<ul class="can">
-					{#each TRAINING_READ.can as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
-				<h3>{m('oauthConsent.changeHeading')}</h3>
-				<ul class="change">
-					{#each TRAINING_READ.change as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
-				<h3>{m('oauthConsent.cannotHeading')}</h3>
-				<ul class="cannot">
-					{#each TRAINING_READ.cannot as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
+				<ConnectedAppAccess />
 			</div>
 
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>
@@ -180,12 +197,6 @@
 		font-size: 1rem;
 		margin: 0 0 var(--space-xs);
 	}
-	h3 {
-		font-size: 0.85rem;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-		margin: var(--space-sm) 0 var(--space-2xs);
-	}
 	.host {
 		display: flex;
 		align-items: center;
@@ -201,11 +212,6 @@
 	.access {
 		border-top: 1px solid var(--color-border);
 		padding-top: var(--space-sm);
-	}
-	ul {
-		margin: 0;
-		padding-inline-start: 1.25rem;
-		line-height: 1.5;
 	}
 	.muted {
 		color: var(--color-text-secondary);

@@ -113,7 +113,7 @@ func TestStravaEvent_HappyPathInsertsRunAndUploadsTrack(t *testing.T) {
 		byActivity: map[int64]StravaActivityResult{
 			100: {Status: StravaFetchOK, Activity: &StravaActivity{
 				ID: 100, Name: "Morning Run", Distance: 5000, MovingTime: 1500,
-				ElapsedTime: 1600, TotalElevationGain: 50, StartDate: "2026-05-11T10:00:00Z",
+				ElapsedTime: 1600, TotalElevationGain: ptr(50.0), StartDate: "2026-05-11T10:00:00Z",
 				Type: "Run", SportType: "Run",
 			}},
 		},

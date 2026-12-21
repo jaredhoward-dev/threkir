@@ -81,6 +81,36 @@ void main() {
         isFalse);
   });
 
+  group('a skipped race', () {
+    PlanWorkoutRow skippedRace(DateTime day) => PlanWorkoutRow(
+          id: 'w-race-${day.day}',
+          weekId: 'wk1',
+          scheduledDate: day,
+          kind: 'race',
+          targetDistanceM: 21097,
+          manuallyCompleted: false,
+          skippedAt: DateTime.utc(2026, 7, 1, 8),
+        );
+
+    test('a skipped race on the end date leaves the card with nothing to say',
+        () {
+      final o = _plan(start, race, workouts: [skippedRace(race)]);
+      expect(NextRaceCard.countdownFor(o, DateTime(2026, 8, 1)), isNull);
+      expect(NextRaceCard.shows(o, DateTime(2026, 8, 1)), isFalse);
+    });
+
+    testWidgets('a skipped mid-block race is passed over for the plan race',
+        (tester) async {
+      await _pump(
+          tester,
+          _plan(start, race, workouts: [skippedRace(DateTime(2026, 7, 19))]),
+          DateTime(2026, 7, 9, 9));
+      expect(_countdown(tester), 'Race in 52 days');
+      expect(tester.widget<Text>(find.byKey(const Key('nextRaceName'))).data,
+          'Spring Half');
+    });
+  });
+
   group('a plan with a mid-block race', () {
     final tuneUp = PlanWorkoutRow(
       id: 'w-tune-up',

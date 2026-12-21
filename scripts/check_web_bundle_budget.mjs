@@ -567,7 +567,17 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // Stacked on #1641's 2911 after origin/main 95e9990b0e was merged in: a local
 // build of the merged tree reads 2923 KB across 700 files, largest chunk
 // 299 KB. 2923 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2929;
+// Raised for the Claude connector fixes (PR #1674, issue #1672): the cards for
+// plan changes and whole plans a connected app drafted (PlanAppChanges,
+// PlanDraftsFromApps and their helpers), the water queue, the workout step
+// form, goals on the account, the connect guide and the access list shared by
+// the consent page and the Connected apps card. Route-level code only, no
+// dependency change; the largest chunk reads 299 KB on both sides. Locally,
+// with a placeholder env, origin/main a565140df3 -> this branch: 2926 KB
+// across 700 files -> 2946 across 706; summed per file, chunks +30.0 (some of
+// it catalogue parts, which this budget leaves out), route nodes +6.2,
+// stylesheets +0.6, entry +0.1. 2946 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2952;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

@@ -190,13 +190,57 @@ need a notarised log of changes prior to a specific date, email
 * **Activation date**: not set. It is at least 30 days after this entry is published, per the notice period above.
 * **Opt-out path**: athletes leave "Let {coach} use AI assistance" off on /coaching (the default) or turn it off; coaches don't use the assistant.
 
-## Planned — AI assistants a runner connects (Claude connector) — a disclosure at the runner's direction (no new sub-processor)
+## AI assistants a runner connects (Claude connector) — a disclosure at the runner's direction (no new sub-processor)
 
-* **What changes**: a runner can connect Threkir to Claude, or another assistant that speaks the Model Context Protocol, through the `mcp` Edge Function (issue #1650, decisions § 3031). After the runner approves the connection on Threkir's consent screen, the assistant can read run summaries (date, activity type, distance, duration, pace, elevation gain, DNF), weekly totals, the current training plan and its upcoming workouts, the races the runner trains for, personal records, and follow-along session plans and completed sessions. It never receives GPS tracks or coordinates, heart rate, notes, Apple Health or Health Connect data, or payment data. Every read runs as the runner under RLS; the function holds no secret key.
+* **What changes**: a runner can connect Threkir to Claude, or another assistant that speaks the Model Context Protocol, through the `mcp` Edge Function (issue #1650, decisions § 3031). After the runner approves the connection on Threkir's consent screen, the assistant can read run summaries (date, activity type, distance, duration, pace, elevation gain, DNF), weekly totals, the current training plan and its upcoming workouts (widened by the next entry), the races the runner trains for, personal records, and follow-along session plans and completed sessions. It never receives GPS tracks or coordinates, heart rate, run notes, Apple Health or Health Connect data, or payment data. Every read runs as the runner under RLS; the function holds no secret key.
 * **Why it is not a sub-processor**: the runner, not Threkir, chooses to send this data, and the assistant's provider (Anthropic, for Claude) handles it under the runner's own agreement with that provider, not a DPA with us. Threkir answers only the assistant's requests on the runner's behalf. **CISO / counsel to confirm this classification**, and whether exercise data reaching the assistant needs anything beyond the consent screen (GDPR Art 9 and Washington's My Health My Data Act both treat some activity data as health data), before the connector is turned on.
-* **Gate**: built and off. `MCP_CONNECTOR_ENABLED` stays unset in production until the owner + CISO + counsel sign-off on the consent screen and the Privacy Policy section (§ 5, "AI assistants you connect"). Write access to session plans has its own entry below.
-* **Activation date**: not set. Publish the Privacy Policy section at least 30 days before, per the policy's notice period for material changes.
+* **Gate**: on. `MCP_CONNECTOR_ENABLED` is on in production after the owner + CISO + counsel sign-off (https://github.com/jaredhoward-dev/threkir/issues/1650#issuecomment-7871055079) on the consent screen and the Privacy Policy section (§ 5, "AI assistants you connect"). The food log reads and every write tool stay off behind their own flags, each with its own entry below.
+* **Activation date**: live. Not a sub-processor, so the sub-processor notice period does not apply; the runner approves each connection on the consent screen, which names everything below, and gets an email when an app is connected.
 * **Opt-out path**: don't connect an assistant; disconnect it under Settings → Integrations → Connected apps, which ends its access at once; deleting the account ends every connection.
+
+## AI assistants a runner connects — plan notes and steps, past workouts, paused plans (no new sub-processor)
+
+* **What changes**: `get_training_plan` also returns each planned workout's notes and structured steps, past workouts with whether they were done, skipped or missed, which of the runner's runs completed each, paused plans, and whether the runner, a coach or a template wrote the plan (issue #1672, decisions § 3105). Notes may be a coach's or a template author's words; no name or id of that person is sent.
+* **Heart rate stays out**: the `target_hr_*` columns are not read, steps are rebuilt from known keys only, and a note or pace zone that mentions heart rate in any of the seven app languages is withheld whole, whatever the runner's health-data consent. A bare number with no heart-rate word ("stay under 150") cannot be told from any other figure and is sent: **CISO / counsel to confirm** that this is acceptable.
+* **Excluded sources stay out**: a workout completed by an Apple Health, Health Connect, Strava or Garmin run says it was completed by an activity the assistant cannot read, with no id, date or distance.
+* **Gate**: the owner approved reading notes and steps on 2026-12-20. The consent screen, the Privacy Policy and the Consumer Health Data notice name them in the same change. A runner who connected before it approved narrower wording: **owner + counsel to decide** whether they must approve again before the release.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — goals (no new sub-processor)
+
+* **What changes** (issue #1672 B5 and C5, decisions § 3119): a connected assistant reads the runner's goals: the weekly distance goal, the other run goals (period, title, targets) and each active or paused plan's goal race and target time (`get_goals`). With the `mcp_goal_write` flag on, and after the runner says yes in the chat, it can set, change or remove the weekly distance goal and the other run goals (`set_goals`); each reply says how to undo it. It cannot change a plan's goal race or target time, or any other setting. No new data category leaves Threkir beyond the goals themselves, and nothing goes to a new recipient.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: the read ships with the connector; the write is built and off, `mcp_goal_write` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen (`oauthConsent.canGoals`, `oauthConsent.changeGoals`, all seven locales), the Privacy Policy and the Consumer Health Data notice name both.
+* **Activation date**: not set. Publish the wording at least 30 days before turning the flag on, per the policy's notice period for material changes.
+* **Opt-out path**: don't ask the assistant to change goals; disconnect it under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — food corrections, nutrition targets, planned-workout changes (no new sub-processor)
+
+* **What changes** (issue #1672, decisions § 3109 and § 3113): with the runner's health-data consent and the `mcp_food_log` flag, the assistant also reads the day's nutrition targets and what is left of them. They are worked out in the database; the weight, height, age and sex behind them are never sent, though the protein target follows the weight. With `mcp_food_write` it can change or delete the food log entries it added in the last 30 days, never the runner's own, and an entry the runner edits in the app stops being one it can change. With `mcp_training_write` it can move, edit, add, skip and bring back planned workouts through a draft, a check and an undo. Of the activities it never reads (Strava, Garmin, Apple Health, Health Connect) it now also learns the count for the day of a nutrition target and for the recent weeks a plan change is checked against, and that one overlaps a run it tries to log.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind the same flags; the consent screen and the Privacy Policy name each item before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — the water the runner logged (no new sub-processor)
+
+* **What changes** (issue #1672 B8, decisions § 3121): water intake moves from the browser and the phone to the account (`public.water_intake`, one row per day), so the data export carries it as `water_intake.json` and account deletion removes it. With the runner's health-data consent and the `mcp_food_log` flag, `get_nutrition_targets` also returns the millilitres logged that day. No new data category reaches the assistant beyond that number.
+* **Why it is not a sub-processor**: as for the entries above, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind `mcp_food_log`; the consent screen, the health-data notice and the Privacy Policy name it before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — gym log reads and gym routine writes (no new sub-processor)
+
+* **What changes** (issue #1672, decisions § 3118): the assistant reads the runner's logged gym workouts, each with every set (exercise, set type, reps, load, RPE and time), and their own gym routines with exercises and planned sets (`list_gym_workouts`, `list_gym_routines`). With the `mcp_gym_write` flag it can create a gym routine, loads in their own fields, and delete a routine it created; it cannot edit or delete routines the runner made or change a logged workout.
+* **Health data**: the gym tables hold no heart rate, and the AI Coach already sends gym summaries without health-data consent, so these reads are not behind that consent. A workout's metadata (where a follow-along check-in score lives) is never sent, and a title or note that mentions heart rate is withheld whole. **CISO / counsel to confirm** that loads, reps and RPE need no Art. 9 consent here, as they need none for the AI Coach.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: the reads ship with the connector. The writes are built and off: `mcp_gym_write` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen, the Privacy Policy and the Consumer Health Data notice name both before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+## Planned — AI assistants a runner connects — whole training plans (no new sub-processor)
+
+* **What changes** (issue #1672, decisions § 3115): with `mcp_training_write` on, the assistant can draft a whole training plan, from Threkir's own generator or written by itself, and discard it. The database grades it as it grades a single change and keeps it as a draft; the plan starts only when the runner starts it in the Threkir app, which can end a plan it overlaps once the runner agrees. Nothing new is read beyond the recent volume a plan change was already checked against.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind the same flag; the consent screen and the Privacy Policy name it before a runner approves.
+* **Opt-out path**: don't start the draft; disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
 ## Planned — AI assistants a runner connects — the assistant writes the runner's session plans (no new sub-processor)
 
@@ -205,3 +249,10 @@ need a notarised log of changes prior to a specific date, email
 * **Gate**: built and off. The `mcp_plan_write` row in `private.feature_flags` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off on the consent screen and Privacy Policy wording (docs/ops/deployment.md § Claude connector). Off, the tools are not listed and the functions refuse.
 * **Activation date**: not set. Publish the Privacy Policy wording at least 30 days before turning the flag on, per the policy's notice period for material changes.
 * **Opt-out path**: don't ask the assistant to change plans; disconnect it under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — moving time and splits (no new sub-processor)
+
+* **What changes** (issue #1672 B7, decisions § 3123): `get_run` also gives a run's moving time, moving pace and its splits per kilometre and per mile (distance, pace and net climb of each), and `list_recent_runs` the moving pace. The job worker works them out from the stored GPS track by the run page's own rule; no track, position or heart rate reaches the assistant, and Strava, Garmin, Apple Health and Health Connect activities stay left out.
+* **Why it is not a sub-processor**: as for the entries above, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind `MCP_CONNECTOR_ENABLED`, as every connector read; the consent screen and the Privacy Policy name the new items before a runner approves.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
