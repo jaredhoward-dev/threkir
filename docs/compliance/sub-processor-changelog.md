@@ -213,6 +213,13 @@ need a notarised log of changes prior to a specific date, email
 * **Gate**: built and off behind the same flags; the consent screen and the Privacy Policy name each item before a runner approves.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
+## Planned — AI assistants a runner connects — whole training plans (no new sub-processor)
+
+* **What changes** (issue #1672, decisions § 3115): with `mcp_training_write` on, the assistant can draft a whole training plan, from Threkir's own generator or written by itself, and discard it. The database grades it as it grades a single change and keeps it as a draft; the plan starts only when the runner starts it in the Threkir app, which can end a plan it overlaps once the runner agrees. Nothing new is read beyond the recent volume a plan change was already checked against.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind the same flag; the consent screen and the Privacy Policy name it before a runner approves.
+* **Opt-out path**: don't start the draft; disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
 ## Planned — AI assistants a runner connects — the assistant writes the runner's session plans (no new sub-processor)
 
 * **What changes**: a connected assistant can create, edit and delete the runner's own personal session plans when the runner asks it to (issue #1658, decisions § 3042): `create_session_plan`, `update_session_plan`, `delete_session_plan`. No new data reaches the assistant (it already reads session plans); what changes is that it can now write them. It cannot touch club plans, plans shared with the runner, or anything else. Each write is a SECURITY DEFINER function that checks the grant's session, the flag, ownership and the plan's shape; the connector's database role still holds no table write privilege.
