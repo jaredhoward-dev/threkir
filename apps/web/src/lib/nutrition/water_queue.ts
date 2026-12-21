@@ -3,6 +3,8 @@
 /// once. The rules are in fixtures/water_queue_cases.json, which the phone's
 /// water_queue.dart reads too.
 
+import { parseIsoDate } from './diary_day.ts';
+
 export interface WaterTap {
 	id: string;
 	/// The diary day, `YYYY-MM-DD`.
@@ -19,7 +21,7 @@ function asTap(value: unknown): WaterTap | null {
 	if (typeof value !== 'object' || value === null) return null;
 	const { id, day, delta_ml, at } = value as Record<string, unknown>;
 	if (typeof id !== 'string' || id === '') return null;
-	if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+	if (typeof day !== 'string' || parseIsoDate(day) === null) return null;
 	if (typeof delta_ml !== 'number' || !Number.isInteger(delta_ml) || delta_ml === 0) return null;
 	if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
 	return { id, day, delta_ml, at };

@@ -51,6 +51,18 @@
           "at": "2026-12-21T08:01:00.000Z"
         }
       ]
+    },
+    {
+      "name": "a day that does not exist is dropped: the server would never take it, and it would hold up the rest",
+      "raw": "[{\"id\": \"tap-00000012\", \"day\": \"2026-02-30\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"tap-00000001\", \"day\": \"2026-12-21\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:00:00.000Z\"}]",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ]
     }
   ],
   "remove": [
