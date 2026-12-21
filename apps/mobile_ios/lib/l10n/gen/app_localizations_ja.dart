@@ -13904,7 +13904,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionEstimate => '推定値';
 
   @override
-  String get nutritionEstimateHint => 'この食品の量は推定値です';
+  String get nutritionEstimateHint => 'この食品の栄養価は推定値です';
 
   @override
   String nutritionDeleteFailed(String error) {
@@ -19806,11 +19806,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get workoutEditClearsSteps => '保存すると、内容が合わなくなったワークアウトのステップは消去されます。';
+  String get workoutEditClearsSteps =>
+      'ステップが合わなくなったため、保存するとこのワークアウトのステップは消去されます。';
 
   @override
   String gymPercentOfMax(String percent) {
-    return '最大重量の$percent%';
+    return '最大挙上重量の$percent%';
   }
 
   @override
@@ -21571,7 +21572,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get manualDurationImpossiblyFast =>
-      'この距離でこれより速く進んだ人はこれまでにいません。距離とタイムを確認してください。';
+      'この距離をこれより速く走った人はこれまでにいません。距離とタイムを確認してください。';
 
   @override
   String get addRunStartInFuture => '開始時刻を未来に設定することはできません';

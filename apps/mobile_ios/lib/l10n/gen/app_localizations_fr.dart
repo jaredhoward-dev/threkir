@@ -2842,7 +2842,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runWorkoutPlanChanged =>
-      'Votre plan a changé. Vérifiez la séance du jour, puis relancez le départ.';
+      'Votre plan a changé. Vérifiez la séance du jour, puis recommencez.';
 
   @override
   String runWorkoutLoaded(int count) {
@@ -21361,7 +21361,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get workoutOpenLength => 'sans durée fixe';
+  String get workoutOpenLength => 'sans distance ni durée fixe';
 
   @override
   String workoutWatchShortened(int shown, int total) {
@@ -23268,7 +23268,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get manualDurationImpossiblyFast =>
-      'C\'est plus rapide que quiconque n\'a jamais parcouru cette distance. Vérifiez la distance et le temps.';
+      'Personne n\'a jamais parcouru cette distance aussi vite. Vérifiez la distance et le temps.';
 
   @override
   String get addRunStartInFuture =>
