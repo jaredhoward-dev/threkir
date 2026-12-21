@@ -106,7 +106,7 @@ select is(mcp_set_goals('{"request_id":"req-change-001","runner_agreed":true,"we
   'a repeated request_id answers the first reply');
 reset role;
 select is((select prefs -> 'weekly_mileage_goal_m' from user_settings where user_id = '3f000000-0000-4000-8000-0000000000a1'), '40000'::jsonb,
-  'and writes nothing');
+  'and the repeat writes nothing');
 set local role mcp_connector;
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-change-001","runner_agreed":true,"weekly_goal_m":47000,"expected_weekly_goal_m":40000}') $$,
   'MCPV1', 'request_id req-change-001 was already used for a different change; use a new one.',
@@ -159,7 +159,7 @@ delete from auth.sessions where id = '3f000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_get_goals() $$, 'MCPF1', null, 'a revoked session reads nothing');
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-gone-00001","runner_agreed":true,"run_goals":{"c":{"period":"week","run_count":1}}}') $$,
-  'MCPF1', null, 'and writes nothing');
+  'MCPF1', null, 'and a revoked session writes nothing');
 
 reset role;
 select ok(not has_function_privilege('authenticated', 'public.mcp_set_goals(jsonb)', 'execute')
