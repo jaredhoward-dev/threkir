@@ -1128,7 +1128,13 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   +250 or -250 to `adjust_water_intake`, never a total, so a phone holding an
   old count cannot overwrite web's, and a device's own pre-account counts move
   across once through `import_device_water` (the larger count wins a day both
-  hold). Signed out, the count stays on the device as before.
+  hold). Signed out, the count stays on the device as before. A tap the server
+  has not confirmed is kept on the device (web: `water_queue_<user>` in
+  localStorage) and sent again under the same request id, which the server
+  counts once; the card shows the saved count with the waiting taps on top. Web
+  sends them when `/nutrition` loads, when the browser is back online, when the
+  tab becomes visible and after a new tap; a tap 60 days old is dropped. The
+  rules are the `water_queue` parity pair.
 - **Weekly trends** reuse the `mileage_trend_card` pattern (same
   bucketing, same unit-aware rendering) on a second tab/section. The 7-day
   trend header carries two consistency chips from `nutrition_week.ts` (parity

@@ -15530,9 +15530,21 @@ export async function fetchWaterIntake(day: string): Promise<number | null> {
 
 /// Adds `deltaMl` (negative to remove) to `day`'s water and returns the new
 /// total. A change, never a total, so a stale device cannot overwrite a newer
-/// count (decisions § 3121).
-export async function adjustWaterIntake(day: string, deltaMl: number): Promise<number> {
-	const { data, error } = await supabase.rpc('adjust_water_intake', { p_day: day, p_delta_ml: deltaMl });
+/// count (decisions § 3121). The server counts a `requestId` once, so a change
+/// whose reply was lost can be sent again. A kept change belongs to `userId`,
+/// so it is not sent under another account's session.
+export async function adjustWaterIntake(
+	userId: string,
+	day: string,
+	deltaMl: number,
+	requestId: string,
+): Promise<number> {
+	if ((await currentViewerId()) !== userId) throw new Error('not signed in');
+	const { data, error } = await supabase.rpc('adjust_water_intake', {
+		p_day: day,
+		p_delta_ml: deltaMl,
+		p_request_id: requestId,
+	});
 	if (error) throw dbError(error);
 	return data;
 }

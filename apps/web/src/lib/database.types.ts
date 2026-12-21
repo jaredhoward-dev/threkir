@@ -8206,7 +8206,7 @@ export type Database = {
         }[]
       }
       adjust_water_intake: {
-        Args: { p_day: string; p_delta_ml: number }
+        Args: { p_day: string; p_delta_ml: number; p_request_id?: string }
         Returns: number
       }
       admin_decide_segment_effort_appeal: {
