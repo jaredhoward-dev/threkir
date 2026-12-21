@@ -3921,6 +3921,7 @@
   "nutritionWaterAdd": "Ajouter de l'eau",
   "nutritionWaterRemove": "Retirer de l'eau",
   "nutritionWaterSaveFailed": "Impossible d'enregistrer votre eau. Réessayez.",
+  "nutritionWaterUnknown": "Impossible de charger le total. Un verre ajouté est quand même enregistré.",
   "nutritionNoTargets": "Renseignez votre taille, votre poids, votre âge et votre genre pour voir les objectifs de calories et de macros.",
   "nutritionAddBodyMetrics": "Ajouter mes données corporelles",
   "nutritionTargetsLink": "Objectifs",

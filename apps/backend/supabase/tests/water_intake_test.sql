@@ -69,6 +69,8 @@ insert into private.feature_flags (name, enabled) values ('mcp_food_log', true)
   on conflict (name) do update set enabled = true;
 insert into auth.sessions (id, user_id, created_at, updated_at)
 values ('3f000000-0000-4000-8000-00000000035a', '3f000000-0000-4000-8000-0000000003a1', now(), now());
+-- pgTAP lives in extensions; the connector's role needs it reachable.
+grant usage on schema extensions to mcp_connector;
 
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000003a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000035a","client_id":"c1"}';

@@ -14778,6 +14778,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Wasser konnte nicht gespeichert werden. Versuch es noch einmal.';
 
   @override
+  String get nutritionWaterUnknown =>
+      'Der Stand konnte nicht geladen werden. Ein hinzugefügtes Glas wird trotzdem gespeichert.';
+
+  @override
   String get nutritionNoTargets =>
       'Gib Größe, Gewicht, Alter und Geschlecht an, um Kalorien- und Makro-Ziele zu sehen.';
 

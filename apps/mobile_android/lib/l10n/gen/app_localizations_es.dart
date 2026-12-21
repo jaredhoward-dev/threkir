@@ -14770,6 +14770,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo guardar el agua. Inténtalo de nuevo.';
 
   @override
+  String get nutritionWaterUnknown =>
+      'No se pudo cargar el recuento. Si añades un vaso, se guarda igualmente.';
+
+  @override
   String get nutritionNoTargets =>
       'Añade tu altura, peso, edad y género para ver los objetivos de calorías y macros.';
 

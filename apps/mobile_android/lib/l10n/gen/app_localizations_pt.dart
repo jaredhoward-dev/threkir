@@ -14798,6 +14798,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível guardar a água. Tente novamente.';
 
   @override
+  String get nutritionWaterUnknown =>
+      'Não foi possível carregar o total. Um copo adicionado continua a ser guardado.';
+
+  @override
   String get nutritionNoTargets =>
       'Introduza a sua altura, peso, idade e género para ver as metas de calorias e macros.';
 
@@ -41977,6 +41981,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get nutritionWaterSaveFailed =>
       'Não foi possível salvar a água. Tente novamente.';
+
+  @override
+  String get nutritionWaterUnknown =>
+      'Não foi possível carregar o total. Um copo adicionado ainda é salvo.';
 
   @override
   String get nutritionNoTargets =>

@@ -13683,6 +13683,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionWaterSaveFailed => '水分を保存できませんでした。もう一度お試しください。';
 
   @override
+  String get nutritionWaterUnknown => '記録を読み込めませんでした。1杯追加すれば保存されます。';
+
+  @override
   String get nutritionNoTargets => 'カロリー・マクロの目標を表示するには、身長・体重・年齢・性別を入力してください。';
 
   @override
