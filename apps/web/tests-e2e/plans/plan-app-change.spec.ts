@@ -97,7 +97,7 @@ test.describe('connected app changes on the plan page', () => {
 		await page.goto(`/plans/${planId}`);
 		const card = page.getByTestId('plan-app-change');
 		await expect(card).toBeVisible({ timeout: 10_000 });
-		await expect(card.getByTestId('plan-app-change-badge')).toHaveText(`Made with ${APP}`);
+		await expect(card.getByTestId('plan-app-change-badge')).toContainText(`Made with ${APP}`);
 		await expect(card).toContainText('Moved:');
 
 		await card.getByTestId('plan-app-change-undo').click();

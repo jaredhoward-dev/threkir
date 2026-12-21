@@ -103,6 +103,7 @@ test.describe('/nutrition — extended nutrients, coverage-aware', () => {
 				sodium_mg: SODIUM_A,
 				fiber_g: FIBER_A,
 				sugar_g: SUGAR_A,
+				is_estimate: false,
 			},
 			{
 				user_id: user.id,

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { expect, test } from '../fixtures/test';
 import { browserDate } from '../fixtures/dates';
 import { readRow } from '../fixtures/db-read';
@@ -14,6 +16,9 @@ import { USER_B } from '../fixtures/users';
 
 const admin = getAdminClient();
 const NAME = 'e2e drafted 10K';
+// private.grade_whole_plan's fingerprint of a runner whose plans the draft
+// overlaps none of; any other value is refused as "your plans changed".
+const NO_OVERLAP = createHash('md5').update('[]').digest('hex');
 let draftId: string;
 
 function weeks() {
@@ -60,7 +65,7 @@ test.describe('starting a plan a connected app drafted', () => {
 			overlap: 'refuse',
 			verdict: 'unknown',
 			reasons: [{ code: 'history_too_short', level: 'unknown' }],
-			fingerprint: '0123456789abcdef0123456789abcdef',
+			fingerprint: NO_OVERLAP,
 		});
 		expect(error).toBeNull();
 	});
