@@ -34,7 +34,7 @@
 		formatExportSize,
 		STRAVA_FILES_PER_UPLOAD,
 	} from '#lib/backup/download_my_data.ts';
-	import { downloadAgainFormat, downloadPrimary, downloadScreen } from '#lib/backup/download_screen.ts';
+	import { downloadAgainFormat, downloadPrimary, downloadScreen, refusalShownOnScreen } from '#lib/backup/download_screen.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 	import { activeFormatLocale, formatDate } from '#lib/format/time.ts';
 	import { rateLimitWait } from '#lib/i18n/rate_limit_message.ts';
@@ -146,8 +146,8 @@
 								wait: rateLimitWait(m, e instanceof CloudExportError ? e.retryAfterS : null),
 							})
 						: errorCopy(e, m, 'settingsAccount.exportFailed', 'settingsAccount.exportReasonServer');
-			showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
 			refused = { format, reason };
+			if (!refusalShownOnScreen(job)) showToast(m('settingsAccount.exportFailed', { error: reason }), 'error');
 		} finally {
 			starting = false;
 			exportingGpx = false;

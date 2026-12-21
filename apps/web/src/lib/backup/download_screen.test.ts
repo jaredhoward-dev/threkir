@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { CloudExportJob } from './cloud_export_helpers.ts';
-import { downloadAgainFormat, downloadPrimary, downloadScreen } from './download_screen.ts';
+import { downloadAgainFormat, downloadPrimary, downloadScreen, refusalShownOnScreen } from './download_screen.ts';
 
 const READY: CloudExportJob = { status: 'ready', format: 'backup', url: 'https://files.example/a.zip' };
 
@@ -47,6 +47,18 @@ test('a refused request is a failure that stays on the screen', () => {
 test('a refused request never hides a download that is building or ready', () => {
 	assert.equal(downloadScreen({ status: 'running' }, true).kind, 'gettingReady');
 	assert.equal(downloadScreen(READY, true).kind, 'ready');
+});
+
+test('a refusal is shown on the screen unless a download is building or ready', () => {
+	assert.equal(refusalShownOnScreen(null), true);
+	for (const status of ['none', 'failed', 'stalled', 'expired'] as const) {
+		assert.equal(refusalShownOnScreen({ status, format: 'backup' }), true, status);
+	}
+	assert.equal(refusalShownOnScreen({ status: 'ready', format: 'backup' }), true, 'ready without a link');
+	for (const status of ['queued', 'running'] as const) {
+		assert.equal(refusalShownOnScreen({ status, format: 'backup' }), false, status);
+	}
+	assert.equal(refusalShownOnScreen(READY), false, 'ready');
 });
 
 test('each state has one filled button', () => {

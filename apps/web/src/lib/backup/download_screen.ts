@@ -28,6 +28,14 @@ export function downloadScreen(job: CloudExportJob | null, startRefused: boolean
 	return { kind: 'failed', why: status === 'stalled' ? 'stalled' : 'not_made' };
 }
 
+/// Whether a refused request shows on the screen itself. When it does, the
+/// failed state is the one announcement (its card is a live region); a toast
+/// is only for the refusal the screen cannot show, beside a building or ready
+/// download.
+export function refusalShownOnScreen(job: CloudExportJob | null): boolean {
+	return downloadScreen(job, true).kind === 'failed';
+}
+
 export type DownloadPrimary = 'download' | 'save' | 'retry';
 
 /// The one filled button a state shows; every other button is outlined.
