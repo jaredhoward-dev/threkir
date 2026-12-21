@@ -53,6 +53,7 @@ import {
 	stravaSport,
 	narrowRunOnStravaUpdate,
 	refreshStravaToken,
+	stravaGrantFromRead,
 	type StravaFetchResult,
 	StravaGearLinker,
 } from '../_shared/strava.ts';
@@ -306,15 +307,15 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	// Webhooks fire whenever Strava feels like it, including hours after the
 	// user last opened the app, so the token is refreshed within 5 minutes
 	// of expiry. Null: the user disconnected Strava but the integration row
-	// outlived the disconnect (or Vault returned nothing for another reason).
+	// outlived the disconnect. A token read that failed throws instead.
 	let accessToken = '';
 	const fetchActivity = async (): Promise<StravaFetchResult | null> => {
 		const { data: tokenRows, error: tokenErr } = await supabase.rpc(
 			'get_integration_tokens',
 			{ p_user_id: userId, p_provider: 'strava' },
 		);
-		const tokenRow = tokenRows?.[0];
-		if (tokenErr || !tokenRow?.access_token) return null;
+		const tokenRow = stravaGrantFromRead(tokenRows, tokenErr);
+		if (tokenRow === null) return null;
 		accessToken = tokenRow.access_token as string;
 		if (tokenRow.token_expiry) {
 			const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
@@ -347,7 +348,14 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return new Response('OK');
 	}
 
-	const fetchResult = await fetchActivity();
+	let fetchResult: StravaFetchResult | null;
+	try {
+		fetchResult = await fetchActivity();
+	} catch (err) {
+		// Nothing is imported yet, so a redelivery cannot duplicate the run.
+		Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert: 'strava_ingest_failure' } });
+		return await askStravaAgain('token_read_failed');
+	}
 	if (fetchResult === null) {
 		// We can't act on this event; ack 200 so Strava stops retrying.
 		return new Response('OK');

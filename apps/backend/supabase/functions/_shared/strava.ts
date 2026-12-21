@@ -107,68 +107,175 @@ export function runExceedsStravaAudience(
 	return audienceRank(audienceWithinStrava(here, act)) < audienceRank(here);
 }
 
-/// Narrow an imported run to the audience its activity now has on Strava.
-/// Never widens: the runner may have chosen a smaller audience here. Called
-/// when Strava says the activity was updated, not on an ordinary sync, so a
-/// run the runner published here themselves stays as they set it.
-export async function narrowRunToStrava(
-	supabase: DbClient,
-	userId: string,
-	act: StravaActivity,
-): Promise<boolean> {
-	const { data, error } = await supabase
-		.from('runs')
-		.select('id, is_public, followers_only')
-		.eq('user_id', userId)
-		.eq('source', 'strava')
-		.or(stravaRunFilter(act.id))
-		.limit(1)
-		.maybeSingle();
-	if (error) throw error;
-	if (!data || !runExceedsStravaAudience(data, act)) return false;
-	const to = audienceWithinStrava(
-		{ isPublic: data.is_public === true, followersOnly: data.followers_only === true },
-		act,
-	);
-	const { error: upErr } = await supabase
-		.from('runs')
-		.update({ is_public: to.isPublic, followers_only: to.followersOnly })
-		.eq('id', data.id);
-	if (upErr) throw upErr;
-	return true;
+/// The `runs.metadata.strava_audience` values (docs/backend/metadata.md): who
+/// could see the activity on Strava when it was last read.
+export type StravaAudience = 'everyone' | 'followers' | 'only_me';
+
+const STRAVA_AUDIENCE_RANK: Record<StravaAudience, number> = { only_me: 0, followers: 1, everyone: 2 };
+
+/// Who can see the activity on Strava, with the fail-closed reading
+/// `audienceWithinStrava` uses. Mirrored by the Go worker's `StravaAudienceOf`.
+export function stravaAudience(act: Pick<StravaActivity, 'private' | 'visibility'>): StravaAudience {
+	if (act.private === true) return 'only_me';
+	if (act.visibility === 'everyone') return 'everyone';
+	if (act.visibility === 'followers_only') return 'followers';
+	if (act.visibility == null && act.private === false) return 'followers';
+	return 'only_me';
 }
 
-/// What an activity update from Strava did to the run held for it.
-/// `retry` means the activity could not be read, so the run may still be open
-/// to more people than on Strava and the event has to come again.
-export type StravaUpdateOutcome = 'nothing_to_narrow' | 'no_grant' | 'unchanged' | 'narrowed' | 'retry';
+export function storedStravaAudience(metadata: Json | null | undefined): StravaAudience | null {
+	if (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+	const v = metadata.strava_audience;
+	return v === 'everyone' || v === 'followers' || v === 'only_me' ? v : null;
+}
 
-/// Act on any activity update from Strava, whatever `updates` carries: the
-/// event says `private` only for a move to or from Only You, so a move from
-/// Everyone to Followers can only be seen by reading the activity again
-/// (decisions § 3130). A run nobody else can see here cannot be narrowed, so
-/// it costs no Strava request. `fetchActivity` answers null when there is no
-/// grant to read with.
-export async function narrowRunOnStravaUpdate(
-	supabase: DbClient,
-	userId: string,
-	activityId: number,
-	fetchActivity: () => Promise<StravaFetchResult | null>,
-): Promise<StravaUpdateOutcome> {
+/// What an activity update does to the run here, and the Strava audience to
+/// remember. The run is capped only when Strava's audience is narrower than
+/// the one last seen, so a run the runner published here on purpose is not
+/// taken back by a title edit on Strava. With nothing recorded (a run from
+/// before the key, or since an update that was not read) it is capped to
+/// Strava's audience outright. `private: false` without `visibility` cannot
+/// tell Everyone from Followers, so against a recorded audience it is not a
+/// narrowing. Never widens. Mirrored by the Go worker's
+/// `AudienceAfterStravaUpdate`.
+export function audienceAfterStravaUpdate(
+	here: ImportAudience,
+	lastSeen: StravaAudience | null,
+	act: Pick<StravaActivity, 'private' | 'visibility'>,
+): { audience: ImportAudience; seen: StravaAudience } {
+	const now = stravaAudience(act);
+	if (lastSeen === null) return { audience: audienceWithinStrava(here, act), seen: now };
+	if (act.visibility == null && act.private === false) {
+		return { audience: here, seen: lastSeen === 'only_me' ? 'followers' : lastSeen };
+	}
+	if (STRAVA_AUDIENCE_RANK[now] < STRAVA_AUDIENCE_RANK[lastSeen]) {
+		return { audience: audienceWithinStrava(here, act), seen: now };
+	}
+	return { audience: here, seen: now };
+}
+
+type HeldStravaRun = {
+	id: string;
+	is_public: boolean | null;
+	followers_only: boolean;
+	updated_at: string | null;
+	metadata: Json | null;
+};
+
+async function readStravaRun(supabase: DbClient, userId: string, activityId: number): Promise<HeldStravaRun | null> {
 	const { data, error } = await supabase
 		.from('runs')
-		.select('id, is_public, followers_only')
+		.select('id, is_public, followers_only, updated_at, metadata')
 		.eq('user_id', userId)
 		.eq('source', 'strava')
 		.or(stravaRunFilter(activityId))
 		.limit(1)
 		.maybeSingle();
 	if (error) throw error;
-	if (!data || (data.is_public !== true && data.followers_only !== true)) return 'nothing_to_narrow';
-	const fetched = await fetchActivity();
-	if (fetched === null) return 'no_grant';
-	if (fetched.status !== 'ok') return 'retry';
-	return (await narrowRunToStrava(supabase, userId, fetched.activity)) ? 'narrowed' : 'unchanged';
+	return data;
+}
+
+/// Write `patch` only onto the row as it was read, and say whether it was
+/// still that row. `updated_at` is stamped by a trigger on every write
+/// (migration 20270918000005), so an audience the runner set after the read is
+/// never overwritten by one computed from before it, and the whole-bag
+/// `metadata` write cannot drop a key written in between.
+async function writeRunAsRead(
+	supabase: DbClient,
+	read: HeldStravaRun,
+	patch: { is_public?: boolean; followers_only?: boolean; metadata: Json },
+): Promise<boolean> {
+	const write = supabase
+		.from('runs')
+		.update(patch)
+		.eq('id', read.id)
+		.eq('followers_only', read.followers_only === true);
+	const asPublic = read.is_public === true ? write.is('is_public', true) : write.not('is_public', 'is', true);
+	const asRead = read.updated_at === null ? asPublic.is('updated_at', null) : asPublic.eq('updated_at', read.updated_at);
+	const { data, error } = await asRead.select('id');
+	if (error) throw error;
+	return data !== null && data.length > 0;
+}
+
+function metadataWith(metadata: Json | null, seen: StravaAudience | null): { [key: string]: Json | undefined } {
+	const bag = metadata !== null && typeof metadata === 'object' && !Array.isArray(metadata) ? { ...metadata } : {};
+	if (seen === null) delete bag.strava_audience;
+	else bag.strava_audience = seen;
+	return bag;
+}
+
+const NARROW_ATTEMPTS = 3;
+
+/// What an activity update from Strava did to the run held for it.
+/// `retry` means the activity could not be read for now, so the run may still
+/// be open to more people than on Strava and the event has to come again.
+/// `unreadable` is a refusal a retry cannot change (the activity is gone, or
+/// the grant is dead): the run stays as it is and the event is acknowledged.
+export type StravaUpdateOutcome =
+	| 'nothing_to_narrow'
+	| 'no_grant'
+	| 'unchanged'
+	| 'narrowed'
+	| 'retry'
+	| 'unreadable';
+
+/// Act on any activity update from Strava, whatever `updates` carries: the
+/// event says `private` only for a move to or from Only You, so a move from
+/// Everyone to Followers can only be seen by reading the activity again
+/// (decisions § 3130). A run nobody else can see here cannot be narrowed, so
+/// it costs no Strava request; that update goes unread, so the audience
+/// recorded for the run is dropped rather than trusted later. `fetchActivity`
+/// answers null when there is no grant to read with. Every write lands only
+/// on the row as it was read; a run that changed is read again.
+export async function narrowRunOnStravaUpdate(
+	supabase: DbClient,
+	userId: string,
+	activityId: number,
+	fetchActivity: () => Promise<StravaFetchResult | null>,
+): Promise<StravaUpdateOutcome> {
+	let fetched: StravaFetchResult | undefined;
+	for (let attempt = 0; attempt < NARROW_ATTEMPTS; attempt++) {
+		const run = await readStravaRun(supabase, userId, activityId);
+		if (!run) return 'nothing_to_narrow';
+		const visible = run.is_public === true || run.followers_only === true;
+		if (visible && fetched === undefined) {
+			const answer = await fetchActivity();
+			if (answer === null) return 'no_grant';
+			if (answer.status === 'rate_limited') return 'retry';
+			fetched = answer;
+		}
+		const lastSeen = storedStravaAudience(run.metadata);
+		if (!visible || fetched === undefined || fetched.status !== 'ok') {
+			const outcome = visible ? 'unreadable' : 'nothing_to_narrow';
+			if (lastSeen === null) return outcome;
+			if (await writeRunAsRead(supabase, run, { metadata: metadataWith(run.metadata, null) })) return outcome;
+			continue;
+		}
+		const here = { isPublic: run.is_public === true, followersOnly: run.followers_only === true };
+		const { audience, seen } = audienceAfterStravaUpdate(here, lastSeen, fetched.activity);
+		const narrowed = audienceRank(audience) < audienceRank(here);
+		if (!narrowed && seen === lastSeen) return 'unchanged';
+		const metadata = metadataWith(run.metadata, seen);
+		const patch = narrowed
+			? { is_public: audience.isPublic, followers_only: audience.followersOnly, metadata }
+			: { metadata };
+		if (await writeRunAsRead(supabase, run, patch)) return narrowed ? 'narrowed' : 'unchanged';
+	}
+	throw new Error('strava: run kept changing while its audience was narrowed');
+}
+
+/// The stored grant from a `get_integration_tokens` read, or null when there
+/// is none. A read that failed says nothing about the grant, so it throws and
+/// the caller asks for the event again; read as "no grant" it acknowledged the
+/// event and left the run open. The error is not attached: it can carry row
+/// values.
+export function stravaGrantFromRead<T extends { access_token?: string | null }>(
+	rows: T[] | null | undefined,
+	readError: unknown,
+): T | null {
+	if (readError) throw new Error('strava: token read failed');
+	const row = rows?.[0];
+	return row?.access_token ? row : null;
 }
 
 /// Reason a Strava refresh permanently failed. `invalid_grant` — the
@@ -259,10 +366,11 @@ export async function refreshStravaToken(
 ///
 /// Three-state return so callers can distinguish:
 ///   - { status: 'ok', activity } — successful fetch
-///   - { status: 'rate_limited' } — Strava returned 429 / 503; the
+///   - { status: 'rate_limited' } — Strava returned 429 or any 5xx; the
 ///     caller should propagate this so a webhook returns 500 (Strava
 ///     retries) rather than 200 (Strava drops the event).
-///   - { status: 'not_found' } — anything else (404, auth fail, etc.).
+///   - { status: 'not_found' } — a refusal a retry cannot change (404,
+///     auth fail, any other 4xx).
 export type StravaFetchResult =
 	| { status: 'ok'; activity: StravaActivity }
 	| { status: 'rate_limited' }
@@ -275,7 +383,7 @@ export async function fetchStravaActivity(
 	const resp = await fetch(`https://www.strava.com/api/v3/activities/${activityId}`, {
 		headers: { Authorization: `Bearer ${accessToken}` },
 	});
-	if (resp.status === 429 || resp.status === 503) {
+	if (resp.status === 429 || resp.status >= 500) {
 		console.warn('strava activity fetch rate-limited / unavailable', {
 			activityId,
 			status: resp.status,
@@ -422,6 +530,7 @@ export async function ingestActivity(
 	// two is still found by `strava_tracks_owed`.
 	const trackExpected = act.distance >= 200 && act.manual !== true;
 	if (trackExpected) metadata.strava_track = 'owed';
+	metadata.strava_audience = stravaAudience(act);
 
 	// The last word on visibility, whatever the caller resolved.
 	const audience = audienceWithinStrava({ isPublic, followersOnly }, act);

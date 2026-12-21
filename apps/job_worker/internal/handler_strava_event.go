@@ -23,18 +23,20 @@ import (
 //     "false"`) → drop the Vault tokens and stamp the integration
 //     disconnected (handleStravaDeauthorization).
 //   - Any activity `update` for a run held here that others can see →
-//     read the activity again and narrow the run to who can see it on
-//     Strava now, never widen it. `updates.private` is not required:
-//     Strava sends it only for a move to or from Only You.
+//     read the activity again and narrow the run when its audience on
+//     Strava is narrower than the one last seen (AudienceAfterStravaUpdate),
+//     never widen it. `updates.private` is not required: Strava sends it
+//     only for a move to or from Only You.
 //   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
 //     non-200; we'd rather drop the event than have it bounce.
 //   - Activity already imported → finish_job(done), unless an earlier
 //     attempt left the run owed its track, which is then fetched.
-//   - Strava 429 / 503 on the activity fetch → defer + retry. The
+//   - Strava 429 / 5xx on the activity fetch → defer + retry. The
 //     `webhook_events` dedupe row is rolled back so the next
-//     attempt isn't suppressed.
+//     attempt isn't suppressed. A 429 waits StravaReadLimitWindow, so
+//     the attempt budget outlasts the limit's window.
 //   - Activity is a Ride / sport we don't surface → finish_job(done).
 //   - Token-refresh failures + ingest failures bubble through the
 //     classifier; 5xx defers, 4xx + parse errors fail permanent.
@@ -80,9 +82,14 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	if err != nil {
 		return fmt.Errorf("strava_event: dedupe check: %w", err)
 	}
-	if updated && (existing == nil || (!existing.IsPublic && !existing.FollowersOnly)) {
-		// Nothing here to narrow, so no Strava request is spent on it.
+	if updated && existing == nil {
 		return nil
+	}
+	if updated && !existing.IsPublic && !existing.FollowersOnly {
+		// Nothing here to narrow, so no Strava request is spent on it. The
+		// update goes unread, so the audience recorded for the run is dropped
+		// rather than trusted later.
+		return w.forgetStravaAudience(ctx, userID, p.ObjectID, existing)
 	}
 	// A run an earlier attempt inserted without its track is finished below.
 	if !updated && existing != nil && !existing.OwedTrack() {
@@ -151,16 +158,21 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 			w.Log.Warn("strava_event: failed to roll back dedupe row before retry",
 				"err", delErr, "event_id", eventID)
 		}
-		reason := "strava rate-limited"
 		if result.Status == StravaFetchTransient {
-			reason = "strava transient (5xx/network)"
+			return &HTTPError{StatusCode: 503, Body: "strava transient (5xx/network)"}
 		}
-		return &HTTPError{StatusCode: 503, Body: reason}
+		// Retried at the default 30 s, the job's five attempts were spent in
+		// two minutes of a limit that stays shut for up to fifteen, and an
+		// update lost that way leaves its run too open.
+		return &RetryAfterError{
+			Err:   &HTTPError{StatusCode: 503, Body: "strava rate-limited"},
+			After: StravaReadLimitWindow,
+		}
 	case StravaFetchNotFound:
 		if updated {
 			w.Log.Warn("strava_event: updated activity unreadable; run left as it is",
 				"activity_id", p.ObjectID, "run_id", existing.ID)
-			return nil
+			return w.forgetStravaAudience(ctx, userID, p.ObjectID, existing)
 		}
 		w.Log.Info("strava_event: activity vanished or fetch unauthorised; dropping",
 			"activity_id", p.ObjectID)
@@ -172,15 +184,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 
 	if updated {
-		isPublic, followersOnly := AudienceWithinStrava(existing.IsPublic, existing.FollowersOnly, act)
-		if isPublic == existing.IsPublic && followersOnly == existing.FollowersOnly {
-			return nil
-		}
-		if err := w.Backend.SetRunAudience(ctx, existing.ID, isPublic, followersOnly); err != nil {
-			return fmt.Errorf("strava_event: narrow audience: %w", err)
-		}
-		w.Log.Info("strava_event: run narrowed to its Strava audience", "run_id", existing.ID)
-		return nil
+		return w.narrowRunToStrava(ctx, userID, existing, act)
 	}
 
 	activityType, leftOut := classifyStravaActivity(stravaSport(act))
@@ -241,6 +245,78 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 	return w.storeStravaTrack(ctx, accessToken, p.ObjectID, info.ID, info.UserID, activityType, act.StartDate)
 }
+
+// narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records
+// the Strava audience it saw. The write lands only on the row as it was read:
+// the read can be many seconds old by the time Strava has answered, and an
+// audience computed from it would widen a run the runner made more private
+// here in between. A run that changed is read again; a narrowing computed
+// from the fresh row cannot widen.
+func (w *Worker) narrowRunToStrava(ctx context.Context, userID string, run *StravaRunRef, act *StravaActivity) error {
+	for attempt := 0; attempt < stravaNarrowAttempts; attempt++ {
+		if attempt > 0 {
+			var err error
+			if run, err = w.Backend.FindStravaRun(ctx, userID, act.ID); err != nil {
+				return fmt.Errorf("strava_event: re-read run: %w", err)
+			}
+			if run == nil {
+				return nil
+			}
+		}
+		lastSeen := run.StravaAudience()
+		isPublic, followersOnly, seen := AudienceAfterStravaUpdate(run.IsPublic, run.FollowersOnly, lastSeen, act)
+		narrowed := isPublic != run.IsPublic || followersOnly != run.FollowersOnly
+		if !narrowed && seen == lastSeen {
+			return nil
+		}
+		written, err := w.Backend.SetRunAudience(ctx, run, isPublic, followersOnly, seen)
+		if err != nil {
+			return fmt.Errorf("strava_event: narrow audience: %w", err)
+		}
+		if written {
+			if narrowed {
+				w.Log.Info("strava_event: run narrowed to its Strava audience", "run_id", run.ID)
+			}
+			return nil
+		}
+	}
+	return &HTTPError{StatusCode: 503, Body: "run kept changing while its audience was narrowed"}
+}
+
+// forgetStravaAudience drops the Strava audience recorded for a run after an
+// update that was not read, so the next update that is read caps the run
+// outright instead of comparing against an audience that may be out of date.
+func (w *Worker) forgetStravaAudience(ctx context.Context, userID string, activityID int64, run *StravaRunRef) error {
+	for attempt := 0; attempt < stravaNarrowAttempts; attempt++ {
+		if attempt > 0 {
+			var err error
+			if run, err = w.Backend.FindStravaRun(ctx, userID, activityID); err != nil {
+				return fmt.Errorf("strava_event: re-read run: %w", err)
+			}
+			if run == nil {
+				return nil
+			}
+		}
+		if run.StravaAudience() == "" {
+			return nil
+		}
+		written, err := w.Backend.SetRunAudience(ctx, run, run.IsPublic, run.FollowersOnly, "")
+		if err != nil {
+			return fmt.Errorf("strava_event: forget Strava audience: %w", err)
+		}
+		if written {
+			return nil
+		}
+	}
+	return &HTTPError{StatusCode: 503, Body: "run kept changing while its Strava audience was dropped"}
+}
+
+const stravaNarrowAttempts = 3
+
+// StravaReadLimitWindow is the longer of the two windows Strava's read limit
+// is counted in below a day: a throttled request cannot succeed before the
+// current one ends (https://developers.strava.com/docs/rate-limits/).
+const StravaReadLimitWindow = 15 * time.Minute
 
 // storeStravaTrack asks Strava for an imported run's track, stores it and
 // settles the run. The run is already inserted and marked as owed its track,

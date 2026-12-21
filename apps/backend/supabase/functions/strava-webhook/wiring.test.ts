@@ -163,3 +163,17 @@ Deno.test('a webhook import takes the runner\'s default audience, capped by Stra
 	assert(/const audience = await resolveImportAudience\(supabase, userId\);/.test(SRC));
 	assert(/activity,\s*audience\.isPublic,\s*audience\.followersOnly,\s*\);/.test(SRC));
 });
+
+Deno.test('a failed token read asks Strava to retry on both paths, and is never read as no grant', () => {
+	const fetcher = SRC.slice(SRC.indexOf('const fetchActivity = async'), SRC.indexOf('if (updated) {'));
+	assert(fetcher.includes('stravaGrantFromRead(tokenRows, tokenErr)'),
+		'the token read must go through stravaGrantFromRead, which throws on a read error');
+	assert(!/tokenErr\s*\|\|/.test(fetcher), 'a read error must not share a branch with a missing token');
+	const update = SRC.slice(SRC.indexOf('if (updated) {'), SRC.indexOf('isAlreadyImported('));
+	assert(/try \{\s*const outcome = await narrowRunOnStravaUpdate\(/.test(update),
+		'the update path must catch the throw so it reaches askStravaAgain');
+	const create = SRC.slice(SRC.indexOf('isAlreadyImported('), SRC.indexOf('fetchResult === null'));
+	assert(/try \{\s*fetchResult = await fetchActivity\(\);\s*\} catch/.test(create) &&
+		create.includes("return await askStravaAgain('token_read_failed');"),
+		'the create path must roll back the dedupe row and answer 500, or the redelivery is skipped as a duplicate');
+});
