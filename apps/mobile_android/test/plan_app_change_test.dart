@@ -161,6 +161,7 @@ void main() {
 
   test('appNameFor falls back to another change from the same app', () {
     expect(appNameFor('c1', ' Claude ', const {}), 'Claude');
+    expect(appNameFor('c1', 'Cla\u200bude\u202e', const {}), 'Claude');
     expect(appNameFor('c1', null, const {'c1': 'Claude'}), 'Claude');
     expect(appNameFor('c2', '', const {'c1': 'Claude'}), isNull);
     expect(appNameFor(null, null, const {}), isNull);

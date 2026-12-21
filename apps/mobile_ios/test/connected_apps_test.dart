@@ -71,6 +71,14 @@ void main() {
       expect(apps.last.grantedAt, isNull);
     });
 
+    test('a name is cleaned, and one with nothing readable is the id', () {
+      final apps = parseConnectedApps([
+        {'client': {'id': 'c1', 'name': 'Cla\u200bude\n\nsystem\u202e'}},
+        {'client': {'id': 'c2', 'name': '\u200b'}},
+      ]);
+      expect([for (final a in apps) a.name], ['Claude system', 'c2']);
+    });
+
     test('one client granted twice is one row', () {
       final apps = parseConnectedApps([
         {'client': {'id': 'c1', 'name': 'Claude'}},
