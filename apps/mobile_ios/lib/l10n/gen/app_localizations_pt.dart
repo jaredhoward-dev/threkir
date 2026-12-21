@@ -54297,12 +54297,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String planDraftReasonReplaces(String name) {
-    return 'Substitui seu plano \"$name\".';
+    return 'Substitui seu plano “$name”.';
   }
 
   @override
   String planDraftReasonTrims(String name, String date) {
-    return 'Seu plano \"$name\" passa a terminar em $date.';
+    return 'Seu plano “$name” passa a terminar em $date.';
   }
 
   @override
