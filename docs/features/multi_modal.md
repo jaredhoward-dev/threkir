@@ -1126,7 +1126,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   deliberately the lowest-friction thing on the screen. Signed in, each day's
   count lives on the account (`water_intake`, decisions § 3121): a tap sends
   +250 or -250 to `adjust_water_intake`, never a total, so a phone holding an
-  old count cannot overwrite web's, and a device's own pre-account counts move
+  old count cannot overwrite web's, with a request id, so the same tap sent
+  twice counts once, and a device's own pre-account counts move
   across once through `import_device_water` (the larger count wins a day both
   hold). Signed out, the count stays on the device as before.
 - **Weekly trends** reuse the `mileage_trend_card` pattern (same

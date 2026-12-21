@@ -8206,7 +8206,7 @@ export type Database = {
         }[]
       }
       adjust_water_intake: {
-        Args: { p_day: string; p_delta_ml: number }
+        Args: { p_day: string; p_delta_ml: number; p_request_id: string }
         Returns: number
       }
       admin_decide_segment_effort_appeal: {
@@ -9540,10 +9540,6 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
-      }
-      grade_training_plan: {
-        Args: { p_overlap?: string; p_plan: Json; p_weeks: Json }
-        Returns: Json
       }
       grant_health_data_consent: { Args: never; Returns: string }
       group_blocked_placeholders: {

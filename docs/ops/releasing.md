@@ -703,8 +703,9 @@ and install from there.
      - `water_intake`, `adjust_water_intake` and `import_device_water`
        (`20280318100000`, decisions § 3121): a new web or phone build reads
        and writes the day's water there, and against an older database every
-       tap fails and is taken back, and the device's own counts stay on it
-       until the migration lands.
+       tap fails, and the device's own counts stay on it until the migration
+       lands. `adjust_water_intake` takes a request id with every tap; no
+       released build calls it, so there is no form without one.
   3. **Then `web@*`, `mobile_android@*` and `mobile_ios@*`**, in any order.
      Older clients keep working against the new database: they never send
      the new keys, and an older phone's whole-bag writes never named
@@ -751,12 +752,12 @@ and install from there.
     runner's yes, because that build showed its own overlap dialog, so its
     "replace" and "trim" keep working; only an explicit `false` is refused
     with `PLNC1`.
-  - The same function now refuses a plan with a week at 1.5 times or more the
-    four weeks before it (`PLNR1`), for old and new builds alike. The app's
-    own ramp check only warns about the opening week and still offers Save,
-    so a runner on low volume can be shown a plan the save then refuses with
-    a general error. Measured on the generator's default lengths: every
-    marathon plan at 10 km a week, 9 of 10 at 15 km and 4 of 10 at 25 km.
+  - The same function now refuses, for old and new builds alike, a plan with
+    a workout that cannot be run (over 300 km, a distance and duration that
+    do not fit) or that sits outside its week (`PLNR1`). How fast the weeks
+    grow does not refuse the runner's own plan: the app's ramp check warns
+    and Save works, as before. Only a plan a connected app drafts is held to
+    the load limit (owner, 2026-12-21).
   - `20280319100000` installs the app-connected notice's trigger on Auth's
     `oauth_consents`. Where Auth has no such table, or does not grant it, the
     release goes on and its log says `app_connected notice not installed`. To
