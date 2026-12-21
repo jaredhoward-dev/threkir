@@ -30,6 +30,7 @@ import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type Pl
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
+import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -274,6 +275,45 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_nutrition_targets', { p_day: day });
       if (error) throw new Error(error.code ?? 'nutrition_targets_read_failed');
       return data as unknown as NutritionTargetsRow | null;
+    },
+  },
+  // Gym log and routines through two definer functions (decisions § 3118).
+  gym: {
+    readTrainingPrefs: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_training_prefs').maybeSingle();
+      if (error) throw new Error(error.code ?? 'training_prefs_read_failed');
+      return data;
+    },
+    listGymWorkouts: async (token, { fromIso, toExclusiveIso, limit }) => {
+      const { data, error } = await userClient(token).rpc('mcp_gym_workouts', {
+        p_from: fromIso,
+        p_to: toExclusiveIso,
+        p_limit: limit,
+      });
+      if (error) throw new Error(error.code ?? 'gym_workouts_read_failed');
+      return (data ?? []) as unknown as GymWorkoutRow[];
+    },
+    listGymRoutines: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_gym_routines');
+      if (error) throw new Error(error.code ?? 'gym_routines_read_failed');
+      return (data ?? []) as unknown as GymRoutineRow[];
+    },
+  },
+  // Off unless the `mcp_gym_write` feature flag is on (decisions § 3118).
+  gymWrites: {
+    createRoutine: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_create_gym_routine', { payload: payload as unknown as Json })
+        .single();
+      if (error) throw gymWriteFailure(error, 'gym_routine_create_failed');
+      const row = data as { id: string; repeated: boolean };
+      return { routine_id: row.id, repeated: row.repeated === true };
+    },
+    deleteRoutine: async (token, routineId) => {
+      const { data, error } = await userClient(token).rpc('mcp_delete_gym_routine', { p_id: routineId }).single();
+      if (error) throw gymWriteFailure(error, 'gym_routine_delete_failed');
+      const row = data as { id: string; title: string; workouts_kept: number };
+      return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept };
     },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).

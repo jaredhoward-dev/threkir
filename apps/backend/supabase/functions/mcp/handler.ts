@@ -133,6 +133,7 @@ import {
   trainingWriteErrorText,
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
+import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -222,6 +223,12 @@ export interface McpDeps extends RunDetailDeps {
   trainingWrites?: TrainingWriteDeps;
   /// Same flag: the draft, save and undo tools (decisions § 3113).
   planChanges?: PlanChangeDeps;
+  /// Absent, and list_gym_workouts and list_gym_routines are not registered
+  /// (decisions § 3118).
+  gym?: GymReadDeps;
+  /// Absent, or the `gym_write` flag off, and the gym routine write tools are
+  /// not registered at all; the functions read the same flag.
+  gymWrites?: GymWriteDeps;
   now?: () => number;
 }
 
@@ -352,6 +359,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
 
   registerTrainingTools(server, deps, now);
   registerRunTools(server, deps, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
+  if (deps.gym) registerGymTools(server, deps.gym, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   server.registerTool(
     'list_workout_sessions',
     {
@@ -504,6 +512,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
   if (flags.training_write && deps.planChanges) {
     registerPlanChangeTools(server, deps.planChanges, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.gym_write && deps.gymWrites) {
+    registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   }
   return server;
 }
