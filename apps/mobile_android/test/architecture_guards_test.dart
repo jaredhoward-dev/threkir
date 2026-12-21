@@ -5229,6 +5229,18 @@ void main() {
     });
   });
 
+  test('sign-out drops the water taps waiting to be sent', () {
+    // They sit in SharedPreferences, so the OfflineSyncStore scan above
+    // cannot see them (decisions § 3121).
+    final src = File('lib/main.dart').readAsStringSync();
+    final start = src.indexOf('event.event == AuthChangeEvent.signedOut');
+    expect(start, greaterThan(0));
+    expect(
+      src.substring(start, src.indexOf('} else', start + 1)),
+      contains('WaterDays.of(apiNonNull).clear()'),
+    );
+  });
+
   group('a screen-owned OfflineSyncStore is init()ed, never only loadAll()ed',
       () {
     // Reason (followups 2026-08-18): `nutrition_screen.dart` constructed its

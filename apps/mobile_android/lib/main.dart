@@ -64,6 +64,7 @@ import 'training_service.dart';
 import 'today_widget.dart' show TodayWidgetBridge;
 import 'watch_ingest.dart';
 import 'watch_ingest_queue.dart';
+import 'water_days.dart';
 import 'wear_auth_bridge.dart';
 import 'wear_routes_bridge.dart';
 import 'watch_park_courses.dart' show WatchParkCourses;
@@ -442,6 +443,7 @@ void main() async {
       runStore: store,
       routeStore: routeStore,
     ),
+    waterDays: api == null ? null : WaterDays.of(api),
   );
   syncService.start();
   // An import the app was closed in carries on; a finished one nobody has
@@ -472,6 +474,7 @@ void main() async {
         if (settingsSync case final sync?)
           'settings': () => sync.refresh(mayApply: () => refresh.mayApply),
         'runs': readRuns,
+        'water': WaterDays.of(serverApi).send,
       },
       onServerReached: ({required forced}) =>
           training.serverMayHaveChanged(shareReadsOut: !forced),
@@ -621,6 +624,8 @@ void main() async {
         // The active plan saved for offline reads (today's workout on Home,
         // the Run tab and the dashboard) belongs to the departing account.
         unawaited(clearActivePlanCache());
+        // Water taps still waiting to be sent go too, as unsynced food does.
+        unawaited(WaterDays.of(apiNonNull).clear());
         // Unsent message drafts, and the kudos and follows remembered this
         // session, are the departing account's too (issue #1374 round 2).
         DmDrafts.clear();

@@ -4,14 +4,12 @@ import 'dart:math' as math;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../health_consent_gate.dart';
 import '../adaptive_width.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
-import '../backend_timeout.dart';
 import '../column_limits.dart';
 import '../diary_day.dart';
 import '../exercise_calories.dart';
@@ -33,7 +31,6 @@ import '../nutrition_targets.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../water_days.dart';
-import '../water_move.dart';
 import '../undo_queue.dart';
 import '../recipe.dart';
 import '../nutrition_totals.dart';
@@ -153,8 +150,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// the phone is offline) null means "not known", and asking for body
   /// metrics the runner may have given already would be wrong.
   bool _targetsKnown = false;
-  WaterDays? _waterDays;
-  String? _waterUid;
+  late WaterDays _water;
   double? _weightKg;
 
   /// Owned offline-first cache for saved meal templates (mirrors how
@@ -189,6 +185,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     widget.store.addListener(_onStoreChange);
     _templateStore.addListener(_onStoreChange);
     _recipeStore.addListener(_onStoreChange);
+    _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
     _loadWater();
     _initOwnedStores();
     _refresh();
@@ -242,97 +239,42 @@ class _NutritionScreenState extends State<NutritionScreen>
   void dispose() {
     _midnightRoll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _water.removeListener(_onWaterChange);
     widget.store.removeListener(_onStoreChange);
     _templateStore.removeListener(_onStoreChange);
     _recipeStore.removeListener(_onStoreChange);
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(NutritionScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.api, widget.api)) return;
+    _water.removeListener(_onWaterChange);
+    _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
+    _loadWater();
+  }
+
   void _onStoreChange() {
     if (mounted) setState(() {});
   }
 
-  String _waterKey(String uid, String day) {
-    // User-scoped (issue #231): a shared device's next account must not
-    // inherit — or increment — the prior account's water count.
-    return 'water_ml_${uid}_${waterDayKey(day)}';
-  }
-
-  /// The counts of whoever is signed in now. Signed in, water lives on the
-  /// account (decisions § 3121): this phone's own counts move across first,
-  /// then every read and tap goes to the server. Signed out, it stays on the
-  /// device.
-  WaterDays get _water {
-    final api = widget.api;
-    final uid = api?.userId;
-    final current = _waterDays;
-    if (current != null && _waterUid == uid) return current;
-    _waterUid = uid;
-    return _waterDays = WaterDays(
-      onChange: () {
-        if (mounted) setState(() {});
-      },
-      read: (day) async {
-        final prefs = await SharedPreferences.getInstance();
-        if (api == null || uid == null) {
-          return prefs.getInt(_waterKey('anon', day)) ?? 0;
-        }
-        // Read before the move, which deletes it: it is the count last known
-        // when the account cannot be read after the move.
-        final onDevice = prefs.getInt(_waterKey(uid, day)) ?? 0;
-        try {
-          await moveDeviceWater(
-            prefs,
-            uid,
-            (days) =>
-                api.importDeviceWater(days).timeout(kBackendLoadTimeout),
-          );
-        } catch (e) {
-          debugPrint('nutrition_screen: water move failed: ${safeErrorLabel(e)}');
-        }
-        try {
-          return await api.fetchWaterIntake(day).timeout(kBackendLoadTimeout) ??
-              0;
-        } catch (e) {
-          if (onDevice <= 0) rethrow;
-          debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
-          return onDevice;
-        }
-      },
-      adjust: (day, deltaMl) async {
-        if (api != null && uid != null) {
-          return api
-              .adjustWaterIntake(day, deltaMl)
-              .timeout(kBackendLoadTimeout);
-        }
-        final prefs = await SharedPreferences.getInstance();
-        final key = _waterKey('anon', day);
-        final total = math.max(0, (prefs.getInt(key) ?? 0) + deltaMl);
-        await prefs.setInt(key, total);
-        return total;
-      },
-    );
-  }
-
-  Future<void> _loadWater() async {
-    try {
-      await _water.load(_viewDate);
-    } catch (e) {
-      debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
+  void _onWaterChange() {
+    if (!mounted) return;
+    setState(() {});
+    if (_water.takeRefused()) {
+      showTopBanner(
+          context, AppLocalizations.of(context).nutritionWaterSaveFailed);
     }
   }
 
+  Future<void> _loadWater() => _water.load(_viewDate);
+
   Future<void> _changeWater(int deltaMl) async {
-    final water = _water;
-    final day = _viewDate;
     try {
-      await water.change(day, deltaMl);
+      await _water.change(_viewDate, deltaMl);
     } catch (e) {
       debugPrint('nutrition_screen: water save failed: ${safeErrorLabel(e)}');
-      // A save that timed out may still have landed.
-      unawaited(water.load(day).catchError((Object e) {
-        debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
-      }));
       if (!mounted) return;
       showTopBanner(
           context, AppLocalizations.of(context).nutritionWaterSaveFailed);
@@ -406,7 +348,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     // A sleeping device is not obliged to have run the timer on time, so
     // resume re-arms it and catches up on whatever it missed.
     _armMidnightRoll();
-    if (_viewDate == _loadedDay) return;
+    if (_viewDate == _loadedDay) {
+      unawaited(_water.send());
+      return;
+    }
     _loadWater();
     _refresh();
   }
@@ -1808,6 +1753,13 @@ class _NutritionScreenState extends State<NutritionScreen>
                   onPressed: _loadWater,
                   child: Text(l10n.errorStateRetry),
                 ),
+                // A glass drunk on a new day with no signal is kept, though
+                // the day's count is not known yet.
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: l10n.nutritionWaterAdd,
+                  onPressed: () => _changeWater(_waterUnitMl),
+                ),
               ],
             )
           else
@@ -1848,7 +1800,13 @@ class _NutritionScreenState extends State<NutritionScreen>
                 ),
               ],
             ),
-
+          if (_water.waitingOf(day))
+            Text(
+              l10n.commonSavedOnPhone,
+              key: const Key('nutritionWaterWaiting'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
         ],
       ),
     );

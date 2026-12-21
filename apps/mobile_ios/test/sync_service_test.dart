@@ -10,6 +10,7 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/social_service.dart';
 import '../lib/sync_service.dart';
+import '../lib/water_days.dart';
 
 class _FakeApiClient extends ApiClient {
   String? fakeUserId = 'user-1';
@@ -86,6 +87,17 @@ class _FakeApiClient extends ApiClient {
   }
 }
 
+class _CountingWater extends WaterDays {
+  _CountingWater() : super(null);
+  int sends = 0;
+
+  @override
+  Future<bool> send() async {
+    sends++;
+    return false;
+  }
+}
+
 class _FakeSocialService extends SocialService {
   final List<List<DateTime>> recomputeCalls = [];
 
@@ -156,6 +168,27 @@ void main() {
   tearDown(() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
     if (routeTempDir.existsSync()) routeTempDir.deleteSync(recursive: true);
+  });
+
+  test('waiting water is sent on every trigger but a saved run, whatever the '
+      'runs\' backoff', () async {
+    final dir = Directory.systemTemp.createTempSync('sync_water_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final runs = LocalRunStore();
+    await runs.init(overrideDirectory: dir);
+    await runs.save(makeRun('r1'));
+    final water = _CountingWater();
+    final service = SyncService(
+      apiClient: _FakeApiClient()..throwOnSaveBatch = true,
+      runStore: runs,
+      waterDays: water,
+    );
+    await service.debugTrySync('foreground');
+    expect(service.debugBackoffState().failures, 1);
+    await service.debugOnConnectivity([ConnectivityResult.wifi]);
+    expect(water.sends, 2);
+    await service.debugTrySync('local-save');
+    expect(water.sends, 2);
   });
 
   group('SyncService._trySync — guard clauses', () {

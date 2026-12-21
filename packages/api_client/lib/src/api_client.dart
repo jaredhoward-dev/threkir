@@ -364,11 +364,21 @@ class ApiClient {
 
   /// Adds [deltaMl] (negative to take away) to [isoDay]'s water and returns
   /// the new total. A change, never a total, so a device holding an old count
-  /// cannot overwrite a newer one. Mirrors web `adjustWaterIntake`.
-  Future<int> adjustWaterIntake(String isoDay, int deltaMl) async {
+  /// cannot overwrite a newer one. The server counts a [requestId] (a UUID)
+  /// once, so the same change can be sent again when its reply was lost.
+  /// Mirrors web `adjustWaterIntake`.
+  Future<int> adjustWaterIntake(
+    String isoDay,
+    int deltaMl,
+    String requestId,
+  ) async {
     final result = await _client.rpc(
       'adjust_water_intake',
-      params: {'p_day': isoDay, 'p_delta_ml': deltaMl},
+      params: {
+        'p_day': isoDay,
+        'p_delta_ml': deltaMl,
+        'p_request_id': requestId,
+      },
     );
     return (result as num).toInt();
   }
