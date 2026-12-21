@@ -7,7 +7,7 @@ import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
 import '../lib/widgets/plan_app_changes.dart';
 
-WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base'}) => WholePlanDraftRow(
+WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marathon base', List<PlanDraftReason>? reasons}) => WholePlanDraftRow(
       id: 'wp-1',
       appName: 'Claude',
       verdict: verdict,
@@ -15,7 +15,7 @@ WholePlanDraftRow _draft({String verdict = 'confirm', String name = 'Half marath
         {'week_index': 1, 'workouts': []},
         {'week_index': 2, 'workouts': []},
       ]),
-      reasons: planDraftReasons([
+      reasons: reasons ?? planDraftReasons([
         {'code': 'replaces_plan', 'level': 'confirm', 'plan_id': 'p0', 'name': 'Old plan'},
       ]),
     );
@@ -117,6 +117,31 @@ void main() {
       expect(r[2].endsOn, '2027-11-21');
     });
 
+    test('a plan the draft would end is named even with no reason for it', () {
+      final replaces = [
+        {'plan_id': 'p0', 'name': 'Old plan', 'action': 'replace', 'ends_on': null},
+        {'plan_id': 'p1', 'name': 'Old plan', 'action': 'trim', 'ends_on': '2027-11-21'},
+        'x',
+      ];
+      final both = planDraftReasonsWithEnds(const [], replaces);
+      expect([for (final r in both) (r.code, r.name, r.endsOn)], [
+        (PlanDraftReasonCode.replacesPlan, 'Old plan', null),
+        (PlanDraftReasonCode.trimsPlan, 'Old plan', '2027-11-21'),
+      ]);
+      final one = planDraftReasonsWithEnds([
+        {'code': 'history_too_short'},
+        {'code': 'replaces_plan', 'plan_id': 'p0', 'name': 'Old plan'},
+      ], replaces);
+      expect([for (final r in one) r.code], [
+        PlanDraftReasonCode.historyTooShort,
+        PlanDraftReasonCode.replacesPlan,
+        PlanDraftReasonCode.trimsPlan,
+      ]);
+      expect(planDraftReasonsWithEnds([{'code': 'replaces_plan', 'name': 'Old plan'}], [replaces.first]), hasLength(1),
+          reason: 'with no id on one side the name decides');
+      expect(planDraftReasonsWithEnds(null, null), isEmpty);
+    });
+
     test('refusals are read from PLND1 and its details only', () {
       expect(planDraftRefusal('PLND1', 'expired'), PlanDraftRefusal.expired);
       expect(planDraftRefusal('PLND1', 'not_found'), PlanDraftRefusal.gone);
@@ -156,11 +181,33 @@ void main() {
   });
 
   testWidgets('a plan graded ok starts without claiming a yes it did not need', (tester) async {
-    final api = _FakeApi([_draft(verdict: 'ok')]);
+    final api = _FakeApi([_draft(verdict: 'ok', reasons: const [])]);
     await _pump(tester, api);
     await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
     await _confirm(tester, 'Start plan');
     expect(api.started, [('wp-1', false)]);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('a draft graded ok that would end a plan names it and carries the yes', (tester) async {
+    final api = _FakeApi([
+      _draft(
+        verdict: 'ok',
+        reasons: planDraftReasonsWithEnds(const [], [
+          {'plan_id': 'p0', 'name': 'Autumn base', 'action': 'trim', 'ends_on': '2027-11-21'},
+        ]),
+      ),
+    ]);
+    await _pump(tester, api);
+    await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Your plan "Autumn base" ends on'), findsOneWidget);
+    final start = find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton));
+    expect(tester.widget<FilledButton>(start).style?.backgroundColor?.resolve({}),
+        Theme.of(tester.element(start)).colorScheme.error,
+        reason: 'ending a plan early deletes its later workouts');
+    await _confirm(tester, 'Start plan');
+    expect(api.started, [('wp-1', true)]);
     await _settleBanner(tester);
   });
 

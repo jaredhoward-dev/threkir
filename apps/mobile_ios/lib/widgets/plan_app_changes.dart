@@ -82,12 +82,17 @@ class PlanAppChangesSection extends StatefulWidget {
     super.key,
     required this.api,
     required this.planId,
+    this.reloadOn,
     this.onChanged,
     this.now = DateTime.now,
   });
 
   final PlanAppChangeApi api;
   final String planId;
+
+  /// Read again whenever this fires. The section keeps its place while it
+  /// does, so a dialog open or a write out at that moment still lands.
+  final Listenable? reloadOn;
   final VoidCallback? onChanged;
   final DateTime Function() now;
 
@@ -100,25 +105,42 @@ class _PlanAppChangesSectionState extends State<PlanAppChangesSection> {
   List<PlanAppChangeRow> _changes = const [];
   bool _failed = false;
   String? _busy;
+  int _loads = 0;
 
   @override
   void initState() {
     super.initState();
+    widget.reloadOn?.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    widget.reloadOn?.removeListener(_load);
+    super.dispose();
   }
 
   @override
   void didUpdateWidget(PlanAppChangesSection old) {
     super.didUpdateWidget(old);
-    if (old.planId != widget.planId) _load();
+    if (old.reloadOn != widget.reloadOn) {
+      old.reloadOn?.removeListener(_load);
+      widget.reloadOn?.addListener(_load);
+    }
+    if (old.planId != widget.planId) {
+      _drafts = const [];
+      _changes = const [];
+      _load();
+    }
   }
 
   Future<void> _load() async {
     final planId = widget.planId;
+    final load = ++_loads;
     try {
       final drafts = await widget.api.openDrafts(planId, widget.now());
       final changes = await widget.api.changes(planId);
-      if (!mounted || planId != widget.planId) return;
+      if (!mounted || load != _loads) return;
       setState(() {
         _drafts = drafts;
         _changes = changes;
@@ -126,7 +148,8 @@ class _PlanAppChangesSectionState extends State<PlanAppChangesSection> {
       });
     } catch (e) {
       debugPrint('plan app changes: load failed: $e');
-      if (mounted) setState(() => _failed = true);
+      if (!mounted || load != _loads) return;
+      setState(() => _failed = _drafts.isEmpty && _changes.isEmpty);
     }
   }
 
@@ -144,9 +167,9 @@ class _PlanAppChangesSectionState extends State<PlanAppChangesSection> {
     setState(() => _busy = change.id);
     try {
       await widget.api.undo(change.id);
+      unawaited(refreshAfterServerChange());
       if (!mounted) return;
       showTopBanner(context, l10n.planAppChangeUndoneToast);
-      unawaited(refreshAfterServerChange());
       widget.onChanged?.call();
     } catch (e) {
       debugPrint('plan app changes: undo failed: $e');
@@ -326,11 +349,15 @@ class WholePlanDraftsSection extends StatefulWidget {
   const WholePlanDraftsSection({
     super.key,
     required this.api,
+    this.reloadOn,
     this.onStarted,
     this.now = DateTime.now,
   });
 
   final PlanAppChangeApi api;
+
+  /// As [PlanAppChangesSection.reloadOn].
+  final Listenable? reloadOn;
   final void Function(String? planId)? onStarted;
   final DateTime Function() now;
 
@@ -341,17 +368,35 @@ class WholePlanDraftsSection extends StatefulWidget {
 class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
   List<WholePlanDraftRow> _drafts = const [];
   String? _busy;
+  int _loads = 0;
 
   @override
   void initState() {
     super.initState();
+    widget.reloadOn?.addListener(_load);
     _load();
   }
 
+  @override
+  void dispose() {
+    widget.reloadOn?.removeListener(_load);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(WholePlanDraftsSection old) {
+    super.didUpdateWidget(old);
+    if (old.reloadOn != widget.reloadOn) {
+      old.reloadOn?.removeListener(_load);
+      widget.reloadOn?.addListener(_load);
+    }
+  }
+
   Future<void> _load() async {
+    final load = ++_loads;
     try {
       final drafts = await widget.api.wholePlanDrafts(widget.now());
-      if (mounted) setState(() => _drafts = drafts);
+      if (mounted && load == _loads) setState(() => _drafts = drafts);
     } catch (e) {
       debugPrint('whole plan drafts: load failed: $e');
     }
@@ -362,6 +407,10 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
     final reasons = [for (final r in d.reasons) planDraftReasonText(l10n, tag, r)];
+    // Ending a plan early deletes its later workouts; replacing one keeps it
+    // whole as abandoned (as in `confirmPlanOverlap`).
+    final trims =
+        d.reasons.any((r) => r.code == PlanDraftReasonCode.trimsPlan);
     final ok = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -390,6 +439,12 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
                 child: Text(l10n.commonCancel),
               ),
               FilledButton(
+                style: trims
+                    ? FilledButton.styleFrom(
+                        backgroundColor: Theme.of(ctx).colorScheme.error,
+                        foregroundColor: Theme.of(ctx).colorScheme.onError,
+                      )
+                    : null,
                 onPressed: () => Navigator.pop(ctx, true),
                 child: Text(l10n.planDraftStart),
               ),
@@ -402,6 +457,7 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
     try {
       final result =
           await widget.api.startWholePlan(d.id, confirmed: d.needsYes);
+      unawaited(refreshAfterServerChange());
       if (!mounted) return;
       showTopBanner(
         context,
@@ -409,7 +465,6 @@ class _WholePlanDraftsSectionState extends State<WholePlanDraftsSection> {
             ? l10n.planDraftSentToCoach
             : l10n.planDraftStarted,
       );
-      unawaited(refreshAfterServerChange());
       widget.onStarted?.call(result?.planId);
     } catch (e) {
       debugPrint('whole plan drafts: start failed: $e');

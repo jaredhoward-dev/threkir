@@ -11,6 +11,7 @@ import '../health_consent_gate.dart';
 import '../adaptive_width.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../column_limits.dart';
 import '../diary_day.dart';
 import '../exercise_calories.dart';
@@ -31,6 +32,7 @@ import '../nutrition_budget.dart';
 import '../nutrition_targets.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
+import '../water_days.dart';
 import '../undo_queue.dart';
 import '../recipe.dart';
 import '../nutrition_totals.dart';
@@ -150,7 +152,8 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// the phone is offline) null means "not known", and asking for body
   /// metrics the runner may have given already would be wrong.
   bool _targetsKnown = false;
-  int _waterMl = 0;
+  WaterDays? _waterDays;
+  String? _waterUid;
   double? _weightKg;
 
   /// Owned offline-first cache for saved meal templates (mirrors how
@@ -248,34 +251,64 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (mounted) setState(() {});
   }
 
-  String _waterKey() {
+  String _waterKey(String uid, String day) {
     // User-scoped (issue #231): a shared device's next account must not
     // inherit — or increment — the prior account's water count.
-    final uid = widget.api?.userId ?? 'anon';
-    return 'water_ml_${uid}_${waterDayKey(_viewDate)}';
+    return 'water_ml_${uid}_${waterDayKey(day)}';
   }
 
-  /// Signed in, the day's water lives on the account (decisions § 3121):
-  /// this phone's own counts move across once, then every read and tap goes
-  /// to the server. Signed out, it stays on the device as before.
-  Future<void> _loadWater() async {
-    final day = _viewDate;
-    final prefs = await SharedPreferences.getInstance();
-    final local = prefs.getInt(_waterKey()) ?? 0;
+  /// The counts of whoever is signed in now. Signed in, water lives on the
+  /// account (decisions § 3121): this phone's own counts move across once,
+  /// then every read and tap goes to the server. Signed out, it stays on the
+  /// device.
+  WaterDays get _water {
     final api = widget.api;
     final uid = api?.userId;
-    if (api == null || uid == null) {
-      if (mounted) setState(() => _waterMl = local);
-      return;
-    }
-    await _moveDeviceWater(api, uid, prefs);
+    final current = _waterDays;
+    if (current != null && _waterUid == uid) return current;
+    _waterUid = uid;
+    return _waterDays = WaterDays(
+      onChange: () {
+        if (mounted) setState(() {});
+      },
+      read: (day) async {
+        final prefs = await SharedPreferences.getInstance();
+        if (api == null || uid == null) {
+          return prefs.getInt(_waterKey('anon', day)) ?? 0;
+        }
+        // Read before the move, which deletes it: it is the count last known
+        // when the account cannot be read after the move.
+        final onDevice = prefs.getInt(_waterKey(uid, day)) ?? 0;
+        await _moveDeviceWater(api, uid, prefs);
+        try {
+          return await api.fetchWaterIntake(day).timeout(kBackendLoadTimeout) ??
+              0;
+        } catch (e) {
+          if (onDevice <= 0) rethrow;
+          debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
+          return onDevice;
+        }
+      },
+      adjust: (day, deltaMl) async {
+        if (api != null && uid != null) {
+          return api
+              .adjustWaterIntake(day, deltaMl)
+              .timeout(kBackendLoadTimeout);
+        }
+        final prefs = await SharedPreferences.getInstance();
+        final key = _waterKey('anon', day);
+        final total = math.max(0, (prefs.getInt(key) ?? 0) + deltaMl);
+        await prefs.setInt(key, total);
+        return total;
+      },
+    );
+  }
+
+  Future<void> _loadWater() async {
     try {
-      final ml = await api.fetchWaterIntake(day);
-      if (mounted && day == _viewDate) setState(() => _waterMl = ml ?? 0);
+      await _water.load(_viewDate);
     } catch (e) {
       debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
-      final still = prefs.getInt(_waterKey()) ?? 0;
-      if (mounted && day == _viewDate) setState(() => _waterMl = still);
     }
   }
 
@@ -296,7 +329,9 @@ class _NutritionScreenState extends State<NutritionScreen>
       days[iso] = math.max(days[iso] ?? 0, ml);
     }
     try {
-      if (days.isNotEmpty) await api.importDeviceWater(days);
+      if (days.isNotEmpty) {
+        await api.importDeviceWater(days).timeout(kBackendLoadTimeout);
+      }
       for (final k in keys) {
         await prefs.remove(k);
       }
@@ -307,24 +342,17 @@ class _NutritionScreenState extends State<NutritionScreen>
   }
 
   Future<void> _changeWater(int deltaMl) async {
-    final before = _waterMl;
-    final optimistic = math.max(0, before + deltaMl);
-    if (optimistic == before) return;
-    setState(() => _waterMl = optimistic);
-    final api = widget.api;
-    if (api == null || api.userId == null) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_waterKey(), optimistic);
-      return;
-    }
+    final water = _water;
     final day = _viewDate;
     try {
-      final total = await api.adjustWaterIntake(day, deltaMl);
-      if (mounted && day == _viewDate) setState(() => _waterMl = total);
+      await water.change(day, deltaMl);
     } catch (e) {
       debugPrint('nutrition_screen: water save failed: ${safeErrorLabel(e)}');
+      // A save that timed out may still have landed.
+      unawaited(water.load(day).catchError((Object e) {
+        debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
+      }));
       if (!mounted) return;
-      if (day == _viewDate) setState(() => _waterMl = before);
       showTopBanner(
           context, AppLocalizations.of(context).nutritionWaterSaveFailed);
     }
@@ -1734,10 +1762,13 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   Widget _waterCard(ThemeData theme, AppLocalizations l10n) {
     final tag = localeToTag(Localizations.localeOf(context));
-    final units = (_waterMl / _waterUnitMl).round();
+    final day = _viewDate;
+    final knownMl = _water.mlOf(day);
+    final failed = _water.failedOf(day);
+    final waterMl = knownMl ?? 0;
     final targetMl = hydrationTargetMl(_weightKg, _exerciseMinutes);
-    final budget = hydrationBudget(_waterMl, targetMl);
-    final drunkPips = (_waterMl / _waterUnitMl).round();
+    final budget = hydrationBudget(waterMl, targetMl);
+    final drunkPips = (waterMl / _waterUnitMl).round();
     // Goal-relative: enough pips to span the goal, but never fewer than the
     // amount already drunk (or a sensible floor of 8).
     final pipCount = [
@@ -1763,64 +1794,79 @@ class _NutritionScreenState extends State<NutritionScreen>
             runSpacing: 4,
             children: [
               Text(l10n.nutritionWater, style: theme.textTheme.titleSmall),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    l10n.nutritionWaterAmount(
-                      _litres(_waterMl, tag),
-                      _litres(targetMl, tag),
+              if (knownMl != null)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10n.nutritionWaterAmount(
+                        _litres(waterMl, tag),
+                        _litres(targetMl, tag),
+                      ),
+                      style: theme.textTheme.bodyMedium,
                     ),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  _waterChip(theme, l10n, budget, tag),
-                  // Here rather than between the pips and +, where at 2x
-                  // it left the pips no room beside two 48 dp buttons.
-                  Text('$units × 250 ml', style: theme.textTheme.bodySmall),
-                ],
-              ),
+                    _waterChip(theme, l10n, budget, tag),
+                    // Here rather than between the pips and +, where at 2x
+                    // it left the pips no room beside two 48 dp buttons.
+                    Text('$drunkPips × 250 ml', style: theme.textTheme.bodySmall),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove),
-                tooltip: l10n.nutritionWaterRemove,
-                onPressed: _waterMl <= 0
-                    ? null
-                    : () => _changeWater(-_waterUnitMl),
-              ),
-              Expanded(
-                child: Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (var i = 0; i < pipCount; i++)
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i < drunkPips
-                              ? (budget.reached
-                                  ? theme.colorScheme.secondary
-                                  : theme.colorScheme.primary)
-                              : theme.colorScheme.surfaceContainerHighest,
-                        ),
-                      ),
-                  ],
+          if (failed)
+            Wrap(
+              key: const Key('nutritionWaterLoadFailed'),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(l10n.profileSectionError),
+                TextButton(
+                  onPressed: _loadWater,
+                  child: Text(l10n.errorStateRetry),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: l10n.nutritionWaterAdd,
-                onPressed: () => _changeWater(_waterUnitMl),
-              ),
-            ],
-          ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  tooltip: l10n.nutritionWaterRemove,
+                  onPressed: waterMl <= 0
+                      ? null
+                      : () => _changeWater(-_waterUnitMl),
+                ),
+                Expanded(
+                  child: Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (var i = 0; i < pipCount; i++)
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i < drunkPips
+                                ? (budget.reached
+                                    ? theme.colorScheme.secondary
+                                    : theme.colorScheme.primary)
+                                : theme.colorScheme.surfaceContainerHighest,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: l10n.nutritionWaterAdd,
+                  onPressed: () => _changeWater(_waterUnitMl),
+                ),
+              ],
+            ),
 
         ],
       ),

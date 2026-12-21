@@ -194,6 +194,24 @@ void main() {
   });
 
   group('fetchActiveOverview', () {
+    test('a read already out is shared on a refresh, not after a change made '
+        'from this phone', () async {
+      addPlans([_plan('p1', -10, 20)]);
+      int listReads() => fake.requests
+          .where((r) =>
+              r.path == '/rest/v1/training_plans' && !r.query.containsKey('id'))
+          .length;
+      final first = training.fetchActiveOverview();
+      training.serverMayHaveChanged();
+      await Future.wait([first, training.fetchActiveOverview()]);
+      expect(listReads(), 1);
+
+      final before = training.fetchActiveOverview();
+      training.serverMayHaveChanged(shareReadsOut: false);
+      await Future.wait([before, training.fetchActiveOverview()]);
+      expect(listReads(), 3);
+    });
+
     test('shows the plan covering today and names the nearer queued plan as up next',
         () async {
       addPlans([

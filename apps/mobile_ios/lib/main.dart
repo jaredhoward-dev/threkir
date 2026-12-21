@@ -473,7 +473,8 @@ void main() async {
           'settings': () => sync.refresh(mayApply: () => refresh.mayApply),
         'runs': readRuns,
       },
-      onServerReached: training.serverMayHaveChanged,
+      onServerReached: ({required forced}) =>
+          training.serverMayHaveChanged(shareReadsOut: !forced),
       signedIn: () => serverApi.userId != null,
       busy: runSessionBusy,
     )..start();

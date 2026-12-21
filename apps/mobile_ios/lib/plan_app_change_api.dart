@@ -58,9 +58,12 @@ class WholePlanDraftRow {
   /// `ok`, `confirm` or `unknown`: the last two need the runner's yes.
   final String verdict;
   final PlanDraftSummary summary;
+
+  /// The grade's reasons and every plan starting it would end
+  /// (`planDraftReasonsWithEnds`).
   final List<PlanDraftReason> reasons;
 
-  bool get needsYes => verdict != 'ok';
+  bool get needsYes => verdict != 'ok' || reasons.isNotEmpty;
 }
 
 String? _str(Object? v) {
@@ -170,7 +173,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
   Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async {
     final rows = await _client
         .from('training_plan_drafts')
-        .select('id, client_name, plan, weeks, verdict, reasons, created_at')
+        .select('id, client_name, plan, weeks, replaces, verdict, reasons, created_at')
         .eq('status', 'open')
         .gt('expires_at', now.toUtc().toIso8601String())
         .order('created_at', ascending: false);
@@ -182,7 +185,7 @@ class SupabasePlanAppChangeApi implements PlanAppChangeApi {
             appName: _str(r['client_name']),
             verdict: _str(r['verdict']) ?? 'unknown',
             summary: planDraftSummary(r['plan'], r['weeks']),
-            reasons: planDraftReasons(r['reasons']),
+            reasons: planDraftReasonsWithEnds(r['reasons'], r['replaces']),
           ),
     ];
   }

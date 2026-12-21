@@ -14,6 +14,8 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'backend_timeout.dart';
+
 class ConnectedApp {
   const ConnectedApp({
     required this.clientId,
@@ -68,10 +70,16 @@ class ConnectedAppsException implements Exception {
 }
 
 class SupabaseConnectedAppsApi implements ConnectedAppsApi {
-  SupabaseConnectedAppsApi([SupabaseClient? client])
-    : _client = client ?? Supabase.instance.client;
+  SupabaseConnectedAppsApi({
+    SupabaseClient? client,
+    this.timeout = kBackendLoadTimeout,
+  }) : _client = client ?? Supabase.instance.client;
 
   final SupabaseClient _client;
+
+  /// Bounds the connection and the whole call: `dart:io` sets no limit, and a
+  /// stalled call would leave the list loading and every Remove disabled.
+  final Duration timeout;
 
   Uri _grants([Map<String, String>? query]) {
     final rest = Uri.parse(_client.rest.url);
@@ -87,20 +95,29 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
   Future<(int, String)> _send(String method, Uri uri) async {
     final token = _client.auth.currentSession?.accessToken;
     if (token == null) throw const ConnectedAppsException(401);
-    final http = HttpClient();
+    final http = HttpClient()..connectionTimeout = timeout;
     try {
-      final req = await http.openUrl(method, uri);
-      _client.auth.headers.forEach((k, v) {
-        if (k.toLowerCase() != 'authorization') req.headers.set(k, v);
-      });
-      req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
-      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final res = await req.close();
-      final body = await res.transform(utf8.decoder).join();
-      return (res.statusCode, body);
+      return await _exchange(http, method, uri, token).timeout(timeout);
     } finally {
-      http.close();
+      http.close(force: true);
     }
+  }
+
+  Future<(int, String)> _exchange(
+    HttpClient http,
+    String method,
+    Uri uri,
+    String token,
+  ) async {
+    final req = await http.openUrl(method, uri);
+    _client.auth.headers.forEach((k, v) {
+      if (k.toLowerCase() != 'authorization') req.headers.set(k, v);
+    });
+    req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    final res = await req.close();
+    final body = await res.transform(utf8.decoder).join();
+    return (res.statusCode, body);
   }
 
   @override

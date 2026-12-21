@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../lib/plan_app_change.dart';
+import '../lib/plan_app_change_api.dart';
 import '../lib/cycle_plan.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/plan_resume.dart';
@@ -185,10 +187,38 @@ class _RecordingSharePlatform extends SharePlatform {
 
 late _RecordingSharePlatform _share;
 
+class _AppChangesApi implements PlanAppChangeApi {
+  int reads = 0;
+  final undone = <String>[];
+
+  @override
+  Future<List<PlanAppChangeRow>> changes(String planId) async {
+    reads++;
+    return [
+      PlanAppChangeRow(
+        id: 'chg-1',
+        appName: 'Claude',
+        createdAt: DateTime.utc(2026, 3, 1),
+        undoneAt: undone.isEmpty ? null : DateTime.utc(2026, 3, 2),
+        lines: planAppChangeLines(null),
+      ),
+    ];
+  }
+
+  @override
+  Future<List<PlanAppDraftRow>> openDrafts(String planId, DateTime now) async =>
+      const [];
+  @override
+  Future<void> undo(String changeId) async => undone.add(changeId);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Future<void> _pump(WidgetTester tester, _FakeTraining training,
     {String viewerId = _owner,
     CyclePlanConfig? cycleConfig,
-    bool openResume = false}) async {
+    bool openResume = false,
+    PlanAppChangeApi? planAppChangeApi}) async {
   tester.view.physicalSize = const Size(420, 4000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -209,6 +239,7 @@ Future<void> _pump(WidgetTester tester, _FakeTraining training,
                 now: () => _today,
                 cyclePlanConfig: () => cycleConfig,
                 openResume: openResume,
+                planAppChangeApi: planAppChangeApi,
               ),
             )),
             child: const Text('open'),
@@ -252,6 +283,28 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     _share.calls.clear();
+  });
+
+  testWidgets('a refresh while Undo is asking does not lose the tap',
+      (tester) async {
+    final training = _FakeTraining();
+    final api = _AppChangesApi();
+    await _pump(tester, training, planAppChangeApi: api);
+    await tester.tap(find.byKey(const ValueKey('plan-app-change-undo-chg-1')));
+    await tester.pumpAndSettle();
+    final reads = api.reads;
+    training.serverMayHaveChanged();
+    await tester.pumpAndSettle();
+    expect(api.reads, reads + 1);
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.text('Undo')));
+    await tester.pump();
+    await tester.pump();
+    expect(api.undone, ['chg-1']);
+    expect(find.text('Change undone. Your plan is back as it was.'),
+        findsOneWidget);
+    await _drainBanner(tester);
+    await tester.pump(const Duration(seconds: 2));
   });
 
   group('who gets the menus', () {
