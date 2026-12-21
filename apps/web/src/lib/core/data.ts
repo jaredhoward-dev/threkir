@@ -8194,6 +8194,70 @@ export async function withdrawPlanChange(requestId: string): Promise<void> {
 	if (error) throw dbError(error);
 }
 
+export type PlanAppChange = Pick<
+	Database['public']['Tables']['plan_changes']['Row'],
+	'id' | 'client_id' | 'client_name' | 'changes' | 'created_at' | 'undone_at'
+>;
+export type PlanAppChangeDraft = Pick<
+	Database['public']['Tables']['plan_change_drafts']['Row'],
+	'id' | 'client_id' | 'changes' | 'created_at' | 'expires_at'
+>;
+
+/// What connected apps did to one plan (decisions § 3113): the open drafts
+/// not yet saved, the latest saved changes, and the names the runner's
+/// connected apps were saved under (a draft stores no name).
+export async function fetchPlanAppChanges(
+	planId: string,
+	limit = 5,
+): Promise<{ drafts: PlanAppChangeDraft[]; changes: PlanAppChange[]; appNames: Map<string, string> }> {
+	if (!auth.user?.id || !isEntityId(planId)) return { drafts: [], changes: [], appNames: new Map() };
+	const [drafts, changes, names] = await Promise.all([
+		supabase
+			.from(TABLES.plan_change_drafts)
+			.select('id, client_id, changes, created_at, expires_at')
+			.eq('plan_id', planId)
+			.eq('status', 'open')
+			.gt('expires_at', new Date().toISOString())
+			.order('created_at', { ascending: false })
+			.limit(limit),
+		supabase
+			.from(TABLES.plan_changes)
+			.select('id, client_id, client_name, changes, created_at, undone_at')
+			.eq('plan_id', planId)
+			.order('created_at', { ascending: false })
+			.limit(limit),
+		supabase
+			.from(TABLES.plan_changes)
+			.select('client_id, client_name')
+			.not('client_id', 'is', null)
+			.not('client_name', 'is', null)
+			.order('created_at', { ascending: false })
+			.limit(50),
+	]);
+	if (drafts.error) throw dbError(drafts.error);
+	if (changes.error) throw dbError(changes.error);
+	if (names.error) throw dbError(names.error);
+	const appNames = new Map<string, string>();
+	for (const row of names.data ?? []) {
+		if (row.client_id && row.client_name && !appNames.has(row.client_id)) appNames.set(row.client_id, row.client_name);
+	}
+	return { drafts: drafts.data ?? [], changes: changes.data ?? [], appNames };
+}
+
+/// Puts back the rows a connected app's saved change touched; refused when
+/// one was done or changed since (private.undo_plan_change).
+export async function undoPlanAppChange(changeId: string): Promise<void> {
+	markListsStale('plans');
+	const { error } = await supabase.rpc('undo_plan_change', { p_change_id: changeId });
+	if (error) throw dbError(error);
+}
+
+/// Drops a connected app's open draft, so it can no longer be saved.
+export async function discardPlanAppChangeDraft(draftId: string): Promise<void> {
+	const { error } = await supabase.rpc('discard_plan_change_draft', { p_draft_id: draftId });
+	if (error) throw dbError(error);
+}
+
 /// The athlete applies their own request without the coach; the coach is told.
 export async function applyPlanChangeMyself(requestId: string, todayIso: string): Promise<void> {
 	markListsStale('plans');
