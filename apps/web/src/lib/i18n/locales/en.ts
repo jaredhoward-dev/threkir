@@ -9093,7 +9093,7 @@ export const en = {
 	"connectedApps.retry": "Try again",
 	"connectedApps.empty": "No apps are connected. When you connect one, such as Claude, it shows here.",
 	"connectedApps.grantedOn": "Connected on {date}",
-	"connectedApps.access": "Can read your run summaries, plan, races, records and follow-along sessions, and your food log if you have given health-data consent. Once Threkir switches it on, it can also change your session plans, your food log and your planned workouts.",
+	"connectedApps.accessHeading": "What connected apps can see and change",
 	"connectedApps.connections": "{count, plural, one {Connected from # place.} other {Connected from # places.}} Each Claude app or computer you connect from signs in on its own; removing access disconnects all of them.",
 	"connectedApps.revoke": "Remove access",
 	"connectedApps.revokeTitle": "Remove access for {name}?",

@@ -9059,7 +9059,7 @@ export const messages = {
 	"connectedApps.retry": "Tentar novamente",
 	"connectedApps.empty": "Não há apps ligadas. Quando ligar uma, como o Claude, aparece aqui.",
 	"connectedApps.grantedOn": "Ligada a {date}",
-	"connectedApps.access": "Pode ler os resumos das suas corridas, o plano, as provas, os recordes e as sessões guiadas, e o seu diário alimentar se deu consentimento para dados de saúde. Quando o Threkir o ativar, também poderá alterar os seus planos de sessão, o seu diário alimentar e os seus treinos planeados.",
+	"connectedApps.accessHeading": "O que as apps ligadas podem ver e alterar",
 	"connectedApps.connections": "{count, plural, one {Ligada a partir de # sítio.} other {Ligada a partir de # sítios.}} Cada app do Claude ou computador a partir do qual se liga inicia sessão em separado; remover o acesso desliga todos.",
 	"connectedApps.revoke": "Remover acesso",
 	"connectedApps.revokeTitle": "Remover o acesso de {name}?",

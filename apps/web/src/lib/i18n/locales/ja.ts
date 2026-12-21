@@ -9055,7 +9055,7 @@ export const messages = {
 	"connectedApps.retry": "再試行",
 	"connectedApps.empty": "接続済みのアプリはありません。Claudeなどのアプリを接続すると、ここに表示されます。",
 	"connectedApps.grantedOn": "{date}に接続",
-	"connectedApps.access": "ランの概要、プラン、レース、自己ベスト、フォローアロングのセッションを閲覧できます。健康データの利用に同意している場合は食事記録も閲覧できます。Threkirが有効にすると、セッションプラン、食事記録、予定のワークアウトの変更もできます。",
+	"connectedApps.accessHeading": "接続済みのアプリが閲覧・変更できるもの",
 	"connectedApps.connections": "{count, plural, other {#か所から接続されています。}}接続したClaudeアプリやコンピューターごとに個別にサインインします。アクセスを削除するとすべて切断されます。",
 	"connectedApps.revoke": "アクセスを削除",
 	"connectedApps.revokeTitle": "{name}のアクセスを削除しますか？",

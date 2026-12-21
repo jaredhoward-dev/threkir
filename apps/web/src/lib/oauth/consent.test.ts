@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { en } from '../i18n/locales/en';
 import {
 	CONNECTOR_AGE_COPY,
@@ -217,9 +218,14 @@ test('removing an app row revokes every grant behind it and stops at the first f
 	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3']);
 });
 
-test('the Connected apps card no longer says a connected app cannot change anything', () => {
-	assert.doesNotMatch(en['connectedApps.access'], /Cannot change anything/);
-	assert.match(en['connectedApps.access'], /Once Threkir switches it on, it can also change/);
+test('the Connected apps card shows the consent screen\'s own list, not a second one', () => {
+	const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf-8');
+	for (const file of ['lib/components/ConnectedAppsCard.svelte', 'routes/oauth/consent/+page.svelte']) {
+		assert.match(read(file), /<ConnectedAppAccess \/>/, `${file} must render the shared access list`);
+	}
+	const list = read('lib/components/ConnectedAppAccess.svelte');
+	for (const part of ['can', 'change', 'cannot']) assert.ok(list.includes(`TRAINING_READ.${part} as key`), part);
+	assert.ok(!('connectedApps.access' in en), 'a one-sentence summary of the access drifted from the list before');
 	assert.doesNotMatch(en['connectedApps.description'], /allowed to read/);
 	assert.doesNotMatch(en['oauthConsent.heading'], /read your training/);
 });
