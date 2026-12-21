@@ -163,6 +163,51 @@ Deno.test('isAlreadyImported — an unknown count is read as not-imported, never
 	assertEquals(await isAlreadyImported(client, 'u-1', 1), true);
 });
 
+/// A `runs` table holding at most one Strava run. A write lands only when
+/// its filters still describe the row, as PostgREST would decide it, and
+/// every write moves `updated_at`.
+function heldRun(have: [boolean, boolean] | null) {
+	const row = have === null
+		? null
+		: { id: 'r', is_public: have[0] as boolean | null, followers_only: have[1], updated_at: 't0' as string | null };
+	const writes: Record<string, unknown>[] = [];
+	let reads = 0;
+	let tick = 0;
+	const touch = (patch: Record<string, unknown>) => {
+		if (row) Object.assign(row, patch, { updated_at: `t${++tick}` });
+	};
+	// deno-lint-ignore no-explicit-any
+	const b: any = { eq: () => b, or: () => b, limit: () => b, select: () => b };
+	b.maybeSingle = () => {
+		reads++;
+		return Promise.resolve({ data: row === null ? null : { ...row }, error: null });
+	};
+	b.update = (patch: Record<string, unknown>) => {
+		let matches = row !== null;
+		// deno-lint-ignore no-explicit-any
+		const w: any = {
+			eq: (col: string, v: unknown) => {
+				matches &&= (row as Record<string, unknown>)[col] === v;
+				return w;
+			},
+			is: (col: string, v: unknown) => w.eq(col, v),
+			not: (col: string, _op: string, v: unknown) => {
+				matches &&= (row as Record<string, unknown>)[col] !== v;
+				return w;
+			},
+			select: () => {
+				if (!matches) return Promise.resolve({ data: [], error: null });
+				writes.push(patch);
+				touch(patch);
+				return Promise.resolve({ data: [{ id: 'r' }], error: null });
+			},
+		};
+		return w;
+	};
+	// deno-lint-ignore no-explicit-any
+	return { client: { from: () => b } as any, writes, row, touch, reads: () => reads };
+}
+
 Deno.test('a Strava privacy change narrows the run here and never widens it', async () => {
 	const cases: Array<[[boolean, boolean], Partial<StravaActivity>, [boolean, boolean] | null]> = [
 		[[true, false], { private: true, visibility: 'only_me' }, [false, false]],
@@ -173,39 +218,56 @@ Deno.test('a Strava privacy change narrows the run here and never widens it', as
 		[[true, false], { private: false, visibility: 'everyone' }, null],
 	];
 	for (const [have, act, want] of cases) {
-		const updates: Record<string, unknown>[] = [];
-		// deno-lint-ignore no-explicit-any
-		const b: any = { eq: () => b, or: () => b, limit: () => b, select: () => b };
-		b.maybeSingle = () =>
-			Promise.resolve({ data: { id: 'r', is_public: have[0], followers_only: have[1] }, error: null });
-		b.update = (p: Record<string, unknown>) => {
-			updates.push(p);
-			return { eq: () => Promise.resolve({ error: null }) };
-		};
-		// deno-lint-ignore no-explicit-any
-		const changed = await narrowRunToStrava({ from: () => b } as any, 'u', { id: 5, ...act } as StravaActivity);
+		const { client, writes } = heldRun(have);
+		const changed = await narrowRunToStrava(client, 'u', { id: 5, ...act } as StravaActivity);
 		assertEquals(changed, want !== null, JSON.stringify([have, act]));
-		assertEquals(updates, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }]);
+		assertEquals(writes, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }]);
 	}
 });
 
-/// A `runs` table holding at most one Strava run, counting the audience writes.
-function heldRun(have: [boolean, boolean] | null) {
-	const writes: Record<string, unknown>[] = [];
-	// deno-lint-ignore no-explicit-any
-	const b: any = { eq: () => b, or: () => b, limit: () => b, select: () => b };
-	b.maybeSingle = () =>
-		Promise.resolve({
-			data: have === null ? null : { id: 'r', is_public: have[0], followers_only: have[1] },
-			error: null,
-		});
-	b.update = (p: Record<string, unknown>) => {
-		writes.push(p);
-		return { eq: () => Promise.resolve({ error: null }) };
+Deno.test('an audience the runner sets between the read and the write is never widened', async () => {
+	const { client, writes, row, touch, reads } = heldRun([true, false]);
+	const from = client.from;
+	let raced = false;
+	client.from = () => {
+		const b = from();
+		const update = b.update;
+		b.update = (patch: Record<string, unknown>) => {
+			if (!raced) {
+				raced = true;
+				touch({ is_public: false, followers_only: false });
+			}
+			return update(patch);
+		};
+		return b;
 	};
-	// deno-lint-ignore no-explicit-any
-	return { client: { from: () => b } as any, writes };
-}
+	const act = { id: 5, private: false, visibility: 'followers_only' } as StravaActivity;
+	assertEquals(await narrowRunToStrava(client, 'u', act), false);
+	assertEquals(writes, []);
+	assertEquals([row!.is_public, row!.followers_only], [false, false]);
+	assertEquals(reads(), 2);
+});
+
+Deno.test('a run changed without touching its audience is read again and still narrowed', async () => {
+	const { client, writes, touch } = heldRun([true, false]);
+	const from = client.from;
+	let raced = false;
+	client.from = () => {
+		const b = from();
+		const update = b.update;
+		b.update = (patch: Record<string, unknown>) => {
+			if (!raced) {
+				raced = true;
+				touch({});
+			}
+			return update(patch);
+		};
+		return b;
+	};
+	const act = { id: 5, private: true, visibility: 'only_me' } as StravaActivity;
+	assertEquals(await narrowRunToStrava(client, 'u', act), true);
+	assertEquals(writes, [{ is_public: false, followers_only: false }]);
+});
 
 function stravaSays(act: Partial<StravaActivity> | StravaFetchResult | null) {
 	let calls = 0;

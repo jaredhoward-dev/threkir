@@ -502,6 +502,7 @@ type StravaRunRef struct {
 	IsPublic      bool    `json:"is_public"`
 	FollowersOnly bool    `json:"followers_only"`
 	TrackState    *string `json:"strava_track"`
+	UpdatedAt     *string `json:"updated_at"`
 }
 
 // OwedTrack is whether an earlier attempt left the run waiting for its track.

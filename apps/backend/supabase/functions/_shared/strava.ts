@@ -108,35 +108,48 @@ export function runExceedsStravaAudience(
 }
 
 /// Narrow an imported run to the audience its activity now has on Strava.
-/// Never widens: the runner may have chosen a smaller audience here. Called
-/// when Strava says the activity was updated, not on an ordinary sync, so a
-/// run the runner published here themselves stays as they set it.
+/// Never widens: the runner may have chosen a smaller audience here. The write
+/// lands only on the row as it was read (`updated_at` is stamped by a trigger
+/// on every write, migration 20270918000005), so an audience the runner set in
+/// between is never overwritten by one computed from before it; a run that
+/// changed is read again.
 export async function narrowRunToStrava(
 	supabase: DbClient,
 	userId: string,
 	act: StravaActivity,
 ): Promise<boolean> {
-	const { data, error } = await supabase
-		.from('runs')
-		.select('id, is_public, followers_only')
-		.eq('user_id', userId)
-		.eq('source', 'strava')
-		.or(stravaRunFilter(act.id))
-		.limit(1)
-		.maybeSingle();
-	if (error) throw error;
-	if (!data || !runExceedsStravaAudience(data, act)) return false;
-	const to = audienceWithinStrava(
-		{ isPublic: data.is_public === true, followersOnly: data.followers_only === true },
-		act,
-	);
-	const { error: upErr } = await supabase
-		.from('runs')
-		.update({ is_public: to.isPublic, followers_only: to.followersOnly })
-		.eq('id', data.id);
-	if (upErr) throw upErr;
-	return true;
+	for (let attempt = 0; attempt < NARROW_ATTEMPTS; attempt++) {
+		const { data, error } = await supabase
+			.from('runs')
+			.select('id, is_public, followers_only, updated_at')
+			.eq('user_id', userId)
+			.eq('source', 'strava')
+			.or(stravaRunFilter(act.id))
+			.limit(1)
+			.maybeSingle();
+		if (error) throw error;
+		if (!data || !runExceedsStravaAudience(data, act)) return false;
+		const to = audienceWithinStrava(
+			{ isPublic: data.is_public === true, followersOnly: data.followers_only === true },
+			act,
+		);
+		const write = supabase
+			.from('runs')
+			.update({ is_public: to.isPublic, followers_only: to.followersOnly })
+			.eq('id', data.id)
+			.eq('followers_only', data.followers_only === true);
+		const asPublic = data.is_public === true ? write.is('is_public', true) : write.not('is_public', 'is', true);
+		const asRead = data.updated_at === null
+			? asPublic.is('updated_at', null)
+			: asPublic.eq('updated_at', data.updated_at);
+		const { data: written, error: upErr } = await asRead.select('id');
+		if (upErr) throw upErr;
+		if (written && written.length > 0) return true;
+	}
+	throw new Error('strava: run kept changing while its audience was narrowed');
 }
+
+const NARROW_ATTEMPTS = 3;
 
 /// What an activity update from Strava did to the run held for it.
 /// `retry` means the activity could not be read, so the run may still be open

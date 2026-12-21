@@ -1072,7 +1072,12 @@ func (f *fakeBackend) FindStravaRun(_ context.Context, userID string, activityID
 		f.isAlreadyImportedErr = nil
 		return nil, err
 	}
-	return f.stravaRuns[importedKey{userID, activityID}], nil
+	held := f.stravaRuns[importedKey{userID, activityID}]
+	if held == nil {
+		return nil, nil
+	}
+	read := *held
+	return &read, nil
 }
 
 func (f *fakeBackend) FetchRunIdentitiesNear(_ context.Context, _ string, _ int64, _ int) ([]RunIdentity, error) {
@@ -1123,11 +1128,21 @@ func (f *fakeBackend) LinkStravaGear(_ context.Context, runID string, gear *Stra
 	return nil
 }
 
-func (f *fakeBackend) SetRunAudience(_ context.Context, runID string, isPublic, followersOnly bool) error {
+func (f *fakeBackend) SetRunAudience(_ context.Context, read *StravaRunRef, isPublic, followersOnly bool) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.audiences = append(f.audiences, fmt.Sprintf("%s:%t:%t", runID, isPublic, followersOnly))
-	return nil
+	for _, held := range f.stravaRuns {
+		if held.ID != read.ID {
+			continue
+		}
+		if held.IsPublic != read.IsPublic || held.FollowersOnly != read.FollowersOnly {
+			return false, nil
+		}
+		held.IsPublic, held.FollowersOnly = isPublic, followersOnly
+		f.audiences = append(f.audiences, fmt.Sprintf("%s:%t:%t", read.ID, isPublic, followersOnly))
+		return true, nil
+	}
+	return false, nil
 }
 
 func (f *fakeBackend) InsertWebhookEvent(_ context.Context, provider, eventID string) (bool, error) {
@@ -1187,9 +1202,11 @@ type fakeStrava struct {
 	// guard). Set once before the worker runs; never mutated concurrently.
 	refreshHook func()
 	// strava_event ingest stubs
-	byActivity        map[int64]StravaActivityResult
-	activityErrs      map[int64]error
-	activityCalls     []int64
+	byActivity    map[int64]StravaActivityResult
+	activityErrs  map[int64]error
+	activityCalls []int64
+	// Runs while Strava is "answering", outside the mutex.
+	activityHook      func()
 	streamsByActivity map[int64]map[string]StravaStream
 	streamsErrs       map[int64]error
 	streamsCalls      []int64
@@ -1214,6 +1231,9 @@ func (s *fakeStrava) Refresh(_ context.Context, refreshToken string) (*StravaTok
 }
 
 func (s *fakeStrava) FetchActivity(_ context.Context, _ string, activityID int64) (StravaActivityResult, error) {
+	if s.activityHook != nil {
+		s.activityHook()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.activityCalls = append(s.activityCalls, activityID)

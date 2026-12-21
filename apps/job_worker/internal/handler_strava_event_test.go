@@ -681,6 +681,57 @@ func TestStravaEvent_AnyUpdateNarrowsTheRunAndNeverWidensIt(t *testing.T) {
 	}
 }
 
+// The run is read before Strava is asked, which can take many seconds. A
+// write computed from that read must not land on a run the runner has made
+// more private here since.
+func TestStravaEvent_AVisibilityChangeDuringTheStravaReadIsNeverWidened(t *testing.T) {
+	no := false
+	for _, c := range []struct {
+		name             string
+		nowPublic, nowFo bool
+		want             []string
+	}{
+		{"made private here during the read", false, false, nil},
+		{"made followers-only here during the read", false, true, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Private: &no, Visibility: "followers_only"})
+			held := &StravaRunRef{ID: "run-100", IsPublic: true}
+			be.stravaRuns[importedKey{"user-A", 100}] = held
+			st.activityHook = func() {
+				be.mu.Lock()
+				held.IsPublic, held.FollowersOnly = c.nowPublic, c.nowFo
+				be.mu.Unlock()
+			}
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+				t.Fatal(err)
+			}
+			if held.IsPublic != c.nowPublic || held.FollowersOnly != c.nowFo {
+				t.Errorf("run is public=%t followers=%t, want the runner's public=%t followers=%t",
+					held.IsPublic, held.FollowersOnly, c.nowPublic, c.nowFo)
+			}
+			if !reflect.DeepEqual(be.audiences, c.want) {
+				t.Errorf("audiences = %v, want %v", be.audiences, c.want)
+			}
+		})
+	}
+}
+
+func TestRunAsReadFilter_PinsTheWriteToTheRowThatWasRead(t *testing.T) {
+	at := "2026-12-21T10:00:00.123456+00:00"
+	q := runAsReadFilter(&StravaRunRef{ID: "r1", IsPublic: true, UpdatedAt: &at})
+	for key, want := range map[string]string{
+		"id": "eq.r1", "is_public": "is.true", "followers_only": "not.is.true", "updated_at": "eq." + at,
+	} {
+		if got := q.Get(key); got != want {
+			t.Errorf("%s = %q, want %q", key, got, want)
+		}
+	}
+	if got := runAsReadFilter(&StravaRunRef{ID: "r1"}).Get("updated_at"); got != "is.null" {
+		t.Errorf("updated_at = %q, want is.null", got)
+	}
+}
+
 func TestStravaEvent_UpdateForAnActivityNotHeldCostsNoRequest(t *testing.T) {
 	be, st := connectedStrava(&StravaActivity{ID: 100, SportType: "Run"})
 	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {

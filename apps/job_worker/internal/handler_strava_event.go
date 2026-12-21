@@ -172,15 +172,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 
 	if updated {
-		isPublic, followersOnly := AudienceWithinStrava(existing.IsPublic, existing.FollowersOnly, act)
-		if isPublic == existing.IsPublic && followersOnly == existing.FollowersOnly {
-			return nil
-		}
-		if err := w.Backend.SetRunAudience(ctx, existing.ID, isPublic, followersOnly); err != nil {
-			return fmt.Errorf("strava_event: narrow audience: %w", err)
-		}
-		w.Log.Info("strava_event: run narrowed to its Strava audience", "run_id", existing.ID)
-		return nil
+		return w.narrowRunToStrava(ctx, userID, existing, act)
 	}
 
 	activityType, leftOut := classifyStravaActivity(stravaSport(act))
@@ -241,6 +233,40 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 	return w.storeStravaTrack(ctx, accessToken, p.ObjectID, info.ID, info.UserID, activityType, act.StartDate)
 }
+
+// narrowRunToStrava caps a run to who can see its activity on Strava now. The
+// write lands only on the row as it was read: the read can be many seconds
+// old by the time Strava has answered, and an audience computed from it would
+// widen a run the runner made more private here in between. A run that
+// changed is read again; a narrowing computed from the fresh row cannot widen.
+func (w *Worker) narrowRunToStrava(ctx context.Context, userID string, run *StravaRunRef, act *StravaActivity) error {
+	for attempt := 0; attempt < stravaNarrowAttempts; attempt++ {
+		if attempt > 0 {
+			var err error
+			if run, err = w.Backend.FindStravaRun(ctx, userID, act.ID); err != nil {
+				return fmt.Errorf("strava_event: re-read run: %w", err)
+			}
+			if run == nil {
+				return nil
+			}
+		}
+		isPublic, followersOnly := AudienceWithinStrava(run.IsPublic, run.FollowersOnly, act)
+		if isPublic == run.IsPublic && followersOnly == run.FollowersOnly {
+			return nil
+		}
+		written, err := w.Backend.SetRunAudience(ctx, run, isPublic, followersOnly)
+		if err != nil {
+			return fmt.Errorf("strava_event: narrow audience: %w", err)
+		}
+		if written {
+			w.Log.Info("strava_event: run narrowed to its Strava audience", "run_id", run.ID)
+			return nil
+		}
+	}
+	return &HTTPError{StatusCode: 503, Body: "run kept changing while its audience was narrowed"}
+}
+
+const stravaNarrowAttempts = 3
 
 // storeStravaTrack asks Strava for an imported run's track, stores it and
 // settles the run. The run is already inserted and marked as owed its track,
