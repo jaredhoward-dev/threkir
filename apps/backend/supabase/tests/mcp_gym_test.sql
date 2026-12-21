@@ -14,13 +14,13 @@
 --      request_id, a load in a name or note, an unknown field, a bad unit,
 --      a load on a bodyweight move, load and percent together, no reps.
 --   6. The flag off refuses under MCPF1.
---   7. Delete removes only a routine Claude made, not one public or followed
---      by a class, and keeps the logged workout.
+--   7. Delete removes only a routine Claude made, not one public, followed
+--      by a class or edited since, and keeps the logged workout.
 --   8. create_session_plan's lifting refusal names create_gym_routine.
 --   9. The flag is in mcp_tool_flags(); anon and authenticated cannot call
 --      the functions.
 begin;
-select plan(43);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -181,8 +181,20 @@ update gym_routines set is_public_template = true where id = (select v from ids 
 set local role mcp_connector;
 select throws_ok($$ select mcp_delete_gym_routine((select v from ids where k = 'kg')) $$,
   'MCPP1', null, 'a routine shared in the public library is not deleted');
+reset role;
+update gym_routines set is_public_template = false where id = (select v from ids where k = 'kg');
+update gym_routine_sets s set target_weight_kg = 110 from gym_routine_exercises e
+ where e.id = s.routine_exercise_id and e.routine_id = (select v from ids where k = 'kg') and s.set_index = 0;
+set local role mcp_connector;
+select throws_ok($$ select mcp_delete_gym_routine((select v from ids where k = 'kg')) $$,
+  'MCPP1', 'This routine was edited since Claude made it, so deleting it would lose the runner''s changes; the runner can delete it in Threkir.',
+  'a routine the runner edited since is not deleted');
+select ok(exists (select 1 from mcp_gym_routines() where id = (select v from ids where k = 'kg')), 'and is still there');
+reset role;
+update gym_routines set last_modified_at = now() + interval '1 minute' where id = (select v from ids where k = 'lb');
+set local role mcp_connector;
 select is((select title from mcp_delete_gym_routine((select v from ids where k = 'lb'))), 'Strength A',
-  'a routine Claude made is deleted');
+  'a routine Claude made is deleted, though it was saved again unchanged');
 select ok(not exists (select 1 from mcp_gym_routines() where id = (select v from ids where k = 'lb')), 'and is gone');
 
 -- ── 8. Session plans send lifting here ──

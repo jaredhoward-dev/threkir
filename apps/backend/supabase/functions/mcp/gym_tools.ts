@@ -298,7 +298,7 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
     {
       title: 'Delete a gym routine Claude made',
       description:
-        'Deletes a gym routine Claude created (made_by_claude in list_gym_routines), when the runner asks to undo it or no longer wants it. Workouts already logged from it keep their sets. Routines the runner made, ones shared in the public library and ones a club class follows cannot be deleted here.',
+        'Deletes a gym routine Claude created (made_by_claude in list_gym_routines), when the runner asks to undo it or no longer wants it. Workouts already logged from it keep their sets. Routines the runner made or has edited since, ones shared in the public library and ones a club class follows cannot be deleted here.',
       inputSchema: fromJsonSchema<{ routine_id: string }>({
         type: 'object',
         properties: { routine_id: { type: 'string', pattern: UUID_PATTERN, description: 'From list_gym_routines or create_gym_routine.' } },
