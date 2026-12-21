@@ -259,8 +259,9 @@ test('a run another tab added first counts as already here', async () => {
 });
 
 /// A FIT recorded on a treadmill: three heart-rate records with no position,
-/// and a session of 1800 s over 5000 m.
-function treadmillFit(): Uint8Array {
+/// and a session of 1800 s over 5000 m whose sub_sport is treadmill (1) unless
+/// another is given.
+function treadmillFit(subSport = 1): Uint8Array {
 	const chunks: Buffer[] = [];
 	const define = (local: number, global: number, fields: [number, number, number][]) => {
 		const def = Buffer.alloc(6 + fields.length * 3);
@@ -283,7 +284,7 @@ function treadmillFit(): Uint8Array {
 	session[0] = 1;
 	session.writeUInt32LE(t0, 1);
 	session[5] = 1;
-	session[6] = 1;
+	session[6] = subSport;
 	session.writeUInt32LE(1800 * 1000, 7);
 	session.writeUInt32LE(5000 * 100, 11);
 	chunks.push(session);
@@ -323,6 +324,38 @@ test('a treadmill file gives the distance when the csv row has none', async () =
 		account,
 	);
 	assert.equal(account.runs[0].input.distance_m, 5000);
+});
+
+test('a FIT whose session says treadmill, indoor or virtual is an indoor run', async () => {
+	for (const subSport of [1, 45, 58]) {
+		const account = new Account();
+		await importStravaZip(
+			await zipOf({
+				'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+				'activities/1.fit': treadmillFit(subSport),
+			}),
+			account,
+		);
+		assert.equal(account.runs[0].input.metadata.indoor, true, `sub_sport ${subSport}`);
+	}
+});
+
+test('a file with no positions and no indoor sub_sport is not marked indoor', async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', file: 'activities/1.fit', metres: 4800 },
+				{ id: '2', date: 'Mar 12, 2019, 1:15:00 AM' },
+				{ id: '3', date: 'Mar 13, 2019, 1:15:00 AM', file: 'activities/3.geojson' },
+			]),
+			'activities/1.fit': treadmillFit(0),
+			'activities/3.geojson': TRACK,
+		}),
+		account,
+	);
+	assert.equal(account.runs.length, 3);
+	for (const run of account.runs) assert.equal('indoor' in run.input.metadata, false);
 });
 
 test('an archive zipped again from its folder imports with its tracks', async () => {
