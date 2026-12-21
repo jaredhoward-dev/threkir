@@ -124,8 +124,9 @@ require_bootstrap_state() {
 	# The first worktree git lists is the main checkout, the likeliest holder.
 	local source_root="<checkout that ran the first bootstrap apply>" main_root
 	main_root="$(git -C "$REPO_ROOT" worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')" || main_root=""
+	local source_path="$source_root/$BOOTSTRAP_STATE"
 	if [[ -n "$main_root" && "$main_root" != "$REPO_ROOT" && -f "$main_root/$BOOTSTRAP_STATE" ]]; then
-		source_root="$main_root"
+		source_path="$(printf '%q' "$main_root/$BOOTSTRAP_STATE")"
 	fi
 
 	if [[ $head_rc -eq 0 ]]; then
@@ -138,7 +139,7 @@ require_bootstrap_state() {
 		dim "  If the session expired: aws sso login --profile $AWS_PROFILE"
 	fi
 	log "That state file is gitignored and lives in the checkout that first applied infra/bootstrap. Copy it in, then re-run:"
-	dim "  cp $source_root/$BOOTSTRAP_STATE $REPO_ROOT/$BOOTSTRAP_STATE"
+	dim "  cp $source_path $(printf '%q' "$REPO_ROOT/$BOOTSTRAP_STATE")"
 	exit 1
 }
 
