@@ -172,7 +172,7 @@ select lives_ok(
   $$ select create_training_plan(
        '{"name":"Spans A and B","goal_event":"distance_half","goal_distance_m":21097,"start_date":"2036-01-10","end_date":"2036-02-07","days_per_week":4}'::jsonb,
        '[{"week_index":0,"phase":"base","target_volume_m":8000,"workouts":[{"kind":"easy","scheduled_date":"2036-01-11","target_distance_m":8000}]}]'::jsonb,
-       'replace', true) $$,
+       'replace') $$,
   'a create with replace over two active plans succeeds'
 );
 select lives_ok(

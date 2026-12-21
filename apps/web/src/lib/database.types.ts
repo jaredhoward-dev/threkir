@@ -8850,12 +8850,7 @@ export type Database = {
       }
       create_live_overlay_token: { Args: never; Returns: string }
       create_training_plan: {
-        Args: {
-          p_confirmed?: boolean
-          p_overlap?: string
-          p_plan: Json
-          p_weeks: Json
-        }
+        Args: { p_overlap?: string; p_plan: Json; p_weeks: Json }
         Returns: string
       }
       cron_schedule_status: { Args: { p_jobname: string }; Returns: Json }
