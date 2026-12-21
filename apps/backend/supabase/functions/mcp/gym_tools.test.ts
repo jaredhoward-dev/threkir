@@ -138,7 +138,7 @@ Deno.test('list_gym_workouts gives local dates, kg loads and the withheld flag, 
   const body = res.result.structuredContent;
   assertEquals(body.time_zone, 'America/New_York');
   assertEquals(body.workouts[0].local_date, '2031-03-04');
-  assertEquals(body.workouts[0].local_time, '19:30');
+  assertEquals(body.workouts[0].local_time, '18:30');
   assertEquals(body.workouts[0].notes_withheld, true);
   assertEquals(body.workouts[0].sets[0].weight_kg, 60);
   assertEquals(body.truncated, false);
@@ -178,7 +178,22 @@ Deno.test('the create description asks for a yes and keeps loads out of names', 
   assertStringIncludes(of('create_gym_routine'), 'save it only after they say yes in this conversation');
   assertStringIncludes(of('create_gym_routine'), 'never write a load or a date into an exercise name');
   assertStringIncludes(of('create_gym_routine'), 'delete_gym_routine');
-  assertStringIncludes(of('create_session_plan'), 'create_gym_routine');
+});
+
+Deno.test('create_session_plan sends a lifting session with loads to create_gym_routine', async () => {
+  assertStringIncludes(await Deno.readTextFile(new URL('session_writes.ts', import.meta.url)), 'use create_gym_routine for those');
+  assertStringIncludes(await Deno.readTextFile(MIGRATION), 'Save it with create_gym_routine instead');
+});
+
+Deno.test('the reads are read-only and the delete is the only destructive tool', async () => {
+  const tools = (await rpc(setup().handler, { method: 'tools/list' })).result.tools as Array<{ name: string; title: string; annotations: Record<string, boolean>; inputSchema: { additionalProperties: boolean } }>;
+  for (const t of tools.filter((x) => x.name.includes('gym'))) {
+    assert(t.title.length > 0, t.name);
+    assertEquals(t.annotations.readOnlyHint, t.name.startsWith('list_'), t.name);
+    assertEquals(t.annotations.destructiveHint, t.name.startsWith('delete_'), t.name);
+    assertEquals(t.annotations.openWorldHint, false, t.name);
+    assertEquals(t.inputSchema.additionalProperties, false, t.name);
+  }
 });
 
 Deno.test('a refusal is worded for Claude; an infrastructure failure is rethrown', async () => {

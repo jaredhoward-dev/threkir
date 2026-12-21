@@ -270,8 +270,6 @@ Deno.test('tools/list: every tool is titled, read-only and non-destructive', asy
     'get_workout_session',
     'list_session_plans',
     'get_session_plan',
-    'list_gym_workouts',
-    'list_gym_routines',
   ]);
   for (const tool of result.tools) {
     assert(tool.name.length <= 64, tool.name);
