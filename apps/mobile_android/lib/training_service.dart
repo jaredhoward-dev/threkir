@@ -1334,6 +1334,9 @@ class TrainingService extends ChangeNotifier {
             }
         ],
         'p_overlap': onOverlap.name,
+        // replace and trim are sent only after the overlap dialog, which
+        // names the plans they end: the runner's yes the RPC asks for.
+        'p_confirmed': onOverlap.name != 'refuse',
       });
     } catch (e, st) {
       Error.throwWithStackTrace(await _planCreateError(e, toIsoDate(startDate)), st);

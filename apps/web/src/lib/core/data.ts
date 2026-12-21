@@ -7571,7 +7571,10 @@ export async function createTrainingPlan(input: {
 				race_taper_applied_at: wo.race_taper_applied_at ?? null
 			}))
 		})),
-		p_overlap: input.overlap ?? 'refuse'
+		p_overlap: input.overlap ?? 'refuse',
+		// replace and trim are sent only after the overlap dialog, which names
+		// the plans they end: that is the runner's yes the RPC asks for.
+		p_confirmed: (input.overlap ?? 'refuse') !== 'refuse'
 	});
 	if (error) throw dbError(error);
 

@@ -135,6 +135,7 @@ import {
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
+import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -232,6 +233,8 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `gym_write` flag off, and the gym routine write tools are
   /// not registered at all; the functions read the same flag.
   gymWrites?: GymWriteDeps;
+  /// Same flag: drafting a whole plan, which only the app starts (§ 3115).
+  planDrafts?: PlanDraftDeps;
   now?: () => number;
 }
 
@@ -530,6 +533,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.gym_write && deps.gymWrites) {
     registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
+  }
+  if (flags.training_write && deps.planDrafts) {
+    registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
   }
   return server;
 }

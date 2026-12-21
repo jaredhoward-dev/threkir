@@ -80,7 +80,8 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// tool-call record (migration 20280222100000) added mcp_tool_calls. Plan
 	// changes a connected app made (migration 20280309100000) added
 	// plan_changes + plan_change_drafts. Water intake (migration
-	// 20280318100000) added water_intake.
+	// 20280318100000) added water_intake. Whole plans a
+	// connected app drafted (migration 20280312100000) added training_plan_drafts.
 	assertEquals(specs.length, 96, `expected 96 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
@@ -111,6 +112,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'mcp_tool_calls.json',
 		'plan_changes.json',
 		'plan_change_drafts.json',
+		'training_plan_drafts.json',
 		'live_run_pings.json',
 		'following.json',
 		'followers.json',

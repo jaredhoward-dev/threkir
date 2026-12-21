@@ -235,6 +235,12 @@ need a notarised log of changes prior to a specific date, email
 * **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
 * **Gate**: the reads ship with the connector. The writes are built and off: `mcp_gym_write` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen, the Privacy Policy and the Consumer Health Data notice name both before a runner approves.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+## Planned — AI assistants a runner connects — whole training plans (no new sub-processor)
+
+* **What changes** (issue #1672, decisions § 3115): with `mcp_training_write` on, the assistant can draft a whole training plan, from Threkir's own generator or written by itself, and discard it. The database grades it as it grades a single change and keeps it as a draft; the plan starts only when the runner starts it in the Threkir app, which can end a plan it overlaps once the runner agrees. Nothing new is read beyond the recent volume a plan change was already checked against.
+* **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: built and off behind the same flag; the consent screen and the Privacy Policy name it before a runner approves.
+* **Opt-out path**: don't start the draft; disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
 
 ## Planned — AI assistants a runner connects — the assistant writes the runner's session plans (no new sub-processor)
 

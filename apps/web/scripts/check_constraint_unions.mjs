@@ -1399,6 +1399,27 @@ export const PAIRS = [
 		note: 'written only by the record_sign_in_device trigger from sign_in_platform_class(); no TS or Dart client reads it. The Go worker labels the value in the new-device email (devicePlatformLabel, mailer.go), outside this guard.',
 	},
 	{
+		tableColumn: 'training_plan_drafts.overlap',
+		clients: [{ file: 'apps/backend/supabase/functions/mcp/plan_tools.ts', decl: 'PLAN_OVERLAPS', shape: 'strings' }],
+	},
+	{
+		tableColumn: 'training_plan_drafts.status',
+		clients: [],
+		note: 'written by the whole plan draft functions (migration 20280312100000); the app screens that read it are not built yet.',
+	},
+	{
+		tableColumn: 'training_plan_drafts.verdict',
+		clients: [
+			{
+				file: 'apps/backend/supabase/functions/mcp/plan_tools.ts',
+				decl: 'WholePlanVerdict',
+				shape: 'union',
+				allowExtra: ['refused'],
+			},
+		],
+		note: 'refused is an answer the tool gives; a refused plan is never stored as a draft.',
+	},
+	{
 		tableColumn: 'training_plans.source',
 		clients: [{ file: 'scripts/official/lib/official_catalogue.mjs', decl: 'PLAN_SOURCES', shape: 'strings' }],
 	},

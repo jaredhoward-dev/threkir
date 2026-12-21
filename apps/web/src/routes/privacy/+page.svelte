@@ -465,8 +465,10 @@
 			edit, add or skip them, or bring back one it skipped. Each change is drafted and checked
 			before it is saved, we keep a record of it, and you can undo it until the workout is done or
 			changed again. If your coach gave you the plan, the change goes to your
-			coach first unless you choose to apply it yourself, and then your coach is told. It cannot
-			delete or edit a run.
+			coach first unless you choose to apply it yourself, and then your coach is told. It can also
+			draft a whole new training plan, made by our plan generator or written by the assistant; we
+			check it the same way, and it starts only when you start it yourself in the app, which may end
+			a plan it overlaps once you agree. It cannot delete or edit a run.
 		</li>
 		<li data-testid="ai-connector-writes-goals">
 			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your

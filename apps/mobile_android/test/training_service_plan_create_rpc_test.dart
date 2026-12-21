@@ -163,6 +163,8 @@ void main() {
         reason: 'no table insert or overlap update may happen beside the RPC');
     final body = writes.single.body! as Map<String, dynamic>;
     expect(body['p_overlap'], 'refuse');
+    expect(body['p_confirmed'], false,
+        reason: 'only the overlap dialog\'s replace or trim is a yes to end a plan');
     final p = body['p_plan'] as Map<String, dynamic>;
     expect(p['name'], 'Spring 10k');
     expect(p['goal_event'], 'distance_10k');
@@ -226,6 +228,7 @@ void main() {
         .singleWhere((r) => r.path == '/rest/v1/rpc/create_training_plan')
         .body! as Map<String, dynamic>;
     expect(body['p_overlap'], 'trim');
+    expect(body['p_confirmed'], true);
   });
 
   test('an overlap refusal surfaces as ActivePlanExistsError', () async {
