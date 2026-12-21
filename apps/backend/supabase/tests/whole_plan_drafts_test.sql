@@ -165,7 +165,7 @@ select throws_ok(
 -- ── 5. create_training_plan uses the same grader ──
 select throws_ok(
   $$ select create_training_plan((select r -> 'plan' from t where k = 'big') || '{"start_date":"2099-01-05","end_date":"2099-01-18"}',
-       (select jsonb_agg(w || jsonb_build_object('workouts', (select jsonb_agg(wo || jsonb_build_object('scheduled_date', '2099-01-05'::date + (wo ->> 'scheduled_date')::date - (current_date + 1))) from jsonb_array_elements(w -> 'workouts') wo))) from jsonb_array_elements((select r -> 'weeks' from t where k = 'big')) w)) $$,
+       (select jsonb_agg(w || jsonb_build_object('workouts', (select jsonb_agg(wo || jsonb_build_object('scheduled_date', '2099-01-05'::date + ((wo ->> 'scheduled_date')::date - (current_date + 1)))) from jsonb_array_elements(w -> 'workouts') wo))) from jsonb_array_elements((select r -> 'weeks' from t where k = 'big')) w)) $$,
   'PLNR1', 'create_training_plan: this plan is past the safe limits', 'the app''s own create refuses a week past the limit');
 select throws_ok(
   $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace') $$,
