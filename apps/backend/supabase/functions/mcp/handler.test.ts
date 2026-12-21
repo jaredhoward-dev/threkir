@@ -2,6 +2,7 @@ import { assert, assertEquals, assertMatch, assertStringIncludes } from 'https:/
 import { makeMcpHandler, type McpDeps, type SessionCheck } from './handler.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 import type { RunRow } from './lib.ts';
+import type { RunMotion } from './run_tools.ts';
 import type { HiddenRunCount, MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow, TrainingPrefs } from './training.ts';
 
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
@@ -98,9 +99,11 @@ interface Data {
   marked?: MarkedDoneRow[];
   byHand?: string[];
   laps?: unknown[];
+  motion?: Record<string, RunMotion>;
 }
 
 const RUN_ID = '3c000000-0000-4000-8000-00000000a001';
+const RUN_Z = '3c000000-0000-4000-8000-00000000a002';
 
 function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data = {}) {
   const calls: Calls = { session: [], runs: [], reads: [] };
@@ -135,6 +138,10 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data =
     getRunLaps: (token, runId) => {
       calls.reads.push({ dep: 'laps', token, userId: 'user-a', opts: runId });
       return Promise.resolve(data.laps ?? []);
+    },
+    runMotion: (token, ids) => {
+      calls.reads.push({ dep: 'motion', token, userId: 'user-a', opts: ids });
+      return Promise.resolve(new Map(Object.entries(data.motion ?? {}).filter(([id]) => ids.includes(id))));
     },
     readTrainingPrefs: (token, userId) => {
       calls.reads.push({ dep: 'prefs', token, userId });
@@ -312,7 +319,17 @@ Deno.test('list_recent_runs reads as the token\'s user, with the window and limi
     did_not_finish: false,
     source: 'app',
     entry: 'recorded',
+    moving_pace_s_per_km: null,
   }]);
+});
+
+Deno.test('list_recent_runs gives the moving pace beside the elapsed one, in one read for the page', async () => {
+  const { handler, calls } = setup({}, [ROW, { ...ROW, id: 'run-2' }], {
+    motion: { 'run-1': { moving_time_s: 2200, splits_km: [], splits_mi: [] } },
+  });
+  const body = (await call(handler, 'list_recent_runs', {})).structuredContent;
+  assertEquals(body.runs.map((r: Record<string, unknown>) => [r.pace_s_per_km, r.moving_pace_s_per_km]), [[300, 275], [300, null]]);
+  assertEquals(calls.reads.filter((r) => r.dep === 'motion').map((r) => r.opts), [['run-1', 'run-2']]);
 });
 
 Deno.test('list_recent_runs defaults to 14 days and 20 runs', async () => {
@@ -377,6 +394,39 @@ Deno.test('get_run returns one run with its laps and drops a malformed lap', asy
     { lap: 3, start_offset_s: 590, distance_km: 0, duration_s: 20, pace_s_per_km: null },
   ]);
   for (const r of calls.reads) assertEquals([r.token, r.userId], [CONNECTOR_TOKEN, 'user-a'], r.dep);
+});
+
+Deno.test('get_run gives moving time, moving pace and the stored splits, with no heart rate', async () => {
+  const split = (n: number, extra: Record<string, unknown> = {}) => ({ n, distance_m: 1000, pace_s_per_km: 280, elevation_m: 3, ...extra });
+  const { handler, calls } = setup({}, [{ ...ROW, id: RUN_ID }], {
+    motion: {
+      [RUN_ID]: {
+        moving_time_s: 2200,
+        splits_km: [split(1, { avg_bpm: 150, hr: 151 }), { n: 2, distance_m: 'far' }, split(3, { distance_m: 400, pace_s_per_km: 301.6, elevation_m: null })],
+        splits_mi: [{ n: 1, distance_m: 1609, pace_s_per_km: 279, elevation_m: -2 }],
+      },
+    },
+  });
+  const run = (await call(handler, 'get_run', { run_id: RUN_ID })).structuredContent.run;
+  assertEquals([run.duration_s, run.pace_s_per_km, run.moving_time_s, run.moving_pace_s_per_km], [2400, 300, 2200, 275]);
+  assertEquals(run.splits_km, [
+    { split: 1, distance_km: 1, pace_s_per_km: 280, elevation_m: 3 },
+    { split: 3, distance_km: 0.4, pace_s_per_km: 302, elevation_m: null },
+  ]);
+  assertEquals(run.splits_mi, [{ split: 1, distance_km: 1.61, pace_s_per_km: 279, elevation_m: -2 }]);
+  assert(!/bpm|heart|"hr"/i.test(JSON.stringify(run)), 'heart rate reached the reply');
+  assertEquals(calls.reads.find((r) => r.dep === 'motion')?.opts, [RUN_ID]);
+});
+
+Deno.test('get_run reads moving time and splits as null, never 0, when none are stored', async () => {
+  const { handler } = setup({}, [{ ...ROW, id: RUN_ID }, { ...ROW, id: RUN_Z, distance_m: 5 }], {
+    motion: { [RUN_Z]: { moving_time_s: 0, splits_km: null, splits_mi: [] } },
+  });
+  const run = (await call(handler, 'get_run', { run_id: RUN_ID })).structuredContent.run;
+  assertEquals([run.moving_time_s, run.moving_pace_s_per_km, run.splits_km, run.splits_mi], [null, null, null, null]);
+  assertEquals(run.pace_s_per_km, 300);
+  const zero = (await call(handler, 'get_run', { run_id: RUN_Z })).structuredContent.run;
+  assertEquals([zero.moving_time_s, zero.moving_pace_s_per_km, zero.splits_km, zero.splits_mi], [null, null, null, []]);
 });
 
 Deno.test('get_run refuses a run it cannot read without asking for its laps', async () => {

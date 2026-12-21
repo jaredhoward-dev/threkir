@@ -23,6 +23,7 @@ export function testDeps(over: Partial<McpDeps> = {}): McpDeps {
     handEnteredRuns: () => Promise.resolve(new Set<string>()),
     getRun: () => Promise.resolve(null),
     getRunLaps: () => Promise.resolve([]),
+    runMotion: () => Promise.resolve(new Map()),
     readTrainingPrefs: () => Promise.resolve(null),
     listPlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),

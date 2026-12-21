@@ -9812,6 +9812,15 @@ export type Database = {
           lap: Json
         }[]
       }
+      mcp_run_motion: {
+        Args: { p_run_ids: string[] }
+        Returns: {
+          moving_time_s: number
+          run_id: string
+          splits_km: Json
+          splits_mi: Json
+        }[]
+      }
       mcp_save_plan_change: {
         Args: {
           p_apply_without_coach?: boolean

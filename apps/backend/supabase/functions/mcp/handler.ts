@@ -102,7 +102,7 @@ import { strictInput } from './strict_input.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import type { RecordToolCall } from './audit.ts';
 import type { FoodChanges, FoodWritePayload } from './food_writes.ts';
-import { registerRunTools, type RunDetailDeps } from './run_tools.ts';
+import { movingFields, registerRunTools, type RunDetailDeps, type RunMotion } from './run_tools.ts';
 import type { AgeState } from './age_gate.ts';
 import { reportFailure, type ReportFailure } from './failures.ts';
 import {
@@ -302,7 +302,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     {
       title: 'Recent runs',
       description:
-        'Lists your recent runs and other activities, newest first, as summaries: your local date and time, activity type, distance, elapsed time, elapsed pace (not moving-time pace, so stops make it slower), elevation gain (null when it is not known, which does not mean flat), whether it was a DNF, and "entry": "recorded" by a device, "by_hand" when the runner typed it in, or "imported" for an official result. Apple Health, Health Connect, Strava and Garmin activities are not included: "hidden_activity_count" says how many of those the window holds, and when it is above 0 the runner did more than this list shows. "truncated" is true when the window holds more runs than "limit", so older ones are missing.',
+        'Lists your recent runs and other activities, newest first, as summaries: your local date and time, activity type, distance, elapsed time and elapsed pace (duration_s, pace_s_per_km: stops included, so stops make it slower), moving pace (moving_pace_s_per_km: stops left out, the pace the run page leads with; null when the run has no timed GPS track or it has not been worked out yet), elevation gain (null when it is not known, which does not mean flat), whether it was a DNF, and "entry": "recorded" by a device, "by_hand" when the runner typed it in, or "imported" for an official result. Apple Health, Health Connect, Strava and Garmin activities are not included: "hidden_activity_count" says how many of those the window holds, and when it is above 0 the runner did more than this list shows. "truncated" is true when the window holds more runs than "limit", so older ones are missing.',
       inputSchema: fromJsonSchema<{ days?: number; limit?: number }>({
         type: 'object',
         properties: {
@@ -335,7 +335,10 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
         deps.hiddenRunCounts(auth.token, { fromDay: from, toDay: day.todayIso }),
       ]);
       const rows = found.slice(0, limit);
-      const byHand = rows.length === 0 ? new Set<string>() : await deps.handEnteredRuns(auth.token, rows.map((r) => r.id));
+      const ids = rows.map((r) => r.id);
+      const [byHand, motions] = rows.length === 0
+        ? [new Set<string>(), new Map<string, RunMotion>()]
+        : await Promise.all([deps.handEnteredRuns(auth.token, ids), deps.runMotion(auth.token, ids)]);
       const body = {
         from,
         to: day.todayIso,
@@ -343,7 +346,10 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
         ...zoneFields(day),
         truncated: found.length > limit,
         hidden_activity_count: hiddenTotal(hidden),
-        runs: rows.map((r) => summarizeRun(r, day.timeZone, byHand.has(r.id))),
+        runs: rows.map((r) => ({
+          ...summarizeRun(r, day.timeZone, byHand.has(r.id)),
+          moving_pace_s_per_km: movingFields(motions.get(r.id), r.distance_m).moving_pace_s_per_km,
+        })),
       };
       const empty = rows.length === 0 && body.hidden_activity_count === 0;
       return textResult(empty ? `No runs in the last ${days} days.` : null, body);
