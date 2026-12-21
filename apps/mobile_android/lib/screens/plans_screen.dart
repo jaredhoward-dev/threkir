@@ -88,17 +88,22 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   List<TrainingPlanRow> _plans = const [];
   bool _loading = true;
+  bool _loadedOnce = false;
   _PlansLoadError? _error;
   _StatusFilter _filter;
   String? _creatingStarterId;
   late final PlanAppChangeApi? _planAppChangeApi = widget.planAppChangeApi ??
       (ApiClient.isInitialized ? SupabasePlanAppChangeApi() : null);
 
+  /// Global, so the section keeps its state (an open dialog, a start still
+  /// out) when a refresh takes the list from empty to its first plan.
+  final GlobalKey _draftsKey = GlobalKey();
+
   Widget _aiDrafts() => switch (_planAppChangeApi) {
         final api? => WholePlanDraftsSection(
-            key: ValueKey(
-                'whole-plan-drafts-${widget.training.serverChanges.value}'),
+            key: _draftsKey,
             api: api,
+            reloadOn: widget.training.serverChanges,
             onStarted: (_) => _load(),
           ),
         null => const SizedBox.shrink(),
@@ -153,9 +158,10 @@ class _PlansScreenState extends State<PlansScreen> {
     // A list already on screen stays there while it refreshes; a failed
     // refresh is a banner over it, as on plan detail, not an error page that
     // takes the plans away. The list reloads on every TrainingService change.
-    final refreshing = _plans.isNotEmpty;
+    // An empty list stays too: its drafts section may have a dialog open.
+    final refreshing = _loadedOnce;
     setState(() {
-      _loading = true;
+      _loading = !refreshing;
       _error = null;
     });
     try {
@@ -165,6 +171,7 @@ class _PlansScreenState extends State<PlansScreen> {
       setState(() {
         _plans = p;
         _loading = false;
+        _loadedOnce = true;
       });
     } catch (e, s) {
       debugPrint('PlansScreen._load failed: $e\n$s');
