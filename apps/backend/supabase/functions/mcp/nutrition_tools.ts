@@ -110,7 +110,7 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
     {
       title: 'Nutrition targets and what is left',
       description:
-        `Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does: from your nutrition plan when one covers the day, otherwise from your body metrics, activity level and goal plus the calories of that day's runs and gym sessions. Your weight, height, age and sex are not sent, only the targets. Activities from Apple Health, Health Connect, Strava or Garmin are left out of the calories: when "leaves_out_hidden_activities" is true the target is lower than the one Threkir shows, so say so. "targets" is null when you have none set, and "unknown" says what is missing: say so, never invent one. "left" is null when an entry lacks that value; then only "left_at_most" is known. Read "notes" and pass on what they say. Calories and fat are limits; protein and carbs are amounts to reach. Water is kept in the app only and cannot be read. Needs health data consent turned on in Threkir.`,
+        `Your calorie, protein, carb and fat targets for one day and how much of each is left, worked out as Threkir's nutrition page does: from your nutrition plan when one covers the day, otherwise from your body metrics, activity level and goal plus the calories of that day's runs and gym sessions. Your weight, height, age and sex are not sent, only the targets. Activities from Apple Health, Health Connect, Strava or Garmin are left out of the calories: when "leaves_out_hidden_activities" is true the target is lower than the one Threkir shows, so say so. "targets" is null when you have none set, and "unknown" says what is missing: say so, never invent one. "left" is null when an entry lacks that value; then only "left_at_most" is known. Read "notes" and pass on what they say. Calories and fat are limits; protein and carbs are amounts to reach. "water.drunk_ml" is the water logged in Threkir that day, null when none was logged (they may simply not have logged it, so do not say they drank nothing); Threkir's water goal is not included. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<{ date?: string }>({
         type: 'object',
         properties: {
@@ -134,7 +134,8 @@ export function registerNutritionTools(server: McpServer, deps: McpDeps, nutriti
       if (date > addDays(day.todayIso, 1)) return toolError('"date" can be at most tomorrow.');
       const row = await nutrition.readNutritionTargets(auth.token, date);
       if (row === null) return toolError(NUTRITION_CONSENT_ERROR);
-      return textResult(null, { ...targetsReply(row), ...zoneFields(day) });
+      const water = await nutrition.readWaterIntake(auth.token, date);
+      return textResult(null, { ...targetsReply(row), water: { drunk_ml: water?.drunk_ml ?? null }, ...zoneFields(day) });
     },
   );
 }

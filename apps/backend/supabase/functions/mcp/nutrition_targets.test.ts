@@ -66,7 +66,10 @@ const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(
 const TOKEN = `${enc({ alg: 'ES256' })}.${enc({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' })}.sig`;
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 
-async function call(args: Record<string, unknown>, o: { consent?: boolean; row?: NutritionTargetsRow | null } = {}) {
+async function call(
+  args: Record<string, unknown>,
+  o: { consent?: boolean; row?: NutritionTargetsRow | null; water?: { drunk_ml: number | null } | null } = {},
+) {
   const reads: unknown[] = [];
   const none = () => Promise.resolve([]);
   const deps: McpDeps = {
@@ -97,6 +100,10 @@ async function call(args: Record<string, unknown>, o: { consent?: boolean; row?:
         reads.push([token, day]);
         return Promise.resolve(o.row === undefined ? ROW : o.row);
       },
+      readWaterIntake: (token, day) => {
+        reads.push(['water', token, day]);
+        return Promise.resolve(o.water === undefined ? { drunk_ml: 750 } : o.water);
+      },
     },
     spendToolCall: () => Promise.resolve({ allowed: true }),
     recordToolCall: () => Promise.resolve(),
@@ -121,8 +128,9 @@ async function call(args: Record<string, unknown>, o: { consent?: boolean; row?:
 
 Deno.test('get_nutrition_targets asks the database for the runner\'s own day and passes only its answer on', async () => {
   const { result, reads } = await call({});
-  assertEquals(reads, [[TOKEN, '2026-12-18']]);
+  assertEquals(reads, [[TOKEN, '2026-12-18'], ['water', TOKEN, '2026-12-18']]);
   assertEquals(result.structuredContent.targets.calories, BUDGET);
+  assertEquals(result.structuredContent.water, { drunk_ml: 750 });
   assert(!/weight_kg|height_cm|age_years|"sex"/.test(JSON.stringify(result)), 'no body metric in the reply');
   assert(!(await call({ date: '2026-12-19' })).result.isError, 'tomorrow is allowed');
   for (const date of ['2026-12-20', '2026-02-30']) {
@@ -138,8 +146,16 @@ Deno.test('without health-data consent get_nutrition_targets reads nothing, and 
   assertEquals([withheld.result.isError, withheld.result.content[0].text], [true, NUTRITION_CONSENT_ERROR]);
 });
 
+Deno.test('water comes back beside the targets, null when none was logged or the database withholds it', async () => {
+  assertEquals((await call({}, { water: { drunk_ml: null } })).result.structuredContent.water, { drunk_ml: null });
+  assertEquals((await call({}, { water: null })).result.structuredContent.water, { drunk_ml: null });
+  const { result, reads } = await call({}, { row: null });
+  assertEquals([result.isError, reads.length], [true, 1]);
+});
+
 Deno.test('the read goes to mcp_nutrition_targets with the day only, never a window', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   assertStringIncludes(index, "rpc('mcp_nutrition_targets', { p_day: day })");
+  assertStringIncludes(index, "rpc('mcp_water_intake', { p_day: day })");
   assert(!index.includes('mcp_nutrition_inputs'));
 });

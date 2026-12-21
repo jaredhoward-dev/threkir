@@ -269,6 +269,9 @@ export interface NutritionDeps {
   /// `day`'s targets and what is left, worked out in the database for the
   /// runner's own day; null when the database withholds them.
   readNutritionTargets: (token: string, day: string) => Promise<NutritionTargetsRow | null>;
+  /// Millilitres of water logged for `day` (null when none is), or null for
+  /// the whole answer when the database withholds it.
+  readWaterIntake: (token: string, day: string) => Promise<{ drunk_ml: number | null } | null>;
 }
 
 interface ConnectorAuth extends AuthInfo {

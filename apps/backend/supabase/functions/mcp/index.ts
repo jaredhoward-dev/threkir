@@ -275,6 +275,11 @@ const handler = makeMcpHandler({
       if (error) throw new Error(error.code ?? 'nutrition_targets_read_failed');
       return data as unknown as NutritionTargetsRow | null;
     },
+    readWaterIntake: async (token, day) => {
+      const { data, error } = await userClient(token).rpc('mcp_water_intake', { p_day: day });
+      if (error) throw new Error(error.code ?? 'water_intake_read_failed');
+      return data as { drunk_ml: number | null } | null;
+    },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
   // The role holds no table write privilege: each write is one SECURITY
