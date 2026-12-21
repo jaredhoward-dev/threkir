@@ -19,6 +19,8 @@ import 'backend_timeout.dart';
 /// - A resume within [minInterval] of the last refresh the server answered
 ///   does nothing; a pull always reads. An unanswered refresh does not count,
 ///   so coming back with signal a moment later reads at once.
+/// - One asked for while another is out waits for it and reads again: the one
+///   out may have read before the change it was asked for.
 /// - Nothing is read while [busy] (a run is recording): the recorder keeps the
 ///   workout, units and cues it started with. One is made when it ends.
 class ServerRefresh {
@@ -35,8 +37,9 @@ class ServerRefresh {
   /// By name, for the log. Each resolves whether the server answered.
   final Map<String, Future<bool> Function()> reads;
 
-  /// Called once per refresh, as soon as any read is answered.
-  final VoidCallback onServerReached;
+  /// Called once per refresh, as soon as any read is answered. `forced` says
+  /// someone asked for it, so a read already out may predate what they changed.
+  final void Function({required bool forced}) onServerReached;
   final bool Function() signedIn;
   final ValueListenable<bool>? busy;
   final Duration minInterval;
@@ -46,6 +49,7 @@ class ServerRefresh {
   AppLifecycleListener? _lifecycle;
   DateTime? _answeredAt;
   Future<void>? _running;
+  Future<void>? _next;
   bool _owed = false;
 
   void start() {
@@ -60,7 +64,7 @@ class ServerRefresh {
   }
 
   void _onBusyChanged() {
-    if (busy?.value == false && _owed) unawaited(refresh());
+    if (busy?.value == false && _owed) unawaited(refresh(force: true));
   }
 
   /// Never throws. [force] is a runner asking for it; [only] limits it to
@@ -74,10 +78,16 @@ class ServerRefresh {
         _owed = true;
         return Future.value();
       }
-      return _readAll(only, whole: false);
+      return _readAll(only, whole: false, forced: force);
     }
     final running = _running;
-    if (running != null) return running;
+    if (running != null) {
+      if (!force) return running;
+      return _next ??= running.then((_) {
+        _next = null;
+        return refresh(force: true);
+      });
+    }
     if (!signedIn()) return Future.value();
     if (busy?.value == true) {
       _owed = true;
@@ -90,7 +100,7 @@ class ServerRefresh {
     }
     _owed = false;
     late final Future<void> run;
-    run = _readAll(null, whole: true).whenComplete(() {
+    run = _readAll(null, whole: true, forced: force).whenComplete(() {
       if (identical(_running, run)) _running = null;
     });
     return _running = run;
@@ -104,7 +114,11 @@ class ServerRefresh {
     return false;
   }
 
-  Future<void> _readAll(Set<String>? only, {required bool whole}) async {
+  Future<void> _readAll(
+    Set<String>? only, {
+    required bool whole,
+    required bool forced,
+  }) async {
     final startedAt = _now();
     var reached = false;
     await Future.wait([
@@ -115,7 +129,7 @@ class ServerRefresh {
             reached = true;
             if (whole) _answeredAt = startedAt;
             try {
-              onServerReached();
+              onServerReached(forced: forced);
             } catch (e) {
               debugPrint('server refresh: telling the plan readers failed: $e');
             }

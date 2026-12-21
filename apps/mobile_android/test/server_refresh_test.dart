@@ -9,6 +9,7 @@ import '../lib/server_refresh.dart';
 void main() {
   late DateTime now;
   late int told;
+  late List<bool> forcedTells;
   late Map<String, int> reads;
   late Map<String, Future<bool> Function()> answers;
   late ValueNotifier<bool> busy;
@@ -22,7 +23,10 @@ void main() {
           return answers[name]!();
         },
     },
-    onServerReached: () => told++,
+    onServerReached: ({required forced}) {
+      told++;
+      forcedTells.add(forced);
+    },
     signedIn: () => signedIn,
     busy: busy,
     readTimeout: const Duration(milliseconds: 50),
@@ -32,6 +36,7 @@ void main() {
   setUp(() {
     now = DateTime(2026, 12, 20, 9);
     told = 0;
+    forcedTells = [];
     reads = {};
     answers = {'settings': () async => true, 'runs': () async => true};
     busy = ValueNotifier(false);
@@ -87,8 +92,48 @@ void main() {
 
   test('two triggers at once share one refresh', () async {
     final r = make();
-    await Future.wait([r.refresh(), r.refresh(force: true)]);
+    await Future.wait([r.refresh(), r.refresh()]);
     expect(reads['runs'], 1);
+  });
+
+  test('one asked for while another is out reads again after it, once', () async {
+    final gate = Completer<bool>();
+    answers['runs'] = () => gate.future;
+    answers['settings'] = () => gate.future;
+    final r = make();
+    final first = r.refresh();
+    final afterUndo = r.refresh(force: true);
+    final afterStart = r.refresh(force: true);
+    expect(reads['runs'], 1);
+    answers = {'settings': () async => true, 'runs': () async => true};
+    gate.complete(true);
+    await Future.wait([first, afterUndo, afterStart]);
+    expect(reads['runs'], 2);
+    expect(forcedTells, [false, true]);
+    await pumpEventQueue();
+    expect(reads['runs'], 2, reason: 'the second read asks for no third');
+  });
+
+  testWidgets('one asked for while another is out waits for a run started '
+      'since', (tester) async {
+    final gate = Completer<bool>();
+    answers['runs'] = () => gate.future;
+    answers['settings'] = () => gate.future;
+    final r = make()..start();
+    addTearDown(r.dispose);
+    unawaited(r.refresh());
+    final forced = r.refresh(force: true);
+    busy.value = true;
+    answers = {'settings': () async => true, 'runs': () async => true};
+    gate.complete(true);
+    await forced;
+    expect(reads['runs'], 1);
+    expect(told, 0);
+    busy.value = false;
+    await tester.pump();
+    await tester.pump();
+    expect(reads['runs'], 2);
+    expect(told, 1);
   });
 
   test('only the named reads run', () async {
