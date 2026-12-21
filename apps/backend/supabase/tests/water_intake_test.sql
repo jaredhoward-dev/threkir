@@ -11,7 +11,7 @@
 --      only way in.
 --   5. anon calls none of it; account deletion takes the rows.
 begin;
-select plan(27);
+select plan(28);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -55,6 +55,8 @@ select is(import_device_water(jsonb_build_object(
   'not-a-day', 500,
   (current_date - 4)::text, 'many'
 )), 2, 'two days are imported; zero, bad keys and non-numbers are skipped');
+select is(import_device_water(jsonb_build_object('2026-02-31', 500, '2026-13-01', 500, '0000-01-01', 500, (current_date - 5)::text, 250)), 1,
+  'a key shaped like a day that is not one is skipped, and the rest still comes across');
 select is((select ml from water_intake where day = current_date), 750, 'a day already held keeps the larger count');
 select is((select ml from water_intake where day = current_date - 2), 1000, 'a new day takes the device''s count');
 select is(import_device_water(jsonb_build_object((current_date)::text, 250)), 1, 'a smaller count is answered');
