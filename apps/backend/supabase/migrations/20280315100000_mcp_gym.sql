@@ -33,8 +33,8 @@
 --     rate_limits counter (mcp_gym_routine_create_day) and 200 personal
 --     routines in all, the session plan writes' shape (20280220110000).
 --   * public.mcp_delete_gym_routine(id): the undo. Only a routine Claude made
---     (its request row names it), still personal, not shared in the public
---     library and not followed by a club class. Logged workouts keep their
+--     (its request row names it), still as Claude made it, still personal,
+--     not shared in the public library and not followed by a club class. Logged workouts keep their
 --     sets; their metadata.routine_id dangles harmlessly, as after a delete
 --     in the app (gym_programming.md).
 --
@@ -42,7 +42,7 @@
 --
 -- Errors carry the session plan writes' SQLSTATEs: MCPV1 invalid payload,
 -- MCPN1 no such routine Claude made, MCPF1 writes off or session gone, MCPP1
--- protected (public or followed by a class), MCPL1 a create limit.
+-- protected (public, followed by a class or edited since), MCPL1 a create limit.
 --
 -- Lock: one new private table, functions and grants; no existing table is
 -- altered (docs/backend/migration_locks.md).
@@ -108,6 +108,9 @@ create table private.mcp_gym_routine_requests (
   request_id text not null,
   payload_hash text not null,
   routine_id uuid references public.gym_routines (id) on delete set null,
+  -- private.gym_routine_content_hash as created, so the delete can tell
+  -- whether the runner changed the routine since.
+  content_hash text not null,
   created_at timestamptz not null default now(),
   primary key (user_id, request_id)
 );
@@ -119,6 +122,34 @@ comment on table private.mcp_gym_routine_requests is
   'The request_id of each gym routine the Claude connector created, so a retry returns that routine and the delete tool knows Claude made it. Kept while the routine exists; a row whose routine is gone goes after 30 days with the user''s next create.';
 
 revoke all on private.mcp_gym_routine_requests from public, anon, authenticated;
+
+-- Everything a routine says, without ids or timestamps:
+-- sharing it and unsharing it again is not a change, saving it with the same
+-- content is not either. Nulls are dropped, so a later nullable column does
+-- not read as an edit.
+create or replace function private.gym_routine_content_hash(p_routine_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select encode(sha256(convert_to(jsonb_strip_nulls(jsonb_build_object(
+           'title', r.title,
+           'notes', r.notes,
+           'periodisation', r.periodisation,
+           'exercises', (
+             select jsonb_agg((to_jsonb(e) - 'id' - 'routine_id') || jsonb_build_object('sets', (
+                      select jsonb_agg(to_jsonb(s) - 'id' - 'routine_exercise_id' order by s.set_index, s.id)
+                        from public.gym_routine_sets s
+                       where s.routine_exercise_id = e.id)) order by e.position, e.id)
+               from public.gym_routine_exercises e
+              where e.routine_id = r.id)))::text, 'UTF8')), 'hex')
+    from public.gym_routines r
+   where r.id = p_routine_id;
+$$;
+
+revoke execute on function private.gym_routine_content_hash(uuid) from public, anon, authenticated;
 
 create or replace function public.mcp_gym_routines()
 returns table (
@@ -524,8 +555,8 @@ begin
 
   delete from private.mcp_gym_routine_requests q
    where q.user_id = v_uid and q.routine_id is null and q.created_at < now() - interval '30 days';
-  insert into private.mcp_gym_routine_requests (user_id, request_id, payload_hash, routine_id)
-  values (v_uid, v_request, v_hash, v_id);
+  insert into private.mcp_gym_routine_requests (user_id, request_id, payload_hash, routine_id, content_hash)
+  values (v_uid, v_request, v_hash, v_id, private.gym_routine_content_hash(v_id));
 
   return query select v_id, false;
 end;
@@ -544,6 +575,7 @@ declare
   v_title text;
   v_public boolean;
   v_kept integer;
+  v_made_hash text;
 begin
   select r.title, r.is_public_template into v_title, v_public
     from public.gym_routines r
@@ -561,6 +593,14 @@ begin
   end if;
   if exists (select 1 from public.events e where e.gym_routine_id = p_id) then
     raise exception 'A club class follows this routine, so deleting it would take it from the class; the runner can change that in Threkir.'
+      using errcode = 'MCPP1';
+  end if;
+
+  select q.content_hash into v_made_hash
+    from private.mcp_gym_routine_requests q
+   where q.user_id = v_uid and q.routine_id = p_id;
+  if v_made_hash is distinct from private.gym_routine_content_hash(p_id) then
+    raise exception 'This routine was edited since Claude made it, so deleting it would lose the runner''s changes; the runner can delete it in Threkir.'
       using errcode = 'MCPP1';
   end if;
 

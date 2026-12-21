@@ -13,7 +13,9 @@
 --   * public.import_device_water(days): moves a device's own counts across
 --     once. A day the account has no row for takes the device's count; a day
 --     it already holds keeps the larger of the two, because the same glasses
---     are often tapped on two devices and a sum would count them twice.
+--     are often tapped on two devices and a sum would count them twice. An
+--     entry that is not a real day or a number is skipped, never raised: one
+--     bad key would otherwise lose the rest.
 --   * public.mcp_water_intake(day): the connector's read, behind the food log
 --     flag and health-data consent like the rest of the nutrition tools.
 --
@@ -104,7 +106,7 @@ begin
   with given as (
     -- CASE keeps each cast behind its check: a filter alone may be
     -- evaluated after a qual pushed down from the next step.
-    select case when e.key ~ '^\d{4}-\d{2}-\d{2}$' then e.key::date end as day,
+    select case when e.key ~ '^\d{4}-\d{2}-\d{2}$' and pg_input_is_valid(e.key, 'date') then e.key::date end as day,
            case when jsonb_typeof(e.value) = 'number'
                 then least(20000, greatest(0, round((e.value #>> '{}')::numeric)))::integer end as ml
       from jsonb_each(p_days) e

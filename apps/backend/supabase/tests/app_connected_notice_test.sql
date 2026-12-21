@@ -7,11 +7,12 @@
 --     unknown) and the UTC time;
 --   * anonymous users and a missing user or client enqueue nothing;
 --   * no client role can call the enqueue helper or the trigger function;
---   * the trigger sits on auth.oauth_consents wherever Auth has that table.
+--   * the trigger sits on auth.oauth_consents wherever Auth has that table;
+--   * a database that will not grant it gets a warning, not a failed release.
 
 begin;
 
-select plan(9);
+select plan(10);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, instance_id, aud, role, is_anonymous)
 values
@@ -91,6 +92,16 @@ select case
   else has_trigger('auth', 'oauth_consents', 'oauth_consents_app_connected',
                    'the notice trigger sits on auth.oauth_consents')
 end;
+
+-- service_role holds no TRIGGER privilege on Auth's tables.
+grant usage on schema private to service_role;
+grant execute on function private.install_app_connected_trigger() to service_role;
+set local role service_role;
+set local client_min_messages = error;
+create temporary table installed as select private.install_app_connected_trigger() as ok;
+reset client_min_messages;
+reset role;
+select ok(not (select ok from installed), 'without the privilege the install answers false and raises nothing');
 
 select * from finish();
 rollback;

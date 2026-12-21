@@ -10,9 +10,9 @@
 --      `refused`.
 --   2. create_training_plan grades every plan the app saves: a refused plan
 --      (a week at 1.5x the four before it, an impossible workout) raises
---      PLNR1, and replacing or trimming a plan raises PLNC1 unless
---      p_confirmed, so `replace` no longer abandons a plan nobody agreed to
---      end. A step-up week and `unknown` (too little history) are allowed
+--      PLNR1, and replacing or trimming a plan with p_confirmed false raises
+--      PLNC1. Null, the default, is a build from before the argument, whose
+--      overlap dialog already asked but cannot say so. A step-up week and `unknown` (too little history) are allowed
 --      here: the app shows its own ramp check and estimated-pace notice.
 --   3. mcp_draft_training_plan (the connector) stores a draft; it cannot
 --      start one. mcp_discard_training_plan_draft drops it.
@@ -21,12 +21,14 @@
 --      warning the draft did not; `confirm` and `unknown` need p_confirmed.
 --      Replacing a plan from an active coach goes to the coach first
 --      (notified as plan_ai_edit on that plan); the runner can still start it.
+--      The plan it writes is recorded in private.app_drafted_plans, so the
+--      connector's reads call its text the app's, not the runner's.
 --
 -- SQLSTATEs: MCPV1 / MCPN1 / MCPF1 / MCPL1 as 20280221110000; PLND1 a draft
 -- that cannot be started (detail: expired, not_found, not_open,
 -- plan_changed, regraded, needs_yes); PLNR1 refused; PLNC1 needs a yes.
 --
--- Lock: one new table and functions; create_training_plan gains an argument,
+-- Lock: two new tables and functions; create_training_plan gains an argument,
 -- so the three-argument form is dropped and replaced in one transaction. No
 -- existing table is altered (docs/backend/migration_locks.md).
 
@@ -44,6 +46,7 @@ create table public.training_plan_drafts (
   replaces jsonb not null default '[]'::jsonb check (jsonb_typeof(replaces) = 'array'),
   verdict text not null check (verdict in ('ok', 'confirm', 'unknown')),
   reasons jsonb not null default '[]'::jsonb check (jsonb_typeof(reasons) = 'array'),
+  hidden_activities integer not null default 0 check (hidden_activities >= 0),
   fingerprint text not null check (fingerprint ~ '^[0-9a-f]{32}$'),
   status text not null default 'open' check (status in ('open', 'started', 'sent_to_coach', 'discarded')),
   plan_id uuid references public.training_plans (id) on delete set null,
@@ -74,6 +77,45 @@ create policy "training_plan_drafts: owner reads own"
 revoke all on public.training_plan_drafts from public, anon, authenticated;
 grant select on public.training_plan_drafts to authenticated;
 grant select, insert, update, delete on public.training_plan_drafts to service_role;
+
+-- Which plans a connected app wrote. Its own table because the draft is
+-- purged within weeks and the plan is not.
+create table private.app_drafted_plans (
+  plan_id uuid primary key references public.training_plans (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table private.app_drafted_plans enable row level security;
+revoke all on private.app_drafted_plans from public, anon, authenticated;
+
+comment on table private.app_drafted_plans is
+  'The training plans start_drafted_plan wrote from a connected app''s draft, '
+  'so the connector''s reads do not present the app''s text as the runner''s. '
+  'Kept while the plan exists.';
+
+-- As 20280301100000, with 'connected_app'.
+create or replace function private.plan_written_by(p_plan_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select case
+             when exists (select 1 from private.app_drafted_plans a where a.plan_id = p.id) then 'connected_app'
+             when p.assigned_by_coach_id <> p.user_id then 'coach'
+             when p.source_author_id <> p.user_id then 'library'
+             when t.user_id <> p.user_id and t.club_id is not null then 'club_template'
+             when t.user_id <> p.user_id then 'library'
+             else 'runner'
+           end
+      from public.training_plans p
+      left join public.training_plans t on t.id = p.parent_template_id
+     where p.id = p_plan_id), 'unknown');
+$$;
+
+revoke execute on function private.plan_written_by(uuid) from public, anon, authenticated;
 
 -- ─────────────────────────── Checking a payload ───────────────────────────
 
@@ -421,7 +463,7 @@ create or replace function public.create_training_plan(
   p_plan jsonb,
   p_weeks jsonb,
   p_overlap text default 'refuse',
-  p_confirmed boolean default false
+  p_confirmed boolean default null
 )
 returns uuid
 language plpgsql
@@ -453,12 +495,13 @@ begin
       detail = (v_grade -> 'reasons')::text;
   end if;
   -- In the app, the runner's yes is for what the plan ends: the overlap
-  -- dialog names those plans. A step-up week is shown by the app's own ramp
+  -- dialog names those plans. Only an explicit false is a missing yes: a
+  -- build from before p_confirmed showed the same dialog and sends nothing. A step-up week is shown by the app's own ramp
   -- check (plan_ramp.ts) and two hard days side by side are the generator's
   -- back-to-back weekend for an ultra; grade_training_plan lists both.
   if ((v_grade -> 'reasons') @> '[{"code":"replaces_plan"}]'::jsonb
       or (v_grade -> 'reasons') @> '[{"code":"trims_plan"}]'::jsonb)
-     and not coalesce(p_confirmed, false) then
+     and p_confirmed is false then
     raise exception using
       errcode = 'PLNC1',
       message = 'create_training_plan: this plan needs the runner''s yes first',
@@ -618,10 +661,8 @@ as $$
     from private.plan_week_loads(private.whole_plan_snapshot(p_plan, p_weeks), 360) l;
 $$;
 
--- What the connector is told about a stored draft. p_grade carries the
--- hidden-activity count when the draft was just graded; a repeat answers 0
--- rather than measure again.
-create or replace function private.whole_plan_draft_reply(p_draft public.training_plan_drafts, p_grade jsonb)
+-- What the connector is told about a stored draft.
+create or replace function private.whole_plan_draft_reply(p_draft public.training_plan_drafts)
 returns jsonb
 language sql
 stable
@@ -634,7 +675,7 @@ as $$
     'verdict', p_draft.verdict,
     'reasons', p_draft.reasons,
     'replaces', (select coalesce(jsonb_agg(r - 'plan_id'), '[]'::jsonb) from jsonb_array_elements(p_draft.replaces) r),
-    'hidden_activities', coalesce((p_grade ->> 'hidden_activities')::integer, 0),
+    'hidden_activities', p_draft.hidden_activities,
     'weeks', private.whole_plan_week_list(p_draft.plan, p_draft.weeks));
 $$;
 
@@ -665,6 +706,7 @@ begin
     raise exception 'overlap must be refuse, replace or trim.' using errcode = 'MCPV1';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended('mcp_draft_training_plan:' || v_uid || ':' || p_request_id, 0));
   select * into v_draft from public.training_plan_drafts d
    where d.user_id = v_uid and d.request_id = p_request_id;
   if found then
@@ -672,7 +714,7 @@ begin
        or v_draft.overlap is distinct from p_overlap then
       raise exception 'This request_id was used for a different plan; send a new request_id.' using errcode = 'MCPV1';
     end if;
-    return private.whole_plan_draft_reply(v_draft, null) || jsonb_build_object('repeated', true);
+    return private.whole_plan_draft_reply(v_draft) || jsonb_build_object('repeated', true);
   end if;
 
   perform private.check_connector_plan(p_plan, p_weeks);
@@ -701,12 +743,13 @@ begin
        set status = 'discarded', decided_at = now()
      where d.user_id = v_uid and d.status = 'open';
     insert into public.training_plan_drafts (user_id, client_id, client_name, request_id, plan, weeks, overlap,
-                                             replaces, verdict, reasons, fingerprint)
+                                             replaces, verdict, reasons, hidden_activities, fingerprint)
     values (v_uid, private.request_client_id(), private.oauth_client_name(private.request_client_id()), p_request_id,
             p_plan, p_weeks, p_overlap, v_grade -> 'replaces',
-            v_grade ->> 'verdict', v_grade -> 'reasons', v_grade ->> 'fingerprint')
+            v_grade ->> 'verdict', v_grade -> 'reasons', (v_grade ->> 'hidden_activities')::integer,
+            v_grade ->> 'fingerprint')
     returning * into v_draft;
-    return private.whole_plan_draft_reply(v_draft, v_grade) || jsonb_build_object('repeated', false);
+    return private.whole_plan_draft_reply(v_draft) || jsonb_build_object('repeated', false);
   end if;
 
   return jsonb_build_object(
@@ -833,6 +876,7 @@ begin
     perform private.notify_coach_of_ai_plan_edit((r ->> 'plan_id')::uuid);
   end loop;
   v_plan_id := private.insert_training_plan(v_uid, v_draft.plan, v_draft.weeks, v_draft.overlap);
+  insert into private.app_drafted_plans (plan_id) values (v_plan_id);
   update public.training_plan_drafts d
      set status = 'started', decided_at = now(), plan_id = v_plan_id
    where d.id = v_draft.id;
@@ -882,7 +926,7 @@ revoke execute on function private.grade_whole_plan(uuid, jsonb, jsonb, text, da
 revoke execute on function private.insert_training_plan(uuid, jsonb, jsonb, text) from public, anon, authenticated;
 revoke execute on function private.check_connector_plan(jsonb, jsonb) from public, anon, authenticated;
 revoke execute on function private.whole_plan_week_list(jsonb, jsonb) from public, anon, authenticated;
-revoke execute on function private.whole_plan_draft_reply(public.training_plan_drafts, jsonb) from public, anon, authenticated;
+revoke execute on function private.whole_plan_draft_reply(public.training_plan_drafts) from public, anon, authenticated;
 
 revoke execute on function public.create_training_plan(jsonb, jsonb, text, boolean) from public, anon;
 revoke execute on function public.grade_training_plan(jsonb, jsonb, text) from public, anon;

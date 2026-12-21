@@ -11,8 +11,12 @@
 -- app to an account is exactly what the runner must hear about.
 --
 -- The trigger traps every error, so a failed enqueue can never fail a consent.
--- Auth owns the table and an older Auth has none, so the trigger is created
--- only where the table exists.
+--
+-- Auth owns the table. The other triggers on Auth's tables are created plainly
+-- (20270804000002, 20271110000001), but they sit on auth.users and
+-- auth.sessions, which every Auth has and postgres is known to hold TRIGGER
+-- on. oauth_consents is Auth's newer table: one that is missing, shaped
+-- otherwise or not granted costs this notice and a warning, never the release.
 
 create or replace function private.enqueue_app_connected_notice(
   p_user_id uuid,
@@ -76,14 +80,29 @@ $$;
 
 revoke execute on function private.oauth_consent_app_connected() from public, anon, authenticated;
 
-do $$
+-- Answers whether the trigger is there. Kept so a database that came up
+-- without it can be given it by a later migration's one call.
+create or replace function private.install_app_connected_trigger()
+returns boolean
+language plpgsql
+set search_path = ''
+as $$
 begin
-  if to_regclass('auth.oauth_consents') is not null then
-    execute 'drop trigger if exists oauth_consents_app_connected on auth.oauth_consents';
-    execute 'create trigger oauth_consents_app_connected
-               after insert or update of revoked_at on auth.oauth_consents
-               for each row
-               execute function private.oauth_consent_app_connected()';
+  if to_regclass('auth.oauth_consents') is null then
+    raise warning 'app_connected notice not installed: Auth has no oauth_consents table';
+    return false;
   end if;
+  create or replace trigger oauth_consents_app_connected
+    after insert or update of revoked_at on auth.oauth_consents
+    for each row
+    execute function private.oauth_consent_app_connected();
+  return true;
+exception when insufficient_privilege or undefined_table or undefined_column then
+  raise warning 'app_connected notice not installed: %', sqlstate;
+  return false;
 end;
 $$;
+
+revoke execute on function private.install_app_connected_trigger() from public, anon, authenticated;
+
+select private.install_app_connected_trigger();

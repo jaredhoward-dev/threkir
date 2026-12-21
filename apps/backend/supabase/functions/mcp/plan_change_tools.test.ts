@@ -251,6 +251,9 @@ Deno.test('another person\'s words are marked as information, not instructions',
   assertStringIncludes(coach.text, PLAN_TEXT_NOTICE);
   assertEquals(coach.body.about_text, PLAN_TEXT_NOTICE);
   assertEquals(coach.body.written_by, 'coach');
+  const app = draftResult({ ...DRAFT, written_by: 'connected_app' });
+  assertStringIncludes(app.text, PLAN_TEXT_NOTICE);
+  assertEquals(app.body.written_by, 'connected_app');
   assert(!draftResult(DRAFT).text.includes(PLAN_TEXT_NOTICE), 'the runner\'s own words need no notice in the text');
   assertStringIncludes(draftResult({ ...DRAFT, changes: [{ ...MOVE, edited_by_coach: true }] }).text, PLAN_TEXT_NOTICE);
 });

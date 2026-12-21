@@ -429,6 +429,23 @@ Deno.test('get_run reads moving time and splits as null, never 0, when none are 
   assertEquals([zero.moving_time_s, zero.moving_pace_s_per_km, zero.splits_km, zero.splits_mi], [null, null, null, []]);
 });
 
+Deno.test('a failed moving-time read leaves it unknown and is reported, and the runs still come back', async () => {
+  const failures: string[] = [];
+  const { handler } = setup({
+    runMotion: () => Promise.reject(new Error('run_motion_read_failed')),
+    reportFailure: (where, error) => {
+      failures.push(`${where} | ${error.message}`);
+      return Promise.resolve();
+    },
+  }, [{ ...ROW, id: RUN_ID }]);
+  const list = await call(handler, 'list_recent_runs', {});
+  assertEquals(list.isError, undefined);
+  assertEquals(list.structuredContent.runs.map((r: Record<string, unknown>) => [r.run_id, r.pace_s_per_km, r.moving_pace_s_per_km]), [[RUN_ID, 300, null]]);
+  const run = (await call(handler, 'get_run', { run_id: RUN_ID })).structuredContent.run;
+  assertEquals([run.duration_s, run.moving_time_s, run.moving_pace_s_per_km, run.splits_km, run.splits_mi], [2400, null, null, null, null]);
+  assertEquals(failures, Array(2).fill('run motion | run motion: run_motion_read_failed'));
+});
+
 Deno.test('get_run refuses a run it cannot read without asking for its laps', async () => {
   const { handler, calls } = setup();
   const result = await call(handler, 'get_run', { run_id: RUN_ID });

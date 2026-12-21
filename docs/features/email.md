@@ -523,7 +523,8 @@ neither, and neither carries a `List-Unsubscribe` header.
   (migration `20280319100000`, issue #1672 K1), when the row is active and
   was not before: the first approval of an app, or approving it again after
   removing it. Approving an app that is still connected sends nothing.
-  Created only where Auth has the table; it traps every error, so a failed
+  Where Auth has no such table, or does not grant it, the migration warns
+  and goes on without the trigger. It traps every error, so a failed
   enqueue never fails a consent. Anonymous users are skipped.
 - **Payload:** `app_name` (the client's registered name, from
   `private.oauth_client_name`, `""` when unknown) and `connected_at` (UTC).

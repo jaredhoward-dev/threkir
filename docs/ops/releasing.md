@@ -745,12 +745,23 @@ and install from there.
     the gym tools appear when the new function is deployed. `mcp_gym_write`
     stays off in `prod_config.json` until its own sign-off.
   - `create_training_plan` gains `p_confirmed` (`20280312100000`, decisions
-    § 3115): the three-argument form is dropped, and replacing or trimming a
-    plan now needs `p_confirmed`. A `web@*` or phone build from before this
-    release still calls it with three arguments, which PostgREST resolves to
-    the new function's defaults, so a plain create works; but its "replace"
-    or "trim" from the overlap dialog is refused with `PLNC1` until the new
-    clients ship. Ship `web@*` and the phones soon after the backend.
+    § 3115): the three-argument form is dropped. A `web@*` or phone build from
+    before this release still calls it with three arguments, which PostgREST
+    resolves to the new function with `p_confirmed` null. Null counts as the
+    runner's yes, because that build showed its own overlap dialog, so its
+    "replace" and "trim" keep working; only an explicit `false` is refused
+    with `PLNC1`.
+  - The same function now refuses a plan with a week at 1.5 times or more the
+    four weeks before it (`PLNR1`), for old and new builds alike. The app's
+    own ramp check only warns about the opening week and still offers Save,
+    so a runner on low volume can be shown a plan the save then refuses with
+    a general error. Measured on the generator's default lengths: every
+    marathon plan at 10 km a week, 9 of 10 at 15 km and 4 of 10 at 25 km.
+  - `20280319100000` installs the app-connected notice's trigger on Auth's
+    `oauth_consents`. Where Auth has no such table, or does not grant it, the
+    release goes on and its log says `app_connected notice not installed`. To
+    check afterwards (read-only): `select tgname from pg_trigger where tgname
+    = 'oauth_consents_app_connected';`.
 
   - A new `web@*` or phone build against a database still on the old
     `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the
