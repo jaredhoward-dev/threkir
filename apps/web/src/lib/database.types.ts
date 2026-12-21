@@ -7055,6 +7055,7 @@ export type Database = {
           decided_at: string | null
           expires_at: string
           fingerprint: string
+          hidden_activities: number
           id: string
           overlap: string
           plan: Json
@@ -7074,6 +7075,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint: string
+          hidden_activities?: number
           id?: string
           overlap: string
           plan: Json
@@ -7093,6 +7095,7 @@ export type Database = {
           decided_at?: string | null
           expires_at?: string
           fingerprint?: string
+          hidden_activities?: number
           id?: string
           overlap?: string
           plan?: Json
@@ -9059,11 +9062,11 @@ export type Database = {
         Args: { p_after?: string }
         Returns: boolean
       }
+      enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_motion_backfill: {
         Args: { p_after?: string }
         Returns: boolean
       }
-      enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
       enqueue_segment_backfill: {
@@ -9141,6 +9144,17 @@ export type Database = {
           layer: string
           lng: number
           name: string
+        }[]
+      }
+      export_connected_apps: {
+        Args: { p_user_id: string }
+        Returns: {
+          client_id: string
+          client_name: string
+          granted_at: string
+          id: string
+          revoked_at: string
+          scopes: string
         }[]
       }
       export_held_strava_activities: {
@@ -9847,10 +9861,6 @@ export type Database = {
           track_version: string
         }[]
       }
-      mark_run_track_same_samples: {
-        Args: { p_from_version: string; p_run_id: string }
-        Returns: undefined
-      }
       mark_attendance: {
         Args: {
           p_attendance: string
@@ -9867,6 +9877,10 @@ export type Database = {
       mark_direct_messages_read: {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
+      }
+      mark_run_track_same_samples: {
+        Args: { p_from_version: string; p_run_id: string }
+        Returns: undefined
       }
       mcp_create_gym_routine: {
         Args: { payload: Json }
@@ -9988,6 +10002,7 @@ export type Database = {
           target_distance_m: number
         }[]
       }
+      mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
       mcp_personal_records: {
         Args: never
         Returns: {
@@ -10034,7 +10049,6 @@ export type Database = {
           week_index: number
         }[]
       }
-      mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
@@ -11592,6 +11606,7 @@ export type Database = {
         Returns: boolean
       }
       unblock_user: { Args: { p_target: string }; Returns: undefined }
+      undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
       unsend_direct_message: {
         Args: { p_message_id: string }
@@ -11643,7 +11658,6 @@ export type Database = {
           race_date: string
         }[]
       }
-      undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       update_live_overlay_settings: {
         Args: {
           p_delay_s: number
