@@ -474,8 +474,11 @@ grant execute on function public.mcp_update_food_entry(uuid, jsonb) to mcp_conne
 
 -- What a delete removed, for a day, so that a delete retried after a lost
 -- reply answers with the same entry instead of "no such entry", and Claude
--- keeps its undo. Health data: owner's account cascade, gone a day after the
--- delete, and gone at once when health-data consent is withdrawn.
+-- keeps its undo. Health data: owner's account cascade, unreadable a day after
+-- the delete and erased by the next hourly purge, and gone at once when
+-- health-data consent is withdrawn. The purge is a job of its own: inside
+-- mcp_delete_food_entry it would run only when somebody deleted an entry, and
+-- a refused delete would roll it back.
 create table private.mcp_food_deletions (
   entry_id uuid primary key,
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -508,6 +511,29 @@ create trigger mcp_food_deletions_forget_on_withdrawal
   for each row when (old.health_data_consent_at is not null and new.health_data_consent_at is null)
   execute function private.mcp_food_deletions_forget_on_withdrawal();
 
+create or replace function private.purge_stale_mcp_food_deletions()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_count integer;
+begin
+  delete from private.mcp_food_deletions d where d.deleted_at < now() - interval '1 day';
+  get diagnostics v_count = row_count;
+  return v_count;
+end;
+$$;
+
+revoke execute on function private.purge_stale_mcp_food_deletions() from public, anon, authenticated, service_role;
+
+select cron.schedule(
+  'purge-stale-mcp-food-deletions',
+  '37 * * * *',
+  $$select private.purge_stale_mcp_food_deletions()$$
+);
+
 -- Returns the row as it was, with `repeated` true when an earlier call
 -- deleted it within the day.
 create or replace function public.mcp_delete_food_entry(p_id uuid)
@@ -522,10 +548,10 @@ declare
   v_gone jsonb;
 begin
   perform private.mcp_food_write_gate();
-  delete from private.mcp_food_deletions d where d.deleted_at < now() - interval '1 day';
   if not exists (select 1 from public.food_log f where f.id = p_id and f.user_id = auth.uid()) then
     select d.entry into v_gone from private.mcp_food_deletions d
-     where d.entry_id = p_id and d.user_id = auth.uid();
+     where d.entry_id = p_id and d.user_id = auth.uid()
+       and d.deleted_at >= now() - interval '1 day';
     if found then
       return v_gone || '{"repeated": true}'::jsonb;
     end if;
