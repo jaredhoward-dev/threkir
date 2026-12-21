@@ -5814,6 +5814,7 @@ export const messages = {
 	"planAppChange.discardConfirmMessage": "Deixará de poder ser guardada. Para a recuperar, peça a alteração novamente.",
 	"planAppChange.discardedToast": "Alteração descartada",
 	"planAppChange.discardFailed": "Não foi possível descartar a alteração: {error}",
+	"planAppChange.discardRefusedGone": "Esta alteração já foi guardada ou substituída, por isso não havia nada para descartar. O seu plano aparece como está agora.",
 	"planAppChange.undo": "Anular",
 	"planAppChange.undoConfirmTitle": "Anular a alteração feita com {app}?",
 	"planAppChange.undoConfirmMessage": "Os treinos alterados voltam a ficar como estavam antes.",

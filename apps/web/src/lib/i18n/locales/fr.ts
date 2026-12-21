@@ -5815,6 +5815,7 @@ export const messages = {
 	"planAppChange.discardConfirmMessage": "Elle ne pourra plus être enregistrée. Pour la retrouver, redemandez la modification.",
 	"planAppChange.discardedToast": "Modification ignorée",
 	"planAppChange.discardFailed": "Impossible d'ignorer la modification : {error}",
+	"planAppChange.discardRefusedGone": "Cette modification a déjà été enregistrée ou remplacée : il n'y avait rien à ignorer. Votre plan est affiché tel qu'il est maintenant.",
 	"planAppChange.undo": "Annuler",
 	"planAppChange.undoConfirmTitle": "Annuler la modification faite avec {app} ?",
 	"planAppChange.undoConfirmMessage": "Les séances modifiées redeviennent ce qu'elles étaient avant.",
