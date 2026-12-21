@@ -51,8 +51,9 @@ import {
 	isAlreadyImported,
 	isStravaRunFamily,
 	stravaSport,
-	narrowRunToStrava,
+	narrowRunOnStravaUpdate,
 	refreshStravaToken,
+	type StravaFetchResult,
 	StravaGearLinker,
 } from '../_shared/strava.ts';
 import { resolveImportAudience } from '../_shared/privacy_default.ts';
@@ -166,8 +167,8 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	//     event_time, updates }
 	// Three events are acted on: 'athlete' / 'update' with
 	// `updates.authorized: "false"` (the athlete revoked our access),
-	// 'activity' / 'create', and an 'activity' / 'update' that carries
-	// `updates.private`. Other updates, and deletes, are ignored.
+	// 'activity' / 'create', and any 'activity' / 'update' for a run held
+	// here. Deletes are ignored.
 	const guarded = await readJsonWithLimit<StravaWebhookEvent>(req, 4096);
 	if ('tooLarge' in guarded) return guarded.tooLarge;
 	const event = guarded.body ?? {};
@@ -198,11 +199,11 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return new Response('OK');
 	}
 
-	// An activity whose privacy changed on Strava. Other updates (a title, a
-	// type) are still left to the next sync.
-	const privacyChanged = event.object_type === 'activity' && event.aspect_type === 'update' &&
-		event.updates?.private !== undefined;
-	if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !privacyChanged)) {
+	// Any update to an activity is read again: Strava sends `updates.private`
+	// only for a move to or from Only You, so a move from Everyone to
+	// Followers arrives looking like any other edit (decisions § 3130).
+	const updated = event.object_type === 'activity' && event.aspect_type === 'update';
+	if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !updated)) {
 		// Strava expects a 200 within 2s for any POST; logging 'OK' for
 		// non-actionable events keeps the subscription healthy without
 		// implying we did work. Don't burn a webhook_events row for
@@ -289,59 +290,71 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 
 	const userId = owner.userId;
 
-	// Dedupe early. A backfill running concurrently may have already
-	// written this activity; no point fetching the detail again.
-	const imported = await isAlreadyImported(supabase, userId, activityId);
-	if (imported !== privacyChanged) {
-		return new Response('OK');
-	}
-
-	// Pull a fresh access token from Vault. Refresh ad-hoc if it's
-	// within 5 minutes of expiry — webhooks fire whenever Strava feels
-	// like it, including hours after the user last opened the app.
-	const { data: tokenRows, error: tokenErr } = await supabase.rpc(
-		'get_integration_tokens',
-		{ p_user_id: userId, p_provider: 'strava' },
-	);
-	const tokenRow = tokenRows?.[0];
-	if (tokenErr || !tokenRow?.access_token) {
-		// User disconnected Strava but the integration row outlived the
-		// disconnect (or Vault returned nothing for another reason). We
-		// can't act on this event; ack 200 so Strava stops retrying.
-		return new Response('OK');
-	}
-
-	let accessToken = tokenRow.access_token as string;
-	if (tokenRow.token_expiry) {
-		const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
-		if (Date.now() + 300_000 > expiryMs) {
-			const refreshed = await refreshStravaToken(
-				supabase,
-				userId,
-				tokenRow.refresh_token as string,
-			);
-			if (refreshed) accessToken = refreshed;
-		}
-	}
-
-	const fetchResult = await fetchStravaActivity(accessToken, activityId);
-	if (fetchResult.status === 'rate_limited') {
-		// Strava returned 429 / 503 on the detail fetch. We need to
-		// signal Strava to retry (Strava retries up to 3 attempts on
-		// non-200), but the `webhook_events` dedupe row was inserted
-		// at line 137-146 — a retry with the same payload would hit
-		// the 23505 path and silently 200 ok-skipped, dropping the
-		// activity. So delete the dedupe row before returning 500 so
-		// the retry path actually re-fetches.
+	const askStravaAgain = async (error: string): Promise<Response> => {
+		// The dedupe row would turn Strava's retry into a skipped duplicate.
 		const { error: undoErr } = await supabase
 			.from('webhook_events')
 			.delete()
 			.eq('provider', 'strava')
 			.eq('event_id', eventId);
 		if (undoErr) {
-			console.error('strava-webhook: failed to roll back dedupe row before retry', undoErr?.message ?? String(undoErr));
+			console.error('strava-webhook: failed to roll back dedupe row before retry (code):', undoErr.code ?? 'unknown');
 		}
-		return Response.json({ error: 'upstream_rate_limited' }, { status: 500 });
+		return Response.json({ error }, { status: 500 });
+	};
+
+	// Webhooks fire whenever Strava feels like it, including hours after the
+	// user last opened the app, so the token is refreshed within 5 minutes
+	// of expiry. Null: the user disconnected Strava but the integration row
+	// outlived the disconnect (or Vault returned nothing for another reason).
+	let accessToken = '';
+	const fetchActivity = async (): Promise<StravaFetchResult | null> => {
+		const { data: tokenRows, error: tokenErr } = await supabase.rpc(
+			'get_integration_tokens',
+			{ p_user_id: userId, p_provider: 'strava' },
+		);
+		const tokenRow = tokenRows?.[0];
+		if (tokenErr || !tokenRow?.access_token) return null;
+		accessToken = tokenRow.access_token as string;
+		if (tokenRow.token_expiry) {
+			const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
+			if (Date.now() + 300_000 > expiryMs) {
+				const refreshed = await refreshStravaToken(
+					supabase,
+					userId,
+					tokenRow.refresh_token as string,
+				);
+				if (refreshed) accessToken = refreshed;
+			}
+		}
+		return fetchStravaActivity(accessToken, activityId);
+	};
+
+	if (updated) {
+		try {
+			const outcome = await narrowRunOnStravaUpdate(supabase, userId, activityId, fetchActivity);
+			if (outcome !== 'retry') return new Response('OK');
+		} catch (err) {
+			Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert: 'strava_privacy_failure' } });
+		}
+		// The run may still be open to more people than on Strava.
+		return await askStravaAgain('privacy_update_failed');
+	}
+
+	// A backfill running concurrently may have already written this
+	// activity; no point fetching the detail again.
+	if (await isAlreadyImported(supabase, userId, activityId)) {
+		return new Response('OK');
+	}
+
+	const fetchResult = await fetchActivity();
+	if (fetchResult === null) {
+		// We can't act on this event; ack 200 so Strava stops retrying.
+		return new Response('OK');
+	}
+	if (fetchResult.status === 'rate_limited') {
+		// Strava retries a non-200 (up to 3 attempts).
+		return await askStravaAgain('upstream_rate_limited');
 	}
 	if (fetchResult.status === 'not_found') {
 		// Activity vanished between webhook + fetch (deleted within
@@ -349,19 +362,6 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return new Response('OK');
 	}
 	const activity = fetchResult.activity;
-
-	if (privacyChanged) {
-		try {
-			await narrowRunToStrava(supabase, userId, activity);
-		} catch (err) {
-			// The one failure here that leaves a private activity open, so ask
-			// Strava to send the event again.
-			await supabase.from('webhook_events').delete().eq('provider', 'strava').eq('event_id', eventId);
-			Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert: 'strava_privacy_failure' } });
-			return Response.json({ error: 'privacy_update_failed' }, { status: 500 });
-		}
-		return new Response('OK');
-	}
 
 	// Drop activities Strava records but we don't surface — rides etc.
 	// ingestActivity now also rejects defensively, but a graceful early

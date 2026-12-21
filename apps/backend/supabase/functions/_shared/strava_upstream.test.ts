@@ -18,7 +18,9 @@ import {
 	type StravaActivity,
 	gzipBytes,
 	isAlreadyImported,
+	narrowRunOnStravaUpdate,
 	narrowRunToStrava,
+	type StravaFetchResult,
 	fetchAndStoreStravaTrack,
 	uploadTrack,
 } from './strava.ts';
@@ -185,6 +187,82 @@ Deno.test('a Strava privacy change narrows the run here and never widens it', as
 		assertEquals(changed, want !== null, JSON.stringify([have, act]));
 		assertEquals(updates, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }]);
 	}
+});
+
+/// A `runs` table holding at most one Strava run, counting the audience writes.
+function heldRun(have: [boolean, boolean] | null) {
+	const writes: Record<string, unknown>[] = [];
+	// deno-lint-ignore no-explicit-any
+	const b: any = { eq: () => b, or: () => b, limit: () => b, select: () => b };
+	b.maybeSingle = () =>
+		Promise.resolve({
+			data: have === null ? null : { id: 'r', is_public: have[0], followers_only: have[1] },
+			error: null,
+		});
+	b.update = (p: Record<string, unknown>) => {
+		writes.push(p);
+		return { eq: () => Promise.resolve({ error: null }) };
+	};
+	// deno-lint-ignore no-explicit-any
+	return { client: { from: () => b } as any, writes };
+}
+
+function stravaSays(act: Partial<StravaActivity> | StravaFetchResult | null) {
+	let calls = 0;
+	const fetchActivity = () => {
+		calls++;
+		const result: StravaFetchResult | null = act === null || 'status' in act
+			? act as StravaFetchResult | null
+			: { status: 'ok', activity: { id: 5, ...act } as StravaActivity };
+		return Promise.resolve(result);
+	};
+	return { fetchActivity, calls: () => calls };
+}
+
+Deno.test('a Strava update with no privacy key still narrows: Everyone to Followers', async () => {
+	// Strava's `updates.private` is "false" for both Everyone and Followers,
+	// so this change is only visible on the activity itself.
+	const { client, writes } = heldRun([true, false]);
+	const strava = stravaSays({ private: false, visibility: 'followers_only' });
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'narrowed');
+	assertEquals(writes, [{ is_public: false, followers_only: true }]);
+});
+
+Deno.test('a Strava update never widens: Followers to Everyone', async () => {
+	const { client, writes } = heldRun([false, true]);
+	const strava = stravaSays({ private: false, visibility: 'everyone' });
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'unchanged');
+	assertEquals(writes, []);
+});
+
+Deno.test('a title-only Strava update re-reads the activity and leaves the audience alone', async () => {
+	const { client, writes } = heldRun([true, false]);
+	const strava = stravaSays({ private: false, visibility: 'everyone' });
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'unchanged');
+	assertEquals(strava.calls(), 1);
+	assertEquals(writes, []);
+});
+
+Deno.test('a Strava update for a run nobody else can see, or not held, costs no Strava request', async () => {
+	for (const have of [[false, false] as [boolean, boolean], null]) {
+		const { client, writes } = heldRun(have);
+		const strava = stravaSays({ private: false, visibility: 'everyone' });
+		assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'nothing_to_narrow');
+		assertEquals(strava.calls(), 0);
+		assertEquals(writes, []);
+	}
+});
+
+Deno.test('a Strava update whose activity cannot be read writes nothing and asks for the event again', async () => {
+	for (const failure of [{ status: 'rate_limited' }, { status: 'not_found' }] as StravaFetchResult[]) {
+		const { client, writes } = heldRun([true, false]);
+		const strava = stravaSays(failure);
+		assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'retry', failure.status);
+		assertEquals(writes, []);
+	}
+	const { client, writes } = heldRun([true, false]);
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(null).fetchActivity), 'no_grant');
+	assertEquals(writes, []);
 });
 
 Deno.test('gzipBytes — the bytes round-trip through a real gunzip', async () => {
