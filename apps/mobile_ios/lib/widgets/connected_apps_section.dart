@@ -61,21 +61,33 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
       confirmLabel: l10n.connectedAppsRevoke,
     );
     if (!ok || !mounted || _removing != null) return;
-    setState(() => _removing = app.clientId);
+    setState(() => _removing = app.name);
     try {
-      await widget.api.revoke(app.clientId);
+      final (:revoked, :error) =
+          await revokeConnectedAppGroup(widget.api, app.clientIds);
       if (!mounted) return;
-      setState(
-        () => _apps = [
-          for (final a in _apps)
-            if (a.clientId != app.clientId) a,
-        ],
-      );
-      showTopBanner(context, l10n.connectedAppsRevoked(app.name));
-      unawaited(refreshAfterServerChange());
-    } catch (e) {
-      debugPrint('connected apps: remove failed: $e');
-      if (mounted) showTopBanner(context, l10n.connectedAppsRevokeFailed);
+      final left = [
+        for (final id in app.clientIds)
+          if (!revoked.contains(id)) id,
+      ];
+      setState(() => _apps = [
+            for (final a in _apps)
+              if (!identical(a, app))
+                a
+              else if (left.isNotEmpty)
+                ConnectedApp(
+                  name: a.name,
+                  clientIds: left,
+                  latestGrantedAt: a.latestGrantedAt,
+                ),
+          ]);
+      if (revoked.isNotEmpty) unawaited(refreshAfterServerChange());
+      if (error != null) {
+        debugPrint('connected apps: remove failed: $error');
+        showTopBanner(context, l10n.connectedAppsRevokeFailed);
+      } else {
+        showTopBanner(context, l10n.connectedAppsRevoked(app.name));
+      }
     } finally {
       if (mounted) setState(() => _removing = null);
     }
@@ -122,10 +134,10 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
       );
     } else {
       for (final app in _apps) {
-        final granted = app.grantedAt;
+        final granted = app.latestGrantedAt;
         rows.add(
           ListTile(
-            key: ValueKey('connected-app-${app.clientId}'),
+            key: ValueKey('connected-app-${app.name}'),
             leading: const Icon(Icons.extension_outlined),
             title: Text(app.name),
             subtitle: granted == null
@@ -134,7 +146,7 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
                     l10n.connectedAppsGrantedOn(formatDateMed(granted, tag)),
                   ),
             trailing: TextButton(
-              key: ValueKey('connected-app-revoke-${app.clientId}'),
+              key: ValueKey('connected-app-revoke-${app.name}'),
               onPressed: _removing == null ? () => _remove(app) : null,
               style: TextButton.styleFrom(
                 foregroundColor: theme.colorScheme.error,

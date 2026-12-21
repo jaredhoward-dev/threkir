@@ -16,43 +16,84 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ConnectedApp {
   const ConnectedApp({
-    required this.clientId,
     required this.name,
-    required this.grantedAt,
+    required this.clientIds,
+    required this.latestGrantedAt,
   });
-
-  final String clientId;
 
   /// The client's registered name, or its id when it registered none.
   final String name;
-  final DateTime? grantedAt;
+
+  /// Every grant behind this row: an assistant such as Claude registers a new
+  /// client each time it connects, so one app can hold several.
+  final List<String> clientIds;
+  final DateTime? latestGrantedAt;
 }
 
-/// Duplicate rows for one client are shown once (N4).
+/// The grant list as one row per app name (case-folded), newest first, as
+/// web's `groupConnectedApps` (N4).
 List<ConnectedApp> parseConnectedApps(Object? body) {
   if (body is! List) return const [];
-  final seen = <String>{};
-  final out = <ConnectedApp>[];
+  final byName = <String, ({String name, List<String> ids, DateTime? latest})>{};
+  final order = <String>[];
   for (final g in body) {
     if (g is! Map) continue;
     final client = g['client'];
     if (client is! Map) continue;
     final id = client['id'];
-    if (id is! String || id.isEmpty || !seen.add(id)) continue;
+    if (id is! String || id.isEmpty) continue;
     final rawName = client['name'];
     final name = rawName is String && rawName.trim().isNotEmpty
         ? rawName.trim()
         : id;
-    final granted = g['granted_at'];
-    out.add(
-      ConnectedApp(
-        clientId: id,
-        name: name,
-        grantedAt: granted is String ? DateTime.tryParse(granted) : null,
-      ),
-    );
+    final grantedRaw = g['granted_at'];
+    final granted = grantedRaw is String ? DateTime.tryParse(grantedRaw) : null;
+    final key = name.toLowerCase();
+    final app = byName[key];
+    if (app == null) {
+      byName[key] = (name: name, ids: [id], latest: granted);
+      order.add(key);
+      continue;
+    }
+    if (!app.ids.contains(id)) app.ids.add(id);
+    final latest = app.latest;
+    if (granted != null && (latest == null || granted.isAfter(latest))) {
+      byName[key] = (name: app.name, ids: app.ids, latest: granted);
+    }
   }
-  return out;
+  final apps = [
+    for (final k in order)
+      ConnectedApp(
+        name: byName[k]!.name,
+        clientIds: List.unmodifiable(byName[k]!.ids),
+        latestGrantedAt: byName[k]!.latest,
+      ),
+  ];
+  apps.sort((a, b) {
+    final x = a.latestGrantedAt, y = b.latestGrantedAt;
+    if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+    return y.compareTo(x);
+  });
+  return apps;
+}
+
+/// Revokes every grant behind one app row, in order. Stops at the first
+/// failure and returns the ids already removed, so the row keeps only the
+/// grants still live (web's `revokeConnectedAppGroup`).
+Future<({List<String> revoked, Object? error})> revokeConnectedAppGroup(
+  ConnectedAppsApi api,
+  List<String> clientIds,
+) async {
+  final revoked = <String>[];
+  for (final id in clientIds) {
+    try {
+      await api.revoke(id);
+    } catch (e) {
+      return (revoked: revoked, error: e);
+    }
+    revoked.add(id);
+  }
+  return (revoked: revoked, error: null);
 }
 
 abstract class ConnectedAppsApi {
