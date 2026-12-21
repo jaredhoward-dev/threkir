@@ -36,7 +36,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Verbundene Apps sind für Mitglieder ab 18 Jahren, und du musst dein Alter bei Threkir vorher bestätigt haben. Claude Code kann sich noch nicht bei Threkir anmelden."
+            "text": "Verbundene Apps sind für Mitglieder ab 18 Jahren, und du musst dein Alter bei Threkir vorher bestätigt haben. Um Threkir in Claude Code zu nutzen, füge es wie oben in Claude hinzu und melde dich in Claude Code mit demselben Claude-Konto an. Diese Adresse direkt in Claude Code hinzuzufügen funktioniert noch nicht."
           }
         ]
       },
@@ -46,11 +46,11 @@
           {
             "type": "list",
             "items": [
-              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Pace, Höhenmeter und Runden.",
-              "Deine Wochensummen, deine Rennen und deine Bestzeiten.",
+              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Pace, Bewegungszeit und Pace in Bewegung, Höhenmeter, Splits und Runden.",
+              "Deine Wochensummen, deine Ziele, deine Rennen und deine Bestzeiten.",
               "Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
-              "Deine Mitmach-Sessions.",
-              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Session angegeben hast."
+              "Deine Mitmach-Sessions, deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Trainingsroutinen.",
+              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Session angegeben hast."
             ]
           }
         ]
@@ -67,7 +67,9 @@
             "items": [
               "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.",
               "Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat.",
-              "Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders."
+              "Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Es kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
+              "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
+              "Deine Trainingsroutinen: neue anlegen und die selbst angelegten wieder löschen. Routinen, die du erstellt hast, bleiben unverändert."
             ]
           }
         ]

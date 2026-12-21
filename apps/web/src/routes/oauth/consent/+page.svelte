@@ -4,6 +4,7 @@
 	// /login by the root layout with this URL as return_to, so the request
 	// survives the sign-in (issue #1650, decisions § 3032).
 	import { page } from '$app/state';
+	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -145,18 +146,7 @@
 
 			<div class="access">
 				<h2>{m(TRAINING_READ.heading)}</h2>
-				<h3>{m('oauthConsent.canHeading')}</h3>
-				<ul class="can">
-					{#each TRAINING_READ.can as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
-				<h3>{m('oauthConsent.changeHeading')}</h3>
-				<ul class="change">
-					{#each TRAINING_READ.change as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
-				<h3>{m('oauthConsent.cannotHeading')}</h3>
-				<ul class="cannot">
-					{#each TRAINING_READ.cannot as key (key)}<li>{m(key)}</li>{/each}
-				</ul>
+				<ConnectedAppAccess />
 			</div>
 
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>
@@ -207,12 +197,6 @@
 		font-size: 1rem;
 		margin: 0 0 var(--space-xs);
 	}
-	h3 {
-		font-size: 0.85rem;
-		font-weight: 600;
-		color: var(--color-text-secondary);
-		margin: var(--space-sm) 0 var(--space-2xs);
-	}
 	.host {
 		display: flex;
 		align-items: center;
@@ -228,11 +212,6 @@
 	.access {
 		border-top: 1px solid var(--color-border);
 		padding-top: var(--space-sm);
-	}
-	ul {
-		margin: 0;
-		padding-inline-start: 1.25rem;
-		line-height: 1.5;
 	}
 	.muted {
 		color: var(--color-text-secondary);

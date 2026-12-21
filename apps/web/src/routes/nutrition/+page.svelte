@@ -84,7 +84,6 @@
 		resolveDiaryDate,
 		stepDiaryDate,
 		trailingDates,
-		waterDayKey,
 	} from '#lib/nutrition/diary_day.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import type { FoodMacros } from '#lib/nutrition/food_search.ts';
@@ -92,7 +91,8 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { formatDecimal } from '#lib/format/number.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { deviceWaterFor, waterMovedKey } from '#lib/nutrition/water_move.ts';
+	import { moveDeviceWater } from '#lib/nutrition/water_move.ts';
+	import { WaterDays, type WaterDayView } from '#lib/nutrition/water_days.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -126,7 +126,9 @@
 	let targets = $state<NutritionTargets | null>(null);
 	let exerciseKcal = $state(0);
 	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number }[]>([]);
-	let waterMl = $state(0);
+	let waterByDay = $state<Record<string, WaterDayView>>({});
+	const waterMl = $derived(waterByDay[viewDate]?.ml ?? null);
+	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
 	let weightKg = $state<number | null>(null);
 	let exerciseMinutes = $state(0);
 
@@ -169,13 +171,6 @@
 
 	const consumed = $derived<FoodMacros>(sumMacros(entries));
 	const groups = $derived<MealSlotGroup<FoodEntry>[]>(groupByMealSlot(entries));
-
-	function waterStorageKey(): string {
-		// User-scoped (issue #231): a shared browser profile's next account
-		// must not inherit — or increment — the prior account's water count.
-		// Day-scoped by the viewed day, so stepping back shows that day's count.
-		return `water_ml_${auth.user?.id ?? 'anon'}_${waterDayKey(viewDate)}`;
-	}
 
 	function litres(ml: number): string {
 		return formatDecimal(ml / 1000, 2, currentLocale()).replace(/[.,]?0+$/, '');
@@ -423,9 +418,8 @@
 				protein: Math.round(proByDay.get(iso) ?? 0),
 			}));
 
-			const water = await loadWater(day);
+			await loadWater(day);
 			if (!current()) return;
-			waterMl = water;
 
 			await loadTemplates();
 			await loadRecipes();
@@ -645,59 +639,35 @@
 		}
 	}
 
-	function localWater(): number {
-		const stored = localStore()?.getItem(waterStorageKey()) ?? null;
-		return stored ? Number(stored) || 0 : 0;
-	}
+	// Water lives on the account (decisions § 3121). The page is behind the
+	// sign-in guard, so there is no signed-out count to keep.
+	const water = new WaterDays({
+		read: async (day) => (await fetchWaterIntake(day)) ?? 0,
+		adjust: adjustWaterIntake,
+		onchange: (day, view) => (waterByDay[day] = view),
+	});
 
-	// Signed in, water lives on the account (decisions § 3121): this
-	// browser's own counts move there once, then the account is read. A failed
-	// read falls back to what this browser last held rather than showing 0.
-	async function loadWater(day: string): Promise<number> {
+	async function loadWater(day: string) {
 		const userId = auth.user?.id;
-		if (!userId) return localWater();
-		await moveDeviceWater(userId);
+		const store = localStore();
+		if (userId && store) {
+			try {
+				await moveDeviceWater(store, userId, importDeviceWater);
+			} catch (e) {
+				console.warn('water move failed', e);
+			}
+		}
 		try {
-			return (await fetchWaterIntake(day)) ?? 0;
+			await water.load(day);
 		} catch (e) {
 			console.warn('water read failed', e);
-			return localWater();
 		}
 	}
 
-	async function moveDeviceWater(userId: string) {
-		const store = localStore();
-		if (!store || store.getItem(waterMovedKey(userId)) !== null) return;
-		const entries: [string, string | null][] = [];
-		for (let i = 0; i < store.length; i++) {
-			const key = store.key(i);
-			if (key !== null) entries.push([key, store.getItem(key)]);
-		}
-		const { days, keys } = deviceWaterFor(userId, entries);
-		try {
-			if (Object.keys(days).length > 0) await importDeviceWater(days);
-			for (const key of keys) store.removeItem(key);
-			store.setItem(waterMovedKey(userId), '1');
-		} catch (e) {
-			// Kept for the next visit: nothing is removed until the account holds it.
-			console.warn('water move failed', e);
-		}
-	}
-
-	let waterWrites = 0;
 	async function changeWater(deltaMl: number) {
-		const before = waterMl;
-		waterMl = Math.max(0, waterMl + deltaMl);
-		if (!auth.user?.id) {
-			saveWater();
-			return;
-		}
-		const write = ++waterWrites;
 		try {
-			const total = await adjustWaterIntake(viewDate, deltaMl);
-			if (write === waterWrites) waterMl = total;
+			await water.change(viewDate, deltaMl);
 		} catch (e) {
-			if (write === waterWrites) waterMl = before;
 			showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error');
 		}
 	}
@@ -705,17 +675,8 @@
 		void changeWater(WATER_UNIT_ML);
 	}
 	function removeWater() {
-		if (waterMl <= 0) return;
+		if (!waterMl) return;
 		void changeWater(-WATER_UNIT_ML);
-	}
-	// Signed out, the count is this device's only record of the day's water,
-	// and a full or blocked storage must not stop the tap counting on screen.
-	function saveWater() {
-		try {
-			localStore()?.setItem(waterStorageKey(), String(waterMl));
-		} catch (_) {
-			/* quota / private mode — the on-screen count stands */
-		}
 	}
 
 	// A logged entry is the app's most frequently deleted row and is
@@ -788,7 +749,7 @@
 	// The arc clamps at full, so an over day is invisible without this.
 	const calorieBudget = $derived(dayBudget?.calories ?? null);
 	const waterTargetMl = $derived(hydrationTargetMl(weightKg, exerciseMinutes));
-	const waterBudget = $derived(hydrationBudget(waterMl, waterTargetMl));
+	const waterBudget = $derived(hydrationBudget(waterMl ?? 0, waterTargetMl));
 	const nutrientBudgets = $derived(
 		extendedNutrientBudgets(entries, extendedNutrientTargets(targets, exerciseMinutes)),
 	);
@@ -1043,31 +1004,41 @@
 			<NutritionAdherencePanel {adherence} isToday={isViewingToday} />
 		{/if}
 
-		{@const drunkPips = Math.round(waterMl / WATER_UNIT_ML)}
+		{@const drunkPips = Math.round((waterMl ?? 0) / WATER_UNIT_ML)}
 		{@const pipCount = Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips)}
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
 					<div class="budget-head" aria-live="polite">
-						<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
-						{#if waterBudget.reached}
-							<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
-						{:else}
-							<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
+						{#if waterMl !== null}
+							<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
+							{#if waterBudget.reached}
+								<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
+							{:else}
+								<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
+							{/if}
 						{/if}
 					</div>
 				{/snippet}
 			</SectionHeader>
-			<div class="water-controls">
-				<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} aria-label={m('nutrition.waterRemove')}>−</button>
-				<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
-					{#each Array(pipCount) as _, i (i)}
-						<span class="water-pip" class:filled={i < drunkPips}></span>
-					{/each}
+			{#if waterFailed}
+				<p class="section-hint" role="alert" data-testid="water-load-failed">
+					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
+					{m('nutrition.waterLoadFailed')}
+					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadWater(viewDate)}>{m('nutrition.retry')}</button>
+				</p>
+			{:else}
+				<div class="water-controls">
+					<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
+					<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
+						{#each Array(pipCount) as _, i (i)}
+							<span class="water-pip" class:filled={i < drunkPips}></span>
+						{/each}
+					</div>
+					<span class="water-units">{drunkPips} × 250 ml</span>
+					<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} disabled={waterMl === null} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
 				</div>
-				<span class="water-units">{drunkPips} × 250 ml</span>
-				<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
-			</div>
+			{/if}
 		</section>
 
 		{#if nutrientBudgets.length > 0}

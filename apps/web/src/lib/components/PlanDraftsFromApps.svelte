@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Whole plans a connected app (Claude) drafted, waiting for the runner to
-	// start them here (issue #1672 C5/C8, decisions § 3113): a chat yes is
+	// start them here (issue #1672 C5/C8, decisions § 3115): a chat yes is
 	// reported by the app and cannot be checked, so a whole plan needs a tap
 	// in Threkir. Each card shows the plan, every reason it needs a yes and
 	// every plan it would end; Start asks for that yes first. Renders nothing
@@ -51,7 +51,7 @@
 			const drafts = await fetchTrainingPlanDrafts();
 			cards = drafts.map((draft) => ({
 				draft,
-				app: draft.client_name?.trim() || m('planAppChange.unknownApp'),
+				app: draft.client_name ?? m('planAppChange.unknownApp'),
 				summary: planDraftSummary(draft.plan, draft.weeks),
 				reasons: planDraftReasons(draft.reasons),
 			}));

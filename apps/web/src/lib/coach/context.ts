@@ -24,6 +24,7 @@ import {
 	coachWeeklyTotals,
 	runnerDate,
 	runnerZone,
+	weeklyCoverage,
 	weeklyWindowStart,
 	type CoachWeekTotal,
 } from './connector_view';
@@ -346,6 +347,7 @@ export const COACH_CONTEXT_REGISTRY: Readonly<Record<string, CoachContextEntry>>
 	nutrition_7d: { sentFrom: V6, bullet: 'coachPage.consentBulletNutrition', namedFrom: V6 },
 	// Sums and a ratio over the runs the runs bullet names.
 	weekly_totals: RUN_FIELD,
+	weekly_totals_coverage: RUN_FIELD,
 	training_load: RUN_FIELD,
 	now_iso: { notPersonalData: 'The server clock, so the model knows what "today" is.' },
 };
@@ -634,6 +636,7 @@ export async function buildContext(
 	today: string,
 	disclosureVersion: number,
 	planScope: CoachPlanScope = 'plan',
+	nowMs = Date.now(),
 ): Promise<CoachContext> {
 	// `profileRow` is the `get_my_profile()` result the handler already
 	// fetched for the coach-consent gate — passed in rather than re-queried
@@ -783,7 +786,7 @@ export async function buildContext(
 	const nutritionLane = (async (): Promise<NutritionSummary | null> => {
 		if (healthConsentGranted && coachContextAllows('nutrition_7d', disclosureVersion)) {
 			// A day over the window, which is cut to the runner's own days below.
-			const from = new Date(Date.now() - 8 * 86_400_000).toISOString();
+			const from = new Date(nowMs - 8 * 86_400_000).toISOString();
 			const { data: foodRows } = await supabase
 				.from(TABLES.food_log)
 				.select('started_at, calories, protein_g, carbs_g, fat_g')
@@ -792,7 +795,7 @@ export async function buildContext(
 				.order('started_at', { ascending: false })
 				.limit(200);
 			const zone = (await settingsLane).time_zone;
-			return summarizeNutrition((foodRows ?? []) as FoodLogRow[], new Date(), zone);
+			return summarizeNutrition((foodRows ?? []) as FoodLogRow[], new Date(nowMs), zone);
 		}
 		return null;
 	})();
@@ -802,14 +805,18 @@ export async function buildContext(
 	// them, and the app's load ratio (this 7 days against the 4-week average).
 	const weeklyLane = (async (): Promise<{
 		weekly_totals: CoachWeekTotal[];
+		weekly_totals_coverage: { complete: boolean; partial_because: string[] };
 		training_load: Record<string, unknown>;
 	}> => {
 		const prefsNow = await settingsLane;
 		const zone = runnerZone(prefsNow.time_zone);
-		const windowStart = weeklyWindowStart(today, prefsNow.week_start_day, COACH_WEEKLY_TOTALS_WEEKS);
+		// The runner's day in the zone the runs are placed by, as the connector's
+		// dayContext: the browser's `today` can be the day either side of it.
+		const weekToday = runnerDate(new Date(nowMs).toISOString(), zone) ?? today;
+		const windowStart = weeklyWindowStart(weekToday, prefsNow.week_start_day, COACH_WEEKLY_TOTALS_WEEKS);
 		const sinceMs = Math.min(
 			Date.parse(`${windowStart}T00:00:00Z`) - 86_400_000,
-			Date.now() - 29 * 86_400_000,
+			nowMs - 29 * 86_400_000,
 		);
 		const { data, error } = await supabase
 			.from(TABLES.runs)
@@ -825,15 +832,16 @@ export async function buildContext(
 			activity_type: string | null;
 			source: string | null;
 		}[];
-		const load = selfLoad(rows, Date.now());
+		const load = selfLoad(rows, nowMs);
 		return {
 			weekly_totals: coachWeeklyTotals(
 				rows,
-				today,
+				weekToday,
 				zone,
 				prefsNow.week_start_day,
 				COACH_WEEKLY_TOTALS_WEEKS,
 			),
+			weekly_totals_coverage: weeklyCoverage(rows.length, COACH_WEEKLY_RUNS_CAP),
 			training_load: {
 				band: load.band,
 				ratio: Math.round(load.ratio * 100) / 100,
@@ -896,13 +904,14 @@ export async function buildContext(
 			recent_lifts: recentLifts,
 			nutrition_7d: nutrition7d,
 			weekly_totals: weekly.weekly_totals,
+			weekly_totals_coverage: weekly.weekly_totals_coverage,
 			training_load: weekly.training_load,
 			// LAST, not first: this is the only ever-changing field, and the
 			// serialized context is sent as an Anthropic ephemeral-cache block
 			// (providers.ts) that only hits on a byte-identical prefix. Leading
 			// with the timestamp busts the cache on every message; trailing it
 			// keeps the whole prefix stable across a conversation. Issue #390.
-			now_iso: new Date().toISOString(),
+			now_iso: new Date(nowMs).toISOString(),
 		}, disclosureVersion),
 	};
 }

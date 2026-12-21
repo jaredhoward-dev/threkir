@@ -1,5 +1,5 @@
 // A whole training plan a connected app drafted, read for the "Start plan"
-// card (issue #1672 C5/C8, decisions § 3113). Parity pair with mobile
+// card (issue #1672 C5/C8, decisions § 3115). Parity pair with mobile
 // `plan_draft_start.dart` (docs/architecture/parity_pairs.md).
 //
 // `training_plan_drafts` stores the plan and weeks as create_training_plan

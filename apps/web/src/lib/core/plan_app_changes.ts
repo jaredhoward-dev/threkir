@@ -1,11 +1,12 @@
 // Reads and writes for what connected apps (Claude) did to the runner's plans
-// (issue #1672 J4, C5, C8; decisions § 3113): a change saved to a plan and
+// (issue #1672 J4, C5, C8; decisions § 3116): a change saved to a plan and
 // its undo, an open draft and its discard, and a whole plan drafted for the
 // runner to start. Apart from data.ts so the plan helpers it uses stay out of
 // the root layout's download.
 import type { Database } from '../database.types';
 import type { MessageKey } from '../i18n/messages';
 import { auth } from '../stores/auth.svelte';
+import { clientDisplayName } from '../oauth/client_name';
 import { undoRefusal, type UndoRefusal } from '../training/plan_app_change';
 import {
 	parsePlanDraftStart,
@@ -34,6 +35,10 @@ export type TrainingPlanDraft = Pick<
 	Tables['training_plan_drafts']['Row'],
 	'id' | 'client_id' | 'client_name' | 'plan' | 'weeks' | 'replaces' | 'verdict' | 'reasons' | 'status' | 'created_at' | 'expires_at'
 >;
+
+function withDisplayName<T extends { client_name: string | null }>(row: T): T {
+	return { ...row, client_name: clientDisplayName(row.client_name) };
+}
 
 /// What connected apps did to one plan: the open drafts not yet saved, the
 /// latest saved changes, and the names the runner's connected apps were saved
@@ -71,9 +76,10 @@ export async function fetchPlanAppChanges(
 	if (names.error) throw dbError(names.error);
 	const appNames = new Map<string, string>();
 	for (const row of names.data ?? []) {
-		if (row.client_id && row.client_name && !appNames.has(row.client_id)) appNames.set(row.client_id, row.client_name);
+		const name = clientDisplayName(row.client_name);
+		if (row.client_id && name && !appNames.has(row.client_id)) appNames.set(row.client_id, name);
 	}
-	return { drafts: drafts.data ?? [], changes: changes.data ?? [], appNames };
+	return { drafts: drafts.data ?? [], changes: (changes.data ?? []).map(withDisplayName), appNames };
 }
 
 const UNDO_REFUSAL_KEYS = {
@@ -120,7 +126,7 @@ export async function fetchTrainingPlanDrafts(): Promise<TrainingPlanDraft[]> {
 		.order('created_at', { ascending: false })
 		.limit(5);
 	if (error) throw dbError(error);
-	return data ?? [];
+	return (data ?? []).map(withDisplayName);
 }
 
 const PLAN_DRAFT_REFUSAL_KEYS = {

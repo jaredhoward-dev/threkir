@@ -1,11 +1,12 @@
 // The connected-app changes to the plans the Coach reads (issue #1672 J4,
-// decisions § 3113), so the Coach can say "Claude moved your tempo on
+// decisions § 3116), so the Coach can say "Claude moved your tempo on
 // Tuesday" instead of treating the change as the runner's own. Only the day,
 // kind, size and skip of each workout are sent: never notes or steps, which
 // may carry a heart-rate target.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { TABLES } from '../core/schema';
 import { dbError } from '../core/supabase_error';
+import { clientDisplayName } from '../oauth/client_name';
 import { planAppChangeLines, type PlanAppWorkoutState } from '../training/plan_app_change';
 
 export const COACH_PLAN_APP_CHANGES_DAYS = 14;
@@ -42,7 +43,7 @@ function state(s: PlanAppWorkoutState): CoachWorkoutState {
 export function coachPlanAppChanges(rows: readonly PlanAppChangeRow[]): Record<string, unknown>[] {
 	return rows.map((r) => ({
 		plan_id: r.plan_id,
-		app: r.client_name?.trim() || null,
+		app: clientDisplayName(r.client_name),
 		made_at: r.created_at,
 		undone_at: r.undone_at,
 		changes: planAppChangeLines(r.changes).lines.map((l) =>

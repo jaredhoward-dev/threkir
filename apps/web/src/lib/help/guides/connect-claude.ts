@@ -29,7 +29,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Connected apps are for members aged 18 and over, and you need to have confirmed your age on Threkir first. Claude Code cannot sign in to Threkir yet.',
+					text: 'Connected apps are for members aged 18 and over, and you need to have confirmed your age on Threkir first. To use Threkir in Claude Code, add it on Claude as above and sign in to Claude Code with the same Claude account. Adding this address in Claude Code itself does not work yet.',
 				},
 			],
 		},
@@ -39,11 +39,11 @@ export const guide: Guide = {
 				{
 					type: 'list',
 					items: [
-						'Your run summaries: date, activity type, distance, time, pace, climb and laps.',
-						'Your weekly totals, your races and your personal records.',
+						'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits and laps.',
+						'Your weekly totals, your goals, your races and your personal records.',
 						'Your training plan, past and upcoming, with each workout\'s steps and notes. A note that mentions heart rate is held back.',
-						'Your follow-along sessions.',
-						'Only if you have given health-data consent: your food log, your daily nutrition targets and the check-in score you gave before a follow-along session.',
+						'Your follow-along sessions, your gym workouts (exercises, sets, reps and loads) and your gym routines.',
+						'Only if you have given health-data consent: your food log, the water you logged each day, your daily nutrition targets and the check-in score you gave before a follow-along session.',
 					],
 				},
 			],
@@ -60,7 +60,9 @@ export const guide: Guide = {
 					items: [
 						'Your own session plans: create, edit and delete them.',
 						'Your food log, if you have given health-data consent: add meals, and change or delete meals it added in the last 30 days.',
-						'Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise.',
+						'Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise. It can also draft a whole new plan, which starts only when you start it yourself in the app.',
+						'Your weekly distance goal and your other run goals, only after you say yes: set, change or remove them. Each change can be undone.',
+						'Your gym routines: create new ones, and delete the ones it created. Routines you made stay as they are.',
 					],
 				},
 			],

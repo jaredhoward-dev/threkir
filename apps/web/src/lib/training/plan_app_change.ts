@@ -1,5 +1,5 @@
 // A plan change a connected app made or drafted, read for display (issue
-// #1672 J4, decisions § 3113). Parity pair with mobile `plan_app_change.dart`
+// #1672 J4, decisions § 3116). Parity pair with mobile `plan_app_change.dart`
 // (docs/architecture/parity_pairs.md).
 //
 // `plan_changes.changes` and `plan_change_drafts.changes` are lists of

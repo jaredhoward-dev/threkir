@@ -160,6 +160,9 @@ test.describe('OAuth consent and connected apps', () => {
 		const row = page.getByTestId('connected-app-row');
 		await expect(row).toHaveCount(1);
 		await expect(row).toContainText('Consent e2e client');
+		const cardAccess = page.getByTestId('connected-apps-access');
+		await cardAccess.locator('summary').click();
+		await expect(cardAccess.locator('ul.change')).toContainText('your own session plans');
 
 		await row.getByTestId('connected-app-revoke').click();
 		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();

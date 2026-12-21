@@ -6,7 +6,7 @@ import { USER_B } from '../fixtures/users';
 
 /**
  * A connected app's changes to a plan, on the plan page (issue #1672 J4,
- * decisions § 3113). USER_B owns a plan a connected app moved one workout
+ * decisions § 3116). USER_B owns a plan a connected app moved one workout
  * on; the page names the app, and Undo puts the workout back through
  * undo_plan_change, or says why it cannot when the workout changed since. An
  * open draft can be discarded. Rows are seeded the way mcp_save_plan_change
