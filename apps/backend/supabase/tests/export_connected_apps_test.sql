@@ -12,12 +12,18 @@ values
   ('00000000-0000-0000-0000-00000000f302', 'authenticated', 'authenticated',
    'other@appexport.local', '', now(), now());
 
-insert into auth.oauth_clients (id, registration_type, redirect_uris, grant_types, client_name)
-values
-  ('00000000-0000-0000-0000-0000000000a1', 'dynamic', 'https://claude.ai/api/mcp/auth_callback',
-   'authorization_code,refresh_token', 'Claude'),
-  ('00000000-0000-0000-0000-0000000000a2', 'dynamic', 'http://localhost:33418/callback',
-   'authorization_code,refresh_token', '  ');
+-- Newer Auth releases require token_endpoint_auth_method and older ones have no
+-- such column; a key the table lacks is ignored here, so one fixture fits both.
+insert into auth.oauth_clients
+select (jsonb_populate_record(null::auth.oauth_clients, jsonb_build_object(
+         'id', c.id, 'registration_type', 'dynamic', 'redirect_uris', c.redirect_uri,
+         'grant_types', 'authorization_code,refresh_token', 'client_name', c.client_name,
+         'client_type', 'public', 'token_endpoint_auth_method', 'none',
+         'created_at', now(), 'updated_at', now()))).*
+  from (values
+    ('00000000-0000-0000-0000-0000000000a1', 'https://claude.ai/api/mcp/auth_callback', 'Claude'),
+    ('00000000-0000-0000-0000-0000000000a2', 'http://localhost:33418/callback', '  ')
+  ) as c(id, redirect_uri, client_name);
 
 insert into auth.oauth_consents (id, user_id, client_id, scopes, granted_at, revoked_at)
 values
