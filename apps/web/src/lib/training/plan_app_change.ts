@@ -104,6 +104,12 @@ export function undoRefusal(message: string): UndoRefusal | null {
 	return null;
 }
 
+/// Whether discard_plan_change_draft refused because the draft is no longer
+/// open: saved, discarded or replaced meanwhile.
+export function discardDraftGone(message: string): boolean {
+	return message.includes('No open draft of yours');
+}
+
 /// The name the runner gave a connected app's change: the stored client name,
 /// else the name another change from the same client recorded, else null.
 export function appNameFor(

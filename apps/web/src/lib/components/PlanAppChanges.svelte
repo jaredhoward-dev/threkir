@@ -147,7 +147,9 @@
 			const refusal = card.kind === 'saved' ? refusalText(e) : null;
 			if (refusal) {
 				refusals = { ...refusals, [card.row.id]: refusal };
-				await load(planId);
+			} else if (e instanceof AppError && e.key === 'planAppChange.discardRefusedGone') {
+				showToast(m(e.key));
+				await onchanged?.();
 			} else {
 				showToast(
 					card.kind === 'saved'
@@ -156,6 +158,7 @@
 					'error',
 				);
 			}
+			await load(planId);
 		} finally {
 			busy = false;
 		}

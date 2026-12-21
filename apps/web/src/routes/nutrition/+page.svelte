@@ -92,7 +92,8 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { formatDecimal } from '#lib/format/number.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { deviceWaterFor, waterMovedKey } from '#lib/nutrition/water_move.ts';
+	import { deviceWaterFor, readWaterSeen, rememberWater, waterMovedKey, waterSeenKey } from '#lib/nutrition/water_move.ts';
+	import { WaterWrites } from '#lib/nutrition/water_writes.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -126,7 +127,9 @@
 	let targets = $state<NutritionTargets | null>(null);
 	let exerciseKcal = $state(0);
 	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number }[]>([]);
-	let waterMl = $state(0);
+	/// Null when the account could not be read and nothing was remembered for
+	/// the day: the count is unknown, which is not the same as none.
+	let waterMl = $state<number | null>(0);
 	let weightKg = $state<number | null>(null);
 	let exerciseMinutes = $state(0);
 
@@ -650,18 +653,32 @@
 		return stored ? Number(stored) || 0 : 0;
 	}
 
+	function seenWater(userId: string): Record<string, number> {
+		return readWaterSeen(localStore()?.getItem(waterSeenKey(userId)) ?? null);
+	}
+	function rememberSeenWater(userId: string, day: string, ml: number) {
+		try {
+			localStore()?.setItem(waterSeenKey(userId), JSON.stringify(rememberWater(seenWater(userId), day, ml)));
+		} catch (_) {
+			/* quota / private mode — only the fallback is lost */
+		}
+	}
+
 	// Signed in, water lives on the account (decisions § 3121): this
 	// browser's own counts move there once, then the account is read. A failed
-	// read falls back to what this browser last held rather than showing 0.
-	async function loadWater(day: string): Promise<number> {
+	// read shows the count the account last answered for the day, or unknown
+	// (null) when there is none — never a 0 the account may not hold.
+	async function loadWater(day: string): Promise<number | null> {
 		const userId = auth.user?.id;
 		if (!userId) return localWater();
 		await moveDeviceWater(userId);
 		try {
-			return (await fetchWaterIntake(day)) ?? 0;
+			const ml = (await fetchWaterIntake(day)) ?? 0;
+			rememberSeenWater(userId, day, ml);
+			return ml;
 		} catch (e) {
 			console.warn('water read failed', e);
-			return localWater();
+			return seenWater(userId)[day] ?? null;
 		}
 	}
 
@@ -684,20 +701,25 @@
 		}
 	}
 
-	let waterWrites = 0;
+	const waterWrites = new WaterWrites();
 	async function changeWater(deltaMl: number) {
-		const before = waterMl;
-		waterMl = Math.max(0, waterMl + deltaMl);
-		if (!auth.user?.id) {
+		const userId = auth.user?.id;
+		if (!userId) {
+			waterMl = Math.max(0, (waterMl ?? 0) + deltaMl);
 			saveWater();
 			return;
 		}
-		const write = ++waterWrites;
+		const day = viewDate;
+		if (waterMl !== null) waterMl = Math.max(0, waterMl + deltaMl);
+		const write = waterWrites.begin();
 		try {
-			const total = await adjustWaterIntake(viewDate, deltaMl);
-			if (write === waterWrites) waterMl = total;
+			const total = await adjustWaterIntake(day, deltaMl);
+			rememberSeenWater(userId, day, total);
+			const shown = waterWrites.answered(write, day, viewDate, total);
+			if (shown !== null) waterMl = shown;
 		} catch (e) {
-			if (write === waterWrites) waterMl = before;
+			const shown = waterWrites.failed(write, day, viewDate, waterMl, deltaMl);
+			if (shown !== null) waterMl = shown;
 			showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error');
 		}
 	}
@@ -705,14 +727,14 @@
 		void changeWater(WATER_UNIT_ML);
 	}
 	function removeWater() {
-		if (waterMl <= 0) return;
+		if (waterMl === null || waterMl <= 0) return;
 		void changeWater(-WATER_UNIT_ML);
 	}
 	// Signed out, the count is this device's only record of the day's water,
 	// and a full or blocked storage must not stop the tap counting on screen.
 	function saveWater() {
 		try {
-			localStore()?.setItem(waterStorageKey(), String(waterMl));
+			localStore()?.setItem(waterStorageKey(), String(waterMl ?? 0));
 		} catch (_) {
 			/* quota / private mode — the on-screen count stands */
 		}
@@ -788,7 +810,7 @@
 	// The arc clamps at full, so an over day is invisible without this.
 	const calorieBudget = $derived(dayBudget?.calories ?? null);
 	const waterTargetMl = $derived(hydrationTargetMl(weightKg, exerciseMinutes));
-	const waterBudget = $derived(hydrationBudget(waterMl, waterTargetMl));
+	const waterBudget = $derived(hydrationBudget(waterMl ?? 0, waterTargetMl));
 	const nutrientBudgets = $derived(
 		extendedNutrientBudgets(entries, extendedNutrientTargets(targets, exerciseMinutes)),
 	);
@@ -1043,14 +1065,16 @@
 			<NutritionAdherencePanel {adherence} isToday={isViewingToday} />
 		{/if}
 
-		{@const drunkPips = Math.round(waterMl / WATER_UNIT_ML)}
+		{@const drunkPips = Math.round((waterMl ?? 0) / WATER_UNIT_ML)}
 		{@const pipCount = Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips)}
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
 					<div class="budget-head" aria-live="polite">
-						<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
-						{#if waterBudget.reached}
+						<span class="water-amount">{waterMl === null ? '–' : litres(waterMl)} / {litres(waterTargetMl)} L</span>
+						{#if waterMl === null}
+							<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterUnknown')}</span>
+						{:else if waterBudget.reached}
 							<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
 						{:else}
 							<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
@@ -1059,13 +1083,13 @@
 				{/snippet}
 			</SectionHeader>
 			<div class="water-controls">
-				<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} aria-label={m('nutrition.waterRemove')}>−</button>
+				<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
 				<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
 					{#each Array(pipCount) as _, i (i)}
 						<span class="water-pip" class:filled={i < drunkPips}></span>
 					{/each}
 				</div>
-				<span class="water-units">{drunkPips} × 250 ml</span>
+				<span class="water-units">{waterMl === null ? '–' : drunkPips} × 250 ml</span>
 				<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
 			</div>
 		</section>

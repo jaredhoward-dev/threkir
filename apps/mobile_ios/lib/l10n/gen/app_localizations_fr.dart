@@ -14823,6 +14823,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'enregistrer votre eau. Réessayez.';
 
   @override
+  String get nutritionWaterUnknown =>
+      'Impossible de charger le total. Un verre ajouté est quand même enregistré.';
+
+  @override
   String get nutritionNoTargets =>
       'Renseignez votre taille, votre poids, votre âge et votre genre pour voir les objectifs de calories et de macros.';
 
