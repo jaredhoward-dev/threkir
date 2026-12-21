@@ -196,6 +196,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'your weekly distance goal, your other run goals (their period, title and targets), and the goal race and target time of each active or paused training plan',
 		'after you say yes in the chat, it can set, change or remove your weekly distance goal and your other run goals',
 		"It cannot change your plan's goal race or target time except by changing the plan",
+		'A goal title that mentions heart rate is held back whole',
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}
