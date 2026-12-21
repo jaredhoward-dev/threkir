@@ -103,18 +103,37 @@ test.describe('/nutrition — daily grouping + water decrement', () => {
 		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 	});
 
-	test("this browser's own water count moves to the account once and keeps the larger", async ({ page }) => {
+	test('a water count that cannot be read says so instead of showing 0, and Try again reads it', async ({ page }) => {
+		const admin = getAdminClient();
+		await admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(), ml: 500 });
+		await page.route('**/rest/v1/water_intake*', (route) =>
+			route.fulfill({ status: 400, contentType: 'application/json', body: '{"message":"e2e: refused"}' }),
+		);
+		await page.goto('/nutrition');
+
+		const failed = page.getByTestId('water-load-failed');
+		await expect(failed).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('add-water')).toHaveCount(0);
+		await expect(page.locator('.water-amount')).toHaveCount(0);
+
+		await page.unroute('**/rest/v1/water_intake*');
+		await failed.getByRole('button').click();
+		await expect(page.locator('.water-units')).toContainText('2 × 250 ml', { timeout: 10_000 });
+
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
+	});
+
+	test("this browser's own water count moves to the account and keeps the larger", async ({ page }) => {
 		const admin = getAdminClient();
 		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 		await admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(-1), ml: 1000 });
 		await page.goto('/nutrition');
 		await page.evaluate(
-			({ today, yesterday, moved }) => {
+			({ today, yesterday }) => {
 				localStorage.setItem(today, '750');
 				localStorage.setItem(yesterday, '500');
-				localStorage.removeItem(moved);
 			},
-			{ today: waterStorageKey(USER_A.id), yesterday: waterStorageKey(USER_A.id, -1), moved: `water_moved_${USER_A.id}` },
+			{ today: waterStorageKey(USER_A.id), yesterday: waterStorageKey(USER_A.id, -1) },
 		);
 		await page.reload();
 

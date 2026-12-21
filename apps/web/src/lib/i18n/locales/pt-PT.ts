@@ -6422,6 +6422,7 @@ export const messages = {
 	"nutrition.waterAdd": "Adicionar água",
 	"nutrition.waterRemove": "Remover água",
 	"nutrition.waterSaveFailed": "Não foi possível guardar a água: {error}",
+	"nutrition.waterLoadFailed": "Não foi possível carregar a sua água deste dia.",
 	"nutrition.waterRemaining": "{n} L restantes",
 	"nutrition.waterGoalReached": "Meta atingida",
 	"nutrition.empty": "Nada registado hoje ainda.",

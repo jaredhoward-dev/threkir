@@ -1,5 +1,5 @@
 /// The water counts this browser kept before water moved to the account
-/// (decisions § 3121), read once so they can be sent to import_device_water.
+/// (decisions § 3121), read so they can be sent to import_device_water.
 /// Keys are `water_ml_<userId>_<waterDayKey>`; another account's keys, the
 /// signed-out `anon` ones, zero counts and unreadable days are left out.
 
@@ -27,7 +27,28 @@ export function deviceWaterFor(userId: string, entries: Iterable<[string, string
 	return { days, keys };
 }
 
-/// The flag a browser sets once its counts are on the account.
-export function waterMovedKey(userId: string): string {
-	return `water_moved_${userId}`;
+type WaterStore = Pick<Storage, 'length' | 'key' | 'getItem' | 'removeItem'>;
+
+/// Sends this browser's own counts to the account, then removes them. The keys
+/// themselves say whether there is anything to move, with no "already moved"
+/// flag: a tab still running an older version writes new ones after the first
+/// move. A failed import throws with every key kept, and a key rewritten while
+/// the import was out is kept for the next visit.
+export async function moveDeviceWater(
+	store: WaterStore,
+	userId: string,
+	importDays: (days: Record<string, number>) => Promise<unknown>,
+): Promise<void> {
+	const entries: [string, string | null][] = [];
+	for (let i = 0; i < store.length; i++) {
+		const key = store.key(i);
+		if (key !== null) entries.push([key, store.getItem(key)]);
+	}
+	const { days, keys } = deviceWaterFor(userId, entries);
+	if (keys.length === 0) return;
+	if (Object.keys(days).length > 0) await importDays(days);
+	const sent = new Map(entries);
+	for (const key of keys) {
+		if (store.getItem(key) === sent.get(key)) store.removeItem(key);
+	}
 }

@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { consent } from '#lib/settings/consent.svelte.ts';
 
-	const lastUpdated = '2026-11-05';
+	const lastUpdated = '2026-12-21';
 
 	// audit/cookie-consent (May 2026): the prior page told users to
 	// use a "Cookie settings" link in the footer that does not exist.
@@ -31,8 +31,8 @@
 	<h1>Cookie Notice</h1>
 	<p class="lead">
 		Threkir uses a small number of cookies and similar technologies (including browser
-		localStorage). Most are strictly necessary or first-party preferences that never leave your
-		device (the one exception, noted below, is sent to us only if you sign up); the consent-gated
+		localStorage). Most are strictly necessary or first-party preferences and caches that stay
+		on your device unless noted below; the consent-gated
 		third-party services are off by default and load only after you opt in.
 	</p>
 	<p class="meta">Last updated: {lastUpdated}</p>
@@ -74,7 +74,7 @@
 				<tr><td>settings_cache_* (per user/device)</td><td>Offline-first cache of your account settings, plus a pending-changes queue drained when you're back online</td><td>Until sign-out</td></tr>
 				<tr><td>runs_filters_v1 / routes_filters_v1</td><td>Your list filters, so they survive navigation</td><td>Persistent</td></tr>
 				<tr><td>run_app.board_prompt_dismissed_v1 (per user)</td><td>The runs you answered "Not now" for when asked to show a course time on the board, so you are not asked again</td><td>Persistent (the last 200 runs)</td></tr>
-				<tr><td>water_ml_&lt;user&gt;_&lt;date&gt;</td><td>Today's water-tracker total (stays on this device)</td><td>Per day</td></tr>
+				<tr><td>water_ml_&lt;user&gt;_&lt;date&gt;</td><td>Water you logged in this browser before water was kept on your account. Sent to your account when you next open Nutrition, then removed from this browser. Water you log now is stored on your account, not here.</td><td>Until moved to your account</td></tr>
 				<tr><td>Layout keys (panel widths, goal migration)</td><td>Remember resizable-panel positions; migrate legacy locally-stored goals into your account</td><td>Persistent</td></tr>
 				<tr data-testid="signup-source-storage"><td>threkir.signup_source (sessionStorage)</td><td>Where this tab first arrived from: the link's campaign tags, or the address of the site that sent you, or "direct". Sent to us with your sign-up if you create an account, so we can count which links bring new members; never sent otherwise. See the <a href="/privacy">Privacy Policy</a>.</td><td>Until the tab is closed</td></tr>
 			</tbody>

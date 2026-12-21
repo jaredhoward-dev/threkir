@@ -749,3 +749,13 @@ test('every surface that resolves a terrain source gates the map on consent', ()
 		);
 	}
 });
+
+test('/cookie-notice says water is kept on the account, and names every water key the app touches', () => {
+	const notice = read('src/routes/cookie-notice/+page.svelte').replace(/\s+/g, ' ');
+	const row = notice.match(/<tr><td>water_ml_.*?<\/tr>/)?.[0] ?? '';
+	assert.match(row, /stored on your account/);
+	assert.doesNotMatch(row, /stays on this device/);
+	const code = read('src/lib/nutrition/water_move.ts') + read('src/routes/nutrition/+page.svelte');
+	const keys = new Set([...code.matchAll(/`(water_[a-z]+)_\$\{/g)].map((m) => m[1]));
+	assert.deepEqual([...keys], ['water_ml'], 'a new water key needs its own row on /cookie-notice');
+});

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceWaterFor, waterMovedKey } from './water_move.ts';
+import { deviceWaterFor, moveDeviceWater } from './water_move.ts';
 
 test("deviceWaterFor reads only this account's counts and pads their days", () => {
 	const got = deviceWaterFor('u1', [
@@ -26,6 +26,39 @@ test('deviceWaterFor drops zero, unreadable and impossible days but still clears
 	assert.equal(got.keys.length, 5);
 });
 
-test('waterMovedKey is per account', () => {
-	assert.notEqual(waterMovedKey('u1'), waterMovedKey('u2'));
+function fakeStore(init: Record<string, string>) {
+	const data = new Map(Object.entries(init));
+	return {
+		data,
+		get length() {
+			return data.size;
+		},
+		key: (i: number) => [...data.keys()][i] ?? null,
+		getItem: (k: string) => data.get(k) ?? null,
+		removeItem: (k: string) => void data.delete(k),
+	};
+}
+
+test('counts an older tab writes after the first move are moved too', async () => {
+	const store = fakeStore({ 'water_ml_u1_2026-12-20': '500', water_moved_u1: '1', theme: 'dark' });
+	const sent: Record<string, number>[] = [];
+	const importDays = async (days: Record<string, number>) => sent.push(days);
+	await moveDeviceWater(store, 'u1', importDays);
+	store.data.set('water_ml_u1_2026-12-21', '250');
+	await moveDeviceWater(store, 'u1', importDays);
+	await moveDeviceWater(store, 'u1', importDays);
+	assert.deepEqual(sent, [{ '2026-12-20': 500 }, { '2026-12-21': 250 }]);
+	assert.deepEqual([...store.data.keys()], ['water_moved_u1', 'theme']);
+});
+
+test('a failed import keeps every count for the next visit', async () => {
+	const store = fakeStore({ 'water_ml_u1_2026-12-20': '500' });
+	await assert.rejects(moveDeviceWater(store, 'u1', () => Promise.reject(new Error('offline'))), /offline/);
+	assert.equal(store.getItem('water_ml_u1_2026-12-20'), '500');
+});
+
+test('a count rewritten while the import was out is kept', async () => {
+	const store = fakeStore({ 'water_ml_u1_2026-12-20': '500', 'water_ml_u1_2026-12-21': '250' });
+	await moveDeviceWater(store, 'u1', async () => store.data.set('water_ml_u1_2026-12-21', '500'));
+	assert.deepEqual([...store.data], [['water_ml_u1_2026-12-21', '500']]);
 });
