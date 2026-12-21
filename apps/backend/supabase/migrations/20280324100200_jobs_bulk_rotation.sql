@@ -17,6 +17,16 @@
 -- filter) the claim falls through to the lane's oldest-first query, so it
 -- returns a row whenever the previous body would have.
 --
+-- A runner takes a slot only with a row due now, and so do the rows without
+-- an owner: a retry storm can leave thousands of a runner's rows scheduled
+-- later, and each of that runner's turns would fall through to the oldest
+-- importer. The check is one more descent of the same index per listed
+-- runner (owner = x and scheduled_at <= now() stops at x's first entry), not
+-- a filter on the walk that lists them, which would read every deferred
+-- entry of a runner to step over them. It is applied to the 64 listed, so
+-- the work stays bounded. It does not look at the kind filter or at
+-- attempts; a turn lost to either still falls through.
+--
 -- Every claim clears the row's owner. The column is read for queued rows
 -- only, and a finished row is kept 30 days (private.purge_stale_jobs), so a
 -- row that kept it would hold a deleted runner's id for a month after the
@@ -89,13 +99,22 @@ begin
           from o
          where o.owner is not null
       )
-      select array(select o.owner from o where o.owner is not null limit 64)
-        into v_owners;
+      select array(
+        select s.owner
+          from (select o.owner from o where o.owner is not null limit 64) s
+         where exists (
+           select 1 from jobs jo
+            where jo.status = 'queued' and jo.lane = 2 and jo.owner = s.owner
+              and jo.scheduled_at <= now()
+         )
+         order by s.owner
+      ) into v_owners;
       v_slots := cardinality(v_owners);
       if v_slots > 0 then
         if exists (
           select 1 from jobs jo
            where jo.status = 'queued' and jo.lane = 2 and jo.owner is null
+             and jo.scheduled_at <= now()
         ) then
           v_slots := v_slots + 1;
         end if;

@@ -4,7 +4,7 @@
 -- row whenever the turn's runner has none to give.
 
 begin;
-select plan(15);
+select plan(14);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -116,36 +116,50 @@ select is(
     where j.status = 'running' and j.lane = 2),
   24, 'a claimed bulk job no longer carries its owner');
 
--- A lock held by another session cannot be taken inside one test transaction,
--- so the fall-through is driven by the other reason a runner's rows are not
--- claimable: they are scheduled later.
+-- The second runner's three rows are all scheduled later, so that runner
+-- takes no slot; two rows without an owner are newer than every row of the
+-- first runner, so the lane's oldest-first query would not reach them. Turns
+-- 3 to 6 over two slots: no owner, the first runner, no owner, the first.
 update jobs set owner = '6b000000-0000-4000-8000-0000000000b2', scheduled_at = now() + interval '1 hour'
  where id in (select id from jobs where status = 'queued' and lane = 2 order by id desc limit 3);
-truncate claimed;
-truncate owned;
-insert into owned select j.id, j.owner from jobs j;
-select setval('private.job_bulk_turn', 2);
-insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
-select is((select string_agg(pg_temp.who(id), '') from claimed), 'A',
-  'when the turn''s runner has nothing claimable the claim takes the oldest bulk job instead');
-
--- The rows without an owner are newer than every row of the first runner, so
--- the lane's oldest-first query would not reach them.
 update jobs set owner = null, scheduled_at = now() - interval '1 minute'
- where status = 'queued' and owner = '6b000000-0000-4000-8000-0000000000b2';
+ where id in (select id from jobs
+               where status = 'queued' and lane = 2
+                 and owner = '6b000000-0000-4000-8000-0000000000a1'
+               order by id desc limit 2);
 truncate claimed;
 truncate owned;
 insert into owned select j.id, j.owner from jobs j;
 select setval('private.job_bulk_turn', 2);
-insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
-insert into claimed select 2, c.id, c.kind from claim_next_job('w') c;
-select is((select pg_temp.who(id) from claimed where n = 1), '-',
-  'bulk jobs without an owner share a turn of their own, though a runner''s jobs are older');
-select is((select pg_temp.who(id) from claimed where n = 2), 'A',
-  'and the next turn goes back to a runner');
+do $$
+begin
+  for i in 1..4 loop
+    insert into claimed select i, c.id, c.kind from claim_next_job('w') c;
+  end loop;
+end;
+$$;
+select is(
+  (select string_agg(pg_temp.who(id), '' order by n) from claimed),
+  '-A-A',
+  'jobs without an owner get a turn of their own though a runner''s are older, and a runner whose jobs are all scheduled later gets none');
 
-select is((select kind from claim_next_job('w', 'run_motion')), 'run_motion',
-  'a kind filter still claims that kind');
+-- A lock held by another session cannot be taken inside one test transaction,
+-- so the fall-through is driven by the kind filter: the turn's runner has
+-- jobs due now, none of the kind asked for.
+update jobs set owner = '6b000000-0000-4000-8000-0000000000b2', scheduled_at = now() - interval '1 minute'
+ where id in (select id from jobs
+               where status = 'queued' and lane = 2 and kind = 'run_climb'
+                 and owner = '6b000000-0000-4000-8000-0000000000a1'
+               order by id desc limit 2);
+truncate claimed;
+truncate owned;
+insert into owned select j.id, j.owner from jobs j;
+select setval('private.job_bulk_turn', 2);
+insert into claimed select 1, c.id, c.kind from claim_next_job('w', 'run_motion') c;
+select is((select kind from claimed), 'run_motion',
+  'when the turn''s runner has nothing claimable of the kind asked for, the claim still returns that kind');
+select is((select pg_temp.who(id) from claimed), 'A',
+  'and it is the oldest bulk job of that kind, another runner''s');
 select is((select count(*)::int from claim_next_job('w', 'lane:urgent')), 0,
   'and the urgent filter takes no bulk work');
 
