@@ -136,6 +136,7 @@ select is(pg_temp.motion_jobs('3f000000-0000-4000-8000-0000000007c1'), 1::bigint
 
 -- ── the connector's read ─────────────────────────────────────────────────
 
+grant usage on schema extensions to mcp_connector;
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000007a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000075a","client_id":"c1"}';
 

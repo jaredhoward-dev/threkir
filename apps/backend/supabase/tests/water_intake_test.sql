@@ -70,6 +70,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_food_log', true)
 insert into auth.sessions (id, user_id, created_at, updated_at)
 values ('3f000000-0000-4000-8000-00000000035a', '3f000000-0000-4000-8000-0000000003a1', now(), now());
 
+grant usage on schema extensions to mcp_connector;
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3f000000-0000-4000-8000-0000000003a1","role":"mcp_connector","session_id":"3f000000-0000-4000-8000-00000000035a","client_id":"c1"}';
 select is(mcp_water_intake(current_date), jsonb_build_object('date', current_date, 'drunk_ml', 750), 'the runner''s own day');

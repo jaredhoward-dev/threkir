@@ -83,7 +83,7 @@ select is((select count(*)::integer from mcp_gym_workouts(now() - interval '1 da
   'the window is honoured');
 select ok(not ('metadata' = any ((select p.proargnames from pg_proc p
                                      where p.proname = 'mcp_gym_workouts'
-                                       and p.pronamespace = 'public'::regnamespace)))),
+                                       and p.pronamespace = 'public'::regnamespace)::text[])),
   'metadata is not among the answered columns');
 
 -- ── 2. Routines ──
@@ -100,6 +100,7 @@ select lives_ok($$ insert into ids select 'lb', id from mcp_create_gym_routine('
     {"name": "Plank", "modality": "time", "sets": [{"duration_s": 60}]},
     {"name": "Push-up", "modality": "bodyweight_reps", "sets": [{"set_type": "amrap"}]}
   ]}') $$, 'a routine with loads in pounds is created');
+reset role;
 select is((select s.target_weight_kg from gym_routine_sets s
              join gym_routine_exercises e on e.id = s.routine_exercise_id
             where e.routine_id = (select v from ids where k = 'lb') and s.set_index = 0 and e.position = 0),
@@ -113,21 +114,26 @@ select is((select s.target_reps_max from gym_routine_sets s
   8, 'a rep range keeps its top');
 select is((select exercise_count from gym_routines where id = (select v from ids where k = 'lb')), 3,
   'the exercise count is stamped');
+set local role mcp_connector;
 select lives_ok($$ insert into ids select 'kg', id from mcp_create_gym_routine('{
   "request_id": "pgtap-gym-0002", "title": "Strength B", "unit": "kg",
   "exercises": [{"name": "Deadlift", "sets": [{"reps": 3, "load": 100.5}, {"reps": 3, "percent_1rm": 85}]}]}') $$,
   'a routine in kg with a percent-of-max set is created');
+reset role;
 select is((select max(s.target_weight_kg) from gym_routine_sets s
              join gym_routine_exercises e on e.id = s.routine_exercise_id
             where e.routine_id = (select v from ids where k = 'kg')), 100.50::numeric(7,2), 'kg is stored as given');
+set local role mcp_connector;
 select ok((select made_by_claude from mcp_gym_routines() where id = (select v from ids where k = 'lb')),
   'a routine Claude made is marked');
 select is((select id from mcp_create_gym_routine('{
   "request_id": "pgtap-gym-0002", "title": "Strength B", "unit": "kg",
   "exercises": [{"name": "Deadlift", "sets": [{"reps": 3, "load": 100.5}, {"reps": 3, "percent_1rm": 85}]}]}')),
   (select v from ids where k = 'kg'), 'a repeated request_id returns the first routine');
+reset role;
 select is((select count(*)::integer from gym_routines where author_id = '3f100000-0000-4000-8000-0000000000a1'), 3,
   'and creates nothing new');
+set local role mcp_connector;
 select throws_ok($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0002", "title": "Other", "unit": "kg",
   "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
   'MCPV1', 'this request_id already created a different routine; send a new request_id for a new routine',
@@ -160,8 +166,10 @@ select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0
 select throws_like($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0017", "title": "T", "unit": "kg",
   "exercises": [{"name": "Squat", "sets": [{"load": 60}]}]}') $$,
   'exercise 1, set 1: reps is required%', 'a loaded set with no reps is refused');
+reset role;
 select is((select count(*)::integer from gym_routines where author_id = '3f100000-0000-4000-8000-0000000000a1'), 3,
   'no refused create left a routine behind');
+set local role mcp_connector;
 
 -- ── 7. Delete ──
 select throws_ok($$ select mcp_delete_gym_routine('3f100000-0000-4000-8000-000000000201') $$,

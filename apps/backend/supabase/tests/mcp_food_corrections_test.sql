@@ -16,7 +16,7 @@
 --   5b. The runner's own edit in the app takes an entry back from Claude.
 --   6. Neither `authenticated` nor `anon` can call any of it.
 begin;
-select plan(59);
+select plan(62);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -141,10 +141,13 @@ set local role mcp_connector;
 select throws_like($$ select mcp_delete_food_entry((select (v ->> 'id')::uuid from t where k = 'wrap')) $$,
   'There is no food log entry with that id.%', 'a day later it is forgotten');
 reset role;
+select is(private.purge_stale_mcp_food_deletions(), 1, 'the purge takes the entry past its day');
 select is((select count(*)::int from private.mcp_food_deletions), 0, 'and purged');
-set local role mcp_connector;
-
-reset role;
+insert into private.mcp_food_deletions (entry_id, user_id, entry)
+values ('3f000000-0000-4000-8000-00000000f0d0', '3f000000-0000-4000-8000-0000000000a1', '{"item_name":"Recent"}');
+select is(private.purge_stale_mcp_food_deletions(), 0, 'an entry deleted within the day is kept');
+select is((select command from cron.job where jobname = 'purge-stale-mcp-food-deletions'),
+  'select private.purge_stale_mcp_food_deletions()', 'the purge runs on its own schedule');
 select is((select count(*)::int from food_log where id in ('3f000000-0000-4000-8000-00000000f001', '3f000000-0000-4000-8000-00000000f002', '3f000000-0000-4000-8000-00000000f003')), 3,
   'the refused entries are all still there');
 -- The runner's own row carrying a connector external_id, as a saved meal
@@ -236,7 +239,7 @@ select ok((select logged_by_connector and calories = 210 from food_log where ite
 reset role;
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
 set local role mcp_connector;
--- refusal: the inputs are health data behind the flag
+-- The inputs are health data behind the flag
 select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null with the food log flag off');
 select throws_ok($$ select mcp_delete_food_entry('3f000000-0000-4000-8000-00000000f001') $$,
   'MCPF1', 'Logging food from Claude is not switched on.', 'no delete with the flag off');
@@ -253,7 +256,7 @@ alter table public.user_profiles enable trigger user;
 select is((select count(*)::int from private.mcp_food_deletions where user_id = '3f000000-0000-4000-8000-0000000000a1'), 0,
   'withdrawing health-data consent erases the deleted entries kept for a retry');
 set local role mcp_connector;
--- refusal: the inputs are health data behind the runner's consent
+-- The inputs are health data behind the runner's consent
 select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null without health-data consent');
 select throws_ok($$ select mcp_update_food_entry('3f000000-0000-4000-8000-00000000f001', '{"calories":1}'::jsonb) $$,
   'MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'no update without consent');

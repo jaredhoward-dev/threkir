@@ -23,7 +23,7 @@ create table if not exists public.run_motion (
   run_id        uuid primary key references public.runs (id) on delete cascade,
   user_id       uuid not null,
   track_url     text not null,
-  track_version text not null,
+  track_version text not null check (length(track_version) between 1 and 200),
   moving_time_s integer check (moving_time_s is null or moving_time_s >= 0),
   splits_km     jsonb not null default '[]'::jsonb check (jsonb_typeof(splits_km) = 'array'),
   splits_mi     jsonb not null default '[]'::jsonb check (jsonb_typeof(splits_mi) = 'array'),
