@@ -44,9 +44,10 @@ const _tcxOutdoor = '''<?xml version="1.0"?>
 </Activity></Activities></TrainingCenterDatabase>''';
 
 /// A FIT recorded on a treadmill: three heart-rate records with no position,
-/// and a session of 1800 s over 5000 m. The same bytes as `treadmillFit` in
+/// and a session of 1800 s over 5000 m whose sub_sport is treadmill (1) unless
+/// another is given. The same bytes as `treadmillFit` in
 /// apps/web/src/lib/integrations/strava_archive_import.test.ts.
-Uint8List treadmillFit() {
+Uint8List treadmillFit([int subSport = 1]) {
   List<int> u32(int v) =>
       [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
   final body = <int>[];
@@ -69,7 +70,8 @@ Uint8List treadmillFit() {
     [7, 4, 0x86],
     [9, 4, 0x86],
   ]);
-  body.addAll([1, ...u32(t0), 1, 1, ...u32(1800 * 1000), ...u32(5000 * 100)]);
+  body.addAll(
+      [1, ...u32(t0), 1, subSport, ...u32(1800 * 1000), ...u32(5000 * 100)]);
   return Uint8List.fromList([
     12, 0x10, 2140 & 0xFF, 2140 >> 8, ...u32(body.length), ...'.FIT'.codeUnits,
     ...body, 0, 0,
@@ -325,6 +327,30 @@ void main() {
           distanceKm: '0', file: 'activities/1.tcx', text: _tcxOutdoor);
       expect(run.track, hasLength(2));
       expect(run.distanceMetres, 140);
+    });
+
+    test('a FIT whose session says treadmill, indoor or virtual is an indoor run',
+        () async {
+      for (final subSport in [1, 45, 58]) {
+        final run = await onlyRun(
+            distanceKm: '4.8',
+            file: 'activities/1.fit',
+            bytes: treadmillFit(subSport));
+        expect(run.metadata!['indoor'], true, reason: 'sub_sport $subSport');
+      }
+    });
+
+    test('a file with no positions and no indoor sub_sport is not marked indoor',
+        () async {
+      final generic = await onlyRun(
+          distanceKm: '4.8', file: 'activities/1.fit', bytes: treadmillFit(0));
+      expect(generic.metadata!.containsKey('indoor'), isFalse);
+      final tcx = await onlyRun(
+          distanceKm: '4.8', file: 'activities/1.tcx', text: _tcxTreadmill);
+      expect(tcx.metadata!.containsKey('indoor'), isFalse);
+      final outdoor = await onlyRun(
+          distanceKm: '0', file: 'activities/1.tcx', text: _tcxOutdoor);
+      expect(outdoor.metadata!.containsKey('indoor'), isFalse);
     });
 
     test('"distance (km)" header variant is recognised', () async {

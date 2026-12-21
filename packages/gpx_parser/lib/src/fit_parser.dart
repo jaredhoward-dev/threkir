@@ -29,6 +29,15 @@ class FitParser {
   /// Session message global number in the FIT profile.
   static const _sessionMesgNum = 18;
   static const _sessionFieldTotalDistance = 9;
+  static const _sessionFieldSubSport = 6;
+
+  /// FIT profile `sub_sport` values whose name says treadmill, indoor or
+  /// virtual: treadmill, indoor_cycling, indoor_rowing, indoor_skiing,
+  /// indoor_walking, indoor_running, virtual_activity, indoor_climbing,
+  /// indoor_grinding, indoor_wheelchair_walk, indoor_wheelchair_run,
+  /// indoor_hand_cycling. The web reads the same rule off the names
+  /// (`parseFitBuffer` in apps/web/src/lib/integrations/garmin-fit.ts).
+  static const _indoorSubSports = {1, 6, 14, 25, 27, 45, 58, 68, 71, 86, 87, 88};
 
   // Field definition numbers for record messages.
   static const _fieldPositionLat = 0;
@@ -59,14 +68,16 @@ class FitParser {
 
   /// [parseWithDistances], plus the first session message's `total_distance`
   /// in whole metres (null when the file has no session or the session no
-  /// distance). A treadmill file has no positions to measure, so the session
-  /// total is the only distance it holds. Lockstep with `parseFitBuffer` in
-  /// apps/web/src/lib/integrations/garmin-fit.ts, which reads the first
-  /// session the same way.
+  /// distance) and whether its `sub_sport` says the session was on a
+  /// treadmill, indoors or virtual. A treadmill file has no positions to
+  /// measure, so the session total is the only distance it holds. Lockstep
+  /// with `parseFitBuffer` in apps/web/src/lib/integrations/garmin-fit.ts,
+  /// which reads the first session the same way.
   static ({
     Route route,
     List<double?>? distancesMetres,
     double? sessionDistanceMetres,
+    bool indoor,
   }) parseActivity(Uint8List bytes) {
     if (bytes.length < 14) {
       throw const FormatException('FIT file too short');
@@ -194,16 +205,21 @@ class FitParser {
       route: _buildRoute(waypoints),
       distancesMetres: anyDistance ? distances : null,
       sessionDistanceMetres: session?.distanceMetres,
+      indoor: _indoorSubSports.contains(session?.subSport),
     );
   }
 
   static _Session _parseSessionMessage(
       Uint8List bytes, int startOffset, _FieldDefinition def) {
     double? distanceMetres;
+    int? subSport;
     var offset = startOffset;
     for (final field in def.fields) {
       if (offset + field.size > bytes.length) break;
-      if (field.fieldNum == _sessionFieldTotalDistance && field.size >= 4) {
+      if (field.fieldNum == _sessionFieldSubSport && field.size >= 1) {
+        subSport = bytes[offset];
+      } else if (field.fieldNum == _sessionFieldTotalDistance &&
+          field.size >= 4) {
         final v = def.bigEndian
             ? _readUint32BE(bytes, offset)
             : _readUint32LE(bytes, offset);
@@ -211,7 +227,7 @@ class FitParser {
       }
       offset += field.size;
     }
-    return _Session(distanceMetres);
+    return _Session(distanceMetres, subSport);
   }
 
   static _Record? _parseRecordMessage(
@@ -397,5 +413,6 @@ class _Record {
 
 class _Session {
   final double? distanceMetres;
-  const _Session(this.distanceMetres);
+  final int? subSport;
+  const _Session(this.distanceMetres, this.subSport);
 }

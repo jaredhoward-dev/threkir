@@ -17,11 +17,14 @@ import 'imported_run_id.dart';
 
 /// One activity's own file: its track, the device's distance at each point,
 /// and the total the file itself states (a FIT session's, a trackless TCX's
-/// laps), which is the run's distance only when there is no track.
+/// laps), which is the run's distance only when there is no track, and
+/// whether the file itself says the session was indoors (a FIT session's
+/// `sub_sport`; a file that merely has no positions does not).
 typedef _ActivityFile = ({
   Route route,
   List<double?>? distancesMetres,
   double? totalMetres,
+  bool indoor,
 });
 
 /// Start and distance of a run already here, for the duplicate check.
@@ -466,6 +469,7 @@ class StravaArchiveReader {
           MetadataKeys.importedFrom: 'strava',
           MetadataKeys.stravaActivityType: row.type,
           MetadataKeys.importedAt: DateTime.now().toUtc().toIso8601String(),
+          if (file?.indoor == true) MetadataKeys.indoor: true,
           if (climb != null && climb > 0) MetadataKeys.elevationM: climb.round(),
           // Strava's cadence is of one foot.
           if (cadence != null)
@@ -506,6 +510,7 @@ class StravaArchiveReader {
             route: RouteParser.fromGpx(utf8.decode(bytes)),
             distancesMetres: null,
             totalMetres: null,
+            indoor: false,
           );
         case 'tcx':
           final xml = utf8.decode(bytes);
@@ -516,6 +521,7 @@ class StravaArchiveReader {
             totalMetres: tcx.route.waypoints.length < 2
                 ? RouteParser.tcxLapDistanceMetres(xml)
                 : null,
+            indoor: false,
           );
         default:
           final fit = FitParser.parseActivity(bytes);
@@ -523,6 +529,7 @@ class StravaArchiveReader {
             route: fit.route,
             distancesMetres: fit.distancesMetres,
             totalMetres: fit.sessionDistanceMetres,
+            indoor: fit.indoor,
           );
       }
     } catch (e) {

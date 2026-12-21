@@ -630,6 +630,21 @@ void main() {
       );
       expect(FitParser.parseActivity(_fitFile([])).sessionDistanceMetres, isNull);
     });
+
+    test('indoor follows the session sub_sport, never the missing positions',
+        () {
+      // Session definition, local type 1: sub_sport (field 6, enum).
+      bool indoor(int subSport) => FitParser.parseActivity(
+              _fitFile([0x41, 0, 0, 18, 0, 1, 6, 1, 0x00, 0x01, subSport]))
+          .indoor;
+      for (final code in [1, 27, 45, 58]) {
+        expect(indoor(code), isTrue, reason: 'sub_sport $code');
+      }
+      for (final code in [0, 2, 3, 4, 0xFF]) {
+        expect(indoor(code), isFalse, reason: 'sub_sport $code');
+      }
+      expect(FitParser.parseActivity(_fitFile([])).indoor, isFalse);
+    });
   });
 
   group('RouteParser.fromGeoJson', () {
