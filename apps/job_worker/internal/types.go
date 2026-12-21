@@ -142,7 +142,8 @@ type StravaEventPayload struct {
 	OwnerID    int64  `json:"owner_id"`    // Strava athlete id (== integrations.external_id for the user)
 	EventTime  int64  `json:"event_time"`  // unix seconds
 	// Updates carries the changed fields of an "update" event. The one the
-	// worker acts on is an athlete's `authorized: "false"` (deauthorization).
+	// worker reads is an athlete's `authorized: "false"` (deauthorization);
+	// an activity update is acted on whatever it carries.
 	Updates map[string]any `json:"updates,omitempty"`
 }
 
@@ -164,11 +165,12 @@ func (p StravaEventPayload) IsAthleteDeauthorization() bool {
 	return false
 }
 
-// IsPrivacyChange is an activity update saying its privacy changed on Strava.
-// Mirrors stravahook.StravaEventPayload's method of the same name.
-func (p StravaEventPayload) IsPrivacyChange() bool {
-	_, ok := p.Updates["private"]
-	return ok && p.ObjectType == "activity" && p.AspectType == "update"
+// IsActivityUpdate is any update to an activity on Strava. `updates.private`
+// is sent only for a move to or from Only You, so every update is read again
+// (decisions § 3130). Mirrors stravahook.StravaEventPayload's method of the
+// same name.
+func (p StravaEventPayload) IsActivityUpdate() bool {
+	return p.ObjectType == "activity" && p.AspectType == "update"
 }
 
 // NotificationEmailPayload is the payload the notifications AFTER INSERT
