@@ -59,7 +59,8 @@
 		(distance, duration, pace, elevation), weekly totals, training plans with their workouts'
 		steps and notes (a note that mentions heart rate is held back), races, personal records
 		and follow-along sessions, and, only if you have given health-data consent, your food log
-		(each entry's food, calories and nutrients, and each day's totals, and your daily nutrition
+		(each entry's food, calories and nutrients, and each day's totals, the water you logged each
+		day, and your daily nutrition
 		targets and what is left of them, but not the weight, height, age or sex they are worked out
 		from) and the check-in
 		scores you gave before a follow-along session, and only after
