@@ -33,6 +33,7 @@ import '../nutrition_targets.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../water_days.dart';
+import '../water_move.dart';
 import '../undo_queue.dart';
 import '../recipe.dart';
 import '../nutrition_totals.dart';
@@ -258,7 +259,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   }
 
   /// The counts of whoever is signed in now. Signed in, water lives on the
-  /// account (decisions § 3121): this phone's own counts move across once,
+  /// account (decisions § 3121): this phone's own counts move across first,
   /// then every read and tap goes to the server. Signed out, it stays on the
   /// device.
   WaterDays get _water {
@@ -279,7 +280,16 @@ class _NutritionScreenState extends State<NutritionScreen>
         // Read before the move, which deletes it: it is the count last known
         // when the account cannot be read after the move.
         final onDevice = prefs.getInt(_waterKey(uid, day)) ?? 0;
-        await _moveDeviceWater(api, uid, prefs);
+        try {
+          await moveDeviceWater(
+            prefs,
+            uid,
+            (days) =>
+                api.importDeviceWater(days).timeout(kBackendLoadTimeout),
+          );
+        } catch (e) {
+          debugPrint('nutrition_screen: water move failed: ${safeErrorLabel(e)}');
+        }
         try {
           return await api.fetchWaterIntake(day).timeout(kBackendLoadTimeout) ??
               0;
@@ -309,35 +319,6 @@ class _NutritionScreenState extends State<NutritionScreen>
       await _water.load(_viewDate);
     } catch (e) {
       debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
-    }
-  }
-
-  /// Sends every `water_ml_<uid>_<day>` count this phone kept to the account
-  /// once. The keys are removed only after the server took them, so a failed
-  /// move is tried again on the next load.
-  Future<void> _moveDeviceWater(
-      ApiClient api, String uid, SharedPreferences prefs) async {
-    final movedKey = 'water_moved_$uid';
-    if (prefs.getBool(movedKey) ?? false) return;
-    final prefix = 'water_ml_${uid}_';
-    final keys = prefs.getKeys().where((k) => k.startsWith(prefix)).toList();
-    final days = <String, int>{};
-    for (final k in keys) {
-      final iso = waterKeyDayToIso(k.substring(prefix.length));
-      final ml = prefs.get(k);
-      if (iso == null || ml is! int || ml <= 0) continue;
-      days[iso] = math.max(days[iso] ?? 0, ml);
-    }
-    try {
-      if (days.isNotEmpty) {
-        await api.importDeviceWater(days).timeout(kBackendLoadTimeout);
-      }
-      for (final k in keys) {
-        await prefs.remove(k);
-      }
-      await prefs.setBool(movedKey, true);
-    } catch (e) {
-      debugPrint('nutrition_screen: water move failed: ${safeErrorLabel(e)}');
     }
   }
 
@@ -1822,7 +1803,7 @@ class _NutritionScreenState extends State<NutritionScreen>
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
               children: [
-                Text(l10n.profileSectionError),
+                Text(l10n.nutritionWaterLoadFailed),
                 TextButton(
                   onPressed: _loadWater,
                   child: Text(l10n.errorStateRetry),

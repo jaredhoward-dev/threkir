@@ -1370,7 +1370,7 @@ void _serverWaterTests() {
 
   testWidgets('a count that cannot be read says so instead of 0, and Retry '
       'reads it', (tester) async {
-    SharedPreferences.setMockInitialValues({'water_moved_u1': true});
+    SharedPreferences.setMockInitialValues({});
     final f = await _store('server_water_unread_');
     final api = _WaterApi(serverMl: 500)..failRead = true;
     final failed = find.byKey(const Key('nutritionWaterLoadFailed'));
@@ -1379,6 +1379,8 @@ void _serverWaterTests() {
       await _pumpUntil(tester, () => tester.any(failed),
           describe: 'the failed read to show');
       expect(find.textContaining('× 250 ml'), findsNothing);
+      expect(find.text("Couldn't load your water for this day."),
+          findsOneWidget);
       expect(find.byTooltip('Add water'), findsNothing);
       api.failRead = false;
       final retry =
@@ -1428,9 +1430,11 @@ void _serverWaterTests() {
     }
   });
 
-  testWidgets('this phone\'s own counts move to the account once',
+  testWidgets('this phone\'s own counts move to the account, an earlier move '
+      'or not',
       (tester) async {
     SharedPreferences.setMockInitialValues({
+      'water_moved_u1': true,
       'water_ml_u1_2026-8-3': 750,
       'water_ml_u1_2026-12-1': 0,
       'water_ml_u1_nonsense': 500,
@@ -1444,7 +1448,6 @@ void _serverWaterTests() {
           describe: 'the move to run');
       await tester.runAsync(() async {
         final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getBool('water_moved_u1'), isTrue);
         expect(prefs.getKeys().where((k) => k.startsWith('water_ml_u1_')),
             isEmpty);
         expect(prefs.getInt('water_ml_u2_2026-8-3'), 1000,
@@ -1457,7 +1460,7 @@ void _serverWaterTests() {
       await tester.tap(find.byTooltip('Previous day'));
       await tester.pump();
       await tester.pump();
-      expect(api.imports.length, 1, reason: 'the move runs once');
+      expect(api.imports.length, 1, reason: 'nothing is left to move');
     } finally {
       f.dir.deleteSync(recursive: true);
     }
