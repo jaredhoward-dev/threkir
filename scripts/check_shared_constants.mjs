@@ -703,6 +703,7 @@ export const SERVER_ONLY_BUCKETS = new Map([
 	['mcp_plan_draft_day', 'mcp_draft_plan_change() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client drafts through it (decisions § 3113)'],
 	['mcp_gym_routine_create_day', 'mcp_create_gym_routine() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client creates through it (decisions § 3118)'],
 	['mcp_whole_plan_draft_day', 'mcp_draft_training_plan() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client drafts through it (decisions § 3115)'],
+	['mcp_goal_write_day', 'mcp_set_goals() refuses the Claude connector with its own MCPL1 message, worded for Claude; the app\'s own goal saves never spend it (decisions § 3119)'],
 ]);
 
 /** @param {Ctx} ctx @returns {Site[]} */
