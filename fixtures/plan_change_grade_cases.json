@@ -1,0 +1,1496 @@
+{
+	"_doc": "Shared cases for the plan change check (decisions § 3113). private.grade_plan_change (migration 20280309100000) replays every case through plan_change_grade_vectors_test.sql, generated from this file; apps/web/src/lib/training/plan_change_grade.test.ts holds the same cases to the app's own rules: the bands of coach_load.ts, the base of plan_ramp.ts and planEditLoadCheck of plan_edit/apply.ts. `codes` is the set of reasons, sorted. `app_verdict` with `why_stricter` marks a case the database grades more strictly than the app on purpose. Edit this file, then regenerate the pgTAP file with PLAN_CHANGE_GRADE_WRITE=1.",
+	"plans": {
+		"build": {
+			"plan": {
+				"start_date": "2026-10-12",
+				"end_date": "2026-11-08"
+			},
+			"weeks": [
+				{
+					"id": "wk0",
+					"week_index": 0,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk1",
+					"week_index": 1,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk2",
+					"week_index": 2,
+					"phase": "peak",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk3",
+					"week_index": 3,
+					"phase": "taper",
+					"target_volume_m": 40000
+				}
+			],
+			"workouts": [
+				{
+					"id": "w0-interval1",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-13",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-easy3",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-15",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-rest4",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-16",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-easy5",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-17",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-long6",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-18",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-interval1",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-20",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-easy3",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-22",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-rest4",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-23",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-easy5",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-24",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-long6",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-25",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-interval1",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-27",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-easy3",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-29",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-rest4",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-30",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-easy5",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-31",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-long6",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-01",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-easy1",
+					"week_id": "wk3",
+					"scheduled_date": "2026-11-03",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-tempo3",
+					"week_id": "wk3",
+					"scheduled_date": "2026-11-05",
+					"kind": "tempo",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-race6",
+					"week_id": "wk3",
+					"scheduled_date": "2026-11-08",
+					"kind": "race",
+					"target_distance_m": 10000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				}
+			]
+		},
+		"past": {
+			"plan": {
+				"start_date": "2026-09-28",
+				"end_date": "2026-11-01"
+			},
+			"weeks": [
+				{
+					"id": "wk0",
+					"week_index": 0,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk1",
+					"week_index": 1,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk2",
+					"week_index": 2,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk3",
+					"week_index": 3,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk4",
+					"week_index": 4,
+					"phase": "build",
+					"target_volume_m": 40000
+				}
+			],
+			"workouts": [
+				{
+					"id": "w0-interval1",
+					"week_id": "wk0",
+					"scheduled_date": "2026-09-29",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-easy3",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-01",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-rest4",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-02",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-easy5",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-03",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w0-long6",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-04",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-interval1",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-06",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-easy3",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-08",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-rest4",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-09",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-easy5",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-10",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w1-long6",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-11",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-interval1",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-13",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-easy3",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-15",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-rest4",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-16",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-easy5",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-17",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w2-long6",
+					"week_id": "wk2",
+					"scheduled_date": "2026-10-18",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-interval1",
+					"week_id": "wk3",
+					"scheduled_date": "2026-10-20",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-easy3",
+					"week_id": "wk3",
+					"scheduled_date": "2026-10-22",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-rest4",
+					"week_id": "wk3",
+					"scheduled_date": "2026-10-23",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-easy5",
+					"week_id": "wk3",
+					"scheduled_date": "2026-10-24",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w3-long6",
+					"week_id": "wk3",
+					"scheduled_date": "2026-10-25",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w4-interval1",
+					"week_id": "wk4",
+					"scheduled_date": "2026-10-27",
+					"kind": "interval",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w4-easy3",
+					"week_id": "wk4",
+					"scheduled_date": "2026-10-29",
+					"kind": "easy",
+					"target_distance_m": 8000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w4-rest4",
+					"week_id": "wk4",
+					"scheduled_date": "2026-10-30",
+					"kind": "rest",
+					"target_distance_m": null,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w4-easy5",
+					"week_id": "wk4",
+					"scheduled_date": "2026-10-31",
+					"kind": "easy",
+					"target_distance_m": 6000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "w4-long6",
+					"week_id": "wk4",
+					"scheduled_date": "2026-11-01",
+					"kind": "long",
+					"target_distance_m": 18000,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				}
+			]
+		},
+		"timed": {
+			"plan": {
+				"start_date": "2026-10-12",
+				"end_date": "2026-10-25"
+			},
+			"weeks": [
+				{
+					"id": "wk0",
+					"week_index": 0,
+					"phase": "base",
+					"target_volume_m": 10000
+				},
+				{
+					"id": "wk1",
+					"week_index": 1,
+					"phase": "base",
+					"target_volume_m": 10000
+				}
+			],
+			"workouts": [
+				{
+					"id": "t0-0",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-15",
+					"kind": "easy",
+					"target_distance_m": null,
+					"target_duration_seconds": 1800,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "t0-1",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-17",
+					"kind": "easy",
+					"target_distance_m": null,
+					"target_duration_seconds": 1800,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "t1-0",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-20",
+					"kind": "easy",
+					"target_distance_m": null,
+					"target_duration_seconds": 1800,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "t1-1",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-24",
+					"kind": "easy",
+					"target_distance_m": null,
+					"target_duration_seconds": 1800,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				}
+			]
+		},
+		"new_steady": {
+			"plan": {
+				"start_date": "2026-10-19",
+				"end_date": "2026-11-08"
+			},
+			"weeks": [
+				{
+					"id": "wk0",
+					"week_index": 0,
+					"phase": "build",
+					"target_volume_m": 40000
+				},
+				{
+					"id": "wk1",
+					"week_index": 1,
+					"phase": "build",
+					"target_volume_m": 42000
+				},
+				{
+					"id": "wk2",
+					"week_index": 2,
+					"phase": "build",
+					"target_volume_m": 44000
+				}
+			],
+			"workouts": [
+				{
+					"id": "n0-a",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-20",
+					"kind": "easy",
+					"target_distance_m": 20000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n0-b",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-24",
+					"kind": "long",
+					"target_distance_m": 20000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n1-a",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-27",
+					"kind": "easy",
+					"target_distance_m": 21000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n1-b",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-31",
+					"kind": "long",
+					"target_distance_m": 21000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n2-a",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-03",
+					"kind": "easy",
+					"target_distance_m": 22000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n2-b",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-07",
+					"kind": "long",
+					"target_distance_m": 22000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				}
+			]
+		},
+		"new_steep": {
+			"plan": {
+				"start_date": "2026-10-19",
+				"end_date": "2026-11-08"
+			},
+			"weeks": [
+				{
+					"id": "wk0",
+					"week_index": 0,
+					"phase": "build",
+					"target_volume_m": 39000
+				},
+				{
+					"id": "wk1",
+					"week_index": 1,
+					"phase": "build",
+					"target_volume_m": 39000
+				},
+				{
+					"id": "wk2",
+					"week_index": 2,
+					"phase": "build",
+					"target_volume_m": 39000
+				}
+			],
+			"workouts": [
+				{
+					"id": "n0-a",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-20",
+					"kind": "easy",
+					"target_distance_m": 19500.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n0-b",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-24",
+					"kind": "long",
+					"target_distance_m": 19500.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n1-a",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-27",
+					"kind": "easy",
+					"target_distance_m": 19500.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n1-b",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-31",
+					"kind": "long",
+					"target_distance_m": 19500.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n2-a",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-03",
+					"kind": "easy",
+					"target_distance_m": 19500.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n2-b",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-07",
+					"kind": "long",
+					"target_distance_m": 19500.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				}
+			]
+		},
+		"new_spike": {
+			"plan": {
+				"start_date": "2026-10-19",
+				"end_date": "2026-11-08"
+			},
+			"weeks": [
+				{
+					"id": "wk0",
+					"week_index": 0,
+					"phase": "build",
+					"target_volume_m": 20000
+				},
+				{
+					"id": "wk1",
+					"week_index": 1,
+					"phase": "build",
+					"target_volume_m": 160000
+				},
+				{
+					"id": "wk2",
+					"week_index": 2,
+					"phase": "build",
+					"target_volume_m": 400000
+				}
+			],
+			"workouts": [
+				{
+					"id": "n0-a",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-20",
+					"kind": "easy",
+					"target_distance_m": 10000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n0-b",
+					"week_id": "wk0",
+					"scheduled_date": "2026-10-24",
+					"kind": "long",
+					"target_distance_m": 10000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n1-a",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-27",
+					"kind": "easy",
+					"target_distance_m": 80000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n1-b",
+					"week_id": "wk1",
+					"scheduled_date": "2026-10-31",
+					"kind": "long",
+					"target_distance_m": 80000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n2-a",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-03",
+					"kind": "easy",
+					"target_distance_m": 200000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				},
+				{
+					"id": "n2-b",
+					"week_id": "wk2",
+					"scheduled_date": "2026-11-07",
+					"kind": "long",
+					"target_distance_m": 200000.0,
+					"target_duration_seconds": null,
+					"structure": null,
+					"skipped_at": null,
+					"done": false
+				}
+			]
+		}
+	},
+	"cases": [
+		{
+			"name": "an easy session moved to a free day is fine",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-easy3",
+					"set": {
+						"scheduled_date": "2026-10-23"
+					}
+				},
+				{
+					"id": "w1-rest4",
+					"set": {
+						"scheduled_date": "2026-10-22"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "ok",
+				"codes": []
+			}
+		},
+		{
+			"name": "the same move with two active weeks is unknown, never ok",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 2,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-easy3",
+					"set": {
+						"scheduled_date": "2026-10-23"
+					}
+				},
+				{
+					"id": "w1-rest4",
+					"set": {
+						"scheduled_date": "2026-10-22"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "unknown",
+				"codes": [
+					"history_too_short"
+				]
+			}
+		},
+		{
+			"name": "no recent running at all is unknown",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 0,
+				"active_weeks": 0,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-easy3",
+					"set": {
+						"target_distance_m": 7000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "unknown",
+				"codes": [
+					"history_too_short"
+				]
+			}
+		},
+		{
+			"name": "a week just under 1.3 times its base is fine",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-long6",
+					"set": {
+						"target_distance_m": 29999
+					}
+				}
+			],
+			"expect": {
+				"verdict": "ok",
+				"codes": []
+			}
+		},
+		{
+			"name": "a week at exactly 1.3 times its base needs a yes",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-long6",
+					"set": {
+						"target_distance_m": 30000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"week_load_elevated"
+				]
+			}
+		},
+		{
+			"name": "a week at exactly 1.5 times its base is refused",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-long6",
+					"set": {
+						"target_distance_m": 38000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"week_load_high"
+				]
+			}
+		},
+		{
+			"name": "a planned spike is refused even with too little history",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 0,
+				"active_weeks": 0,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-long6",
+					"set": {
+						"target_distance_m": 60000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"history_too_short",
+					"week_load_high"
+				]
+			}
+		},
+		{
+			"name": "intervals moved beside the long run need a yes",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-interval1",
+					"set": {
+						"scheduled_date": "2026-10-24"
+					}
+				},
+				{
+					"id": "w1-easy5",
+					"set": {
+						"scheduled_date": "2026-10-20"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"hard_days_adjacent"
+				]
+			}
+		},
+		{
+			"name": "an easy day turned into a tempo beside the intervals needs a yes",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-easy3",
+					"set": {
+						"kind": "tempo",
+						"scheduled_date": "2026-10-21"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"hard_days_adjacent"
+				]
+			}
+		},
+		{
+			"name": "skipping one of two hard neighbours is not a new pair",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-interval1",
+					"set": {
+						"skipped_at": "now"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "ok",
+				"codes": []
+			}
+		},
+		{
+			"name": "a missed session moved to today pushes today's into the past",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w0-interval1",
+					"set": {
+						"scheduled_date": "2026-10-15"
+					}
+				},
+				{
+					"id": "w0-easy3",
+					"set": {
+						"scheduled_date": "2026-10-13"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"pushed_into_past"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app's date picker shows the swap; the load check does not name it"
+		},
+		{
+			"name": "a race moved within its week needs a yes",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w3-race6",
+					"set": {
+						"scheduled_date": "2026-11-07"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"race_moved"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app's AI edit cannot move a race at all"
+		},
+		{
+			"name": "more distance in a taper week needs a yes",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w3-easy1",
+					"set": {
+						"target_distance_m": 9000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"more_near_race"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app's AI edit clamps a taper week instead"
+		},
+		{
+			"name": "a day outside the plan week is refused",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-easy3",
+					"set": {
+						"scheduled_date": "2026-10-28"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"outside_plan"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app's editor bounds the day before it grades"
+		},
+		{
+			"name": "an impossible distance is refused",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 0,
+				"active_weeks": 0,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-long6",
+					"set": {
+						"target_distance_m": 400000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"history_too_short",
+					"week_load_high",
+					"workout_invalid"
+				]
+			}
+		},
+		{
+			"name": "easing a week that is already over the limit for this runner is fine",
+			"today": "2026-10-12",
+			"plan": "past",
+			"recent": {
+				"weekly_m": 20000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w2-long6",
+					"set": {
+						"target_distance_m": 6000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "ok",
+				"codes": []
+			}
+		},
+		{
+			"name": "a week already over the limit for this runner cannot be made bigger",
+			"today": "2026-10-15",
+			"plan": "past",
+			"recent": {
+				"weekly_m": 20000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w2-easy3",
+					"set": {
+						"target_distance_m": 9000
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"week_load_high"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app only looks at a band that went up"
+		},
+		{
+			"name": "a hard session today beside one done yesterday needs a yes",
+			"today": "2026-10-21",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-easy3",
+					"set": {
+						"kind": "tempo",
+						"scheduled_date": "2026-10-21"
+					}
+				}
+			],
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"hard_days_adjacent"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app looks at today onwards only"
+		},
+		{
+			"name": "a session set by time counts at the runner's pace",
+			"today": "2026-10-15",
+			"plan": "timed",
+			"recent": {
+				"weekly_m": 10000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "t1-0",
+					"set": {
+						"target_duration_seconds": 7200
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"week_load_high"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app's week volume has no distance to add up"
+		},
+		{
+			"name": "steps longer than the target distance count",
+			"today": "2026-10-15",
+			"plan": "build",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"edits": [
+				{
+					"id": "w1-interval1",
+					"set": {
+						"structure": {
+							"repeats": {
+								"count": 20,
+								"distance_m": 1000,
+								"recovery_distance_m": 500,
+								"recovery_pace": "jog"
+							},
+							"cooldown": {
+								"distance_m": 2000,
+								"pace": "easy"
+							}
+						}
+					}
+				}
+			],
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"week_load_high"
+				]
+			},
+			"app_verdict": "ok",
+			"why_stricter": "the app reads the target distance only"
+		},
+		{
+			"name": "a whole new plan near recent volume is fine",
+			"today": "2026-10-15",
+			"plan": "new_steady",
+			"recent": {
+				"weekly_m": 40000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"whole_plan": true,
+			"expect": {
+				"verdict": "ok",
+				"codes": []
+			}
+		},
+		{
+			"name": "a whole new plan that opens at 1.3 times recent volume needs a yes",
+			"today": "2026-10-15",
+			"plan": "new_steep",
+			"recent": {
+				"weekly_m": 30000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"whole_plan": true,
+			"expect": {
+				"verdict": "confirm",
+				"codes": [
+					"week_load_elevated"
+				]
+			}
+		},
+		{
+			"name": "a whole new plan of 20, 160 and 400 km weeks is refused",
+			"today": "2026-10-15",
+			"plan": "new_spike",
+			"recent": {
+				"weekly_m": 20000,
+				"active_weeks": 4,
+				"sec_per_km": 360
+			},
+			"whole_plan": true,
+			"expect": {
+				"verdict": "refused",
+				"codes": [
+					"week_load_high"
+				]
+			}
+		},
+		{
+			"name": "a whole new plan for a runner with no history is unknown",
+			"today": "2026-10-15",
+			"plan": "new_steady",
+			"recent": {
+				"weekly_m": 3000,
+				"active_weeks": 1,
+				"sec_per_km": 360
+			},
+			"whole_plan": true,
+			"expect": {
+				"verdict": "unknown",
+				"codes": [
+					"history_too_short"
+				]
+			}
+		}
+	]
+}

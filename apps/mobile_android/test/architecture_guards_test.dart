@@ -440,7 +440,7 @@ void main() {
       // with no noise band and no dropout carry, so a flat 10K read ~1,200 m
       // on the run screen and ~38 m on the run-detail screen minutes later.
       // computeRunElevationGain / RunElevationGainAccumulator in
-      // run_altitude.dart are the ONE recorded-run elevation-gain contract
+      // core_models' run_altitude.dart are the ONE recorded-run elevation-gain contract
       // (the barometer-or-GPS series and its band, over core_models'
       // elevation_gain.dart gate + dropout carry); the screen must feed that accumulator, not
       // re-derive the arithmetic or pick a band of its own.
@@ -465,11 +465,6 @@ void main() {
         isFalse,
         reason: 'No hand-rolled elevation sum in _onSnapshot — an ungated '
             'copy re-introduces phantom vert on a flat run.',
-      );
-      expect(
-        source,
-        contains("import '../run_altitude.dart';"),
-        reason: 'The accumulator and its bands live in run_altitude.dart.',
       );
       expect(
         RegExp(r'minDeltaM|kElevationGain\w*MinDeltaM').hasMatch(source),
@@ -606,8 +601,8 @@ void main() {
       );
       expect(
         body,
-        contains('reviewMetadata'),
-        reason: '_inProgressCheckpoint must call WorkoutRunner.reviewMetadata '
+        contains('_workoutMetadata()'),
+        reason: '_inProgressCheckpoint must stamp the workout metadata '
             'so a crashed workout keeps its review on recovery.',
       );
     });
@@ -641,10 +636,22 @@ void main() {
       );
       expect(
         body,
-        contains('reviewMetadata'),
-        reason: '_stop must call WorkoutRunner.reviewMetadata — '
+        contains('_workoutMetadata()'),
+        reason: '_stop must stamp the workout metadata — '
             'keeps the contract symmetric with _saveInProgress.',
       );
+    });
+
+    test('the shared workout metadata carries the review and the planned date',
+        () {
+      final body = _extractMethodBody(
+        source,
+        r'Map<String, dynamic> _workoutMetadata\(\)\s*\{',
+      );
+      expect(body, contains('runner.reviewMetadata('));
+      expect(body, contains('MetadataKeys.planWorkoutDate'),
+          reason: 'without the date, a run started offline from a stale plan '
+              'completes the day its workout was moved to (decisions § 3112)');
     });
 
     test('_stop saves the run BEFORE clearing the in-progress recovery file',
@@ -4010,11 +4017,17 @@ void main() {
         // the fallback to the saved active plan (active_plan_cache.dart), so
         // the deadline lives in the service and the callers await it bare.
         final source = File('lib/training_service.dart').readAsStringSync();
-        final at = source.indexOf('Future<ActivePlanOverview?> fetchActiveOverview()');
+        final at = source.indexOf('Future<ActivePlanOverview?> _readActiveOverview(');
         expect(at, greaterThan(0));
         final body = source.substring(at, source.indexOf('\n  }\n', at));
         expect(body, contains('.timeout(kBackendLoadTimeout)'));
         expect(body, contains('readActivePlanCache('));
+        expect(
+          RegExp(r'_overviewRead = read;').hasMatch(source) &&
+              source.contains('read = _readActiveOverview(uid)'),
+          isTrue,
+          reason: 'fetchActiveOverview must hand out the bounded read',
+        );
         for (final caller in const [
           'lib/screens/run_screen.dart',
           'lib/screens/home_screen.dart',
@@ -5216,6 +5229,18 @@ void main() {
     });
   });
 
+  test('sign-out drops the water taps waiting to be sent', () {
+    // They sit in SharedPreferences, so the OfflineSyncStore scan above
+    // cannot see them (decisions § 3121).
+    final src = File('lib/main.dart').readAsStringSync();
+    final start = src.indexOf('event.event == AuthChangeEvent.signedOut');
+    expect(start, greaterThan(0));
+    expect(
+      src.substring(start, src.indexOf('} else', start + 1)),
+      contains('WaterDays.of(apiNonNull).clear()'),
+    );
+  });
+
   group('a screen-owned OfflineSyncStore is init()ed, never only loadAll()ed',
       () {
     // Reason (followups 2026-08-18): `nutrition_screen.dart` constructed its
@@ -5288,7 +5313,11 @@ void main() {
           if (at < 0) break;
           from = at + 1;
           final before = src.substring(0, at).trimRight();
-          if (before.endsWith('.') || before.endsWith('`')) continue;
+          if (before.endsWith('.') ||
+              before.endsWith('`') ||
+              before.endsWith('await')) {
+            continue;
+          }
           var depth = 0;
           var i = src.indexOf('(', at);
           for (; i < src.length; i++) {

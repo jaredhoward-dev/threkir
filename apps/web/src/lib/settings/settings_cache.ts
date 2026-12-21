@@ -242,18 +242,74 @@ export class InMemoryPrefsCache implements PrefsCache {
 	}
 }
 
+/// Declared here rather than in `training/run_goals.ts`, which reads it: the
+/// root layout loads this module, and must not pull a training one in with it.
+export const RUN_GOALS_KEY = 'run_goals';
+
+/// Asks for a weekly distance goal and lets the server decide whether one is
+/// already set (`merge_my_settings`, 20280308100200). Never stored.
+export const NEW_WEEKLY_GOAL_KEY = 'new_weekly_goal';
+
+/// `new_weekly_goal` over `bag`, as `private.apply_new_weekly_goal` does it.
+export function applyNewWeeklyGoal(bag: PrefsBag, claim: unknown): PrefsBag {
+	if (!isBag(claim)) return bag;
+	const { id, distance_m: distance, entry, extras, moved_id: movedId, if_taken: ifTaken } = claim;
+	if (typeof id !== 'string' || typeof distance !== 'number' || !(distance > 0) || !isBag(entry)) {
+		return bag;
+	}
+	const held = bag[RUN_GOALS_KEY];
+	const goals: PrefsBag = isBag(held) ? { ...held } : {};
+	const extra = isBag(extras) ? extras : null;
+	const figure = bag.weekly_mileage_goal_m;
+	if (!(typeof figure === 'number' && figure > 0)) {
+		const weekly = goals.weekly;
+		if (isBag(weekly) && typeof movedId === 'string') goals[movedId] = weekly;
+		delete goals[id];
+		delete goals.weekly;
+		if (extra !== null) goals.weekly = extra;
+		return { ...bag, weekly_mileage_goal_m: Math.round(distance), [RUN_GOALS_KEY]: goals };
+	}
+	if (ifTaken === 'drop') {
+		if (extra === null || goals.weekly !== undefined) return bag;
+		return { ...bag, [RUN_GOALS_KEY]: { ...goals, weekly: extra } };
+	}
+	return { ...bag, [RUN_GOALS_KEY]: { ...goals, [id]: entry } };
+}
+
+function isBag(v: unknown): v is PrefsBag {
+	return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function mergeKeys(base: PrefsBag, changes: PrefsBag): PrefsBag {
+	const merged: PrefsBag = { ...base };
+	for (const [k, v] of Object.entries(changes)) {
+		if (v === null || v === undefined) delete merged[k];
+		else merged[k] = v;
+	}
+	return merged;
+}
+
 /// Pure merge helper. Mirrors the in-place loop in the prior
 /// `settings.ts: updateUniversal` and the Dart
 /// `SettingsService.applyPrefsChanges`. Keys whose `changes` value is
 /// `null` or `undefined` are removed from the resulting bag; any
 /// concrete value (including `0`, `''`, `false`) wins. Always returns
 /// a fresh map so callers can store it without aliasing the input.
+///
+/// `run_goals` is the one key merged a level down, goal by goal under the same
+/// rule, and `new_weekly_goal` is applied last, as `merge_my_settings` does
+/// (decisions § 3112).
 export function applyPrefsChanges(base: PrefsBag, changes: PrefsBag): PrefsBag {
-	const merged: PrefsBag = { ...base };
+	let merged: PrefsBag = { ...base };
 	for (const [k, v] of Object.entries(changes)) {
+		if (k === NEW_WEEKLY_GOAL_KEY) continue;
 		if (v === null || v === undefined) delete merged[k];
-		else merged[k] = v;
+		else if (k === RUN_GOALS_KEY && isBag(v)) {
+			const held = merged[k];
+			merged[k] = mergeKeys(isBag(held) ? held : {}, v);
+		} else merged[k] = v;
 	}
+	if (NEW_WEEKLY_GOAL_KEY in changes) merged = applyNewWeeklyGoal(merged, changes[NEW_WEEKLY_GOAL_KEY]);
 	return merged;
 }
 

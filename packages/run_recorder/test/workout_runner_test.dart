@@ -1186,4 +1186,50 @@ void main() {
       expect(json, containsPair('status', 'completed'));
     });
   });
+
+  group('an open session (issue #1672 M5)', () {
+    test('never ends by itself, and is complete however long it lasted',
+        () async {
+      final steps = expandWorkoutSteps(
+        structure: null,
+        paces: const {},
+        toleranceSecPerKm: 10,
+        openWhenEmpty: true,
+      );
+      expect(steps.single.open, isTrue);
+      final runner = WorkoutRunner(steps: steps);
+      runner.onSnapshot(const RunSnapshot(
+          elapsed: Duration(seconds: 0), distanceMetres: 0));
+      runner.onSnapshot(const RunSnapshot(
+          elapsed: Duration(hours: 3), distanceMetres: 30000));
+      expect(runner.isComplete, isFalse);
+      expect(runner.progressFraction, 0);
+      expect(runner.adherence(), WorkoutAdherence.completed);
+      runner.dispose();
+    });
+
+    test('is not made up for a caller that did not ask for one', () {
+      expect(
+          expandWorkoutSteps(
+              structure: null, paces: const {}, toleranceSecPerKm: 10),
+          isEmpty);
+    });
+  });
+
+  test('expandWorkoutSteps never throws on a value of the wrong type', () {
+    for (final bad in ['8 km', true, const [1], const {'a': 1}, double.nan]) {
+      expect(
+        () => expandWorkoutSteps(
+          structure: {
+            'warmup': {'distance_m': bad, 'duration_s': bad},
+            'repeats': {'count': bad, 'distance_m': bad},
+            'steady': {'distance_m': 1000},
+          },
+          paces: const {},
+          toleranceSecPerKm: 10,
+        ),
+        returnsNormally,
+      );
+    }
+  });
 }

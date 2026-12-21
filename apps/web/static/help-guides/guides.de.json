@@ -1,5 +1,121 @@
 [
   {
+    "id": "connect-claude",
+    "lang": "de",
+    "title": "Claude mit deinem Training verbinden",
+    "summary": "Lass Claude deine Läufe und deinen Plan lesen, sieh, was es sehen oder ändern kann und was nicht, und entferne seinen Zugriff, wann du willst.",
+    "kind": "how-to",
+    "category": "account",
+    "audience": [
+      "runner"
+    ],
+    "platforms": [
+      "web"
+    ],
+    "routes": [
+      "/settings/integrations",
+      "/oauth/consent"
+    ],
+    "sections": [
+      {
+        "heading": "Claude verbinden",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "Öffne in Claude im Web oder in der Desktop-App die Einstellungen, dann Konnektoren, und füge einen eigenen Konnektor mit dieser Adresse hinzu: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
+              "Wähle Verbinden. Claude schickt dich zu Threkir; melde dich an, wenn du darum gebeten wirst.",
+              "Threkir zeigt, welche App fragt, an welche Adresse du zurückgeschickt wirst und alles, was sie sehen und ändern darf. Erlaube es nur, wenn du das Verbinden selbst von dieser Adresse aus gestartet hast.",
+              "Wähle **Zugriff erlauben**, um zu verbinden, oder **Ablehnen**, um abzubrechen. In beiden Fällen geht es zurück zu Claude."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Nach dem Verbinden kann Claude dein Training in jedem Chat nutzen, auch in der Claude-App auf dem Handy. Frag es zum Beispiel, wie deine Woche gelaufen ist oder was dein Plan für morgen vorsieht."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Verbundene Apps sind für Mitglieder ab 18 Jahren, und du musst dein Alter bei Threkir vorher bestätigt haben. Um Threkir in Claude Code zu nutzen, füge es wie oben in Claude hinzu und melde dich in Claude Code mit demselben Claude-Konto an. Diese Adresse direkt in Claude Code hinzuzufügen funktioniert noch nicht."
+          }
+        ]
+      },
+      {
+        "heading": "Was Claude sehen kann",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Tempo, Bewegungszeit und Bewegungstempo, Höhenmeter, Splits und Runden.",
+              "Deine Wochensummen, deine Ziele, deine Rennen und deine Bestzeiten.",
+              "Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
+              "Deine Mitmach-Einheiten, deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Gym-Routinen.",
+              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Einheit angegeben hast."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Was Claude ändern kann",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Claude kann nur dort etwas ändern, wo Threkir es eingeschaltet hat. Der Zustimmungsbildschirm listet alles auf, sodass du allem einmal zustimmst."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.",
+              "Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat.",
+              "Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Es kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
+              "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
+              "Deine Gym-Routinen: neue anlegen und die selbst angelegten wieder löschen. Routinen, die du erstellt hast, bleiben unverändert."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Was Claude nicht sehen kann",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Deine GPS-Tracks oder wo du gelaufen bist.",
+              "Deine Herzfrequenz.",
+              "Alles aus vier Quellen: Apple Health, Health Connect, Strava und Garmin. Claude erfährt nur wenige Fakten darüber, etwa wie viele in einer Woche ausgelassen wurden, damit es dir sagen kann, wenn welche fehlen.",
+              "Dein Gewicht, deine Größe, dein Alter und dein Geschlecht."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Weil diese vier Quellen ausgelassen werden, können Claudes Wochensummen niedriger sein als die in der App. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht."
+          }
+        ]
+      },
+      {
+        "heading": "Claude trennen",
+        "blocks": [
+          {
+            "type": "steps",
+            "items": [
+              "Öffne im Web [[route:/settings/integrations|Integrationen]] in den Einstellungen.",
+              "Suche unter **Verbundene Apps** Claude, wähle **Zugriff entfernen** und bestätige."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Claude verliert den Zugriff sofort. Um es wieder zu nutzen, verbinde es erneut aus Claude heraus."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "your-data-and-privacy",
+      "import-your-history"
+    ]
+  },
+  {
     "id": "notifications-reactions-and-mentions",
     "lang": "de",
     "title": "Reaktionen, Erwähnungen und deine Benachrichtigungen",

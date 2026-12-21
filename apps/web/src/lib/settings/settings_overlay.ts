@@ -14,6 +14,9 @@ export interface LoadedSettings {
 	/// device's cache (offline on a cold cache), so it holds no setting at all
 	/// rather than the user's. Absent everywhere else.
 	universalUnknown?: true;
+	/// Set when the server could not be read and both bags are this device's
+	/// saved copy, which another device may have changed since.
+	fromCache?: true;
 }
 
 /// device → universal → fallback. Null and undefined fall through to

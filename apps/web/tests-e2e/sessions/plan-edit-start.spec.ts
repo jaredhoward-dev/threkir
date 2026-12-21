@@ -125,6 +125,68 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 		}
 	});
 
+	test('an edit made elsewhere meanwhile is never overwritten unasked, and nothing typed is lost', async ({
+		page
+	}) => {
+		const { id: planId } = await seedPlan([{ position: 0, movement_name: 'Roll Up', reps: 8 }]);
+		const admin = getAdminClient();
+		const storedTitle = async () => {
+			const { data, error } = await admin.from('session_plans').select('title').eq('id', planId).single();
+			if (error) throw error;
+			return data.title;
+		};
+		const changeElsewhere = async (title: string) => {
+			const { error } = await admin
+				.from('session_plans')
+				.update({ title, updated_at: new Date().toISOString() })
+				.eq('id', planId);
+			if (error) throw error;
+		};
+
+		await page.goto(`/sessions/${planId}`);
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		const modal = page.locator('.modal');
+		await expect(modal.locator('.item-card')).toHaveCount(1);
+		await changeElsewhere('From elsewhere');
+
+		const title = modal.getByLabel('Title');
+		await title.fill('Typed here');
+		await modal.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(modal.getByTestId('session-conflict')).toBeVisible();
+		await expect(title).toHaveValue('Typed here');
+		expect(await storedTitle()).toBe('From elsewhere');
+
+		await modal.getByTestId('session-load-latest').click();
+		await expect(title).toHaveValue('From elsewhere');
+		await expect(modal.getByTestId('session-conflict')).toHaveCount(0);
+
+		await changeElsewhere('Changed again');
+		await title.fill('Typed again');
+		await modal.getByRole('button', { name: 'Save', exact: true }).click();
+		await modal.getByTestId('session-keep-mine').click();
+		await expect(modal).toHaveCount(0);
+		expect(await storedTitle()).toBe('Typed again');
+	});
+
+	test('a plan deleted while its editor is open can be saved as a new one', async ({ page }) => {
+		const { id: planId } = await seedPlan([{ position: 0, movement_name: 'Roll Up', reps: 8 }]);
+		await page.goto(`/sessions/${planId}`);
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		const modal = page.locator('.modal');
+		await modal.getByLabel('Title').fill('Rescued plan');
+		const { error } = await getAdminClient().from('session_plans').delete().eq('id', planId);
+		if (error) throw error;
+
+		await modal.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(modal.getByTestId('session-conflict')).toBeVisible();
+		await modal.getByRole('button', { name: 'Save as a new session' }).click();
+
+		await page.waitForURL((url) => /\/sessions\/[0-9a-f-]{36}$/.test(url.pathname) && !url.pathname.endsWith(planId));
+		createdPlanIds.push(page.url().split('/').pop()!);
+		await expect(page.getByRole('heading', { name: 'Rescued plan' })).toBeVisible();
+		await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(1);
+	});
+
 	test('a class event links through to its attached session, where the runner starts', async ({
 		page
 	}) => {

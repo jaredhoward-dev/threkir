@@ -92,7 +92,9 @@ LockScreenStep? lockScreenStep(
   final timed = step.isDurationBased;
   final remaining = timed ? runner.stepRemainingDuration : null;
   final String remainingText;
-  if (remaining != null) {
+  if (step.open) {
+    remainingText = l10n.workoutOpenLength;
+  } else if (remaining != null) {
     remainingText = l10n.runWorkoutRemainingDuration(_clock(remaining));
   } else {
     remainingText = l10n.runWorkoutRemainingDistance(
@@ -104,7 +106,7 @@ LockScreenStep? lockScreenStep(
     name: workoutStepName(step, l10n),
     remainingText: remainingText,
     remaining: remaining,
-    targetText: step.paced
+    targetText: step.gradesPace
         ? l10n.workoutStructAtPace(
             '${UnitFormat.pace(pace, unit)} ${UnitFormat.paceLabel(unit)}')
         : null,

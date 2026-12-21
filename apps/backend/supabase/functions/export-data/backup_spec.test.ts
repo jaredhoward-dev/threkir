@@ -14,6 +14,7 @@ import {
 	BACKUP_VERSION,
 	buildBackupManifest,
 	buildBackupSpecs,
+	connectedAppsSpec,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	orderForTable,
@@ -76,8 +77,12 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// (migration 20280106001446) added park_course_attempts. The saved place
 	// (migration 20280202100000) added user_saved_places. Group runs posted
 	// without a club (issue #1623) added events_authored. The connector's
-	// tool-call record (migration 20280222100000) added mcp_tool_calls.
-	assertEquals(specs.length, 93, `expected 93 specs, got ${specs.length}`);
+	// tool-call record (migration 20280222100000) added mcp_tool_calls. Plan
+	// changes a connected app made (migration 20280309100000) added
+	// plan_changes + plan_change_drafts. Water intake (migration
+	// 20280318100000) added water_intake. Whole plans a
+	// connected app drafted (migration 20280312100000) added training_plan_drafts.
+	assertEquals(specs.length, 97, `expected 97 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -105,6 +110,9 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'device_tokens.json',
 		'sign_in_devices.json',
 		'mcp_tool_calls.json',
+		'plan_changes.json',
+		'plan_change_drafts.json',
+		'training_plan_drafts.json',
 		'live_run_pings.json',
 		'following.json',
 		'followers.json',
@@ -147,6 +155,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'gym_routines.json',
 		'exercises.json',
 		'food_log.json',
+		'water_intake.json',
 		'meal_templates.json',
 		'recipes.json',
 		'nutrition_plans.json',
@@ -901,6 +910,7 @@ Deno.test('every spec is read under a total order so offset paging cannot skip a
 	assertEquals(orderForTable('personal_records'), 'user_id,distance');
 	assertEquals(orderForTable('event_attendees'), 'event_id,user_id,instance_start');
 	assertEquals(orderForTable('food_log'), 'id');
+	assertEquals(orderForTable('water_intake'), 'user_id,day');
 });
 
 Deno.test('avatarCandidatePaths enumerates the stable per-extension avatar set', () => {
@@ -1190,4 +1200,16 @@ Deno.test('the activities the Strava repair holds are read through the service-o
 	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
 	// An RPC has no `id` for orderForTable to fall back on.
 	assertEquals(spec.order, 'run_id');
+});
+
+Deno.test('the apps the subject connected are read through the service-only RPC (issue #1672 N6)', () => {
+	const spec = connectedAppsSpec(TEST_UID);
+	// The same function and entry the Go worker reads (supabase.go,
+	// connectedAppsRPC / connectedAppsEntry).
+	assertEquals(spec.table, 'rpc/export_connected_apps');
+	assertEquals(spec.entry, 'connected_apps.json');
+	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+	assertEquals(spec.order, 'id');
+	// Not a table: the table-spec list must not carry it twice.
+	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
 });

@@ -27,7 +27,7 @@ export interface TemplateSourceEntry {
 	protein_g?: number | null;
 	carbs_g?: number | null;
 	fat_g?: number | null;
-	external_id?: string | null;
+	product_ref?: string | null;
 }
 
 /// One item within a template draft. Mirrors a `meal_template_items` row
@@ -84,7 +84,7 @@ export interface TemplateLogInput {
 	proteinG: number | null;
 	carbsG: number | null;
 	fatG: number | null;
-	externalId: string | null;
+	productRef: string | null;
 }
 
 const SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -140,7 +140,7 @@ export function templateFromEntries(
 			proteinG: numericOrNull(e.protein_g),
 			carbsG: numericOrNull(e.carbs_g),
 			fatG: numericOrNull(e.fat_g),
-			externalId: (e.external_id ?? null) || null,
+			externalId: (e.product_ref ?? null) || null,
 		});
 	}
 	const finalName = (name ?? '').trim() || fallbackName;
@@ -170,6 +170,6 @@ export function entriesFromTemplate(
 		proteinG: it.proteinG,
 		carbsG: it.carbsG,
 		fatG: it.fatG,
-		externalId: it.externalId,
+		productRef: it.externalId,
 	}));
 }

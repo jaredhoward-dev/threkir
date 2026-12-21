@@ -135,7 +135,7 @@
 				sodium_mg: portionMacros.sodiumMg,
 				saturated_fat_g: portionMacros.saturatedFatG,
 				cholesterol_mg: portionMacros.cholesterolMg,
-				external_id: `${picked.source}:${picked.code}`,
+				product_ref: `${picked.source}:${picked.code}`,
 				started_at: startedAt(),
 			});
 			noteModalityData('nutrition');

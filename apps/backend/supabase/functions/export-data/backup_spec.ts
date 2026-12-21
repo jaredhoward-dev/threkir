@@ -29,6 +29,22 @@ export function heldStravaActivitiesSpec(userId: string): BackupTableSpec {
 	};
 }
 
+/**
+ * The apps the subject connected (issue #1672 N6): one row per consent Supabase
+ * Auth keeps, removed ones included with `revoked_at`. The auth schema is not
+ * served over the API, so they are read through a service-only function. The
+ * Go worker reads the same function into the same entry.
+ */
+export function connectedAppsSpec(userId: string): BackupTableSpec {
+	return {
+		entry: 'connected_apps.json',
+		table: 'rpc/export_connected_apps',
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order: 'id',
+	};
+}
+
 /// Offset paging is only stable under a total order, and PostgREST
 /// applies none by default — two pages of an unordered read can repeat
 /// a row and skip another, which in an Art 20 export means a row the
@@ -58,6 +74,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	user_device_settings: 'user_id,device_id',
 	user_follows: 'follower_id,followee_id',
 	user_settings: 'user_id',
+	water_intake: 'user_id,day',
 };
 
 export function orderForTable(table: string): string {
@@ -205,6 +222,9 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		},
 		{ entry: 'sign_in_devices.json', table: 'sign_in_devices', filter: uidEq, select: '*' },
 		{ entry: 'mcp_tool_calls.json', table: 'mcp_tool_calls', filter: uidEq, select: '*' },
+		{ entry: 'plan_changes.json', table: 'plan_changes', filter: uidEq, select: '*' },
+		{ entry: 'plan_change_drafts.json', table: 'plan_change_drafts', filter: uidEq, select: '*' },
+		{ entry: 'training_plan_drafts.json', table: 'training_plan_drafts', filter: uidEq, select: '*' },
 		{ entry: 'live_run_pings.json', table: 'live_run_pings', filter: uidEq, select: '*' },
 		{
 			entry: 'following.json',
@@ -537,6 +557,8 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// food_log — Phase 4 nutrition diary (calories + macros per item,
 		// migration 20261204_001). Owner-scoped Art 20 personal data.
 		{ entry: 'food_log.json', table: 'food_log', filter: uidEq, select: '*' },
+		// water_intake — ml drunk per local day (migration 20280318100000).
+		{ entry: 'water_intake.json', table: 'water_intake', filter: uidEq, select: '*' },
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no

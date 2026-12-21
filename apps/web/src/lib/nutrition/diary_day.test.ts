@@ -8,12 +8,14 @@ import {
 	isDiaryToday,
 	isoDateOf,
 	isWithinWindow,
+	latestDiaryDate,
 	msUntilNextLocalMidnight,
 	parseIsoDate,
 	resolveDiaryDate,
 	stepDiaryDate,
 	trailingDates,
 	waterDayKey,
+	waterKeyDayToIso,
 } from './diary_day';
 
 const NOW = new Date(2026, 7, 13, 14, 22, 9, 250); // Thu 13 Aug 2026, local
@@ -84,6 +86,29 @@ test('isDiaryToday and canStepForward agree on the boundary', () => {
 	assert.equal(isDiaryToday('2026-08-12', NOW), false);
 	assert.equal(canStepForward('2026-08-13', NOW), false);
 	assert.equal(canStepForward('2026-08-12', NOW), true);
+});
+
+test('latestDiaryDate reaches tomorrow only when an entry is dated there', () => {
+	const at = (d: number, h: number) => new Date(2026, 7, d, h).toISOString();
+	assert.equal(latestDiaryDate([], NOW), '2026-08-13');
+	assert.equal(latestDiaryDate([at(13, 23), at(12, 9), null, 'bad'], NOW), '2026-08-13');
+	assert.equal(latestDiaryDate([at(13, 8), at(14, 0)], NOW), '2026-08-14');
+	assert.equal(latestDiaryDate([at(15, 8)], NOW), '2026-08-13');
+	assert.equal(
+		latestDiaryDate([new Date(2027, 0, 1, 7).toISOString()], new Date(2026, 11, 31, 20)),
+		'2027-01-01',
+	);
+});
+
+test('a later last day opens tomorrow and nothing past it', () => {
+	const last = '2026-08-14';
+	assert.equal(resolveDiaryDate('2026-08-14', NOW, last), '2026-08-14');
+	assert.equal(resolveDiaryDate('2026-08-15', NOW, last), '2026-08-13');
+	assert.equal(resolveDiaryDate(null, NOW, last), '2026-08-13');
+	assert.equal(stepDiaryDate('2026-08-13', 1, NOW, last), '2026-08-14');
+	assert.equal(stepDiaryDate('2026-08-14', 1, NOW, last), '2026-08-14');
+	assert.equal(canStepForward('2026-08-13', NOW, last), true);
+	assert.equal(canStepForward('2026-08-14', NOW, last), false);
 });
 
 test('diaryWindow spans local midnight to the next local midnight', () => {
@@ -193,6 +218,15 @@ test('waterDayKey keeps the shipped unpadded shape so no stored count is orphane
 
 test('waterDayKey passes an unusable day through rather than colliding on a fallback', () => {
 	assert.equal(waterDayKey('rubbish'), 'rubbish');
+});
+
+test('waterKeyDayToIso turns a stored water key day back into a padded day', () => {
+	assert.equal(waterKeyDayToIso('2026-8-3'), '2026-08-03');
+	assert.equal(waterKeyDayToIso('2026-12-31'), '2026-12-31');
+	assert.equal(waterKeyDayToIso(waterDayKey('2026-01-09')), '2026-01-09');
+	assert.equal(waterKeyDayToIso('2026-2-30'), null);
+	assert.equal(waterKeyDayToIso('rubbish'), null);
+	assert.equal(waterKeyDayToIso('2026-8-3-1'), null);
 });
 
 test('msUntilNextLocalMidnight lands exactly on the next local midnight', () => {

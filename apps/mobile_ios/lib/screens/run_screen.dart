@@ -6,7 +6,11 @@ import 'dart:ui';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart'
-    show ActivityType, DistanceUnit, PlanWorkoutRow;
+    show
+        ActivityType,
+        DistanceUnit,
+        PlanWorkoutRow,
+        RunElevationGainAccumulator;
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
@@ -91,7 +95,6 @@ import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
 import '../route_markers.dart' show kindSpec, parseTarget;
-import '../run_altitude.dart';
 import '../run_route_request.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
@@ -131,6 +134,7 @@ import '../run_stats.dart';
 import '../share_sheet.dart';
 import '../social_service.dart';
 import '../plan_workout_steps.dart';
+import '../training.dart' show isWorkoutCompleted, toIsoDate;
 import '../training_service.dart';
 import '../fab_clearance.dart';
 import '../widgets/collapsible_panel.dart';
@@ -1288,11 +1292,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       return;
     }
     pendingStartWorkout.value = null;
-    final load = _startStructuredWorkout(wo);
+    final load = _startStructuredWorkout(wo).catchError((Object e) {
+      debugPrint('workout load failed: $e');
+      return true;
+    });
     _workoutLoad = load;
-    unawaited(load
-        .catchError((Object e) => debugPrint('workout load failed: $e'))
-        .whenComplete(() {
+    unawaited(load.whenComplete(() {
       if (identical(_workoutLoad, load)) _workoutLoad = null;
     }));
   }
@@ -1301,8 +1306,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// arrives with it (Today's workout, a plan's Start) waits for the load,
   /// so the runner is armed before the 3-2-1 rather than part-way into the
   /// run; the load ends within [kBackendLoadTimeout] and a failed one leaves
-  /// a plain run to start.
-  Future<void>? _workoutLoad;
+  /// a plain run to start. Resolves false when the workout is no longer what
+  /// the runner asked for, and then nothing starts.
+  Future<bool>? _workoutLoad;
 
   /// A guided-run surface elsewhere in the app armed a script for this
   /// recorder. Resolve the parked id against the library for THIS screen's
@@ -2910,12 +2916,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   Future<void> _runStartChecks() async {
     final load = _workoutLoad;
     if (load != null) {
-      try {
-        await load;
-      } catch (e) {
-        debugPrint('workout load before start failed: $e');
-      }
-      if (!mounted) {
+      final proceed = await load;
+      if (!mounted || !proceed) {
         _startRequested = false;
         return;
       }
@@ -5096,12 +5098,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // Empty map when no runner is active or no plan_workout_id is
     // linked. Mirrors the same call in _finishRun. See docs/followups
     // for the 7d "Crash-checkpoint resume for workouts" item.
-    final runner = _workoutRunner;
-    final activeWorkoutId = _activeWorkoutId ?? widget.initialWorkout?.id;
-    metadata.addAll(
-      runner?.reviewMetadata(planWorkoutId: activeWorkoutId) ??
-          const <String, dynamic>{},
-    );
+    metadata.addAll(_workoutMetadata());
     return cm.Run(
       id: id,
       startedAt: startedAt,
@@ -5499,12 +5496,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // pass-as-prop entry; metadata is written whenever a runner ran.
     // The same helper runs in _saveInProgress so a crashed mid-workout
     // run keeps its review trail on recovery (decisions §7d / followups).
-    final runner = _workoutRunner;
-    final activeWorkoutId = _activeWorkoutId ?? widget.initialWorkout?.id;
-    metadata.addAll(
-      runner?.reviewMetadata(planWorkoutId: activeWorkoutId) ??
-          const <String, dynamic>{},
-    );
+    metadata.addAll(_workoutMetadata());
 
     // Prefer the stable id generated at _begin() over the recorder's
     // stop-time uuid so the saved run matches any incremental in-progress
@@ -6182,28 +6174,68 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       rpeTargetLabel(_l10n, wo.targetRpeMin, wo.targetRpeMax),
       if (hrPrescriptionGate)
         hrTargetLabel(_l10n, wo.targetHrMinBpm, wo.targetHrMaxBpm),
-    ].whereType<String>().toList();
+      // An open session is its note: there is no step to read instead.
+      if (_workoutRunner?.steps.firstOrNull?.open ?? false)
+        wo.notes?.trim(),
+    ].whereType<String>().where((s) => s.isNotEmpty).toList();
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
-  Future<void> _startStructuredWorkout(PlanWorkoutRow wo) async {
-    if (_state != _ScreenState.idle) return;
-    Map<String, int> paces = const {};
+  /// [held] as the plan has it now, or null when it is no longer the session
+  /// the runner asked for: gone from the plan, or "today's workout" that has
+  /// since been moved, done or skipped elsewhere. A workout opened from
+  /// another day is the runner's choice and only picks up its new steps.
+  /// Offline the held copy stands, and the date saved with the run keeps it
+  /// from completing a day it was moved to.
+  Future<PlanWorkoutRow?> _workoutAsPlanned(PlanWorkoutRow held) async {
+    final PlanWorkoutRow? now;
     try {
-      final plan = await widget.training
-          .fetchPlanForWorkout(wo)
-          .timeout(kBackendLoadTimeout);
-      paces = planPaceBag(plan);
+      now = await widget.training.fetchWorkout(held.id).timeout(_startCheckWait);
     } catch (e) {
-      debugPrint('fetchPlanForWorkout failed for ${wo.id}: $e');
+      debugPrint('workout check before start failed: $e');
+      return held;
     }
-    if (!mounted) return;
+    if (now == null) return null;
+    final today = toIsoDate(DateTime.now());
+    if (toIsoDate(held.scheduledDate) != today) return now;
+    final still = toIsoDate(now.scheduledDate) == today &&
+        now.kind != 'rest' &&
+        (!isWorkoutCompleted(now) || isWorkoutCompleted(held)) &&
+        (now.skippedAt == null || held.skippedAt != null);
+    return still ? now : null;
+  }
+
+  /// How long a Start waits to hear whether its workout still stands.
+  static const _startCheckWait = Duration(seconds: 4);
+
+  /// Resolves false when the plan changed under the runner and nothing should
+  /// start.
+  Future<bool> _startStructuredWorkout(PlanWorkoutRow held) async {
+    if (_state != _ScreenState.idle) return true;
+    final planRead = widget.training
+        .fetchPlanForWorkout(held)
+        .timeout(kBackendLoadTimeout)
+        .then<Map<String, int>>(planPaceBag)
+        .catchError((Object e) {
+      debugPrint('fetchPlanForWorkout failed for ${held.id}: $e');
+      return const <String, int>{};
+    });
+    final wo = await _workoutAsPlanned(held);
+    if (!mounted) return false;
+    if (wo == null) {
+      showTopBanner(context, _l10n.runWorkoutPlanChanged);
+      widget.training.serverMayHaveChanged();
+      return false;
+    }
+    final paces = await planRead;
+    if (!mounted) return false;
+    if (_state != _ScreenState.idle) return true;
     final steps = expandPlanWorkoutSteps(wo, paces: paces);
     if (steps.isEmpty) {
       if (mounted) {
         showTopBanner(context, _l10n.runWorkoutNoStructure);
       }
-      return;
+      return true;
     }
     _workoutEventsSub?.cancel();
     _workoutRunner?.dispose();
@@ -6218,6 +6250,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (mounted) {
       showTopBanner(context, _l10n.runWorkoutLoaded(steps.length));
     }
+    return true;
+  }
+
+  /// The planned-workout link and review trail a run carries, for the crash
+  /// checkpoint and the final save alike. Empty when no workout is loaded.
+  Map<String, dynamic> _workoutMetadata() {
+    final runner = _workoutRunner;
+    final row = _activeWorkoutRow ?? widget.initialWorkout;
+    if (runner == null || row == null) return const <String, dynamic>{};
+    return <String, dynamic>{
+      ...runner.reviewMetadata(planWorkoutId: _activeWorkoutId ?? row.id),
+      cm.MetadataKeys.planWorkoutDate: toIsoDate(row.scheduledDate),
+    };
   }
 
   /// Drop the loaded workout: runner, its event subscription, the band and

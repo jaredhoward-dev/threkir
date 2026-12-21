@@ -143,15 +143,17 @@ class _Band extends StatelessWidget {
                 child: Text(
                   // A walk-run step has no pace target: the easy pace it
                   // carries is only the plan's distance estimate.
-                  step.paced
+                  step.gradesPace && !step.open
                       ? l10n.runWorkoutStepHeader(
                           workoutStepName(step, l10n),
-                          _fmtTarget(step),
+                          _fmtTarget(l10n, step),
                           fmtPace(step.targetPaceSecPerKm),
                         )
                       : l10n.runWorkoutStepHeaderUnpaced(
                           workoutStepName(step, l10n),
-                          _fmtTarget(step),
+                          step.unknownPace == null
+                              ? _fmtTarget(l10n, step)
+                              : '${_fmtTarget(l10n, step)} · ${l10n.workoutUnknownPace(step.unknownPace!)}',
                         ),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w600,
@@ -159,7 +161,7 @@ class _Band extends StatelessWidget {
                 ),
               ),
               // A walk-run step is effort-led: no target to be on or off.
-              if (step.paced)
+              if (step.gradesPace)
                 _PacePip(adherence: state.adherence, delta: _delta(step)),
             ],
           ),
@@ -311,7 +313,8 @@ class _Band extends StatelessWidget {
   // "Rep 3/6 · 400 m" or "Stride · 30s" depending on the step's axis.
   // Picks one or the other so the band header doesn't grow on duration
   // steps (the time target IS the size signal).
-  static String _fmtTarget(WorkoutStep step) {
+  static String _fmtTarget(AppLocalizations l10n, WorkoutStep step) {
+    if (step.open) return l10n.workoutOpenLength;
     if (step.isDurationBased) {
       return _fmtDuration(Duration(seconds: step.targetDurationSec!));
     }
@@ -319,6 +322,7 @@ class _Band extends StatelessWidget {
   }
 
   String _fmtRemaining(AppLocalizations l10n, WorkoutStep step) {
+    if (step.open) return '';
     if (step.isDurationBased) {
       return l10n.runWorkoutRemainingDuration(
           _fmtDuration(state.remainingDuration));

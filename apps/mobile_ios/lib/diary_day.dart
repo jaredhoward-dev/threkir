@@ -16,10 +16,12 @@
 ///   hiding the last hour's entries ([decisions.md § 589] — that exact bug was
 ///   fixed in the mobile nutrition day window). Every step here goes through
 ///   `DateTime(y, m, d + n)`, which normalises through the calendar.
-/// - **The diary never shows a future day.** A `started_at` in the future sits
-///   outside every "today" window the rings, the Home card and the Coach
-///   context read, so a stale viewed day resolves to today rather than to a day
-///   nobody can have eaten.
+/// - **The diary ends today, unless an entry is dated tomorrow.** A `started_at`
+///   in the future sits outside every "today" window the rings, the Home card
+///   and the Coach context read, so a stale viewed day resolves to today. Claude
+///   may log up to a day ahead, though, and an entry the diary could not open
+///   could not be read, fixed or deleted either, so a caller that knows of one
+///   passes [latestDiaryDate] as the last day to show.
 ///
 /// The web sibling's `DIARY_DATE_PARAM` is web routing (`/nutrition?date=`) and
 /// has no mobile analogue; everything else is mirrored function for function.
@@ -74,25 +76,41 @@ CalendarDate? parseIsoDate(String? iso) {
   return CalendarDate(y, m, d);
 }
 
+/// The last day the diary can open: tomorrow when one of [startedAts] falls on
+/// it, else today. Never further: nothing logs more than a day ahead, so a
+/// later date is a wrong clock.
+String latestDiaryDate(Iterable<String?> startedAts, DateTime now) {
+  final l = now.toLocal();
+  final tomorrow = isoDateOf(DateTime(l.year, l.month, l.day + 1));
+  final window = diaryWindow(tomorrow);
+  if (window != null && startedAts.any((at) => isWithinWindow(at, window))) {
+    return tomorrow;
+  }
+  return isoDateOf(now);
+}
+
 /// The day the diary should show for a stored or restored value: it, when it is
-/// a real, non-future calendar date, else today. Fail-safe by design — a stale
+/// a real calendar date no later than [latest], else today. Fail-safe by
+/// design — a stale
 /// value lands on today rather than on an empty day the user cannot explain.
-String resolveDiaryDate(String? iso, DateTime now) {
+String resolveDiaryDate(String? iso, DateTime now, [String? latest]) {
   final today = isoDateOf(now);
   if (parseIsoDate(iso) == null) return today;
   // Zero-padded fixed-width dates sort lexicographically in calendar order, so
   // a string compare is the whole future test.
-  return iso!.compareTo(today) > 0 ? today : iso;
+  return iso!.compareTo(latest ?? today) > 0 ? today : iso;
 }
 
 /// [iso] moved [deltaDays] calendar days, clamped so the diary never steps past
-/// today. An unparseable input resolves to today.
-String stepDiaryDate(String iso, int deltaDays, DateTime now) {
+/// [latest] (today by default). An unparseable input resolves to today.
+String stepDiaryDate(String iso, int deltaDays, DateTime now,
+    [String? latest]) {
   final today = isoDateOf(now);
   final base = parseIsoDate(iso);
   if (base == null) return today;
   final stepped = isoDateOf(DateTime(base.y, base.m, base.d + deltaDays));
-  return stepped.compareTo(today) > 0 ? today : stepped;
+  final last = latest ?? today;
+  return stepped.compareTo(last) > 0 ? last : stepped;
 }
 
 bool isDiaryToday(String iso, DateTime now) => iso == isoDateOf(now);
@@ -110,10 +128,10 @@ int msUntilNextLocalMidnight(DateTime now) {
   return next.difference(l).inMilliseconds;
 }
 
-/// Whether the diary can step forward — false on today, and on any day a stale
-/// value resolved forward to today.
-bool canStepForward(String iso, DateTime now) =>
-    iso.compareTo(isoDateOf(now)) < 0;
+/// Whether the diary can step forward — false on [latest] (today by default),
+/// and on any day a stale value resolved forward to today.
+bool canStepForward(String iso, DateTime now, [String? latest]) =>
+    iso.compareTo(latest ?? isoDateOf(now)) < 0;
 
 class DiaryWindow {
   /// Inclusive start instant (local midnight of the window's first day).
@@ -165,8 +183,8 @@ List<String> trailingDates(String iso, int n) {
 
 /// The `started_at` an entry logged while viewing [iso] should carry.
 ///
-/// On today it is simply now, so meal ordering keeps its real clock time. On a
-/// past day it is the same wall-clock time on that date: inside the day in
+/// On today it is simply now, so meal ordering keeps its real clock time. On
+/// another day it is the same wall-clock time on that date: inside the day in
 /// every case, and monotonic across a logging session so several back-filled
 /// items keep the order they were entered. On a spring-forward date a
 /// non-existent local time normalises forward an hour — still the same day,
@@ -196,4 +214,14 @@ String waterDayKey(String iso) {
   final base = parseIsoDate(iso);
   if (base == null) return iso;
   return '${base.y}-${base.m}-${base.d}';
+}
+
+/// The padded `YYYY-MM-DD` day a [waterDayKey] names, or null when it names
+/// no real day. Used once, to move this device's counts to the account.
+String? waterKeyDayToIso(String dayKey) {
+  final match = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$').firstMatch(dayKey);
+  if (match == null) return null;
+  final iso = '${match.group(1)}-${match.group(2)!.padLeft(2, '0')}-'
+      '${match.group(3)!.padLeft(2, '0')}';
+  return parseIsoDate(iso) == null ? null : iso;
 }

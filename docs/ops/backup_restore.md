@@ -202,6 +202,10 @@ phone lays its unsent changes over the server's rows. Phone backups made before
 2026-12-17 wrapped each entry as the phone's own store does (`{row, sets,
 sync_state}`); both readers take either.
 
+A food entry's catalogue product is `product_ref`. Files made before migration
+`20280304100000` hold it in `external_id`, and it moves across on restore, so a
+product logged since does not block the old rows.
+
 ## Which id a restored row gets
 
 `exported_by_user_id` names the account every id in the archive belongs to.

@@ -27,7 +27,8 @@ import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
  *
  * Cleanup: clear the user-scoped localStorage key in afterEach so the
  * planted goals do not survive into the next spec. Goals are
- * localStorage-only (see lib/training/goals.ts) — no Supabase rows to scrub.
+ * two settings on the server (see lib/training/run_goals.ts), both put back
+ * after each test.
  */
 
 const GOAL_KEY = `run_app.goals_v1:${USER_A.id}`;
@@ -35,7 +36,8 @@ const GOAL_KEY = `run_app.goals_v1:${USER_A.id}`;
 test.describe('/dashboard Goals — CRUD UI', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	let savedWeeklyMileageGoal: number | null | undefined = undefined;
+	let savedGoals: Record<string, unknown> = {};
+	const GOAL_SETTINGS = ['weekly_mileage_goal_m', 'run_goals'];
 	// The seed's now()-relative "Morning easy 8K" run lifts a freshly
 	// planted current-week goal off 0% (it'd read 32% / a non-zero run
 	// count), so clear the current week per test and restore the seed run
@@ -45,11 +47,9 @@ test.describe('/dashboard Goals — CRUD UI', () => {
 	test.beforeEach(async ({ context }) => {
 		await acceptCookieConsent(context, { [GOAL_KEY]: null, 'run_app.goals_v1': null });
 
-		// The seed sets `weekly_mileage_goal_m=50000` on runner@test.com,
-		// which the dashboard surfaces as a synthetic Weekly distance
-		// goal. That hides the empty-state card and confuses the
-		// `.goal-card` count. Snapshot + temporarily strip the key for
-		// the duration of the test; restore in afterEach.
+		// The seed sets `weekly_mileage_goal_m=50000` on runner@test.com, which
+		// is a goal card of its own. Take both goal settings away for the test;
+		// afterEach puts them back.
 		const admin = getAdminClient();
 		const { data } = await admin
 			.from('user_settings')
@@ -57,9 +57,12 @@ test.describe('/dashboard Goals — CRUD UI', () => {
 			.eq('user_id', USER_A.id)
 			.maybeSingle();
 		const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
-		savedWeeklyMileageGoal = prefs.weekly_mileage_goal_m as number | undefined;
+		savedGoals = {};
 		const nextPrefs: Record<string, unknown> = { ...prefs };
-		delete nextPrefs.weekly_mileage_goal_m;
+		for (const key of GOAL_SETTINGS) {
+			if (key in prefs) savedGoals[key] = prefs[key];
+			delete nextPrefs[key];
+		}
 		await admin
 			.from('user_settings')
 			.update({ prefs: nextPrefs })
@@ -82,11 +85,8 @@ test.describe('/dashboard Goals — CRUD UI', () => {
 			.eq('user_id', USER_A.id)
 			.maybeSingle();
 		const prefs = (data?.prefs ?? {}) as Record<string, unknown>;
-		if (savedWeeklyMileageGoal != null) {
-			prefs.weekly_mileage_goal_m = savedWeeklyMileageGoal;
-		} else {
-			delete prefs.weekly_mileage_goal_m;
-		}
+		for (const key of GOAL_SETTINGS) delete prefs[key];
+		Object.assign(prefs, savedGoals);
 		await admin
 			.from('user_settings')
 			.update({ prefs })
@@ -213,5 +213,27 @@ test.describe('/dashboard Goals — CRUD UI', () => {
 		await expect(confirm).toBeVisible({ timeout: 5_000 });
 		await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
 		await expect(page.locator('.goal-card')).toHaveCount(0);
+	});
+
+	test('goals kept in this browser move to the account once', async ({ page, context }) => {
+		await setStorageOnLoad(context, {
+			local: {
+				[GOAL_KEY]: JSON.stringify([
+					{ id: 'old-week', period: 'week', distance_m: 25_000 },
+					{ id: 'old-month', period: 'month', run_count: 12 },
+				]),
+			},
+		});
+		await page.goto('/dashboard/progress');
+		await expect(page.locator('.goal-card')).toHaveCount(2, { timeout: 10_000 });
+
+		const { data } = await getAdminClient()
+			.from('user_settings')
+			.select('prefs')
+			.eq('user_id', USER_A.id)
+			.single();
+		const prefs = data?.prefs as Record<string, unknown>;
+		expect(prefs.weekly_mileage_goal_m).toBe(25_000);
+		expect(prefs.run_goals).toEqual({ 'old-month': { period: 'month', run_count: 12 } });
 	});
 });

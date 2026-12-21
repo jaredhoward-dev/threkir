@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../health_consent_gate.dart';
@@ -31,12 +30,14 @@ import '../nutrition_budget.dart';
 import '../nutrition_targets.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
+import '../water_days.dart';
 import '../undo_queue.dart';
 import '../recipe.dart';
 import '../nutrition_totals.dart';
 import '../nutrition_week.dart';
 import '../settings_sync.dart';
 import '../widgets/nutrition_log_sheet.dart';
+import '../widgets/food_estimate_badge.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/text_measure.dart';
 import '../widgets/top_banner.dart';
@@ -149,7 +150,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// the phone is offline) null means "not known", and asking for body
   /// metrics the runner may have given already would be wrong.
   bool _targetsKnown = false;
-  int _waterMl = 0;
+  late WaterDays _water;
   double? _weightKg;
 
   /// Owned offline-first cache for saved meal templates (mirrors how
@@ -184,6 +185,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     widget.store.addListener(_onStoreChange);
     _templateStore.addListener(_onStoreChange);
     _recipeStore.addListener(_onStoreChange);
+    _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
     _loadWater();
     _initOwnedStores();
     _refresh();
@@ -237,32 +239,46 @@ class _NutritionScreenState extends State<NutritionScreen>
   void dispose() {
     _midnightRoll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    _water.removeListener(_onWaterChange);
     widget.store.removeListener(_onStoreChange);
     _templateStore.removeListener(_onStoreChange);
     _recipeStore.removeListener(_onStoreChange);
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(NutritionScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (identical(oldWidget.api, widget.api)) return;
+    _water.removeListener(_onWaterChange);
+    _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
+    _loadWater();
+  }
+
   void _onStoreChange() {
     if (mounted) setState(() {});
   }
 
-  String _waterKey() {
-    // User-scoped (issue #231): a shared device's next account must not
-    // inherit — or increment — the prior account's water count.
-    final uid = widget.api?.userId ?? 'anon';
-    return 'water_ml_${uid}_${waterDayKey(_viewDate)}';
+  void _onWaterChange() {
+    if (!mounted) return;
+    setState(() {});
+    if (_water.takeRefused()) {
+      showTopBanner(
+          context, AppLocalizations.of(context).nutritionWaterSaveFailed);
+    }
   }
 
-  Future<void> _loadWater() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (mounted) setState(() => _waterMl = prefs.getInt(_waterKey()) ?? 0);
-  }
+  Future<void> _loadWater() => _water.load(_viewDate);
 
-  Future<void> _setWater(int ml) async {
-    setState(() => _waterMl = ml);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_waterKey(), ml);
+  Future<void> _changeWater(int deltaMl) async {
+    try {
+      await _water.change(_viewDate, deltaMl);
+    } catch (e) {
+      debugPrint('nutrition_screen: water save failed: ${safeErrorLabel(e)}');
+      if (!mounted) return;
+      showTopBanner(
+          context, AppLocalizations.of(context).nutritionWaterSaveFailed);
+    }
   }
 
   /// The day the user explicitly stepped to, or null while the diary is
@@ -277,7 +293,23 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// identity, never an instant: it is only ever assigned from the `diary_day`
   /// helpers, which step through `DateTime(y, m, d + n)` so a 23- or 25-hour
   /// DST day cannot repeat or skip one.
-  String get _viewDate => resolveDiaryDate(_pinnedDate, DateTime.now());
+  String get _viewDate =>
+      resolveDiaryDate(_pinnedDate, DateTime.now(), _latestDate);
+
+  /// The store is newest first, so only the rows past today are read.
+  String get _latestDate {
+    final now = DateTime.now();
+    final today = isoDateOf(now);
+    return latestDiaryDate(
+      widget.store.rows
+          .map((r) => r['started_at'] as String?)
+          .takeWhile((at) {
+        final t = at == null ? null : DateTime.tryParse(at);
+        return t != null && isoDateOf(t).compareTo(today) > 0;
+      }),
+      now,
+    );
+  }
 
   /// The day the resident cache (`_targets`, `_exerciseMinutes`, the store
   /// window) was last filled for. Resuming after it has rolled re-fetches.
@@ -316,7 +348,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     // A sleeping device is not obliged to have run the timer on time, so
     // resume re-arms it and catches up on whatever it missed.
     _armMidnightRoll();
-    if (_viewDate == _loadedDay) return;
+    if (_viewDate == _loadedDay) {
+      unawaited(_water.send());
+      return;
+    }
     _loadWater();
     _refresh();
   }
@@ -543,7 +578,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             proteinG: e.proteinG,
             carbsG: e.carbsG,
             fatG: e.fatG,
-            externalId: e.externalId,
+            productRef: e.productRef,
           ),
       ],
     );
@@ -623,6 +658,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           proteinG: it.proteinG,
           carbsG: it.carbsG,
           fatG: it.fatG,
+          productRef: it.productRef,
         );
       }
       await _maybeSync();
@@ -819,7 +855,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             proteinG: e.proteinG,
             carbsG: e.carbsG,
             fatG: e.fatG,
-            externalId: e.externalId,
+            productRef: e.productRef,
           ),
       ],
     );
@@ -1182,9 +1218,9 @@ class _NutritionScreenState extends State<NutritionScreen>
               IconButton(
                 icon: const Icon(Icons.chevron_right),
                 tooltip: l10n.nutritionDayNext,
-                onPressed: canStepForward(_viewDate, now)
-                    ? () =>
-                        _goToDay(stepDiaryDate(_viewDate, 1, DateTime.now()))
+                onPressed: canStepForward(_viewDate, now, _latestDate)
+                    ? () => _goToDay(stepDiaryDate(
+                        _viewDate, 1, DateTime.now(), _latestDate))
                     : null,
               ),
               if (!_viewingToday)
@@ -1652,10 +1688,13 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   Widget _waterCard(ThemeData theme, AppLocalizations l10n) {
     final tag = localeToTag(Localizations.localeOf(context));
-    final units = (_waterMl / _waterUnitMl).round();
+    final day = _viewDate;
+    final knownMl = _water.mlOf(day);
+    final failed = _water.failedOf(day);
+    final waterMl = knownMl ?? 0;
     final targetMl = hydrationTargetMl(_weightKg, _exerciseMinutes);
-    final budget = hydrationBudget(_waterMl, targetMl);
-    final drunkPips = (_waterMl / _waterUnitMl).round();
+    final budget = hydrationBudget(waterMl, targetMl);
+    final drunkPips = (waterMl / _waterUnitMl).round();
     // Goal-relative: enough pips to span the goal, but never fewer than the
     // amount already drunk (or a sensible floor of 8).
     final pipCount = [
@@ -1681,65 +1720,93 @@ class _NutritionScreenState extends State<NutritionScreen>
             runSpacing: 4,
             children: [
               Text(l10n.nutritionWater, style: theme.textTheme.titleSmall),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    l10n.nutritionWaterAmount(
-                      _litres(_waterMl, tag),
-                      _litres(targetMl, tag),
+              if (knownMl != null)
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10n.nutritionWaterAmount(
+                        _litres(waterMl, tag),
+                        _litres(targetMl, tag),
+                      ),
+                      style: theme.textTheme.bodyMedium,
                     ),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  _waterChip(theme, l10n, budget, tag),
-                  // Here rather than between the pips and +, where at 2x
-                  // it left the pips no room beside two 48 dp buttons.
-                  Text('$units × 250 ml', style: theme.textTheme.bodySmall),
-                ],
-              ),
+                    _waterChip(theme, l10n, budget, tag),
+                    // Here rather than between the pips and +, where at 2x
+                    // it left the pips no room beside two 48 dp buttons.
+                    Text('$drunkPips × 250 ml', style: theme.textTheme.bodySmall),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.remove),
-                tooltip: l10n.nutritionWaterRemove,
-                onPressed: _waterMl <= 0
-                    ? null
-                    : () => _setWater(math.max(0, _waterMl - _waterUnitMl)),
-              ),
-              Expanded(
-                child: Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    for (var i = 0; i < pipCount; i++)
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: i < drunkPips
-                              ? (budget.reached
-                                  ? theme.colorScheme.secondary
-                                  : theme.colorScheme.primary)
-                              : theme.colorScheme.surfaceContainerHighest,
-                        ),
-                      ),
-                  ],
+          if (failed)
+            Wrap(
+              key: const Key('nutritionWaterLoadFailed'),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(l10n.nutritionWaterLoadFailed),
+                TextButton(
+                  onPressed: _loadWater,
+                  child: Text(l10n.errorStateRetry),
                 ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add),
-                tooltip: l10n.nutritionWaterAdd,
-                onPressed: () => _setWater(_waterMl + _waterUnitMl),
-              ),
-            ],
-          ),
-
+                // A glass drunk on a new day with no signal is kept, though
+                // the day's count is not known yet.
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: l10n.nutritionWaterAdd,
+                  onPressed: () => _changeWater(_waterUnitMl),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.remove),
+                  tooltip: l10n.nutritionWaterRemove,
+                  onPressed: waterMl <= 0
+                      ? null
+                      : () => _changeWater(-_waterUnitMl),
+                ),
+                Expanded(
+                  child: Wrap(
+                    spacing: 4,
+                    runSpacing: 4,
+                    children: [
+                      for (var i = 0; i < pipCount; i++)
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: i < drunkPips
+                                ? (budget.reached
+                                    ? theme.colorScheme.secondary
+                                    : theme.colorScheme.primary)
+                                : theme.colorScheme.surfaceContainerHighest,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.add),
+                  tooltip: l10n.nutritionWaterAdd,
+                  onPressed: () => _changeWater(_waterUnitMl),
+                ),
+              ],
+            ),
+          if (_water.waitingOf(day))
+            Text(
+              l10n.commonSavedOnPhone,
+              key: const Key('nutritionWaterWaiting'),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
         ],
       ),
     );
@@ -1808,6 +1875,7 @@ class _NutritionScreenState extends State<NutritionScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(e.itemName, style: theme.textTheme.bodyMedium),
+                        if (e.isEstimate) const FoodEstimateBadge(),
                         Text(
                           _macroLine(e),
                           style: theme.textTheme.bodySmall

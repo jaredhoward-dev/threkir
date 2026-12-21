@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-19';
+	const lastUpdated = '2026-12-20';
 
 	let { data } = $props();
 </script>
@@ -376,20 +376,43 @@
 		Protocol (MCP), and ask it about your training. This is off until you connect it yourself: you
 		start the connection in the assistant, sign in to Threkir, and approve it on Threkir's consent
 		screen, which names the assistant and what it will be able to read. Nothing is sent before you
-		approve. Once connected, the assistant can read, when you ask it something:
+		approve. It is only for members aged 18 and over: Threkir checks the date of birth and age
+		confirmation already on your account, and sends neither to the assistant. Once connected, the
+		assistant can read, when you ask it something:
 	</p>
 	<ul>
 		<li>
-			<strong>Run summaries</strong>: the date, activity type, distance, duration, pace, elevation
-			gain, and whether you finished or did not finish (DNF).
+			<strong>Run summaries</strong>: the date, activity type, distance, duration, pace, moving
+			time and moving pace, elevation gain, the distance, pace and climb of each kilometre and mile
+			(worked out on our servers from your GPS track; the track itself is never sent), the distance
+			and time of each lap you marked, whether the run was typed in by hand, and
+			whether you finished or did not finish (DNF).
 		</li>
-		<li><strong>Weekly totals</strong> of your distance and time.</li>
-		<li><strong>Your current training plan</strong> and its upcoming workouts.</li>
+		<li><strong>Weekly totals</strong> of your distance and time, and the planned workouts you marked
+			done without a run.</li>
+		<li data-testid="ai-connector-plan">
+			<strong>Your training plans</strong>, active or paused: their past and upcoming workouts,
+			each with its date, targets, steps and notes, whether it was done, skipped or missed, and
+			which of your runs completed it; and whether you, a coach or a template wrote the plan. The
+			notes can be ones you wrote or ones a coach or the author of a template wrote. A note that
+			mentions heart rate is held back whole, and heart-rate targets are never sent. If a run the
+			assistant cannot read completed a workout, it learns only that the workout was done.
+		</li>
 		<li><strong>Races</strong> you are training for.</li>
+		<li data-testid="ai-connector-goals">
+			<strong>Your goals</strong>: your weekly distance goal, your other run goals (their period,
+			title and targets), and the goal race and target time of each active or paused training plan.
+		</li>
 		<li><strong>Personal records</strong>.</li>
 		<li>
 			<strong>Follow-along sessions</strong>: your session plans and the sessions you have
 			completed.
+		</li>
+		<li data-testid="ai-connector-gym">
+			<strong>Your gym log</strong>: the gym workouts you logged, each with its date, title,
+			duration and every set (exercise, set type, reps, load, effort and time), and your gym
+			routines with their exercises and planned sets. A title or note that mentions heart rate is
+			held back. Routines a club owns are not sent.
 		</li>
 		<li>
 			<strong>Your session check-in scores, only if you have given health-data consent</strong>:
@@ -399,16 +422,26 @@
 		</li>
 		<li>
 			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
-			date and time, meal, food name, calories, protein, carbs and fat, and each day's totals.
-			Your food log is health data; without that consent, or once you withdraw it, the assistant
-			cannot read it.
+			date and time, meal, food name, calories, protein, carbs, fat and any other nutrients it
+			carries, and each day's totals; the water you logged each day; and <strong>your daily nutrition targets</strong> (calories,
+			protein, carbs and fat) and what is left of them. We work the targets out from your latest
+			weight, height, age, sex, activity level and goal, the day's workouts and any nutrition plan
+			you follow, and send only the targets, never those details, though your protein target
+			follows your weight. This is health data; without that consent, or once you withdraw it, the
+			assistant cannot read it.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-never">
 		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
-		write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
+		write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
 		anything about your payments or
-		subscription.
+		subscription. So that a total is not read as complete when it is not, it is told how many
+		Strava, Garmin, Apple Health and Health Connect activities were left out of each week, of the
+		day it works out nutrition targets for, and of the recent weeks a change to your planned
+		workouts is checked against; whether one of them holds a faster time at a record distance;
+		that one of them completed a planned workout, which tells it one happened that day; and,
+		when it tries to log a run, that one of them overlaps it, which stops the run being
+		logged. It is told nothing else about them.
 	</p>
 	<p data-testid="ai-connector-writes">
 		It can change only the following, each only once we switch it on, and only when you ask it to:
@@ -419,19 +452,38 @@
 			delete one of yours. Deleting a plan does not delete the follow-along sessions you already
 			did with it.
 		</li>
+		<li data-testid="ai-connector-gym-writes">
+			<strong>Your gym routines</strong>: it can create a gym routine, with its exercises and each
+			set's reps, load, effort and rest, and delete a routine it created. It cannot edit or delete
+			routines you made, and cannot change your logged gym workouts.
+		</li>
 		<li data-testid="ai-connector-writes-training">
 			<strong>Your training</strong>: it can log a run, walk, hike or ride you tell it you did, with
 			its date, distance, time and climb but no GPS track or heart rate, saved with your default
 			visibility for new runs (so if that is public, anyone can see the run and your followers are
-			notified, as when you add one yourself); and it can move one of your planned workouts to
-			another day of the same plan week, as you can in the app. It cannot delete or edit a run.
+			notified, as when you add one yourself); and it can change your planned workouts: move,
+			edit, add or skip them, or bring back one it skipped. Each change is drafted and checked
+			before it is saved, we keep a record of it, and you can undo it until the workout is done or
+			changed again. If your coach gave you the plan, the change goes to your
+			coach first unless you choose to apply it yourself, and then your coach is told. It can also
+			draft a whole new training plan, made by our plan generator or written by the assistant; we
+			check it the same way, and it starts only when you start it yourself in the app, which may end
+			a plan it overlaps once you agree. It cannot delete or edit a run.
+		</li>
+		<li data-testid="ai-connector-writes-goals">
+			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
+			weekly distance goal and your other run goals, and it is told how to undo each change. It
+			cannot change your plan's goal race or target time except by changing the plan. It cannot
+			change any other setting.
 		</li>
 		<li data-testid="ai-connector-food-writes">
 			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,
-			with each food's name, the meal, the time, calories, protein, carbs and fat. What it logs is
-			private to you, as every food log entry is. It cannot edit or delete entries already in your
-			food log, and cannot log a meal more than a day ahead or more than 30 days back. Without that
-			consent, or once you withdraw it, it cannot add anything to your food log.
+			with each food's name, the meal, the time, calories, protein, carbs, fat and other nutrients,
+			and whether the amounts are an estimate. What it logs is private to you, as every food log
+			entry is. It can change or delete an entry it added in the last 30 days. It cannot edit or
+			delete entries you logged yourself, and cannot log a meal more than a day ahead or more than
+			30 days back. Without that consent, or once you withdraw it, it cannot add, change or delete
+			anything in your food log.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-writes-limits">

@@ -7,6 +7,7 @@
 import type { AuthOAuthServerApi, OAuthGrant } from '@supabase/supabase-js';
 import type { MessageKey } from '../i18n/messages';
 import { dbError } from '../core/supabase_error';
+import { clientDisplayName } from './client_name';
 
 export type OAuthServerClient = { auth: { oauth: AuthOAuthServerApi } };
 
@@ -84,7 +85,9 @@ export function nameHostMismatch(clientName: string, host: string): boolean {
 /// food log (`mcp_food_log`, decisions § 3038), the session plan writes
 /// (`mcp_plan_write`, decisions § 3042), food logging (`mcp_food_write`
 /// with `mcp_food_log` and health-data consent, decisions § 3044) and the
-/// training writes (`mcp_training_write`, decisions § 3045). A runner approves the whole of it
+/// training writes (`mcp_training_write`, decisions § 3045), the goals
+/// (`mcp_goal_write`, decisions § 3119) and the gym routine writes
+/// (`mcp_gym_write`, decisions § 3118). A runner approves the whole of it
 /// once, so a flag switched on later reaches nothing they were not shown.
 export type AccessLine = {
 	heading: MessageKey;
@@ -101,13 +104,42 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.canPlan',
 		'oauthConsent.canRaces',
 		'oauthConsent.canRecords',
+		'oauthConsent.canGoals',
 		'oauthConsent.canSessions',
+		'oauthConsent.canGym',
 		'oauthConsent.canSessionCheckin',
 		'oauthConsent.canFoodLog',
 	],
-	change: ['oauthConsent.changeSessionPlans', 'oauthConsent.changeFoodLog', 'oauthConsent.changeTraining'],
+	change: [
+		'oauthConsent.changeSessionPlans',
+		'oauthConsent.changeGymRoutines',
+		'oauthConsent.changeFoodLog',
+		'oauthConsent.changeTraining',
+		'oauthConsent.changeGoals',
+	],
 	cannot: ['oauthConsent.cannotTracks', 'oauthConsent.cannotHeartRate', 'oauthConsent.cannotHealth', 'oauthConsent.cannotChange'],
 };
+
+/// Connected apps are for adults (decisions § 3114). The database answers for
+/// the signed-in runner from their birth date and their 16+ confirmation, and
+/// refuses the app's token itself, so this only decides what the page says.
+export type ConnectorAge = 'ok' | 'under_18' | 'age_unconfirmed';
+
+export const CONNECTOR_AGE_COPY: Record<Exclude<ConnectorAge, 'ok'>, MessageKey> = {
+	under_18: 'oauthConsent.errorUnder18',
+	age_unconfirmed: 'oauthConsent.errorAgeUnconfirmed',
+};
+
+/// Throws on a failed or unknown answer, so the page never offers Allow
+/// without one.
+export async function connectorAge(
+	read: () => PromiseLike<{ data: unknown; error: unknown }>,
+): Promise<ConnectorAge> {
+	const { data, error } = await read();
+	if (error) throw dbError(error);
+	if (data === 'ok' || data === 'under_18' || data === 'age_unconfirmed') return data;
+	throw new Error('unknown connector age state');
+}
 
 export type ConsentRequest =
 	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
@@ -123,7 +155,7 @@ export async function loadConsentRequest(client: OAuthServerClient, authorizatio
 	return {
 		kind: 'ask',
 		authorizationId: data.authorization_id,
-		clientName: data.client.name?.trim() || host,
+		clientName: clientDisplayName(data.client.name) ?? host,
 		host,
 		scope: data.scope,
 		email: data.user.email,
@@ -158,4 +190,50 @@ export async function listConnectedApps(client: OAuthServerClient): Promise<OAut
 export async function revokeConnectedApp(client: OAuthServerClient, clientId: string): Promise<void> {
 	const { error } = await client.auth.oauth.revokeGrant({ clientId });
 	if (error) throw dbError(error);
+}
+
+/// One row per app on the Connected apps card. Supabase Auth registers a new
+/// OAuth client each time an app signs up through dynamic client registration,
+/// and Claude does that again for each place it connects from and each time
+/// the connector is added again, so one runner can hold several
+/// grants all named "Claude". They are one app to the runner: the row shows the
+/// newest connection, how many there are, and removing it revokes every one.
+export type ConnectedApp = {
+	name: string;
+	clientIds: string[];
+	latestGrantedAt: string;
+};
+
+export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[] {
+	const byName = new Map<string, ConnectedApp>();
+	for (const g of grants) {
+		const name = clientDisplayName(g.client.name) ?? g.client.id;
+		const key = name.toLocaleLowerCase();
+		const app = byName.get(key);
+		if (!app) {
+			byName.set(key, { name, clientIds: [g.client.id], latestGrantedAt: g.granted_at });
+			continue;
+		}
+		app.clientIds.push(g.client.id);
+		if (g.granted_at > app.latestGrantedAt) app.latestGrantedAt = g.granted_at;
+	}
+	return [...byName.values()].sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
+}
+
+/// Revokes every grant behind one app row. Stops at the first failure and
+/// returns the ids already removed, so the card can drop exactly those.
+export async function revokeConnectedAppGroup(
+	client: OAuthServerClient,
+	clientIds: readonly string[],
+): Promise<{ revoked: string[]; error: unknown }> {
+	const revoked: string[] = [];
+	for (const id of clientIds) {
+		try {
+			await revokeConnectedApp(client, id);
+		} catch (error) {
+			return { revoked, error };
+		}
+		revoked.push(id);
+	}
+	return { revoked, error: null };
 }

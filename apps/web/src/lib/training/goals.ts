@@ -4,12 +4,10 @@
 /// cycling (a single long bike ride would otherwise dominate the
 /// average and make the metric meaningless for runners).
 ///
-/// Stored in `localStorage` under a single JSON blob, mirroring the
-/// local-first shape of the Android version. Not bag-synced today —
-/// goals are highly personal and per-user, and the universal settings
-/// bag is already carrying a scalar `weekly_mileage_goal_m` for the
-/// simple case. When a user wants cross-device sync, promote this to
-/// the bag as `run_goals` (array) with a new registered key.
+/// Stored on the server in two universal settings, through `./run_goals`
+/// (decisions § 3112). Goals from before that lived in `localStorage`;
+/// `loadLocalGoals` reads what a browser still holds so the dashboard can move
+/// it across once.
 
 import type { Run } from '../types';
 
@@ -66,28 +64,14 @@ export interface GoalProgress {
 // localStorage is browser-scoped, not user-scoped. With a single
 // fixed key, signing out and signing in as a different user on the
 // same browser shows the previous user's goals. We key by user id
-// to keep them separate. The pre-scoping key is migrated once per
-// user (see loadGoals).
+// to keep them separate.
 const LEGACY_STORAGE_KEY = 'run_app.goals_v1';
 function storageKey(userId: string): string {
 	return `${LEGACY_STORAGE_KEY}:${userId}`;
 }
 
-// Serialize to the Android-compatible snake_case wire format so goals
-// survive a round-trip through backup/restore and the future settings-bag
-// promotion. Aligns with goals.dart's toJson() keys.
-function goalToWire(g: RunGoal): Record<string, unknown> {
-	const w: Record<string, unknown> = { id: g.id, period: g.period };
-	if (g.title != null) w.title = g.title;
-	if (g.distanceMetres != null) w.distance_m = g.distanceMetres;
-	if (g.timeSeconds != null) w.time_s = g.timeSeconds;
-	if (g.paceSecPerKm != null) w.pace_s_per_km = g.paceSecPerKm;
-	if (g.runCount != null) w.run_count = g.runCount;
-	return w;
-}
-
-// Accept both the legacy camelCase keys (written by earlier web versions)
-// and the canonical snake_case keys (Android + current web).
+// Accept both the camelCase keys the first web versions wrote and the
+// snake_case ones that followed.
 function goalFromWire(raw: Record<string, unknown>): RunGoal {
 	return {
 		id: raw.id as string,
@@ -110,38 +94,31 @@ function readGoalsFromKey(store: Storage, key: string): RunGoal[] | null {
 		.map((g) => goalFromWire(g as Record<string, unknown>));
 }
 
-export function loadGoals(userId: string | null | undefined): RunGoal[] {
+/// The goals this browser still holds from before they moved to the server.
+/// A value at the pre-scoping key belongs to whoever signs in first.
+export function loadLocalGoals(userId: string | null | undefined): RunGoal[] {
 	const store = localStore();
 	if (!userId || store === null) return [];
 	try {
-		const scoped = readGoalsFromKey(store, storageKey(userId));
-		if (scoped !== null) return scoped;
-		// First load with the new key. If there's still a value at the
-		// pre-scoping key, take ownership of it for the current user
-		// (the most likely case is a single-user device where the legacy
-		// data is theirs anyway). On a shared device the first user to
-		// sign in inherits any leftover goals; subsequent users start
-		// clean — a one-time blip but no longer a recurring cross-user
-		// leak.
-		const legacy = readGoalsFromKey(store, LEGACY_STORAGE_KEY);
-		if (legacy !== null) {
-			saveGoals(userId, legacy);
-			store.removeItem(LEGACY_STORAGE_KEY);
-			return legacy;
-		}
-		return [];
+		return (
+			readGoalsFromKey(store, storageKey(userId)) ??
+			readGoalsFromKey(store, LEGACY_STORAGE_KEY) ??
+			[]
+		);
 	} catch {
 		return [];
 	}
 }
 
-export function saveGoals(userId: string | null | undefined, goals: RunGoal[]): void {
+/// Forget this browser's copy, once the server has it.
+export function clearLocalGoals(userId: string | null | undefined): void {
 	const store = localStore();
 	if (!userId || store === null) return;
 	try {
-		store.setItem(storageKey(userId), JSON.stringify(goals.map(goalToWire)));
+		store.removeItem(storageKey(userId));
+		store.removeItem(LEGACY_STORAGE_KEY);
 	} catch {
-		/* quota — noop */
+		/* blocked storage: the next visit finds the server already has them */
 	}
 }
 

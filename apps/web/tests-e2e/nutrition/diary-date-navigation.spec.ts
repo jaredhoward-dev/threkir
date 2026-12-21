@@ -83,6 +83,30 @@ test.describe('/nutrition — diary day navigation', () => {
 		await expect(page.getByTestId('diary-day')).toHaveText('Today');
 	});
 
+	test('an entry dated tomorrow opens tomorrow, by link and by stepping', async ({ page }) => {
+		const admin = getAdminClient();
+		const item = `E2E Tomorrow ${Date.now()}`;
+		const { data: created } = await admin
+			.from('food_log')
+			.insert({ user_id: USER_A.id, started_at: noonOnBrowserDay(1), item_name: item, calories: 500, meal_slot: 'breakfast' })
+			.select('id')
+			.single();
+		try {
+			await page.goto(`/nutrition?date=${browserDate(1)}`);
+			await expect(page.getByText(item)).toBeVisible({ timeout: 10_000 });
+			await expect(page.getByTestId('diary-next-day')).toBeDisabled();
+
+			await page.goto('/nutrition');
+			await expect(page.getByTestId('diary-day')).toHaveText('Today', { timeout: 10_000 });
+			await expect(page.getByText(item)).toBeHidden();
+			await page.getByTestId('diary-next-day').click();
+			await expect(page).toHaveURL(new RegExp(`\\?date=${browserDate(1)}$`));
+			await expect(page.getByText(item)).toBeVisible();
+		} finally {
+			await admin.from('food_log').delete().eq('id', created!.id);
+		}
+	});
+
 	test('food logged while a past day is showing is written onto that day', async ({ page }) => {
 		const admin = getAdminClient();
 		const stamp = Date.now();

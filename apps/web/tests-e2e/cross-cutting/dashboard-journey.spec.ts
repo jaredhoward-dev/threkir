@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { browserDatetimeLocal } from '../fixtures/dates';
-import { setStorageOnLoad, switchRunsToAllTime } from '../fixtures/helpers';
-import { withCleanCurrentWeek } from '../fixtures/simulate';
+import { switchRunsToAllTime } from '../fixtures/helpers';
+import { setUserSetting, withCleanCurrentWeek } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -13,7 +13,7 @@ import { USER_A } from '../fixtures/users';
  * `runs` + `goals` state.
  *
  * Phases (one test, broken into test.step blocks):
- *   1. Plant a 25 km/week distance goal in localStorage.
+ *   1. Plant a 25 km/week distance goal.
  *   2. Snapshot dashboard initial state (Total Runs, Longest Run,
  *      Recent Runs first row).
  *   3. Add a 10 km manual run via /runs UI (covers RunEditor +
@@ -32,7 +32,6 @@ import { USER_A } from '../fixtures/users';
  * the derived dashboard widgets against the same data flow.
  */
 
-const GOAL_KEY = `run_app.goals_v1:${USER_A.id}`;
 const GOAL_ID = 'e2e-journey-goal';
 
 async function goalCardForTarget(page: Page, kmText: RegExp) {
@@ -66,6 +65,7 @@ test.describe('dashboard end-to-end journey', () => {
 		restoreCurrentWeek = await withCleanCurrentWeek(USER_A.id);
 	});
 	test.afterEach(async () => {
+		await setUserSetting(USER_A.id, 'run_goals', {});
 		if (restoreCurrentWeek) {
 			await restoreCurrentWeek();
 			restoreCurrentWeek = null;
@@ -73,18 +73,13 @@ test.describe('dashboard end-to-end journey', () => {
 	});
 
 	test('add run → goal pct lifts → edit goal → delete run reverts every widget', async ({
-		page,
-		context
+		page
 	}) => {
 		// ── Setup ──────────────────────────────────────────────────
-		// Plant a 25 km/week distance goal in localStorage BEFORE the
-		// dashboard mounts. The dashboard reads goals via
-		// `loadGoals(auth.user?.id)` keyed by user-scoped storage key.
-		await test.step('plant goal in localStorage', async () => {
-			const goalJson = JSON.stringify([
-				{ id: GOAL_ID, period: 'week', distance_m: 25_000 }
-			]);
-			await setStorageOnLoad(context, { local: { [GOAL_KEY]: goalJson } });
+		await test.step('plant a 25 km/week goal', async () => {
+			await setUserSetting(USER_A.id, 'run_goals', {
+				[GOAL_ID]: { period: 'week', distance_m: 25_000 },
+			});
 		});
 
 		// ── Phase 1: snapshot initial dashboard state ──────────────

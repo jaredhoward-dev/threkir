@@ -225,6 +225,28 @@ void main() {
       expect(s.runs.runs, isEmpty);
     });
 
+    // Reason: a typed 10-minute 5 km used to save, and became the 5 km record
+    // (issue #1672 G6).
+    testWidgets('a time nobody has run is refused, not saved', (tester) async {
+      final s = await _makeStores();
+      await _pump(tester, s.runs, s.routes, s.prefs);
+
+      await tester.enterText(find.byType(TextFormField).first, '5');
+      await tester.enterText(durationBox('Minutes'), '10');
+      await tester.tap(find.text('Save run'));
+      await tester.pump();
+
+      expect(
+        find.text(
+          "That's faster than anyone has ever covered this distance. "
+          'Check the distance and the time.',
+        ),
+        findsOneWidget,
+      );
+      expect(s.runs.runs, isEmpty);
+      await tester.pump(const Duration(seconds: 8));
+    });
+
     // Reason: the date picker stops at today, but the time picker let a run
     // start at 22:00 when it was 10:26 (issue #1300 § 5).
     testWidgets('a start time later today than now is refused', (tester) async {

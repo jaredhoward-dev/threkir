@@ -68,7 +68,7 @@ func (w *Worker) handleHealthHrErase(ctx context.Context, job *Job) error {
 			if r.TrackURL == nil || *r.TrackURL == "" {
 				continue
 			}
-			changed, err := w.scrubTrackHeartRate(ctx, *r.TrackURL)
+			changed, err := w.scrubTrackHeartRate(ctx, r.ID, *r.TrackURL)
 			if err != nil {
 				return fmt.Errorf("run %s track: %w", r.ID, err)
 			}
@@ -95,7 +95,20 @@ func (w *Worker) handleHealthHrErase(ctx context.Context, job *Job) error {
 // scrubTrackHeartRate rewrites one stored track without its per-point bpm.
 // It reports false when the track carries none, is missing, or is not a
 // JSON array (nothing this job may safely rewrite).
-func (w *Worker) scrubTrackHeartRate(ctx context.Context, path string) (bool, error) {
+//
+// Dropping `bpm` leaves every altitude sample as it was, so before the upload
+// it declares that for the version it read first (decisions § 3107): the
+// run's climb stands rather than being cleared and computed again. The
+// version is read before the download, so a client upload in between makes
+// the declaration name bytes that are gone, and the climb is recomputed. A
+// failed declaration costs only that recompute.
+func (w *Worker) scrubTrackHeartRate(ctx context.Context, runID, path string) (bool, error) {
+	fromVersion := ""
+	if src, err := w.Backend.ReadRunTrackSource(ctx, runID); err != nil {
+		w.Log.Warn("health erase could not read the track version; the climb will be recomputed", "run_id", runID, "err", err)
+	} else if src.URL == path {
+		fromVersion = src.Version
+	}
 	body, err := w.Backend.DownloadRunsObject(ctx, path)
 	var hErr *HTTPError
 	if errors.As(err, &hErr) && (hErr.StatusCode == http.StatusNotFound || hErr.StatusCode == http.StatusBadRequest) {
@@ -111,6 +124,11 @@ func (w *Worker) scrubTrackHeartRate(ctx context.Context, path string) (bool, er
 	}
 	if !changed {
 		return false, nil
+	}
+	if fromVersion != "" {
+		if err := w.Backend.MarkRunTrackSameSamples(ctx, runID, fromVersion); err != nil {
+			w.Log.Warn("health erase could not keep the climb; it will be recomputed", "run_id", runID, "err", err)
+		}
 	}
 	if err := w.Backend.UploadRunsObject(ctx, path, out, "application/gzip"); err != nil {
 		return false, err

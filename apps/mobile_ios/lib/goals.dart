@@ -22,8 +22,9 @@ String goalKindLabel(GoalTargetKind kind) {
 }
 
 /// A user-defined training goal. One goal holds the period plus zero or
-/// more concrete targets (distance / time / avg pace / run count). Stored
-/// locally in [Preferences]; never round-tripped to Supabase.
+/// more concrete targets (distance / time / avg pace / run count). Stored in
+/// the account's settings through `run_goals.dart`; [Preferences] holds the
+/// phone's copy.
 class RunGoal {
   final String id;
   final GoalPeriod period;

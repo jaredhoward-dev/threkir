@@ -31,34 +31,39 @@ class NextRaceCard extends StatelessWidget {
     this.onTap,
   });
 
-  /// The first race of [overview]'s plan on or after [now]'s day, or null
-  /// once the last one has passed.
-  static PlanRace? nextRaceFor(ActivePlanOverview overview, DateTime now) {
+  static List<PlanRace> _races(ActivePlanOverview overview) {
     final plan = overview.plan;
-    return nextRace(
-      planRaces(
-        endDate: toIsoDate(plan.endDate),
-        goalDistanceM: plan.goalDistanceM,
-        goalTimeSec: plan.goalTimeSeconds,
-        trimmedAt: plan.trimmedAt,
-        workouts: [
-          for (final w in overview.workouts) PlanRaceWorkout.fromRow(w),
-        ],
-      ),
-      toIsoDate(now),
+    return planRaces(
+      endDate: toIsoDate(plan.endDate),
+      goalDistanceM: plan.goalDistanceM,
+      goalTimeSec: plan.goalTimeSeconds,
+      trimmedAt: plan.trimmedAt,
+      workouts: [
+        for (final w in overview.workouts) PlanRaceWorkout.fromRow(w),
+      ],
     );
   }
 
-  static PlanRaceCountdown countdownFor(ActivePlanOverview overview, DateTime now) =>
-      planRaceCountdown(
-        toIsoDate(overview.plan.startDate),
-        nextRaceFor(overview, now)?.date ?? toIsoDate(overview.plan.endDate),
-        toIsoDate(now),
-      );
+  /// The first race of [overview]'s plan on or after [now]'s day that the
+  /// runner has not skipped, or null once none is left.
+  static PlanRace? nextRaceFor(ActivePlanOverview overview, DateTime now) =>
+      nextRace(_races(overview), toIsoDate(now));
+
+  /// Null when there is no race to count down to: the race on the plan's end
+  /// date was skipped and none is left before it.
+  static PlanRaceCountdown? countdownFor(ActivePlanOverview overview, DateTime now) {
+    final raceIso = raceCountdownDate(
+        _races(overview), toIsoDate(overview.plan.endDate), toIsoDate(now));
+    if (raceIso == null) return null;
+    return planRaceCountdown(
+        toIsoDate(overview.plan.startDate), raceIso, toIsoDate(now));
+  }
 
   /// Whether the card has anything to say for [overview] on [now].
-  static bool shows(ActivePlanOverview overview, DateTime now) =>
-      countdownFor(overview, now).kind != PlanRaceCountdownKind.racePast;
+  static bool shows(ActivePlanOverview overview, DateTime now) {
+    final c = countdownFor(overview, now);
+    return c != null && c.kind != PlanRaceCountdownKind.racePast;
+  }
 
   static String relation(AppLocalizations l10n, PlanRaceCountdown c) =>
       switch (c.kind) {
@@ -73,7 +78,7 @@ class NextRaceCard extends StatelessWidget {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
-    final countdown = countdownFor(overview, now);
+    final countdown = countdownFor(overview, now)!;
     final race = nextRaceFor(overview, now);
     final raceDate =
         race == null ? overview.plan.endDate : parseIsoDate(race.date);

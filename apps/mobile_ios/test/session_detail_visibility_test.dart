@@ -16,6 +16,7 @@ SessionPlanRow _plan(String id, {required String authorId, bool isPublic = false
       title: 'Morning Flow',
       isPublic: isPublic,
       waitBetweenSteps: false,
+      fromClubTemplate: false,
       createdAt: DateTime.utc(2026, 1, 1),
       updatedAt: DateTime.utc(2026, 1, 1),
     );

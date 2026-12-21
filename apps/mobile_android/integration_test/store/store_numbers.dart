@@ -17,7 +17,6 @@ import '../../lib/race_predictor.dart';
 import '../../lib/screens/club_detail_screen.dart' show ClubDetailScreen;
 import '../../lib/screens/run_screen.dart' show LiveStatsOverlay;
 import '../../lib/widgets/live_run_map.dart' show LiveRunMap;
-import '../../lib/run_altitude.dart';
 import '../../lib/run_stats.dart';
 import '../../lib/screens/session_detail_screen.dart' show sessionKindFromString;
 import '../../lib/session_step_label.dart';

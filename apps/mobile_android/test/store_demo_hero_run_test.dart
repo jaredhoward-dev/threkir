@@ -1,3 +1,4 @@
+import 'package:core_models/core_models.dart' show runAltitude;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../integration_test/store/demo_data.dart';
@@ -5,7 +6,6 @@ import '../lib/fitness.dart' show qualifyingRuns;
 import '../lib/hr_zones.dart';
 import '../lib/pace_analysis.dart';
 import '../lib/race_predictor.dart';
-import '../lib/run_altitude.dart';
 import '../lib/run_stats.dart';
 import '../lib/training.dart';
 

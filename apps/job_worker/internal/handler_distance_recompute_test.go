@@ -672,6 +672,38 @@ func TestDownloadRecordedTrack_DecodesTheDopplerKeys(t *testing.T) {
 	}
 }
 
+func TestDownloadRecordedTrack_ReadsAnUnusableTimeAsNone(t *testing.T) {
+	client := newSupabaseTestServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`[{"lat":40,"lng":-75,"ts":"2026-10-08T07:00:00Z","distM":0},` +
+			`{"lat":40.0001,"lng":-75,"ts":"","distM":10},` +
+			`{"lat":40.0002,"lng":-75,"ts":"soon","distM":20},` +
+			`{"lat":40.0003,"lng":-75,"ts":null,"distM":30},` +
+			`{"lat":40.0004,"lng":-75,"ts":1759906804000,"distM":40},` +
+			`{"lat":40.0005,"lng":-75,"distM":50},` +
+			`{"lat":40.0006,"lng":-75,"ts":"2026-10-08T07:00:20.500","distM":60},` +
+			`{"lat":40.0007,"lng":-75,"ts":"2026-10-08T07:00:24.5Z","distM":70}]`))
+	})
+	track, err := client.DownloadRecordedTrack(context.Background(), drTrack)
+	if err != nil {
+		t.Fatalf("download: %v", err)
+	}
+	if len(track.Points) != 8 || track.Fingerprint.Points != 8 {
+		t.Fatalf("points = %d, fingerprint = %d; want 8", len(track.Points), track.Fingerprint.Points)
+	}
+	for i, p := range track.Points {
+		if timed := i == 0 || i >= 6; (p.Timestamp != nil) != timed {
+			t.Errorf("point %d timestamp = %v, want timed = %v", i, p.Timestamp, timed)
+		}
+		if p.Lat == nil || p.DistM == nil || *p.DistM != float64(10*i) {
+			t.Errorf("point %d lost its other fields: %+v", i, p)
+		}
+	}
+	// Only the last hop has two times, as movingTimeSeconds has it.
+	if s, ok := MovingTimeS(track.Points); !ok || s != 4 {
+		t.Errorf("moving = %d, %v; want 4", s, ok)
+	}
+}
+
 func TestUpdateRunDistance_IsConditionalOnTrackAndMetadata(t *testing.T) {
 	var gotQuery url.Values
 	var gotPrefer string

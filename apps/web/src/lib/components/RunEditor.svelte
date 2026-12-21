@@ -17,10 +17,12 @@
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import ConfirmDialog from './ConfirmDialog.svelte';
 	import {
+		EARLIEST_RUN_YEAR,
 		HOURS_MAX_DIGITS,
 		MAX_RUN_DURATION_S,
 		MINUTES_SECONDS_MAX_DIGITS,
 		isImplausiblySlow,
+		isImpossiblyFast,
 		validateManualDuration,
 		type ManualDurationError,
 	} from '#lib/runs/run_duration.ts';
@@ -169,6 +171,14 @@
 		const start = new Date(startedAt);
 		if (start.getTime() > Date.now()) {
 			showToast(m('runEditor.startInFuture'), 'error');
+			return;
+		}
+		if (start.getFullYear() < EARLIEST_RUN_YEAR) {
+			showToast(m('runEditor.startTooEarly', { year: String(EARLIEST_RUN_YEAR) }), 'error');
+			return;
+		}
+		if (isImpossiblyFast(activityType, duration.seconds, distanceM)) {
+			showToast(m('runEditor.impossiblyFast'), 'error');
 			return;
 		}
 		pending = { startedAt: start.toISOString(), durationS: duration.seconds, distanceM };

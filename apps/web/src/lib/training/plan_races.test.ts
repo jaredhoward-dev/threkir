@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { nextRace, planRaces } from './plan_races';
+import { nextRace, planRaces, raceCountdownDate } from './plan_races';
 
 const plan = {
 	end_date: '2027-06-13',
@@ -51,7 +51,8 @@ test('planRaces: a plan with no race workouts yields one A race at its end date 
 			priority: 'A',
 			distanceM: 91000,
 			goalTimeSec: 39600,
-			workoutId: null
+			workoutId: null,
+			skipped: false
 		}
 	]);
 });
@@ -64,7 +65,8 @@ test('planRaces: a race workout on the end date with no priority is A and inheri
 			priority: 'A',
 			distanceM: 91000,
 			goalTimeSec: 39600,
-			workoutId: 'w-comrades'
+			workoutId: 'w-comrades',
+			skipped: false
 		}
 	]);
 });
@@ -78,7 +80,8 @@ test('planRaces: a mid-plan race workout with priority B keeps its own name, dis
 		priority: 'B',
 		distanceM: 56000,
 		goalTimeSec: 23400,
-		workoutId: 'w-two-oceans'
+		workoutId: 'w-two-oceans',
+		skipped: false
 	});
 	assert.equal(races[1].workoutId, null);
 	assert.equal(races[1].priority, 'A');
@@ -157,7 +160,8 @@ test('planRaces: a race-week race before an end date with no race is the A goal 
 			priority: 'A',
 			distanceM: 42195,
 			goalTimeSec: 14400,
-			workoutId: 'w-houston'
+			workoutId: 'w-houston',
+			skipped: false
 		}
 	]);
 });
@@ -187,4 +191,30 @@ test('planRaces: only the final seven days count as race week, and a trimmed pla
 		trimmed.map((r) => [r.workoutId, r.priority]),
 		[['w-houston', 'C']]
 	);
+});
+
+test('nextRace: a skipped race keeps its place in the list but gets no countdown', () => {
+	const races = planRaces(plan, [comrades, { ...twoOceans, skipped_at: '2027-04-01T08:00:00Z' }, parkrun]);
+	assert.deepEqual(
+		races.map((r) => [r.workoutId, r.skipped]),
+		[
+			['w-parkrun', false],
+			['w-two-oceans', true],
+			['w-comrades', false]
+		]
+	);
+	assert.equal(nextRace(races, '2027-02-07')?.workoutId, 'w-comrades');
+	const goalSkipped = planRaces(plan, [{ ...comrades, skipped_at: '2027-06-01T08:00:00Z' }]);
+	assert.equal(goalSkipped.length, 1, 'a skipped goal race is not replaced by a synthetic one');
+	assert.equal(nextRace(goalSkipped, '2027-06-01'), null);
+});
+
+test('raceCountdownDate: the next race, else the end date, and nothing when the end-date race was skipped', () => {
+	const races = planRaces(plan, [comrades, twoOceans]);
+	assert.equal(raceCountdownDate(races, plan.end_date, '2027-03-01'), '2027-04-04');
+	assert.equal(raceCountdownDate(races, plan.end_date, '2027-04-05'), '2027-06-13');
+	assert.equal(raceCountdownDate(races, plan.end_date, '2027-06-14'), '2027-06-13', 'a race behind the runner still reads as past');
+	const goalSkipped = planRaces(plan, [{ ...comrades, skipped_at: '2027-06-01T08:00:00Z' }, twoOceans]);
+	assert.equal(raceCountdownDate(goalSkipped, plan.end_date, '2027-03-01'), '2027-04-04');
+	assert.equal(raceCountdownDate(goalSkipped, plan.end_date, '2027-04-05'), null);
 });

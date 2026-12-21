@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/training.dart' show WorkoutStructure;
 import '../lib/training_service.dart';
 
 void main() {
@@ -22,6 +23,7 @@ void main() {
       'kind': 'long',
       'race_name': null,
       'race_priority': null,
+      'structure': null,
       'target_duration_seconds': null,
     });
   });
@@ -33,6 +35,7 @@ void main() {
       'kind': 'easy',
       'race_name': null,
       'race_priority': null,
+      'structure': null,
     });
   });
 
@@ -58,6 +61,25 @@ void main() {
         'target_duration_seconds': null,
       },
     );
+  });
+
+  test('planWorkoutPatch: steps are kept while the kind is kept, and cleared '
+      'when it changes', () {
+    const strides = (
+      value: WorkoutStructure(repeats: {'count': 6, 'duration_s': 20}),
+    );
+    expect(planWorkoutPatch(kind: 'easy', fromKind: 'easy', notes: 'x'),
+        isNot(contains('structure')));
+    expect(
+        planWorkoutPatch(kind: 'easy', fromKind: 'easy', steps: strides)[
+            'structure'],
+        {
+          'repeats': {'count': 6, 'duration_s': 20},
+        });
+    expect(
+        planWorkoutPatch(kind: 'tempo', fromKind: 'easy', steps: strides)[
+            'structure'],
+        isNull);
   });
 
   test('planWorkoutPatch: absent arguments leave their columns alone', () {

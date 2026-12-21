@@ -283,6 +283,8 @@
         <item quantity="one">%1$d Abschnitt</item>
         <item quantity="other">%1$d Abschnitte</item>
     </plurals>
+    <string name="workout_steps_shortened">erste %1$d von %2$d Abschnitten</string>
+    <string name="workout_open">ohne feste Länge</string>
     <string name="cd_workout_on">Heutiges Training, %1$s, an, zum freien Laufen tippen</string>
     <string name="cd_workout_off">Heutiges Training, aus, zum Folgen tippen</string>
     <string name="workout_step_warmup">Aufwärmen</string>

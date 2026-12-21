@@ -141,6 +141,7 @@
 							<li>
 								<div class="item-row">
 									<span class="item-name">{e.item_name}</span>
+									{#if e.is_estimate}<span class="estimate-badge" title={m('nutrition.estimateHint')} data-testid="food-estimate">{m('nutrition.estimate')}</span>{/if}
 									<span class="item-kcal">{e.calories ?? 0} kcal</span>
 								</div>
 								{#if e.fiber_g != null || e.sugar_g != null || e.saturated_fat_g != null || e.sodium_mg != null || e.cholesterol_mg != null}
@@ -271,6 +272,17 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		min-width: 0;
+	}
+	.estimate-badge {
+		flex-shrink: 0;
+		margin-inline-end: auto;
+		font-size: var(--font-size-section-label);
+		font-weight: 600;
+		padding: 1px var(--space-sm);
+		border-radius: var(--radius-sm);
+		color: var(--color-text-secondary);
+		border: 1px dashed var(--color-border);
+		white-space: nowrap;
 	}
 	.item-kcal {
 		color: var(--color-text-secondary);

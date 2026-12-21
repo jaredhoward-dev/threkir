@@ -929,7 +929,7 @@ test('the coach reads today from the request only within a day of the server clo
 	// skew window plan_request uses, so a forged date cannot move the plan pick
 	// further than a real timezone could.
 	const src = readFileSync(resolve(import.meta.dirname ?? '.', 'handler.ts'), 'utf8');
-	assert.match(src, /resolveToday\(body\.today, \(config\.now \?\? Date\.now\)\(\)\)/);
+	assert.match(src, /const nowMs = \(config\.now \?\? Date\.now\)\(\);[\s\S]*resolveToday\(body\.today, nowMs\)/);
 	const NOW = Date.UTC(2026, 9, 15, 12);
 	assert.equal(resolveToday('2026-10-16', NOW), '2026-10-16');
 	assert.equal(resolveToday('2026-10-17', NOW), '2026-10-15');

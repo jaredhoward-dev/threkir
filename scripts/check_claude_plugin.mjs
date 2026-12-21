@@ -2,14 +2,17 @@
 // Guardrail: the Claude plugin under integrations/claude/ stays installable
 // and its skills only name connector tools that exist.
 //
-// A skill is prose Claude follows, so a renamed or removed tool in
-// apps/backend/supabase/functions/mcp/handler.ts leaves it calling something
-// that is not there, and nothing else notices: the skill still loads and Claude
-// says the tool is missing in front of the runner. This reads every backticked
-// tool name in every SKILL.md and fails on one handler.ts does not register.
-// The tool name pattern is the connector's own verbs (list_, get_, log_, move_,
-// create_, update_, delete_), so an argument such as `workout_id` is not read
-// as a tool.
+// A skill is prose Claude follows, so a renamed or removed connector tool
+// leaves it calling something that is not there, and nothing else notices: the
+// skill still loads and Claude says the tool is missing in front of the runner.
+// The tools are registered across several files in
+// apps/backend/supabase/functions/mcp/, so every non-test .ts file there is
+// read. A backticked name in a SKILL.md is a tool reference when its first word
+// is the first word of some registered tool (draft_, save_, undo_ ... come from
+// the registrations, not from a list kept here) and it is not a field: a name
+// the connector's sources use as an object key, such as an argument
+// (`draft_id`) or a reply field, is never read as a tool, while
+// `draft_plan_changes` is caught as a misspelling.
 //
 // It also checks what Anthropic's directory blocks on and `claude plugin
 // validate` does not: the manifest's name and required fields, a README of at
@@ -28,18 +31,58 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const PLUGINS_DIR = join(REPO_ROOT, 'integrations', 'claude');
-export const HANDLER_PATH = join(REPO_ROOT, 'apps', 'backend', 'supabase', 'functions', 'mcp', 'handler.ts');
+export const MCP_DIR = join(REPO_ROOT, 'apps', 'backend', 'supabase', 'functions', 'mcp');
 
 const NAME = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
 const RESERVED = new Set(['claude', 'anthropic', 'official', 'plugin', 'mcp', 'test']);
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const TOOL_REF = /`((?:list|get|log|move|create|update|delete)_[a-z0-9_]+)`/g;
+const BACKTICKED = /`([a-z][a-z0-9]*_[a-z0-9_]+)`/g;
 const SYSTEM_FILES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini', '__MACOSX']);
 const PICTOGRAPH = /\p{Extended_Pictographic}/u;
 
 /** @param {string} source */
 export function registeredTools(source) {
 	return new Set([...source.matchAll(/registerTool\(\s*'([a-z0-9_]+)'/g)].map((m) => m[1]));
+}
+
+/** @param {string} dir */
+function connectorSources(dir) {
+	return readdirSync(dir)
+		.filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
+		.map((f) => readFileSync(join(dir, f), 'utf8'));
+}
+
+/** Every tool the connector registers, from each non-test source file in `dir`. */
+export function connectorTools(dir = MCP_DIR) {
+	/** @type {Set<string>} */
+	const tools = new Set();
+	for (const src of connectorSources(dir)) for (const t of registeredTools(src)) tools.add(t);
+	return tools;
+}
+
+/** The snake_case object keys in the connector's sources, tool names aside: argument and reply field names. */
+export function connectorFields(dir = MCP_DIR) {
+	/** @type {Set<string>} */
+	const fields = new Set();
+	for (const src of connectorSources(dir)) {
+		for (const m of src.matchAll(/(?:^|[\s{,(])'?([a-z][a-z0-9]*_[a-z0-9_]+)'?\??:/gm)) fields.add(m[1]);
+	}
+	for (const t of connectorTools(dir)) fields.delete(t);
+	return fields;
+}
+
+/**
+ * The tool names a skill's text refers to: backticked snake_case words whose
+ * first word starts some registered tool, less the connector's field names.
+ * @param {string} text
+ * @param {Set<string>} tools
+ * @param {Set<string>} [fields]
+ */
+export function toolRefs(text, tools, fields = new Set()) {
+	const verbs = new Set([...tools].map((t) => t.split('_')[0]));
+	return [...new Set([...text.matchAll(BACKTICKED)].map((m) => m[1]))].filter(
+		(n) => tools.has(n) || (verbs.has(n.split('_')[0]) && !fields.has(n)),
+	);
 }
 
 /** @param {string} markdown */
@@ -81,9 +124,10 @@ function walk(dir) {
 /**
  * @param {string} pluginDir
  * @param {Set<string>} tools
+ * @param {Set<string>} [fields]
  * @returns {string[]}
  */
-export function checkPlugin(pluginDir, tools) {
+export function checkPlugin(pluginDir, tools, fields = connectorFields()) {
 	/** @type {string[]} */
 	const errors = [];
 	const at = (/** @type {string} */ p) => relative(pluginDir, p) || '.';
@@ -168,11 +212,11 @@ export function checkPlugin(pluginDir, tools) {
 		}
 		if (fm.name !== skill) errors.push(`skills/${skill}/SKILL.md: front matter name ${JSON.stringify(fm.name)} is not its folder name`);
 		if (!fm.description) errors.push(`skills/${skill}/SKILL.md: front matter has no description`);
-		const named = [...new Set([...text.matchAll(TOOL_REF)].map((m) => m[1]))];
+		const named = toolRefs(text, tools, fields);
 		if (named.length === 0) errors.push(`skills/${skill}/SKILL.md: names no connector tool`);
 		for (const tool of named) {
 			if (!tools.has(tool)) {
-				errors.push(`skills/${skill}/SKILL.md: names \`${tool}\`, which handler.ts does not register`);
+				errors.push(`skills/${skill}/SKILL.md: names \`${tool}\`, which the connector does not register`);
 			}
 		}
 	}
@@ -188,9 +232,9 @@ export function pluginDirs(root = PLUGINS_DIR) {
 }
 
 function main() {
-	const tools = registeredTools(readFileSync(HANDLER_PATH, 'utf8'));
+	const tools = connectorTools();
 	if (tools.size === 0) {
-		console.error(`::error::found no registerTool('…') call in ${relative(REPO_ROOT, HANDLER_PATH)}; the guard's pattern no longer matches the handler`);
+		console.error(`::error::found no registerTool('…') call in ${relative(REPO_ROOT, MCP_DIR)}; the guard's pattern no longer matches the connector`);
 		process.exit(1);
 	}
 	const dirs = pluginDirs();

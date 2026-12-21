@@ -70,6 +70,10 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 		reason: "the 403 body a connected app's client gets from an endpoint it may not call, keyed by its machine-readable `error` code; no app screen receives it (an app session is never a connector token) and the Edge Function twin returns the same body",
 	},
 	'src/lib/settings/settings_write.ts': { count: 1, reason: 'an Error message, rendered through errorCopy' },
+	'src/lib/training/plan_app_change.ts': {
+		count: 1,
+		reason: "a phrase of undo_plan_change's English database message, matched to a catalogue reason and never shown",
+	},
 	'src/lib/billing/revenuecat_links.ts': { count: 2, reason: 'operator config validation, reported at build time' },
 	'src/lib/billing/donate_link.ts': { count: 1, reason: 'operator config validation, reported at build time' },
 	'src/lib/legal/operator.ts': { count: 1, reason: "the operator's legal identity, quoted verbatim on the legal pages" },

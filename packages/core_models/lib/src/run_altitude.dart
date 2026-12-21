@@ -1,4 +1,6 @@
-import 'package:core_models/core_models.dart';
+import 'elevation_gain.dart';
+import 'run_source.dart';
+import 'waypoint.dart';
 
 /// The band phone GPS altitude is gated on when no barometer recorded the run.
 /// GPS vertical error runs at roughly 1.5x the horizontal and wanders over
@@ -84,6 +86,19 @@ double? _finiteOrNull(double? v) => (v != null && v.isFinite) ? v : null;
 double computeRunElevationGain(List<Waypoint> track, RunSource? source) {
   final alt = runAltitude(track, source);
   return computeElevationGain(alt.track, minDeltaM: alt.minDeltaM);
+}
+
+/// The climb to store for a run (`runs.elevation_gain_m`): the whole metres the
+/// run page shows, or null when no point on the line carries the altitude
+/// [runAltitude] reads. A track with no altitude sums to 0 exactly as a flat
+/// one does, so the samples decide, not the sum. Ported to the job worker
+/// (`runClimbM` in `apps/job_worker/internal/handler_run_climb.go`) and the
+/// Wear OS app (`TrackClimb.kt`); keep in lockstep.
+double? storableRunClimbMetres(List<Waypoint> track, RunSource? source) {
+  final alt = runAltitude(track, source);
+  if (!alt.track.any((w) => w.elevationMetres?.isFinite ?? false)) return null;
+  final gain = computeElevationGain(alt.track, minDeltaM: alt.minDeltaM);
+  return gain.isFinite ? gain.roundToDouble() : null;
 }
 
 /// The descent of a recorded run, read the same way as

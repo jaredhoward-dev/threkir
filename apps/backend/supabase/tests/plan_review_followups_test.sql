@@ -39,7 +39,7 @@ insert into plan_weeks (id, plan_id, week_index, phase, target_volume_m) values
 insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m, target_pace_sec_per_km, target_pace_tolerance_sec, structure, notes) values
   ('f3f3f3f3-0000-0000-0000-000000000101', 'f2f2f2f2-0000-0000-0000-000000000010', '2033-01-04', 'tempo', 8000, 300, 10, null, 'Tempo'),
   ('f3f3f3f3-0000-0000-0000-000000000102', 'f2f2f2f2-0000-0000-0000-000000000010', '2033-01-06', 'easy', 4000, null, null, null, null),
-  ('f3f3f3f3-0000-0000-0000-000000000111', 'f2f2f2f2-0000-0000-0000-000000000011', '2033-01-11', 'interval', 10000, 240, 5, '{"reps":6}', 'Sixes'),
+  ('f3f3f3f3-0000-0000-0000-000000000111', 'f2f2f2f2-0000-0000-0000-000000000011', '2033-01-11', 'interval', 10000, 240, 5, '{"repeats":{"count":6,"distance_m":800}}', 'Sixes'),
   ('f3f3f3f3-0000-0000-0000-000000000121', 'f2f2f2f2-0000-0000-0000-000000000012', '2033-01-18', 'long', 18000, null, null, null, null),
   ('f3f3f3f3-0000-0000-0000-000000000201', 'f2f2f2f2-0000-0000-0000-000000000020', '2033-03-08', 'easy', 5000, null, null, null, null),
   ('f3f3f3f3-0000-0000-0000-000000000401', 'f2f2f2f2-0000-0000-0000-000000000040', '2033-05-15', 'easy', 6000, null, null, null, null),
@@ -146,7 +146,7 @@ select throws_ok(
   'a trim over a completed workout raises TR001'
 );
 select throws_ok(
-  $$ select create_training_plan(plan, weeks, 'trim') from prf_args where label = 'trims_ran_ahead' $$,
+  $$ select create_training_plan(plan, weeks, 'trim', true) from prf_args where label = 'trims_ran_ahead' $$,
   'TR001',
   'trim_training_plan: completed workouts fall after 2033-05-10',
   'create_training_plan lets the trim refusal through unchanged'

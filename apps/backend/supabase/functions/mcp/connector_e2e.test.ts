@@ -33,16 +33,23 @@ const PROTOCOL_VERSION = '2025-06-18';
 
 const RUNNER = { email: 'runner@test.com', password: 'testtest' };
 const ALEX = { email: 'alex@test.com', password: 'testtest' };
+/// Has no plan of their own, and their own minute of calls to spend.
+const MORGAN = { email: 'morgan@test.com', password: 'testtest' };
 /// runner@test.com's club session plan (seed.sql): a plan nobody may change
 /// through the connector, its author included.
 const SEED_CLUB_PLAN_ID = '5e551011-0000-0000-0000-000000000001';
 
 const READ_TOOLS = [
+  'get_goals',
+  'get_run',
+  'get_nutrition_targets',
   'get_session_plan',
   'get_training_plan',
   'get_weekly_totals',
   'get_workout_session',
   'list_food_log',
+  'list_gym_routines',
+  'list_gym_workouts',
   'list_personal_records',
   'list_recent_runs',
   'list_session_plans',
@@ -50,11 +57,20 @@ const READ_TOOLS = [
   'list_workout_sessions',
 ];
 const WRITE_TOOLS = [
+  'create_gym_routine',
   'create_session_plan',
+  'delete_food_entry',
+  'delete_gym_routine',
   'delete_session_plan',
+  'discard_training_plan_draft',
+  'draft_plan_change',
+  'draft_training_plan',
   'log_food',
   'log_manual_run',
-  'move_planned_workout',
+  'save_plan_change',
+  'set_goals',
+  'undo_plan_change',
+  'update_food_entry',
   'update_session_plan',
 ];
 
@@ -321,6 +337,7 @@ function ok(result: any, tool: string) {
 function refused(result: any, tool: string) {
   assert(result.isError === true, `${tool} should have been refused`);
   assert(textOf(result).length > 0, `${tool}'s refusal carries text for Claude`);
+  assert(!textOf(result).includes("Threkir's limit"), `${tool} was refused by the per-minute ceiling, not for what it asked`);
 }
 
 async function ownRunIds(user: Session): Promise<Set<string>> {
@@ -352,6 +369,7 @@ Deno.test({
     requireStack();
     const runner = await passwordSession(RUNNER);
     const alex = await passwordSession(ALEX);
+    const morgan = await passwordSession(MORGAN);
 
     let as!: AuthServer;
     await t.step('protected resource metadata names the resource and its authorization server', async () => {
@@ -385,8 +403,9 @@ Deno.test({
     const alexToken = await connect(as, clientId, clientName, alex);
     const runnerMcp = new Connector(runnerToken);
     const alexMcp = new Connector(alexToken);
+    const morganMcp = new Connector(await connect(as, clientId, clientName, morgan));
 
-    await t.step('initialize and tools/list: exactly the sixteen tools, with honest annotations', async () => {
+    await t.step('initialize and tools/list: exactly the tools listed above, with honest annotations', async () => {
       const init = await runnerMcp.initialize();
       assertEquals(init.status, 200, 'initialize');
       assertEquals(init.body?.result?.serverInfo?.name, 'threkir');
@@ -397,7 +416,7 @@ Deno.test({
         const isRead = READ_TOOLS.includes(tool.name);
         assertEquals(a.readOnlyHint, isRead, `${tool.name} readOnlyHint`);
         assertEquals(a.openWorldHint, false, `${tool.name} openWorldHint`);
-        assertEquals(a.destructiveHint, tool.name === 'delete_session_plan', `${tool.name} destructiveHint`);
+        assertEquals(a.destructiveHint, tool.name.startsWith('delete_'), `${tool.name} destructiveHint`);
       }
       assertEquals((await alexMcp.initialize()).status, 200, 'initialize as the second user');
     });
@@ -407,13 +426,18 @@ Deno.test({
     let loggedRunId = '';
     let athleteRunId = '';
     await t.step('training and food writes, with their refusals', async () => {
-      const startedAt = new Date(Date.now() - 3 * 3600_000).toISOString();
+      // Clear of the seed's run three hours ago, which it would clash with.
+      const startedAt = new Date(Date.now() - 8 * 3600_000).toISOString();
       const run = ok(
         await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5000, duration_s: 1500 }),
         'log_manual_run',
       );
       loggedRunId = run.run_id;
       assert(loggedRunId, 'log_manual_run returns the run id');
+      refused(
+        await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5000, duration_s: 1500 }),
+        'log_manual_run for a run already in the history',
+      );
       refused(
         await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5_000_000, duration_s: 1500 }),
         'log_manual_run past the distance cap',
@@ -431,34 +455,47 @@ Deno.test({
 
       ok(
         await runnerMcp.call('log_food', {
-          entries: [{ item_name: loggedItem, meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 50, fat_g: 5 }],
+          request_id: crypto.randomUUID(),
+          entries: [{ item_name: loggedItem, meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 50, fat_g: 5, is_estimate: true }],
         }),
         'log_food',
       );
       refused(
-        await runnerMcp.call('log_food', { entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000 }] }),
+        await runnerMcp.call('log_food', { request_id: crypto.randomUUID(), entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000, is_estimate: false }] }),
         'log_food past the calorie cap',
       );
+      const slip = ok(await runnerMcp.call('log_food', { request_id: crypto.randomUUID(), entries: [{ item_name: 'E2E slip', calories: 90, is_estimate: true }] }), 'log_food to correct');
+      const entry_id = slip.logged[0].entry_id;
+      const changed = ok(await runnerMcp.call('update_food_entry', { entry_id, calories: 95, is_estimate: false }), 'update_food_entry');
+      assertEquals([changed.entry.calories, changed.undo.calories], [95, 90], 'the change and its undo');
+      refused(await alexMcp.call('delete_food_entry', { entry_id }), "delete_food_entry on another user's entry");
+      const removed = ok(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry');
+      const back = ok(await runnerMcp.call('log_food', removed.undo), 'its undo logs it again');
+      const twice = ok(await runnerMcp.call('log_food', removed.undo), 'the undo sent twice');
+      assertEquals([back.repeated, twice.repeated], [false, true], 'a retried undo logs the entry once');
+      const removedAgain = ok(await runnerMcp.call('delete_food_entry', { entry_id }), 'delete_food_entry sent twice');
+      assertEquals([removed.repeated, removedAgain.repeated], [false, true], 'a retried delete says it was already done');
+      refused(await runnerMcp.call('delete_food_entry', { entry_id: crypto.randomUUID() }), 'delete_food_entry on an unknown entry');
     });
 
-    await t.step('move_planned_workout moves an upcoming workout and moves it back', async () => {
-      const plan = ok(await runnerMcp.call('get_training_plan', { days: 28 }), 'get_training_plan');
-      // deno-lint-ignore no-explicit-any
-      const w = plan.workouts.find((x: any) => x.status === 'upcoming' && x.kind !== 'race');
+    await t.step('a plan change is drafted, saved on a yes and undone', async () => {
+      const workouts = async () =>
+        // deno-lint-ignore no-explicit-any
+        ok(await runnerMcp.call('get_training_plan', { days: 28 }), 'get_training_plan').workouts as any[];
+      const before = await workouts();
+      const w = before.find((x) => x.status === 'upcoming' && x.kind !== 'race');
       assert(w, 'the seed gives the runner an upcoming workout in the next four weeks');
-      const next = new Date(`${w.date}T12:00:00Z`);
-      next.setUTCDate(next.getUTCDate() + 1);
-      const moved = ok(
-        await runnerMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: isoDay(next) }),
-        'move_planned_workout',
-      );
-      assertEquals(moved.from_date, w.date);
-      assertEquals(moved.to_date, isoDay(next));
-      ok(await runnerMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: w.date }), 'move back');
-      refused(
-        await alexMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: isoDay(next) }),
-        "move_planned_workout on another runner's workout",
-      );
+      const skip = { operations: [{ op: 'skip', workout_id: w.workout_id }] };
+      const draft = ok(await runnerMcp.call('draft_plan_change', skip), 'draft_plan_change');
+      assert(draft.draft_id, JSON.stringify(draft.warnings));
+      assertEquals((await workouts()).find((x) => x.workout_id === w.workout_id)?.status, 'upcoming', 'a draft changes nothing');
+      refused(await alexMcp.call('save_plan_change', { draft_id: draft.draft_id }), "save_plan_change on another runner's draft");
+      refused(await alexMcp.call('draft_plan_change', skip), "draft_plan_change on another runner's workout");
+      const saved = ok(await runnerMcp.call('save_plan_change', { draft_id: draft.draft_id, confirmed: true }), 'save_plan_change');
+      assertEquals(saved.outcome, 'saved');
+      assertEquals((await workouts()).find((x) => x.workout_id === w.workout_id)?.status, 'skipped');
+      ok(await runnerMcp.call('undo_plan_change', { change_id: saved.change_id }), 'undo_plan_change');
+      assertEquals(await workouts(), before, 'the undo puts the plan back');
     });
 
     await t.step('every read tool answers, and a coach reads only their own data', async () => {
@@ -486,8 +523,16 @@ Deno.test({
         assert(!('track_url' in r) && !('metadata' in r) && !('notes' in r), 'no track, metadata or notes in a run');
       }
 
+      const logged = recent.runs.find((r: { run_id: string }) => r.run_id === loggedRunId);
+      assertEquals(logged.entry, 'by_hand', 'a run logged by hand says so');
+      assert(typeof recent.hidden_activity_count === 'number', 'the list counts what it left out');
+      const one = ok(await runnerMcp.call('get_run', { run_id: loggedRunId }), 'get_run');
+      assertEquals([one.run.entry, one.run.laps], ['by_hand', []]);
+      refused(await runnerMcp.call('get_run', { run_id: athleteRunId }), "get_run on the athlete's run");
+
       const weekly = ok(await runnerMcp.call('get_weekly_totals', { weeks: 8 }), 'get_weekly_totals');
       assert(Array.isArray(weekly.weeks) && weekly.weeks.length > 0, 'weekly totals carry weeks');
+      assertEquals(weekly.complete, weekly.hidden_activity_count === 0, 'totals are complete only with nothing hidden');
 
       ok(await runnerMcp.call('list_upcoming_races', {}), 'list_upcoming_races');
       const prs = ok(await runnerMcp.call('list_personal_records', {}), 'list_personal_records');
@@ -526,6 +571,8 @@ Deno.test({
 
       const food = ok(await runnerMcp.call('list_food_log', {}), 'list_food_log');
       assert(JSON.stringify(food).includes(loggedItem), 'the food logged through the connector is listed');
+      const targets = ok(await runnerMcp.call('get_nutrition_targets', {}), 'get_nutrition_targets');
+      assert(targets.targets === null ? targets.notes.length > 0 : targets.targets.calories.target > 0, 'targets, or why there are none');
     });
 
     await t.step('session plan writes: create, update, stale update, invalid, delete, and club plans', async () => {
@@ -542,13 +589,23 @@ Deno.test({
           ],
         }],
       };
-      const created = ok(await alexMcp.call('create_session_plan', body), 'create_session_plan');
+      const requestId = crypto.randomUUID();
+      const created = ok(await alexMcp.call('create_session_plan', { ...body, request_id: requestId }), 'create_session_plan');
+      const again = ok(await alexMcp.call('create_session_plan', { ...body, request_id: requestId }), 'a repeated create');
+      assertEquals([again.plan_id, again.repeated], [created.plan_id, true], 'a repeat returns the first plan');
+      refused(
+        await alexMcp.call('create_session_plan', { ...body, title: 'Other', request_id: requestId }),
+        'create_session_plan reusing a request_id for another plan',
+      );
       const planId = created.plan_id;
       assert(planId, 'create returns the plan id');
       const read = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan');
-      const updatedAt = read.plan.updated_at;
+      ok(await alexMcp.call('update_session_plan', read.plan), 'update_session_plan with the plan as read');
+      const reread = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after a round trip');
+      const updatedAt = reread.plan.updated_at;
+      assertEquals(reread, { ...read, plan: { ...read.plan, updated_at: updatedAt } }, 'the round trip changed nothing');
       ok(
-        await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, ...body, title: 'E2E circuit v2' }),
+        await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, title: 'E2E circuit v2' }),
         'update_session_plan',
       );
       refused(
@@ -556,8 +613,12 @@ Deno.test({
         'update_session_plan with a stale updated_at',
       );
       refused(
-        await alexMcp.call('create_session_plan', { title: 'Bad', blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
+        await alexMcp.call('create_session_plan', { title: 'Bad', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
         'create_session_plan with an invalid plan',
+      );
+      refused(
+        await alexMcp.call('create_session_plan', { title: 'Run', request_id: crypto.randomUUID(), blocks: [{ items: [{ movement_name: 'Treadmill run', kind: 'flow', duration_s: 1800 }] }] }),
+        'create_session_plan for a run',
       );
       ok(await alexMcp.call('delete_session_plan', { plan_id: planId }), 'delete_session_plan');
       refused(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after delete');
@@ -569,6 +630,73 @@ Deno.test({
         await runnerMcp.call('delete_session_plan', { plan_id: SEED_CLUB_PLAN_ID }),
         'delete_session_plan on a club plan, by its author',
       );
+    });
+
+    await t.step('goals are read, set on a yes, refused when stale and undone', async () => {
+      assertEquals((await morganMcp.initialize()).status, 200, 'initialize as the third user');
+      const read = async () => ok(await morganMcp.call('get_goals', {}), 'get_goals').weekly_goal_m;
+      const before = await read();
+      const change = { request_id: crypto.randomUUID(), runner_agreed: true, weekly_goal_m: 42_000, expected_weekly_goal_m: before };
+      const set = ok(await morganMcp.call('set_goals', change), 'set_goals');
+      assertEquals([set.weekly_goal_m, await read()], [42_000, 42_000], 'the new goal is stored');
+      assertEquals(ok(await morganMcp.call('set_goals', change), 'set_goals repeated').repeated, true, 'a retry saves nothing twice');
+      refused(
+        await morganMcp.call('set_goals', { ...change, request_id: crypto.randomUUID(), weekly_goal_m: 50_000 }),
+        'set_goals over a goal that changed since it was read',
+      );
+      ok(await morganMcp.call('set_goals', { ...set.undo, request_id: crypto.randomUUID(), runner_agreed: true }), 'set_goals undo');
+      assertEquals(await read(), before, 'the undo puts the goal back');
+    });
+
+    await t.step('a whole plan is drafted once, starts nothing, and only the runner may discard it', async () => {
+      const plans = async (): Promise<number> => {
+        const res = await rest(morgan.token, `/rest/v1/training_plans?select=id&user_id=eq.${morgan.userId}`);
+        assertEquals(res.status, 200, 'first-party plans read');
+        return (await res.json()).length;
+      };
+      const before = await plans();
+      const args = {
+        request_id: crypto.randomUUID(),
+        generate: { goal_event: 'distance_5k', race_date: isoDay(new Date(Date.now() + 90 * 86_400_000)), days_per_week: 3, beginner_walk_run: true },
+        overlap: 'replace',
+      };
+      const draft = ok(await morganMcp.call('draft_training_plan', args), 'draft_training_plan');
+      assert(draft.draft_id, `a beginner plan is drafted: ${JSON.stringify(draft.warnings)}`);
+      const again = ok(await morganMcp.call('draft_training_plan', args), 'draft_training_plan repeated');
+      assertEquals([again.draft_id, again.repeated], [draft.draft_id, true], 'a repeat answers the first draft');
+      assertEquals(await plans(), before, 'a draft starts no plan');
+      refused(await alexMcp.call('discard_training_plan_draft', { draft_id: draft.draft_id }), "discard_training_plan_draft on another runner's draft");
+      for (const fn of ['start_drafted_plan', 'create_training_plan']) {
+        const res = await rest(morganMcp.token, `/rest/v1/rpc/${fn}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(fn === 'start_drafted_plan' ? { p_draft_id: draft.draft_id, p_confirmed: true } : { p_plan: {}, p_weeks: [] }),
+        });
+        await res.body?.cancel();
+        assert(res.status === 401 || res.status === 403, `a connector token cannot call ${fn} (got ${res.status})`);
+      }
+      ok(await morganMcp.call('discard_training_plan_draft', { draft_id: draft.draft_id }), 'discard_training_plan_draft');
+    });
+
+    await t.step('a gym routine is created once, read back with its loads and deleted', async () => {
+      const args = {
+        request_id: crypto.randomUUID(),
+        title: `E2E strength ${randomB64url(4)}`,
+        unit: 'kg',
+        exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
+      };
+      const made = ok(await morganMcp.call('create_gym_routine', args), 'create_gym_routine');
+      const again = ok(await morganMcp.call('create_gym_routine', args), 'create_gym_routine repeated');
+      assertEquals([again.routine_id, again.repeated], [made.routine_id, true], 'a repeat answers the first routine');
+      const list = async () => ok(await morganMcp.call('list_gym_routines', {}), 'list_gym_routines').routines;
+      // deno-lint-ignore no-explicit-any
+      const mine = (await list()).find((r: any) => r.routine_id === made.routine_id);
+      assertEquals([mine?.made_by_claude, mine?.exercises[0].sets[0].weight_kg], [true, 60]);
+      refused(await alexMcp.call('delete_gym_routine', { routine_id: made.routine_id }), "delete_gym_routine on another user's routine");
+      ok(await morganMcp.call('delete_gym_routine', { routine_id: made.routine_id }), 'delete_gym_routine');
+      // deno-lint-ignore no-explicit-any
+      assert(!(await list()).some((r: any) => r.routine_id === made.routine_id), 'the routine is gone');
+      ok(await morganMcp.call('list_gym_workouts', {}), 'list_gym_workouts');
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {

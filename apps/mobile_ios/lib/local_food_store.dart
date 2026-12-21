@@ -1,6 +1,7 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
+import 'local_activities.dart' show kActivityTimelineLimit;
 import 'offline_sync_store.dart';
 
 /// Sync state for a single food-log entry. Alias of the shared [SyncState] so
@@ -163,6 +164,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
     bool isPublic = false,
   }) async {
     final id = OfflineSyncStore.newUuid();
@@ -182,6 +184,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       'saturated_fat_g': saturatedFatG,
       'cholesterol_mg': cholesterolMg,
       'is_public': isPublic,
+      'product_ref': productRef,
       'external_id': null,
       'last_modified_at': now.toIso8601String(),
       'created_at': now.toIso8601String(),
@@ -257,12 +260,26 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     await persist(tombstone);
   }
 
+  /// Refresh from the server's newest meals, whatever day they are dated. Home
+  /// and History read this store, and an entry can be added for any day from
+  /// the web or Claude, so a window of days would leave an older one out. The
+  /// limit is the timeline's own cap: a meal past it cannot show there.
+  Future<void> refreshRecent(ApiClient api) async {
+    final fresh = await api.fetchRecentFoodLog(limit: kActivityTimelineLimit);
+    await replaceFromServer(
+      [for (final r in fresh) r.toJson()],
+      fetchLimit: kActivityTimelineLimit,
+    );
+  }
+
   /// Replace the in-memory state from a fresh `food_log` fetch. Pending-*
   /// entries are preserved as-is — only `synced` rows are overwritten so
   /// an offline edit isn't clobbered by the server's older copy.
   ///
-  /// When the fetch was WINDOWED (the nutrition + dashboard surfaces pull only
-  /// the last 7 days), pass that window as `[windowStart, windowEnd)`. A synced
+  /// When the fetch was the newest N entries, pass N as [fetchLimit]: a full
+  /// page may have older entries behind it, so a synced row older than the page
+  /// is kept. When it was WINDOWED (the diary pulls the 7 days ending on the
+  /// viewed day), pass that window as `[windowStart, windowEnd)`. A synced
   /// row whose `started_at` falls OUTSIDE the window could not have been
   /// returned by the fetch, so its absence is "outside the window", NOT a
   /// server-side deletion — it is preserved (and its on-disk file kept). Within
@@ -273,8 +290,21 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     List<Map<String, dynamic>> serverRows, {
     DateTime? windowStart,
     DateTime? windowEnd,
+    int? fetchLimit,
   }) async {
     requireInitialised('replaceFromServer');
+    if (windowStart == null &&
+        fetchLimit != null &&
+        serverRows.length >= fetchLimit) {
+      DateTime? oldest;
+      for (final row in serverRows) {
+        final ts = parseServerTimestamp(row['started_at']);
+        if (ts != null && (oldest == null || ts.isBefore(oldest))) oldest = ts;
+      }
+      // A saved meal's items share one time, so the page can end partway
+      // through them: rows at the bound itself may be past the page too.
+      windowStart = oldest?.add(const Duration(microseconds: 1));
+    }
     final preserved = <String, StoredFood>{};
     final syncedLocal = <String, StoredFood>{};
     for (final entry in rowsById.entries) {
@@ -336,6 +366,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         saturatedFatG: (stored.row['saturated_fat_g'] as num?)?.toDouble(),
         cholesterolMg: (stored.row['cholesterol_mg'] as num?)?.toDouble(),
         isPublic: (stored.row['is_public'] as bool?) ?? false,
+        productRef: stored.entry.productRef,
         lastModifiedAt: stored.lastModifiedAt,
       );
 

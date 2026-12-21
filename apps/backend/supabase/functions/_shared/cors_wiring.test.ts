@@ -15,6 +15,8 @@ const WEB_SRC = new URL('../../../../web/src/', import.meta.url);
 
 /// Matched by the call-site scan but never fetch()ed by a browser.
 const EXEMPT: Record<string, string> = {
+  'mcp':
+    'the help guide shows the connector address as text for the reader to paste into Claude, whose servers call it; the function checks Origin itself',
   'plan-calendar':
     'the URL is handed to a calendar app as a subscription (webcal://); the browser navigates to it at most, which is not a CORS request',
 };

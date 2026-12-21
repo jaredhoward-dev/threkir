@@ -13,7 +13,7 @@
 // and carry zero table data. If users complain about pace accuracy, swap
 // `paceFor` for a Daniels-table lookup without changing the public surface.
 
-import type { RacePriority } from './plan_races';
+import type { RacePriority } from './plan_races.ts';
 
 export type GoalEvent = 'distance_5k' | 'distance_10k' | 'distance_half' | 'distance_full' | 'custom';
 export type WorkoutKind =

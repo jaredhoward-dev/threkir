@@ -223,6 +223,31 @@ type Backend interface {
 	// DownloadRecordedTrack.
 	ReadRunForDurationRepair(ctx context.Context, runID string) (*DurationRepairRun, error)
 	UpdateRunDuration(ctx context.Context, read *DurationRepairRun, durationS int) error
+	// Run-climb path — kind='run_climb' (decisions § 3107). ReadRunForClimb
+	// returns ErrRunNotFound for a deleted run. ListRunsMissingClimb pages
+	// the runs with a track and no stored climb by id. RecordRunClimb writes
+	// only over a null, and only while the track's Storage version is the one
+	// read (with ReadRunTrackSource) before the download, and reports whether
+	// it wrote. The track is read with DownloadRecordedTrack.
+	ReadRunForClimb(ctx context.Context, runID string) (*ClimbRun, error)
+	ListRunsMissingClimb(ctx context.Context, afterID string, limit int) ([]ClimbRun, error)
+	RecordRunClimb(ctx context.Context, runID, trackURL, trackVersion string, climbM float64) (bool, error)
+	EnqueueRunClimbBackfill(ctx context.Context, afterID string) error
+	// Run-motion path — kind='run_motion' (decisions § 3123). ReadRunForMotion
+	// returns ErrRunNotFound for a deleted run. ListRunsWithTrack pages every
+	// run with a track by id; StoredMotionSource says which bytes run_motion's
+	// figures came from, so the backfill skips a run already done.
+	// RecordRunMotion stores only while the track's Storage version is the one
+	// read before the download, and reports whether it wrote.
+	ReadRunForMotion(ctx context.Context, runID string) (*MotionRun, error)
+	ListRunsWithTrack(ctx context.Context, afterID string, limit int) ([]MotionRun, error)
+	StoredMotionSource(ctx context.Context, runID string) (TrackSource, error)
+	RecordRunMotion(ctx context.Context, runID, trackURL, trackVersion string, movingS *int64, km, mi []MotionSplit) (bool, error)
+	EnqueueRunMotionBackfill(ctx context.Context, afterID string) error
+	// MarkRunTrackSameSamples declares that the next upload of a run's track,
+	// replacing fromVersion, keeps every altitude sample, so the Storage
+	// trigger keeps its climb (the heart-rate erase's rewrite).
+	MarkRunTrackSameSamples(ctx context.Context, runID, fromVersion string) error
 	// Health-data consent (decisions § 2514). HealthDataConsented answers
 	// whether a runner may keep heart rate (the strava_event stream). The
 	// health_hr_erase path pages the runner's runs and rewrites their
@@ -651,6 +676,10 @@ func (w *Worker) dispatch(ctx context.Context, job *Job) error {
 		return w.handleDistanceRecompute(ctx, job)
 	case "duration_repair":
 		return w.handleDurationRepair(ctx, job)
+	case "run_climb":
+		return w.handleRunClimb(ctx, job)
+	case "run_motion":
+		return w.handleRunMotion(ctx, job)
 	case "health_hr_erase":
 		return w.handleHealthHrErase(ctx, job)
 	case "segment_match":
