@@ -755,7 +755,12 @@ test('/cookie-notice says water is kept on the account, and names every water ke
 	const row = notice.match(/<tr><td>water_ml_.*?<\/tr>/)?.[0] ?? '';
 	assert.match(row, /stored on your account/);
 	assert.doesNotMatch(row, /stays on this device/);
-	const code = read('src/lib/nutrition/water_move.ts') + read('src/routes/nutrition/+page.svelte');
+	const queueRow = notice.match(/<tr><td>water_queue_.*?<\/tr>/)?.[0] ?? '';
+	assert.match(queueRow, /not on your account yet/);
+	assert.match(queueRow, /60 days/);
+	const code = ['src/lib/nutrition/water_move.ts', 'src/lib/nutrition/water_days.ts', 'src/routes/nutrition/+page.svelte']
+		.map((path) => read(path))
+		.join('');
 	const keys = new Set([...code.matchAll(/`(water_[a-z]+)_\$\{/g)].map((m) => m[1]));
-	assert.deepEqual([...keys], ['water_ml'], 'a new water key needs its own row on /cookie-notice');
+	assert.deepEqual([...keys], ['water_ml', 'water_queue'], 'a new water key needs its own row on /cookie-notice');
 });

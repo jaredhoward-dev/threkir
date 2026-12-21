@@ -92,7 +92,7 @@
 	import { formatDecimal } from '#lib/format/number.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { moveDeviceWater } from '#lib/nutrition/water_move.ts';
-	import { WaterDays, type WaterDayView } from '#lib/nutrition/water_days.ts';
+	import { WaterDays, waterQueueKey, withTabLock, type WaterDayView } from '#lib/nutrition/water_days.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -182,6 +182,7 @@
 			loading = false;
 			return;
 		}
+		void openWater(auth.user.id).send();
 		authReady = true;
 	});
 
@@ -273,7 +274,10 @@
 
 	onMount(() => {
 		const onVisibility = () => {
-			if (document.visibilityState === 'visible') syncDay();
+			if (document.visibilityState === 'visible') {
+				syncDay();
+				sendWater();
+			}
 		};
 		document.addEventListener('visibilitychange', onVisibility);
 		armRollover(new Date());
@@ -641,16 +645,47 @@
 
 	// Water lives on the account (decisions § 3121). The page is behind the
 	// sign-in guard, so there is no signed-out count to keep.
-	const water = new WaterDays({
-		read: async (day) => (await fetchWaterIntake(day)) ?? 0,
-		adjust: adjustWaterIntake,
-		onchange: (day, view) => (waterByDay[day] = view),
-	});
+	let water: WaterDays | null = null;
+	let waterUserId: string | null = null;
+
+	function openWater(userId: string): WaterDays {
+		if (water && waterUserId === userId) return water;
+		waterByDay = {};
+		waterUserId = userId;
+		const opened: WaterDays = new WaterDays({
+			userId,
+			store: localStore(),
+			now: () => new Date(),
+			newId: () => crypto.randomUUID(),
+			read: async (day) => (await fetchWaterIntake(day)) ?? 0,
+			adjust: async (tap) => {
+				try {
+					return await adjustWaterIntake(userId, tap.day, tap.delta_ml, tap.id);
+				} catch (e) {
+					console.warn('water tap not saved', e);
+					throw e;
+				}
+			},
+			exclusive: (send) => withTabLock(navigator.locks, waterQueueKey(userId), send),
+			onchange: (day, view) => {
+				if (waterUserId === userId) waterByDay[day] = view;
+			},
+			onlost: (e) =>
+				showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error'),
+		});
+		water = opened;
+		return opened;
+	}
+
+	function sendWater() {
+		void water?.send();
+	}
 
 	async function loadWater(day: string) {
 		const userId = auth.user?.id;
+		if (!userId) return;
 		const store = localStore();
-		if (userId && store) {
+		if (store) {
 			try {
 				await moveDeviceWater(store, userId, importDeviceWater);
 			} catch (e) {
@@ -658,25 +693,18 @@
 			}
 		}
 		try {
-			await water.load(day);
+			await openWater(userId).load(day);
 		} catch (e) {
 			console.warn('water read failed', e);
 		}
 	}
 
-	async function changeWater(deltaMl: number) {
-		try {
-			await water.change(viewDate, deltaMl);
-		} catch (e) {
-			showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error');
-		}
-	}
 	function addWater() {
-		void changeWater(WATER_UNIT_ML);
+		void water?.change(viewDate, WATER_UNIT_ML);
 	}
 	function removeWater() {
 		if (!waterMl) return;
-		void changeWater(-WATER_UNIT_ML);
+		void water?.change(viewDate, -WATER_UNIT_ML);
 	}
 
 	// A logged entry is the app's most frequently deleted row and is
@@ -800,6 +828,8 @@
 				: formatDate(viewDate),
 	);
 </script>
+
+<svelte:window ononline={sendWater} onstorage={(e) => water?.storageChanged(e.key, e.oldValue)} />
 
 <svelte:head><title>{m('nutrition.heading')} — Threkir</title></svelte:head>
 

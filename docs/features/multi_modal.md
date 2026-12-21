@@ -1129,11 +1129,17 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   old count cannot overwrite web's, with a request id, so the same tap sent
   twice counts once, and a device's own pre-account counts move
   across once through `import_device_water` (the larger count wins a day both
-  hold). On the phone a tap is stored with its own id before it is sent
-  (`water_queue_<uid>`), so one made offline, or whose reply was lost, is sent
-  again later and counted once; the diary shows the saved count with the
-  waiting taps on top, and the last seven days' counts are remembered for a
-  start with no signal. Signed out, the count stays on the device as before.
+  hold). A tap the server has not confirmed is stored on the device with its
+  own request id before it is sent (`water_queue_<user>`: localStorage on web,
+  SharedPreferences on the phone), so one made offline, or whose reply was
+  lost, is sent again later and counted once; the card shows the saved count
+  with the waiting taps on top. Web sends them when `/nutrition` loads, when
+  the browser is back online, when the tab becomes visible and after a new
+  tap; the phone when the diary loads, on resume, on reconnect and in the
+  background wake. A tap 60 days old is dropped. The rules are the
+  `water_queue` parity pair. The phone also remembers the last seven days'
+  counts for a start with no signal. Signed out, the phone's count stays on
+  the device as before.
 - **Weekly trends** reuse the `mileage_trend_card` pattern (same
   bucketing, same unit-aware rendering) on a second tab/section. The 7-day
   trend header carries two consistency chips from `nutrition_week.ts` (parity

@@ -702,10 +702,11 @@ and install from there.
        still complete a moved workout.
      - `water_intake`, `adjust_water_intake` and `import_device_water`
        (`20280318100000`, decisions § 3121): a new web or phone build reads
-       and writes the day's water there, and against an older database every
-       tap fails, and the device's own counts stay on it until the migration
-       lands. `adjust_water_intake` takes a request id with every tap; no
-       released build calls it, so there is no form without one.
+       and writes the day's water there. Against an older database a tap
+       fails and is kept on the device, and the device's own counts stay on
+       it, until the migration lands; both are sent then. `adjust_water_intake`
+       takes a request id with every tap; no released build calls it, so there
+       is no form without one.
   3. **Then `web@*`, `mobile_android@*` and `mobile_ios@*`**, in any order.
      Older clients keep working against the new database: they never send
      the new keys, and an older phone's whole-bag writes never named
