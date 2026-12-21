@@ -1209,6 +1209,23 @@ $$;
 
 -- The app's name as Auth holds it now, kept with the change so the label
 -- outlives the connection. Null when Auth has no such table or client.
+-- An app picks its own name when it registers, so the name is text a stranger
+-- wrote, and it reaches emails, replies and the plan page. The same rule as the
+-- apps' client_name helpers: whitespace runs become one space; control,
+-- zero-width and direction characters go; 60 characters at most.
+create or replace function private.clean_client_name(p_name text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select nullif(case when length(n) > 60 then rtrim(left(n, 59)) || '…' else n end, '')
+    from (select btrim(regexp_replace(
+                   regexp_replace(coalesce(p_name, ''), '[\s\u2028\u2029]+', ' ', 'g'),
+                   '[\u0001-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]',
+                   '', 'g')) as n) x;
+$$;
+
 create or replace function private.oauth_client_name(p_client_id text)
 returns text
 language plpgsql
@@ -1219,7 +1236,7 @@ as $$
 declare
   v_name text;
 begin
-  select left(nullif(btrim(c.client_name), ''), 255) into v_name
+  select private.clean_client_name(c.client_name) into v_name
     from auth.oauth_clients c
    where c.id::text = p_client_id;
   return v_name;
@@ -1571,6 +1588,7 @@ revoke execute on function private.plan_change_as_request(jsonb) from public, an
 revoke execute on function private.evaluate_plan_change(uuid, uuid, jsonb, date) from public, anon, authenticated;
 revoke execute on function private.plan_change_today(uuid) from public, anon, authenticated;
 revoke execute on function private.request_client_id() from public, anon, authenticated;
+revoke execute on function private.clean_client_name(text) from public, anon, authenticated;
 revoke execute on function private.oauth_client_name(text) from public, anon, authenticated;
 revoke execute on function private.undo_plan_change(uuid, uuid) from public, anon, authenticated;
 revoke execute on function private.plan_change_view(jsonb) from public, anon, authenticated;

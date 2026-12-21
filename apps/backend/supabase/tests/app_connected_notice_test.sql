@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(10);
+select plan(12);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, instance_id, aud, role, is_anonymous)
 values
@@ -20,6 +20,14 @@ values
    '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', false),
   ('a99c0000-0000-4000-8000-00000000000c', null, '', null,
    '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', true);
+
+select is(
+  private.clean_client_name(E'  Claude\n\tCode\u202E\u200B  '), 'Claude Code',
+  'an app''s name loses line breaks, direction and zero-width characters');
+select is(
+  row(length(private.clean_client_name(repeat('a', 90))), private.clean_client_name(E' \u200B '))::text,
+  row(60, null::text)::text,
+  'and is cut to 60 characters; a name with nothing left is no name');
 
 create temporary view connect_jobs as
   select payload from public.jobs
