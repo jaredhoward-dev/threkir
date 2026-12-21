@@ -52,16 +52,15 @@ export class WaterDays {
 		return run;
 	}
 
-	/// Reads the day's count. Rejects when it cannot be read, leaving the count
-	/// unknown rather than 0.
+	/// Reads the day's count. Rejects when it cannot be read: a count already
+	/// known stays, and one that is not is unknown rather than 0.
 	async load(day: string): Promise<void> {
 		const s = this.#state(day);
 		try {
 			s.saved = await this.#queue(s, () => this.#io.read(day));
 			s.failed = false;
 		} catch (e) {
-			s.saved = null;
-			s.failed = true;
+			s.failed = s.saved === null;
 			throw e;
 		} finally {
 			this.#show(day, s);

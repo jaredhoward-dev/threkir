@@ -102,6 +102,16 @@ test('a failed read is unknown, not 0, and takes no tap until a read works', asy
 	assert.deepEqual(h.shown.d, { ml: 750, failed: false });
 });
 
+test('a failed re-read keeps the count already known', async () => {
+	const h = harness();
+	await loaded(h, 'd', 750);
+	const again = h.water.load('d');
+	await settle();
+	h.calls.at(-1)!.reject(new Error('offline'));
+	await assert.rejects(again, /offline/);
+	assert.deepEqual(h.shown.d, { ml: 750, failed: false });
+});
+
 test('the shown count never goes below zero', async () => {
 	const h = harness();
 	await loaded(h, 'd', 250);
