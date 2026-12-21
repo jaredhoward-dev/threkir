@@ -2154,7 +2154,7 @@ ciphertext (naming the `rm`), and returns 1 with nothing to use, leaving no temp
 dir when the decrypt fails. The parser's output was also compared under GNU awk,
 `gawk --posix` and Ubuntu 24.04's `mawk`: identical.
 
-### `scripts/bin_estate_scripts.test.mjs` — 16 tests
+### `scripts/bin_estate_scripts.test.mjs` — 21 tests
 
 `sops-init.sh`, `key-rotate.sh` and `aws-preflight.sh`, driven
 against a fixture estate with `aws`, `terraform`, `sops` and `gh` stubbed on
@@ -2173,6 +2173,8 @@ that was already behind (a rollback), changes nothing on `--plan`, only reports
 drift when the env stack had nothing to apply, and fails loudly when the repoint
 fails, and plans the env stack with the decrypted estate tfvars, removing them on
 exit. Not covered: sops's own matching and KMS, `disaster-recovery.sh`.
+
+Every `deploy-env.sh` case runs a copy of `bin/` in a scratch tree, so the bootstrap state file can be present or absent without touching the checkout ([decisions § 3127](../architecture/decisions.md)). With `infra/bootstrap/terraform.tfstate` present the run never asks AWS about the bucket; missing with the bucket there it exits 1 before any stack under `--auto-approve`, `--plan` and the prompt, decrypting nothing and printing the `cp` command (with the main worktree's path when that checkout holds the file); missing with a 404 it proceeds as a first bootstrap; missing with a 403, an expired token or a silent failure it exits 1 saying the bucket could not be checked, each call made under the caller's `AWS_PROFILE`.
 
 ### `.github/actions/start-supabase/start_stack.test.mjs` — 21 tests (9 added, then 5 for #963, then 6 for #916, then 1 for § 2233)
 

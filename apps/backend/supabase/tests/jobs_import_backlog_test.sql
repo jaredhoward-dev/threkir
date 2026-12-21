@@ -1,4 +1,4 @@
--- Pins 20280323100000 (issue #1638, decisions § 3127): every job an imported
+-- Pins 20280323100000 (issue #1638, decisions § 3126): every job an imported
 -- history queues waits in the bulk lane, so a 500-job backlog from one runner
 -- is claimed after a safety message and after another runner's run, and is
 -- still drained.

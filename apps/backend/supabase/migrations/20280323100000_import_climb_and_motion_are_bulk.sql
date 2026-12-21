@@ -1,5 +1,5 @@
 -- An import's climb and moving-time jobs wait in the bulk lane too (issue
--- #1638, decisions § 3127).
+-- #1638, decisions § 3126).
 --
 -- 20280217100000 put an imported run's map_match, segment_match and
 -- photo_process jobs in lane 2 so a history import stops holding up everyone
@@ -61,4 +61,4 @@ update public.jobs j
    and private.job_lane(j.kind, j.payload) = 2;
 
 comment on column public.jobs.lane is
-  '0 urgent, 1 normal, 2 bulk import work. Set by jobs_set_lane from private.job_lane; claim_next_job claims in this order (decisions § 3018, § 3127).';
+  '0 urgent, 1 normal, 2 bulk import work. Set by jobs_set_lane from private.job_lane; claim_next_job claims in this order (decisions § 3018, § 3126).';
