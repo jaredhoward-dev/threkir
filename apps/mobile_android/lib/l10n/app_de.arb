@@ -5741,7 +5741,7 @@
   "workoutStructAtPace": "@ {pace}",
   "workoutUnknownPace": "unbekanntes Tempo „{word}“",
   "workoutOpenLength": "ohne feste Länge",
-  "workoutWatchShortened": "Deine Uhr zeigt die ersten {shown} von {total} Schritten. Dein Handy führt alle aus.",
+  "workoutWatchShortened": "Deine Uhr zeigt die ersten {shown} von {total, plural, one{{total} Schritt} other{{total} Schritten}}. Dein Handy führt alle aus.",
   "workoutEditClearsSteps": "Beim Speichern werden die Schritte des Workouts gelöscht, weil sie nicht mehr passen.",
   "gymPercentOfMax": "{percent} % deines Maximums",
   "workoutTimelineLabel": "Zeitleiste der Workout-Abschnitte",

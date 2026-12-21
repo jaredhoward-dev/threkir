@@ -5741,7 +5741,7 @@
   "workoutStructAtPace": "@ {pace}",
   "workoutUnknownPace": "allure inconnue « {word} »",
   "workoutOpenLength": "sans distance ni durée fixe",
-  "workoutWatchShortened": "Votre montre affiche les {shown} premières étapes sur {total}. Votre téléphone les exécute toutes.",
+  "workoutWatchShortened": "Votre montre affiche les {shown} premières étapes sur {total, plural, one{{total}} other{{total}}}. Votre téléphone les exécute toutes.",
   "workoutEditClearsSteps": "L'enregistrement efface les étapes de la séance, car elles ne correspondent plus.",
   "gymPercentOfMax": "{percent} % de votre maximum",
   "workoutTimelineLabel": "Chronologie des segments de la séance",

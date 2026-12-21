@@ -21110,7 +21110,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'Your watch shows the first $shown of $total steps. Your phone runs them all.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total steps',
+      one: '$total step',
+    );
+    return 'Your watch shows the first $shown of $_temp0. Your phone runs them all.';
   }
 
   @override

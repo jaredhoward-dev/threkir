@@ -5741,7 +5741,7 @@
   "workoutStructAtPace": "@ {pace}",
   "workoutUnknownPace": "不明なペース「{word}」",
   "workoutOpenLength": "長さの指定なし",
-  "workoutWatchShortened": "ウォッチには全{total}ステップのうち最初の{shown}ステップが表示されます。スマートフォンではすべて実行されます。",
+  "workoutWatchShortened": "ウォッチには全{total, plural, other{{total}ステップ}}のうち最初の{shown}ステップが表示されます。スマートフォンではすべて実行されます。",
   "workoutEditClearsSteps": "ステップが合わなくなったため、保存するとこのワークアウトのステップは消去されます。",
   "gymPercentOfMax": "最大挙上重量の{percent}%",
   "workoutTimelineLabel": "ワークアウトのセグメントタイムライン",

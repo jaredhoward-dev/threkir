@@ -19808,7 +19808,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'ウォッチには全$totalステップのうち最初の$shownステップが表示されます。スマートフォンではすべて実行されます。';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$totalステップ',
+    );
+    return 'ウォッチには全$_temp0のうち最初の$shownステップが表示されます。スマートフォンではすべて実行されます。';
   }
 
   @override

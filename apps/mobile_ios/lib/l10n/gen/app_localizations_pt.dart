@@ -21348,7 +21348,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'O seu relógio mostra os primeiros $shown de $total passos. O seu telemóvel executa-os todos.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total passos',
+      one: '$total passo',
+    );
+    return 'O seu relógio mostra os primeiros $shown de $_temp0. O seu telemóvel executa-os todos.';
   }
 
   @override
@@ -48596,7 +48602,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'Seu relógio mostra as primeiras $shown de $total etapas. Seu celular executa todas.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total etapas',
+      one: '$total etapa',
+    );
+    return 'Seu relógio mostra as primeiras $shown de $_temp0. Seu celular executa todas.';
   }
 
   @override

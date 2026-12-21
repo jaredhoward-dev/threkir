@@ -33091,7 +33091,7 @@ abstract class AppLocalizations {
   /// Under a workout's steps when there are more than a watch can hold
   ///
   /// In en, this message translates to:
-  /// **'Your watch shows the first {shown} of {total} steps. Your phone runs them all.'**
+  /// **'Your watch shows the first {shown} of {total, plural, one{{total} step} other{{total} steps}}. Your phone runs them all.'**
   String workoutWatchShortened(int shown, int total);
 
   /// Under the distance field of the workout edit form, when the new type or distance no longer fits the stored steps

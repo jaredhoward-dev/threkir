@@ -5741,7 +5741,7 @@
   "workoutStructAtPace": "@ {pace}",
   "workoutUnknownPace": "ritmo desconhecido “{word}”",
   "workoutOpenLength": "sem distância nem duração definidas",
-  "workoutWatchShortened": "O seu relógio mostra os primeiros {shown} de {total} passos. O seu telemóvel executa-os todos.",
+  "workoutWatchShortened": "O seu relógio mostra os primeiros {shown} de {total, plural, one{{total} passo} other{{total} passos}}. O seu telemóvel executa-os todos.",
   "workoutEditClearsSteps": "Ao guardar, os passos do treino são apagados, porque já não correspondem.",
   "gymPercentOfMax": "{percent}% do seu máximo",
   "workoutTimelineLabel": "Linha do tempo dos segmentos do treino",

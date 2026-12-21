@@ -21373,7 +21373,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'Votre montre affiche les $shown premières étapes sur $total. Votre téléphone les exécute toutes.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total',
+      one: '$total',
+    );
+    return 'Votre montre affiche les $shown premières étapes sur $_temp0. Votre téléphone les exécute toutes.';
   }
 
   @override

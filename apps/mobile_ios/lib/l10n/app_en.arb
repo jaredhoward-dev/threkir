@@ -27100,7 +27100,7 @@
   "@workoutOpenLength": {
     "description": "Target of a workout that has no distance and no duration; follows the step name"
   },
-  "workoutWatchShortened": "Your watch shows the first {shown} of {total} steps. Your phone runs them all.",
+  "workoutWatchShortened": "Your watch shows the first {shown} of {total, plural, one{{total} step} other{{total} steps}}. Your phone runs them all.",
   "@workoutWatchShortened": {
     "description": "Under a workout's steps when there are more than a watch can hold",
     "placeholders": {
