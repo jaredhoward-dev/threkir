@@ -9742,6 +9742,7 @@ export type Database = {
         Args: { p_operations: Json; p_plan_id?: string }
         Returns: Json
       }
+      mcp_get_goals: { Args: never; Returns: Json }
       mcp_hand_entered_runs: {
         Args: { p_run_ids: string[] }
         Returns: {
@@ -9873,6 +9874,7 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_set_goals: { Args: { payload: Json }; Returns: Json }
       mcp_spend_tool_call: {
         Args: never
         Returns: {

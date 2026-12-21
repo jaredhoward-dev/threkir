@@ -992,6 +992,13 @@ Rollback: the same entry with `"enabled": false`; the tool disappears from the n
 
 Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once. A run already logged stays; the runner deletes it in the app.
 
+**Goals through the connector (issue #1672 B5/C5, decisions § 3119) — its own sign-off.** `get_goals` reads the weekly distance goal, the other run goals and each active plan's goal race and target time through `public.mcp_get_goals()`, with no flag: it ships with the connector. `set_goals` sits behind the `mcp_goal_write` row in `private.feature_flags`, which no migration writes (seed.sql opens it for local stacks and CI); the function reads it through `public.mcp_tool_flags()` (key `goal_write`) and `public.mcp_set_goals` (migration `20280316100000`) refuses with it off. A save needs a `request_id`, the runner's yes (`runner_agreed`), and for the weekly figure the figure Claude read; it writes only through `merge_my_settings`, and its reply carries the payload that undoes it. 30 saves a UTC day (`rate_limits` bucket `mcp_goal_write_day`).
+
+1. **Sign-off.** Owner, CISO / Security Analyst and counsel sign off on the consent screen's `oauthConsent.canGoals` and `oauthConsent.changeGoals` lines in all seven locales, the Privacy Policy items `data-testid="ai-connector-goals"` and `data-testid="ai-connector-writes-goals"`, and the health-data notice sentence.
+2. **Turn it on.** Change `"mcp_goal_write": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on, the `backend@*` release carrying `20280316100000` and the new `mcp` function are live, and at least 30 days after the wording is published.
+
+Rollback: the same entry with `"enabled": false`; `set_goals` disappears from the next request and the function refuses at once. Goals already saved stay; the runner edits them in the app.
+
 ### Sign-up consent from metadata — after the legal memo and owner approval
 
 An email sign-up's 16+ and Terms stamps are written to `user_profiles` from its sign-up metadata when the account is confirmed (`private.stamp_signup_consent()`, migration `20271023000001`, decisions § 2238, #1229). Until then such accounts meet the consent gate again on their first sign-in. The trigger ships closed: no migration writes its flag row, so prod behaves exactly as before.

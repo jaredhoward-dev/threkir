@@ -57,7 +57,7 @@
 	<p data-testid="ai-connector">
 		If you connect an AI assistant such as Claude to your account, it can read your run summaries
 		(distance, duration, pace, elevation), weekly totals, training plans with their workouts'
-		steps and notes (a note that mentions heart rate is held back), races, personal records
+		steps and notes (a note that mentions heart rate is held back), races, your goals, personal records
 		and follow-along sessions, and, only if you have given health-data consent, your food log
 		(each entry's food, calories and nutrients, and each day's totals, the water you logged each
 		day, and your daily nutrition
@@ -70,7 +70,8 @@
 		plan check left out, whether one holds a faster record, that one completed a planned workout
 		(so that one happened that day), and whether one overlaps a run it tries to log. The only things it can change are your own session plans, your training (a run you
 		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
-		with an undo) and, only with your health-data consent, your food log (it can add entries, and
+		with an undo), your weekly distance goal and other run goals (after you say yes, with an
+		undo) and, only with your health-data consent, your food log (it can add entries, and
 		change or delete the ones it added in the last 30 days), once we switch each on. Its
 		provider handles what it reads under that provider's own terms. Disconnect it at any time
 		under Settings → Integrations → Connected apps; the

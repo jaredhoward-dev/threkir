@@ -133,6 +133,7 @@ import {
   trainingWriteErrorText,
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
+import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -222,6 +223,8 @@ export interface McpDeps extends RunDetailDeps {
   trainingWrites?: TrainingWriteDeps;
   /// Same flag: the draft, save and undo tools (decisions § 3113).
   planChanges?: PlanChangeDeps;
+  /// get_goals, and set_goals while the `goal_write` flag is on (decisions § 3119).
+  goals?: GoalDeps;
   now?: () => number;
 }
 
@@ -507,6 +510,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
   if (flags.training_write && deps.planChanges) {
     registerPlanChangeTools(server, deps.planChanges, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (deps.goals) {
+    registerGoalTools(server, deps.goals, flags.goal_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
   }
   return server;
 }
