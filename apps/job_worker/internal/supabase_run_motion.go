@@ -68,40 +68,51 @@ func (c *SupabaseClient) motionRuns(ctx context.Context, q url.Values) ([]Motion
 	return rows, nil
 }
 
-// StoredMotionSource is the track path and version run_motion's figures for
-// the run were computed from, zero when it holds none.
-func (c *SupabaseClient) StoredMotionSource(ctx context.Context, runID string) (TrackSource, error) {
+// StoredMotion is what run_motion's figures for a run were computed from.
+type StoredMotion struct {
+	Track         TrackSource
+	AxisDistanceM *float64
+}
+
+// StoredMotionSource is the track and split axis distance run_motion's
+// figures for the run were computed from, zero when it holds none.
+func (c *SupabaseClient) StoredMotionSource(ctx context.Context, runID string) (StoredMotion, error) {
 	q := url.Values{}
 	q.Set("run_id", "eq."+runID)
-	q.Set("select", "track_url,track_version")
+	q.Set("select", "track_url,track_version,axis_distance_m")
 	u := c.BaseURL + "/rest/v1/" + schema.TableRunMotion + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return TrackSource{}, err
+		return StoredMotion{}, err
 	}
 	body, err := c.do(ctx, req)
 	if err != nil {
-		return TrackSource{}, err
+		return StoredMotion{}, err
 	}
 	var rows []struct {
-		TrackURL     string `json:"track_url"`
-		TrackVersion string `json:"track_version"`
+		TrackURL      string   `json:"track_url"`
+		TrackVersion  string   `json:"track_version"`
+		AxisDistanceM *float64 `json:"axis_distance_m"`
 	}
 	if err := json.Unmarshal(body, &rows); err != nil {
-		return TrackSource{}, fmt.Errorf("decode run_motion: %w", err)
+		return StoredMotion{}, fmt.Errorf("decode run_motion: %w", err)
 	}
 	if len(rows) == 0 {
-		return TrackSource{}, nil
+		return StoredMotion{}, nil
 	}
-	return TrackSource{URL: rows[0].TrackURL, Version: rows[0].TrackVersion}, nil
+	return StoredMotion{
+		Track:         TrackSource{URL: rows[0].TrackURL, Version: rows[0].TrackVersion},
+		AxisDistanceM: rows[0].AxisDistanceM,
+	}, nil
 }
 
 // RecordRunMotion writes through `record_run_motion`, which stores only while
-// trackVersion is still the stored object's. movingS nil stores null.
-func (c *SupabaseClient) RecordRunMotion(ctx context.Context, runID, trackURL, trackVersion string, movingS *int64, km, mi []MotionSplit) (bool, error) {
+// trackVersion is still the stored object's and axisM (nil for an import) is
+// still the run's split axis distance. movingS nil stores null.
+func (c *SupabaseClient) RecordRunMotion(ctx context.Context, runID, trackURL, trackVersion string, axisM *float64, movingS *int64, km, mi []MotionSplit) (bool, error) {
 	var wrote bool
 	params := map[string]any{
-		"p_run_id": runID, "p_track_url": trackURL, "p_track_version": trackVersion,
+		"p_run_id": runID, "p_track_url": trackURL, "p_track_version": trackVersion, "p_axis_distance_m": axisM,
 		"p_moving_time_s": movingS, "p_splits_km": km, "p_splits_mi": mi,
 	}
 	if err := c.rpc(ctx, "record_run_motion", params, &wrote); err != nil {
