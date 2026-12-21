@@ -48,7 +48,7 @@
 
 begin;
 
-select plan(32);
+select plan(33);
 
 -- The one list: each row is both an INSERT the CHECK must accept and a
 -- kind the CHECK must admit. The payloads are representative of what the
@@ -110,6 +110,8 @@ insert into job_kind (kind, payload) values
   ('course_line_survey',   jsonb_build_object('course_id', gen_random_uuid())),
   ('club_logo_orphan_sweep', '{}'::jsonb),
   ('run_climb',            jsonb_build_object('run_id', gen_random_uuid(),
+                                              'user_id', gen_random_uuid())),
+  ('run_motion',           jsonb_build_object('run_id', gen_random_uuid(),
                                               'user_id', gen_random_uuid()));
 
 -- (1) Accepted kinds round-trip cleanly. We're not asserting any particular
