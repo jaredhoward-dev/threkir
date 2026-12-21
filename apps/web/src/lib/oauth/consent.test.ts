@@ -224,3 +224,16 @@ test('the screen names the training writes: a run the runner reports, and change
 	assert.match(line, /default visibility for new runs/);
 	assert.match(line, /anyone can see it and your followers are notified/);
 });
+
+test('the screen names the goals it reads and the goal writes, behind their switch and the runner\'s yes', () => {
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canGoals'));
+	assert.match(en['oauthConsent.canGoals'], /weekly distance goal/);
+	assert.match(en['oauthConsent.canGoals'], /goal race and target time/);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeGoals'));
+	const line = en['oauthConsent.changeGoals'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /only after you say yes/);
+	assert.match(line, /set, change or remove/);
+	assert.match(line, /can be undone/);
+	assert.match(line, /change only through your plan/);
+});

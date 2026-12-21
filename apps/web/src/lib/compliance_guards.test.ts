@@ -190,6 +190,9 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'We keep a record of which tools a connected assistant used and when, and whether each call worked, for 90 days',
 		'never what it read or what you asked it',
 		'The record is in your data export and is deleted with your account',
+		'your weekly distance goal, your other run goals (their period, title and targets), and the goal race and target time of each active or paused training plan',
+		'after you say yes in the chat, it can set, change or remove your weekly distance goal and your other run goals',
+		"It cannot change your plan's goal race or target time except by changing the plan",
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}

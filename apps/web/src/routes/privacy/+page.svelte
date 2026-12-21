@@ -397,6 +397,10 @@
 			assistant cannot read completed a workout, it learns only that the workout was done.
 		</li>
 		<li><strong>Races</strong> you are training for.</li>
+		<li data-testid="ai-connector-goals">
+			<strong>Your goals</strong>: your weekly distance goal, your other run goals (their period,
+			title and targets), and the goal race and target time of each active or paused training plan.
+		</li>
 		<li><strong>Personal records</strong>.</li>
 		<li>
 			<strong>Follow-along sessions</strong>: your session plans and the sessions you have
@@ -450,6 +454,12 @@
 			changed again. If your coach gave you the plan, the change goes to your
 			coach first unless you choose to apply it yourself, and then your coach is told. It cannot
 			delete or edit a run.
+		</li>
+		<li data-testid="ai-connector-writes-goals">
+			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
+			weekly distance goal and your other run goals, and it is told how to undo each change. It
+			cannot change your plan's goal race or target time except by changing the plan. It cannot
+			change any other setting.
 		</li>
 		<li data-testid="ai-connector-food-writes">
 			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,
