@@ -206,6 +206,7 @@ insert into server_only (fn, keeps_service_role) values
   ('event_occurrence_exists', true),
   ('event_orders_owed_refund', true),
   ('expire_stale_export_jobs', true),
+  ('export_connected_apps', true),
   ('export_held_strava_activities', true),
   ('export_retention_overrun', true),
   ('find_backlogged_jobs', true),

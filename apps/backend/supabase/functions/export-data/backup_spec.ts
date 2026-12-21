@@ -29,6 +29,22 @@ export function heldStravaActivitiesSpec(userId: string): BackupTableSpec {
 	};
 }
 
+/**
+ * The apps the subject connected (issue #1672 N6): one row per consent Supabase
+ * Auth keeps, removed ones included with `revoked_at`. The auth schema is not
+ * served over the API, so they are read through a service-only function. The
+ * Go worker reads the same function into the same entry.
+ */
+export function connectedAppsSpec(userId: string): BackupTableSpec {
+	return {
+		entry: 'connected_apps.json',
+		table: 'rpc/export_connected_apps',
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order: 'id',
+	};
+}
+
 /// Offset paging is only stable under a total order, and PostgREST
 /// applies none by default — two pages of an unordered read can repeat
 /// a row and skip another, which in an Art 20 export means a row the

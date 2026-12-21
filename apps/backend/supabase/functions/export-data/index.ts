@@ -449,6 +449,7 @@ import {
 	type BackupTableSpec,
 	buildBackupManifest,
 	buildBackupSpecs,
+	connectedAppsSpec,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	orderForTable,
@@ -554,6 +555,14 @@ async function writeBackupZip(
 	);
 	if (heldSection.opened) await zip.add(heldSpec.entry, heldSection.body);
 	note('held_strava_activities', heldSection.summary);
+
+	const appsSpec = connectedAppsSpec(userId);
+	const appsSection = await openJsonSection<Record<string, unknown>>(
+		backupTablePage(appsSpec),
+		{ budget, label: 'connected_apps' },
+	);
+	if (appsSection.opened) await zip.add(appsSpec.entry, appsSection.body);
+	note('connected_apps', appsSection.summary);
 
 	// jobs summary — count by kind. Audit's preferred shape over the
 	// raw payload (which would leak internal retry state). Aggregation

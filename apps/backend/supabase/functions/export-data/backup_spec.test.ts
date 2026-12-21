@@ -14,6 +14,7 @@ import {
 	BACKUP_VERSION,
 	buildBackupManifest,
 	buildBackupSpecs,
+	connectedAppsSpec,
 	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	orderForTable,
@@ -1194,4 +1195,16 @@ Deno.test('the activities the Strava repair holds are read through the service-o
 	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
 	// An RPC has no `id` for orderForTable to fall back on.
 	assertEquals(spec.order, 'run_id');
+});
+
+Deno.test('the apps the subject connected are read through the service-only RPC (issue #1672 N6)', () => {
+	const spec = connectedAppsSpec(TEST_UID);
+	// The same function and entry the Go worker reads (supabase.go,
+	// connectedAppsRPC / connectedAppsEntry).
+	assertEquals(spec.table, 'rpc/export_connected_apps');
+	assertEquals(spec.entry, 'connected_apps.json');
+	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+	assertEquals(spec.order, 'id');
+	// Not a table: the table-spec list must not carry it twice.
+	assertEquals(buildBackupSpecs(TEST_UID).some((s) => s.entry === spec.entry), false);
 });

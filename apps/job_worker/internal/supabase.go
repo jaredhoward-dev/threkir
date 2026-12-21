@@ -3076,12 +3076,39 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note(strings.TrimSuffix(heldStravaActivitiesEntry, ".json"), written, total, complete)
 	}
 
+	// The apps the subject connected, removed ones included with revoked_at,
+	// from the consents Supabase Auth keeps. The auth schema is not served
+	// over the API, so they too are read through a service-only function
+	// (issue #1672 N6).
+	{
+		u := c.BaseURL + "/rest/v1/rpc/" + connectedAppsRPC +
+			"?p_user_id=" + uid + "&order=id"
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(connectedAppsEntry, page); err != nil {
+				return err
+			}
+			written += len(page)
+			return nil
+		})
+		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
+			complete = false
+		}
+		comp.note(strings.TrimSuffix(connectedAppsEntry, ".json"), written, total, complete)
+	}
+
 	return comp, nil
 }
 
 const (
 	heldStravaActivitiesRPC   = "export_held_strava_activities"
 	heldStravaActivitiesEntry = "held_strava_activities.json"
+	connectedAppsRPC          = "export_connected_apps"
+	connectedAppsEntry        = "connected_apps.json"
 )
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage
