@@ -350,22 +350,28 @@ type SafetyEmailPayload struct {
 
 // SecurityEmailPayload is the payload for `kind='security_email'` jobs
 // (migration 20270804000001): account-security mail that is neither a
-// notification mirror nor lifecycle mail. One template today:
+// notification mirror nor lifecycle mail. Two templates:
 //   - "new_device_sign_in": enqueued by the auth.sessions triggers in
 //     20270804000002 the first time a (browser, platform) class signs in to
 //     an account that already had one. Browser and Platform are the
 //     sign_in_devices CHECK vocabularies — coarse classes, never a raw
 //     User-Agent — and SignedInAt is an RFC 3339 UTC instant. No IP and no
 //     location ever reach the payload.
+//   - "app_connected": enqueued by the auth.oauth_consents trigger in
+//     20280319100000 when the runner connects an app (or connects it again
+//     after removing it). AppName is the client's registered name, "" when
+//     Auth has none; ConnectedAt is an RFC 3339 UTC instant.
 //
 // The password-changed notice is NOT a job: GoTrue emits it through the
 // send-email hook (auth-email Edge Function), decisions 1893.
 type SecurityEmailPayload struct {
-	UserID     string `json:"user_id"`
-	Template   string `json:"template"`
-	Browser    string `json:"browser"`
-	Platform   string `json:"platform"`
-	SignedInAt string `json:"signed_in_at"`
+	UserID      string `json:"user_id"`
+	Template    string `json:"template"`
+	Browser     string `json:"browser"`
+	Platform    string `json:"platform"`
+	SignedInAt  string `json:"signed_in_at"`
+	AppName     string `json:"app_name,omitempty"`
+	ConnectedAt string `json:"connected_at,omitempty"`
 }
 
 // SafetySmsPayload is the payload for `kind='safety_sms'` jobs (migration

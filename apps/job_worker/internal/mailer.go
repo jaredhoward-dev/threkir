@@ -978,7 +978,12 @@ func renderSafetyEmail(p SafetyEmailPayload, baseURL, locale string) (Email, boo
 // securityTemplates is the closed set renderSecurityEmail knows.
 var securityTemplates = map[string]bool{
 	"new_device_sign_in": true,
+	"app_connected":      true,
 }
+
+// connectedAppsPath is the app_connected notice's CTA: the Connected apps
+// card, where the runner can remove the app.
+const connectedAppsPath = "/settings/integrations#connected-apps"
 
 // securityResetPath is the CTA of every security notice: the sign-in page's
 // password-reset form. It is the one step that helps whether or not the reader
@@ -1001,6 +1006,9 @@ func renderSecurityEmail(p SecurityEmailPayload, baseURL, locale string) (Email,
 	base := strings.TrimRight(baseURL, "/")
 	loc := normalizeEmailLocale(locale)
 	shared := lookupEmailShared(loc)
+	if p.Template == "app_connected" {
+		return renderAppConnectedEmail(p, base, loc, shared), true
+	}
 	s := lookupEmailStrings(loc, "new_device_sign_in")
 	return composeEmail(emailContent{
 		logoURL:   emailLogoURL(baseURL),
@@ -1020,6 +1028,33 @@ func renderSecurityEmail(p SecurityEmailPayload, baseURL, locale string) (Email,
 		prefsLabel:      shared.managePrefsLabel,
 		prefsTextPrefix: shared.managePrefsTextPrefix,
 	}), true
+}
+
+// renderAppConnectedEmail tells the runner an app can now use their account,
+// naming it as Auth holds it. The name is whatever the app's registrant typed,
+// so it is quoted as data, never trusted as a brand; an empty name gets the
+// generic sentence.
+func renderAppConnectedEmail(p SecurityEmailPayload, base, loc string, shared emailShared) Email {
+	s := lookupEmailStrings(loc, "app_connected")
+	when := formatInstantUTC(p.ConnectedAt)
+	first := fmt.Sprintf(s.body[1], when)
+	if name := strings.TrimSpace(p.AppName); name != "" {
+		first = fmt.Sprintf(s.body[0], name, when)
+	}
+	return composeEmail(emailContent{
+		logoURL:         emailLogoURL(base),
+		lang:            loc,
+		subject:         s.subject,
+		preheader:       s.preheader,
+		heading:         s.heading,
+		body:            []string{first, s.body[2], s.body[3]},
+		ctaLabel:        s.cta,
+		ctaURL:          base + connectedAppsPath,
+		footer:          shared.footerSecurity,
+		prefsURL:        base + notificationPrefsPath,
+		prefsLabel:      shared.managePrefsLabel,
+		prefsTextPrefix: shared.managePrefsTextPrefix,
+	})
 }
 
 // deviceBrowserLabel names a sign_in_devices.browser class. Browser names are
