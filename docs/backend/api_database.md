@@ -1990,7 +1990,7 @@ create unique index jobs_dedupe_map_match
 
 - **RLS**: deny everything — no policies, anon/authenticated cannot touch the table. Service role bypasses RLS for direct queries; the SECURITY DEFINER functions below are the typed surface for everything else.
 - **Worker API**: `claim_next_job(worker_id, kind_filter)`, `finish_job(job_id, result_status, err)`, `defer_job(job_id, delay_seconds, err)`. `service_role` only. None of the three carries an in-body auth check, and until `20270626000001` each was revoked `from public` alone — which removes nothing on an image that grants `anon` by name at create time (Cloud and CI, see § Who may EXECUTE one at the head of [Database functions (RPCs)](#database-functions-rpcs)), so both `anon` **and** `authenticated` could drain the queue there: claim a job's payload and burn an attempt, mark it succeeded, or defer it. Both are now revoked; `anon_execute_contract_test.sql` pins it. See [decisions.md § 799](../architecture/decisions.md).
-- **Lanes** (migration `20280217100000`, [decisions § 3018](../architecture/decisions.md)): `jobs.lane` is 0 urgent (`safety_email`, `safety_sms`, `security_email`, `web_push`, `native_push`), 1 normal, 2 bulk (`map_match`, `segment_match` and `photo_process` for an imported run that started over 24 hours ago). The `jobs_set_lane` BEFORE INSERT trigger sets it from `private.job_lane`, so an enqueuer names nothing, and a requeue keeps it. `claim_next_job` takes the lowest lane first, except that one claim in ten tries bulk first and one in ten tries normal first, so neither starves. `kind_filter => 'lane:urgent'` claims urgent jobs only; the worker's second loop uses it so a safety message never waits for a running job.
+- **Lanes** (migration `20280217100000`, [decisions § 3018](../architecture/decisions.md)): `jobs.lane` is 0 urgent (`safety_email`, `safety_sms`, `security_email`, `web_push`, `native_push`), 1 normal, 2 bulk (`map_match`, `segment_match`, `photo_process`, `run_climb` and `run_motion` for an imported run that started over 24 hours ago; the last two since `20280323100000`, [§ 3127](../architecture/decisions.md)). A kind a trigger queues for every run with a track must be added to `private.job_lane`, or an import queues it as normal work. The `jobs_set_lane` BEFORE INSERT trigger sets it from `private.job_lane`, so an enqueuer names nothing, and a requeue keeps it. `claim_next_job` takes the lowest lane first, except that one claim in ten tries bulk first and one in ten tries normal first, so neither starves. `kind_filter => 'lane:urgent'` claims urgent jobs only; the worker's second loop uses it so a safety message never waits for a running job.
 - **Concurrency**: `claim_next_job` uses `for update skip locked` so multiple workers can drain in parallel without thrashing each other on the same row.
 - **Partial indexes**: the `jobs_queued_v2` and `jobs_running` indexes are partial so queue size scales with the *active* set, not the cumulative job count. The `jobs_dedupe_map_match` index is also partial — once a job finishes, its row is no longer in the unique constraint, so a re-match becomes possible.
 
@@ -2756,10 +2756,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 371 migrations write a function-level `from public, anon` revoke
-today (347 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 372 migrations write a function-level `from public, anon` revoke
+today (348 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 994 migrations in version order and fails the PR on
+keeps it — it replays all 995 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
