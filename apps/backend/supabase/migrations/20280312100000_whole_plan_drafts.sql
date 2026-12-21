@@ -8,12 +8,14 @@
 --      with an empty `before`, and adds what the new plan ends: a plan it
 --      replaces or trims is a `confirm`, an overlap it may not touch is a
 --      `refused`.
---   2. create_training_plan grades every plan the app saves: a refused plan
---      (a week at 1.5x the four before it, an impossible workout) raises
---      PLNR1, and replacing or trimming a plan with p_confirmed false raises
---      PLNC1. Null, the default, is a build from before the argument, whose
---      overlap dialog already asked but cannot say so. A step-up week and `unknown` (too little history) are allowed
---      here: the app shows its own ramp check and estimated-pace notice.
+--   2. create_training_plan grades every plan the app saves: an impossible
+--      workout, or one outside its week, raises PLNR1, and replacing or
+--      trimming a plan with p_confirmed false raises PLNC1. Null, the
+--      default, is a build from before the argument, whose overlap dialog
+--      already asked but cannot say so. How fast the weeks grow never refuses
+--      the runner's own plan (owner, 2026-12-21): the app's ramp check warns
+--      and the runner decides. The load limit binds only what a connected app
+--      drafts (3 and 4).
 --   3. mcp_draft_training_plan (the connector) stores a draft; it cannot
 --      start one. mcp_discard_training_plan_draft drops it.
 --   4. start_drafted_plan is the app's "Start plan": refused when the draft
@@ -26,7 +28,8 @@
 --
 -- SQLSTATEs: MCPV1 / MCPN1 / MCPF1 / MCPL1 as 20280221110000; PLND1 a draft
 -- that cannot be started (detail: expired, not_found, not_open,
--- plan_changed, regraded, needs_yes); PLNR1 refused; PLNC1 needs a yes.
+-- plan_changed, regraded, needs_yes); PLNR1 a plan of the runner's own with a
+-- workout that cannot be saved; PLNC1 needs a yes.
 --
 -- Lock: two new tables and functions; create_training_plan gains an argument,
 -- so the three-argument form is dropped and replaced in one transaction. No
@@ -625,6 +628,7 @@ as $$
 declare
   caller uuid := auth.uid();
   v_grade jsonb;
+  v_refused jsonb;
 begin
   if caller is null then
     raise exception 'create_training_plan: not authenticated';
@@ -637,20 +641,25 @@ begin
   perform private.check_training_plan_payload(p_plan, p_weeks);
 
   v_grade := private.grade_whole_plan(caller, p_plan, p_weeks, p_overlap, private.plan_change_today(caller));
-  -- An overlap with `refuse` keeps its old error, which clients already read.
-  if v_grade ->> 'verdict' = 'refused'
-     and not (v_grade -> 'reasons') @> '[{"code":"overlaps_plan"}]'::jsonb
-     and not (v_grade -> 'reasons') @> '[{"code":"trim_impossible"}]'::jsonb then
+  -- week_load_high is left out: on the runner's own plan the app's ramp check
+  -- (plan_ramp.ts) is the only word on load.
+  select coalesce(jsonb_agg(x), '[]'::jsonb) into v_refused
+    from jsonb_array_elements(v_grade -> 'reasons') x
+   where x ->> 'level' = 'refused' and x ->> 'code' <> 'week_load_high';
+  -- An overlap keeps its old error, which clients already read.
+  if jsonb_array_length(v_refused) > 0
+     and not v_refused @> '[{"code":"overlaps_plan"}]'::jsonb
+     and not v_refused @> '[{"code":"trim_impossible"}]'::jsonb then
     raise exception using
       errcode = 'PLNR1',
-      message = 'create_training_plan: this plan is past the safe limits',
-      detail = (v_grade -> 'reasons')::text;
+      message = 'create_training_plan: a workout in this plan is not valid or is outside its week',
+      detail = v_refused::text;
   end if;
-  -- In the app, the runner's yes is for what the plan ends: the overlap
-  -- dialog names those plans. Only an explicit false is a missing yes: a
-  -- build from before p_confirmed showed the same dialog and sends nothing. A step-up week is shown by the app's own ramp
-  -- check (plan_ramp.ts) and two hard days side by side are the generator's
-  -- back-to-back weekend for an ultra; grade_training_plan lists both.
+  -- The runner's yes is for what the plan ends: the overlap dialog names
+  -- those plans. Only an explicit false is a missing yes: a build from before
+  -- p_confirmed showed the same dialog and sends nothing. Two hard days side
+  -- by side are the generator's back-to-back weekend for an ultra, so they
+  -- are not asked about here.
   if ((v_grade -> 'reasons') @> '[{"code":"replaces_plan"}]'::jsonb
       or (v_grade -> 'reasons') @> '[{"code":"trims_plan"}]'::jsonb)
      and p_confirmed is false then
@@ -661,32 +670,6 @@ begin
   end if;
 
   return private.insert_training_plan(caller, p_plan, p_weeks, p_overlap);
-end;
-$$;
-
--- What create_training_plan would say, for the app to show before saving.
-create or replace function public.grade_training_plan(p_plan jsonb, p_weeks jsonb, p_overlap text default 'refuse')
-returns jsonb
-language plpgsql
-stable
-security definer
-set search_path = ''
-as $$
-declare
-  caller uuid := auth.uid();
-  v_grade jsonb;
-begin
-  if caller is null then
-    raise exception 'grade_training_plan: not authenticated';
-  end if;
-  if p_overlap is null or p_overlap not in ('refuse', 'replace', 'trim') then
-    raise exception using errcode = 'invalid_parameter_value',
-      message = 'create_training_plan: overlap must be refuse, replace or trim';
-  end if;
-  perform private.check_training_plan_payload(p_plan, p_weeks);
-  v_grade := private.grade_whole_plan(caller, p_plan, p_weeks, p_overlap, private.plan_change_today(caller));
-  return jsonb_build_object('verdict', v_grade -> 'verdict', 'reasons', v_grade -> 'reasons',
-                            'replaces', v_grade -> 'replaces');
 end;
 $$;
 
@@ -1081,7 +1064,6 @@ revoke execute on function private.whole_plan_week_list(jsonb, jsonb) from publi
 revoke execute on function private.whole_plan_draft_reply(public.training_plan_drafts) from public, anon, authenticated;
 
 revoke execute on function public.create_training_plan(jsonb, jsonb, text, boolean) from public, anon;
-revoke execute on function public.grade_training_plan(jsonb, jsonb, text) from public, anon;
 revoke execute on function public.start_drafted_plan(uuid, boolean, boolean) from public, anon;
 revoke execute on function public.discard_training_plan_draft(uuid) from public, anon;
 revoke execute on function public.mcp_draft_training_plan(jsonb, jsonb, text, text) from public, anon, authenticated;
@@ -1089,7 +1071,6 @@ revoke execute on function public.mcp_discard_training_plan_draft(uuid) from pub
 revoke execute on function public.purge_stale_training_plan_drafts() from public, anon, authenticated;
 
 grant execute on function public.create_training_plan(jsonb, jsonb, text, boolean) to authenticated, service_role;
-grant execute on function public.grade_training_plan(jsonb, jsonb, text) to authenticated, service_role;
 grant execute on function public.start_drafted_plan(uuid, boolean, boolean) to authenticated;
 grant execute on function public.discard_training_plan_draft(uuid) to authenticated, service_role;
 grant execute on function public.mcp_draft_training_plan(jsonb, jsonb, text, text) to mcp_connector, service_role;

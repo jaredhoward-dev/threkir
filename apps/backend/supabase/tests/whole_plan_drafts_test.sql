@@ -2,7 +2,7 @@
 -- only by the runner in the app (migration 20280312100000, decisions § 3115,
 -- issue #1672 C3 and J3).
 begin;
-select plan(44);
+select plan(49);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -182,11 +182,41 @@ select throws_ok(
   $$ select start_drafted_plan((select (r ->> 'draft_id')::uuid from t where k = 'tossed_r'), true) $$,
   'PLND1', 'start_drafted_plan: this draft was discarded', 'a discarded draft cannot be started');
 
--- ── 5. create_training_plan uses the same grader ──
+-- ── 5. The load limit binds a connected app's plan, not the runner's own ──
+insert into t values ('steep', pg_temp.payload('Steep', '2099-01-05', 40000));
+insert into t select 'steep_bad', r || jsonb_build_object('weeks', jsonb_set(r -> 'weeks', '{1,workouts,1,target_distance_m}', '900000')) from t where k = 'steep';
+insert into t select 'steep_week', r || jsonb_build_object('weeks', jsonb_set(r -> 'weeks', '{1,workouts,1,scheduled_date}', '"2099-01-06"')) from t where k = 'steep';
+insert into t select 'steep_out', r || jsonb_build_object('weeks', jsonb_set(r -> 'weeks', '{1,workouts,1,scheduled_date}', '"2099-03-01"')) from t where k = 'steep';
+
+set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"claude-a"}';
+set local role mcp_connector;
+insert into t select 'steep_r', mcp_draft_training_plan((select r -> 'plan' from t where k = 'steep'), (select r -> 'weeks' from t where k = 'steep'), 'refuse', 'req-steep-001');
+select ok((select r ->> 'verdict' = 'refused' and r -> 'draft_id' = 'null'::jsonb and r -> 'reasons' @> '[{"code":"week_load_high","level":"refused"}]' from t where k = 'steep_r'), 'a connected app cannot draft a week past the limit');
+reset role;
+
+-- As if the runner's volume fell after the draft was graded.
+insert into training_plan_drafts (id, user_id, plan, weeks, overlap, verdict, fingerprint)
+select '3e000000-0000-4000-8000-00000000d001', '3e000000-0000-4000-8000-0000000000a1', r -> 'plan', r -> 'weeks', 'refuse', 'ok', md5('[]') from t where k = 'steep';
+set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+set local role authenticated;
 select throws_ok(
-  $$ select create_training_plan((select r -> 'plan' from t where k = 'big') || '{"start_date":"2099-01-05","end_date":"2099-01-18"}',
-       (select jsonb_agg(w || jsonb_build_object('workouts', (select jsonb_agg(wo || jsonb_build_object('scheduled_date', '2099-01-05'::date + ((wo ->> 'scheduled_date')::date - (current_date + 1)))) from jsonb_array_elements(w -> 'workouts') wo))) from jsonb_array_elements((select r -> 'weeks' from t where k = 'big')) w)) $$,
-  'PLNR1', 'create_training_plan: this plan is past the safe limits', 'the app''s own create refuses a week past the limit');
+  $$ select start_drafted_plan('3e000000-0000-4000-8000-00000000d001', true, true) $$,
+  'PLND1', 'start_drafted_plan: graded again, this plan now has a warning it was drafted without', 'nor can one be started from a draft');
+
+select throws_ok(
+  $$ select create_training_plan((select r -> 'plan' from t where k = 'steep_bad'), (select r -> 'weeks' from t where k = 'steep_bad')) $$,
+  'PLNR1', 'create_training_plan: a workout in this plan is not valid or is outside its week', 'the runner''s own create refuses an impossible workout');
+select throws_ok(
+  $$ select create_training_plan((select r -> 'plan' from t where k = 'steep_week'), (select r -> 'weeks' from t where k = 'steep_week')) $$,
+  'PLNR1', 'create_training_plan: a workout in this plan is not valid or is outside its week', 'and a workout outside its week');
+select throws_ok(
+  $$ select create_training_plan((select r -> 'plan' from t where k = 'steep_out'), (select r -> 'weeks' from t where k = 'steep_out')) $$,
+  '22023', 'create_training_plan: every workout must fall between the plan''s start and end dates', 'and a workout outside the plan');
+insert into t select 'own', jsonb_build_object('plan_id', create_training_plan((select r -> 'plan' from t where k = 'steep'), (select r -> 'weeks' from t where k = 'steep')));
+select ok((select p.status = 'active' and p.name = 'Steep'
+             and (select sum(wo.target_distance_m) from plan_workouts wo join plan_weeks w on w.id = wo.week_id where w.plan_id = p.id) = 80000
+             from training_plans p where p.id = (select (r ->> 'plan_id')::uuid from t where k = 'own')),
+  'the same steep plan is written whole when the runner makes it');
 select throws_ok(
   $$ select create_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'replace', false) $$,
   'PLNC1', 'create_training_plan: this plan needs the runner''s yes first', 'replace sent with a no ends nothing');
