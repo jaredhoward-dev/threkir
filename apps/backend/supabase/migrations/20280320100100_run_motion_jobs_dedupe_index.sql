@@ -4,7 +4,8 @@
 -- the one that reads the new bytes.
 --
 -- Locks (docs/backend/migration_locks.md): each build reads the jobs heap once
--- under SHARE, so enqueues wait for that read and the worker's claims do not.
+-- under SHARE, so every write to jobs waits for that read: enqueues, and the
+-- worker's claims and completions, which update the row. Reads do not wait.
 -- Their predicates match no existing row.
 
 create unique index if not exists jobs_dedupe_run_motion
