@@ -8,10 +8,13 @@
 -- The block lists up to 64 runners who have queued bulk rows (a loose scan of
 -- jobs_queued_bulk_owner: one index descent per runner, no row lock), picks
 -- one by private.job_bulk_turn and claims that runner's oldest claimable row.
--- Rows without an owner share one more turn, which is the lane's oldest-first
--- query. Whenever the pick claims nothing (the runner's rows are all locked by
--- other workers, scheduled later, out of attempts or of another kind than the
--- filter) the claim falls through to that same oldest-first query, so it
+-- Rows without an owner share one more turn of their own, which claims the
+-- oldest claimable row among them, not the lane's oldest row: that one is
+-- usually the biggest importer's, who would then be served twice in three
+-- turns against one other runner. Whenever the pick claims nothing (the
+-- rows of the runner, or the rows without an owner, are all locked by other
+-- workers, scheduled later, out of attempts or of another kind than the
+-- filter) the claim falls through to the lane's oldest-first query, so it
 -- returns a row whenever the previous body would have.
 --
 -- Every claim clears the row's owner. The column is read for queued rows
@@ -119,9 +122,31 @@ begin
             for update skip locked
           )
           returning j.id, j.kind, j.payload, j.attempts;
-          if found then
-            return;
-          end if;
+        else
+          return query
+          update jobs j
+          set status = 'running',
+              attempts = j.attempts + 1,
+              locked_at = now(),
+              locked_by = worker_id,
+              owner = null
+          where j.id = (
+            select j2.id
+            from jobs j2
+            where j2.status = 'queued'
+              and j2.lane = 2
+              and j2.owner is null
+              and j2.scheduled_at <= now()
+              and (kind_filter is null or j2.kind = kind_filter)
+              and j2.attempts < j2.max_attempts
+            order by j2.scheduled_at, j2.id
+            limit 1
+            for update skip locked
+          )
+          returning j.id, j.kind, j.payload, j.attempts;
+        end if;
+        if found then
+          return;
         end if;
       end if;
     end if;

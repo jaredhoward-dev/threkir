@@ -129,7 +129,9 @@ insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
 select is((select string_agg(pg_temp.who(id), '') from claimed), 'A',
   'when the turn''s runner has nothing claimable the claim takes the oldest bulk job instead');
 
-update jobs set owner = null, scheduled_at = now() - interval '2 hours'
+-- The rows without an owner are newer than every row of the first runner, so
+-- the lane's oldest-first query would not reach them.
+update jobs set owner = null, scheduled_at = now() - interval '1 minute'
  where status = 'queued' and owner = '6b000000-0000-4000-8000-0000000000b2';
 truncate claimed;
 truncate owned;
@@ -138,7 +140,7 @@ select setval('private.job_bulk_turn', 2);
 insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
 insert into claimed select 2, c.id, c.kind from claim_next_job('w') c;
 select is((select pg_temp.who(id) from claimed where n = 1), '-',
-  'bulk jobs without an owner share a turn of their own');
+  'bulk jobs without an owner share a turn of their own, though a runner''s jobs are older');
 select is((select pg_temp.who(id) from claimed where n = 2), 'A',
   'and the next turn goes back to a runner');
 
