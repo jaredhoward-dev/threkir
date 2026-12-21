@@ -8954,7 +8954,7 @@ export const messages = {
 	"oauthConsent.readHeading": "Dein Training lesen und nur das unten Aufgeführte ändern",
 	"oauthConsent.canHeading": "Sichtbar für die App",
 	"oauthConsent.cannotHeading": "Nicht sichtbar und nicht erlaubt",
-	"oauthConsent.canRuns": "Deine Laufübersichten: Datum, Aktivitätsart, Distanz, Zeit, Pace, Höhenmeter, Runden, ob du den Lauf von Hand eingetragen hast und ob du ins Ziel gekommen bist",
+	"oauthConsent.canRuns": "Deine Laufübersichten: Datum, Aktivitätsart, Distanz, Zeit, Pace, Bewegungszeit und Bewegungspace, Höhenmeter, Splits pro Kilometer und Meile, Runden, ob du den Lauf von Hand eingetragen hast und ob du ins Ziel gekommen bist",
 	"oauthConsent.canWeekly": "Deine Wochensummen",
 	"oauthConsent.canPlan": "Dein Trainingsplan: vergangene und anstehende Einheiten mit ihren Schritten und Notizen, wie jede abgeschlossen wurde und ob der Plan von dir, einem Coach oder aus einer Vorlage stammt. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten",
 	"oauthConsent.canRaces": "Deine Rennen",

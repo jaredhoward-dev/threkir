@@ -56,7 +56,7 @@
 	</p>
 	<p data-testid="ai-connector">
 		If you connect an AI assistant such as Claude to your account, it can read your run summaries
-		(distance, duration, pace, elevation), weekly totals, training plans with their workouts'
+		(distance, duration, pace, moving time, elevation, and splits per kilometre and mile), weekly totals, training plans with their workouts'
 		steps and notes (a note that mentions heart rate is held back), races, personal records
 		and follow-along sessions, and, only if you have given health-data consent, your food log
 		(each entry's food, calories and nutrients, and each day's totals, and your daily nutrition

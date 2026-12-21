@@ -8953,7 +8953,7 @@ export const messages = {
 	"oauthConsent.readHeading": "Ler seu treino e alterar apenas o que está listado abaixo",
 	"oauthConsent.canHeading": "Pode ver",
 	"oauthConsent.cannotHeading": "Não pode ver nem fazer",
-	"oauthConsent.canRuns": "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, ganho de elevação, voltas, se você adicionou a corrida manualmente e se terminou",
+	"oauthConsent.canRuns": "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, ganho de elevação, parciais por quilômetro e por milha, voltas, se você adicionou a corrida manualmente e se terminou",
 	"oauthConsent.canWeekly": "Seus totais semanais",
 	"oauthConsent.canPlan": "Seu plano de treino: os treinos passados e futuros com suas etapas e notas, como cada um foi concluído e se o plano foi escrito por você, por um treinador ou vem de um modelo. Uma nota que menciona a frequência cardíaca não é enviada",
 	"oauthConsent.canRaces": "Suas provas",
