@@ -217,6 +217,21 @@ Deno.test('ingestActivity — the metadata carries only what the payload actuall
   assert(!('avg_bpm' in bareMeta));
 });
 
+Deno.test('ingestActivity — the Strava audience seen at import is recorded, fail-closed', async () => {
+  const cases: Array<[Record<string, unknown>, string]> = [
+    [{ private: false, visibility: 'everyone' }, 'everyone'],
+    [{ private: false, visibility: 'followers_only' }, 'followers'],
+    [{ private: true, visibility: 'only_me' }, 'only_me'],
+    [{ private: false, visibility: undefined }, 'followers'],
+    [{ private: undefined, visibility: undefined }, 'only_me'],
+  ];
+  for (const [fields, want] of cases) {
+    const db = dbStub();
+    await ingestActivity(db.client, 'u1', 'tok', act({ distance: 100, ...fields }));
+    assertEquals((db.inserted[0].metadata as Record<string, unknown>).strava_audience, want, JSON.stringify(fields));
+  }
+});
+
 Deno.test('ingestActivity — the walk and hike categories survive the trip to the column', async () => {
   const cases: Array<[string, string]> = [
     ['Run', 'run'],

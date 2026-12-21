@@ -164,9 +164,10 @@ const (
 	MetaStravaActivityType = "strava_activity_type"
 	// "owed" until the track is stored, "none" when Strava has none
 	// (decisions § 3018).
-	MetaStravaTrack  = "strava_track"
-	MetaImportedFrom = "imported_from"
-	MetaImportedAt   = "imported_at"
+	MetaStravaTrack    = "strava_track"
+	MetaStravaAudience = "strava_audience"
+	MetaImportedFrom   = "imported_from"
+	MetaImportedAt     = "imported_at"
 	// How the source says an import was made: recorded / manual / trainer /
 	// flagged. Boards skip all but recorded (decisions § 2623).
 	MetaImportProvenance = "import_provenance"

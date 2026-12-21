@@ -1128,18 +1128,32 @@ func (f *fakeBackend) LinkStravaGear(_ context.Context, runID string, gear *Stra
 	return nil
 }
 
-func (f *fakeBackend) SetRunAudience(_ context.Context, read *StravaRunRef, isPublic, followersOnly bool) (bool, error) {
+// SetRunAudience lands only on the row as it was read, as the PATCH's
+// filters decide it, and every write moves updated_at. `audiences` lists the
+// writes that changed who can see the run.
+func (f *fakeBackend) SetRunAudience(_ context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	stamp := func(at *string) string {
+		if at == nil {
+			return ""
+		}
+		return *at
+	}
 	for _, held := range f.stravaRuns {
 		if held.ID != read.ID {
 			continue
 		}
-		if held.IsPublic != read.IsPublic || held.FollowersOnly != read.FollowersOnly {
+		if held.IsPublic != read.IsPublic || held.FollowersOnly != read.FollowersOnly || stamp(held.UpdatedAt) != stamp(read.UpdatedAt) {
 			return false, nil
 		}
+		if held.IsPublic != isPublic || held.FollowersOnly != followersOnly {
+			f.audiences = append(f.audiences, fmt.Sprintf("%s:%t:%t", read.ID, isPublic, followersOnly))
+		}
 		held.IsPublic, held.FollowersOnly = isPublic, followersOnly
-		f.audiences = append(f.audiences, fmt.Sprintf("%s:%t:%t", read.ID, isPublic, followersOnly))
+		held.Metadata = read.MetadataWithStravaAudience(seen)
+		next := stamp(held.UpdatedAt) + "+"
+		held.UpdatedAt = &next
 		return true, nil
 	}
 	return false, nil

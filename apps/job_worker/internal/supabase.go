@@ -1100,7 +1100,7 @@ func (c *SupabaseClient) FindStravaRun(ctx context.Context, userID string, strav
 	q.Set("user_id", "eq."+userID)
 	q.Set("source", "eq.strava")
 	q.Set("or", "(external_id.eq.strava:"+id+",metadata->>strava_id.eq."+id+")")
-	q.Set("select", "id,started_at,activity_type,track_url,is_public,followers_only,updated_at,strava_track:metadata->>"+schema.MetaStravaTrack)
+	q.Set("select", "id,started_at,activity_type,track_url,is_public,followers_only,updated_at,metadata,strava_track:metadata->>"+schema.MetaStravaTrack)
 	q.Set("limit", "1")
 	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -1239,6 +1239,7 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if StravaTrackExpected(act) {
 		metadata[schema.MetaStravaTrack] = "owed"
 	}
+	metadata[schema.MetaStravaAudience] = StravaAudienceOf(act)
 
 	duration := act.MovingTime
 	if duration == 0 {
@@ -1322,12 +1323,18 @@ func (c *SupabaseClient) LinkStravaGear(ctx context.Context, runID string, gear 
 	}, nil)
 }
 
-// SetRunAudience writes a run's visibility columns only while the row is still
-// as `read` found it, and reports whether it was. `updated_at` is stamped by a
+// SetRunAudience writes a run's visibility columns and the Strava audience
+// last seen for it (seen "" drops the record) only while the row is still as
+// `read` found it, and reports whether it was. `updated_at` is stamped by a
 // trigger on every write (migration 20270918000005), so an audience the runner
-// changed after the read is never overwritten by one computed from before it.
-func (c *SupabaseClient) SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool) (bool, error) {
-	body, err := json.Marshal(map[string]any{"is_public": isPublic, "followers_only": followersOnly})
+// changed after the read is never overwritten by one computed from before it,
+// and the whole-bag metadata write cannot drop a key written in between.
+func (c *SupabaseClient) SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error) {
+	body, err := json.Marshal(map[string]any{
+		"is_public":      isPublic,
+		"followers_only": followersOnly,
+		"metadata":       read.MetadataWithStravaAudience(seen),
+	})
 	if err != nil {
 		return false, err
 	}

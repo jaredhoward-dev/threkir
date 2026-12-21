@@ -75,9 +75,10 @@ type Backend interface {
 	// it, or, with an empty trackURL, records that Strava has no track.
 	SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error
 	LinkStravaGear(ctx context.Context, runID string, gear *StravaGear) error
-	// SetRunAudience writes a run's visibility only while the run is still as
+	// SetRunAudience writes a run's visibility and the Strava audience last
+	// seen for it (seen "" drops the record) only while the run is still as
 	// `read` found it, and reports whether it was.
-	SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool) (bool, error)
+	SetRunAudience(ctx context.Context, read *StravaRunRef, isPublic, followersOnly bool, seen string) (bool, error)
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".

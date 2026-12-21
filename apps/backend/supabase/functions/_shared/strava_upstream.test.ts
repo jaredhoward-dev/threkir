@@ -19,7 +19,8 @@ import {
 	gzipBytes,
 	isAlreadyImported,
 	narrowRunOnStravaUpdate,
-	narrowRunToStrava,
+	audienceAfterStravaUpdate,
+	stravaAudience,
 	stravaGrantFromRead,
 	type StravaFetchResult,
 	fetchAndStoreStravaTrack,
@@ -43,12 +44,12 @@ function silenceWarn(): () => void {
 }
 
 Deno.test('fetchStravaActivity — a throttle is reported as a throttle, so the delivery is retried', async () => {
-	// 429 and 503 are the two statuses that mean "ask again later". The
+	// 429 and every 5xx mean "ask again later". The
 	// webhook maps this state to a 500 so Strava redelivers; collapsing it
 	// into `not_found` would answer 200 and Strava would drop the activity
 	// permanently, losing the run with no error anywhere.
 	const unwarn = silenceWarn();
-	for (const status of [429, 503]) {
+	for (const status of [429, 500, 502, 503, 504]) {
 		const { restore } = stubFetch(() => new Response('slow down', { status }));
 		try {
 			assertEquals(await fetchStravaActivity('tok', 1), { status: 'rate_limited' });
@@ -63,7 +64,7 @@ Deno.test('fetchStravaActivity — every other refusal is not_found, and never a
 	// The inverse of the case above: answering `rate_limited` for a 401 would
 	// make the webhook 500 forever on a revoked token, and Strava would retry
 	// a delivery that can never succeed for three days.
-	for (const status of [400, 401, 403, 404, 410, 500, 502]) {
+	for (const status of [400, 401, 403, 404, 410]) {
 		const { restore } = stubFetch(() => new Response('nope', { status }));
 		try {
 			assertEquals(await fetchStravaActivity('tok', 1), { status: 'not_found' }, String(status));
@@ -166,14 +167,19 @@ Deno.test('isAlreadyImported — an unknown count is read as not-imported, never
 
 /// A `runs` table holding at most one Strava run. A write lands only when
 /// its filters still describe the row, as PostgREST would decide it, and
-/// every write moves `updated_at`.
-function heldRun(have: [boolean, boolean] | null) {
-	const row = have === null
-		? null
-		: { id: 'r', is_public: have[0] as boolean | null, followers_only: have[1], updated_at: 't0' as string | null };
+/// every write moves `updated_at`. `writes` lists the audience writes.
+function heldRun(have: [boolean, boolean] | null, metadata: Record<string, unknown> = {}) {
+	const row = have === null ? null : {
+		id: 'r',
+		is_public: have[0] as boolean | null,
+		followers_only: have[1],
+		updated_at: 't0' as string | null,
+		metadata,
+	};
 	const writes: Record<string, unknown>[] = [];
 	let reads = 0;
 	let tick = 0;
+	let beforeWrite: (() => void) | null = null;
 	const touch = (patch: Record<string, unknown>) => {
 		if (row) Object.assign(row, patch, { updated_at: `t${++tick}` });
 	};
@@ -184,6 +190,9 @@ function heldRun(have: [boolean, boolean] | null) {
 		return Promise.resolve({ data: row === null ? null : { ...row }, error: null });
 	};
 	b.update = (patch: Record<string, unknown>) => {
+		const racing = beforeWrite;
+		beforeWrite = null;
+		racing?.();
 		let matches = row !== null;
 		// deno-lint-ignore no-explicit-any
 		const w: any = {
@@ -198,76 +207,140 @@ function heldRun(have: [boolean, boolean] | null) {
 			},
 			select: () => {
 				if (!matches) return Promise.resolve({ data: [], error: null });
-				writes.push(patch);
+				if ('is_public' in patch) {
+					writes.push({ is_public: patch.is_public, followers_only: patch.followers_only });
+				}
 				touch(patch);
 				return Promise.resolve({ data: [{ id: 'r' }], error: null });
 			},
 		};
 		return w;
 	};
-	// deno-lint-ignore no-explicit-any
-	return { client: { from: () => b } as any, writes, row, touch, reads: () => reads };
+	return {
+		// deno-lint-ignore no-explicit-any
+		client: { from: () => b } as any,
+		writes,
+		row,
+		touch,
+		reads: () => reads,
+		/// Runs once, after the next read and before the next write lands.
+		raceNextWrite: (change: () => void) => {
+			beforeWrite = change;
+		},
+	};
 }
 
-Deno.test('a Strava privacy change narrows the run here and never widens it', async () => {
-	const cases: Array<[[boolean, boolean], Partial<StravaActivity>, [boolean, boolean] | null]> = [
-		[[true, false], { private: true, visibility: 'only_me' }, [false, false]],
-		[[true, false], { private: false, visibility: 'followers_only' }, [false, true]],
-		[[false, true], { private: true, visibility: 'only_me' }, [false, false]],
-		[[false, true], { private: false, visibility: 'everyone' }, null],
-		[[false, false], { private: false, visibility: 'everyone' }, null],
-		[[true, false], { private: false, visibility: 'everyone' }, null],
+const EVERYONE: Partial<StravaActivity> = { private: false, visibility: 'everyone' };
+const FOLLOWERS: Partial<StravaActivity> = { private: false, visibility: 'followers_only' };
+const ONLY_ME: Partial<StravaActivity> = { private: true, visibility: 'only_me' };
+
+Deno.test('with no Strava audience recorded, an update caps the run and records what it saw', async () => {
+	const cases: Array<[[boolean, boolean], Partial<StravaActivity>, [boolean, boolean] | null, string]> = [
+		[[true, false], ONLY_ME, [false, false], 'only_me'],
+		[[true, false], FOLLOWERS, [false, true], 'followers'],
+		[[false, true], ONLY_ME, [false, false], 'only_me'],
+		[[false, true], EVERYONE, null, 'everyone'],
+		[[true, false], EVERYONE, null, 'everyone'],
+		[[true, false], { private: false }, [false, true], 'followers'],
+		[[true, false], {}, [false, false], 'only_me'],
 	];
-	for (const [have, act, want] of cases) {
-		const { client, writes } = heldRun(have);
-		const changed = await narrowRunToStrava(client, 'u', { id: 5, ...act } as StravaActivity);
-		assertEquals(changed, want !== null, JSON.stringify([have, act]));
+	for (const [have, act, want, seen] of cases) {
+		const { client, writes, row } = heldRun(have, { strava_id: '5', title: 'Long run' });
+		const outcome = await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(act).fetchActivity);
+		assertEquals(outcome, want === null ? 'unchanged' : 'narrowed', JSON.stringify([have, act]));
 		assertEquals(writes, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }]);
+		assertEquals(row!.metadata, { strava_id: '5', title: 'Long run', strava_audience: seen });
 	}
 });
 
-Deno.test('an audience the runner sets between the read and the write is never widened', async () => {
-	const { client, writes, row, touch, reads } = heldRun([true, false]);
-	const from = client.from;
-	let raced = false;
-	client.from = () => {
-		const b = from();
-		const update = b.update;
-		b.update = (patch: Record<string, unknown>) => {
-			if (!raced) {
-				raced = true;
-				touch({ is_public: false, followers_only: false });
+Deno.test('a run published here on purpose survives a title edit on Strava', async () => {
+	const { client, writes, row, reads } = heldRun([true, false], { strava_audience: 'followers' });
+	const strava = stravaSays(FOLLOWERS);
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'unchanged');
+	assertEquals(writes, []);
+	assertEquals([row!.is_public, row!.followers_only, row!.updated_at], [true, false, 't0']);
+	assertEquals(reads(), 1);
+});
+
+Deno.test('an update narrows only when Strava is narrower than it was last seen', async () => {
+	const cases: Array<[string, [boolean, boolean], Partial<StravaActivity>, [boolean, boolean] | null, string]> = [
+		['everyone', [true, false], FOLLOWERS, [false, true], 'followers'],
+		['followers', [true, false], ONLY_ME, [false, false], 'only_me'],
+		['followers', [false, true], ONLY_ME, [false, false], 'only_me'],
+		['everyone', [true, false], ONLY_ME, [false, false], 'only_me'],
+		['followers', [false, true], EVERYONE, null, 'everyone'],
+		['only_me', [true, false], FOLLOWERS, null, 'followers'],
+		['only_me', [true, false], ONLY_ME, null, 'only_me'],
+		// `private: false` alone cannot tell Everyone from Followers.
+		['everyone', [true, false], { private: false }, null, 'everyone'],
+		['followers', [true, false], { private: false }, null, 'followers'],
+		['only_me', [true, false], { private: false }, null, 'followers'],
+		// Neither field is not an activity Strava sends: fail closed.
+		['everyone', [true, false], {}, [false, false], 'only_me'],
+	];
+	for (const [lastSeen, have, act, want, seen] of cases) {
+		const { client, writes, row } = heldRun(have, { strava_audience: lastSeen, notes: 'kept' });
+		const outcome = await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(act).fetchActivity);
+		const label = JSON.stringify([lastSeen, have, act]);
+		assertEquals(outcome, want === null ? 'unchanged' : 'narrowed', label);
+		assertEquals(writes, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }], label);
+		assertEquals(row!.metadata, { strava_audience: seen, notes: 'kept' }, label);
+	}
+});
+
+Deno.test('audienceAfterStravaUpdate never widens, whatever was recorded', () => {
+	const audiences = [
+		{ isPublic: true, followersOnly: false },
+		{ isPublic: false, followersOnly: true },
+		{ isPublic: false, followersOnly: false },
+	];
+	const rank = (a: { isPublic: boolean; followersOnly: boolean }) => (a.isPublic ? 2 : a.followersOnly ? 1 : 0);
+	for (const here of audiences) {
+		for (const lastSeen of ['everyone', 'followers', 'only_me', null] as const) {
+			for (const act of [EVERYONE, FOLLOWERS, ONLY_ME, { private: false }, { private: true }, {}]) {
+				const { audience, seen } = audienceAfterStravaUpdate(here, lastSeen, act);
+				assert(rank(audience) <= rank(here), JSON.stringify([here, lastSeen, act]));
+				if (act.visibility != null || act.private !== false) assertEquals(seen, stravaAudience(act));
 			}
-			return update(patch);
-		};
-		return b;
-	};
-	const act = { id: 5, private: false, visibility: 'followers_only' } as StravaActivity;
-	assertEquals(await narrowRunToStrava(client, 'u', act), false);
+		}
+	}
+});
+
+Deno.test('an update that goes unread drops the recorded audience instead of trusting it later', async () => {
+	// Private here: no request is spent, so Strava may have changed unseen.
+	const hidden = heldRun([false, false], { strava_audience: 'only_me', title: 'kept' });
+	const strava = stravaSays(EVERYONE);
+	assertEquals(await narrowRunOnStravaUpdate(hidden.client, 'u', 5, strava.fetchActivity), 'nothing_to_narrow');
+	assertEquals(strava.calls(), 0);
+	assertEquals(hidden.row!.metadata, { title: 'kept' });
+
+	// Refused outright: acknowledged, the run left as it is.
+	const refused = heldRun([true, false], { strava_audience: 'everyone' });
+	const outcome = await narrowRunOnStravaUpdate(refused.client, 'u', 5, stravaSays({ status: 'not_found' }).fetchActivity);
+	assertEquals(outcome, 'unreadable');
+	assertEquals(refused.writes, []);
+	assertEquals(refused.row!.metadata, {});
+	assertEquals(refused.row!.is_public, true);
+});
+
+Deno.test('an audience the runner sets between the read and the write is never widened', async () => {
+	const { client, writes, row, touch, reads, raceNextWrite } = heldRun([true, false]);
+	raceNextWrite(() => touch({ is_public: false, followers_only: false }));
+	const outcome = await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(FOLLOWERS).fetchActivity);
+	assertEquals(outcome, 'nothing_to_narrow');
 	assertEquals(writes, []);
 	assertEquals([row!.is_public, row!.followers_only], [false, false]);
 	assertEquals(reads(), 2);
 });
 
-Deno.test('a run changed without touching its audience is read again and still narrowed', async () => {
-	const { client, writes, touch } = heldRun([true, false]);
-	const from = client.from;
-	let raced = false;
-	client.from = () => {
-		const b = from();
-		const update = b.update;
-		b.update = (patch: Record<string, unknown>) => {
-			if (!raced) {
-				raced = true;
-				touch({});
-			}
-			return update(patch);
-		};
-		return b;
-	};
-	const act = { id: 5, private: true, visibility: 'only_me' } as StravaActivity;
-	assertEquals(await narrowRunToStrava(client, 'u', act), true);
+Deno.test('a run changed without touching its audience is read again, narrowed, and keeps the new key', async () => {
+	const { client, writes, row, touch, raceNextWrite } = heldRun([true, false], { title: 'old' });
+	const strava = stravaSays(ONLY_ME);
+	raceNextWrite(() => touch({ metadata: { title: 'new', notes: 'added meanwhile' } }));
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'narrowed');
 	assertEquals(writes, [{ is_public: false, followers_only: false }]);
+	assertEquals(row!.metadata, { title: 'new', notes: 'added meanwhile', strava_audience: 'only_me' });
+	assertEquals(strava.calls(), 1);
 });
 
 function stravaSays(act: Partial<StravaActivity> | StravaFetchResult | null) {
@@ -316,13 +389,20 @@ Deno.test('a Strava update for a run nobody else can see, or not held, costs no 
 	}
 });
 
-Deno.test('a Strava update whose activity cannot be read writes nothing and asks for the event again', async () => {
-	for (const failure of [{ status: 'rate_limited' }, { status: 'not_found' }] as StravaFetchResult[]) {
-		const { client, writes } = heldRun([true, false]);
-		const strava = stravaSays(failure);
-		assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, strava.fetchActivity), 'retry', failure.status);
-		assertEquals(writes, []);
-	}
+Deno.test('a Strava update whose activity cannot be read writes nothing; only a throttle or an outage is retried', async () => {
+	const throttled = heldRun([true, false]);
+	assertEquals(
+		await narrowRunOnStravaUpdate(throttled.client, 'u', 5, stravaSays({ status: 'rate_limited' }).fetchActivity),
+		'retry',
+	);
+	assertEquals(throttled.writes, []);
+	// A 404 or a dead grant is permanent: a redelivery cannot read it either.
+	const gone = heldRun([true, false]);
+	assertEquals(
+		await narrowRunOnStravaUpdate(gone.client, 'u', 5, stravaSays({ status: 'not_found' }).fetchActivity),
+		'unreadable',
+	);
+	assertEquals(gone.writes, []);
 	const { client, writes } = heldRun([true, false]);
 	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(null).fetchActivity), 'no_grant');
 	assertEquals(writes, []);
