@@ -697,6 +697,11 @@ and install from there.
      - `plan_workout_date` (`20280308100100`): harmless either way, since an
        older matcher ignores the key, but a run saved before it lands can
        still complete a moved workout.
+     - `water_intake`, `adjust_water_intake` and `import_device_water`
+       (`20280318100000`, decisions § 3121): a new web or phone build reads
+       and writes the day's water there, and against an older database every
+       tap fails and is taken back, and the device's own counts stay on it
+       until the migration lands.
   3. **Then `web@*`, `mobile_android@*` and `mobile_ios@*`**, in any order.
      Older clients keep working against the new database: they never send
      the new keys, and an older phone's whole-bag writes never named
