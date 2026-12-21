@@ -35,6 +35,7 @@ const _registered = <String, (int, String)>{
   'lib/widgets/strava_import_status.dart': (1, 'the result when a Strava import ends; its progress is not one'),
   'lib/widgets/top_banner.dart': (1, 'the banner message, once per banner'),
   'lib/widgets/undo_bar.dart': (1, 'the undo message, once per pending action; its countdown is excluded'),
+  'lib/widgets/workout_edit_sheet.dart': (1, 'the warning that a save clears the steps, after an edit they no longer fit'),
   'lib/widgets/workout_move_sheet.dart': (1, 'the move error after a confirm'),
   '../../packages/ui_kit/lib/src/widgets/list_skeleton.dart': (2, 'the loading label, once while loading'),
 };
