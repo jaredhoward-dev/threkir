@@ -27028,7 +27028,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Änderung ist nicht mehr auffindbar.';
 
   @override
-  String get planAppChangeADay => 'einem Tag';
+  String get planAppChangeADay => 'betreffenden Tag';
 
   @override
   String get planAppChangeLoadFailed =>
@@ -27209,7 +27209,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsCanGym =>
-      'Deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Trainingsroutinen';
+      'Deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Gym-Routinen';
 
   @override
   String get connectedAppsCanSessionCheckin =>
@@ -27228,7 +27228,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Erst wenn Threkir es freischaltet: Trainingsroutinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die selbst angelegten wieder löschen. Deine eigenen Routinen bleiben unverändert.';
+      'Erst wenn Threkir es freischaltet: Gym-Routinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die selbst angelegten wieder löschen. Deine eigenen Routinen bleiben unverändert.';
 
   @override
   String get connectedAppsChangeFoodLog =>

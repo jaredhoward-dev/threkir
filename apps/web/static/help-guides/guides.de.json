@@ -46,11 +46,11 @@
           {
             "type": "list",
             "items": [
-              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Pace, Bewegungszeit und Pace in Bewegung, Höhenmeter, Splits und Runden.",
+              "Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Tempo, Bewegungszeit und Bewegungstempo, Höhenmeter, Splits und Runden.",
               "Deine Wochensummen, deine Ziele, deine Rennen und deine Bestzeiten.",
               "Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
-              "Deine Mitmach-Sessions, deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Trainingsroutinen.",
-              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Session angegeben hast."
+              "Deine Mitmach-Einheiten, deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Gym-Routinen.",
+              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Einheit angegeben hast."
             ]
           }
         ]
@@ -69,7 +69,7 @@
               "Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat.",
               "Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Es kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
               "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
-              "Deine Trainingsroutinen: neue anlegen und die selbst angelegten wieder löschen. Routinen, die du erstellt hast, bleiben unverändert."
+              "Deine Gym-Routinen: neue anlegen und die selbst angelegten wieder löschen. Routinen, die du erstellt hast, bleiben unverändert."
             ]
           }
         ]

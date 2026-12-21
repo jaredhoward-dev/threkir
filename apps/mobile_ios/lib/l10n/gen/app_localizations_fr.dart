@@ -27022,25 +27022,26 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String planAppChangeDraftHint(String app) {
-    return 'Rien n\'a bougé dans votre plan. Acceptez-la dans votre conversation avec $app pour l\'enregistrer, ou ignorez-la.';
+    return 'Rien n\'a bougé dans votre plan. Acceptez-la dans votre conversation avec $app pour l\'enregistrer, ou abandonnez-la.';
   }
 
   @override
-  String get planAppChangeDiscard => 'Ignorer';
+  String get planAppChangeDiscard => 'Abandonner';
 
   @override
-  String get planAppChangeDiscardConfirmTitle => 'Ignorer cette modification ?';
+  String get planAppChangeDiscardConfirmTitle =>
+      'Abandonner cette modification ?';
 
   @override
   String get planAppChangeDiscardConfirmMessage =>
       'Elle ne pourra plus être enregistrée. Pour la retrouver, redemandez la modification.';
 
   @override
-  String get planAppChangeDiscardedToast => 'Modification ignorée';
+  String get planAppChangeDiscardedToast => 'Modification abandonnée';
 
   @override
   String planAppChangeDiscardFailed(String error) {
-    return 'Impossible d\'ignorer la modification : $error';
+    return 'Impossible d\'abandonner la modification : $error';
   }
 
   @override
@@ -27100,7 +27101,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette modification est introuvable.';
 
   @override
-  String get planAppChangeADay => 'un jour';
+  String get planAppChangeADay => 'jour concerné';
 
   @override
   String get planAppChangeLoadFailed =>
@@ -27113,7 +27114,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String planAppChangeLineSkipped(String line) {
-    return 'Sautée : $line';
+    return 'Ignorée : $line';
   }
 
   @override
@@ -27240,14 +27241,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce plan demande d\'abord votre accord. Rouvrez-le et démarrez-le.';
 
   @override
-  String get planDraftDiscardTitle => 'Supprimer ce plan ?';
+  String get planDraftDiscardTitle => 'Abandonner ce brouillon de plan ?';
 
   @override
   String get planDraftDiscardMessage =>
       'Il ne pourra plus être démarré. Votre plan actuel reste tel quel.';
 
   @override
-  String get planDraftDiscarded => 'Plan supprimé.';
+  String get planDraftDiscarded => 'Brouillon de plan abandonné.';
 
   @override
   String get connectedAppsAccessHeading =>
@@ -27275,7 +27276,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsCanGoals =>
-      'Vos objectifs : votre objectif de distance hebdomadaire, vos autres objectifs de course, ainsi que la course visée et le temps visé de votre plan d\'entraînement en cours';
+      'Vos objectifs : votre objectif de distance hebdomadaire, vos autres objectifs de course, ainsi que l\'épreuve visée et le temps visé de votre plan d\'entraînement en cours';
 
   @override
   String get connectedAppsCanSessions => 'Vos séances guidées';
@@ -27313,7 +27314,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangeGoals =>
-      'Uniquement quand Threkir l\'active, et seulement après votre accord : votre objectif de distance hebdomadaire et vos autres objectifs de course, qu\'elle peut définir, modifier ou supprimer. Chaque modification peut être annulée. La course visée et le temps visé de votre plan ne changent que par le plan.';
+      'Uniquement quand Threkir l\'active, et seulement après votre accord : votre objectif de distance hebdomadaire et vos autres objectifs de course, qu\'elle peut définir, modifier ou supprimer. Chaque modification peut être annulée. L\'épreuve visée et le temps visé de votre plan ne changent que par le plan.';
 
   @override
   String get connectedAppsCannotHeading => 'Elle ne peut ni voir ni faire';

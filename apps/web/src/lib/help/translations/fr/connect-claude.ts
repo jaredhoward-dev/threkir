@@ -35,7 +35,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'Les résumés de vos courses : date, type d\'activité, distance, temps, allure, temps en mouvement et allure en mouvement, dénivelé, temps intermédiaires et tours.',
-						'Vos totaux hebdomadaires, vos objectifs, vos courses à venir et vos records personnels.',
+						'Vos totaux hebdomadaires, vos objectifs, vos épreuves et vos records personnels.',
 						'Votre plan d\'entraînement, passé et à venir, avec les étapes et les notes de chaque séance. Une note qui mentionne la fréquence cardiaque n\'est pas transmise.',
 						'Vos séances guidées, vos séances de musculation (exercices, séries, répétitions et charges) et vos routines de musculation.',
 						'Seulement si vous avez donné votre consentement pour les données de santé : votre journal alimentaire, l\'eau que vous avez notée chaque jour, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée.',
@@ -55,7 +55,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Vos propres plans de séance : les créer, les modifier et les supprimer.',
 						'Votre journal alimentaire, si vous avez donné votre consentement pour les données de santé : ajouter des repas, et modifier ou supprimer les repas qu\'il a ajoutés au cours des 30 derniers jours.',
-						'Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou sauter des séances prévues. Une modification peut être annulée tant que la séance n\'est pas faite ou modifiée à nouveau, et une modification d\'un plan de votre coach lui est d\'abord envoyée, sauf si vous en décidez autrement. Il peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app.',
+						'Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n\'est pas faite ou modifiée à nouveau, et une modification d\'un plan de votre coach lui est d\'abord envoyée, sauf si vous en décidez autrement. Il peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app.',
 						'Votre objectif de distance hebdomadaire et vos autres objectifs de course, seulement après votre accord : les définir, les modifier ou les supprimer. Chaque modification peut être annulée.',
 						'Vos routines de musculation : en créer de nouvelles et supprimer celles qu\'il a créées. Les routines que vous avez faites restent inchangées.',
 					],
@@ -87,7 +87,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Sur le web, ouvrez [[route:/settings/integrations|Intégrations]] dans les Paramètres.',
+						'Sur le web, ouvrez [[route:/settings/integrations|Intégrations]] dans les Réglages.',
 						'Sous **Applications connectées**, trouvez Claude, sélectionnez **Retirer l\'accès**, puis confirmez.',
 					],
 				},

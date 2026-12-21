@@ -7186,7 +7186,7 @@
   "planAppChangeUndoRefusedSteps": "No se puede deshacer con exactitud: los pasos anteriores de un entrenamiento ya no se aceptan. No se ha cambiado nada.",
   "planAppChangeUndoRefusedAlready": "Este cambio ya se deshizo.",
   "planAppChangeUndoRefusedGone": "Este cambio ya no se encuentra.",
-  "planAppChangeADay": "un día",
+  "planAppChangeADay": "día en cuestión",
   "planAppChangeLoadFailed": "No se pudieron cargar los cambios que las apps conectadas hicieron en este plan.",
   "planAppChangeLineAdded": "Añadido: {line}",
   "planAppChangeLineSkipped": "Omitido: {line}",

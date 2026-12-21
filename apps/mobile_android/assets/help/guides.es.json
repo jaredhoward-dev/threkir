@@ -47,10 +47,10 @@
             "type": "list",
             "items": [
               "Los resúmenes de tus carreras: fecha, tipo de actividad, distancia, tiempo, ritmo, tiempo en movimiento y ritmo en movimiento, desnivel, parciales y vueltas.",
-              "Tus totales semanales, tus objetivos, tus competiciones y tus marcas personales.",
+              "Tus totales semanales, tus objetivos, tus pruebas y tus marcas personales.",
               "Tu plan de entrenamiento, pasado y futuro, con los pasos y las notas de cada entrenamiento. Una nota que menciona la frecuencia cardíaca no se envía.",
               "Tus sesiones guiadas, tus entrenamientos de gimnasio (ejercicios, series, repeticiones y cargas) y tus rutinas de gimnasio.",
-              "Solo si has dado tu consentimiento para datos de salud: tu diario de comidas, el agua que registraste cada día, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada."
+              "Solo si has dado tu consentimiento para datos de salud: tu registro de comidas, el agua que registraste cada día, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada."
             ]
           }
         ]
@@ -66,7 +66,7 @@
             "type": "list",
             "items": [
               "Tus propios planes de sesión: crearlos, editarlos y eliminarlos.",
-              "Tu diario de comidas, si has dado tu consentimiento para datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.",
+              "Tu registro de comidas, si has dado tu consentimiento para datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.",
               "Tu entrenamiento: registrar una carrera que le cuentes, y mover, editar, añadir u omitir entrenamientos planificados. Un cambio se puede deshacer hasta que el entrenamiento esté hecho o se vuelva a cambiar, y un cambio en un plan de tu entrenador le llega primero a tu entrenador, salvo que elijas otra cosa. También puede preparar un plan nuevo completo, que solo empieza cuando tú lo inicias en la app.",
               "Tu objetivo de distancia semanal y tus otros objetivos de carrera, solo después de que digas que sí: fijarlos, cambiarlos o eliminarlos. Cada cambio se puede deshacer.",
               "Tus rutinas de gimnasio: crear nuevas y eliminar las que haya creado. Las rutinas que hiciste tú quedan como están."
@@ -99,7 +99,7 @@
           {
             "type": "steps",
             "items": [
-              "En la web, abre [[route:/settings/integrations|Integraciones]] en Configuración.",
+              "En la web, abre [[route:/settings/integrations|Integraciones]] en Ajustes.",
               "En **Apps conectadas**, busca Claude, selecciona **Quitar acceso** y confirma."
             ]
           },
