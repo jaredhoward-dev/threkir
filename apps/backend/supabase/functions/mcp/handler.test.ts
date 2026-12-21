@@ -409,7 +409,7 @@ Deno.test('list_recent_runs says plainly when there is nothing in the window', a
   assertEquals(result.content[0].text, 'No runs in the last 7 days.');
 });
 
-const SOURCES = ['index.ts', 'handler.ts', 'lib.ts', 'local_time.ts', 'run_tools.ts', 'training.ts', 'plan_current.ts', 'plan_races.ts'];
+const SOURCES = ['index.ts', 'handler.ts', 'lib.ts', 'local_time.ts', 'run_tools.ts', 'training.ts', 'plan_current.ts', 'plan_races.ts', 'plan_tools.ts', 'plan_generator.ts'];
 
 Deno.test('the connector never holds the secret key: it reads as the user, under RLS', async () => {
   for (const f of SOURCES) {

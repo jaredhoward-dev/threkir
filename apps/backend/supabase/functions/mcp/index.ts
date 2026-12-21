@@ -30,6 +30,7 @@ import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type Pl
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
+import type { WholePlanDraftReply } from './plan_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -373,6 +374,25 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_undo_plan_change', { p_change_id: changeId });
       if (error) throw trainingWriteFailure(error, 'plan_change_undo_failed');
       return data as unknown as UndoReply;
+    },
+  },
+  // Same flag (decisions § 3115): a whole plan is drafted here and started
+  // only by the runner in the app.
+  planDrafts: {
+    draft: async (token, plan, weeks, overlap, requestId) => {
+      const { data, error } = await userClient(token).rpc('mcp_draft_training_plan', {
+        p_plan: plan as unknown as Json,
+        p_weeks: weeks as unknown as Json,
+        p_overlap: overlap,
+        p_request_id: requestId,
+      });
+      if (error) throw trainingWriteFailure(error, 'training_plan_draft_failed');
+      return data as unknown as WholePlanDraftReply;
+    },
+    discard: async (token, draftId) => {
+      const { data, error } = await userClient(token).rpc('mcp_discard_training_plan_draft', { p_draft_id: draftId });
+      if (error) throw trainingWriteFailure(error, 'training_plan_discard_failed');
+      return data as unknown as { draft_id: string; status: string };
     },
   },
 });

@@ -133,6 +133,7 @@ import {
   trainingWriteErrorText,
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
+import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -222,6 +223,8 @@ export interface McpDeps extends RunDetailDeps {
   trainingWrites?: TrainingWriteDeps;
   /// Same flag: the draft, save and undo tools (decisions § 3113).
   planChanges?: PlanChangeDeps;
+  /// Same flag: drafting a whole plan, which only the app starts (§ 3115).
+  planDrafts?: PlanDraftDeps;
   now?: () => number;
 }
 
@@ -504,6 +507,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
   if (flags.training_write && deps.planChanges) {
     registerPlanChangeTools(server, deps.planChanges, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  }
+  if (flags.training_write && deps.planDrafts) {
+    registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
   }
   return server;
 }
