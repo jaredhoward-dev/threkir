@@ -17,6 +17,8 @@ const WEB_SRC = new URL('../../../../web/src/', import.meta.url);
 const EXEMPT: Record<string, string> = {
   'plan-calendar':
     'the URL is handed to a calendar app as a subscription (webcal://); the browser navigates to it at most, which is not a CORS request',
+  mcp:
+    'the connect-Claude help guide shows the connector address for the runner to paste into Claude; Claude calls it server to server and the browser never does',
 };
 
 const SERVER_ONLY = /(^|\/)(\+[a-z.]*server\.ts|hooks\.server\.ts|server\/)/;

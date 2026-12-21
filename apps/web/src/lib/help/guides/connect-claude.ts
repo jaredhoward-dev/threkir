@@ -29,7 +29,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Connected apps are for members aged 18 and over, and you need to have confirmed your age on Threkir first. Claude Code cannot sign in to Threkir yet.',
+					text: 'Connected apps are for members aged 18 and over, and you need to have confirmed your age on Threkir first.',
 				},
 			],
 		},
@@ -39,11 +39,13 @@ export const guide: Guide = {
 				{
 					type: 'list',
 					items: [
-						'Your run summaries: date, activity type, distance, time, pace, climb and laps.',
+						'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished.',
 						'Your weekly totals, your races and your personal records.',
-						'Your training plan, past and upcoming, with each workout\'s steps and notes. A note that mentions heart rate is held back.',
-						'Your follow-along sessions.',
-						'Only if you have given health-data consent: your food log, your daily nutrition targets and the check-in score you gave before a follow-along session.',
+						'Your goals: your weekly distance goal, your other run goals, and the goal race and target time of your current training plan.',
+						'Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back.',
+						'Your follow-along sessions, and your gym workouts (exercises, sets, reps and loads) and gym routines.',
+						'Only if you have given health-data consent: the check-in score (0 to 10) you gave before a follow-along session, with its question.',
+						'Only if you have given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them.',
 					],
 				},
 			],
@@ -53,14 +55,17 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Claude can make changes only where Threkir has switched them on. The consent screen lists them, so you agree to all of it once.',
+					text: 'Each change below works only once Threkir switches it on. The consent screen lists them all, so you agree to all of it once.',
 				},
 				{
 					type: 'list',
 					items: [
-						'Your own session plans: create, edit and delete them.',
-						'Your food log, if you have given health-data consent: add meals, and change or delete meals it added in the last 30 days.',
-						'Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise.',
+						'Your own session plans: create, edit and delete them. Club plans and everything else stay as they are.',
+						'Gym routines: create them with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.',
+						'Your food log, only if you have given health-data consent: add entries (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.',
+						'Your training: log a run you tell it you did (no GPS or heart rate), and move, edit, add or skip planned workouts. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise.',
+						'A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.',
+						'Your goals, only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.',
 					],
 				},
 			],
@@ -73,8 +78,8 @@ export const guide: Guide = {
 					items: [
 						'Your GPS tracks or where you ran.',
 						'Your heart rate.',
-						'Anything from four sources: Apple Health, Health Connect, Strava and Garmin. Claude only learns small facts about them, such as how many were left out of a week, so it can tell you when some are missing.',
-						'Your weight, height, age and sex.',
+						'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect. Claude only learns how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log.',
+						'Your weight, height, age and sex, though your protein target follows your weight.',
 					],
 				},
 				{
@@ -90,13 +95,21 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'On the web, open [[route:/settings/integrations|Integrations]] in Settings.',
+						'Open [[route:/settings/integrations|Integrations]] in Settings, on the web or in the phone app.',
 						'Under **Connected apps**, find Claude and select **Remove access**, then confirm.',
 					],
 				},
 				{
 					type: 'p',
 					text: 'Claude loses access straight away. To use it again, connect it again from Claude.',
+				},
+				{
+					type: 'p',
+					text: 'If you connected Claude from several places, the card on the web lists each connection with its date and the address it sends you back to. Select **Remove** to remove one, or **Remove all** to remove every one.',
+				},
+				{
+					type: 'p',
+					text: 'Threkir emails you whenever an app is connected to your account, so you can remove one you do not recognise.',
 				},
 			],
 		},
