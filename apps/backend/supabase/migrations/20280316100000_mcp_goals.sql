@@ -210,7 +210,7 @@ begin
   if p_goal ? 'distance_m' then
     if jsonb_typeof(p_goal -> 'distance_m') <> 'number'
        or (p_goal ->> 'distance_m')::numeric < 100
-       or (p_goal ->> 'distance_m')::numeric > case when p_goal ->> 'period' = 'week' then 804672 else 3218688 end then
+       or (p_goal ->> 'distance_m')::numeric > (case when p_goal ->> 'period' = 'week' then 804672 else 3218688 end) then
       return format('Goal "%s": distance_m is metres, from 100 to 500 miles a week or 2000 miles a month.', p_id);
     end if;
     v_targets := v_targets + 1;
@@ -218,7 +218,7 @@ begin
   if p_goal ? 'time_s' then
     if jsonb_typeof(p_goal -> 'time_s') <> 'number'
        or (p_goal ->> 'time_s')::numeric < 60
-       or (p_goal ->> 'time_s')::numeric > case when p_goal ->> 'period' = 'week' then 604800 else 2678400 end then
+       or (p_goal ->> 'time_s')::numeric > (case when p_goal ->> 'period' = 'week' then 604800 else 2678400 end) then
       return format('Goal "%s": time_s is seconds, from 60 to the length of the period.', p_id);
     end if;
     v_targets := v_targets + 1;

@@ -2400,6 +2400,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// connected assistant saved, and the ones it drafted.
 		{name: "plan_changes.json", table: schema.TablePlanChanges, filter: uidEq, sel: "*"},
 		{name: "plan_change_drafts.json", table: schema.TablePlanChangeDrafts, filter: uidEq, sel: "*"},
+		// training_plan_drafts: whole plans a connected app drafted for the subject
+		// to start in the app (decisions § 3115).
+		{name: "training_plan_drafts.json", table: schema.TableTrainingPlanDrafts, filter: uidEq, sel: "*"},
 		// live_run_pings — short-TTL but in-flight rows may exist
 		// when an export is taken.
 		{name: "live_run_pings.json", table: schema.TableLiveRunPings, filter: uidEq, sel: "*"},
