@@ -36,7 +36,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As apps ligadas são para membros com 18 anos ou mais, e tem de ter confirmado primeiro a sua idade no Threkir. O Claude Code ainda não consegue iniciar sessão no Threkir."
+            "text": "As apps ligadas são para membros com 18 anos ou mais, e tem de ter confirmado primeiro a sua idade no Threkir. Para usar o Threkir no Claude Code, adicione-o no Claude como indicado acima e inicie sessão no Claude Code com a mesma conta Claude. Adicionar este endereço diretamente no Claude Code ainda não funciona."
           }
         ]
       },
@@ -46,11 +46,11 @@
           {
             "type": "list",
             "items": [
-              "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, desnível e voltas.",
-              "Os seus totais semanais, as suas provas e os seus recordes pessoais.",
+              "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, desnível, parciais e voltas.",
+              "Os seus totais semanais, as suas metas, as suas provas e os seus recordes pessoais.",
               "O seu plano de treino, passado e futuro, com os passos e as notas de cada treino. Uma nota que mencione a frequência cardíaca não é enviada.",
-              "As suas sessões guiadas.",
-              "Só se tiver dado consentimento para dados de saúde: o seu registo alimentar, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada."
+              "As suas sessões guiadas, os seus treinos de ginásio (exercícios, séries, repetições e cargas) e as suas rotinas de ginásio.",
+              "Só se tiver dado consentimento para dados de saúde: o seu registo alimentar, a água que registou em cada dia, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada."
             ]
           }
         ]
@@ -67,7 +67,9 @@
             "items": [
               "Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.",
               "O seu registo alimentar, se tiver dado consentimento para dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ele adicionou nos últimos 30 dias.",
-              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou saltar treinos planeados. Uma alteração pode ser anulada até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa."
+              "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou saltar treinos planeados. Uma alteração pode ser anulada até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.",
+              "A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser anulada.",
+              "As suas rotinas de ginásio: criar novas e eliminar as que ele criou. As rotinas que fez ficam como estão."
             ]
           }
         ]
