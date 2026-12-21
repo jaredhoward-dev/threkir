@@ -249,6 +249,11 @@ class HealthKitManager: NSObject, ObservableObject {
     /// run has already been stamped.
     private(set) var sessionDidFail = false
 
+    /// How `reset` and `handleSessionFailure` publish to the UI. A test
+    /// replaces it with an inline call, so its assertions never wait on how
+    /// quickly a loaded machine gets round to the main queue.
+    var publishOnMain: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
+
     private let healthStore = HKHealthStore()
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
@@ -400,7 +405,7 @@ class HealthKitManager: NSObject, ObservableObject {
         sessionDidFail = false
         coverage.reset()
         prior = nil
-        DispatchQueue.main.async {
+        publishOnMain {
             self.currentBPM = nil
             self.averageBPM = nil
             self.heartRateUnavailable = false
@@ -514,7 +519,7 @@ class HealthKitManager: NSObject, ObservableObject {
         sessionDidFail = true
         session = nil
         builder = nil
-        DispatchQueue.main.async {
+        publishOnMain {
             self.currentBPM = nil
             self.averageBPM = nil
             self.heartRateUnavailable = true
