@@ -184,6 +184,20 @@ export async function narrowRunOnStravaUpdate(
 	return (await narrowRunToStrava(supabase, userId, fetched.activity)) ? 'narrowed' : 'unchanged';
 }
 
+/// The stored grant from a `get_integration_tokens` read, or null when there
+/// is none. A read that failed says nothing about the grant, so it throws and
+/// the caller asks for the event again; read as "no grant" it acknowledged the
+/// event and left the run open. The error is not attached: it can carry row
+/// values.
+export function stravaGrantFromRead<T extends { access_token?: string | null }>(
+	rows: T[] | null | undefined,
+	readError: unknown,
+): T | null {
+	if (readError) throw new Error('strava: token read failed');
+	const row = rows?.[0];
+	return row?.access_token ? row : null;
+}
+
 /// Reason a Strava refresh permanently failed. `invalid_grant` — the
 /// refresh token was revoked or expired (Strava 400 invalid_grant);
 /// `unauthorized` — any other 4xx. Both mean the grant is dead and the

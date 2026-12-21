@@ -12,7 +12,7 @@
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/_shared/strava_upstream.test.ts`.
 
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals, assertRejects, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
 	fetchStravaActivity,
 	type StravaActivity,
@@ -20,6 +20,7 @@ import {
 	isAlreadyImported,
 	narrowRunOnStravaUpdate,
 	narrowRunToStrava,
+	stravaGrantFromRead,
 	type StravaFetchResult,
 	fetchAndStoreStravaTrack,
 	uploadTrack,
@@ -324,6 +325,31 @@ Deno.test('a Strava update whose activity cannot be read writes nothing and asks
 	}
 	const { client, writes } = heldRun([true, false]);
 	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(null).fetchActivity), 'no_grant');
+	assertEquals(writes, []);
+});
+
+Deno.test('a failed token read is retried; only a missing token is no grant', async () => {
+	assertEquals(stravaGrantFromRead([{ access_token: 'present' }], null), { access_token: 'present' });
+	const absent: Array<Array<{ access_token: string | null }> | null | undefined> = [
+		[],
+		null,
+		undefined,
+		[{ access_token: null }],
+		[{ access_token: '' }],
+	];
+	for (const rows of absent) {
+		assertEquals(stravaGrantFromRead(rows, null), null);
+	}
+	assertThrows(() => stravaGrantFromRead(null, { code: '57014', message: 'row values' }), Error, 'token read failed');
+	assertThrows(() => stravaGrantFromRead([{ access_token: 'present' }], { code: 'PGRST301' }));
+
+	// The throw leaves narrowRunOnStravaUpdate as a throw, not as `no_grant`.
+	const { client, writes } = heldRun([true, false]);
+	const failedRead = (): Promise<StravaFetchResult | null> => {
+		stravaGrantFromRead(null, { code: '57014' });
+		return Promise.resolve(null);
+	};
+	await assertRejects(() => narrowRunOnStravaUpdate(client, 'u', 5, failedRead));
 	assertEquals(writes, []);
 });
 
