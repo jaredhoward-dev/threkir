@@ -207,6 +207,7 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		{ entry: 'mcp_tool_calls.json', table: 'mcp_tool_calls', filter: uidEq, select: '*' },
 		{ entry: 'plan_changes.json', table: 'plan_changes', filter: uidEq, select: '*' },
 		{ entry: 'plan_change_drafts.json', table: 'plan_change_drafts', filter: uidEq, select: '*' },
+		{ entry: 'training_plan_drafts.json', table: 'training_plan_drafts', filter: uidEq, select: '*' },
 		{ entry: 'live_run_pings.json', table: 'live_run_pings', filter: uidEq, select: '*' },
 		{
 			entry: 'following.json',

@@ -862,10 +862,16 @@ set search_path = ''
 as $$
   with gone as (
     delete from public.training_plan_drafts d
-     where d.expires_at < now() - interval '30 days' and d.status <> 'started'
+     where d.expires_at < now() - interval '30 days'
     returning 1)
   select count(*)::integer from gone;
 $$;
+
+select cron.schedule(
+  'purge-stale-training-plan-drafts',
+  '35 4 * * *',
+  $$select public.purge_stale_training_plan_drafts()$$
+);
 
 -- ─────────────────────────── Grants ───────────────────────────
 
