@@ -3194,9 +3194,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                     'value': formatFixed(
                                         p.vdot!, 1, activeLocaleTag)
                                   })),
-                        _chip(theme, Icons.event,
-                            formatDateMed(parseIsoDate(raceIso), tag),
-                            key: const Key('planDetailRaceDate')),
+                        // No date when the race on the end date was skipped
+                        // and none is left: the hero names no race day.
+                        if (raceIso != null)
+                          _chip(theme, Icons.event,
+                              formatDateMed(parseIsoDate(raceIso), tag),
+                              key: const Key('planDetailRaceDate')),
                       ],
                     ),
                     const SizedBox(height: 6),

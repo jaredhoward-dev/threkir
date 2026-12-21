@@ -203,6 +203,8 @@ void main() {
     expect(_text(tester, const Key('planDetailWeekOfN')), 'Week 2 of 3');
     expect(find.byKey(const Key('planDetailCountdown')), findsNothing);
     expect(find.textContaining('Race in'), findsNothing);
+    expect(find.byKey(const Key('planDetailRaceDate')), findsNothing,
+        reason: 'the hero names no race day for a race the runner skipped');
   });
 
   testWidgets('finished weeks fold into one row with their tally, and open on '
