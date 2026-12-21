@@ -23,6 +23,8 @@ operator process, not a legal opinion. Counsel review before EU launch.
 
 ## Export completeness — paging, and what the manifest count means
 
+**Derived run figures (`run_motion`, decisions § 3123).** A run's stored moving time and per-km / per-mile splits are left out of the export file on purpose: they are computed from the run's track and distance, which the export carries (GPX + the runs projection), and recomputed whenever either changes, so a copy in the file would only duplicate the track and could disagree with it. They are still the runner's personal data under Art 15: the run page shows them on web and phone, support can read a run's row on request, and the exported track reproduces them. The Go export-completeness guard names the table in `exportGuardExclusions` with this reason ([retention.md](retention.md) has the row).
+
 **Paging guarantee (2026-08-18).** Every table the export reads is read
 in full. PostgREST clamps a response to `db-max-rows` (1000 on Supabase)
 and reports the truncation nowhere in the body — even an explicit
