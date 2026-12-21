@@ -9721,6 +9721,13 @@ export type Database = {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
       }
+      mcp_create_gym_routine: {
+        Args: { payload: Json }
+        Returns: {
+          id: string
+          repeated: boolean
+        }[]
+      }
       mcp_create_session_plan: {
         Args: { payload: Json }
         Returns: {
@@ -9730,6 +9737,14 @@ export type Database = {
         }[]
       }
       mcp_delete_food_entry: { Args: { p_id: string }; Returns: Json }
+      mcp_delete_gym_routine: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          title: string
+          workouts_kept: number
+        }[]
+      }
       mcp_delete_session_plan: {
         Args: { p_id: string }
         Returns: {
@@ -9743,6 +9758,37 @@ export type Database = {
         Returns: Json
       }
       mcp_get_goals: { Args: never; Returns: Json }
+      mcp_gym_routines: {
+        Args: never
+        Returns: {
+          exercise_count: number
+          exercises: Json
+          id: string
+          is_public_template: boolean
+          made_by_claude: boolean
+          notes: string
+          notes_withheld: boolean
+          title: string
+          title_withheld: boolean
+          updated_at: string
+        }[]
+      }
+      mcp_gym_workouts: {
+        Args: { p_from: string; p_limit?: number; p_to: string }
+        Returns: {
+          duration_s: number
+          from_routine_id: string
+          id: string
+          notes: string
+          notes_withheld: boolean
+          set_count: number
+          sets: Json
+          started_at: string
+          title: string
+          title_withheld: boolean
+          volume_kg: number
+        }[]
+      }
       mcp_hand_entered_runs: {
         Args: { p_run_ids: string[] }
         Returns: {

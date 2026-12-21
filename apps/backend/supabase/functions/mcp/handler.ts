@@ -134,6 +134,7 @@ import {
 } from './training_writes.ts';
 import { type PlanChangeDeps, registerPlanChangeTools } from './plan_change_tools.ts';
 import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
+import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -225,6 +226,12 @@ export interface McpDeps extends RunDetailDeps {
   planChanges?: PlanChangeDeps;
   /// get_goals, and set_goals while the `goal_write` flag is on (decisions § 3119).
   goals?: GoalDeps;
+  /// Absent, and list_gym_workouts and list_gym_routines are not registered
+  /// (decisions § 3118).
+  gym?: GymReadDeps;
+  /// Absent, or the `gym_write` flag off, and the gym routine write tools are
+  /// not registered at all; the functions read the same flag.
+  gymWrites?: GymWriteDeps;
   now?: () => number;
 }
 
@@ -502,6 +509,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
     },
   );
 
+  if (deps.gym) registerGymTools(server, deps.gym, now, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   if (flags.food_log && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
   if (flags.plan_write && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
   if (flags.food_log && flags.food_write && deps.nutrition && deps.foodWrites) {
@@ -513,6 +521,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (deps.goals) {
     registerGoalTools(server, deps.goals, flags.goal_write, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);
+  }
+  if (flags.gym_write && deps.gymWrites) {
+    registerGymWriteTools(server, deps.gymWrites, (ctx) => connectorAuth(ctx.http?.authInfo as AuthInfo | undefined));
   }
   return server;
 }

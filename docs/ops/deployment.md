@@ -998,6 +998,13 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 2. **Turn it on.** Change `"mcp_goal_write": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on, the `backend@*` release carrying `20280316100000` and the new `mcp` function are live, and at least 30 days after the wording is published.
 
 Rollback: the same entry with `"enabled": false`; `set_goals` disappears from the next request and the function refuses at once. Goals already saved stay; the runner edits them in the app.
+**Gym routine writes through the connector (issue #1672, decisions § 3118) — its own sign-off.** `create_gym_routine` and `delete_gym_routine` sit behind the `mcp_gym_write` row in `private.feature_flags`, which no migration writes (seed.sql opens it for local stacks and CI). The function reads it per request through `public.mcp_tool_flags()` (key `gym_write`) and lists the tools only when it is on; `public.mcp_create_gym_routine` and `public.mcp_delete_gym_routine` (migration `20280315100000`) read the same flag and refuse with it off. A routine is an ordinary personal `gym_routines` row with its exercises and sets, loads stored in kg; Claude can create at most 30 a UTC day (`rate_limits` bucket `mcp_gym_routine_create_day`) and none once the runner has 200 personal routines, and can delete only the ones it created (`private.mcp_gym_routine_requests`). The gym reads (`list_gym_workouts`, `list_gym_routines`) are not behind this flag.
+
+1. **Sign-off.** Owner, CISO / Security Analyst and counsel sign off on letting a connected assistant add gym routines, on the consent screen's `oauthConsent.changeGymRoutines` line and the Privacy Policy's "Your gym routines" item.
+2. **Turn it on.** Change `"mcp_gym_write": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on and at least 30 days after the Privacy Policy wording is published.
+3. **Verify** from a real Claude client: both tools appear; a routine with loads in pounds shows on /gym/routines with the loads converted; "Squat 60 kg" as a name is refused; deleting it removes it and leaves logged workouts.
+
+Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once. Routines already created stay; the runner deletes them in the app.
 
 ### Sign-up consent from metadata — after the legal memo and owner approval
 

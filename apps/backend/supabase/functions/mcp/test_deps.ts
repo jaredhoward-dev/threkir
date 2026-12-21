@@ -32,6 +32,11 @@ export function testDeps(over: Partial<McpDeps> = {}): McpDeps {
     ownSessionPlanTitles: () => Promise.resolve(new Map()),
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
+    gym: {
+      readTrainingPrefs: () => Promise.resolve(null),
+      listGymWorkouts: () => Promise.resolve([]),
+      listGymRoutines: () => Promise.resolve([]),
+    },
     ...over,
   };
 }

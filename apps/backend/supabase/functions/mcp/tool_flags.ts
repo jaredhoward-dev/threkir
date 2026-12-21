@@ -7,7 +7,7 @@
 /// A new gate is one key here and one row in the function's `values` list,
 /// the key being the `private.feature_flags` name without its `mcp_` prefix.
 
-export const TOOL_FLAGS = ['food_log', 'food_write', 'goal_write', 'plan_write', 'training_write'] as const;
+export const TOOL_FLAGS = ['food_log', 'food_write', 'goal_write', 'gym_write', 'plan_write', 'training_write'] as const;
 
 export type ToolFlag = (typeof TOOL_FLAGS)[number];
 export type ToolFlags = Readonly<Record<ToolFlag, boolean>>;

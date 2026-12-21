@@ -180,6 +180,9 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'Without that consent, or once you withdraw it, it cannot add, change or delete anything in your food log',
 		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
 		'Deleting a plan does not delete the follow-along sessions you already did with it',
+		'the gym workouts you logged, each with its date, title, duration and every set (exercise, set type, reps, load, effort and time)',
+		'it can create a gym routine, with its exercises and each set\'s reps, load, effort and rest, and delete a routine it created',
+		'It cannot edit or delete routines you made, and cannot change your logged gym workouts',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
 		'Settings → Integrations → Connected apps',
@@ -206,6 +209,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	assert.ok(
 		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
 		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
+	);
+	assert.ok(
+		notice.includes('your gym routines (it can create one, and delete one it created)') && notice.includes('gym log (your logged gym workouts with their sets, reps and loads, and your gym routines)'),
+		'/health-data-notice no longer names the gym log reads and the routine writes',
 	);
 	assert.ok(
 		notice.includes("training plans with their workouts' steps and notes (a note that mentions heart rate is held back)"),

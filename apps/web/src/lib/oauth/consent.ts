@@ -84,8 +84,9 @@ export function nameHostMismatch(clientName: string, host: string): boolean {
 /// food log (`mcp_food_log`, decisions § 3038), the session plan writes
 /// (`mcp_plan_write`, decisions § 3042), food logging (`mcp_food_write`
 /// with `mcp_food_log` and health-data consent, decisions § 3044) and the
-/// training writes (`mcp_training_write`, decisions § 3045) and the goals
-/// (`mcp_goal_write`, decisions § 3119). A runner approves the whole of it
+/// training writes (`mcp_training_write`, decisions § 3045), the goals
+/// (`mcp_goal_write`, decisions § 3119) and the gym routine writes
+/// (`mcp_gym_write`, decisions § 3118). A runner approves the whole of it
 /// once, so a flag switched on later reaches nothing they were not shown.
 export type AccessLine = {
 	heading: MessageKey;
@@ -104,11 +105,13 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.canRecords',
 		'oauthConsent.canGoals',
 		'oauthConsent.canSessions',
+		'oauthConsent.canGym',
 		'oauthConsent.canSessionCheckin',
 		'oauthConsent.canFoodLog',
 	],
 	change: [
 		'oauthConsent.changeSessionPlans',
+		'oauthConsent.changeGymRoutines',
 		'oauthConsent.changeFoodLog',
 		'oauthConsent.changeTraining',
 		'oauthConsent.changeGoals',
