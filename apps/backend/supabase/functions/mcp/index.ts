@@ -28,6 +28,7 @@ import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
+import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 
@@ -347,6 +348,20 @@ const handler = makeMcpHandler({
         visibility: runVisibility(row.is_public, row.followers_only),
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
+    },
+  },
+  // get_goals always; set_goals only while `mcp_goal_write` is on (decisions
+  // § 3119). Both read and write the settings bag only through these two.
+  goals: {
+    read: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_get_goals');
+      if (error) throw trainingWriteFailure(error, 'goals_read_failed');
+      return data as unknown as GoalsRow;
+    },
+    set: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_set_goals', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'goals_write_failed');
+      return data as unknown as GoalChangeReply;
     },
   },
   // Same flag (decisions § 3113). The three functions answer jsonb, shaped
