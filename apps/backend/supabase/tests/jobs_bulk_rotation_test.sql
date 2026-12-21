@@ -1,0 +1,136 @@
+-- Pins 20280324100000 to 20280324100200 (issue #1638, decisions § 3129): the
+-- bulk lane takes turns between importers, so a second runner's import moves
+-- while the first's 300 jobs are still draining, and a claim still returns a
+-- row whenever the turn's runner has none to give.
+
+begin;
+select plan(14);
+
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('6b000000-0000-4000-8000-0000000000a1', 'authenticated', 'authenticated', 'first@rotation.local', '', now(), now()),
+  ('6b000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated', 'second@rotation.local', '', now(), now());
+select tests.confirm_consent();
+delete from jobs;
+
+create or replace function pg_temp.import_run(g int)
+returns uuid language sql immutable as $$
+  select ('6b000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid
+$$;
+
+create or replace function pg_temp.who(p_job bigint)
+returns text language sql as $$
+  select case j.owner
+           when '6b000000-0000-4000-8000-0000000000a1' then 'A'
+           when '6b000000-0000-4000-8000-0000000000b2' then 'B'
+           else '-'
+         end
+    from jobs j where j.id = p_job
+$$;
+
+-- Runs 1 to 150 are the first runner's, 1001 to 1005 the second's.
+create temp table imported as
+select g, case when g <= 150 then '6b000000-0000-4000-8000-0000000000a1'::uuid
+               else '6b000000-0000-4000-8000-0000000000b2'::uuid end as user_id
+  from generate_series(1, 1005) g
+ where g <= 150 or g > 1000;
+
+insert into storage.objects (bucket_id, name, version)
+select 'runs', i.user_id || '/' || pg_temp.import_run(i.g) || '.json.gz', 'v1' from imported i;
+
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, track_url, metadata)
+select pg_temp.import_run(i.g), i.user_id,
+       now() - interval '3 years' + i.g * interval '1 hour', 5000, 1800, 'garmin',
+       i.user_id || '/' || pg_temp.import_run(i.g) || '.json.gz',
+       '{"activity_type":"run"}'
+  from imported i;
+
+delete from jobs where kind not in ('run_climb', 'run_motion');
+
+select is(
+  (select count(*)::int from jobs
+    where lane = 2 and owner = '6b000000-0000-4000-8000-0000000000a1'),
+  300, 'the first runner''s 300 import jobs carry their owner');
+select is(
+  (select count(*)::int from jobs
+    where lane = 2 and owner = '6b000000-0000-4000-8000-0000000000b2'),
+  10, 'and the second runner''s 10 carry theirs');
+select is(private.job_owner('{"run_id":"not-a-uuid"}'), null::uuid,
+  'a payload the worker will refuse has no owner');
+
+update jobs set scheduled_at = now() - interval '1 hour'
+ where owner = '6b000000-0000-4000-8000-0000000000a1';
+update jobs set scheduled_at = now() - interval '1 minute'
+ where owner = '6b000000-0000-4000-8000-0000000000b2';
+insert into jobs (kind, payload, scheduled_at) values
+  ('lifecycle_email', '{}', now() - interval '2 minutes'),
+  ('safety_email', '{}', now() - interval '2 minutes');
+
+select is((select count(*)::int from jobs where lane < 2 and owner is null), 2,
+  'the urgent and the ordinary job have no owner');
+
+create temp table claimed (n int, id bigint, kind text);
+
+select setval('private.job_claim_turn', 10);
+insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
+insert into claimed select 2, c.id, c.kind from claim_next_job('w') c;
+select is((select kind from claimed where n = 1), 'safety_email',
+  'the safety message is claimed ahead of both imports');
+select is((select kind from claimed where n = 2), 'lifecycle_email',
+  'then ordinary work, on an ordinary turn');
+
+-- Only bulk work is left. Turns 2 to 21 alternate between the two runners in
+-- id order (even: the first, odd: the second) until the second has none left.
+truncate claimed;
+select setval('private.job_bulk_turn', 1);
+do $$
+begin
+  for i in 1..24 loop
+    insert into claimed select i, c.id, c.kind from claim_next_job('w') c;
+  end loop;
+end;
+$$;
+
+select is(
+  (select string_agg(pg_temp.who(id), '' order by n) from claimed where n <= 20),
+  'ABABABABABABABABABAB',
+  'the second runner''s import is claimed every other turn while the first''s 300 are still queued');
+select is(
+  (select array_agg(c.id order by c.n) from claimed c where pg_temp.who(c.id) = 'B'),
+  (select array_agg(j.id order by j.scheduled_at, j.id) from jobs j
+    where j.owner = '6b000000-0000-4000-8000-0000000000b2'),
+  'a runner''s own jobs are still claimed oldest first');
+select is(
+  (select string_agg(pg_temp.who(id), '' order by n) from claimed where n > 20),
+  'AAAA',
+  'with the second import done, every turn is the first runner''s');
+
+-- A lock held by another session cannot be taken inside one test transaction,
+-- so the fall-through is driven by the other reason a runner's rows are not
+-- claimable: they are scheduled later.
+update jobs set owner = '6b000000-0000-4000-8000-0000000000b2', scheduled_at = now() + interval '1 hour'
+ where id in (select id from jobs where status = 'queued' and lane = 2 order by id desc limit 3);
+truncate claimed;
+select setval('private.job_bulk_turn', 2);
+insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
+select is((select string_agg(pg_temp.who(id), '') from claimed), 'A',
+  'when the turn''s runner has nothing claimable the claim takes the oldest bulk job instead');
+
+update jobs set owner = null, scheduled_at = now() - interval '2 hours'
+ where status = 'queued' and owner = '6b000000-0000-4000-8000-0000000000b2';
+truncate claimed;
+select setval('private.job_bulk_turn', 2);
+insert into claimed select 1, c.id, c.kind from claim_next_job('w') c;
+insert into claimed select 2, c.id, c.kind from claim_next_job('w') c;
+select is((select pg_temp.who(id) from claimed where n = 1), '-',
+  'bulk jobs without an owner share a turn of their own');
+select is((select pg_temp.who(id) from claimed where n = 2), 'A',
+  'and the next turn goes back to a runner');
+
+select is((select kind from claim_next_job('w', 'run_motion')), 'run_motion',
+  'a kind filter still claims that kind');
+select is((select count(*)::int from claim_next_job('w', 'lane:urgent')), 0,
+  'and the urgent filter takes no bulk work');
+
+select * from finish();
+rollback;
