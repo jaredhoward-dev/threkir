@@ -24976,4 +24976,280 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';
+
+  @override
+  String get connectedAppsHeading => '接続済みのアプリ';
+
+  @override
+  String get connectedAppsDescription =>
+      'Claudeなど、トレーニングへのアクセスを許可したアプリです。削除するとすぐにアクセスできなくなります。';
+
+  @override
+  String get connectedAppsLoading => '接続済みのアプリを読み込んでいます';
+
+  @override
+  String get connectedAppsLoadFailed => '接続済みのアプリを読み込めませんでした。';
+
+  @override
+  String get connectedAppsRetry => '再試行';
+
+  @override
+  String get connectedAppsEmpty =>
+      '接続済みのアプリはありません。Claudeなどのアプリを接続すると、ここに表示されます。';
+
+  @override
+  String connectedAppsGrantedOn(String date) {
+    return '$dateに接続';
+  }
+
+  @override
+  String get connectedAppsRevoke => 'アクセスを削除';
+
+  @override
+  String connectedAppsRevokeTitle(String name) {
+    return '$nameのアクセスを削除しますか？';
+  }
+
+  @override
+  String connectedAppsRevokeMessage(String name) {
+    return '$nameはすぐにトレーニングへアクセスできなくなります。再び使うには、$nameからもう一度接続してください。';
+  }
+
+  @override
+  String get connectedAppsRevokeFailed => 'アクセスを削除できませんでした。もう一度お試しください。';
+
+  @override
+  String connectedAppsRevoked(String name) {
+    return '$nameのアクセスを削除しました。';
+  }
+
+  @override
+  String get planAppChangeTitle => '連携アプリによる変更';
+
+  @override
+  String planAppChangeMadeWith(String app) {
+    return '$appで作成';
+  }
+
+  @override
+  String get planAppChangeUnknownApp => '連携アプリ';
+
+  @override
+  String planAppChangeDraftTitle(String app) {
+    return '未保存：$appからの変更';
+  }
+
+  @override
+  String planAppChangeDraftHint(String app) {
+    return 'プランはまだ何も変わっていません。保存するには$appとのチャットで同意してください。不要なら破棄できます。';
+  }
+
+  @override
+  String get planAppChangeDiscard => '破棄';
+
+  @override
+  String get planAppChangeDiscardConfirmTitle => 'この変更を破棄しますか？';
+
+  @override
+  String get planAppChangeDiscardConfirmMessage =>
+      'この変更は保存できなくなります。元に戻すには、もう一度変更を依頼してください。';
+
+  @override
+  String get planAppChangeDiscardedToast => '変更を破棄しました';
+
+  @override
+  String planAppChangeDiscardFailed(String error) {
+    return '変更を破棄できませんでした：$error';
+  }
+
+  @override
+  String get planAppChangeUndo => '元に戻す';
+
+  @override
+  String planAppChangeUndoConfirmTitle(String app) {
+    return '$appで行った変更を元に戻しますか？';
+  }
+
+  @override
+  String get planAppChangeUndoConfirmMessage => '変更されたワークアウトが変更前の状態に戻ります。';
+
+  @override
+  String get planAppChangeUndoneToast => '変更を元に戻しました。プランは以前の状態に戻っています。';
+
+  @override
+  String planAppChangeUndoneAt(String when) {
+    return '$whenに元に戻しました';
+  }
+
+  @override
+  String planAppChangeUndoFailed(String error) {
+    return '変更を元に戻せませんでした：$error';
+  }
+
+  @override
+  String planAppChangeUndoRefusedDone(String date) {
+    return '元に戻せません：$dateのワークアウトはその後実施済みです。';
+  }
+
+  @override
+  String planAppChangeUndoRefusedChanged(String date) {
+    return '元に戻せません：$dateのワークアウトはその後再び変更されています。';
+  }
+
+  @override
+  String get planAppChangeUndoRefusedRemoved =>
+      '元に戻せません：含まれるワークアウトがその後削除されています。';
+
+  @override
+  String get planAppChangeUndoRefusedDayTaken =>
+      '元に戻せません：使っていた日に別のワークアウトが入っています。';
+
+  @override
+  String get planAppChangeUndoRefusedSteps =>
+      '正確には元に戻せません：ワークアウトの以前のステップは現在受け付けられません。何も変更されていません。';
+
+  @override
+  String get planAppChangeUndoRefusedAlready => 'この変更はすでに元に戻されています。';
+
+  @override
+  String get planAppChangeUndoRefusedGone => 'この変更は見つかりません。';
+
+  @override
+  String get planAppChangeADay => 'ある日';
+
+  @override
+  String get planAppChangeLoadFailed => '連携アプリがこのプランに行った変更を読み込めませんでした。';
+
+  @override
+  String planAppChangeLineAdded(String line) {
+    return '追加：$line';
+  }
+
+  @override
+  String planAppChangeLineSkipped(String line) {
+    return 'スキップ：$line';
+  }
+
+  @override
+  String planAppChangeLineUnskipped(String line) {
+    return '復元：$line';
+  }
+
+  @override
+  String planAppChangeLineMoved(String from, String to) {
+    return '移動：$from → $to';
+  }
+
+  @override
+  String planAppChangeLineChanged(String from, String to) {
+    return '変更：$from → $to';
+  }
+
+  @override
+  String get planDraftsTitle => '開始を待っているプラン';
+
+  @override
+  String get planDraftUntitled => '無題のプラン';
+
+  @override
+  String planDraftWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count週間',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String planDraftStarts(String date) {
+    return '$date開始';
+  }
+
+  @override
+  String get planDraftStart => 'プランを開始';
+
+  @override
+  String get planDraftStartTitle => 'このプランを開始しますか？';
+
+  @override
+  String get planDraftStartBody => 'このプランがあなたのプランになり、ワークアウトが「今日」と腕時計に表示されます。';
+
+  @override
+  String get planDraftStartReasons => '開始すると、次の内容に同意したことになります:';
+
+  @override
+  String planDraftReasonWeekLoad(int week) {
+    return '第$week週は最近のランから大きく増えます。';
+  }
+
+  @override
+  String planDraftReasonHardDays(String first, String second) {
+    return 'きつい日が連続しています: $firstと$second。';
+  }
+
+  @override
+  String get planDraftReasonHistory => '負荷を確認できるほどのラン履歴がありません。';
+
+  @override
+  String planDraftReasonNearRace(String date) {
+    return '$dateのレース直前の練習量が増えます。';
+  }
+
+  @override
+  String planDraftReasonRaceDropped(String date) {
+    return '$dateのレースが含まれていません。';
+  }
+
+  @override
+  String planDraftReasonRaceMoved(String from, String to) {
+    return 'レースが$fromから$toに移ります。';
+  }
+
+  @override
+  String planDraftReasonReplaces(String name) {
+    return 'プラン「$name」を置き換えます。';
+  }
+
+  @override
+  String planDraftReasonTrims(String name, String date) {
+    return 'プラン「$name」は$dateで終了します。';
+  }
+
+  @override
+  String get planDraftReasonOther => 'ほかの確認項目にも同意が必要です。';
+
+  @override
+  String get planDraftStarted => 'プランを開始しました。';
+
+  @override
+  String get planDraftSentToCoach => '置き換え対象のプランを作成したコーチに送信しました。';
+
+  @override
+  String get planDraftStartFailed => 'プランを開始できませんでした。もう一度お試しください。';
+
+  @override
+  String get planDraftRefusedExpired => 'この下書きは期限切れです。もう一度プランを依頼してください。';
+
+  @override
+  String get planDraftRefusedGone => 'この下書きはもう開いていません。';
+
+  @override
+  String get planDraftRefusedPlanChanged =>
+      '下書きの作成後にプランが変わりました。もう一度プランを依頼してください。';
+
+  @override
+  String get planDraftRefusedRegraded => '再確認したところ、このプランは開始前に修正が必要です。';
+
+  @override
+  String get planDraftRefusedNeedsYes => 'このプランにはまず同意が必要です。もう一度開いて開始してください。';
+
+  @override
+  String get planDraftDiscardTitle => 'このプランを破棄しますか？';
+
+  @override
+  String get planDraftDiscardMessage => 'このプランは開始できなくなります。現在のプランはそのままです。';
+
+  @override
+  String get planDraftDiscarded => 'プランを破棄しました。';
 }

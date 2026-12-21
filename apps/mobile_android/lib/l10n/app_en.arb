@@ -34511,5 +34511,435 @@
   "eventEditCategoryChangeConfirm": "Change type",
   "@eventEditCategoryChangeConfirm": {
     "description": "Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm."
+  },
+  "connectedAppsHeading": "Connected apps",
+  "@connectedAppsHeading": {
+    "description": "Settings → Integrations: heading of the connected apps (OAuth clients) section"
+  },
+  "connectedAppsDescription": "Apps you have allowed into your training, such as Claude. Removing one stops it straight away.",
+  "@connectedAppsDescription": {
+    "description": "Connected apps section: what it lists"
+  },
+  "connectedAppsLoading": "Loading connected apps",
+  "@connectedAppsLoading": {
+    "description": "Connected apps: shown while the list loads"
+  },
+  "connectedAppsLoadFailed": "Couldn't load your connected apps.",
+  "@connectedAppsLoadFailed": {
+    "description": "Connected apps: the list could not be loaded"
+  },
+  "connectedAppsRetry": "Try again",
+  "@connectedAppsRetry": {
+    "description": "Connected apps: retry loading the list"
+  },
+  "connectedAppsEmpty": "No apps are connected. When you connect one, such as Claude, it shows here.",
+  "@connectedAppsEmpty": {
+    "description": "Connected apps: none connected"
+  },
+  "connectedAppsGrantedOn": "Connected on {date}",
+  "@connectedAppsGrantedOn": {
+    "description": "Connected apps row: when the app was connected; {date} is a formatted date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRevoke": "Remove access",
+  "@connectedAppsRevoke": {
+    "description": "Connected apps row: remove this app’s access"
+  },
+  "connectedAppsRevokeTitle": "Remove access for {name}?",
+  "@connectedAppsRevokeTitle": {
+    "description": "Confirm dialog title for removing a connected app; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRevokeMessage": "{name} loses access to your training straight away. To use it again, connect it again from {name}.",
+  "@connectedAppsRevokeMessage": {
+    "description": "Confirm dialog body for removing a connected app; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRevokeFailed": "Couldn't remove access. Please try again.",
+  "@connectedAppsRevokeFailed": {
+    "description": "Connected apps: removing access failed"
+  },
+  "connectedAppsRevoked": "{name} no longer has access.",
+  "@connectedAppsRevoked": {
+    "description": "Banner after removing a connected app; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeTitle": "Changes from connected apps",
+  "@planAppChangeTitle": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): title. Same text as web planAppChange.title"
+  },
+  "planAppChangeMadeWith": "Made with {app}",
+  "@planAppChangeMadeWith": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): madeWith. Same text as web planAppChange.madeWith",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUnknownApp": "a connected app",
+  "@planAppChangeUnknownApp": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): unknownApp. Same text as web planAppChange.unknownApp"
+  },
+  "planAppChangeDraftTitle": "Not saved yet: a change from {app}",
+  "@planAppChangeDraftTitle": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): draftTitle. Same text as web planAppChange.draftTitle",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeDraftHint": "Nothing in your plan has moved. Agree to it in your chat with {app} to save it, or discard it.",
+  "@planAppChangeDraftHint": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): draftHint. Same text as web planAppChange.draftHint",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeDiscard": "Discard",
+  "@planAppChangeDiscard": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discard. Same text as web planAppChange.discard"
+  },
+  "planAppChangeDiscardConfirmTitle": "Discard this change?",
+  "@planAppChangeDiscardConfirmTitle": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardConfirmTitle. Same text as web planAppChange.discardConfirmTitle"
+  },
+  "planAppChangeDiscardConfirmMessage": "It can no longer be saved. To get it back, ask for the change again.",
+  "@planAppChangeDiscardConfirmMessage": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardConfirmMessage. Same text as web planAppChange.discardConfirmMessage"
+  },
+  "planAppChangeDiscardedToast": "Change discarded",
+  "@planAppChangeDiscardedToast": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardedToast. Same text as web planAppChange.discardedToast"
+  },
+  "planAppChangeDiscardFailed": "Couldn't discard the change: {error}",
+  "@planAppChangeDiscardFailed": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardFailed. Same text as web planAppChange.discardFailed",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUndo": "Undo",
+  "@planAppChangeUndo": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undo. Same text as web planAppChange.undo"
+  },
+  "planAppChangeUndoConfirmTitle": "Undo the change made with {app}?",
+  "@planAppChangeUndoConfirmTitle": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoConfirmTitle. Same text as web planAppChange.undoConfirmTitle",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUndoConfirmMessage": "The workouts it changed go back to how they were before it.",
+  "@planAppChangeUndoConfirmMessage": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoConfirmMessage. Same text as web planAppChange.undoConfirmMessage"
+  },
+  "planAppChangeUndoneToast": "Change undone. Your plan is back as it was.",
+  "@planAppChangeUndoneToast": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoneToast. Same text as web planAppChange.undoneToast"
+  },
+  "planAppChangeUndoneAt": "Undone {when}",
+  "@planAppChangeUndoneAt": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoneAt. Same text as web planAppChange.undoneAt",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUndoFailed": "Couldn't undo the change: {error}",
+  "@planAppChangeUndoFailed": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoFailed. Same text as web planAppChange.undoFailed",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUndoRefusedDone": "This can't be undone: the workout on {date} has been done since.",
+  "@planAppChangeUndoRefusedDone": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedDone. Same text as web planAppChange.undoRefusedDone",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUndoRefusedChanged": "This can't be undone: the workout on {date} was changed again since.",
+  "@planAppChangeUndoRefusedChanged": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedChanged. Same text as web planAppChange.undoRefusedChanged",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeUndoRefusedRemoved": "This can't be undone: a workout in it was removed since.",
+  "@planAppChangeUndoRefusedRemoved": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedRemoved. Same text as web planAppChange.undoRefusedRemoved"
+  },
+  "planAppChangeUndoRefusedDayTaken": "This can't be undone: a day it used now has another workout.",
+  "@planAppChangeUndoRefusedDayTaken": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedDayTaken. Same text as web planAppChange.undoRefusedDayTaken"
+  },
+  "planAppChangeUndoRefusedSteps": "This can't be undone exactly: a workout's old steps are no longer accepted. Nothing was changed.",
+  "@planAppChangeUndoRefusedSteps": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedSteps. Same text as web planAppChange.undoRefusedSteps"
+  },
+  "planAppChangeUndoRefusedAlready": "This change was already undone.",
+  "@planAppChangeUndoRefusedAlready": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedAlready. Same text as web planAppChange.undoRefusedAlready"
+  },
+  "planAppChangeUndoRefusedGone": "This change can no longer be found.",
+  "@planAppChangeUndoRefusedGone": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedGone. Same text as web planAppChange.undoRefusedGone"
+  },
+  "planAppChangeADay": "one day",
+  "@planAppChangeADay": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): aDay. Same text as web planAppChange.aDay"
+  },
+  "planAppChangeLoadFailed": "Couldn't load the changes connected apps made to this plan.",
+  "@planAppChangeLoadFailed": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): loadFailed. Same text as web planAppChange.loadFailed"
+  },
+  "planAppChangeLineAdded": "Added: {line}",
+  "@planAppChangeLineAdded": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineAdded. Same text as web planAppChange.lineAdded",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeLineSkipped": "Skipped: {line}",
+  "@planAppChangeLineSkipped": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineSkipped. Same text as web planAppChange.lineSkipped",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeLineUnskipped": "Put back: {line}",
+  "@planAppChangeLineUnskipped": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineUnskipped. Same text as web planAppChange.lineUnskipped",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeLineMoved": "Moved: {from} → {to}",
+  "@planAppChangeLineMoved": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineMoved. Same text as web planAppChange.lineMoved",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "planAppChangeLineChanged": "Changed: {from} → {to}",
+  "@planAppChangeLineChanged": {
+    "description": "Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineChanged. Same text as web planAppChange.lineChanged",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftsTitle": "Plans waiting for you to start",
+  "@planDraftsTitle": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): heading of the card"
+  },
+  "planDraftUntitled": "Untitled plan",
+  "@planDraftUntitled": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): a draft with no name"
+  },
+  "planDraftWeeks": "{count, plural, =1{1 week} other{{count} weeks}}",
+  "@planDraftWeeks": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): how long the plan is",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "planDraftStarts": "Starts {date}",
+  "@planDraftStarts": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): its first day; {date} is a formatted date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftStart": "Start plan",
+  "@planDraftStart": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): the button that makes it the runner's plan"
+  },
+  "planDraftStartTitle": "Start this plan?",
+  "@planDraftStartTitle": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): confirm dialog title"
+  },
+  "planDraftStartBody": "It becomes your plan, with its workouts on Today and your watch.",
+  "@planDraftStartBody": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): confirm dialog body"
+  },
+  "planDraftStartReasons": "Starting it means agreeing to this:",
+  "@planDraftStartReasons": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): confirm dialog, above the reasons the check gave"
+  },
+  "planDraftReasonWeekLoad": "Week {week} is a big step up from your recent running.",
+  "@planDraftReasonWeekLoad": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): a week adds a lot of load; {week} is the week number",
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "planDraftReasonHardDays": "Hard days back to back: {first} and {second}.",
+  "@planDraftReasonHardDays": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): hard days back to back; dates formatted",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftReasonHistory": "Too little run history to check the load.",
+  "@planDraftReasonHistory": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): too little run history to check it"
+  },
+  "planDraftReasonNearRace": "More running close to your race on {date}.",
+  "@planDraftReasonNearRace": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): more running close to a race; {date} formatted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftReasonRaceDropped": "Your race on {date} is left out.",
+  "@planDraftReasonRaceDropped": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): a race is dropped; {date} formatted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftReasonRaceMoved": "Your race moves from {from} to {to}.",
+  "@planDraftReasonRaceMoved": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): a race moves; dates formatted",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftReasonReplaces": "It replaces your plan \"{name}\".",
+  "@planDraftReasonReplaces": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): it ends another plan; {name} is that plan",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftReasonTrims": "Your plan \"{name}\" ends on {date} instead.",
+  "@planDraftReasonTrims": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): it shortens another plan; {name} that plan, {date} its new last day",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "planDraftReasonOther": "Another check needs your yes.",
+  "@planDraftReasonOther": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): a reason the app does not know"
+  },
+  "planDraftStarted": "Plan started.",
+  "@planDraftStarted": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner after starting it"
+  },
+  "planDraftSentToCoach": "Sent to your coach, whose plan it would replace.",
+  "@planDraftSentToCoach": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner when it went to the runner's coach instead"
+  },
+  "planDraftStartFailed": "Couldn't start the plan. Please try again.",
+  "@planDraftStartFailed": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner when starting failed"
+  },
+  "planDraftRefusedExpired": "This draft has expired. Ask for the plan again.",
+  "@planDraftRefusedExpired": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): refused: the draft expired"
+  },
+  "planDraftRefusedGone": "This draft is no longer open.",
+  "@planDraftRefusedGone": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): refused: discarded or not found"
+  },
+  "planDraftRefusedPlanChanged": "Your plans changed since this was drafted. Ask for the plan again.",
+  "@planDraftRefusedPlanChanged": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): refused: a plan it overlaps changed since"
+  },
+  "planDraftRefusedRegraded": "Checked again now, this plan needs changes before it can start.",
+  "@planDraftRefusedRegraded": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): refused: checked again now and it no longer passes"
+  },
+  "planDraftRefusedNeedsYes": "This plan needs your yes first. Open it again and start it.",
+  "@planDraftRefusedNeedsYes": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): refused: it needs the runner's yes"
+  },
+  "planDraftDiscardTitle": "Discard this plan?",
+  "@planDraftDiscardTitle": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): discard confirm title"
+  },
+  "planDraftDiscardMessage": "It can no longer be started. Your current plan stays as it is.",
+  "@planDraftDiscardMessage": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): discard confirm body"
+  },
+  "planDraftDiscarded": "Plan discarded.",
+  "@planDraftDiscarded": {
+    "description": "Plans list, a whole plan a connected app drafted (decisions § 3117): banner after discarding"
   }
 }

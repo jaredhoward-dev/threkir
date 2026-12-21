@@ -26947,4 +26947,297 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Changer le type';
+
+  @override
+  String get connectedAppsHeading => 'Applications connectées';
+
+  @override
+  String get connectedAppsDescription =>
+      'Les applications que vous avez autorisées à accéder à votre entraînement, comme Claude. En retirer une coupe son accès immédiatement.';
+
+  @override
+  String get connectedAppsLoading => 'Chargement des applications connectées';
+
+  @override
+  String get connectedAppsLoadFailed =>
+      'Impossible de charger vos applications connectées.';
+
+  @override
+  String get connectedAppsRetry => 'Réessayer';
+
+  @override
+  String get connectedAppsEmpty =>
+      'Aucune application connectée. Quand vous en connectez une, comme Claude, elle apparaît ici.';
+
+  @override
+  String connectedAppsGrantedOn(String date) {
+    return 'Connectée le $date';
+  }
+
+  @override
+  String get connectedAppsRevoke => 'Retirer l\'accès';
+
+  @override
+  String connectedAppsRevokeTitle(String name) {
+    return 'Retirer l\'accès de $name ?';
+  }
+
+  @override
+  String connectedAppsRevokeMessage(String name) {
+    return '$name perd l\'accès à votre entraînement dès maintenant. Pour l\'utiliser à nouveau, reconnectez-le depuis $name.';
+  }
+
+  @override
+  String get connectedAppsRevokeFailed =>
+      'Impossible de retirer l\'accès. Veuillez réessayer.';
+
+  @override
+  String connectedAppsRevoked(String name) {
+    return '$name n\'a plus accès.';
+  }
+
+  @override
+  String get planAppChangeTitle => 'Modifications par des apps connectées';
+
+  @override
+  String planAppChangeMadeWith(String app) {
+    return 'Fait avec $app';
+  }
+
+  @override
+  String get planAppChangeUnknownApp => 'une app connectée';
+
+  @override
+  String planAppChangeDraftTitle(String app) {
+    return 'Pas encore enregistrée : une modification de $app';
+  }
+
+  @override
+  String planAppChangeDraftHint(String app) {
+    return 'Rien n\'a bougé dans votre plan. Acceptez-la dans votre conversation avec $app pour l\'enregistrer, ou ignorez-la.';
+  }
+
+  @override
+  String get planAppChangeDiscard => 'Ignorer';
+
+  @override
+  String get planAppChangeDiscardConfirmTitle => 'Ignorer cette modification ?';
+
+  @override
+  String get planAppChangeDiscardConfirmMessage =>
+      'Elle ne pourra plus être enregistrée. Pour la retrouver, redemandez la modification.';
+
+  @override
+  String get planAppChangeDiscardedToast => 'Modification ignorée';
+
+  @override
+  String planAppChangeDiscardFailed(String error) {
+    return 'Impossible d\'ignorer la modification : $error';
+  }
+
+  @override
+  String get planAppChangeUndo => 'Annuler';
+
+  @override
+  String planAppChangeUndoConfirmTitle(String app) {
+    return 'Annuler la modification faite avec $app ?';
+  }
+
+  @override
+  String get planAppChangeUndoConfirmMessage =>
+      'Les séances modifiées redeviennent ce qu\'elles étaient avant.';
+
+  @override
+  String get planAppChangeUndoneToast =>
+      'Modification annulée. Votre plan est revenu à son état précédent.';
+
+  @override
+  String planAppChangeUndoneAt(String when) {
+    return 'Annulée le $when';
+  }
+
+  @override
+  String planAppChangeUndoFailed(String error) {
+    return 'Impossible d\'annuler la modification : $error';
+  }
+
+  @override
+  String planAppChangeUndoRefusedDone(String date) {
+    return 'Impossible d\'annuler : la séance du $date a été faite depuis.';
+  }
+
+  @override
+  String planAppChangeUndoRefusedChanged(String date) {
+    return 'Impossible d\'annuler : la séance du $date a été modifiée de nouveau depuis.';
+  }
+
+  @override
+  String get planAppChangeUndoRefusedRemoved =>
+      'Impossible d\'annuler : une de ses séances a été supprimée depuis.';
+
+  @override
+  String get planAppChangeUndoRefusedDayTaken =>
+      'Impossible d\'annuler : un jour qu\'elle utilisait a maintenant une autre séance.';
+
+  @override
+  String get planAppChangeUndoRefusedSteps =>
+      'Impossible d\'annuler à l\'identique : les anciennes étapes d\'une séance ne sont plus acceptées. Rien n\'a été modifié.';
+
+  @override
+  String get planAppChangeUndoRefusedAlready =>
+      'Cette modification a déjà été annulée.';
+
+  @override
+  String get planAppChangeUndoRefusedGone =>
+      'Cette modification est introuvable.';
+
+  @override
+  String get planAppChangeADay => 'un jour';
+
+  @override
+  String get planAppChangeLoadFailed =>
+      'Impossible de charger les modifications faites à ce plan par des apps connectées.';
+
+  @override
+  String planAppChangeLineAdded(String line) {
+    return 'Ajoutée : $line';
+  }
+
+  @override
+  String planAppChangeLineSkipped(String line) {
+    return 'Sautée : $line';
+  }
+
+  @override
+  String planAppChangeLineUnskipped(String line) {
+    return 'Rétablie : $line';
+  }
+
+  @override
+  String planAppChangeLineMoved(String from, String to) {
+    return 'Déplacée : $from → $to';
+  }
+
+  @override
+  String planAppChangeLineChanged(String from, String to) {
+    return 'Modifiée : $from → $to';
+  }
+
+  @override
+  String get planDraftsTitle => 'Plans en attente de démarrage';
+
+  @override
+  String get planDraftUntitled => 'Plan sans titre';
+
+  @override
+  String planDraftWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count semaines',
+      one: '1 semaine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String planDraftStarts(String date) {
+    return 'Commence le $date';
+  }
+
+  @override
+  String get planDraftStart => 'Démarrer le plan';
+
+  @override
+  String get planDraftStartTitle => 'Démarrer ce plan ?';
+
+  @override
+  String get planDraftStartBody =>
+      'Il devient votre plan, avec ses séances dans Aujourd\'hui et sur votre montre.';
+
+  @override
+  String get planDraftStartReasons => 'Le démarrer revient à accepter ceci :';
+
+  @override
+  String planDraftReasonWeekLoad(int week) {
+    return 'La semaine $week est une forte hausse par rapport à vos sorties récentes.';
+  }
+
+  @override
+  String planDraftReasonHardDays(String first, String second) {
+    return 'Séances difficiles consécutives : $first et $second.';
+  }
+
+  @override
+  String get planDraftReasonHistory =>
+      'Trop peu de sorties pour vérifier la charge.';
+
+  @override
+  String planDraftReasonNearRace(String date) {
+    return 'Plus de course juste avant votre épreuve du $date.';
+  }
+
+  @override
+  String planDraftReasonRaceDropped(String date) {
+    return 'Votre épreuve du $date est retirée.';
+  }
+
+  @override
+  String planDraftReasonRaceMoved(String from, String to) {
+    return 'Votre épreuve passe du $from au $to.';
+  }
+
+  @override
+  String planDraftReasonReplaces(String name) {
+    return 'Il remplace votre plan « $name ».';
+  }
+
+  @override
+  String planDraftReasonTrims(String name, String date) {
+    return 'Votre plan « $name » se termine plutôt le $date.';
+  }
+
+  @override
+  String get planDraftReasonOther =>
+      'Une autre vérification demande votre accord.';
+
+  @override
+  String get planDraftStarted => 'Plan démarré.';
+
+  @override
+  String get planDraftSentToCoach =>
+      'Envoyé à votre coach, dont il remplacerait le plan.';
+
+  @override
+  String get planDraftStartFailed =>
+      'Impossible de démarrer le plan. Veuillez réessayer.';
+
+  @override
+  String get planDraftRefusedExpired =>
+      'Ce brouillon a expiré. Redemandez le plan.';
+
+  @override
+  String get planDraftRefusedGone => 'Ce brouillon n\'est plus ouvert.';
+
+  @override
+  String get planDraftRefusedPlanChanged =>
+      'Vos plans ont changé depuis ce brouillon. Redemandez le plan.';
+
+  @override
+  String get planDraftRefusedRegraded =>
+      'Vérifié à nouveau, ce plan doit être modifié avant de démarrer.';
+
+  @override
+  String get planDraftRefusedNeedsYes =>
+      'Ce plan demande d\'abord votre accord. Rouvrez-le et démarrez-le.';
+
+  @override
+  String get planDraftDiscardTitle => 'Supprimer ce plan ?';
+
+  @override
+  String get planDraftDiscardMessage =>
+      'Il ne pourra plus être démarré. Votre plan actuel reste tel quel.';
+
+  @override
+  String get planDraftDiscarded => 'Plan supprimé.';
 }
