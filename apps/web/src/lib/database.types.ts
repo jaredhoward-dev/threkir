@@ -7349,6 +7349,27 @@ export type Database = {
         }
         Relationships: []
       }
+      water_intake: {
+        Row: {
+          day: string
+          ml: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          day: string
+          ml: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          ml?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       webhook_events: {
         Row: {
           event_id: string
@@ -8050,6 +8071,10 @@ export type Database = {
           tier: string
           value_num: number
         }[]
+      }
+      adjust_water_intake: {
+        Args: { p_day: string; p_delta_ml: number }
+        Returns: number
       }
       admin_decide_segment_effort_appeal: {
         Args: { p_effort_id: string; p_reason: string; p_restore: boolean }
@@ -9533,6 +9558,7 @@ export type Database = {
         }[]
       }
       hr_prescription_enabled: { Args: never; Returns: boolean }
+      import_device_water: { Args: { p_days: Json }; Returns: number }
       increment_coach_usage: { Args: { p_user_id: string }; Returns: number }
       invite_to_group: {
         Args: { p_conversation_id: string; p_invitees: string[] }
@@ -9891,6 +9917,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      mcp_water_intake: { Args: { p_day: string }; Returns: Json }
       merge_my_device_settings: {
         Args: {
           p_changes: Json
