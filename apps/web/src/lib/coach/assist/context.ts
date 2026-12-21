@@ -49,7 +49,9 @@ export const COACH_ASSIST_REGISTRY: Readonly<Record<string, CoachAssistEntry>> =
 	'upcoming_workouts.target_distance_m': PLAN,
 	'upcoming_workouts.target_duration_seconds': PLAN,
 	'upcoming_workouts.target_pace_sec_per_km': PLAN,
-	'upcoming_workouts.completed_at': PLAN,
+	// Done is a linked run or a tick, as the app and the Claude connector read
+	// it; `completed_at` outlives a deleted run, so it is not sent.
+	'upcoming_workouts.completed': PLAN,
 	'upcoming_workouts.skipped_at': PLAN,
 	'recent_runs.started_at': RUNS,
 	'recent_runs.distance_m': RUNS,
@@ -205,7 +207,7 @@ export async function buildCoachAssistContext(
 			const { data: workouts, error: woErr } = await supabase
 				.from('plan_workouts')
 				.select(
-					'scheduled_date, kind, target_distance_m, target_duration_seconds, target_pace_sec_per_km, completed_at, skipped_at',
+					'scheduled_date, kind, target_distance_m, target_duration_seconds, target_pace_sec_per_km, completed_run_id, manually_completed, skipped_at',
 				)
 				.in('week_id', weekIds)
 				.gte('scheduled_date', today)
@@ -213,7 +215,15 @@ export async function buildCoachAssistContext(
 				.order('scheduled_date', { ascending: true })
 				.limit(COACH_ASSIST_WORKOUTS_CAP);
 			if (woErr) throw dbError(woErr);
-			upcoming = (workouts ?? []) as Record<string, unknown>[];
+			upcoming = (workouts ?? []).map((w) => ({
+				scheduled_date: w.scheduled_date,
+				kind: w.kind,
+				target_distance_m: w.target_distance_m,
+				target_duration_seconds: w.target_duration_seconds,
+				target_pace_sec_per_km: w.target_pace_sec_per_km,
+				completed: w.completed_run_id != null || w.manually_completed === true,
+				skipped_at: w.skipped_at,
+			}));
 		}
 		return {
 			plan: {
