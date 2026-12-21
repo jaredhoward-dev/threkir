@@ -21336,11 +21336,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get workoutOpenLength => 'sem duração definida';
+  String get workoutOpenLength => 'sem distância nem duração definidas';
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'O seu relógio mostra os primeiros $shown de $total passos. O seu telemóvel executa todos.';
+    return 'O seu relógio mostra os primeiros $shown de $total passos. O seu telemóvel executa-os todos.';
   }
 
   @override
@@ -48200,16 +48200,16 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get workoutOpenLength => 'sem duração definida';
+  String get workoutOpenLength => 'sem tamanho definido';
 
   @override
   String workoutWatchShortened(int shown, int total) {
-    return 'Seu relógio mostra os primeiros $shown de $total passos. Seu celular executa todos.';
+    return 'Seu relógio mostra as primeiras $shown de $total etapas. Seu celular executa todas.';
   }
 
   @override
   String get workoutEditClearsSteps =>
-      'Ao salvar, os passos do treino são apagados, porque não correspondem mais.';
+      'Ao salvar, as etapas do treino são apagadas, porque não correspondem mais.';
 
   @override
   String gymPercentOfMax(String percent) {

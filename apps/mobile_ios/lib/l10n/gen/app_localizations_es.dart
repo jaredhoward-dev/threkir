@@ -21299,7 +21299,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get workoutOpenLength => 'sin duración fija';
+  String get workoutOpenLength => 'sin distancia ni duración fijas';
 
   @override
   String workoutWatchShortened(int shown, int total) {
