@@ -18,7 +18,16 @@ import type { MessageKey } from '../i18n/messages';
 import { dbError } from '../core/supabase_error';
 import { distinctExerciseCount } from '../gym/gym_prs';
 import { isKnownTimeZone, wallClockIn } from '../social/zoned_time';
-import { pickCurrentPlan, plansFollowing } from '../training/plan_current';
+import { pickCurrentPlan, planWorkoutStatus, plansFollowing } from '../training/plan_current';
+import { selfLoad } from '../training/self_load';
+import {
+	coachWeeklyTotals,
+	runnerDate,
+	runnerZone,
+	weeklyWindowStart,
+	type CoachWeekTotal,
+} from './connector_view';
+import { mentionsHeartRate } from './heart_rate_text';
 import type { CoachPlanScope } from './types';
 
 export type { CoachPlanScope };
@@ -97,7 +106,7 @@ export const COACH_PLAN_WORKOUT_COLUMNS = [
 	'notes',
 	'race_name',
 	'race_priority',
-	'completed_at',
+	'completed_run_id',
 	'manually_completed',
 	'skipped_at',
 ] as const satisfies readonly (keyof Row<'plan_workouts'>)[];
@@ -110,6 +119,7 @@ export const COACH_RUN_COLUMNS = [
 	'duration_s',
 	'elevation_gain_m',
 	'activity_type',
+	'source',
 	'metadata',
 ] as const satisfies readonly (keyof Row<'runs'>)[];
 
@@ -129,6 +139,47 @@ const COACH_PLAN_WORKOUT_HEALTH_COLUMNS: ReadonlySet<string> = new Set([
 	'target_hr_min_bpm',
 	'target_hr_max_bpm',
 ]);
+
+/// Free text on a plan that a runner or coach may have written a heart-rate
+/// target into. Without health-data consent each is sent as null when it names
+/// one, the rule the Claude connector applies (`mentionsHeartRate`).
+const COACH_PLAN_TEXT_COLUMNS = {
+	plan: ['name', 'notes'],
+	plan_weeks: ['notes'],
+	plan_workouts: ['notes', 'pace_zone', 'race_name'],
+} as const;
+
+function screenHeartRateText(row: Record<string, unknown>, columns: readonly string[]): void {
+	for (const c of columns) {
+		if (typeof row[c] === 'string' && mentionsHeartRate(row[c] as string)) row[c] = null;
+	}
+}
+
+/// Steps stored before the structure validator can carry a heart-rate target
+/// (`target_hr_max_bpm` inside a step); without consent those keys are dropped
+/// at every depth.
+function withoutHeartRateKeys(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(withoutHeartRateKeys);
+	if (value === null || typeof value !== 'object') return value;
+	const out: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+		if (/hr|bpm|heart/i.test(k)) continue;
+		out[k] = withoutHeartRateKeys(v);
+	}
+	return out;
+}
+
+/// Fields computed on the server rather than selected: each container's
+/// emitted keys are its selected columns plus these.
+export const COACH_DERIVED_FIELDS: Readonly<Record<string, readonly string[]>> = {
+	plan_workouts: ['status'],
+};
+
+/// How many of the runner's weeks `weekly_totals` covers: the four the load
+/// ratio averages over, and the one in progress.
+export const COACH_WEEKLY_TOTALS_WEEKS = 5;
+/// Bounds the weekly read for a runner who logs many activities a day.
+export const COACH_WEEKLY_RUNS_CAP = 400;
 
 /// Top-level keys registered field by field below (`profile.preferred_unit`,
 /// `plan_workouts.kind`, …) rather than as a whole: an `object` is one row, a
@@ -264,8 +315,12 @@ export const COACH_CONTEXT_REGISTRY: Readonly<Record<string, CoachContextEntry>>
 	'plan_workouts.notes': PLAN_FIELD,
 	'plan_workouts.race_name': PLAN_FIELD,
 	'plan_workouts.race_priority': PLAN_FIELD,
-	'plan_workouts.completed_at': PLAN_FIELD,
+	// Done is `completed_run_id` or `manually_completed`, never `completed_at`,
+	// which outlives a deleted run; `status` is planWorkoutStatus on the
+	// runner's day, so a missed workout is the one the app and Claude call missed.
+	'plan_workouts.completed_run_id': PLAN_FIELD,
 	'plan_workouts.manually_completed': PLAN_FIELD,
+	'plan_workouts.status': PLAN_FIELD,
 	'plan_workouts.skipped_at': PLAN_FIELD,
 	'recent_runs.id': RUN_FIELD,
 	'recent_runs.started_at': RUN_FIELD,
@@ -273,11 +328,16 @@ export const COACH_CONTEXT_REGISTRY: Readonly<Record<string, CoachContextEntry>>
 	'recent_runs.duration_s': RUN_FIELD,
 	'recent_runs.elevation_gain_m': RUN_FIELD,
 	'recent_runs.activity_type': RUN_FIELD,
+	// Lets the Coach say which runs Claude cannot read (CLAUDE_HIDDEN_RUN_SOURCES).
+	'recent_runs.source': RUN_FIELD,
 	// Narrowed key by key by pickAllowedRunMetadata, avg_bpm only with
 	// health-data consent.
 	'recent_runs.metadata': RUN_FIELD,
 	recent_lifts: { sentFrom: V6, bullet: 'coachPage.consentBulletLifts', namedFrom: V6 },
 	nutrition_7d: { sentFrom: V6, bullet: 'coachPage.consentBulletNutrition', namedFrom: V6 },
+	// Sums and a ratio over the runs the runs bullet names.
+	weekly_totals: RUN_FIELD,
+	training_load: RUN_FIELD,
 	now_iso: { notPersonalData: 'The server clock, so the model knows what "today" is.' },
 };
 
@@ -519,7 +579,18 @@ async function loadPlanBlocks(
 				for (const c of COACH_PLAN_WORKOUT_HEALTH_COLUMNS) {
 					if (c in row) row[c] = null;
 				}
+				screenHeartRateText(row, COACH_PLAN_TEXT_COLUMNS.plan_workouts);
+				if (row.structure != null) row.structure = withoutHeartRateKeys(row.structure);
 			}
+			row.status = planWorkoutStatus(
+				{
+					scheduled_date: String(row.scheduled_date),
+					kind: String(row.kind),
+					completed: row.completed_run_id != null || row.manually_completed === true,
+					skipped: row.skipped_at != null,
+				},
+				today,
+			);
 			const weekId = row.week_id as string;
 			if (!workoutsByWeek.has(weekId)) workoutsByWeek.set(weekId, []);
 			workoutsByWeek.get(weekId)!.push(row);
@@ -530,9 +601,15 @@ async function loadPlanBlocks(
 	inWindow.forEach((p, i) => {
 		const weeks = weeksByPlan[i];
 		if (i > 0 && weeks.length === 0) return;
+		const plan = pickColumns(p, COACH_PLAN_COLUMNS);
+		const planWeeks = weeks.map((w) => pickColumns(w, COACH_PLAN_WEEK_COLUMNS));
+		if (!healthConsentGranted) {
+			screenHeartRateText(plan, COACH_PLAN_TEXT_COLUMNS.plan);
+			for (const w of planWeeks) screenHeartRateText(w, COACH_PLAN_TEXT_COLUMNS.plan_weeks);
+		}
 		blocks.push({
-			plan: pickColumns(p, COACH_PLAN_COLUMNS),
-			plan_weeks: weeks.map((w) => pickColumns(w, COACH_PLAN_WEEK_COLUMNS)),
+			plan,
+			plan_weeks: planWeeks,
 			plan_workouts: weeks.flatMap((w) => workoutsByWeek.get(w.id as string) ?? []),
 		});
 	});
@@ -637,6 +714,15 @@ export async function buildContext(
 		}));
 	})();
 
+	const settingsLane = (async (): Promise<Record<string, unknown>> => {
+		const { data: userSettings } = await supabase
+			.from('user_settings')
+			.select('prefs')
+			.eq('user_id', userId)
+			.maybeSingle();
+		return (userSettings?.prefs ?? {}) as Record<string, unknown>;
+	})();
+
 	// Tier-1 multi-modal coach context (docs/features/multi_modal.md §
 	// "Cross-modality touches"). The coach SEES recent lift sessions +
 	// a 7-day nutrition rollup and reasons about them — advisory, it
@@ -674,16 +760,9 @@ export async function buildContext(
 		return summarizeRecentLifts(
 			liftWorkouts as LiftWorkoutRow[],
 			(liftSets ?? []) as LiftSetRow[],
+			COACH_LIFTS_CAP,
+			(await settingsLane).time_zone,
 		);
-	})();
-
-	const settingsLane = (async (): Promise<Record<string, unknown>> => {
-		const { data: userSettings } = await supabase
-			.from('user_settings')
-			.select('prefs')
-			.eq('user_id', userId)
-			.maybeSingle();
-		return (userSettings?.prefs ?? {}) as Record<string, unknown>;
 	})();
 
 	// Nutrition is health-adjacent (dietary intake), so it crosses the
@@ -709,8 +788,60 @@ export async function buildContext(
 		return null;
 	})();
 
-	const [planBlocks, recentRuns, recentLifts, prefs, nutrition7d] =
-		await Promise.all([planLane, runsLane, liftsLane, settingsLane, nutritionLane]);
+	// The runner's last weeks, read apart from recent_runs, whose cap would cut
+	// a busy month short: totals on the runner's week and zone, as Claude sums
+	// them, and the app's load ratio (this 7 days against the 4-week average).
+	const weeklyLane = (async (): Promise<{
+		weekly_totals: CoachWeekTotal[];
+		training_load: Record<string, unknown>;
+	}> => {
+		const prefsNow = await settingsLane;
+		const zone = runnerZone(prefsNow.time_zone);
+		const windowStart = weeklyWindowStart(today, prefsNow.week_start_day, COACH_WEEKLY_TOTALS_WEEKS);
+		const sinceMs = Math.min(
+			Date.parse(`${windowStart}T00:00:00Z`) - 86_400_000,
+			Date.now() - 29 * 86_400_000,
+		);
+		const { data, error } = await supabase
+			.from(TABLES.runs)
+			.select(RUN_SELECT)
+			.eq('user_id', userId)
+			.gte('started_at', new Date(sinceMs).toISOString())
+			.order('started_at', { ascending: false })
+			.limit(COACH_WEEKLY_RUNS_CAP);
+		if (error) throw dbError(error);
+		const rows = (data ?? []) as unknown as {
+			started_at: string;
+			distance_m: number | null;
+			activity_type: string | null;
+			source: string | null;
+		}[];
+		const load = selfLoad(rows, Date.now());
+		return {
+			weekly_totals: coachWeeklyTotals(
+				rows,
+				today,
+				zone,
+				prefsNow.week_start_day,
+				COACH_WEEKLY_TOTALS_WEEKS,
+			),
+			training_load: {
+				band: load.band,
+				ratio: Math.round(load.ratio * 100) / 100,
+				last_7_days_m: Math.round(load.acuteM),
+				four_week_average_m: Math.round(load.chronicWeeklyM),
+			},
+		};
+	})();
+
+	const [planBlocks, recentRuns, recentLifts, prefs, nutrition7d, weekly] = await Promise.all([
+		planLane,
+		runsLane,
+		liftsLane,
+		settingsLane,
+		nutritionLane,
+		weeklyLane,
+	]);
 
 	// A season is sent as blocks so each week and workout stays with its plan;
 	// a single plan keeps the flat keys the Coach has always been sent.
@@ -745,6 +876,8 @@ export async function buildContext(
 			recent_runs: recentRuns ?? [],
 			recent_lifts: recentLifts,
 			nutrition_7d: nutrition7d,
+			weekly_totals: weekly.weekly_totals,
+			training_load: weekly.training_load,
 			// LAST, not first: this is the only ever-changing field, and the
 			// serialized context is sent as an Anthropic ephemeral-cache block
 			// (providers.ts) that only hits on a byte-identical prefix. Leading
@@ -785,7 +918,8 @@ interface LiftSetRow {
 }
 
 export interface LiftSummary {
-	/// Local-ish calendar date (YYYY-MM-DD) of the session.
+	/// The runner's calendar date (YYYY-MM-DD) of the session, in their
+	/// `time_zone` (UTC when unset), as the nutrition window counts days.
 	date: string;
 	title: string | null;
 	/// Distinct exercises in the session, counted on the canonical grouping
@@ -817,7 +951,9 @@ export function summarizeRecentLifts(
 	workouts: LiftWorkoutRow[],
 	sets: LiftSetRow[],
 	cap: number = COACH_LIFTS_CAP,
+	timeZone: unknown = 'UTC',
 ): LiftSummary[] {
+	const zone = runnerZone(timeZone);
 	const byWorkout = new Map<string, LiftSetRow[]>();
 	for (const s of sets) {
 		const arr = byWorkout.get(s.workout_id) ?? [];
@@ -838,7 +974,7 @@ export function summarizeRecentLifts(
 			}
 		}
 		return {
-			date: w.started_at.slice(0, 10),
+			date: runnerDate(w.started_at, zone) ?? w.started_at.slice(0, 10),
 			title: w.title,
 			// Counted on the canonical grouping key, not the runtime's own
 			// fold: the model is being told how many exercises the session
