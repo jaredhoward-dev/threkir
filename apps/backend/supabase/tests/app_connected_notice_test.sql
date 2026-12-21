@@ -7,11 +7,14 @@
 --     unknown) and the UTC time;
 --   * anonymous users and a missing user or client enqueue nothing;
 --   * no client role can call the enqueue helper or the trigger function;
---   * the trigger sits on auth.oauth_consents wherever Auth has that table.
+--   * the trigger sits on auth.oauth_consents, and through real consent rows:
+--     a first connect queues one email, approving again while connected
+--     queues none, reconnecting after removal queues one, removing queues
+--     none, and a failing enqueue never blocks the consent.
 
 begin;
 
-select plan(9);
+select plan(15);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, instance_id, aud, role, is_anonymous)
 values
@@ -85,12 +88,87 @@ select ok(
   'no client role can call the trigger function'
 );
 
-select case
-  when to_regclass('auth.oauth_consents') is null
-    then pass('Auth has no oauth_consents table here, so there is no trigger to check')
-  else has_trigger('auth', 'oauth_consents', 'oauth_consents_app_connected',
-                   'the notice trigger sits on auth.oauth_consents')
+select has_trigger('auth', 'oauth_consents', 'oauth_consents_app_connected',
+                   'the notice trigger sits on auth.oauth_consents');
+
+-- ── through real consent rows ──
+
+insert into auth.oauth_clients (id, registration_type, client_type, token_endpoint_auth_method, redirect_uris, grant_types, client_name)
+values ('7d1e2c3b-0000-4000-8000-0000000000c1', 'dynamic', 'public', 'none', 'https://claude.ai/api/mcp/auth_callback',
+        'authorization_code,refresh_token', 'Claude');
+
+create temporary view connect_jobs_c1 as
+  select payload from public.jobs
+   where kind = 'security_email'
+     and payload->>'template' = 'app_connected'
+     and payload->>'user_id' = 'a99c0000-0000-4000-8000-00000000000a'
+     and payload->>'app_name' = 'Claude';
+
+insert into auth.oauth_consents (id, user_id, client_id, scopes, granted_at, revoked_at)
+values ('7d1e2c3b-0000-4000-8000-0000000000d1', 'a99c0000-0000-4000-8000-00000000000a',
+        '7d1e2c3b-0000-4000-8000-0000000000c1', 'openid', '2028-03-19 09:00+00', null);
+
+select is(
+  (select count(*)::int from connect_jobs_c1),
+  1,
+  'a first connect queues one email naming the app'
+);
+
+update auth.oauth_consents
+   set scopes = 'openid email', granted_at = '2028-03-19 09:05+00', revoked_at = null
+ where id = '7d1e2c3b-0000-4000-8000-0000000000d1';
+
+select is(
+  (select count(*)::int from connect_jobs_c1),
+  1,
+  'approving again while still connected queues nothing'
+);
+
+update auth.oauth_consents set revoked_at = '2028-03-19 10:00+00'
+ where id = '7d1e2c3b-0000-4000-8000-0000000000d1';
+
+select is(
+  (select count(*)::int from connect_jobs_c1),
+  1,
+  'removing the app queues nothing'
+);
+
+update auth.oauth_consents set revoked_at = null, granted_at = '2028-03-19 11:00+00'
+ where id = '7d1e2c3b-0000-4000-8000-0000000000d1';
+
+select is(
+  (select count(*)::int from connect_jobs_c1),
+  2,
+  'reconnecting after removal queues one more'
+);
+
+select is(
+  (select payload->>'connected_at' from connect_jobs_c1 order by payload->>'connected_at' desc limit 1),
+  '2028-03-19T11:00:00Z',
+  'the reconnect email carries the new grant time'
+);
+
+-- A failing enqueue: replace the helper for the rest of this transaction.
+create or replace function private.enqueue_app_connected_notice(uuid, text, timestamptz)
+returns boolean language plpgsql set search_path = '' as $$
+begin
+  raise exception 'synthetic enqueue failure';
 end;
+$$;
+
+update auth.oauth_consents set revoked_at = '2028-03-19 12:00+00'
+ where id = '7d1e2c3b-0000-4000-8000-0000000000d1';
+
+select lives_ok(
+  $$ update auth.oauth_consents set revoked_at = null, granted_at = '2028-03-19 13:00+00'
+      where id = '7d1e2c3b-0000-4000-8000-0000000000d1' $$,
+  'a failing enqueue never blocks the consent'
+);
+
+select ok(
+  (select revoked_at is null from auth.oauth_consents where id = '7d1e2c3b-0000-4000-8000-0000000000d1'),
+  'and the consent is saved'
+);
 
 select * from finish();
 rollback;

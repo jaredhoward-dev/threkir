@@ -12,11 +12,11 @@ values
   ('00000000-0000-0000-0000-00000000f302', 'authenticated', 'authenticated',
    'other@appexport.local', '', now(), now());
 
-insert into auth.oauth_clients (id, registration_type, redirect_uris, grant_types, client_name)
+insert into auth.oauth_clients (id, registration_type, client_type, token_endpoint_auth_method, redirect_uris, grant_types, client_name)
 values
-  ('00000000-0000-0000-0000-0000000000a1', 'dynamic', 'https://claude.ai/api/mcp/auth_callback',
+  ('00000000-0000-0000-0000-0000000000a1', 'dynamic', 'public', 'none', 'https://claude.ai/api/mcp/auth_callback',
    'authorization_code,refresh_token', 'Claude'),
-  ('00000000-0000-0000-0000-0000000000a2', 'dynamic', 'http://localhost:33418/callback',
+  ('00000000-0000-0000-0000-0000000000a2', 'dynamic', 'public', 'none', 'http://localhost:33418/callback',
    'authorization_code,refresh_token', '  ');
 
 insert into auth.oauth_consents (id, user_id, client_id, scopes, granted_at, revoked_at)
