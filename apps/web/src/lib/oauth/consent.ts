@@ -194,32 +194,74 @@ export async function revokeConnectedApp(client: OAuthServerClient, clientId: st
 /// One row per app on the Connected apps card. Supabase Auth registers a new
 /// OAuth client each time an app signs up through dynamic client registration,
 /// and Claude does that again for each place it connects from and each time
-/// the connector is added again, so one runner can hold several
-/// grants all named "Claude". They are one app to the runner: the row shows the
-/// newest connection, how many there are, and removing it revokes every one.
+/// the connector is added again, so one runner can hold several grants all
+/// named "Claude". A name is whatever the registrant typed, so grants are one
+/// app only when the name AND where they send the runner back to match: an
+/// unrelated app calling itself "Claude" from another host is its own row.
+/// Each row still lists every connection, with its date and host, and each
+/// can be removed on its own.
+export type AppConnection = { clientId: string; grantedAt: string; host: string | null };
+
 export type ConnectedApp = {
+	key: string;
 	name: string;
-	clientIds: string[];
+	host: string | null;
+	connections: AppConnection[];
 	latestGrantedAt: string;
 };
 
-export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[] {
-	const byName = new Map<string, ConnectedApp>();
-	for (const g of grants) {
-		const name = g.client.name?.trim() || g.client.id;
-		const key = name.toLocaleLowerCase();
-		const app = byName.get(key);
-		if (!app) {
-			byName.set(key, { name, clientIds: [g.client.id], latestGrantedAt: g.granted_at });
-			continue;
-		}
-		app.clientIds.push(g.client.id);
-		if (g.granted_at > app.latestGrantedAt) app.latestGrantedAt = g.granted_at;
+/// Auth stores a client's redirect URIs as text (a comma list or an array
+/// literal, depending on its version); the hosts the card shows, in order,
+/// without repeats or any URI the consent page would not follow.
+export function redirectHostsOf(redirectUris: string | null | undefined): string[] {
+	if (!redirectUris) return [];
+	const hosts: string[] = [];
+	for (const raw of redirectUris.replace(/^\{|\}$/g, '').split(/[\s,]+/)) {
+		const host = redirectHost(raw.replace(/^"|"$/g, ''));
+		if (host && !hosts.includes(host)) hosts.push(host);
 	}
-	return [...byName.values()].sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
+	return hosts;
 }
 
-/// Revokes every grant behind one app row. Stops at the first failure and
+export function groupConnectedApps(
+	grants: readonly OAuthGrant[],
+	hostsByClient: ReadonlyMap<string, readonly string[]> = new Map(),
+): ConnectedApp[] {
+	const byKey = new Map<string, ConnectedApp>();
+	for (const g of grants) {
+		const name = g.client.name?.trim() || g.client.id;
+		const host = hostsByClient.get(g.client.id)?.join(', ') || null;
+		const key = `${name.toLocaleLowerCase()}\u0000${host ?? ''}`;
+		const connection = { clientId: g.client.id, grantedAt: g.granted_at, host };
+		const app = byKey.get(key);
+		if (!app) {
+			byKey.set(key, { key, name, host, connections: [connection], latestGrantedAt: g.granted_at });
+			continue;
+		}
+		app.connections.push(connection);
+		if (g.granted_at > app.latestGrantedAt) app.latestGrantedAt = g.granted_at;
+	}
+	const apps = [...byKey.values()];
+	for (const app of apps) app.connections.sort((a, b) => b.grantedAt.localeCompare(a.grantedAt));
+	return apps.sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
+}
+
+/// The redirect hosts of the runner's own connected apps
+/// (`public.my_connected_app_redirects`). Best effort: the card works without
+/// them, so a failed read answers an empty map.
+export async function loadConnectedAppHosts(
+	read: () => PromiseLike<{ data: { client_id: string; redirect_uris: string }[] | null; error: unknown }>,
+): Promise<Map<string, string[]>> {
+	try {
+		const { data, error } = await read();
+		if (error || !data) return new Map();
+		return new Map(data.map((r) => [r.client_id, redirectHostsOf(r.redirect_uris)]));
+	} catch {
+		return new Map();
+	}
+}
+
+/// Revokes the given grants of one app row. Stops at the first failure and
 /// returns the ids already removed, so the card can drop exactly those.
 export async function revokeConnectedAppGroup(
 	client: OAuthServerClient,

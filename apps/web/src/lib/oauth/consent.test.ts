@@ -12,6 +12,8 @@ import {
 	isFollowableRedirect,
 	listConnectedApps,
 	groupConnectedApps,
+	loadConnectedAppHosts,
+	redirectHostsOf,
 	revokeConnectedAppGroup,
 	loadConsentRequest,
 	nameHostMismatch,
@@ -184,20 +186,63 @@ test('connected apps list newest first, and revoke names the client', async () =
 	assert.equal(revoked, 'new');
 });
 
-test('several grants named the same app are one row: newest date, every client id', () => {
+test('grants are one row only when the name and the redirect host match', () => {
 	const grant = (id: string, name: string, at: string) => ({ client: { id, name, uri: '', logo_uri: '' }, scopes: [], granted_at: at });
-	const apps = groupConnectedApps([
-		grant('c1', 'Claude', '2026-12-01T00:00:00Z'),
-		grant('x1', 'Other tool', '2026-11-01T00:00:00Z'),
-		grant('c2', 'claude ', '2026-12-20T00:00:00Z'),
-		grant('c3', 'Claude', '2026-10-01T00:00:00Z'),
-		grant('nameless', '  ', '2026-09-01T00:00:00Z'),
+	const hosts = new Map([
+		['c1', ['claude.ai']],
+		['c2', ['claude.ai']],
+		['c3', ['claude.ai']],
+		['fake', ['evil.example']],
 	]);
-	assert.deepEqual(apps, [
-		{ name: 'Claude', clientIds: ['c1', 'c2', 'c3'], latestGrantedAt: '2026-12-20T00:00:00Z' },
-		{ name: 'Other tool', clientIds: ['x1'], latestGrantedAt: '2026-11-01T00:00:00Z' },
-		{ name: 'nameless', clientIds: ['nameless'], latestGrantedAt: '2026-09-01T00:00:00Z' },
-	]);
+	const apps = groupConnectedApps(
+		[
+			grant('c1', 'Claude', '2026-12-01T00:00:00Z'),
+			grant('fake', 'Claude', '2026-12-10T00:00:00Z'),
+			grant('c2', 'claude ', '2026-12-20T00:00:00Z'),
+			grant('c3', 'Claude', '2026-10-01T00:00:00Z'),
+			grant('nameless', '  ', '2026-09-01T00:00:00Z'),
+		],
+		hosts,
+	);
+	assert.deepEqual(
+		apps.map((a) => [a.name, a.host, a.connections.map((c) => c.clientId), a.latestGrantedAt]),
+		[
+			['Claude', 'claude.ai', ['c2', 'c1', 'c3'], '2026-12-20T00:00:00Z'],
+			['Claude', 'evil.example', ['fake'], '2026-12-10T00:00:00Z'],
+			['nameless', null, ['nameless'], '2026-09-01T00:00:00Z'],
+		],
+	);
+	assert.deepEqual(apps[0].connections[0], { clientId: 'c2', grantedAt: '2026-12-20T00:00:00Z', host: 'claude.ai' });
+	assert.notEqual(apps[0].key, apps[1].key);
+});
+
+test('without hosts, grants with the same name still group, each connection listed', () => {
+	const grant = (id: string, at: string) => ({ client: { id, name: 'Claude', uri: '', logo_uri: '' }, scopes: [], granted_at: at });
+	const [app] = groupConnectedApps([grant('a', '2026-01-01T00:00:00Z'), grant('b', '2026-02-01T00:00:00Z')]);
+	assert.equal(app.host, null);
+	assert.deepEqual(app.connections.map((c) => c.clientId), ['b', 'a']);
+});
+
+test('redirect hosts are read from either text form Auth stores, keeping only followable ones', () => {
+	assert.deepEqual(redirectHostsOf('https://claude.ai/api/mcp/auth_callback,https://claude.com/cb'), ['claude.ai', 'claude.com']);
+	assert.deepEqual(redirectHostsOf('{https://claude.ai/a,"https://claude.ai/b"}'), ['claude.ai']);
+	assert.deepEqual(redirectHostsOf('http://127.0.0.1:33418/callback javascript:alert(1)'), ['127.0.0.1:33418']);
+	assert.deepEqual(redirectHostsOf(''), []);
+	assert.deepEqual(redirectHostsOf(null), []);
+});
+
+test('a failed host read leaves the card working with no hosts', async () => {
+	assert.deepEqual(await loadConnectedAppHosts(async () => ({ data: null, error: { message: 'x' } })), new Map());
+	assert.deepEqual(
+		await loadConnectedAppHosts(async () => {
+			throw new Error('offline');
+		}),
+		new Map(),
+	);
+	assert.deepEqual(
+		await loadConnectedAppHosts(async () => ({ data: [{ client_id: 'c1', redirect_uris: 'https://claude.ai/cb' }], error: null })),
+		new Map([['c1', ['claude.ai']]]),
+	);
 });
 
 test('removing an app row revokes every grant behind it and stops at the first failure', async () => {
@@ -220,6 +265,7 @@ test('removing an app row revokes every grant behind it and stops at the first f
 test('the Connected apps card no longer says a connected app cannot change anything', () => {
 	assert.doesNotMatch(en['connectedApps.access'], /Cannot change anything/);
 	assert.match(en['connectedApps.access'], /Once Threkir switches it on, it can also change/);
+	for (const word of [/goals/, /gym/, /water/, /draft a new plan/]) assert.match(en['connectedApps.access'], word);
 	assert.doesNotMatch(en['connectedApps.description'], /allowed to read/);
 	assert.doesNotMatch(en['oauthConsent.heading'], /read your training/);
 });

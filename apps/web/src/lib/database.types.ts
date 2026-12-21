@@ -10178,6 +10178,13 @@ export type Database = {
           global_segment_id: string
         }[]
       }
+      my_connected_app_redirects: {
+        Args: never
+        Returns: {
+          client_id: string
+          redirect_uris: string
+        }[]
+      }
       my_discoverable_area: { Args: never; Returns: string }
       my_organiser_disputes: {
         Args: never
