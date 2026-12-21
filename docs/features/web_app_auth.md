@@ -157,7 +157,7 @@ Supabase Auth's OAuth 2.1 server (`[auth.oauth_server]` in `config.toml`) lets a
 - **Origin.** Auth's consent endpoint refuses a browser `Origin` that is not the Site URL or on the redirect allow-list, so every origin that serves the page (prod, preview) must be there, as for `/auth/callback`.
 - **Revoking.** Settings, Integrations has a Connected apps card (`ConnectedAppsCard.svelte`) listing `listGrants` and removing one with `revokeGrant` behind a confirm dialog: there is no undo, since the client has to run its sign-in again. The MCP function checks every token against `GET /auth/v1/user`, so a removed grant stops at once.
 
-The route is robots-disallowed and classified in `lib/seo/route_registry.ts`. Pinned by `src/lib/oauth/consent.test.ts` and `tests-e2e/settings/oauth-consent.spec.ts`. Web only (decisions § 24): Auth sends the browser here whichever device started the connection, so the phone needs no consent screen; it has no Connected apps list yet.
+The route is robots-disallowed and classified in `lib/seo/route_registry.ts`. Pinned by `src/lib/oauth/consent.test.ts` and `tests-e2e/settings/oauth-consent.spec.ts`. Web only (decisions § 24): Auth sends the browser here whichever device started the connection, so the phone needs no consent screen. The phone has the Connected apps list too (Settings → Integrations, `ConnectedAppsSection`), making the same two Auth calls over HTTP (`GET` / `DELETE /auth/v1/user/oauth/grants`), since the Dart SDK has no wrapper for them (decisions § 3117).
 
 ---
 
