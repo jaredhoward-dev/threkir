@@ -100,8 +100,10 @@ export const STILL_RADIUS_M = MOVING_MIN_SPEED_MPS * STILL_WINDOW_S;
  * Moving time — elapsed with stops excluded, derived from a GPS track.
  *
  * Mirrors `apps/mobile_android/lib/run_stats.dart:movingTimeOf`. Both
- * clients compute this on demand at display time rather than storing it,
- * so the metric stays consistent if the algorithm is tuned later.
+ * clients compute this on demand at display time; the job worker stores the
+ * same figure in `run_motion` with a Go port held to this function's output
+ * (`run_motion_parity.test.ts`, decisions § 3123), so tuning it means
+ * regenerating that fixture and following it in `run_motion.go`.
  *
  * Walks consecutive waypoint pairs, computes `speed = distance / time`
  * with distance read off `trackCumulativeMetres` (the estimator's credit
