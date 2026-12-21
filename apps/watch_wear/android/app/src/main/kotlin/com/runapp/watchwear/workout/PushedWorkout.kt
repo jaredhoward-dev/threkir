@@ -28,7 +28,8 @@ enum class StepKind(val token: String) {
 
 /// One step of today's workout as the phone expanded it. Exactly one of
 /// [distanceM] and [durationS] is set: the step ends when that axis is
-/// covered.
+/// covered. A session with no size of its own (only a note) is one step with
+/// neither, which never ends by itself ([isOpen]).
 data class PushedStep(
     val kind: StepKind,
     val repIndex: Int?,
@@ -39,6 +40,7 @@ data class PushedStep(
     val toleranceSPerKm: Int,
 ) {
     val isDurationBased: Boolean get() = durationS != null
+    val isOpen: Boolean get() = distanceM == null && durationS == null
 }
 
 /// Today's planned workout, pushed by the phone (`watch_workout_push.dart`)
@@ -54,6 +56,9 @@ data class PushedWorkout(
     /// A walk-run session: no step is a pace test, so no step grades pace.
     val unpaced: Boolean,
     val steps: List<PushedStep>,
+    /// How many steps the whole session has on the phone, when [steps] is only
+    /// the first of them; null when the watch holds them all.
+    val totalSteps: Int? = null,
 ) {
     /// Whether this is today's workout on the watch's own calendar. A push
     /// from yesterday is never offered, so a phone left unopened past
@@ -136,6 +141,12 @@ fun parseWorkoutPush(raw: String?): WorkoutPush {
     val rawSteps = obj["steps"] as? JsonArray ?: return WorkoutPush.Rejected
     if (rawSteps.isEmpty() || rawSteps.size > MAX_WORKOUT_STEPS) return WorkoutPush.Rejected
     val steps = rawSteps.map { parseStep(it) ?: return WorkoutPush.Rejected }
+    if (steps.size > 1 && steps.any { it.isOpen }) return WorkoutPush.Rejected
+    val totalSteps = if ("total_steps" in obj) {
+        obj.int("total_steps")?.takeIf { it > steps.size } ?: return WorkoutPush.Rejected
+    } else {
+        null
+    }
     return WorkoutPush.Workout(
         PushedWorkout(
             planWorkoutId = id,
@@ -143,6 +154,7 @@ fun parseWorkoutPush(raw: String?): WorkoutPush {
             workoutKind = kind,
             unpaced = unpaced,
             steps = steps,
+            totalSteps = totalSteps,
         ),
     )
 }
@@ -152,7 +164,9 @@ private fun parseStep(el: JsonElement): PushedStep? {
     val kind = StepKind.fromToken(s.string("kind")) ?: return null
     val hasDistance = "distance_m" in s
     val hasDuration = "duration_s" in s
-    if (hasDistance == hasDuration) return null
+    val open = "open" in s
+    if (open && (s["open"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull != true) return null
+    if (listOf(hasDistance, hasDuration, open).count { it } != 1) return null
     val distance = if (hasDistance) s.int("distance_m") ?: return null else null
     val duration = if (hasDuration) s.int("duration_s") ?: return null else null
     if (distance != null && distance !in 1..WORKOUT_DISTANCE_MAX_M) return null

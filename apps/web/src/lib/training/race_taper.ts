@@ -251,7 +251,7 @@ export function raceTaperProposals(input: {
 	today: string;
 }): RaceTaperChange[] {
 	const races = input.races.filter(
-		(r): r is Window['race'] => (r.priority === 'B' || r.priority === 'C') && r.date > input.today
+		(r): r is Window['race'] => (r.priority === 'B' || r.priority === 'C') && r.date > input.today && !r.skipped
 	);
 	const changes: RaceTaperChange[] = [];
 	for (const w of input.workouts) {

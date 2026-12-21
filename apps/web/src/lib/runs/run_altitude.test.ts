@@ -10,7 +10,7 @@ import {
 } from './run_altitude';
 import { ELEVATION_GAIN_MIN_DELTA_M } from '../routes/route_simplify';
 
-// Twin of apps/mobile_android/test/run_altitude_test.dart; keep the cases in
+// Twin of packages/core_models/test/run_altitude_test.dart; keep the cases in
 // lockstep.
 
 const pt = (i: number, ele?: number, baroEle?: number): TrackPoint => ({

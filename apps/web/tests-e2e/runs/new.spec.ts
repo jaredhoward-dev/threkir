@@ -168,6 +168,18 @@ test.describe('/runs/new', () => {
 		expect(row.followers_only).toBe(false);
 	});
 
+	test('a time nobody has run is refused and nothing is saved', async ({ page }) => {
+		await page.goto('/runs/new');
+		await expect(page.getByRole('heading', { level: 1, name: 'Add a run' })).toBeVisible({
+			timeout: 10_000
+		});
+		await page.locator('input[type="number"]').nth(0).fill('5');
+		await page.getByTestId('run-editor-minutes').fill('10');
+		await page.getByRole('button', { name: /Save/ }).click();
+		await expect(page.getByText(/faster than anyone has ever covered this distance/)).toBeVisible();
+		await expect(page).toHaveURL(/\/runs\/new$/);
+	});
+
 	test('renders page chrome (kicker, h1, tagline, back link)', async ({ page }) => {
 		await page.goto('/runs/new');
 

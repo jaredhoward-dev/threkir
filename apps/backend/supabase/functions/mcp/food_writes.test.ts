@@ -1,19 +1,20 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { type FoodWriteDeps, makeMcpHandler, type McpDeps, type NutritionDeps } from './handler.ts';
+import { type FoodWriteDeps, makeMcpHandler, type NutritionDeps } from './handler.ts';
 import {
   type FoodWritePayload,
   FoodWriteError,
   foodPayload,
   foodWriteErrorText,
   foodWriteFailure,
+  foodChanges,
+  foodRow,
   loggedDay,
-  type LoggedFood,
-  loggedFood,
+  writeEntryOf,
 } from './food_writes.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 
 function jwt(payload: Record<string, unknown>): string {
@@ -24,24 +25,43 @@ function jwt(payload: Record<string, unknown>): string {
 const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 
 const MEAL: FoodWritePayload = {
+  request_id: '7c1d-req-meal',
   started_at: '2026-12-18T07:30:00-05:00',
   meal_slot: 'breakfast',
   entries: [
-    { item_name: 'Oats', calories: 300, protein_g: 10, carbs_g: 54, fat_g: 5 },
-    { item_name: 'Coffee', meal_slot: 'snack' },
+    { item_name: 'Oats', calories: 300, protein_g: 10, carbs_g: 54, fat_g: 5, is_estimate: true },
+    { item_name: 'Coffee', is_estimate: false },
   ],
 };
 
-const LOGGED: LoggedFood[] = [
-  { item_name: 'Oats', meal_slot: 'breakfast', started_at: '2026-12-18T12:30:00+00:00', calories: 300, protein_g: 10, carbs_g: 54, fat_g: 5 },
-  { item_name: 'Coffee', meal_slot: 'snack', started_at: '2026-12-18T12:30:00+00:00', calories: null, protein_g: null, carbs_g: null, fat_g: null },
-];
+function row(over: Partial<FoodLogRow>): FoodLogRow {
+  return {
+    id: '1',
+    started_at: '2026-12-18T12:30:00+00:00',
+    item_name: 'Oats',
+    meal_slot: 'breakfast',
+    calories: 300,
+    protein_g: 10,
+    carbs_g: 54,
+    fat_g: 5,
+    fiber_g: null,
+    sugar_g: null,
+    sodium_mg: null,
+    saturated_fat_g: null,
+    cholesterol_mg: null,
+    is_estimate: true,
+    logged_by_connector: true,
+    ...over,
+  };
+}
 
+const COFFEE = row({ id: '3f000000-0000-4000-8000-0000000c0ffe', item_name: 'Coffee', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null, is_estimate: false });
+const LOGGED: FoodLogRow[] = [row({}), COFFEE];
 const DAY_ROWS: FoodLogRow[] = [
-  { id: '1', started_at: '2026-12-18T12:30:00+00:00', item_name: 'Oats', meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 54, fat_g: 5 },
-  { id: '2', started_at: '2026-12-18T12:30:00+00:00', item_name: 'Coffee', meal_slot: 'snack', calories: null, protein_g: null, carbs_g: null, fat_g: null },
-  { id: '3', started_at: '2026-12-18T06:00:00+00:00', item_name: 'Banana', meal_slot: 'snack', calories: 105.4, protein_g: 1.3, carbs_g: 27, fat_g: 0.4 },
+  ...LOGGED,
+  row({ id: '3', started_at: '2026-12-18T06:00:00+00:00', item_name: 'Banana', meal_slot: 'snack', calories: 105.4, protein_g: 1.3, carbs_g: 27, fat_g: 0.4, is_estimate: false, logged_by_connector: false }),
 ];
+const ENTRY_ID = '3f000000-0000-4000-8000-00000000f001';
 
 interface Opts {
   write?: boolean | 'throws';
@@ -50,6 +70,8 @@ interface Opts {
   writes?: 'absent';
   fail?: Error;
   listFails?: boolean;
+  prefsFail?: boolean;
+  reports?: string[];
   timeZone?: string;
   overCeiling?: boolean;
   repeated?: boolean;
@@ -63,44 +85,47 @@ function setup(o: Opts = {}) {
       calls.push({ dep: 'list', token, args: [userId, opts] });
       return o.listFails ? Promise.reject(new Error('57014')) : Promise.resolve(DAY_ROWS);
     },
+    readNutritionTargets: () => Promise.reject(new Error('not read here')),
+    readWaterIntake: () => Promise.reject(new Error('not read here')),
   };
   const foodWrites: FoodWriteDeps = {
     logFood: (token, payload) => {
       calls.push({ dep: 'log', token, args: [payload] });
       return o.fail ? Promise.reject(o.fail) : Promise.resolve({ logged: LOGGED, repeated: o.repeated ?? false });
     },
+    updateFoodEntry: (token, entryId, changes) => {
+      calls.push({ dep: 'update', token, args: [entryId, changes] });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ entry: row({ calories: 420 }), previous: row({ sodium_mg: 5 }) });
+    },
+    deleteFoodEntry: (token, entryId) => {
+      calls.push({ dep: 'delete', token, args: [entryId] });
+      return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false });
+    },
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
+  const deps = testDeps({
     readToolFlags: () =>
       o.write === 'throws'
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, food_log: o.read ?? true, food_write: o.write ?? true }),
     spendToolCall: () => Promise.resolve(o.overCeiling ? { allowed: false, retryAfterSeconds: 30 } : { allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve({ week_start_day: 'monday', time_zone: o.timeZone ?? 'America/New_York' }),
-    listActivePlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
+    readTrainingPrefs: () =>
+      o.prefsFail
+        ? Promise.reject(new Error('57014'))
+        : Promise.resolve({ week_start_day: 'monday', time_zone: o.timeZone ?? 'America/New_York' }),
+    reportFailure: (where) => {
+      o.reports?.push(where);
+      return Promise.resolve();
+    },
     nutrition,
     ...(o.writes === 'absent' ? {} : { foodWrites }),
     now: () => NOW,
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -121,12 +146,18 @@ async function tools(o: Opts = {}): Promise<Array<{ name: string; annotations?: 
   return (await rpc(handler, { method: 'tools/list' })).result.tools;
 }
 
-const call = (handler: (r: Request) => Promise<Response>, args: Record<string, unknown>) =>
-  rpc(handler, { method: 'tools/call', params: { name: 'log_food', arguments: args } });
+const call = (handler: (r: Request) => Promise<Response>, args: Record<string, unknown>, name = 'log_food') =>
+  rpc(handler, { method: 'tools/call', params: { name, arguments: args } });
 
-const hasLogFood = (o: Opts) => tools(o).then((t) => t.some((x) => x.name === 'log_food'));
+const WRITES = ['log_food', 'update_food_entry', 'delete_food_entry'];
+const hasLogFood = async (o: Opts) => {
+  const names = (await tools(o)).map((t) => t.name);
+  const present = WRITES.filter((n) => names.includes(n)).length;
+  assert(present === 0 || present === WRITES.length, 'the three food writes come and go together');
+  return present > 0;
+};
 
-Deno.test('log_food exists only while mcp_food_write and mcp_food_log are both on', async () => {
+Deno.test('the food writes exist only while mcp_food_write and mcp_food_log are both on', async () => {
   assertEquals(await hasLogFood({}), true);
   assertEquals(await hasLogFood({ write: false }), false);
   assertEquals(await hasLogFood({ write: 'throws' }), false);
@@ -167,15 +198,18 @@ Deno.test('log_food sends the token and only the fields the function reads, and 
 Deno.test('log_food refuses out-of-range input before calling', async () => {
   const { handler, calls } = setup();
   for (const args of [
-    { started_at: '2026-12-18T07:30:00', entries: [{ item_name: 'A' }] },
-    { started_at: '2026-12-18', entries: [{ item_name: 'A' }] },
-    { request_id: 'x', entries: [{ item_name: 'A' }] },
-    { entries: [] },
-    { entries: [{ item_name: 'A', calories: 10001 }] },
-    { entries: [{ item_name: 'A', protein_g: -1 }] },
-    { entries: [{ item_name: 'A', meal_slot: 'brunch' }] },
-    { entries: Array.from({ length: 21 }, (_, i) => ({ item_name: `F${i}` })) },
-    { entries: [{ item_name: '' }] },
+    { request_id: 'req-bad-0001', started_at: '2026-12-18T07:30:00', entries: [{ item_name: 'A', is_estimate: false }] },
+    { request_id: 'req-bad-0001', started_at: '2026-12-18', entries: [{ item_name: 'A', is_estimate: false }] },
+    { request_id: 'x', entries: [{ item_name: 'A', is_estimate: false }] },
+    { entries: [{ item_name: 'No request id', is_estimate: false }] },
+    { request_id: 'req-bad-0001', entries: [] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, calories: 10001 }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, protein_g: -1 }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, meal_slot: 'brunch' }] },
+    { request_id: 'req-bad-0001', entries: Array.from({ length: 21 }, (_, i) => ({ item_name: `F${i}`, is_estimate: false })) },
+    { request_id: 'req-bad-0001', entries: [{ item_name: '', is_estimate: false }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'No estimate flag', calories: 100 }] },
+    { request_id: 'req-bad-0001', entries: [{ item_name: 'A', is_estimate: false, weight_g: 100 }] },
   ]) {
     const res = await call(handler, args);
     assert(res.error || res.result?.isError, JSON.stringify(args));
@@ -187,11 +221,22 @@ Deno.test('log_food returns what was logged and the day\'s new totals, in the ru
   const { handler, calls } = setup();
   const res = await call(handler, MEAL as unknown as Record<string, unknown>);
   const body = res.result.structuredContent;
-  assertEquals(body.logged, LOGGED);
+  assertEquals(
+    body.logged.map((e: Record<string, unknown>) => [e.entry_id, e.item_name, e.meal_slot, e.local_time, e.is_estimate]),
+    [['1', 'Oats', 'breakfast', '07:30', true], ['3f000000-0000-4000-8000-0000000c0ffe', 'Coffee', 'snack', '07:30', false]],
+  );
   assertEquals(body.day, {
     date: '2026-12-18',
     time_zone: 'America/New_York',
-    totals: { calories: 405, proteinG: 11, carbsG: 81, fatG: 5 },
+    time_zone_known: true,
+    entry_count: 3,
+    estimated_entries: 1,
+    totals: {
+      calories: { total: null, at_least: 405, entries_missing: 1 },
+      protein_g: { total: null, at_least: 11, entries_missing: 1 },
+      carbs_g: { total: null, at_least: 81, entries_missing: 1 },
+      fat_g: { total: null, at_least: 5, entries_missing: 1 },
+    },
   });
   const list = calls.find((c) => c.dep === 'list');
   assertEquals(list?.args, ['user-a', {
@@ -199,8 +244,11 @@ Deno.test('log_food returns what was logged and the day\'s new totals, in the ru
     toExclusiveIso: '2026-12-19T05:00:00.000Z',
     limit: 1000,
   }]);
-  assertStringIncludes(res.result.content[0].text, 'Logged 2 food entries: Oats, Coffee.');
-  assertStringIncludes(res.result.content[0].text, '2026-12-18 now totals 405 kcal');
+  const text = res.result.content[0].text;
+  assertStringIncludes(text, 'Logged 2 food entries: Oats (breakfast, estimate), Coffee (snack).');
+  assertStringIncludes(text, '2026-12-18 so far: at least 405 kcal');
+  assertStringIncludes(text, 'of 3 entries, missing calories on 1');
+  assert(!text.includes('now totals'), text);
 });
 
 Deno.test('log_food passes a request_id, and says so when the meal was already logged', async () => {
@@ -211,15 +259,26 @@ Deno.test('log_food passes a request_id, and says so when the meal was already l
   assertEquals(res.result.structuredContent.repeated, true);
   assertStringIncludes(res.result.content[0].text, 'already logged by an earlier call with this request_id; nothing new was added');
   const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string }>;
-  assertStringIncludes(list.find((t) => t.name === 'log_food')?.description ?? '', 'send a fresh request_id with every meal');
+  assertStringIncludes(list.find((t) => t.name === 'log_food')?.description ?? '', 'request_id is required');
 });
 
 Deno.test('a failed totals read after the write still reports the log, so Claude does not log twice', async () => {
-  const { handler } = setup({ listFails: true });
+  const reports: string[] = [];
+  const { handler } = setup({ listFails: true, reports });
   const res = await call(handler, MEAL as unknown as Record<string, unknown>);
   assert(!res.result.isError, JSON.stringify(res));
   assertEquals(res.result.structuredContent.day, null);
   assertStringIncludes(res.result.content[0].text, 'call list_food_log');
+  assertEquals(reports, ['food day totals'], 'the failure reaches Sentry, named');
+});
+
+Deno.test('an unreadable time zone stops a food write before it happens, rather than guessing the day', async () => {
+  const { handler, calls } = setup({ prefsFail: true });
+  for (const [name, args] of [['log_food', MEAL], ['update_food_entry', { entry_id: ENTRY_ID, calories: 1 }], ['delete_food_entry', { entry_id: ENTRY_ID }]] as const) {
+    const res = await call(handler, args as unknown as Record<string, unknown>, name);
+    assert(res.error || res.result?.isError, name);
+  }
+  assertEquals(calls, []);
 });
 
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
@@ -248,19 +307,95 @@ Deno.test('any other failure stays an error whose database message is never show
 });
 
 Deno.test('foodPayload keeps only the fields the function reads and fills nulls', () => {
-  assertEquals(foodPayload({ entries: [{ item_name: 'Tea' }] }), {
+  assertEquals(foodPayload({ request_id: 'req-tea-0001', entries: [{ item_name: 'Tea', is_estimate: false, fiber_g: 1 }] }), {
     started_at: null,
     meal_slot: null,
-    request_id: null,
-    entries: [{ item_name: 'Tea', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null }],
+    request_id: 'req-tea-0001',
+    entries: [{
+      item_name: 'Tea', meal_slot: null, calories: null, protein_g: null, carbs_g: null, fat_g: null,
+      fiber_g: 1, sugar_g: null, sodium_mg: null, saturated_fat_g: null, cholesterol_mg: null, is_estimate: false,
+    }],
   });
 });
 
-Deno.test('loggedFood reads numerics PostgREST sends as text', () => {
-  assertEquals(
-    loggedFood({ item_name: 'Rice', meal_slot: null, started_at: 't', calories: '205.3', protein_g: 4, carbs_g: null, fat_g: '0.4' }),
-    { item_name: 'Rice', meal_slot: null, started_at: 't', calories: 205.3, protein_g: 4, carbs_g: null, fat_g: 0.4 },
-  );
+Deno.test('foodRow reads numerics sent as text and never invents a flag', () => {
+  const r = foodRow({ id: 'x', item_name: 'Rice', meal_slot: null, started_at: 't', calories: '205.3', protein_g: 4, carbs_g: null, fat_g: '0.4' });
+  assertEquals([r.calories, r.protein_g, r.carbs_g, r.fat_g, r.sodium_mg], [205.3, 4, null, 0.4, null]);
+  assertEquals([r.is_estimate, r.logged_by_connector], [false, false]);
+});
+
+Deno.test('foodChanges sends what the call named, a null included, and nothing else', () => {
+  assertEquals(foodChanges({ calories: 420, sugar_g: null, item_name: undefined }), { calories: 420, sugar_g: null });
+});
+
+Deno.test('update_food_entry sends the changes and returns arguments that undo it', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, { entry_id: ENTRY_ID, calories: 420, sugar_g: null }, 'update_food_entry');
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals(calls[0], { dep: 'update', token: TOKEN, args: [ENTRY_ID, { calories: 420, sugar_g: null }] });
+  const body = res.result.structuredContent;
+  assertEquals(body.entry.calories, 420);
+  assertEquals(body.undo, { entry_id: '1', started_at: '2026-12-18T12:30:00+00:00', ...writeEntryOf(row({ sodium_mg: 5 })) });
+  assertEquals(body.day.date, '2026-12-18');
+  const back = await call(handler, { ...body.undo, entry_id: ENTRY_ID }, 'update_food_entry');
+  assert(!back.result?.isError && !back.error, 'the undo arguments pass the tool\'s own schema');
+});
+
+Deno.test('delete_food_entry returns log_food arguments that log the entry again', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, { entry_id: ENTRY_ID }, 'delete_food_entry');
+  assertEquals(calls[0], { dep: 'delete', token: TOKEN, args: [ENTRY_ID] });
+  const { undo, deleted } = res.result.structuredContent;
+  assertEquals(deleted.item_name, 'Coffee');
+  assertEquals(undo.request_id, `undo-${COFFEE.id.replaceAll('-', '')}`, 'the undo\'s request_id comes from the entry, so every reply gives the same one');
+  const again = await call(handler, undo);
+  assert(!again.result?.isError && !again.error, 'the undo arguments pass log_food\'s own schema');
+  assertEquals((calls.find((c) => c.dep === 'log')?.args[0] as FoodWritePayload).entries[0].item_name, 'Coffee');
+});
+
+Deno.test('a delete retried after a lost reply hands back the same entry and the same undo', async () => {
+  const first = (await call(setup().handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result.structuredContent;
+  const again = (await call(setup({ repeated: true }).handler, { entry_id: ENTRY_ID }, 'delete_food_entry')).result;
+  assertEquals(again.structuredContent.undo, first.undo);
+  assertEquals([first.repeated, again.structuredContent.repeated], [false, true]);
+  assertStringIncludes(again.content[0].text, 'Already deleted Coffee');
+});
+
+Deno.test('update and delete refuse a bad id, no change, a user id and an unknown field before calling', async () => {
+  const { handler, calls } = setup();
+  for (const [name, args] of [
+    ['update_food_entry', { entry_id: 'x', calories: 1 }],
+    ['update_food_entry', { entry_id: ENTRY_ID }],
+    ['update_food_entry', { entry_id: ENTRY_ID, item_name: null }],
+    ['update_food_entry', { entry_id: ENTRY_ID, started_at: '2026-12-18' }],
+    ['update_food_entry', { entry_id: ENTRY_ID, calories: 1, user_id: 'user-b' }],
+    ['delete_food_entry', { entry_id: 'x' }],
+    ['delete_food_entry', {}],
+  ] as const) {
+    const res = await call(handler, args, name);
+    assert(res.error || res.result?.isError, `${name} ${JSON.stringify(args)}`);
+  }
+  assertEquals(calls, []);
+});
+
+Deno.test('a refused change or delete says what did not happen', async () => {
+  const bad = setup({ fail: new FoodWriteError('MCPV1', 'the entry: needs item_name') });
+  const upd = await call(bad.handler, { entry_id: ENTRY_ID, calories: 1 }, 'update_food_entry');
+  assertEquals(upd.result.content[0].text, 'Nothing was changed: the entry: needs item_name');
+  const gone = setup({ fail: foodWriteFailure({ code: 'MCPN1', message: 'There is no food log entry with that id.' }) });
+  const del = await call(gone.handler, { entry_id: ENTRY_ID }, 'delete_food_entry');
+  assert(del.result.isError);
+  assertEquals(del.result.content[0].text, 'There is no food log entry with that id.');
+});
+
+Deno.test('the descriptions ask for confirmation, mark estimates and forbid correction entries', async () => {
+  const list = await tools() as Array<{ name: string; description: string; annotations: Record<string, boolean> }>;
+  const get = (n: string) => list.find((t) => t.name === n)!;
+  assertStringIncludes(get('log_food').description, 'get their yes');
+  assertStringIncludes(get('log_food').description, 'say that you are estimating');
+  for (const n of WRITES) assertStringIncludes(get(n).description, '"correction"');
+  assertEquals(get('delete_food_entry').annotations.destructiveHint, true);
+  assertEquals(get('update_food_entry').annotations.destructiveHint, false);
 });
 
 Deno.test('loggedDay bounds the runner\'s calendar day, and gives up on an unreadable time', () => {
@@ -274,7 +409,7 @@ Deno.test('loggedDay bounds the runner\'s calendar day, and gives up on an unrea
 
 Deno.test('the food write goes through the definer function, never a direct insert', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  assertStringIncludes(index, `rpc('mcp_log_food'`);
+  for (const fn of ['mcp_log_food', 'mcp_update_food_entry', 'mcp_delete_food_entry']) assertStringIncludes(index, `rpc('${fn}'`);
   assert(!/from\('food_log'\)\s*\.(insert|update|upsert|delete)/.test(index), 'food_log written directly');
 });
 

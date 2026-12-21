@@ -1233,8 +1233,8 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if act.Name != "" {
 		metadata[schema.MetaTitle] = act.Name
 	}
-	if act.TotalElevationGain != 0 {
-		metadata[schema.MetaElevationM] = int(math.Round(act.TotalElevationGain))
+	if act.TotalElevationGain != nil {
+		metadata[schema.MetaElevationM] = int(math.Round(*act.TotalElevationGain))
 	}
 	if StravaTrackExpected(act) {
 		metadata[schema.MetaStravaTrack] = "owed"
@@ -1262,9 +1262,11 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		// — same shape mobile ZIP writes. /audit/strava M3.
 		"external_id": "strava:" + stravaIDStr,
 		"metadata":    metadata,
-		// The column the vert challenges sum, beside the metadata key
-		// (20270302_001). 0 is a flat run, not an unknown one.
-		"elevation_gain_m": int(math.Round(act.TotalElevationGain)),
+	}
+	// The column the vert challenges sum, beside the metadata key
+	// (20270302_001). 0 is a flat run; an unknown one leaves it null.
+	if act.TotalElevationGain != nil {
+		row["elevation_gain_m"] = int(math.Round(*act.TotalElevationGain))
 	}
 	payload, err := json.Marshal(row)
 	if err != nil {
@@ -1509,6 +1511,7 @@ var orderByTable = map[string]string{
 	schema.TableUserDeviceSettings:       "user_id,device_id",
 	schema.TableUserFollows:              "follower_id,followee_id",
 	schema.TableUserSettings:             "user_id",
+	schema.TableWaterIntake:              "user_id,day",
 }
 
 func orderForExportTable(table string) string {
@@ -2393,6 +2396,13 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// mcp_tool_calls — which tools a connected assistant called, the
 		// argument names and the outcome, never the values (90-day record).
 		{name: "mcp_tool_calls.json", table: schema.TableMcpToolCalls, filter: uidEq, sel: "*"},
+		// plan_changes / plan_change_drafts — changes to the subject's plan a
+		// connected assistant saved, and the ones it drafted.
+		{name: "plan_changes.json", table: schema.TablePlanChanges, filter: uidEq, sel: "*"},
+		{name: "plan_change_drafts.json", table: schema.TablePlanChangeDrafts, filter: uidEq, sel: "*"},
+		// training_plan_drafts: whole plans a connected app drafted for the subject
+		// to start in the app (decisions § 3115).
+		{name: "training_plan_drafts.json", table: schema.TableTrainingPlanDrafts, filter: uidEq, sel: "*"},
 		// live_run_pings — short-TTL but in-flight rows may exist
 		// when an export is taken.
 		{name: "live_run_pings.json", table: schema.TableLiveRunPings, filter: uidEq, sel: "*"},
@@ -2705,6 +2715,8 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// migration 20261204_001). Owner-scoped personal data the subject
 		// has an Art 20 right to receive.
 		{name: "food_log.json", table: schema.TableFoodLog, filter: uidEq, sel: "*"},
+		// water_intake — ml drunk per local day (migration 20280318100000).
+		{name: "water_intake.json", table: schema.TableWaterIntake, filter: uidEq, sel: "*"},
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no
@@ -3070,12 +3082,39 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note(strings.TrimSuffix(heldStravaActivitiesEntry, ".json"), written, total, complete)
 	}
 
+	// The apps the subject connected, removed ones included with revoked_at,
+	// from the consents Supabase Auth keeps. The auth schema is not served
+	// over the API, so they too are read through a service-only function
+	// (issue #1672 N6).
+	{
+		u := c.BaseURL + "/rest/v1/rpc/" + connectedAppsRPC +
+			"?p_user_id=" + uid + "&order=id"
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(connectedAppsEntry, page); err != nil {
+				return err
+			}
+			written += len(page)
+			return nil
+		})
+		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
+			complete = false
+		}
+		comp.note(strings.TrimSuffix(connectedAppsEntry, ".json"), written, total, complete)
+	}
+
 	return comp, nil
 }
 
 const (
 	heldStravaActivitiesRPC   = "export_held_strava_activities"
 	heldStravaActivitiesEntry = "held_strava_activities.json"
+	connectedAppsRPC          = "export_connected_apps"
+	connectedAppsEntry        = "connected_apps.json"
 )
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage

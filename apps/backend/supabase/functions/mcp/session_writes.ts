@@ -1,15 +1,16 @@
 /// Input shapes and error mapping for the connector's session plan writes
-/// (issue #1658, decisions § 3042): create_session_plan,
+/// (issue #1658, decisions § 3042, § 3110): create_session_plan,
 /// update_session_plan and delete_session_plan.
 ///
 /// The connector role holds no table write privilege. Each tool calls one
-/// SECURITY DEFINER function (migration 20280220110000) that checks the grant's
+/// SECURITY DEFINER function (migration 20280306110000) that checks the grant's
 /// session, the `mcp_plan_write` flag, ownership and every payload rule, so
 /// this file only shapes what goes in and turns the function's errors into the
 /// text Claude reads. The tools exist only while the flag is on; the functions
 /// read the same flag, so one switch governs both.
 
-import { UUID_PATTERN } from './sessions.ts';
+import { PLAN_MAX_ITEMS, UUID_PATTERN } from './sessions.ts';
+import { REQUEST_ID_SCHEMA } from './training_writes.ts';
 
 export const PLAN_WRITE_MAX_BLOCKS = 20;
 export const PLAN_WRITE_MAX_ITEMS = 100;
@@ -43,18 +44,27 @@ export type PlanWriteBlock = {
   items: PlanWriteItem[];
 };
 
-export type PlanWritePayload = {
+export type PlanCreatePayload = {
   title: string;
   discipline?: string | null;
   equipment?: string | null;
   wait_between_steps?: boolean | null;
   blocks: PlanWriteBlock[];
+  request_id: string;
 };
+
+/// A field left out keeps its stored value; null clears it.
+export type PlanUpdatePayload = Partial<Omit<PlanCreatePayload, 'request_id'>>;
 
 /// `plan_id`, as every read tool names it, so Claude passes it straight back.
 export type PlanWriteResult = {
   plan_id: string;
   updated_at: string;
+};
+
+export type PlanCreateResult = PlanWriteResult & {
+  /// True when an earlier call with the same request_id created this plan.
+  repeated: boolean;
 };
 
 export type PlanDeleteResult = {
@@ -105,35 +115,13 @@ export function planWriteErrorText(err: unknown): string | null {
   }
 }
 
-const idOf = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
-
-/// The payload the functions take: only the fields they read. `keepIds` (an
-/// update) passes the block_id / item_id get_session_plan returned, so those
-/// rows keep their ids; a create drops any Claude copied along.
-export function planPayload(args: PlanWritePayload, keepIds = false): PlanWritePayload {
+/// A new plan gets its own ids, so any copied from the plan it is based on go.
+export function planCreatePayload(args: PlanCreatePayload): PlanCreatePayload {
   return {
-    title: args.title,
-    discipline: args.discipline ?? null,
-    equipment: args.equipment ?? null,
-    ...(args.wait_between_steps === undefined || args.wait_between_steps === null
-      ? {}
-      : { wait_between_steps: args.wait_between_steps }),
-    blocks: args.blocks.map((b) => ({
-      ...(keepIds && idOf(b.block_id) ? { block_id: idOf(b.block_id) } : {}),
-      name: b.name ?? null,
-      rounds: b.rounds ?? null,
-      rest_between_s: b.rest_between_s ?? null,
-      rest_between_rounds_s: b.rest_between_rounds_s ?? null,
-      items: b.items.map((i) => ({
-        ...(keepIds && idOf(i.item_id) ? { item_id: idOf(i.item_id) } : {}),
-        movement_name: i.movement_name,
-        kind: i.kind,
-        duration_s: i.duration_s ?? null,
-        reps: i.reps ?? null,
-        per_side: i.per_side ?? false,
-        cue: i.cue ?? null,
-        tempo: i.tempo ?? null,
-      })),
+    ...args,
+    blocks: args.blocks.map(({ block_id: _block, ...b }) => ({
+      ...b,
+      items: b.items.map(({ item_id: _item, ...i }) => i),
     })),
   };
 }
@@ -141,71 +129,75 @@ export function planPayload(args: PlanWritePayload, keepIds = false): PlanWriteP
 const ITEM_SCHEMA = {
   type: 'object',
   properties: {
-    movement_name: { type: 'string', minLength: 1, maxLength: 120, description: 'What to do, e.g. "Side plank".' },
+    item_id: {
+      type: ['string', 'null'],
+      pattern: UUID_PATTERN,
+      description: 'Update: the item_id get_session_plan returned, to keep this item; leave it out for a new one. Create ignores it.',
+    },
+    movement_name: { type: 'string', maxLength: 120, description: 'What to do, e.g. "Side plank". Only a rest may be unnamed ("").' },
     kind: {
       type: 'string',
       enum: ['hold', 'reps', 'flow', 'rest'],
       description: 'rest needs duration_s; hold and flow take duration_s, or run until Done without one; reps needs reps.',
     },
-    duration_s: { type: 'integer', minimum: 1, maximum: 3600, description: 'Seconds, for hold, flow and rest (required for rest).' },
-    reps: { type: 'integer', minimum: 1, maximum: 1000, description: 'Repetitions, for reps.' },
-    per_side: { type: 'boolean', description: 'Done once on each side (never for a rest). Default false.' },
-    cue: { type: 'string', maxLength: 300, description: 'A short coaching cue.' },
-    tempo: { type: 'string', maxLength: 60 },
+    duration_s: { type: ['integer', 'null'], description: 'Seconds, 1 to 3600, for hold, flow and rest (required for rest).' },
+    reps: { type: ['integer', 'null'], description: 'Repetitions, 1 to 1000, for reps.' },
+    per_side: { type: ['boolean', 'null'], description: 'Done once on each side (never for a rest). A new item: default false.' },
+    cue: { type: ['string', 'null'], maxLength: 500, description: 'A short coaching cue.' },
+    tempo: { type: ['string', 'null'], maxLength: 16, description: 'e.g. "3-1-1".' },
   },
   required: ['movement_name', 'kind'],
+  additionalProperties: false,
 } as const;
 
 const BLOCK_SCHEMA = {
   type: 'object',
   properties: {
-    name: { type: 'string', maxLength: 80, description: 'e.g. "Warm-up".' },
-    rounds: { type: 'integer', minimum: 1, maximum: 10, description: 'How many times the block repeats. Default 1.' },
-    rest_between_s: { type: 'integer', minimum: 0, maximum: 600, description: 'Rest between items, seconds.' },
+    block_id: {
+      type: ['string', 'null'],
+      pattern: UUID_PATTERN,
+      description:
+        'Update: the block_id get_session_plan returned, to keep this block; leave it out for a new one. null is the last group of items that sit in no block, as get_session_plan returns it. Create ignores it.',
+    },
+    name: { type: ['string', 'null'], maxLength: 120, description: 'e.g. "Warm-up".' },
+    rounds: { type: ['integer', 'null'], minimum: 1, maximum: 10, description: 'How many times the block repeats. A new block: default 1.' },
+    rest_between_s: { type: ['integer', 'null'], minimum: 0, maximum: 600, description: 'Rest between items, seconds.' },
     rest_between_rounds_s: {
-      type: 'integer',
+      type: ['integer', 'null'],
       minimum: 0,
       maximum: 1800,
-      description: 'Rest between rounds, seconds. Absent: the same as rest_between_s; 0: none.',
+      description: 'Rest between rounds, seconds. null: the same as rest_between_s; 0: none.',
     },
     items: { type: 'array', minItems: 1, maxItems: PLAN_WRITE_MAX_ITEMS, items: ITEM_SCHEMA },
   },
   required: ['items'],
+  additionalProperties: false,
 } as const;
 
-const ITEM_UPDATE_SCHEMA = {
-  ...ITEM_SCHEMA,
-  properties: {
-    item_id: {
-      type: ['string', 'null'],
-      pattern: UUID_PATTERN,
-      description: 'The item_id get_session_plan returned, to keep this item (and a session in progress on it); leave it out for a new item.',
-    },
-    ...ITEM_SCHEMA.properties,
-  },
-} as const;
-
+/// An update may send back what get_session_plan returned: a block the editor
+/// saved with no moves, and a plan past create's limits, up to what the read
+/// returns whole (the function holds the real bounds).
 const BLOCK_UPDATE_SCHEMA = {
   ...BLOCK_SCHEMA,
   properties: {
-    block_id: {
-      type: ['string', 'null'],
-      pattern: UUID_PATTERN,
-      description: 'The block_id get_session_plan returned, to keep this block; leave it out (or null) for a new block.',
-    },
     ...BLOCK_SCHEMA.properties,
-    items: { ...BLOCK_SCHEMA.properties.items, items: ITEM_UPDATE_SCHEMA },
+    items: { type: 'array', minItems: 0, maxItems: PLAN_MAX_ITEMS, items: ITEM_SCHEMA },
   },
 } as const;
 
-/// The plan fields create and update share.
-export const PLAN_PROPERTIES = {
-  title: { type: 'string', minLength: 1, maxLength: 120 },
-  discipline: { type: 'string', maxLength: 60, description: 'e.g. yoga, pilates, mobility.' },
-  equipment: { type: 'string', maxLength: 120 },
+const PLAN_PROPERTIES = {
+  title: {
+    type: 'string',
+    minLength: 1,
+    maxLength: 120,
+    description:
+      'What the routine is, e.g. "Hip mobility, 15 min". A plan has no date and can be followed any day, so never put a date, a weekday or "tomorrow" in the title.',
+  },
+  discipline: { type: ['string', 'null'], maxLength: 60, description: 'e.g. yoga, pilates, mobility.' },
+  equipment: { type: ['string', 'null'], maxLength: 500 },
   wait_between_steps: {
-    type: 'boolean',
-    description: 'Wait for Start between steps in the follow-along runner. Default true.',
+    type: ['boolean', 'null'],
+    description: 'Wait for Start between steps in the follow-along runner. A new plan: default true.',
   },
   blocks: {
     type: 'array',
@@ -216,9 +208,34 @@ export const PLAN_PROPERTIES = {
   },
 } as const;
 
-/// Update's plan fields: create's, with each block and item able to carry the
-/// id get_session_plan returned.
-export const PLAN_UPDATE_PROPERTIES = {
-  ...PLAN_PROPERTIES,
-  blocks: { ...PLAN_PROPERTIES.blocks, items: BLOCK_UPDATE_SCHEMA },
+export const PLAN_CREATE_SCHEMA = {
+  type: 'object',
+  properties: { ...PLAN_PROPERTIES, request_id: REQUEST_ID_SCHEMA },
+  required: ['title', 'blocks', 'request_id'],
+  additionalProperties: false,
 } as const;
+
+export const PLAN_UPDATE_SCHEMA = {
+  type: 'object',
+  properties: {
+    plan_id: { type: 'string', pattern: UUID_PATTERN, description: 'The plan id from list_session_plans.' },
+    updated_at: { type: 'string', minLength: 1, description: 'The plan\'s updated_at, exactly as get_session_plan returned it.' },
+    ...PLAN_PROPERTIES,
+    blocks: {
+      type: 'array',
+      minItems: 0,
+      maxItems: PLAN_MAX_ITEMS + 1,
+      items: BLOCK_UPDATE_SCHEMA,
+      description:
+        `Every block and item, in order: one not listed is deleted. Leave blocks out to keep the sequence as it is. A block may be empty, as the editor allows. At most ${PLAN_WRITE_MAX_ITEMS} items and ${PLAN_WRITE_MAX_BLOCKS} blocks, or as many as the plan already has when that is more (up to ${PLAN_MAX_ITEMS}).`,
+    },
+  },
+  required: ['plan_id', 'updated_at'],
+  additionalProperties: false,
+} as const;
+
+export const PLAN_CREATE_DESCRIPTION =
+  'Creates a new personal session plan (a yoga, pilates, mobility or circuit routine to follow along) in Threkir: blocks that each repeat "rounds" times, with timed items (hold, flow, rest: duration_s) or counted ones (reps: reps). Check list_session_plans first and reuse or change a plan that already fits. Never use it for a run: following a plan records no run and completes no planned workout, so a planned run belongs in the training plan, where it is tracked (a short warm-up jog inside a routine is fine). Never use it for a lifting session with loads: a plan cannot record weights, and a load written into a name or cue is lost; use create_gym_routine for those when you have it. A plan that is really either of those is refused. If you have no tool that can do what the runner asked, say so instead of saving a plan in its place. Send a fresh request_id with every new plan (it is required), so that retrying a call whose reply was lost returns the first plan instead of making a second. Returns the plan id and its updated_at. Claude can create at most 50 plans a day, and none once the runner has 200 personal plans.';
+
+export const PLAN_UPDATE_DESCRIPTION =
+  'Changes one of your own personal session plans. Anything you leave out keeps its value, so a rename needs only plan_id, updated_at and title; null clears a field. "blocks", when you send it, is the whole sequence: a block or item you do not list is deleted. The "plan" get_session_plan returns can be edited and sent back as these arguments; keep the block_id and item_id of everything you keep, so a session in progress on the plan can still resume. Within a block or item you send with its id, a field left out also keeps its value. When about.blocks_editable is false the plan is too large to send back whole: leave blocks out and change only its title, discipline, equipment or wait_between_steps. Pass the updated_at that get_session_plan returned; if the plan changed since, nothing is saved and you should read it again. Do not turn a plan into a run or a lifting session with loads (see create_session_plan). Club plans, plans shared publicly and plans a club class follows cannot be changed.';

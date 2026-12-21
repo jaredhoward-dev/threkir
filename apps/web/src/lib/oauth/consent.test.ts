@@ -1,14 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { en } from '../i18n/locales/en';
 import {
+	CONNECTOR_AGE_COPY,
 	CONSENT_FAILURE_COPY,
 	TRAINING_READ,
 	answerConsentRequest,
 	classifyConsentError,
+	connectorAge,
 	consentFailureOf,
 	isFollowableRedirect,
 	listConnectedApps,
+	groupConnectedApps,
+	revokeConnectedAppGroup,
 	loadConsentRequest,
 	nameHostMismatch,
 	redirectHost,
@@ -45,6 +50,7 @@ test('only a failure a second try can fix offers a retry', () => {
 test('every failure and access line names an English message', () => {
 	const keys = [
 		...Object.values(CONSENT_FAILURE_COPY),
+		...Object.values(CONNECTOR_AGE_COPY),
 		TRAINING_READ.heading,
 		...TRAINING_READ.can,
 		...TRAINING_READ.change,
@@ -136,6 +142,14 @@ test('an Auth error surfaces as its classified failure', async () => {
 	await assert.rejects(loadConsentRequest(client, 'a1'), (e) => consentFailureOf(e) === 'gone');
 });
 
+test('the age answer is one of three, and a failed or unknown one throws rather than lets on', async () => {
+	assert.equal(await connectorAge(async () => ({ data: 'ok', error: null })), 'ok');
+	assert.equal(await connectorAge(async () => ({ data: 'under_18', error: null })), 'under_18');
+	assert.equal(await connectorAge(async () => ({ data: 'age_unconfirmed', error: null })), 'age_unconfirmed');
+	await assert.rejects(connectorAge(async () => ({ data: null, error: null })));
+	await assert.rejects(connectorAge(async () => ({ data: null, error: { code: '42501', message: 'x' } })));
+});
+
 test('approve and deny never let supabase-js redirect on its own', async () => {
 	const seen: Array<[string, unknown]> = [];
 	const client = fakeClient({
@@ -171,6 +185,60 @@ test('connected apps list newest first, and revoke names the client', async () =
 	assert.equal(revoked, 'new');
 });
 
+test('several grants named the same app are one row: newest date, every client id', () => {
+	const grant = (id: string, name: string, at: string) => ({ client: { id, name, uri: '', logo_uri: '' }, scopes: [], granted_at: at });
+	const apps = groupConnectedApps([
+		grant('c1', 'Claude', '2026-12-01T00:00:00Z'),
+		grant('x1', 'Other tool', '2026-11-01T00:00:00Z'),
+		grant('c2', 'claude ', '2026-12-20T00:00:00Z'),
+		grant('c3', 'Claude', '2026-10-01T00:00:00Z'),
+		grant('nameless', '  ', '2026-09-01T00:00:00Z'),
+	]);
+	assert.deepEqual(apps, [
+		{ name: 'Claude', clientIds: ['c1', 'c2', 'c3'], latestGrantedAt: '2026-12-20T00:00:00Z' },
+		{ name: 'Other tool', clientIds: ['x1'], latestGrantedAt: '2026-11-01T00:00:00Z' },
+		{ name: 'nameless', clientIds: ['nameless'], latestGrantedAt: '2026-09-01T00:00:00Z' },
+	]);
+});
+
+test('removing an app row revokes every grant behind it and stops at the first failure', async () => {
+	const seen: string[] = [];
+	const client = fakeClient({
+		revokeGrant: async ({ clientId }) => {
+			seen.push(clientId);
+			return clientId === 'c3'
+				? { data: null, error: { name: 'AuthApiError', message: 'boom', status: 500 } as never }
+				: { data: {}, error: null };
+		},
+	});
+	assert.deepEqual(await revokeConnectedAppGroup(client, ['c1', 'c2']), { revoked: ['c1', 'c2'], error: null });
+	const partial = await revokeConnectedAppGroup(client, ['c4', 'c3', 'c5']);
+	assert.deepEqual(partial.revoked, ['c4']);
+	assert.ok(partial.error);
+	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3']);
+});
+
+test('the Connected apps card shows the consent screen\'s own list, not a second one', () => {
+	const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf-8');
+	for (const file of ['lib/components/ConnectedAppsCard.svelte', 'routes/oauth/consent/+page.svelte']) {
+		assert.match(read(file), /<ConnectedAppAccess \/>/, `${file} must render the shared access list`);
+	}
+	const list = read('lib/components/ConnectedAppAccess.svelte');
+	for (const part of ['can', 'change', 'cannot']) assert.ok(list.includes(`TRAINING_READ.${part} as key`), part);
+	assert.ok(!('connectedApps.access' in en), 'a one-sentence summary of the access drifted from the list before');
+	assert.doesNotMatch(en['connectedApps.description'], /allowed to read/);
+	assert.doesNotMatch(en['oauthConsent.heading'], /read your training/);
+});
+
+test('the screen names plan notes and steps, and that a note mentioning heart rate is held back', () => {
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canPlan'));
+	const line = en['oauthConsent.canPlan'];
+	assert.match(line, /past and upcoming workouts with their steps and notes/);
+	assert.match(line, /a coach or a template/);
+	assert.match(line, /mentions heart rate is held back/);
+	assert.ok(TRAINING_READ.cannot.includes('oauthConsent.cannotHeartRate'));
+});
+
 test('the screen names the session plan writes, limited to the runner\'s own plans', () => {
 	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeSessionPlans'));
 	const line = en['oauthConsent.changeSessionPlans'];
@@ -180,24 +248,51 @@ test('the screen names the session plan writes, limited to the runner\'s own pla
 	assert.match(en['oauthConsent.cannotChange'], /anything other than what is listed under “It can change”/);
 });
 
-test('the screen names food logging, behind its switch and health-data consent, add-only', () => {
+test('the screen names food logging, behind its switch and health-data consent, and leaves the runner\'s own entries alone', () => {
 	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeFoodLog'));
 	const line = en['oauthConsent.changeFoodLog'];
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /only if you've given health-data consent/);
 	assert.match(line, /add entries to your food log/);
-	assert.match(line, /cannot edit or delete/);
+	assert.match(line, /change or delete entries it added/);
+	assert.match(line, /cannot change entries you logged yourself/);
 	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
 		'the cannot line points at the change heading the screen shows');
 });
 
-test('the screen names the training writes: a run the runner reports, and a move within the week', () => {
+test('the screen names the training writes: a run the runner reports, and changes to planned workouts', () => {
 	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeTraining'));
 	const line = en['oauthConsent.changeTraining'];
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /log a run you tell it you did/);
 	assert.match(line, /no GPS or heart rate/);
-	assert.match(line, /another day of its week/);
+	assert.match(line, /move, edit, add or skip them/);
+	assert.match(line, /can be undone/);
+	assert.match(line, /goes to your coach first/);
 	assert.match(line, /default visibility for new runs/);
 	assert.match(line, /anyone can see it and your followers are notified/);
+});
+
+test('the screen names the goals it reads and the goal writes, behind their switch and the runner\'s yes', () => {
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canGoals'));
+	assert.match(en['oauthConsent.canGoals'], /weekly distance goal/);
+	assert.match(en['oauthConsent.canGoals'], /goal race and target time/);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeGoals'));
+	const line = en['oauthConsent.changeGoals'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /only after you say yes/);
+	assert.match(line, /set, change or remove/);
+	assert.match(line, /can be undone/);
+	assert.match(line, /change only through your plan/);
+});
+
+test('the screen names the gym reads and the routine writes, and leaves the runner\'s own routines alone', () => {
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canGym'));
+	assert.match(en['oauthConsent.canGym'], /sets, reps and loads/);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeGymRoutines'));
+	const line = en['oauthConsent.changeGymRoutines'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /create gym routines/);
+	assert.match(line, /delete the ones it created/);
+	assert.match(line, /Routines you made stay as they are/);
 });

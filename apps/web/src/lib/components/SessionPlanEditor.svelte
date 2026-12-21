@@ -3,6 +3,7 @@
 	import {
 		createSessionPlan,
 		updateSessionPlan,
+		fetchSessionPlan,
 		fetchSessionMovementNames,
 		type SessionPlanInput,
 		type SessionPlanItemInput
@@ -102,18 +103,37 @@
 		};
 	}
 
-	let title = $state(untrack(() => existing?.title ?? ''));
-	let discipline = $state(untrack(() => existing?.discipline ?? ''));
-	let equipment = $state(untrack(() => existing?.equipment ?? ''));
-	let isPublic = $state(untrack(() => existing?.is_public ?? false));
-	let waitBetweenSteps = $state(untrack(() => existing?.wait_between_steps ?? true));
-	let askCheckin = $state(untrack(() => !!existing?.checkin_label));
-	let checkinLabel = $state(
-		untrack(() => existing?.checkin_label ?? t('session.checkin.defaultLabel'))
-	);
-	let blocks = $state<EditBlock[]>(untrack(() => initBlocks(existing)));
-	let items = $state<EditItem[]>(untrack(() => initItems(existing)));
+	function formFrom(src: SessionPlanWithItems | null) {
+		return {
+			title: src?.title ?? '',
+			discipline: src?.discipline ?? '',
+			equipment: src?.equipment ?? '',
+			isPublic: src?.is_public ?? false,
+			waitBetweenSteps: src?.wait_between_steps ?? true,
+			askCheckin: !!src?.checkin_label,
+			checkinLabel: src?.checkin_label ?? t('session.checkin.defaultLabel'),
+			blocks: initBlocks(src),
+			items: initItems(src)
+		};
+	}
+
+	const initial = untrack(() => formFrom(existing));
+	let title = $state(initial.title);
+	let discipline = $state(initial.discipline);
+	let equipment = $state(initial.equipment);
+	let isPublic = $state(initial.isPublic);
+	let waitBetweenSteps = $state(initial.waitBetweenSteps);
+	let askCheckin = $state(initial.askCheckin);
+	let checkinLabel = $state(initial.checkinLabel);
+	let blocks = $state<EditBlock[]>(initial.blocks);
+	let items = $state<EditItem[]>(initial.items);
 	let saving = $state(false);
+
+	/// The version this form was filled from, which a save has to still find.
+	let baseUpdatedAt = untrack(() => existing?.updated_at ?? null);
+	/// A save found the plan changed or deleted meanwhile. Nothing was written
+	/// and the form keeps everything typed until the reader picks a way out.
+	let conflict = $state<{ kind: 'changed'; updatedAt: string } | { kind: 'gone' } | null>(null);
 	let movementSuggestions = $state<string[]>([]);
 
 	const dirty = trackDirty(() => ({
@@ -200,6 +220,43 @@
 		if (items.length === 0) items = [emptyItem()];
 	}
 
+	async function keepMine() {
+		if (conflict?.kind !== 'changed') return;
+		baseUpdatedAt = conflict.updatedAt;
+		await save();
+	}
+
+	async function loadLatest() {
+		if (!existing || saving) return;
+		saving = true;
+		try {
+			const latest = await fetchSessionPlan(existing.id);
+			if (!latest) {
+				conflict = { kind: 'gone' };
+				return;
+			}
+			({
+				title,
+				discipline,
+				equipment,
+				isPublic,
+				waitBetweenSteps,
+				askCheckin,
+				checkinLabel,
+				blocks,
+				items
+			} = formFrom(latest));
+			baseUpdatedAt = latest.updated_at;
+			conflict = null;
+			dirty.rebaseline();
+		} catch (e) {
+			console.error('session reload failed', e);
+			showToast(t('session.loadLatestFailed'), 'error');
+		} finally {
+			saving = false;
+		}
+	}
+
 	async function save() {
 		const trimmedTitle = title.trim();
 		if (!trimmedTitle) {
@@ -251,8 +308,17 @@
 
 		saving = true;
 		try {
-			if (existing) {
-				await updateSessionPlan(existing.id, input);
+			if (existing && baseUpdatedAt !== null && conflict?.kind !== 'gone') {
+				const result = await updateSessionPlan(existing.id, baseUpdatedAt, input);
+				if (result.status === 'changed') {
+					conflict = { kind: 'changed', updatedAt: result.updatedAt };
+					return;
+				}
+				if (result.status === 'gone') {
+					conflict = { kind: 'gone' };
+					return;
+				}
+				conflict = null;
 				showToast(t('session.saved'), 'success');
 				dirty.rebaseline();
 				onupdated?.();
@@ -538,13 +604,43 @@
 
 	<p class="est">{t('session.estDuration', { minutes: estMinutes })}</p>
 
+	{#if conflict}
+		<div class="conflict" role="alert" data-testid="session-conflict">
+			<strong>
+				{conflict.kind === 'changed' ? t('session.changedTitle') : t('session.goneTitle')}
+			</strong>
+			<p>{conflict.kind === 'changed' ? t('session.changedBody') : t('session.goneBody')}</p>
+		</div>
+	{/if}
+
 	<div class="actions">
 		<button type="button" class="btn btn-outline" onclick={oncancel} disabled={saving}>
 			{t('session.cancel')}
 		</button>
-		<button type="button" class="btn btn-primary" onclick={save} disabled={saving}>
-			{t('session.save')}
-		</button>
+		{#if conflict?.kind === 'changed'}
+			<button
+				type="button"
+				class="btn btn-outline"
+				onclick={loadLatest}
+				disabled={saving}
+				data-testid="session-load-latest"
+			>
+				{t('session.loadLatest')}
+			</button>
+			<button
+				type="button"
+				class="btn btn-primary"
+				onclick={keepMine}
+				disabled={saving}
+				data-testid="session-keep-mine"
+			>
+				{t('session.keepMine')}
+			</button>
+		{:else}
+			<button type="button" class="btn btn-primary" onclick={save} disabled={saving}>
+				{conflict ? t('session.saveAsNew') : t('session.save')}
+			</button>
+		{/if}
 	</div>
 </div>
 
@@ -678,7 +774,20 @@
 		margin: 0;
 	}
 
+	.conflict {
+		padding: var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-bg-secondary);
+	}
+	.conflict p {
+		margin: var(--space-xs) 0 0;
+		color: var(--color-text-secondary);
+		font-size: 0.9rem;
+	}
+
 	.actions {
+		flex-wrap: wrap;
 		padding-top: var(--space-md);
 		border-top: 1px solid var(--color-border);
 	}

@@ -112,6 +112,9 @@ class PlannedSet {
   final num? restS;
   final num? targetDurationS;
   final num? targetDistanceM;
+
+  /// A load as a share of the runner's max, for a set with no weight.
+  final num? targetPercent1rm;
   const PlannedSet({
     required this.setIndex,
     this.targetRepsMin,
@@ -122,6 +125,7 @@ class PlannedSet {
     this.restS,
     this.targetDurationS,
     this.targetDistanceM,
+    this.targetPercent1rm,
   });
 }
 
@@ -143,6 +147,9 @@ class RoutineStep {
   final num? restS;
   final num? targetDurationS;
   final num? targetDistanceM;
+
+  /// A load as a share of the runner's max, for a set with no weight.
+  final num? targetPercent1rm;
   const RoutineStep({
     required this.exerciseName,
     required this.exerciseKey,
@@ -158,6 +165,7 @@ class RoutineStep {
     required this.restS,
     required this.targetDurationS,
     required this.targetDistanceM,
+    this.targetPercent1rm,
   });
 }
 
@@ -343,6 +351,7 @@ RoutineStep _stepFor(PlannedExercise ex, PlannedSet s) {
     restS: s.restS,
     targetDurationS: s.targetDurationS,
     targetDistanceM: s.targetDistanceM,
+    targetPercent1rm: s.targetPercent1rm,
   );
 }
 

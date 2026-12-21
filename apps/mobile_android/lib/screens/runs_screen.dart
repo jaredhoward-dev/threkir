@@ -44,6 +44,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
 import '../preferences.dart';
+import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
 import '../settings_sync.dart';
@@ -365,17 +366,7 @@ class _RunsScreenState extends State<RunsScreen>
     final foodStore = widget.foodStore;
     if (foodStore != null) {
       try {
-        final now = DateTime.now();
-        final weekStart = DateTime(now.year, now.month, now.day - 6);
-        final tomorrow = DateTime(now.year, now.month, now.day + 1);
-        final fresh = await api
-            .fetchFoodLog(from: weekStart, to: tomorrow)
-            .timeout(kBackendLoadTimeout);
-        await foodStore.replaceFromServer(
-          [for (final r in fresh) r.toJson()],
-          windowStart: weekStart,
-          windowEnd: tomorrow,
-        );
+        await foodStore.refreshRecent(api).timeout(kBackendLoadTimeout);
       } catch (e) {
         failed = true;
         debugPrint('History food hydrate failed: $e');
@@ -725,27 +716,10 @@ class _RunsScreenState extends State<RunsScreen>
     if (api == null || api.userId == null) return;
     setState(() => _fetching = true);
     try {
-      // One pull, keyed on the server's own modification clock: every owned
-      // run whose `updated_at` moved since the cursor, so an edit made on
-      // web, by an import or by a job reaches the phone. With no cursor yet
-      // (first sign-in, or the upgrade off the old device-clock watermark) it
-      // walks every owned row, which is also what heals copies the old
-      // watermark left stale (decisions § 2118).
       final userId = api.userId;
-      final since = widget.preferences.runsSyncCursor;
-      final delta = await api.getRunsModifiedSince(since);
-      // A sign-out or account switch during the read would otherwise write
-      // the previous account's rows into the next one's store.
+      final walkedAll =
+          await pullChangedRuns(api, widget.runStore, widget.preferences);
       if (api.userId != userId) return;
-      // A delete queued while the rows were in flight must win, as in the
-      // reconcile below.
-      final pending = widget.runStore.pendingRemoteDeleteIds;
-      await widget.runStore.saveManyFromRemote([
-        for (final r in delta.runs)
-          if (!pending.contains(r.id)) r,
-      ]);
-      final cursor = delta.cursor;
-      if (cursor != null) await widget.preferences.setRunsSyncCursor(cursor);
       // The membership reconcile stays as the net under the delta: a run the
       // phone does not hold whose `updated_at` is already behind the cursor
       // is never returned by it again.
@@ -762,7 +736,7 @@ class _RunsScreenState extends State<RunsScreen>
       if (mounted) {
         setState(() {
           // A walk from no cursor read every owned row.
-          if (since == null) _remoteHasMore = false;
+          if (walkedAll) _remoteHasMore = false;
           // A completed reconcile means the device holds every owned run,
           // so no older page exists — the only proof of that. A local count
           // under one page is not: it read 10 restored-on-web runs' worth of
@@ -1571,7 +1545,7 @@ class _RunsScreenState extends State<RunsScreen>
         unit: unit,
         onTapRun: _openActivityRun,
         onTapLift: _openActivityLift,
-        onRefresh: _refreshAll,
+        onRefresh: () => pullToRefresh(_refreshAll),
         endPadding: widget.showAddFab && _addKind != _HistoryKind.run
             ? fabScrollClearance(context)
             : listEndClearance(context),
@@ -1579,7 +1553,7 @@ class _RunsScreenState extends State<RunsScreen>
       content = contentColumn(context, content);
     } else {
       content = RefreshIndicator(
-        onRefresh: _refreshAll,
+        onRefresh: () => pullToRefresh(_refreshAll),
         child: _buildRunList(theme, l10n, unit),
       );
     }

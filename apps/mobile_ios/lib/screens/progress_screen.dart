@@ -40,6 +40,7 @@ import '../settings_destination.dart';
 import '../settings_sync.dart';
 import '../streak_card.dart';
 import '../streaks.dart';
+import '../server_refresh.dart';
 import '../training.dart' show parseIsoDate, workoutKindFromDb;
 import '../training_labels.dart' show workoutKindLabel;
 import '../training_load.dart';
@@ -1017,7 +1018,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
     return PushedPage(
       title: l10n.progressTitle,
-      body: RefreshIndicator(onRefresh: _refreshAll, child: content),
+      body: RefreshIndicator(onRefresh: () => pullToRefresh(_refreshAll), child: content),
     );
   }
 }

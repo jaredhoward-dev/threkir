@@ -1,6 +1,7 @@
 import 'iso_parse.dart';
 import 'metadata_keys.dart';
 import 'run.dart';
+import 'run_altitude.dart';
 import 'run_source.dart';
 
 /// A lightweight projection of a [Run] carrying only the scalar fields the
@@ -87,7 +88,8 @@ class RunSummary {
       activityType: _string(meta?[MetadataKeys.activityType]),
       externalId: run.externalId,
       avgBpm: _number(meta?[MetadataKeys.avgBpm])?.toDouble(),
-      elevationM: _number(meta?[MetadataKeys.elevationM])?.toDouble(),
+      elevationM: _number(meta?[MetadataKeys.elevationM])?.toDouble() ??
+          storableRunClimbMetres(run.track, run.source),
       indoor: meta?[MetadataKeys.indoor] == true,
       routeId: run.routeId,
       lastModifiedAt: _string(meta?[MetadataKeys.lastModifiedAt]),

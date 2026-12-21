@@ -160,26 +160,42 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'This is off until you connect it yourself',
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
-		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'each with its date, targets, steps and notes, whether it was done, skipped or missed, and which of your runs completed it',
+		'The notes can be ones you wrote or ones a coach or the author of a template wrote',
+		'A note that mentions heart rate is held back whole, and heart-rate targets are never sent',
+		'If a run the assistant cannot read completed a workout, it learns only that the workout was done',
 		'It can change only the following, each only once we switch it on, and only when you ask it to',
 		'it can log a run, walk, hike or ride you tell it you did, with its date, distance, time and climb but no GPS track or heart rate, saved with your default visibility for new runs',
-		'it can move one of your planned workouts to another day of the same plan week',
+		'it can change your planned workouts: move, edit, add or skip them',
+		'the change goes to your coach first unless you choose to apply it yourself',
 		'It cannot delete or edit a run',
 		'only if you have given health-data consent: it can log a meal',
-		'It cannot edit or delete entries already in your food log',
-		'Without that consent, or once you withdraw it, it cannot add anything to your food log',
+		'It can change or delete an entry it added in the last 30 days',
+		'It cannot edit or delete entries you logged yourself',
+		'send only the targets, never those details, though your protein target follows your weight',
+		'and, when it tries to log a run, that one of them overlaps it',
+		'that one of them completed a planned workout, which tells it one happened that day',
+		'you can undo it until the workout is done or changed again',
+		'Without that consent, or once you withdraw it, it cannot add, change or delete anything in your food log',
 		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
 		'Deleting a plan does not delete the follow-along sessions you already did with it',
+		'the gym workouts you logged, each with its date, title, duration and every set (exercise, set type, reps, load, effort and time)',
+		'it can create a gym routine, with its exercises and each set\'s reps, load, effort and rest, and delete a routine it created',
+		'It cannot edit or delete routines you made, and cannot change your logged gym workouts',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
 		'Settings → Integrations → Connected apps',
 		'Your food log, only if you have given health-data consent',
-		'without that consent, or once you withdraw it, the assistant cannot read it',
+		'This is health data; without that consent, or once you withdraw it, the assistant cannot read it',
 		'Your session check-in scores, only if you have given health-data consent',
 		'A check-in score is health data; without that consent, or once you withdraw it, the assistant cannot read it',
 		'We keep a record of which tools a connected assistant used and when, and whether each call worked, for 90 days',
 		'never what it read or what you asked it',
 		'The record is in your data export and is deleted with your account',
+		'your weekly distance goal, your other run goals (their period, title and targets), and the goal race and target time of each active or paused training plan',
+		'after you say yes in the chat, it can set, change or remove your weekly distance goal and your other run goals',
+		"It cannot change your plan's goal race or target time except by changing the plan",
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}
@@ -191,8 +207,16 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
 	assert.ok(
-		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries)'),
+		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
 		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
+	);
+	assert.ok(
+		notice.includes('your gym routines (it can create one, and delete one it created)') && notice.includes('gym log (your logged gym workouts with their sets, reps and loads, and your gym routines)'),
+		'/health-data-notice no longer names the gym log reads and the routine writes',
+	);
+	assert.ok(
+		notice.includes("training plans with their workouts' steps and notes (a note that mentions heart rate is held back)"),
+		'/health-data-notice no longer says plan notes reach a connected assistant, less any that mention heart rate',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(

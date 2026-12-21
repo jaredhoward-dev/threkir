@@ -31,7 +31,7 @@ export interface RecipeSourceEntry {
 	protein_g?: number | null;
 	carbs_g?: number | null;
 	fat_g?: number | null;
-	external_id?: string | null;
+	product_ref?: string | null;
 }
 
 /// One ingredient within a recipe draft. Mirrors a `recipe_ingredients` row
@@ -101,7 +101,7 @@ export interface RecipeLogInput {
 	proteinG: number | null;
 	carbsG: number | null;
 	fatG: number | null;
-	externalId: string | null;
+	productRef: string | null;
 }
 
 const SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -172,7 +172,7 @@ export function recipeFromEntries(
 			proteinG: numericOrNull(e.protein_g),
 			carbsG: numericOrNull(e.carbs_g),
 			fatG: numericOrNull(e.fat_g),
-			externalId: (e.external_id ?? null) || null,
+			externalId: (e.product_ref ?? null) || null,
 		});
 	}
 	const finalName = (name ?? '').trim() || fallbackName;
@@ -219,7 +219,7 @@ export function sumRecipe(recipe: {
 /// instantiates into: the recipe's name + its per-serving summed macros, in the
 /// slot the user picked (`slotOverride`) else the recipe's default slot. An
 /// empty recipe (no ingredients) yields null (the caller treats that as a
-/// no-op, not an error). The summed entry carries no `external_id` — it is a
+/// no-op, not an error). The summed entry carries no `product_ref` — it is a
 /// composite, not a single Open Food Facts product.
 export function logInputFromRecipe(
 	recipe: PlannedRecipe,
@@ -234,6 +234,6 @@ export function logInputFromRecipe(
 		proteinG: macros.proteinG,
 		carbsG: macros.carbsG,
 		fatG: macros.fatG,
-		externalId: null,
+		productRef: null,
 	};
 }

@@ -33,7 +33,9 @@ import '../lib/screens/social_screen.dart';
 import '../lib/widgets/nutrition_rings_card.dart';
 import '../lib/widgets/gym_summary_card.dart';
 import '../lib/widgets/run_list_tile.dart';
+import '../lib/today_widget.dart' show TodayWidgetBridge;
 import '../lib/training_service.dart';
+import '../lib/watch_workout_push.dart' show WatchWorkoutBridge;
 import '../lib/screens/add_run_screen.dart';
 import '../lib/screens/confirm_age_screen.dart';
 import '../lib/screens/gear_screen.dart';
@@ -107,7 +109,7 @@ class _WizardApi extends ApiClient {
 
 /// Answers the active-plan read with [overview] instead of reaching Supabase.
 class _PlanTraining extends TrainingService {
-  final ActivePlanOverview? overview;
+  ActivePlanOverview? overview;
   _PlanTraining(this.overview);
   @override
   Future<ActivePlanOverview?> fetchActiveOverview() async => overview;
@@ -1533,6 +1535,48 @@ void main() {
       expect(starts, [RunStartRequest.start],
           reason: 'and the run starts behind the countdown');
       expect(shellPage(tester), 2);
+    });
+
+    testWidgets(
+        'a plan changed elsewhere reaches the home-screen widget and the watch '
+        'on the next server refresh', (tester) async {
+      final sent = <String, List<String>>{};
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      for (final (name, arg) in [
+        (TodayWidgetBridge.channelName, 'snapshot_json'),
+        (WatchWorkoutBridge.wearChannelName, 'workout_json'),
+      ]) {
+        final channel = MethodChannel(name);
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          final args = call.arguments;
+          if (args is Map) (sent[name] ??= []).add(args[arg] as String);
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
+      TodayWidgetBridge().resetForTest();
+      WatchWorkoutBridge().resetForTest();
+      addTearDown(TodayWidgetBridge().resetForTest);
+      addTearDown(WatchWorkoutBridge().resetForTest);
+
+      final training = _PlanTraining(_planWithWorkoutToday());
+      final s = await makeShellStores(training: training);
+      await pumpShell(tester, s);
+      await pumpUntil(tester, () => sent.length == 2,
+          describe: 'the first publish to both');
+      expect(sent[WatchWorkoutBridge.wearChannelName]!.last,
+          contains('wo-today'));
+
+      // Claude moved today's workout away.
+      training.overview = null;
+      training.serverMayHaveChanged();
+      await tester.pump(const Duration(milliseconds: 600));
+      await pumpUntil(
+          tester,
+          () => sent.values.every((l) => !l.last.contains('wo-today')),
+          describe: 'both to drop the moved workout');
+      tester.takeException();
     });
 
     testWidgets("a route's Start run starts the run with the route selected",

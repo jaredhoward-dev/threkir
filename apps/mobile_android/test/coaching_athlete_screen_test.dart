@@ -308,6 +308,7 @@ class _EditTraining extends TrainingService {
     PlanWorkoutRaceFields? race,
     PlanWorkoutRange? rpe,
     PlanWorkoutRange? hr,
+    PlanWorkoutSteps? steps,
   }) async {
     editedId = workoutId;
     this.rpe = rpe;

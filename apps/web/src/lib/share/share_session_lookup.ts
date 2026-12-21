@@ -15,6 +15,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { SessionItemKind } from '#lib/social/session_steps.ts';
 import { isEntityId } from '../core/entity_id';
 import { thrownMessage } from '../core/supabase_error';
+import { fetchSessionPlanRows } from '../social/session_plan_rows';
 
 export interface SharedSessionBlock {
 	id: string;
@@ -96,24 +97,10 @@ export async function lookupSharedSession(
 		}
 		if (!plan) return { session: null, displayName: null };
 
-		const [{ data: blocks, error: blocksError }, { data: items, error: itemsError }] =
-			await Promise.all([
-				supabase
-					.from('session_plan_blocks')
-					.select('id, position, name, rounds, rest_between_s, rest_between_rounds_s')
-					.eq('plan_id', id)
-					.order('position', { ascending: true }),
-				supabase
-					.from('session_plan_items')
-					.select(
-						'id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue',
-					)
-					.eq('plan_id', id)
-					.order('position', { ascending: true }),
-			]);
 		// A hollow page — the plan's title with an empty sequence — is worse than
 		// the branded 404, and it is what an unchecked child-query error renders.
-		if (blocksError || itemsError) {
+		const rows = await fetchSessionPlanRows(supabase, id).catch(() => null);
+		if (!rows) {
 			console.error('[share-session] upstream_unreachable');
 			return { session: null, displayName: null };
 		}
@@ -134,8 +121,8 @@ export async function lookupSharedSession(
 				discipline: plan.discipline,
 				equipment: plan.equipment,
 				est_duration_min: plan.est_duration_min,
-				blocks: (blocks ?? []) as SharedSessionBlock[],
-				items: (items ?? []) as SharedSessionItem[],
+				blocks: rows.blocks,
+				items: rows.items,
 			},
 			displayName,
 		};

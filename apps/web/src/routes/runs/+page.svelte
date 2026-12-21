@@ -49,6 +49,7 @@
 	import type { Snapshot } from './$types';
 	import { runsFetchMode } from './fetch_mode';
 	import { runMatchesQuery } from './run_search';
+	import { storedElevationGainM } from '#lib/runs/key_stats.ts';
 	import FilterBar from '#lib/components/FilterBar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { isListStale, listToken } from '#lib/core/list_freshness.ts';
@@ -952,6 +953,7 @@
 		<div class="run-list" data-testid="runs-grid-view">
 			{#each visibleRuns as run}
 				{@const isSelected = selected.has(run.id)}
+				{@const climbM = storedElevationGainM(run)}
 				<svelte:element
 					this={selecting ? 'button' : 'a'}
 					role={selecting ? 'button' : 'link'}
@@ -1029,10 +1031,10 @@
 								>
 								<span class="run-stat-label section-label">{m('runs.statPace')}</span>
 							</div>
-							{#if typeof (run.metadata as Record<string, unknown> | null)?.elevation_m === 'number' && ((run.metadata as Record<string, unknown>).elevation_m as number) > 0}
+							{#if climbM != null && climbM > 0}
 								<div class="run-stat">
 									<span class="run-stat-value"
-										>{formatElevation((run.metadata as Record<string, unknown>).elevation_m as number)}</span
+										>{formatElevation(climbM)}</span
 									>
 									<span class="run-stat-label section-label">{m('runDetail.elevation')}</span>
 								</div>

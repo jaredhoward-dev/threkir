@@ -23,6 +23,7 @@ package schema
 // Table is a PostgREST table name — the `<table>` in `/rest/v1/<table>`.
 const (
 	TableRuns                     = "runs"
+	TableRunMotion                = "run_motion"
 	TableRunMatchedTracks         = "run_matched_tracks"
 	TableRunPhotos                = "run_photos"
 	TableRunGear                  = "run_gear"
@@ -65,6 +66,9 @@ const (
 	TableDeviceTokens             = "device_tokens"
 	TableSignInDevices            = "sign_in_devices"
 	TableMcpToolCalls             = "mcp_tool_calls"
+	TablePlanChanges              = "plan_changes"
+	TablePlanChangeDrafts         = "plan_change_drafts"
+	TableTrainingPlanDrafts       = "training_plan_drafts"
 	TableLiveRunPings             = "live_run_pings"
 	TableRacePings                = "race_pings"
 	TableEvents                   = "events"
@@ -91,6 +95,7 @@ const (
 	TableExercises                = "exercises"
 	TableGymRoutines              = "gym_routines"
 	TableFoodLog                  = "food_log"
+	TableWaterIntake              = "water_intake"
 	TableMealTemplates            = "meal_templates"
 	TableRecipes                  = "recipes"
 	TableNutritionPlans           = "nutrition_plans"

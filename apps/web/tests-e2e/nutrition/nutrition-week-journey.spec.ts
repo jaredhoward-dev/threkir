@@ -1,6 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
-import { noonOnBrowserDay, waterStorageKey } from '../fixtures/dates';
+import { browserDate, noonOnBrowserDay } from '../fixtures/dates';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
@@ -37,7 +37,7 @@ import { readRows } from '../fixtures/db-read';
  * A unique stamp per run keeps the inserted rows + the UI-logged item isolated
  * from the seed's own week of food in the shared DB, and the finally block
  * deletes exactly what this spec created (food_log rows by item_name + the
- * water-tracker localStorage key) — no seed row is touched.
+ * day's water_intake row) — no seed row is touched.
  */
 test.describe('/nutrition — multi-day week journey', () => {
 	// A multi-surface journey with several full navigations + a UI log
@@ -266,9 +266,9 @@ test.describe('/nutrition — multi-day week journey', () => {
 			await expect(proteinChip).toContainText(/\d+\/\d+/);
 		});
 
-		// ── 6. Reset the client-only water counter for the shared seed user ──
+		// ── 6. Reset the day's water for the shared seed user ────────────────
 		await test.step('leave the water tracker clean for the next run', async () => {
-			await page.evaluate((key) => localStorage.removeItem(key), waterStorageKey(USER_A.id));
+			await getAdminClient().from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 		});
 	});
 });

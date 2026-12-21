@@ -827,7 +827,9 @@ redaction-boundary guarantees are pinned by
 > `lib/local_activities.dart` (`buildLocalActivities` over `LocalRunStore` +
 > `LocalGymStore` + `LocalFoodStore`) — offline-first, always all modalities,
 > and live (a run/lift/meal logged from the Log FAB shows at once); History
-> hydrates the gym + food stores itself on mount. Chips appear once the gym
+> hydrates the gym + food stores itself on mount, the food one with the newest
+> 200 entries of any date (the timeline's own cap), so a meal dated weeks back
+> from the web or Claude shows. Chips appear once the gym
 > store is wired in (multi-modal home shell) AND a second modality has data —
 > empty-kind chips hidden; a gym-/meal-only user still sees their timeline
 > rather than a "no runs" dead-end. **Every chip — including Runs — is the
@@ -1121,7 +1123,23 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   parity pair), overridable in You → Body metrics. BMR needs body
   metrics — see **Body metrics & sensitive data** below.
 - **Water tracker** is a separate, tap-to-increment row of 250 ml units —
-  deliberately the lowest-friction thing on the screen.
+  deliberately the lowest-friction thing on the screen. Signed in, each day's
+  count lives on the account (`water_intake`, decisions § 3121): a tap sends
+  +250 or -250 to `adjust_water_intake`, never a total, so a phone holding an
+  old count cannot overwrite web's, with a request id, so the same tap sent
+  twice counts once, and a device's own pre-account counts move
+  across once through `import_device_water` (the larger count wins a day both
+  hold). A tap the server has not confirmed is stored on the device with its
+  own request id before it is sent (`water_queue_<user>`: localStorage on web,
+  SharedPreferences on the phone), so one made offline, or whose reply was
+  lost, is sent again later and counted once; the card shows the saved count
+  with the waiting taps on top. Web sends them when `/nutrition` loads, when
+  the browser is back online, when the tab becomes visible and after a new
+  tap; the phone when the diary loads, on resume, on reconnect and in the
+  background wake. A tap 60 days old is dropped. The rules are the
+  `water_queue` parity pair. The phone also remembers the last seven days'
+  counts for a start with no signal. Signed out, the phone's count stays on
+  the device as before.
 - **Weekly trends** reuse the `mileage_trend_card` pattern (same
   bucketing, same unit-aware rendering) on a second tab/section. The 7-day
   trend header carries two consistency chips from `nutrition_week.ts` (parity

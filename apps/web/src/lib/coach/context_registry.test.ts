@@ -18,7 +18,9 @@ import {
 	COACH_CONTEXT_COLUMNS,
 	COACH_CONTEXT_CONTAINERS,
 	COACH_CONTEXT_REGISTRY,
+	COACH_DERIVED_FIELDS,
 	COACH_PLAN_COLUMNS,
+	COACH_WEEKLY_RUNS_CAP,
 	COACH_PLAN_WEEK_COLUMNS,
 	COACH_PLAN_WORKOUT_COLUMNS,
 	COACH_RUN_COLUMNS,
@@ -91,6 +93,24 @@ function fullFixture(): Record<string, Record<string, unknown>[]> {
 				route_id: 'route-1',
 			}),
 		],
+		plan_changes: [
+			{
+				id: 'c1',
+				user_id: USER,
+				plan_id: 'p1',
+				client_id: 'app-1',
+				client_name: 'Claude',
+				changes: [
+					{
+						id: 'k1',
+						before: { scheduled_date: '2026-06-01', kind: 'easy', target_distance_m: 8_000, notes: 'hr 150' },
+						after: { scheduled_date: '2026-06-02', kind: 'easy', target_distance_m: 8_000, notes: 'hr 150' },
+					},
+				],
+				created_at: RECENT,
+				undone_at: null,
+			},
+		],
 		gym_workouts: [{ id: 'g1', user_id: USER, title: 'Pull', started_at: RECENT }],
 		gym_sets: [{ workout_id: 'g1', exercise_name: 'Row', reps: 5, weight_kg: 60 }],
 		food_log: [{ user_id: USER, started_at: RECENT, calories: 2_000, protein_g: 100, carbs_g: 250, fat_g: 70 }],
@@ -161,6 +181,7 @@ async function contextAt(
 	profile: CoachProfileRow = PROFILE,
 	scope: CoachPlanScope = 'plan',
 	tables = fullFixture(),
+	nowMs?: number,
 ) {
 	const read = new Set<string>();
 	const selects = new Map<string, Set<string>>();
@@ -173,6 +194,7 @@ async function contextAt(
 		'2026-06-15',
 		version,
 		scope,
+		nowMs,
 	);
 	return { data: ctx.data as Record<string, unknown>, read, selects };
 }
@@ -337,10 +359,13 @@ test('the select lists and the registry name the same fields for every table-bac
 			.filter((p) => p.startsWith(`${container}.`))
 			.map((p) => p.slice(container.length + 1));
 		assert.deepEqual(
-			[...columns].sort(),
+			[...columns, ...(COACH_DERIVED_FIELDS[container] ?? [])].sort(),
 			registered.sort(),
-			`${container}: every selected column needs a registry entry, and every entry a selected column`,
+			`${container}: every selected or derived field needs a registry entry, and every entry one of them`,
 		);
+		for (const derived of COACH_DERIVED_FIELDS[container] ?? []) {
+			assert.equal(columns.includes(derived as never), false, `${container}.${derived} is derived, not selected`);
+		}
 		assert.equal(COACH_CONTEXT_CONTAINERS.has(container), true, container);
 		// What reaches PostgREST is the column list itself, never `*`.
 		assert.deepEqual(
@@ -467,4 +492,125 @@ test('a season block carries only plan keys, and its fields are withheld like th
 		withholdUndisclosed({ season: [] }, AI_DISCLOSURE_CURRENT_VERSION),
 		{ season: [] },
 	);
+});
+
+test('a workout is done by its run or by hand, never by completed_at, and its status is the app\'s (issue #1672 J1)', async () => {
+	const tables = fullFixture();
+	const base = tables.plan_workouts[0];
+	tables.plan_workouts = [
+		{ ...base, id: 'k1', kind: 'easy', scheduled_date: '2026-06-02', completed_run_id: null, manually_completed: false, skipped_at: null, completed_at: '2026-06-02T09:00:00Z' },
+		{ ...base, id: 'k2', kind: 'easy', scheduled_date: '2026-06-03', completed_run_id: 'r1', manually_completed: false, skipped_at: null },
+		{ ...base, id: 'k3', kind: 'easy', scheduled_date: '2026-06-04', completed_run_id: null, manually_completed: true, skipped_at: null },
+		{ ...base, id: 'k4', kind: 'easy', scheduled_date: '2026-06-05', completed_run_id: null, manually_completed: false, skipped_at: '2026-06-05T07:00:00Z' },
+		{ ...base, id: 'k5', kind: 'easy', scheduled_date: '2026-06-15', completed_run_id: null, manually_completed: false, skipped_at: null },
+		{ ...base, id: 'k6', kind: 'rest', scheduled_date: '2026-06-06', completed_run_id: null, manually_completed: false, skipped_at: null },
+	];
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	const workouts = data.plan_workouts as Record<string, unknown>[];
+	assert.deepEqual(
+		workouts.map((w) => w.status),
+		['missed', 'done', 'done', 'skipped', 'upcoming', 'rest'],
+	);
+	for (const w of workouts) assert.equal('completed_at' in w, false);
+});
+
+test('without health-data consent, plan text naming a heart rate is withheld as the connector withholds it (issue #1672 J6)', async () => {
+	const tables = fullFixture();
+	tables.training_plans[0] = { ...tables.training_plans[0], name: 'MAF base', notes: 'Keep HR under 150 all block' };
+	tables.plan_weeks[0] = { ...tables.plan_weeks[0], notes: 'Z2 HR only this week' };
+	tables.plan_workouts[0] = {
+		...tables.plan_workouts[0],
+		notes: 'Easy. Keep HR under 150. Then strides.',
+		pace_zone: 'HR zone 2',
+		race_name: 'Puls 10K',
+		structure: { steady: { distance_m: 6000, target_hr_max_bpm: 165 }, target_hr_min_bpm: 150 },
+	};
+	const without = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, { ...PROFILE, health_data_consent_at: null }, 'plan', tables);
+	const plan = without.data.plan as Record<string, unknown>;
+	const week = (without.data.plan_weeks as Record<string, unknown>[])[0];
+	const workout = (without.data.plan_workouts as Record<string, unknown>[])[0];
+	assert.equal(plan.name, null);
+	assert.equal(plan.notes, null);
+	assert.equal(week.notes, null);
+	assert.equal(workout.notes, null);
+	assert.equal(workout.pace_zone, null);
+	assert.equal(workout.race_name, null);
+	assert.deepEqual(workout.structure, { steady: { distance_m: 6000 } });
+
+	const withConsent = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	const consented = (withConsent.data.plan_workouts as Record<string, unknown>[])[0];
+	assert.equal(consented.notes, 'Easy. Keep HR under 150. Then strides.');
+	assert.equal((withConsent.data.plan as Record<string, unknown>).name, 'MAF base');
+
+	const plain = fullFixture();
+	plain.plan_workouts[0] = { ...plain.plan_workouts[0], notes: '1 hr easy', pace_zone: 'easy' };
+	const kept = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, { ...PROFILE, health_data_consent_at: null }, 'plan', plain);
+	const keptWorkout = (kept.data.plan_workouts as Record<string, unknown>[])[0];
+	assert.equal(keptWorkout.notes, '1 hr easy');
+	assert.equal(keptWorkout.pace_zone, 'easy');
+});
+
+test('weekly totals carry what Claude cannot see, and the load is the app\'s four-week rule (issue #1672 J1, J5)', async () => {
+	const tables = fullFixture();
+	const run = tables.runs[0];
+	tables.runs = [
+		{ ...run, id: 'r1', source: 'app', distance_m: 10_000, activity_type: 'run', started_at: '2026-06-14T12:00:00.000Z' },
+		{ ...run, id: 'r2', source: 'strava', distance_m: 5_000, activity_type: 'run', started_at: '2026-06-01T12:00:00.000Z' },
+	];
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables, Date.parse('2026-06-15T12:00:00Z'));
+	const weeks = data.weekly_totals as Record<string, unknown>[];
+	assert.equal(weeks.length, 5);
+	const total = weeks.reduce((n, w) => n + (w.distance_m as number), 0);
+	const hidden = weeks.reduce((n, w) => n + (w.claude_cannot_see_m as number), 0);
+	const hiddenCount = weeks.reduce((n, w) => n + (w.claude_cannot_see_activities as number), 0);
+	assert.equal(total, 15_000);
+	assert.equal(hidden, 5_000);
+	assert.equal(hiddenCount, 1);
+	// 2026-06-15 is a Monday, the default first day: the in-progress week is first.
+	assert.equal(weeks[0].week_start, '2026-06-15');
+	assert.equal(weeks[0].in_progress, true);
+	const load = data.training_load as Record<string, unknown>;
+	assert.deepEqual(Object.keys(load).sort(), ['band', 'four_week_average_m', 'last_7_days_m', 'ratio']);
+	assert.equal(load.band, 'insufficient');
+	const recent = (data.recent_runs as Record<string, unknown>[]).map((r) => r.source);
+	assert.deepEqual(recent, ['app', 'strava']);
+	assert.deepEqual(data.weekly_totals_coverage, { complete: true, partial_because: [] });
+});
+
+test('weekly totals end on the runner\'s own day in the account zone, not the browser\'s', async () => {
+	const tables = fullFixture();
+	// Monday 15 June 08:00 in Auckland is still Sunday for a UTC browser.
+	const now = Date.parse('2026-06-14T20:00:00Z');
+	tables.runs = [{ ...tables.runs[0], source: 'app', distance_m: 5_000, started_at: '2026-06-14T19:00:00.000Z' }];
+	tables.user_settings[0] = {
+		...tables.user_settings[0],
+		prefs: { ...(tables.user_settings[0].prefs as Record<string, unknown>), time_zone: 'Pacific/Auckland' },
+	};
+	const ctx = await buildContext(
+		recordingSupabase(tables, new Set()) as never, USER, null, 10, PROFILE, '2026-06-14',
+		AI_DISCLOSURE_CURRENT_VERSION, 'plan', now,
+	);
+	const [week] = (ctx.data as Record<string, unknown>).weekly_totals as Record<string, unknown>[];
+	assert.deepEqual(
+		{ start: week.week_start, now: week.in_progress, runs: week.activities, m: week.distance_m },
+		{ start: '2026-06-15', now: true, runs: 1, m: 5_000 },
+	);
+});
+
+test('weekly totals say when the read hit its cap', async () => {
+	const tables = fullFixture();
+	tables.runs = Array.from({ length: COACH_WEEKLY_RUNS_CAP }, (_, i) => ({ ...tables.runs[0], id: `r${i}` }));
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	assert.deepEqual(data.weekly_totals_coverage, { complete: false, partial_because: ['too_many_activities'] });
+});
+
+test('gym sessions are dated on the runner\'s day, not the UTC one (issue #1672 J8)', async () => {
+	const tables = fullFixture();
+	tables.gym_workouts = [{ id: 'g1', user_id: USER, title: 'Pull', started_at: '2026-06-10T02:30:00.000Z' }];
+	tables.user_settings[0] = {
+		...tables.user_settings[0],
+		prefs: { ...(tables.user_settings[0].prefs as Record<string, unknown>), time_zone: 'America/New_York' },
+	};
+	const { data } = await contextAt(AI_DISCLOSURE_CURRENT_VERSION, PROFILE, 'plan', tables);
+	assert.equal((data.recent_lifts as { date: string }[])[0].date, '2026-06-09');
 });

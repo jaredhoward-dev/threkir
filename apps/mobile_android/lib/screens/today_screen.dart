@@ -52,6 +52,7 @@ import '../settings_sync.dart';
 import '../streak_card.dart';
 import '../streaks.dart';
 import '../training_load_inputs.dart';
+import '../server_refresh.dart';
 import '../training_service.dart';
 import '../week_lead.dart';
 import '../widgets/gym_summary_card.dart';
@@ -455,15 +456,7 @@ class _TodayScreenState extends State<TodayScreen>
       });
     }
     try {
-      final now = DateTime.now();
-      final weekStart = DateTime(now.year, now.month, now.day - 6);
-      final tomorrow = DateTime(now.year, now.month, now.day + 1);
-      final fresh = await api.fetchFoodLog(from: weekStart, to: tomorrow);
-      await widget.foodStore.replaceFromServer(
-        [for (final r in fresh) r.toJson()],
-        windowStart: weekStart,
-        windowEnd: tomorrow,
-      );
+      await widget.foodStore.refreshRecent(api);
     } catch (e) {
       debugPrint('dashboard food hydrate failed: $e');
     }
@@ -1396,7 +1389,7 @@ class _TodayScreenState extends State<TodayScreen>
       final heroState = todayHeroState(
         hasPlan: plan != null,
         raceToday: plan != null &&
-            NextRaceCard.countdownFor(plan, now).kind ==
+            NextRaceCard.countdownFor(plan, now)?.kind ==
                 PlanRaceCountdownKind.raceDay,
         todayWorkoutKind: plan?.todayWorkout?.kind,
         isNewAccount: false,
@@ -1515,7 +1508,7 @@ class _TodayScreenState extends State<TodayScreen>
     return RootPage(
       title: l10n.todayTitle,
       actions: actions,
-      body: RefreshIndicator(onRefresh: _refreshAll, child: content),
+      body: RefreshIndicator(onRefresh: () => pullToRefresh(_refreshAll), child: content),
     );
   }
 

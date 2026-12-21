@@ -47,14 +47,14 @@ class FoodMacros {
 }
 
 /// Which database a result came from. Drives the source label in the
-/// composer and the `<source>:<code>` external_id namespace on logged
+/// composer and the `<source>:<code>` product_ref on logged
 /// entries (`off:` / `usda:`).
 enum FoodSource { off, usda }
 
 class FoodSearchResult {
   /// Stable id within its source — an Open Food Facts barcode (`off`) or a
   /// USDA FDC id (`usda`). Combined with [source] it forms the
-  /// `<source>:<code>` external_id namespace on logged entries.
+  /// `<source>:<code>` product_ref on logged entries.
   final String code;
   final FoodSource source;
   final String name;

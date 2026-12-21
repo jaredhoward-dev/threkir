@@ -190,6 +190,7 @@ String formatWorkoutStepUtterance(WorkoutStep step, DistanceUnit unit,
           : l10n.ttsStepPaceKm(paceM, paceS));
   final dist = formatSpokenDistance(step.targetDistanceMetres, unit, tag);
   final intro = workoutStepName(step, l10n);
+  if (step.open) return intro;
   // Time-based steps (walk-run intervals, timed warmup/cooldown) announce
   // their duration; distance-based steps announce distance + pace.
   if (step.isDurationBased) {
@@ -197,7 +198,7 @@ String formatWorkoutStepUtterance(WorkoutStep step, DistanceUnit unit,
   }
   // A walk-run step has no pace target; the easy pace it carries is only the
   // plan's distance estimate (decisions § 2074).
-  if (!step.paced) return l10n.ttsStepDistance(intro, dist);
+  if (!step.gradesPace) return l10n.ttsStepDistance(intro, dist);
   return l10n.ttsStepDistancePace(intro, dist, paceTail);
 }
 

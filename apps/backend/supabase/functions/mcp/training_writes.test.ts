@@ -1,22 +1,18 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { makeMcpHandler, type McpDeps, type TrainingWriteDeps } from './handler.ts';
+import { makeMcpHandler, type TrainingWriteDeps } from './handler.ts';
 import {
-  isIsoDate,
   isTimestampWithOffset,
   manualRunPayload,
   manualRunText,
-  moveText,
   runVisibility,
   TrainingWriteError,
   trainingWriteErrorText,
   trainingWriteFailure,
 } from './training_writes.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const RUN_ID = '3e000000-0000-4000-8000-0000000000f1';
-const WORKOUT_ID = '3e000000-0000-4000-8000-000000000022';
-const SWAPPED_ID = '3e000000-0000-4000-8000-000000000024';
 
 function jwt(payload: Record<string, unknown>): string {
   const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -48,38 +44,20 @@ function setup(o: Opts = {}) {
         visibility: 'private' as const,
         repeated: o.repeated ?? false,
       }),
-    movePlannedWorkout: (token, id, date) =>
-      result('move', token, [id, date], { workout_id: id, from_date: '2031-03-04', to_date: date, swapped_workout_id: SWAPPED_ID }),
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
+  const deps = testDeps({
     readToolFlags: () =>
       o.enabled === 'throws'
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, training_write: o.enabled ?? true }),
-    spendToolCall: () => Promise.resolve({ allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve(null),
-    listActivePlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
     ...(o.writes === 'absent' ? {} : { trainingWrites }),
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -103,7 +81,7 @@ async function tools(o: Opts = {}): Promise<Array<{ name: string; annotations?: 
 const call = (handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) =>
   rpc(handler, { method: 'tools/call', params: { name, arguments: args } });
 
-const WRITE_TOOLS = ['log_manual_run', 'move_planned_workout'];
+const WRITE_TOOLS = ['log_manual_run'];
 
 Deno.test('the training write tools exist only while mcp_training_write is on', async () => {
   const names = (o: Opts) => tools(o).then((t) => t.map((x) => x.name).filter((n) => WRITE_TOOLS.includes(n)).sort());
@@ -113,22 +91,21 @@ Deno.test('the training write tools exist only while mcp_training_write is on', 
   assertEquals(await names({ writes: 'absent' }), []);
 });
 
-Deno.test('annotations: both write without destroying; a move is idempotent, a log is not', async () => {
+Deno.test('annotations: a log writes without destroying and is not idempotent', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
   for (const name of WRITE_TOOLS) {
     assertEquals(byName.get(name)?.readOnlyHint, false, name);
     assertEquals(byName.get(name)?.destructiveHint, false, name);
   }
   assertEquals(byName.get('log_manual_run')?.idempotentHint, false);
-  assertEquals(byName.get('move_planned_workout')?.idempotentHint, true);
 });
 
 Deno.test('the descriptions send Claude to the reads first', async () => {
   const { handler } = setup();
   const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string }>;
   const byName = new Map(list.map((t) => [t.name, t.description]));
-  assertStringIncludes(byName.get('move_planned_workout') ?? '', 'Call get_training_plan first');
   assertStringIncludes(byName.get('log_manual_run') ?? '', 'call list_recent_runs first');
+  assertStringIncludes(byName.get('log_manual_run') ?? '', 'log it only after they say yes');
   assertStringIncludes(byName.get('get_training_plan') ?? '', 'workout_id');
 });
 
@@ -179,32 +156,13 @@ Deno.test('log_manual_run passes a request_id, and says so when the run was alre
   assertStringIncludes(res.result.content[0].text, 'already logged by an earlier call with this request_id; nothing new was added');
 });
 
-Deno.test('the log description asks for a request_id per write, and the move description lets a skipped workout move', async () => {
+Deno.test('the log description asks for a request_id per write', async () => {
   const { handler } = setup();
   const list = (await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string; description: string; inputSchema: { properties: Record<string, Record<string, unknown>> } }>;
   const log = list.find((t) => t.name === 'log_manual_run');
   assertStringIncludes(log?.description ?? '', 'Send a fresh request_id with every run');
   assertEquals(log?.inputSchema.properties.duration_s.exclusiveMaximum, 864_000);
   assertEquals(log?.inputSchema.properties.request_id.type, 'string');
-  assertStringIncludes(list.find((t) => t.name === 'move_planned_workout')?.description ?? '', 'A skipped workout can move');
-});
-
-Deno.test('move_planned_workout passes the workout and date, and names the swapped workout', async () => {
-  const { handler, calls } = setup();
-  const res = await call(handler, 'move_planned_workout', { workout_id: WORKOUT_ID, new_date: '2031-03-06' });
-  assert(!res.result.isError, JSON.stringify(res));
-  assertEquals(calls[0].args, [WORKOUT_ID, '2031-03-06']);
-  assertStringIncludes(res.result.content[0].text, 'Moved the workout from 2031-03-04 to 2031-03-06.');
-  assertStringIncludes(res.result.content[0].text, `(${SWAPPED_ID}) moved to 2031-03-04`);
-});
-
-Deno.test('move_planned_workout refuses a bad id or an impossible date before calling', async () => {
-  const { handler, calls } = setup();
-  const badId = await call(handler, 'move_planned_workout', { workout_id: 'w-1', new_date: '2031-03-06' });
-  assert(badId.result?.isError || badId.error, JSON.stringify(badId));
-  const badDate = await call(handler, 'move_planned_workout', { workout_id: WORKOUT_ID, new_date: '2031-02-30' });
-  assert(badDate.result?.isError, JSON.stringify(badDate));
-  assertEquals(calls.length, 0);
 });
 
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
@@ -212,13 +170,10 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
     ['log_manual_run', 'MCPV1', 'started_at is in the future; only a run already done can be logged.', 'The run was not logged: started_at is in the future'],
     ['log_manual_run', 'MCPL1', 'Claude can log at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
     ['log_manual_run', 'MCPF1', 'Changing your training from Claude is not switched on.', 'not switched on'],
-    ['move_planned_workout', 'MCPV1', 'That workout is done, so it keeps its day.', 'The workout was not moved: That workout is done'],
-    ['move_planned_workout', 'MCPN1', 'No planned workout of yours has that id.', 'Call get_training_plan'],
   ];
   for (const [tool, code, message, expected] of cases) {
     const { handler } = setup({ fail: new TrainingWriteError(code, message) });
-    const args = tool === 'log_manual_run' ? RUN : { workout_id: WORKOUT_ID, new_date: '2031-03-06' };
-    const res = await call(handler, tool, args);
+    const res = await call(handler, tool, RUN);
     assert(res.result.isError, `${tool} ${code}`);
     assertStringIncludes(res.result.content[0].text, expected);
   }
@@ -227,43 +182,38 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
 Deno.test('trainingWriteFailure keeps a database message only for the refusal codes', () => {
   const refusal = trainingWriteFailure({ code: 'MCPV1', message: 'distance_m must be more than 0.' }, 'x');
   assert(refusal instanceof TrainingWriteError);
-  assertEquals(trainingWriteErrorText(refusal, 'log_manual_run'), 'The run was not logged: distance_m must be more than 0.');
+  assertEquals(trainingWriteErrorText(refusal), 'The run was not logged: distance_m must be more than 0.');
   const infra = trainingWriteFailure({ code: '42501', message: 'consent required: confirm age and terms' }, 'x');
   assert(!(infra instanceof TrainingWriteError));
   assertEquals(infra.message, '42501');
-  assertEquals(trainingWriteErrorText(infra, 'log_manual_run'), null);
+  assertEquals(trainingWriteErrorText(infra), null);
   assertEquals(trainingWriteFailure({ message: 'fetch failed' }, 'manual_run_create_failed').message, 'manual_run_create_failed');
 });
 
-Deno.test('the helpers: offsets, calendar dates, payload, visibility and texts', () => {
+Deno.test('the helpers: offsets, payload, visibility and texts', () => {
   assert(isTimestampWithOffset('2026-12-17T07:30:00Z'));
   assert(isTimestampWithOffset('2026-12-17T07:30-05:00'));
   assert(!isTimestampWithOffset('2026-12-17T07:30:00'));
   assert(!isTimestampWithOffset('2026-12-17'));
-  assert(isIsoDate('2028-02-29'));
-  assert(!isIsoDate('2027-02-29'));
-  assert(!isIsoDate('2031-3-6'));
   assertEquals(manualRunPayload({ ...RUN, elevation_gain_m: null }), { activity_type: 'run', ...RUN });
   assertEquals(manualRunPayload({ ...RUN, activity_type: 'hike', elevation_gain_m: 300 }), { activity_type: 'hike', ...RUN, elevation_gain_m: 300 });
   assertEquals([runVisibility(true, false), runVisibility(false, true), runVisibility(false, false)], ['public', 'followers', 'private']);
   assertStringIncludes(manualRunText({ run_id: RUN_ID, started_at: 'x', visibility: 'public', repeated: false }), 'It is public');
   assertEquals(manualRunPayload({ ...RUN, request_id: 'abcdefgh' }), { activity_type: 'run', ...RUN, request_id: 'abcdefgh' });
-  assertEquals(
-    moveText({ workout_id: WORKOUT_ID, from_date: '2031-03-06', to_date: '2031-03-06', swapped_workout_id: null }),
-    'That workout is already on 2031-03-06; nothing changed.',
-  );
-  assertEquals(
-    moveText({ workout_id: WORKOUT_ID, from_date: '2031-03-04', to_date: '2031-03-05', swapped_workout_id: null }),
-    'Moved the workout from 2031-03-04 to 2031-03-05.',
-  );
 });
 
-Deno.test('the writes go through the definer functions, never a table write', async () => {
+Deno.test('the write goes through its definer function, never a table write', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  for (const fn of ['mcp_log_manual_run', 'mcp_move_planned_workout']) {
-    assertStringIncludes(index, `rpc('${fn}'`);
-  }
+  assertStringIncludes(index, "rpc('mcp_log_manual_run'");
   for (const table of ['runs', 'plan_workouts']) {
     assert(!new RegExp(`from\\('${table}'\\)\\s*\\.(insert|update|upsert|delete)`).test(index), `${table} written directly`);
   }
+});
+
+Deno.test('a run already in the history reaches Claude as a refusal, in the database\'s words', () => {
+  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source Claude cannot see.');
+  assertEquals(
+    trainingWriteErrorText(clash),
+    'The run was not logged: An activity is already in the history at that time, from a source Claude cannot see.',
+  );
 });

@@ -88,6 +88,7 @@
 			target_reps_min: number | null;
 			target_reps_max: number | null;
 			target_weight_kg: number | null;
+			target_percent_1rm: number | null;
 			target_duration_s: number | null;
 			target_distance_m: number | null;
 		},
@@ -100,7 +101,12 @@
 		}
 		const reps = repLabel(s);
 		if (modality === 'bodyweight_reps') return reps;
-		const weight = s.target_weight_kg == null ? '—' : formatWeight(s.target_weight_kg);
+		const weight =
+			s.target_weight_kg != null
+				? formatWeight(s.target_weight_kg)
+				: s.target_percent_1rm != null
+					? t('gym.percentOfMax', { percent: s.target_percent_1rm })
+					: '—';
 		return `${reps} × ${weight}`;
 	}
 

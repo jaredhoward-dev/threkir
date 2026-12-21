@@ -119,6 +119,12 @@ type fakeBackend struct {
 	// duration_repair state; nil fails every call. Methods live in
 	// handler_duration_repair_test.go.
 	durationRepair *fakeDurationRepair
+	// run_climb state; nil fails every call. Methods live in
+	// handler_run_climb_test.go.
+	climb *fakeRunClimb
+	// run_motion state; nil fails every call. Methods live in
+	// handler_run_motion_test.go.
+	motion *fakeRunMotion
 	// health-data consent and the health_hr_erase state. Methods live in
 	// handler_health_hr_erase_test.go; a nil healthErase fails every call
 	// on that path, and healthConsented answers false for an absent user.
@@ -881,7 +887,7 @@ func (f *fakeBackend) LinkRunToRoute(_ context.Context, runID, routeID string) e
 	return nil
 }
 
-func (f *fakeBackend) ReadRunTrackSource(_ context.Context, _ string) (TrackSource, error) {
+func (f *fakeBackend) ReadRunTrackSource(_ context.Context, runID string) (TrackSource, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.readURLErr != nil {
@@ -892,6 +898,16 @@ func (f *fakeBackend) ReadRunTrackSource(_ context.Context, _ string) (TrackSour
 	// Each script returns its next entry, sticking on the last one once it
 	// runs out (extra reads behave like the final state).
 	src := TrackSource{URL: f.trackURL, Version: "v1"}
+	if f.climb != nil {
+		if run := f.climb.runs[runID]; run != nil && run.TrackURL != nil {
+			src.URL = *run.TrackURL
+		}
+	}
+	if f.motion != nil {
+		if run := f.motion.runs[runID]; run != nil && run.TrackURL != nil {
+			src.URL = *run.TrackURL
+		}
+	}
 	if len(f.trackURLs) > 0 {
 		src.URL = f.trackURLs[0]
 		if len(f.trackURLs) > 1 {

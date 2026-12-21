@@ -144,7 +144,8 @@ test('plannedWorkoutSize: a walk-run reads as minutes, its graduation 5K as 5 km
 	assert.deepEqual(size('walk_run', 2050, 1710, 'x'), { kind: 'duration', seconds: 1710 });
 	assert.equal(size('walk_run', 2050, null, [1]), null);
 	assert.deepEqual(size('easy', 8000, 2400, null), { kind: 'distance', metres: 8000 });
-	assert.equal(size('easy', null, 2400, null), null);
+	assert.deepEqual(size('easy', null, 2400, null), { kind: 'duration', seconds: 2400 });
+	assert.equal(size('race', null, 2400, null), null);
 	assert.equal(size('easy', 0, null, null), null);
 	assert.equal(size('rest', 3000, null, null), null);
 });

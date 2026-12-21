@@ -180,6 +180,91 @@ void main() {
     });
   });
 
+  group('a pulled row that changes only the climb (decisions § 3124)', () {
+    final climbTrack = [
+      for (var i = 0; i < 40; i++)
+        Waypoint(
+          lat: 1.0 + i / 1000,
+          lng: 2.0,
+          elevationMetres: 100.0 + (i < 20 ? i * 3 : (40 - i) * 3),
+          timestamp: DateTime.utc(2026, 4, 10, 8, 0, i * 10),
+        ),
+    ];
+
+    Future<(LocalRunStore, File, String)> seed() async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.saveFromRemote(makeRun(
+        id: 'R',
+        track: climbTrack,
+        metadata: {MetadataKeys.serverUpdatedAt: '2026-04-10T09:00:00+00:00'},
+      ));
+      final file = File('${tempDir.path}/R.json');
+      return (store, file, file.readAsStringSync());
+    }
+
+    Run backfilled({double? climb, double distance = 5000}) => makeRun(
+          id: 'R',
+          distance: distance,
+          metadata: {
+            MetadataKeys.serverUpdatedAt: '2026-12-20T03:00:00+00:00',
+            MetadataKeys.elevationM: ?climb,
+          },
+        );
+
+    test('the run file is not rewritten when the climb is the one shown',
+        () async {
+      final (store, file, before) = await seed();
+      final shown = storableRunClimbMetres(climbTrack, RunSource.app);
+      expect(shown, isNotNull, reason: 'precondition: the track has a climb');
+      await store.saveManyFromRemote([backfilled(climb: shown)]);
+      await store.saveFromRemote(backfilled(climb: shown));
+      expect(file.readAsStringSync(), before);
+      expect(store.summaries.single.elevationM, shown);
+    });
+
+    test('a climb other than the one shown is written', () async {
+      final (store, file, before) = await seed();
+      final shown = storableRunClimbMetres(climbTrack, RunSource.app)!;
+      await store.saveManyFromRemote([backfilled(climb: shown + 7)]);
+      expect(file.readAsStringSync(), isNot(before));
+      expect(store.summaries.single.elevationM, shown + 7);
+      final stored = await store.runById('R');
+      expect(stored!.track, hasLength(climbTrack.length),
+          reason: 'the local track survives a pulled row without one');
+    });
+
+    test('any other change is written', () async {
+      final (store, file, before) = await seed();
+      final shown = storableRunClimbMetres(climbTrack, RunSource.app);
+      await store.saveManyFromRemote(
+          [backfilled(climb: shown, distance: 5100)]);
+      expect(file.readAsStringSync(), isNot(before));
+      expect(store.summaries.single.distanceMetres, 5100);
+    });
+
+    test('pulledChangesOnlyClimb reads a copy with no climb as changed', () {
+      final local = makeRun(id: 'R');
+      expect(
+          pulledChangesOnlyClimb(local: local, pulled: backfilled(climb: 12)),
+          isFalse);
+      expect(
+          pulledChangesOnlyClimb(
+              local: makeRun(id: 'R', metadata: {MetadataKeys.elevationM: 12}),
+              pulled: backfilled(climb: 12)),
+          isTrue);
+      expect(
+          pulledChangesOnlyClimb(
+              local: makeRun(id: 'R', metadata: {
+                MetadataKeys.elevationM: 12,
+                MetadataKeys.hrSeriesUrl: 'u/R.hr.json.gz',
+              }),
+              pulled: backfilled(climb: 12)),
+          isFalse,
+          reason: 'a cleared heart-rate series is a change');
+    });
+  });
+
   group('atomic-write orphans', () {
     test('a stale .tmp sibling is swept on cold load, a fresh one is kept',
         () async {
@@ -1253,6 +1338,41 @@ void main() {
   // The SyncService consults this tag during drain so User A's runs
   // can't accidentally sync under User B's account on a shared
   // device. See `docs/architecture/decisions.md § 67`.
+  group('the climb of a saved run', () {
+    List<Waypoint> eles(List<double?> values) => [
+          for (final (i, e) in values.indexed)
+            Waypoint(lat: 47 + i * 0.001, lng: 8, elevationMetres: e),
+        ];
+
+    Future<Object?> saved(Run run) async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      await store.save(run);
+      final reloaded = LocalRunStore();
+      await reloaded.init(overrideDirectory: tempDir);
+      return (await reloaded.runById(run.id))!
+          .metadata?[MetadataKeys.elevationM];
+    }
+
+    test('is worked out from its track', () async {
+      expect(await saved(makeRun(track: eles([400, 408, 400, 425]))), 25);
+    });
+
+    test('stays what an import stated', () async {
+      expect(
+        await saved(makeRun(
+          track: eles([400, 425]),
+          metadata: {MetadataKeys.elevationM: 211},
+        )),
+        211,
+      );
+    });
+
+    test('is absent, not zero, without an altitude', () async {
+      expect(await saved(makeRun(track: eles([null, null]))), isNull);
+    });
+  });
+
   group('owner-tag stamping (created_by_user_id)', () {
     test('no provider set → run saved without the tag', () async {
       final store = LocalRunStore();

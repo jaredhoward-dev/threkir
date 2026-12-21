@@ -1,9 +1,10 @@
 import { expect, test } from '../fixtures/test';
 
-import { waterStorageKey } from '../fixtures/dates';
+import { browserDate } from '../fixtures/dates';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { expectWaterSaved } from '../fixtures/water';
 
 /**
  * Nutrition day-in-the-life journey — one long, multi-step walk through the
@@ -27,7 +28,7 @@ import { readRows } from '../fixtures/db-read';
  *      fallback (NOT the Open Food Facts network search, which the focused specs
  *      stub — see nutrition.spec.ts) → the item shows under its meal slot and the
  *      consumed calorie total climbs by exactly the logged amount.
- *   4. Water tracker (localStorage per day): add one 250 ml unit → the "X ml
+ *   4. Water tracker (on the account, per day): add one 250 ml unit → the "X ml
  *      left" budget chip drops by 250; seed the per-day counter to one unit below
  *      the bodyweight-derived target, reload, and the final add flips the chip to
  *      "Goal reached".
@@ -36,7 +37,7 @@ import { readRows } from '../fixtures/db-read';
  *      total reverts to its pre-log value and the row is gone from the DB.
  *
  * A unique food name per run keeps the assertions + cleanup isolated in the
- * shared seed DB. The water-tracker localStorage key is reset at the end so the
+ * shared seed DB. The day's water row is removed at the end so the
  * shared seed user starts clean on the next run.
  */
 test.describe('/nutrition — day-in-the-life journey', () => {
@@ -139,10 +140,10 @@ test.describe('/nutrition — day-in-the-life journey', () => {
 			expect(created![0].meal_slot).toBe('lunch');
 		});
 
-		// ── 4. Water tracker (localStorage per user + day) ───────────────────
+		// ── 4. Water tracker (on the account, per day; decisions § 3121) ─────
 		await test.step('water: one add drops the remaining; crossing the goal flips to reached', async () => {
-			// Start from a clean per-day counter (the tracker is client-only).
-			await page.evaluate((key) => localStorage.removeItem(key), waterStorageKey(USER_A.id));
+			// Start from a clean day on the account.
+			await getAdminClient().from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 			await page.reload();
 
 			const chip = page.getByTestId('water-budget');
@@ -155,6 +156,7 @@ test.describe('/nutrition — day-in-the-life journey', () => {
 			// One 250 ml add reduces the remaining by exactly one unit.
 			await page.getByTestId('add-water').click();
 			await expect.poll(remainingMl).toBe(before - 250);
+			await expectWaterSaved(USER_A.id, 250);
 
 			// Seed the per-day counter to one unit below the bodyweight-derived
 			// target (parsed from the "X / Y L" readout), reload, and the final
@@ -162,17 +164,17 @@ test.describe('/nutrition — day-in-the-life journey', () => {
 			const amount = page.locator('.water-amount');
 			const targetL = parseFloat((await amount.innerText()).split('/')[1].replace(/[^\d.]/g, ''));
 			const targetMl = Math.round(targetL * 1000);
-			await page.evaluate(
-				({ key, ml }) => localStorage.setItem(key, String(ml)),
-				{ key: waterStorageKey(USER_A.id), ml: targetMl - 250 },
-			);
+			const { error: waterErr } = await getAdminClient()
+				.from('water_intake')
+				.upsert({ user_id: USER_A.id, day: browserDate(), ml: targetMl - 250 });
+			if (waterErr) throw waterErr;
 			await page.reload();
 			await expect(chip).toContainText(/L left/);
 			await page.getByTestId('add-water').click();
 			await expect(chip).toContainText('Goal reached');
 
 			// Reset so the shared seed user starts clean on the next run.
-			await page.evaluate((key) => localStorage.removeItem(key), waterStorageKey(USER_A.id));
+			await getAdminClient().from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 		});
 
 		// ── 5. 7-day calorie-trend week-summary chip ─────────────────────────

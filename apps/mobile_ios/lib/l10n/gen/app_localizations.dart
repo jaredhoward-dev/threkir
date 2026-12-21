@@ -4451,6 +4451,12 @@ abstract class AppLocalizations {
   /// **'This workout has no runnable structure.'**
   String get runWorkoutNoStructure;
 
+  /// Banner when Start on today's workout finds it was moved, skipped, finished or removed elsewhere since the phone last read the plan; nothing starts
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan has changed. Check today\'s workout, then start again.'**
+  String get runWorkoutPlanChanged;
+
   /// Banner shown when a structured workout is loaded on the recorder, before its run starts (the centre button's Start, or the countdown a Start on the workout already began)
   ///
   /// In en, this message translates to:
@@ -18969,6 +18975,12 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get goalEditorSave;
 
+  /// Banner shown when deleting a goal fails; the goal is put back
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the goal: {error}'**
+  String goalEditorDeleteFailed(String error);
+
   /// Banner shown when saving a goal fails
   ///
   /// In en, this message translates to:
@@ -22725,6 +22737,18 @@ abstract class AppLocalizations {
   /// **'Remove water'**
   String get nutritionWaterRemove;
 
+  /// No description provided for @nutritionWaterSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your water. Try again.'**
+  String get nutritionWaterSaveFailed;
+
+  /// No description provided for @nutritionWaterLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your water for this day.'**
+  String get nutritionWaterLoadFailed;
+
   /// No description provided for @nutritionNoTargets.
   ///
   /// In en, this message translates to:
@@ -23102,6 +23126,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get nutritionDelete;
+
+  /// Small badge beside a logged food whose calories and macros are a guess, not a label
+  ///
+  /// In en, this message translates to:
+  /// **'Estimate'**
+  String get nutritionEstimate;
+
+  /// Screen reader text for the Estimate badge on a logged food
+  ///
+  /// In en, this message translates to:
+  /// **'The amounts for this food are an estimate'**
+  String get nutritionEstimateHint;
 
   /// Banner when deleting a logged food entry fails
   ///
@@ -33040,6 +33076,36 @@ abstract class AppLocalizations {
   /// **'@ {pace}'**
   String workoutStructAtPace(String pace);
 
+  /// Shown in place of a pace when a workout step names a pace word the app does not know
+  ///
+  /// In en, this message translates to:
+  /// **'unknown pace “{word}”'**
+  String workoutUnknownPace(String word);
+
+  /// Target of a workout that has no distance and no duration; follows the step name
+  ///
+  /// In en, this message translates to:
+  /// **'no set length'**
+  String get workoutOpenLength;
+
+  /// Under a workout's steps when there are more than a watch can hold
+  ///
+  /// In en, this message translates to:
+  /// **'Your watch shows the first {shown} of {total, plural, one{{total} step} other{{total} steps}}. Your phone runs them all.'**
+  String workoutWatchShortened(int shown, int total);
+
+  /// Under the distance field of the workout edit form, when the new type or distance no longer fits the stored steps
+  ///
+  /// In en, this message translates to:
+  /// **'Saving this clears the workout\'s steps, because they no longer match.'**
+  String get workoutEditClearsSteps;
+
+  /// A planned set's load as a share of the runner's one-rep max, after the reps: 5 × 75% of your max
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of your max'**
+  String gymPercentOfMax(String percent);
+
   /// Screen-reader label of the proportional segment bar
   ///
   /// In en, this message translates to:
@@ -35856,6 +35922,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fix it'**
   String get manualDurationSlowFix;
+
+  /// Banner on Add run and the run edit dialog: the typed time is faster than the world record pace for the distance, so it is not saved
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s faster than anyone has ever covered this distance. Check the distance and the time.'**
+  String get manualDurationImpossiblyFast;
 
   /// Shown when the add-run date and time picked lies in the future
   ///
@@ -41398,6 +41470,564 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change type'**
   String get eventEditCategoryChangeConfirm;
+
+  /// Settings → Integrations: heading of the connected apps (OAuth clients) section
+  ///
+  /// In en, this message translates to:
+  /// **'Connected apps'**
+  String get connectedAppsHeading;
+
+  /// Connected apps section: what it lists
+  ///
+  /// In en, this message translates to:
+  /// **'Apps you have allowed into your training, such as Claude. Removing one stops it straight away.'**
+  String get connectedAppsDescription;
+
+  /// Connected apps: shown while the list loads
+  ///
+  /// In en, this message translates to:
+  /// **'Loading connected apps'**
+  String get connectedAppsLoading;
+
+  /// Connected apps: the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your connected apps.'**
+  String get connectedAppsLoadFailed;
+
+  /// Connected apps: retry loading the list
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get connectedAppsRetry;
+
+  /// Connected apps: none connected
+  ///
+  /// In en, this message translates to:
+  /// **'No apps are connected. When you connect one, such as Claude, it shows here.'**
+  String get connectedAppsEmpty;
+
+  /// Connected apps row: when the app was connected; {date} is a formatted date
+  ///
+  /// In en, this message translates to:
+  /// **'Connected on {date}'**
+  String connectedAppsGrantedOn(String date);
+
+  /// Connected apps row: remove this app’s access
+  ///
+  /// In en, this message translates to:
+  /// **'Remove access'**
+  String get connectedAppsRevoke;
+
+  /// Confirm dialog title for removing a connected app; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Remove access for {name}?'**
+  String connectedAppsRevokeTitle(String name);
+
+  /// Confirm dialog body for removing a connected app; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses access to your training straight away. To use it again, connect it again from {name}.'**
+  String connectedAppsRevokeMessage(String name);
+
+  /// Connected apps: removing access failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t remove access. Please try again.'**
+  String get connectedAppsRevokeFailed;
+
+  /// Banner after removing a connected app; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'{name} no longer has access.'**
+  String connectedAppsRevoked(String name);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): title. Same text as web planAppChange.title
+  ///
+  /// In en, this message translates to:
+  /// **'Changes from connected apps'**
+  String get planAppChangeTitle;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): madeWith. Same text as web planAppChange.madeWith
+  ///
+  /// In en, this message translates to:
+  /// **'Made with {app}'**
+  String planAppChangeMadeWith(String app);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): unknownApp. Same text as web planAppChange.unknownApp
+  ///
+  /// In en, this message translates to:
+  /// **'a connected app'**
+  String get planAppChangeUnknownApp;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): draftTitle. Same text as web planAppChange.draftTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Not saved yet: a change from {app}'**
+  String planAppChangeDraftTitle(String app);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): draftHint. Same text as web planAppChange.draftHint
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in your plan has moved. Agree to it in your chat with {app} to save it, or discard it.'**
+  String planAppChangeDraftHint(String app);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discard. Same text as web planAppChange.discard
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get planAppChangeDiscard;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardConfirmTitle. Same text as web planAppChange.discardConfirmTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this change?'**
+  String get planAppChangeDiscardConfirmTitle;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardConfirmMessage. Same text as web planAppChange.discardConfirmMessage
+  ///
+  /// In en, this message translates to:
+  /// **'It can no longer be saved. To get it back, ask for the change again.'**
+  String get planAppChangeDiscardConfirmMessage;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardedToast. Same text as web planAppChange.discardedToast
+  ///
+  /// In en, this message translates to:
+  /// **'Change discarded'**
+  String get planAppChangeDiscardedToast;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): discardFailed. Same text as web planAppChange.discardFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t discard the change: {error}'**
+  String planAppChangeDiscardFailed(String error);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undo. Same text as web planAppChange.undo
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get planAppChangeUndo;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoConfirmTitle. Same text as web planAppChange.undoConfirmTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the change made with {app}?'**
+  String planAppChangeUndoConfirmTitle(String app);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoConfirmMessage. Same text as web planAppChange.undoConfirmMessage
+  ///
+  /// In en, this message translates to:
+  /// **'The workouts it changed go back to how they were before it.'**
+  String get planAppChangeUndoConfirmMessage;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoneToast. Same text as web planAppChange.undoneToast
+  ///
+  /// In en, this message translates to:
+  /// **'Change undone. Your plan is back as it was.'**
+  String get planAppChangeUndoneToast;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoneAt. Same text as web planAppChange.undoneAt
+  ///
+  /// In en, this message translates to:
+  /// **'Undone {when}'**
+  String planAppChangeUndoneAt(String when);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoFailed. Same text as web planAppChange.undoFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t undo the change: {error}'**
+  String planAppChangeUndoFailed(String error);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedDone. Same text as web planAppChange.undoRefusedDone
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone: the workout on {date} has been done since.'**
+  String planAppChangeUndoRefusedDone(String date);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedChanged. Same text as web planAppChange.undoRefusedChanged
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone: the workout on {date} was changed again since.'**
+  String planAppChangeUndoRefusedChanged(String date);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedRemoved. Same text as web planAppChange.undoRefusedRemoved
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone: a workout in it was removed since.'**
+  String get planAppChangeUndoRefusedRemoved;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedDayTaken. Same text as web planAppChange.undoRefusedDayTaken
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone: a day it used now has another workout.'**
+  String get planAppChangeUndoRefusedDayTaken;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedSteps. Same text as web planAppChange.undoRefusedSteps
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone exactly: a workout\'s old steps are no longer accepted. Nothing was changed.'**
+  String get planAppChangeUndoRefusedSteps;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedAlready. Same text as web planAppChange.undoRefusedAlready
+  ///
+  /// In en, this message translates to:
+  /// **'This change was already undone.'**
+  String get planAppChangeUndoRefusedAlready;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): undoRefusedGone. Same text as web planAppChange.undoRefusedGone
+  ///
+  /// In en, this message translates to:
+  /// **'This change can no longer be found.'**
+  String get planAppChangeUndoRefusedGone;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): aDay. Same text as web planAppChange.aDay
+  ///
+  /// In en, this message translates to:
+  /// **'one day'**
+  String get planAppChangeADay;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): loadFailed. Same text as web planAppChange.loadFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the changes connected apps made to this plan.'**
+  String get planAppChangeLoadFailed;
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineAdded. Same text as web planAppChange.lineAdded
+  ///
+  /// In en, this message translates to:
+  /// **'Added: {line}'**
+  String planAppChangeLineAdded(String line);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineSkipped. Same text as web planAppChange.lineSkipped
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped: {line}'**
+  String planAppChangeLineSkipped(String line);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineUnskipped. Same text as web planAppChange.lineUnskipped
+  ///
+  /// In en, this message translates to:
+  /// **'Put back: {line}'**
+  String planAppChangeLineUnskipped(String line);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineMoved. Same text as web planAppChange.lineMoved
+  ///
+  /// In en, this message translates to:
+  /// **'Moved: {from} → {to}'**
+  String planAppChangeLineMoved(String from, String to);
+
+  /// Plan screen, changes a connected app (Claude, say) made or drafted (decisions § 3117): lineChanged. Same text as web planAppChange.lineChanged
+  ///
+  /// In en, this message translates to:
+  /// **'Changed: {from} → {to}'**
+  String planAppChangeLineChanged(String from, String to);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): heading of the card
+  ///
+  /// In en, this message translates to:
+  /// **'Plans waiting for you to start'**
+  String get planDraftsTitle;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): a draft with no name
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled plan'**
+  String get planDraftUntitled;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): how long the plan is
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 week} other{{count} weeks}}'**
+  String planDraftWeeks(int count);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): its first day; {date} is a formatted date
+  ///
+  /// In en, this message translates to:
+  /// **'Starts {date}'**
+  String planDraftStarts(String date);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): the button that makes it the runner's plan
+  ///
+  /// In en, this message translates to:
+  /// **'Start plan'**
+  String get planDraftStart;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): confirm dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Start this plan?'**
+  String get planDraftStartTitle;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): confirm dialog body
+  ///
+  /// In en, this message translates to:
+  /// **'It becomes your plan, with its workouts on Today and your watch.'**
+  String get planDraftStartBody;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): confirm dialog, above the reasons the check gave
+  ///
+  /// In en, this message translates to:
+  /// **'Starting it means agreeing to this:'**
+  String get planDraftStartReasons;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): a week adds a lot of load; {week} is the week number
+  ///
+  /// In en, this message translates to:
+  /// **'Week {week} is a big step up from your recent running.'**
+  String planDraftReasonWeekLoad(int week);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): hard days back to back; dates formatted
+  ///
+  /// In en, this message translates to:
+  /// **'Hard days back to back: {first} and {second}.'**
+  String planDraftReasonHardDays(String first, String second);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): too little run history to check it
+  ///
+  /// In en, this message translates to:
+  /// **'Too little run history to check the load.'**
+  String get planDraftReasonHistory;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): more running close to a race; {date} formatted
+  ///
+  /// In en, this message translates to:
+  /// **'More running close to your race on {date}.'**
+  String planDraftReasonNearRace(String date);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): a race is dropped; {date} formatted
+  ///
+  /// In en, this message translates to:
+  /// **'Your race on {date} is left out.'**
+  String planDraftReasonRaceDropped(String date);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): a race moves; dates formatted
+  ///
+  /// In en, this message translates to:
+  /// **'Your race moves from {from} to {to}.'**
+  String planDraftReasonRaceMoved(String from, String to);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): it ends another plan; {name} is that plan
+  ///
+  /// In en, this message translates to:
+  /// **'It replaces your plan \"{name}\".'**
+  String planDraftReasonReplaces(String name);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): it shortens another plan; {name} that plan, {date} its new last day
+  ///
+  /// In en, this message translates to:
+  /// **'Your plan \"{name}\" ends on {date} instead.'**
+  String planDraftReasonTrims(String name, String date);
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): a reason the app does not know
+  ///
+  /// In en, this message translates to:
+  /// **'Another check needs your yes.'**
+  String get planDraftReasonOther;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): banner after starting it
+  ///
+  /// In en, this message translates to:
+  /// **'Plan started.'**
+  String get planDraftStarted;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): banner when it went to the runner's coach instead
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to your coach, whose plan it would replace.'**
+  String get planDraftSentToCoach;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): banner when starting failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start the plan. Please try again.'**
+  String get planDraftStartFailed;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): refused: the draft expired
+  ///
+  /// In en, this message translates to:
+  /// **'This draft has expired. Ask for the plan again.'**
+  String get planDraftRefusedExpired;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): refused: discarded or not found
+  ///
+  /// In en, this message translates to:
+  /// **'This draft is no longer open.'**
+  String get planDraftRefusedGone;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): refused: a plan it overlaps changed since
+  ///
+  /// In en, this message translates to:
+  /// **'Your plans changed since this was drafted. Ask for the plan again.'**
+  String get planDraftRefusedPlanChanged;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): refused: checked again now and it no longer passes
+  ///
+  /// In en, this message translates to:
+  /// **'Checked again now, this plan needs changes before it can start.'**
+  String get planDraftRefusedRegraded;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): refused: it needs the runner's yes
+  ///
+  /// In en, this message translates to:
+  /// **'This plan needs your yes first. Open it again and start it.'**
+  String get planDraftRefusedNeedsYes;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): discard confirm title
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this plan?'**
+  String get planDraftDiscardTitle;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): discard confirm body
+  ///
+  /// In en, this message translates to:
+  /// **'It can no longer be started. Your current plan stays as it is.'**
+  String get planDraftDiscardMessage;
+
+  /// Plans list, a whole plan a connected app drafted (decisions § 3117): banner after discarding
+  ///
+  /// In en, this message translates to:
+  /// **'Plan discarded.'**
+  String get planDraftDiscarded;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading
+  ///
+  /// In en, this message translates to:
+  /// **'What connected apps can see and change'**
+  String get connectedAppsAccessHeading;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.canHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It can see'**
+  String get connectedAppsCanHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRuns
+  ///
+  /// In en, this message translates to:
+  /// **'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished'**
+  String get connectedAppsCanRuns;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly
+  ///
+  /// In en, this message translates to:
+  /// **'Your weekly totals'**
+  String get connectedAppsCanWeekly;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canPlan
+  ///
+  /// In en, this message translates to:
+  /// **'Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back'**
+  String get connectedAppsCanPlan;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRaces
+  ///
+  /// In en, this message translates to:
+  /// **'Your races'**
+  String get connectedAppsCanRaces;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRecords
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal records'**
+  String get connectedAppsCanRecords;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canGoals
+  ///
+  /// In en, this message translates to:
+  /// **'Your goals: your weekly distance goal, your other run goals, and the goal race and target time of your current training plan'**
+  String get connectedAppsCanGoals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canSessions
+  ///
+  /// In en, this message translates to:
+  /// **'Your follow-along sessions'**
+  String get connectedAppsCanSessions;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canGym
+  ///
+  /// In en, this message translates to:
+  /// **'Your gym workouts (exercises, sets, reps and loads) and your gym routines'**
+  String get connectedAppsCanGym;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canSessionCheckin
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you\'ve given health-data consent: the check-in score (0 to 10) you gave before a follow-along session, with its question'**
+  String get connectedAppsCanSessionCheckin;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canFoodLog
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight'**
+  String get connectedAppsCanFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It can change'**
+  String get connectedAppsChangeHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSessionPlans
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.'**
+  String get connectedAppsChangeSessionPlans;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.'**
+  String get connectedAppsChangeGymRoutines;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.'**
+  String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
+  String get connectedAppsChangeTraining;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.'**
+  String get connectedAppsChangeGoals;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.cannotHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot see or do'**
+  String get connectedAppsCannotHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotTracks
+  ///
+  /// In en, this message translates to:
+  /// **'Your GPS tracks or where you ran'**
+  String get connectedAppsCannotTracks;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHeartRate
+  ///
+  /// In en, this message translates to:
+  /// **'Your heart rate'**
+  String get connectedAppsCannotHeartRate;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHealth
+  ///
+  /// In en, this message translates to:
+  /// **'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log'**
+  String get connectedAppsCannotHealth;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange
+  ///
+  /// In en, this message translates to:
+  /// **'Change, add or delete anything other than what is listed under “It can change”'**
+  String get connectedAppsCannotChange;
 }
 
 class _AppLocalizationsDelegate

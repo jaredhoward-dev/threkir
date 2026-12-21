@@ -31,6 +31,7 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import PlanEditor from '#lib/components/PlanEditor.svelte';
+	import PlanDraftsFromApps from '#lib/components/PlanDraftsFromApps.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import type { TrainingPlan, PlanStatus } from '#lib/types.ts';
 	import type { Snapshot } from './$types';
@@ -338,6 +339,8 @@
 			</div>
 		</div>
 	</div>
+
+	<PlanDraftsFromApps onstarted={(planId) => goto(`/plans/${planId}`)} />
 
 	{#if loading}
 		<div class="grid grid-skel" aria-hidden="true" aria-busy="true">

@@ -37,7 +37,8 @@ PlanWorkoutRow _wo(String id, String weekId, DateTime date, String kind,
 class _FakeTraining extends TrainingService {
   final String status;
   final String? coachId;
-  _FakeTraining({this.status = 'active', this.coachId});
+  final bool raceSkipped;
+  _FakeTraining({this.status = 'active', this.coachId, this.raceSkipped = false});
 
   @override
   Future<
@@ -74,7 +75,17 @@ class _FakeTraining extends TrainingService {
       _wo('c', 'w2', DateTime(2026, 3, 10), 'easy', km: 6, done: true),
       _wo('d', 'w2', DateTime(2026, 3, 12), 'interval', km: 7, done: true),
       _wo('e', 'w3', DateTime(2026, 3, 17), 'easy', km: 5),
-      _wo('f', 'w3', DateTime(2026, 3, 22), 'race', km: 10),
+      raceSkipped
+          ? PlanWorkoutRow(
+              id: 'f',
+              weekId: 'w3',
+              scheduledDate: DateTime(2026, 3, 22),
+              kind: 'race',
+              targetDistanceM: 10000,
+              manuallyCompleted: false,
+              skippedAt: DateTime.utc(2026, 3, 9, 8),
+            )
+          : _wo('f', 'w3', DateTime(2026, 3, 22), 'race', km: 10),
     ],
   );
 
@@ -95,6 +106,7 @@ class _FakeSocial extends SocialService {
 Future<void> _pump(WidgetTester tester, DateTime today,
     {String status = 'active',
     String? coachId,
+    bool raceSkipped = false,
     Size size = const Size(420, 5000),
     bool sectionsOpen = true}) async {
   SharedPreferences.setMockInitialValues({});
@@ -107,7 +119,8 @@ Future<void> _pump(WidgetTester tester, DateTime today,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: PlanDetailScreen(
-        training: _FakeTraining(status: status, coachId: coachId),
+        training: _FakeTraining(
+            status: status, coachId: coachId, raceSkipped: raceSkipped),
         planId: 'plan-1',
         social: _FakeSocial(),
         viewerIdOverride: _owner,
@@ -182,6 +195,16 @@ void main() {
     expect(find.byType(TodaysWorkoutCard), findsOneWidget,
         reason: 'the race is today\'s workout');
     expect(_text(tester, const Key('planDetailCountdown')), 'Race day');
+  });
+
+  testWidgets('a skipped race on the end date gets no countdown in the hero',
+      (tester) async {
+    await _pump(tester, DateTime(2026, 3, 11), raceSkipped: true);
+    expect(_text(tester, const Key('planDetailWeekOfN')), 'Week 2 of 3');
+    expect(find.byKey(const Key('planDetailCountdown')), findsNothing);
+    expect(find.textContaining('Race in'), findsNothing);
+    expect(find.byKey(const Key('planDetailRaceDate')), findsNothing,
+        reason: 'the hero names no race day for a race the runner skipped');
   });
 
   testWidgets('finished weeks fold into one row with their tally, and open on '

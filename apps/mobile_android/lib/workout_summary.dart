@@ -7,6 +7,7 @@
 // lockstep (docs/architecture/parity_pairs.md).
 
 import 'training.dart' show WorkoutStructure;
+import 'workout_structure.dart' show readWorkoutStructure;
 
 enum SegmentRole { warmup, work, recovery, steady, cooldown }
 
@@ -221,13 +222,15 @@ WalkRunPattern? plannedWalkRunPattern({
   required String kind,
   required Object? structure,
 }) =>
-    kind == 'walk_run' ? walkRunPattern(_structureOf(structure)) : null;
+    kind == 'walk_run' ? walkRunPattern(readWorkoutStructure(structure)) : null;
 
 /// What a plan card states a session's size as. A walk-run session is
 /// prescribed in time (decisions § 91) and its `target_distance_m` is an
 /// estimate at a pace nobody chose, so it reads as its minutes; the
 /// graduation 5K reads as the distance it ends on. Any other session reads
-/// as its target distance. Null for a rest day or nothing to state.
+/// as its target distance, or its minutes when it has only a duration (a
+/// race's duration is its goal time, so a race never does). Null for a rest
+/// day or nothing to state.
 /// [structure] is the stored `plan_workouts.structure`, read defensively.
 StructureTotal? plannedWorkoutSize({
   required String kind,
@@ -238,31 +241,14 @@ StructureTotal? plannedWorkoutSize({
   if (kind == 'rest') return null;
   if (kind != 'walk_run') {
     final metres = _positive(targetDistanceM);
-    return metres == null ? null : StructureTotalDistance(metres);
+    if (metres != null) return StructureTotalDistance(metres);
+    final timed = kind == 'race' ? null : _positive(targetDurationS);
+    return timed == null ? null : StructureTotalDuration(timed);
   }
   final p = plannedWalkRunPattern(kind: kind, structure: structure);
   if (p?.runM != null) return StructureTotalDistance(p!.runM!);
   final seconds = p != null ? _positive(p.totalS) : _positive(targetDurationS);
   return seconds == null ? null : StructureTotalDuration(seconds);
-}
-
-// A block that is present but not a map reads as an empty block, the way
-// the TypeScript half reads one: it names nothing, yet is still there.
-Map<String, dynamic>? _block(Object? v) => v == null
-    ? null
-    : v is Map
-        ? v.map((k, x) => MapEntry('$k', x))
-        : <String, dynamic>{};
-
-WorkoutStructure? _structureOf(Object? raw) {
-  if (raw is WorkoutStructure) return raw;
-  if (raw is! Map) return null;
-  return WorkoutStructure(
-    warmup: _block(raw['warmup']),
-    repeats: _block(raw['repeats']),
-    steady: _block(raw['steady']),
-    cooldown: _block(raw['cooldown']),
-  );
 }
 
 sealed class SpokenDuration {

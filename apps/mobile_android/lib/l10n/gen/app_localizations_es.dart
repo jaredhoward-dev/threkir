@@ -2829,6 +2829,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Este entrenamiento no tiene una estructura ejecutable.';
 
   @override
+  String get runWorkoutPlanChanged =>
+      'Tu plan ha cambiado. Revisa el entrenamiento de hoy y vuelve a empezar.';
+
+  @override
   String runWorkoutLoaded(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12382,6 +12386,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get goalEditorSave => 'Guardar';
 
   @override
+  String goalEditorDeleteFailed(String error) {
+    return 'No se pudo eliminar el objetivo: $error';
+  }
+
+  @override
   String goalEditorSaveFailed(String error) {
     return 'No se pudo guardar el objetivo: $error';
   }
@@ -14757,6 +14766,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nutritionWaterRemove => 'Quitar agua';
 
   @override
+  String get nutritionWaterSaveFailed =>
+      'No se pudo guardar el agua. Inténtalo de nuevo.';
+
+  @override
+  String get nutritionWaterLoadFailed =>
+      'No se pudo cargar tu agua de este día.';
+
+  @override
   String get nutritionNoTargets =>
       'Añade tu altura, peso, edad y género para ver los objetivos de calorías y macros.';
 
@@ -14999,6 +15016,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get nutritionDelete => 'Eliminar';
+
+  @override
+  String get nutritionEstimate => 'Estimación';
+
+  @override
+  String get nutritionEstimateHint =>
+      'Las cantidades de este alimento son una estimación';
 
   @override
   String nutritionDeleteFailed(String error) {
@@ -21278,6 +21302,34 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String workoutUnknownPace(String word) {
+    return 'ritmo desconocido «$word»';
+  }
+
+  @override
+  String get workoutOpenLength => 'sin distancia ni duración fijas';
+
+  @override
+  String workoutWatchShortened(int shown, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total pasos',
+      one: '$total paso',
+    );
+    return 'Tu reloj muestra los primeros $shown de $_temp0. Tu teléfono los ejecuta todos.';
+  }
+
+  @override
+  String get workoutEditClearsSteps =>
+      'Al guardar se borran los pasos del entrenamiento, porque ya no coinciden.';
+
+  @override
+  String gymPercentOfMax(String percent) {
+    return '$percent % de tu máximo';
+  }
+
+  @override
   String get workoutTimelineLabel =>
       'Línea de tiempo de los segmentos del entrenamiento';
 
@@ -23160,6 +23212,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get manualDurationSlowFix => 'Corregir';
+
+  @override
+  String get manualDurationImpossiblyFast =>
+      'Es más rápido de lo que nadie ha recorrido nunca esta distancia. Revisa la distancia y el tiempo.';
 
   @override
   String get addRunStartInFuture =>
@@ -26825,4 +26881,378 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Cambiar tipo';
+
+  @override
+  String get connectedAppsHeading => 'Apps conectadas';
+
+  @override
+  String get connectedAppsDescription =>
+      'Las apps a las que permitiste acceder a tu entrenamiento, como Claude. Si quitas una, deja de tener acceso al instante.';
+
+  @override
+  String get connectedAppsLoading => 'Cargando apps conectadas';
+
+  @override
+  String get connectedAppsLoadFailed =>
+      'No se pudieron cargar tus apps conectadas.';
+
+  @override
+  String get connectedAppsRetry => 'Reintentar';
+
+  @override
+  String get connectedAppsEmpty =>
+      'No hay apps conectadas. Cuando conectes una, como Claude, aparecerá aquí.';
+
+  @override
+  String connectedAppsGrantedOn(String date) {
+    return 'Conectada el $date';
+  }
+
+  @override
+  String get connectedAppsRevoke => 'Quitar acceso';
+
+  @override
+  String connectedAppsRevokeTitle(String name) {
+    return '¿Quitar el acceso de $name?';
+  }
+
+  @override
+  String connectedAppsRevokeMessage(String name) {
+    return '$name pierde el acceso a tu entrenamiento al instante. Para volver a usarla, conéctala de nuevo desde $name.';
+  }
+
+  @override
+  String get connectedAppsRevokeFailed =>
+      'No se pudo quitar el acceso. Inténtalo de nuevo.';
+
+  @override
+  String connectedAppsRevoked(String name) {
+    return '$name ya no tiene acceso.';
+  }
+
+  @override
+  String get planAppChangeTitle => 'Cambios de apps conectadas';
+
+  @override
+  String planAppChangeMadeWith(String app) {
+    return 'Hecho con $app';
+  }
+
+  @override
+  String get planAppChangeUnknownApp => 'una app conectada';
+
+  @override
+  String planAppChangeDraftTitle(String app) {
+    return 'Aún sin guardar: un cambio de $app';
+  }
+
+  @override
+  String planAppChangeDraftHint(String app) {
+    return 'No se ha movido nada de tu plan. Acéptalo en tu chat con $app para guardarlo, o descártalo.';
+  }
+
+  @override
+  String get planAppChangeDiscard => 'Descartar';
+
+  @override
+  String get planAppChangeDiscardConfirmTitle => '¿Descartar este cambio?';
+
+  @override
+  String get planAppChangeDiscardConfirmMessage =>
+      'Ya no se podrá guardar. Para recuperarlo, vuelve a pedir el cambio.';
+
+  @override
+  String get planAppChangeDiscardedToast => 'Cambio descartado';
+
+  @override
+  String planAppChangeDiscardFailed(String error) {
+    return 'No se pudo descartar el cambio: $error';
+  }
+
+  @override
+  String get planAppChangeUndo => 'Deshacer';
+
+  @override
+  String planAppChangeUndoConfirmTitle(String app) {
+    return '¿Deshacer el cambio hecho con $app?';
+  }
+
+  @override
+  String get planAppChangeUndoConfirmMessage =>
+      'Los entrenamientos que cambió vuelven a estar como antes.';
+
+  @override
+  String get planAppChangeUndoneToast =>
+      'Cambio deshecho. Tu plan vuelve a estar como antes.';
+
+  @override
+  String planAppChangeUndoneAt(String when) {
+    return 'Deshecho el $when';
+  }
+
+  @override
+  String planAppChangeUndoFailed(String error) {
+    return 'No se pudo deshacer el cambio: $error';
+  }
+
+  @override
+  String planAppChangeUndoRefusedDone(String date) {
+    return 'No se puede deshacer: el entrenamiento del $date ya se ha hecho.';
+  }
+
+  @override
+  String planAppChangeUndoRefusedChanged(String date) {
+    return 'No se puede deshacer: el entrenamiento del $date se ha vuelto a cambiar desde entonces.';
+  }
+
+  @override
+  String get planAppChangeUndoRefusedRemoved =>
+      'No se puede deshacer: un entrenamiento del cambio se ha eliminado desde entonces.';
+
+  @override
+  String get planAppChangeUndoRefusedDayTaken =>
+      'No se puede deshacer: un día que usaba tiene ahora otro entrenamiento.';
+
+  @override
+  String get planAppChangeUndoRefusedSteps =>
+      'No se puede deshacer con exactitud: los pasos anteriores de un entrenamiento ya no se aceptan. No se ha cambiado nada.';
+
+  @override
+  String get planAppChangeUndoRefusedAlready => 'Este cambio ya se deshizo.';
+
+  @override
+  String get planAppChangeUndoRefusedGone => 'Este cambio ya no se encuentra.';
+
+  @override
+  String get planAppChangeADay => 'día en cuestión';
+
+  @override
+  String get planAppChangeLoadFailed =>
+      'No se pudieron cargar los cambios que las apps conectadas hicieron en este plan.';
+
+  @override
+  String planAppChangeLineAdded(String line) {
+    return 'Añadido: $line';
+  }
+
+  @override
+  String planAppChangeLineSkipped(String line) {
+    return 'Omitido: $line';
+  }
+
+  @override
+  String planAppChangeLineUnskipped(String line) {
+    return 'Recuperado: $line';
+  }
+
+  @override
+  String planAppChangeLineMoved(String from, String to) {
+    return 'Movido: $from → $to';
+  }
+
+  @override
+  String planAppChangeLineChanged(String from, String to) {
+    return 'Cambiado: $from → $to';
+  }
+
+  @override
+  String get planDraftsTitle => 'Planes esperando a que los empieces';
+
+  @override
+  String get planDraftUntitled => 'Plan sin título';
+
+  @override
+  String planDraftWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count semanas',
+      one: '1 semana',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String planDraftStarts(String date) {
+    return 'Empieza el $date';
+  }
+
+  @override
+  String get planDraftStart => 'Empezar plan';
+
+  @override
+  String get planDraftStartTitle => '¿Empezar este plan?';
+
+  @override
+  String get planDraftStartBody =>
+      'Se convierte en tu plan, con sus entrenamientos en Hoy y en tu reloj.';
+
+  @override
+  String get planDraftStartReasons => 'Empezarlo significa aceptar esto:';
+
+  @override
+  String planDraftReasonWeekLoad(int week) {
+    return 'La semana $week es un gran salto respecto a tus carreras recientes.';
+  }
+
+  @override
+  String planDraftReasonHardDays(String first, String second) {
+    return 'Días duros seguidos: $first y $second.';
+  }
+
+  @override
+  String get planDraftReasonHistory =>
+      'Hay muy pocas carreras para comprobar la carga.';
+
+  @override
+  String planDraftReasonNearRace(String date) {
+    return 'Más carrera cerca de tu prueba del $date.';
+  }
+
+  @override
+  String planDraftReasonRaceDropped(String date) {
+    return 'Tu prueba del $date queda fuera.';
+  }
+
+  @override
+  String planDraftReasonRaceMoved(String from, String to) {
+    return 'Tu prueba pasa del $from al $to.';
+  }
+
+  @override
+  String planDraftReasonReplaces(String name) {
+    return 'Sustituye tu plan «$name».';
+  }
+
+  @override
+  String planDraftReasonTrims(String name, String date) {
+    return 'Tu plan «$name» termina en su lugar el $date.';
+  }
+
+  @override
+  String get planDraftReasonOther => 'Otra comprobación necesita tu sí.';
+
+  @override
+  String get planDraftStarted => 'Plan empezado.';
+
+  @override
+  String get planDraftSentToCoach =>
+      'Enviado a tu entrenador, cuyo plan sustituiría.';
+
+  @override
+  String get planDraftStartFailed =>
+      'No se pudo empezar el plan. Inténtalo de nuevo.';
+
+  @override
+  String get planDraftRefusedExpired =>
+      'Este borrador ha caducado. Vuelve a pedir el plan.';
+
+  @override
+  String get planDraftRefusedGone => 'Este borrador ya no está abierto.';
+
+  @override
+  String get planDraftRefusedPlanChanged =>
+      'Tus planes cambiaron desde este borrador. Vuelve a pedir el plan.';
+
+  @override
+  String get planDraftRefusedRegraded =>
+      'Revisado de nuevo, este plan necesita cambios antes de empezar.';
+
+  @override
+  String get planDraftRefusedNeedsYes =>
+      'Este plan necesita primero tu sí. Ábrelo de nuevo y empiézalo.';
+
+  @override
+  String get planDraftDiscardTitle => '¿Descartar este plan?';
+
+  @override
+  String get planDraftDiscardMessage =>
+      'Ya no se podrá empezar. Tu plan actual se queda como está.';
+
+  @override
+  String get planDraftDiscarded => 'Plan descartado.';
+
+  @override
+  String get connectedAppsAccessHeading =>
+      'Qué pueden ver y cambiar las apps conectadas';
+
+  @override
+  String get connectedAppsCanHeading => 'Puede ver';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'Los resúmenes de tus carreras: fecha, tipo de actividad, distancia, tiempo, ritmo, tiempo en movimiento y ritmo en movimiento, desnivel, parciales por kilómetro y por milla, vueltas, si añadiste la carrera a mano y si terminaste';
+
+  @override
+  String get connectedAppsCanWeekly => 'Tus totales semanales';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'Tu plan de entrenamiento: los entrenamientos pasados y próximos con sus pasos y notas, cómo se completó cada uno y si el plan lo escribiste tú, un entrenador o viene de una plantilla. Una nota que menciona la frecuencia cardíaca no se envía';
+
+  @override
+  String get connectedAppsCanRaces => 'Tus pruebas';
+
+  @override
+  String get connectedAppsCanRecords => 'Tus marcas personales';
+
+  @override
+  String get connectedAppsCanGoals =>
+      'Tus objetivos: tu objetivo de distancia semanal, tus otros objetivos de carrera y la carrera objetivo y el tiempo objetivo de tu plan de entrenamiento actual';
+
+  @override
+  String get connectedAppsCanSessions => 'Tus sesiones guiadas';
+
+  @override
+  String get connectedAppsCanGym =>
+      'Tus entrenamientos de gimnasio (ejercicios, series, repeticiones y cargas) y tus rutinas de gimnasio';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      'Solo si has dado tu consentimiento de datos de salud: la puntuación de control (de 0 a 10) que diste antes de una sesión guiada, con su pregunta';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      'Solo si has dado tu consentimiento de datos de salud: tu registro de comidas (los alimentos, calorías y nutrientes de cada comida, y los totales de cada día), el agua que registraste cada día y tus objetivos diarios de nutrición con lo que te queda de ellos. No se envían tu peso, altura, edad ni sexo, aunque tu objetivo de proteínas depende de tu peso';
+
+  @override
+  String get connectedAppsChangeHeading => 'Puede cambiar';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Solo cuando Threkir lo active: tus propios planes de sesión, que puede crear, editar y eliminar. Los planes de club y todo lo demás quedan como están.';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Solo cuando Threkir lo active: crear rutinas de gimnasio con sus ejercicios, series, repeticiones y cargas, y eliminar las que haya creado. Las rutinas que hiciste tú quedan como están.';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir entradas a tu registro de comidas (alimento, comida, hora, calorías y nutrientes) y cambiar o eliminar las entradas que haya añadido en los últimos 30 días. No puede cambiar las entradas que registraste tú.';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Solo cuando Threkir lo active: tu entrenamiento, donde puede registrar una carrera que le digas que hiciste (sin GPS ni frecuencia cardíaca) y cambiar tus entrenamientos planificados: moverlos, editarlos, añadirlos u omitirlos. También puede preparar un plan nuevo completo, que solo empieza cuando tú lo inicias en la app. Un cambio se puede deshacer hasta que el entrenamiento se haga o se vuelva a cambiar y, si el plan es de tu entrenador, el cambio va primero a tu entrenador salvo que tú decidas otra cosa. Una carrera que registre toma tu visibilidad predeterminada para nuevas carreras: si es pública, cualquiera puede verla y tus seguidores reciben un aviso.';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Solo cuando Threkir lo active, y solo después de que digas que sí: tu objetivo de distancia semanal y tus otros objetivos de carrera, que puede fijar, cambiar o eliminar. Cada cambio se puede deshacer. La carrera objetivo y el tiempo objetivo de tu plan solo cambian a través del plan.';
+
+  @override
+  String get connectedAppsCannotHeading => 'No puede ver ni hacer';
+
+  @override
+  String get connectedAppsCannotTracks =>
+      'Tus recorridos GPS ni por dónde corriste';
+
+  @override
+  String get connectedAppsCannotHeartRate => 'Tu frecuencia cardíaca';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'Las carreras importadas de Strava o Garmin, ni nada de Salud de Apple ni de Salud conectada, salvo cuántas se han omitido en una semana, un día o una revisión del plan, si alguna es más rápida que un récord que muestre, qué entrenamientos planificados completó alguna y si alguna se solapa con una carrera que intente registrar';
+
+  @override
+  String get connectedAppsCannotChange =>
+      'Cambiar, añadir ni eliminar nada que no aparezca en «Puede cambiar»';
 }

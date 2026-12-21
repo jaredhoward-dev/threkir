@@ -3085,6 +3085,9 @@ class FoodLogRow {
   static const String colSodiumMg = 'sodium_mg';
   static const String colSaturatedFatG = 'saturated_fat_g';
   static const String colCholesterolMg = 'cholesterol_mg';
+  static const String colProductRef = 'product_ref';
+  static const String colIsEstimate = 'is_estimate';
+  static const String colLoggedByConnector = 'logged_by_connector';
 
   final String id;
   final String userId;
@@ -3104,6 +3107,9 @@ class FoodLogRow {
   final double? sodiumMg;
   final double? saturatedFatG;
   final double? cholesterolMg;
+  final String? productRef;
+  final bool isEstimate;
+  final bool loggedByConnector;
 
   const FoodLogRow({
     required this.id,
@@ -3124,6 +3130,9 @@ class FoodLogRow {
     this.sodiumMg,
     this.saturatedFatG,
     this.cholesterolMg,
+    this.productRef,
+    required this.isEstimate,
+    required this.loggedByConnector,
   });
 
   factory FoodLogRow.fromJson(Map<String, dynamic> json) => FoodLogRow(
@@ -3145,6 +3154,9 @@ class FoodLogRow {
     sodiumMg: _toDoubleOrNull(json['sodium_mg']),
     saturatedFatG: _toDoubleOrNull(json['saturated_fat_g']),
     cholesterolMg: _toDoubleOrNull(json['cholesterol_mg']),
+    productRef: json['product_ref'] as String?,
+    isEstimate: (json['is_estimate'] as bool?) ?? false,
+    loggedByConnector: (json['logged_by_connector'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -3166,6 +3178,9 @@ class FoodLogRow {
     colSodiumMg: sodiumMg,
     colSaturatedFatG: saturatedFatG,
     colCholesterolMg: cholesterolMg,
+    colProductRef: productRef,
+    colIsEstimate: isEstimate,
+    colLoggedByConnector: loggedByConnector,
   };
 
   FoodLogRow copyWith({
@@ -3187,6 +3202,9 @@ class FoodLogRow {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    String? productRef,
+    bool? isEstimate,
+    bool? loggedByConnector,
   }) => FoodLogRow(
     id: id ?? this.id,
     userId: userId ?? this.userId,
@@ -3206,6 +3224,9 @@ class FoodLogRow {
     sodiumMg: sodiumMg ?? this.sodiumMg,
     saturatedFatG: saturatedFatG ?? this.saturatedFatG,
     cholesterolMg: cholesterolMg ?? this.cholesterolMg,
+    productRef: productRef ?? this.productRef,
+    isEstimate: isEstimate ?? this.isEstimate,
+    loggedByConnector: loggedByConnector ?? this.loggedByConnector,
   );
 }
 
@@ -8408,6 +8429,7 @@ class SessionPlanRow {
   static const String colUpdatedAt = 'updated_at';
   static const String colWaitBetweenSteps = 'wait_between_steps';
   static const String colCheckinLabel = 'checkin_label';
+  static const String colFromClubTemplate = 'from_club_template';
 
   final String id;
   final String authorId;
@@ -8421,6 +8443,7 @@ class SessionPlanRow {
   final DateTime updatedAt;
   final bool waitBetweenSteps;
   final String? checkinLabel;
+  final bool fromClubTemplate;
 
   const SessionPlanRow({
     required this.id,
@@ -8435,6 +8458,7 @@ class SessionPlanRow {
     required this.updatedAt,
     required this.waitBetweenSteps,
     this.checkinLabel,
+    required this.fromClubTemplate,
   });
 
   factory SessionPlanRow.fromJson(Map<String, dynamic> json) => SessionPlanRow(
@@ -8450,6 +8474,7 @@ class SessionPlanRow {
     updatedAt: parseIsoStrictRequired(json['updated_at'], 'updated_at'),
     waitBetweenSteps: (json['wait_between_steps'] as bool?) ?? false,
     checkinLabel: json['checkin_label'] as String?,
+    fromClubTemplate: (json['from_club_template'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8465,6 +8490,7 @@ class SessionPlanRow {
     colUpdatedAt: updatedAt.toIso8601String(),
     colWaitBetweenSteps: waitBetweenSteps,
     colCheckinLabel: checkinLabel,
+    colFromClubTemplate: fromClubTemplate,
   };
 
   SessionPlanRow copyWith({
@@ -8480,6 +8506,7 @@ class SessionPlanRow {
     DateTime? updatedAt,
     bool? waitBetweenSteps,
     String? checkinLabel,
+    bool? fromClubTemplate,
   }) => SessionPlanRow(
     id: id ?? this.id,
     authorId: authorId ?? this.authorId,
@@ -8493,6 +8520,7 @@ class SessionPlanRow {
     updatedAt: updatedAt ?? this.updatedAt,
     waitBetweenSteps: waitBetweenSteps ?? this.waitBetweenSteps,
     checkinLabel: checkinLabel ?? this.checkinLabel,
+    fromClubTemplate: fromClubTemplate ?? this.fromClubTemplate,
   );
 }
 

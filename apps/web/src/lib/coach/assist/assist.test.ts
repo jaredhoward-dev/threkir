@@ -115,7 +115,7 @@ function stub(opts: StubOpts = {}) {
 						{ id: 'p1', name: 'Spring half', goal_event: 'half', goal_distance_m: 21097, goal_time_seconds: 6000, start_date: '2026-10-01', end_date: '2027-01-01' },
 					],
 					plan_weeks: [{ id: 'w1' }],
-					plan_workouts: [{ scheduled_date: '2026-11-11', kind: 'easy', target_distance_m: 8000, target_duration_seconds: null, target_pace_sec_per_km: null, completed_at: null, skipped_at: null }],
+					plan_workouts: [{ scheduled_date: '2026-11-11', kind: 'easy', target_distance_m: 8000, target_duration_seconds: null, target_pace_sec_per_km: null, completed_run_id: null, manually_completed: true, completed_at: '2026-11-11T08:00:00Z', skipped_at: null }],
 					runs: [{ started_at: '2026-11-09T07:00:00Z', distance_m: 10000, duration_s: 3000, activity_type: 'run' }],
 				};
 				const chain: Record<string, unknown> = {};
@@ -323,6 +323,24 @@ test('the context the builder assembles passes its own registry', async () => {
 		'upcoming_workouts',
 	]);
 	assert.deepEqual((ctx.thread as { from: string }[]).map((t) => t.from), ['coach', 'athlete']);
+});
+
+test('a workout is done by its run or by hand, never by completed_at (issue #1672 J1)', async () => {
+	const s = stub();
+	const ctx = await buildCoachAssistContext(s.factory() as never, {
+		coachId: COACH,
+		athleteId: ATHLETE,
+		mode: 'plan_tweak',
+		request: null,
+		today: '2026-11-10',
+		consentVersion: 1,
+		linkedSince: null,
+	});
+	const [workout] = ctx.upcoming_workouts as Record<string, unknown>[];
+	assert.equal(workout.completed, true);
+	for (const raw of ['completed_at', 'completed_run_id', 'manually_completed']) {
+		assert.equal(raw in workout, false, raw);
+	}
 });
 
 test('the client reads each refusal as the state the panel shows', async () => {

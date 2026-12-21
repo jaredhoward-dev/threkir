@@ -18,6 +18,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/runs_screen.dart';
 import '../lib/widgets/activity_timeline_list.dart';
+import 'pump_until.dart';
 
 /// Fake client: signed in, no remote runs. The History timeline is now built
 /// from the LOCAL stores (not `fetchActivities`), so the test seeds those
@@ -70,12 +71,29 @@ class _HydrationProbeApi extends ApiClient {
   }
 
   @override
-  Future<List<FoodLogRow>> fetchFoodLog({
-    required DateTime from,
-    required DateTime to,
-  }) async {
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async {
     throw StateError('probe: server unavailable');
   }
+}
+
+/// A meal dated weeks back, as one Claude logs for a runner, is on the server
+/// and not on the phone.
+class _OldMealApi extends _HydrationProbeApi {
+  @override
+  Future<List<FoodLogRow>> fetchRecentFoodLog({required int limit}) async => [
+        FoodLogRow.fromJson({
+          'id': 'old-meal',
+          'user_id': 'u1',
+          'item_name': 'Back-dated wrap',
+          'started_at': DateTime.now()
+              .toUtc()
+              .subtract(const Duration(days: 25))
+              .toIso8601String(),
+          'is_public': false,
+          'last_modified_at': DateTime.now().toUtc().toIso8601String(),
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        }),
+      ];
 }
 
 void main() {
@@ -319,6 +337,14 @@ void main() {
     await pump(tester, withGym: true, api: api);
     expect(api.gymFetches, greaterThan(0),
         reason: 'History should hydrate the gym store on mount');
+  });
+
+  testWidgets('History shows a meal dated more than a week back',
+      (tester) async {
+    await pump(tester, withGym: true, api: _OldMealApi());
+    await pumpUntil(tester, () => tester.any(find.text('Back-dated wrap')),
+        describe: 'the hydrate to bring the meal in');
+    expect(find.text('Back-dated wrap'), findsOneWidget);
   });
 
   // A failed read is not an empty result. Both hops used to be swallowed into

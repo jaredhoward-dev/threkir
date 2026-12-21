@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
     show EdgeFadeScroll, EdgeFadeScrollState, EmptyState, ListSkeleton, ProgressBar;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/plan_app_change_api.dart';
+import '../lib/plan_draft_start.dart';
 import '../lib/plan_labels.dart' show starterStartDate;
 import '../lib/screens/plan_library_screen.dart';
 import '../lib/screens/plans_screen.dart';
@@ -150,7 +152,7 @@ TrainingPlanRow _queuedPlan(int days) =>
         goalEvent: 'distance_full');
 
 Future<void> _pumpSignedIn(WidgetTester tester, _FakeTraining training,
-    {double textScale = 1.0}) async {
+    {double textScale = 1.0, PlanAppChangeApi? planAppChangeApi}) async {
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -160,11 +162,51 @@ Future<void> _pumpSignedIn(WidgetTester tester, _FakeTraining training,
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: PlansScreen(training: training, apiClient: _SignedInApi()),
+      home: PlansScreen(
+          training: training,
+          apiClient: _SignedInApi(),
+          planAppChangeApi: planAppChangeApi),
     ),
   );
   await tester.pump();
   await tester.pump();
+}
+
+class _DraftsApi implements PlanAppChangeApi {
+  int reads = 0;
+  final started = <String>[];
+
+  @override
+  Future<List<PlanAppChangeRow>> changes(String planId) async => const [];
+  @override
+  Future<List<PlanAppDraftRow>> openDrafts(String planId, DateTime now) async =>
+      const [];
+  @override
+  Future<void> undo(String changeId) async {}
+  @override
+  Future<void> discardDraft(String draftId) async {}
+  @override
+  Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async {
+    reads++;
+    return [
+        WholePlanDraftRow(
+          id: 'wp-1',
+          appName: 'Claude',
+          verdict: 'ok',
+          summary: planDraftSummary({'name': 'Drafted base'}, const []),
+          reasons: const [],
+        ),
+      ];
+  }
+
+  @override
+  Future<PlanDraftStartResult?> startWholePlan(String draftId,
+      {required bool confirmed}) async {
+    started.add(draftId);
+    return const PlanDraftStartResult('started', 'plan-new');
+  }
+  @override
+  Future<void> discardWholePlan(String draftId) async {}
 }
 
 /// Tall enough that a ListView builds every card the test names.
@@ -792,5 +834,57 @@ void main() {
       expect(starterStartDate('c25k', DateTime(2026, 10, 14, 18)),
           DateTime(2026, 10, 15));
     });
+  });
+
+  group('PlansScreen — plans a connected app drafted', () {
+    testWidgets('show above the list with Start plan', (tester) async {
+      _tallView(tester);
+      await _pumpSignedIn(tester, _FakeTraining([_plan('p1', 'Base', 'active', DateTime(2026, 12, 1), DateTime(2027, 2, 1))]),
+          planAppChangeApi: _DraftsApi());
+      expect(find.text('Drafted base'), findsOneWidget);
+      expect(find.byKey(const ValueKey('whole-plan-start-wp-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('plans-summary')), findsOneWidget);
+    });
+
+    testWidgets('show with no plans yet, above the starters', (tester) async {
+      _tallView(tester);
+      await _pumpSignedIn(tester, _FakeTraining([]),
+          planAppChangeApi: _DraftsApi());
+      expect(find.byKey(const ValueKey('whole-plan-start-wp-1')), findsOneWidget);
+    });
+
+    for (final (name, before, after) in [
+      ('with plans', ['p1'], ['p1']),
+      ('with none yet', <String>[], <String>[]),
+      ('as the first plan arrives', <String>[], ['p1']),
+    ]) {
+      testWidgets('a refresh while Start is asking does not lose the tap: $name',
+          (tester) async {
+        _tallView(tester);
+        List<TrainingPlanRow> rows(List<String> ids) => [
+              for (final id in ids)
+                _plan(id, 'Base', 'active', _days(-15), _days(68)),
+            ];
+        final training = _FakeTraining(rows(before));
+        final api = _DraftsApi();
+        await _pumpSignedIn(tester, training, planAppChangeApi: api);
+        await tester.tap(find.byKey(const ValueKey('whole-plan-start-wp-1')));
+        await tester.pumpAndSettle();
+
+        final reads = api.reads;
+        training.plans = rows(after);
+        training.serverMayHaveChanged();
+        await tester.pump();
+        await tester.pump();
+        expect(api.reads, reads + 1);
+
+        await tester.tap(find.descendant(
+            of: find.byType(AlertDialog), matching: find.text('Start plan')));
+        await tester.pumpAndSettle();
+        expect(api.started, ['wp-1']);
+        expect(find.text('Plan started.'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+      });
+    }
   });
 }

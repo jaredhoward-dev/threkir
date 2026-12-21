@@ -15,29 +15,38 @@
 /// imports it.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
-import type { Database } from '../_shared/database.ts';
+import type { Database, Json } from '../_shared/database.ts';
 import { publishableKey } from '../_shared/api_keys.ts';
-import { withSentry } from '../_shared/sentry.ts';
+import { reportSafeFailure, withSentry } from '../_shared/sentry.ts';
+import { parseAgeState } from './age_gate.ts';
 import { makeMcpHandler, type SessionCheck } from './handler.ts';
+import type { RunMotion } from './run_tools.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
-import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
-import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
+import type { MarkedDoneRow, PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
+import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
-import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
-import { foodWriteFailure, loggedFood } from './food_writes.ts';
-import { type ManualRunResult, type MoveWorkoutResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
+import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
+import { foodRow, foodWriteFailure } from './food_writes.ts';
+import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
+import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
+import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
+import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
+import type { WholePlanDraftReply } from './plan_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
 /// Claude's own discovery and token calls time out at 10 s; leave room.
 const AUTH_CHECK_TIMEOUT_MS = 5_000;
 
-const SESSION_PLAN_COLUMNS = 'id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at';
+const SESSION_PLAN_COLUMNS =
+  'id, title, discipline, equipment, est_duration_min, is_public, club_id, from_club_template, created_at, updated_at';
 
-/// No extended nutrients, `is_public` or `external_id`: the tool reports the
-/// day's calories and macros and what was eaten, nothing more.
-const FOOD_LOG_COLUMNS = 'id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g';
+/// No `is_public` or `external_id`: the tool reports what was eaten and its
+/// nutrients, nothing more.
+const FOOD_LOG_COLUMNS =
+  'id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g, cholesterol_mg, is_estimate, logged_by_connector';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 
@@ -86,49 +95,68 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'settings_read_failed');
     return data;
   },
-  listActivePlans: async (token, userId) => {
-    const { data, error } = await userClient(token)
-      .from('training_plans')
-      .select('id, name, goal_event, goal_distance_m, goal_time_seconds, start_date, end_date, days_per_week, trimmed_at')
-      .eq('user_id', userId)
-      .eq('status', 'active')
-      .eq('is_template', false)
-      .order('start_date', { ascending: true });
+  // Both plan reads are RPCs, not table reads: the connector's role holds no
+  // grant on a workout's free text or step bag, and the functions withhold
+  // heart rate and any run from an excluded source before a row reaches here
+  // (decisions § 3105). They answer only for the token's own user.
+  listPlans: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_training_plans');
     if (error) throw new Error(error.code ?? 'plans_read_failed');
     return (data ?? []) as PlanRow[];
   },
-  listPlanWorkouts: async (token, userId, { planIds, fromIso, toIso, raceOnly }) => {
-    let q = userClient(token)
-      .from('plan_workouts')
-      .select(
-        'id, scheduled_date, kind, target_distance_m, target_duration_seconds, target_pace_sec_per_km, pace_zone, race_name, race_priority, completed_at, skipped_at, plan_weeks!inner(plan_id, week_index, phase, training_plans!inner(user_id))',
-      )
-      .in('plan_weeks.plan_id', planIds)
-      .eq('plan_weeks.training_plans.user_id', userId)
-      .gte('scheduled_date', fromIso)
-      .lte('scheduled_date', toIso)
-      .order('scheduled_date', { ascending: true })
-      .limit(1000);
-    if (raceOnly) q = q.eq('kind', 'race');
-    const { data, error } = await q;
+  listPlanWorkouts: async (token, _userId, { planIds, fromIso, toIso, raceOnly }) => {
+    const { data, error } = await userClient(token).rpc('mcp_plan_workouts', {
+      p_plan_ids: planIds,
+      p_from: fromIso,
+      p_to: toIso,
+      p_race_only: raceOnly,
+    });
     if (error) throw new Error(error.code ?? 'plan_workouts_read_failed');
-    return (data ?? []).map(({ plan_weeks: wk, ...w }) => ({
-      ...w,
-      plan_id: wk.plan_id,
-      week_index: wk.week_index,
-      phase: wk.phase,
-    })) as PlanWorkoutRow[];
+    return (data ?? []) as PlanWorkoutRow[];
   },
-  // The inner join on runs drops a record whose run came from a health
-  // platform (or was deleted), so no health-platform figure leaves here.
-  listPersonalRecords: async (token, userId) => {
-    const { data, error } = await userClient(token)
-      .from('personal_records')
-      .select('distance, best_time_s, achieved_at, runs!inner(source)')
-      .eq('user_id', userId)
-      .not('runs.source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`);
+  // The connector's other run facts come through definer functions, each
+  // answering one question about the token's own user: they need columns and
+  // `runs.metadata` the role is never granted (decisions § 3106).
+  listPersonalRecords: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_personal_records');
     if (error) throw new Error(error.code ?? 'personal_records_read_failed');
-    return (data ?? []).map(({ distance, best_time_s, achieved_at }) => ({ distance, best_time_s, achieved_at })) as PersonalRecordRow[];
+    return (data ?? []) as PersonalRecordRow[];
+  },
+  hiddenRunCounts: async (token, { fromDay, toDay }) => {
+    const { data, error } = await userClient(token).rpc('mcp_hidden_run_counts', { p_from: fromDay, p_to: toDay });
+    if (error) throw new Error(error.code ?? 'hidden_run_counts_read_failed');
+    return data ?? [];
+  },
+  markedDoneWorkouts: async (token, { fromDay, toDay }) => {
+    const { data, error } = await userClient(token).rpc('mcp_marked_done_workouts', { p_from: fromDay, p_to: toDay });
+    if (error) throw new Error(error.code ?? 'marked_done_read_failed');
+    return (data ?? []) as MarkedDoneRow[];
+  },
+  handEnteredRuns: async (token, runIds) => {
+    const { data, error } = await userClient(token).rpc('mcp_hand_entered_runs', { p_run_ids: runIds });
+    if (error) throw new Error(error.code ?? 'hand_entered_runs_read_failed');
+    return new Set((data ?? []).map((r) => r.run_id));
+  },
+  getRun: async (token, userId, runId) => {
+    const { data, error } = await userClient(token)
+      .from('runs')
+      .select('id, started_at, activity_type, distance_m, duration_s, elevation_gain_m, is_dnf, source')
+      .eq('user_id', userId)
+      .eq('id', runId)
+      .not('source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)
+      .maybeSingle();
+    if (error) throw new Error(error.code ?? 'run_read_failed');
+    return data as RunRow | null;
+  },
+  getRunLaps: async (token, runId) => {
+    const { data, error } = await userClient(token).rpc('mcp_run_laps', { p_run_id: runId });
+    if (error) throw new Error(error.code ?? 'run_laps_read_failed');
+    return (data ?? []).map((r) => r.lap);
+  },
+  runMotion: async (token, runIds) => {
+    const { data, error } = await userClient(token).rpc('mcp_run_motion', { p_run_ids: runIds });
+    if (error) throw new Error(error.code ?? 'run_motion_read_failed');
+    return new Map((data ?? []).map((r): [string, RunMotion] => [r.run_id, r]));
   },
   // An RPC, not a `gym_workouts` read: the connector's role holds no grant on
   // `metadata`, which also carries the gym runner's step results and drafts.
@@ -155,27 +183,39 @@ const handler = makeMcpHandler({
   ownSessionPlanTitles: async (token, userId, planIds) => {
     const { data, error } = await userClient(token)
       .from('session_plans')
-      .select('id, title')
+      .select('id, title, club_id, from_club_template')
       .eq('author_id', userId)
       .in('id', planIds);
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
-    return new Map((data ?? []).map((p) => [p.id, p.title]));
+    return new Map((data ?? []).map((p) => [p.id, { title: p.title, written_by: planAuthor(p) }]));
   },
+  // The RPC because the role cannot read gym_workouts.metadata, which names
+  // the plan a session followed.
   listSessionPlans: async (token, userId, { limit }) => {
-    const { data, error } = await userClient(token)
-      .from('session_plans')
-      .select(SESSION_PLAN_COLUMNS)
-      .eq('author_id', userId)
-      .order('updated_at', { ascending: false })
-      .limit(limit);
-    if (error) throw new Error(error.code ?? 'session_plans_read_failed');
-    return (data ?? []) as SessionPlanRow[];
+    const client = userClient(token);
+    const [plans, usage] = await Promise.all([
+      client
+        .from('session_plans')
+        .select(SESSION_PLAN_COLUMNS)
+        .eq('author_id', userId)
+        .order('updated_at', { ascending: false })
+        .limit(limit),
+      client.rpc('mcp_session_plan_usage'),
+    ]);
+    if (plans.error) throw new Error(plans.error.code ?? 'session_plans_read_failed');
+    if (usage.error) throw new Error(usage.error.code ?? 'gym_workouts_read_failed');
+    const followed = new Map((usage.data ?? []).map((u) => [u.plan_id, u]));
+    return (plans.data ?? []).map((p) => ({
+      ...p,
+      last_followed_at: followed.get(p.id)?.last_followed_at ?? null,
+      times_followed: followed.get(p.id)?.times_followed ?? 0,
+    })) satisfies SessionPlanListRow[];
   },
   getSessionPlan: async (token, userId, planId, { maxItems }) => {
     const { data, error } = await userClient(token)
       .from('session_plans')
       .select(
-        `${SESSION_PLAN_COLUMNS}, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue)`,
+        `${SESSION_PLAN_COLUMNS}, wait_between_steps, blocks:session_plan_blocks(id, position, name, rounds, rest_between_s, rest_between_rounds_s), items:session_plan_items(id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue)`,
       )
       .eq('author_id', userId)
       .eq('id', planId)
@@ -209,6 +249,12 @@ const handler = makeMcpHandler({
     });
     if (error) throw new Error(error.code ?? 'audit_write_failed');
   },
+  reportFailure: (where, error) => reportSafeFailure('mcp', where, error),
+  readAgeState: async (token) => {
+    const { data, error } = await userClient(token).rpc('connector_age_state');
+    if (error) throw new Error(error.code ?? 'age_state_read_failed');
+    return parseAgeState(data);
+  },
   nutrition: {
     // A narrow boolean for the token's own user (migration
     // 20280219100000): the connector role is never granted get_my_profile(),
@@ -231,6 +277,57 @@ const handler = makeMcpHandler({
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
       return (data ?? []) as FoodLogRow[];
     },
+    // The database works the targets out and returns no body metric: the role
+    // holds no grant on body_metrics, user_profiles or the settings bag.
+    readNutritionTargets: async (token, day) => {
+      const { data, error } = await userClient(token).rpc('mcp_nutrition_targets', { p_day: day });
+      if (error) throw new Error(error.code ?? 'nutrition_targets_read_failed');
+      return data as unknown as NutritionTargetsRow | null;
+    },
+    readWaterIntake: async (token, day) => {
+      const { data, error } = await userClient(token).rpc('mcp_water_intake', { p_day: day });
+      if (error) throw new Error(error.code ?? 'water_intake_read_failed');
+      return data as { drunk_ml: number | null } | null;
+    },
+  },
+  // Gym log and routines through two definer functions (decisions § 3118).
+  gym: {
+    readTrainingPrefs: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_training_prefs').maybeSingle();
+      if (error) throw new Error(error.code ?? 'training_prefs_read_failed');
+      return data;
+    },
+    listGymWorkouts: async (token, { fromIso, toExclusiveIso, limit }) => {
+      const { data, error } = await userClient(token).rpc('mcp_gym_workouts', {
+        p_from: fromIso,
+        p_to: toExclusiveIso,
+        p_limit: limit,
+      });
+      if (error) throw new Error(error.code ?? 'gym_workouts_read_failed');
+      return (data ?? []) as unknown as GymWorkoutRow[];
+    },
+    listGymRoutines: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_gym_routines');
+      if (error) throw new Error(error.code ?? 'gym_routines_read_failed');
+      return (data ?? []) as unknown as GymRoutineRow[];
+    },
+  },
+  // Off unless the `mcp_gym_write` feature flag is on (decisions § 3118).
+  gymWrites: {
+    createRoutine: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_create_gym_routine', { payload: payload as unknown as Json })
+        .single();
+      if (error) throw gymWriteFailure(error, 'gym_routine_create_failed');
+      const row = data as { id: string; repeated: boolean };
+      return { routine_id: row.id, repeated: row.repeated === true };
+    },
+    deleteRoutine: async (token, routineId) => {
+      const { data, error } = await userClient(token).rpc('mcp_delete_gym_routine', { p_id: routineId }).single();
+      if (error) throw gymWriteFailure(error, 'gym_routine_delete_failed');
+      const row = data as { id: string; title: string; workouts_kept: number };
+      return { routine_id: row.id, title: row.title, workouts_kept: row.workouts_kept };
+    },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
   // The role holds no table write privilege: each write is one SECURITY
@@ -240,8 +337,8 @@ const handler = makeMcpHandler({
     createPlan: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_create_session_plan', { payload }).single();
       if (error) throw planWriteFailure(error, 'session_plan_create_failed');
-      const row = data as { id: string; updated_at: string };
-      return { plan_id: row.id, updated_at: row.updated_at } satisfies PlanWriteResult;
+      const row = data as { id: string; updated_at: string; repeated: boolean };
+      return { plan_id: row.id, updated_at: row.updated_at, repeated: row.repeated === true } satisfies PlanCreateResult;
     },
     updatePlan: async (token, planId, expectedUpdatedAt, payload) => {
       const { data, error } = await userClient(token)
@@ -259,23 +356,44 @@ const handler = makeMcpHandler({
     },
   },
   // Off unless both `mcp_food_write` and `mcp_food_log` are on (decisions
-  // § 3044). public.mcp_log_food checks the session, both flags, health-data
-  // consent and the payload, and writes only the token user's rows.
+  // § 3044, § 3109). Each definer function checks the session, both flags,
+  // health-data consent and the payload, and writes only the token user's rows.
   foodWrites: {
     logFood: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
       if (error) throw foodWriteFailure(error);
-      const rows = (data ?? []) as Record<string, unknown>[];
-      return { logged: rows.map(loggedFood), repeated: rows.length > 0 && rows[0].repeated === true };
+      const rows = data ?? [];
+      return { logged: rows.map((r) => foodRow(r.entry)), repeated: rows.length > 0 && rows[0].repeated === true };
+    },
+    updateFoodEntry: async (token, entryId, changes) => {
+      const { data, error } = await userClient(token).rpc('mcp_update_food_entry', { p_id: entryId, changes });
+      if (error) throw foodWriteFailure(error);
+      const r = data as { entry: unknown; previous: unknown };
+      return { entry: foodRow(r.entry), previous: foodRow(r.previous) };
+    },
+    deleteFoodEntry: async (token, entryId) => {
+      const { data, error } = await userClient(token).rpc('mcp_delete_food_entry', { p_id: entryId });
+      if (error) throw foodWriteFailure(error);
+      return { deleted: foodRow(data), repeated: (data as { repeated?: unknown } | null)?.repeated === true };
     },
   },
   // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):
-  // the same pattern as the plan writes, through two definer functions.
+  // the same pattern as the plan writes, through a definer function.
   trainingWrites: {
     logManualRun: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_manual_run', { payload }).single();
       if (error) throw trainingWriteFailure(error, 'manual_run_create_failed');
-      const row = data as { id: string; started_at: string; is_public: boolean; followers_only: boolean; repeated: boolean };
+      const row = data as {
+        id: string;
+        started_at: string;
+        is_public: boolean;
+        followers_only: boolean;
+        repeated: boolean;
+        refusal: string | null;
+      };
+      // The function answers a clash rather than raising it, so the day's
+      // slot it spent is kept (decisions § 3114).
+      if (row.refusal) throw new TrainingWriteError('MCPV1', row.refusal);
       return {
         run_id: row.id,
         started_at: row.started_at,
@@ -283,18 +401,64 @@ const handler = makeMcpHandler({
         repeated: row.repeated === true,
       } satisfies ManualRunResult;
     },
-    movePlannedWorkout: async (token, workoutId, newDate) => {
-      const { data, error } = await userClient(token)
-        .rpc('mcp_move_planned_workout', { p_workout_id: workoutId, p_new_date: newDate })
-        .single();
-      if (error) throw trainingWriteFailure(error, 'planned_workout_move_failed');
-      const row = data as { workout_id: string; from_date: string; to_date: string; swapped_workout_id: string | null };
-      return {
-        workout_id: row.workout_id,
-        from_date: row.from_date,
-        to_date: row.to_date,
-        swapped_workout_id: row.swapped_workout_id,
-      } satisfies MoveWorkoutResult;
+  },
+  // get_goals always; set_goals only while `mcp_goal_write` is on (decisions
+  // § 3119). Both read and write the settings bag only through these two.
+  goals: {
+    read: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_get_goals');
+      if (error) throw trainingWriteFailure(error, 'goals_read_failed');
+      return data as unknown as GoalsRow;
+    },
+    set: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_set_goals', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'goals_write_failed');
+      return data as unknown as GoalChangeReply;
+    },
+  },
+  // Same flag (decisions § 3113). The three functions answer jsonb, shaped
+  // for the runner in plan_change_tools.ts.
+  planChanges: {
+    draft: async (token, operations, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_draft_plan_change', {
+        p_operations: operations as unknown as Json,
+        ...(planId === null ? {} : { p_plan_id: planId }),
+      });
+      if (error) throw trainingWriteFailure(error, 'plan_change_draft_failed');
+      return data as unknown as DraftReply;
+    },
+    save: async (token, draftId, { confirmed, applyWithoutCoach }) => {
+      const { data, error } = await userClient(token).rpc('mcp_save_plan_change', {
+        p_draft_id: draftId,
+        p_confirmed: confirmed,
+        p_apply_without_coach: applyWithoutCoach,
+      });
+      if (error) throw trainingWriteFailure(error, 'plan_change_save_failed');
+      return data as unknown as SaveReply;
+    },
+    undo: async (token, changeId) => {
+      const { data, error } = await userClient(token).rpc('mcp_undo_plan_change', { p_change_id: changeId });
+      if (error) throw trainingWriteFailure(error, 'plan_change_undo_failed');
+      return data as unknown as UndoReply;
+    },
+  },
+  // Same flag (decisions § 3115): a whole plan is drafted here and started
+  // only by the runner in the app.
+  planDrafts: {
+    draft: async (token, plan, weeks, overlap, requestId) => {
+      const { data, error } = await userClient(token).rpc('mcp_draft_training_plan', {
+        p_plan: plan as unknown as Json,
+        p_weeks: weeks as unknown as Json,
+        p_overlap: overlap,
+        p_request_id: requestId,
+      });
+      if (error) throw trainingWriteFailure(error, 'training_plan_draft_failed');
+      return data as unknown as WholePlanDraftReply;
+    },
+    discard: async (token, draftId) => {
+      const { data, error } = await userClient(token).rpc('mcp_discard_training_plan_draft', { p_draft_id: draftId });
+      if (error) throw trainingWriteFailure(error, 'training_plan_discard_failed');
+      return data as unknown as { draft_id: string; status: string };
     },
   },
 });

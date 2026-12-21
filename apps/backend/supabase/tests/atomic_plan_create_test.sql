@@ -3,7 +3,7 @@
 -- workouts in one transaction, and the clone RPCs take the same p_overlap.
 
 begin;
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -117,7 +117,7 @@ select throws_ok(
 
 -- 5. trim ends the overlapped plan the day before and writes everything.
 select lives_ok(
-  $$ select create_training_plan(plan, weeks, 'trim') from apc_args where label = 'overlapping' $$,
+  $$ select create_training_plan(plan, weeks, 'trim', true) from apc_args where label = 'overlapping' $$,
   'an overlapping create with trim succeeds'
 );
 reset role;
@@ -133,6 +133,11 @@ select is(
   'the new plan is the caller''s, active, generated, for its goal, with blank notes collapsed to null'
 );
 select is(
+  (select row(goal_distance_m, goal_time_seconds, days_per_week)::text from training_plans where name = 'Autumn half'),
+  row(21097.50::numeric(10,2), 6300, 4)::text,
+  'with the goal distance, goal time and days a week it was sent'
+);
+select is(
   (select array_agg(row(w.week_index, wo.kind, wo.race_name, wo.race_priority)::text order by w.week_index)
    from training_plans p join plan_weeks w on w.plan_id = p.id join plan_workouts wo on wo.week_id = w.id
    where p.name = 'Autumn half'),
@@ -146,7 +151,7 @@ select is(
 delete from training_plans where name = 'Autumn half';
 set local role authenticated;
 select lives_ok(
-  $$ select create_training_plan(plan, weeks, 'replace') from apc_args where label = 'starts_before' $$,
+  $$ select create_training_plan(plan, weeks, 'replace', true) from apc_args where label = 'starts_before' $$,
   'an overlapping create with replace succeeds'
 );
 reset role;

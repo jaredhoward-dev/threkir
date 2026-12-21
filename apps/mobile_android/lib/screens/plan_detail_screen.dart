@@ -11,8 +11,10 @@ import '../adaptive_fitness_flag.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../widgets/confirm_destructive.dart';
+import '../widgets/plan_app_changes.dart';
 import '../widgets/plan_change_requests.dart';
 import '../widgets/plan_details_sheet.dart';
+import '../plan_app_change_api.dart';
 import '../plan_repace.dart';
 import '../plan_bulk_ops.dart' show shiftIsoDate;
 import '../plan_race_date.dart';
@@ -47,6 +49,7 @@ import '../race_taper.dart';
 import '../social_service.dart' show ClubView, RecentRunRow, SocialService;
 import '../metrics.dart';
 import '../goal_time.dart' show formatGoalTimeS, formatRaceGoalTimeS;
+import '../server_refresh.dart';
 import '../training.dart';
 import '../training_labels.dart';
 import '../training_load.dart';
@@ -158,6 +161,9 @@ class PlanDetailScreen extends StatefulWidget {
   /// (decisions § 2382). Null uses the app's, when one is initialised.
   final ApiClient? planChangeApi;
 
+  /// What connected apps drafted or saved on this plan. Null reads Supabase.
+  final PlanAppChangeApi? planAppChangeApi;
+
   /// Clock for every "today" this screen derives. The adherence surfaces are
   /// windowed on the days of the current week that have already ended, so on
   /// a Monday nothing has and the banner correctly does not render -- which
@@ -204,6 +210,7 @@ class PlanDetailScreen extends StatefulWidget {
     this.viewerIdOverride,
     this.runStore,
     this.planChangeApi,
+    this.planAppChangeApi,
     this.now = DateTime.now,
     this.cyclePlanConfig = readCyclePlanConfig,
     this.openResume = false,
@@ -224,6 +231,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
 
   late final ApiClient? _planChangeApi = widget.planChangeApi ??
       (ApiClient.isInitialized ? ApiClient() : null);
+  late final PlanAppChangeApi? _planAppChangeApi = widget.planAppChangeApi ??
+      (ApiClient.isInitialized ? SupabasePlanAppChangeApi() : null);
   List<PlanWeekRow> _weeks = const [];
   Map<String, List<PlanWorkoutRow>> _byWeek = const {};
   bool _loading = true;
@@ -299,12 +308,14 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scheduleMidnight();
+    widget.training.serverChanges.addListener(_onServerChange);
     _load();
     _loadDisclosure();
   }
 
   @override
   void dispose() {
+    widget.training.serverChanges.removeListener(_onServerChange);
     WidgetsBinding.instance.removeObserver(this);
     _midnight?.cancel();
     _scroll.dispose();
@@ -436,6 +447,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     setState(() => _disclosure = {..._disclosure, key: open});
     unawaited(writeDisclosureState(
         kPlanDetailDisclosureScope, _viewerId(), _disclosure));
+  }
+
+  /// Only over content already on screen: the first read is still the page's.
+  void _onServerChange() {
+    if (!mounted || _loading) return;
+    unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -1421,7 +1438,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final l10n = AppLocalizations.of(context);
     final workouts = [
       for (final w in _byWeek.values.expand((x) => x))
-        RestartWorkout(kind: w.kind, scheduledDate: toIsoDate(w.scheduledDate)),
+        RestartWorkout(
+            kind: w.kind,
+            scheduledDate: toIsoDate(w.scheduledDate),
+            skipped: w.skippedAt != null),
     ];
     final startIso = await showDialog<String>(
       context: context,
@@ -2276,7 +2296,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         ],
       ],
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () => pullToRefresh(_load),
         child: contentColumn(context, body, maxWidth: _kExpandedBodyMaxWidth),
       ),
     );
@@ -2306,6 +2326,17 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             key: ValueKey('plan-changes-${p.id}'),
             api: _planChangeApi,
             planId: p.id,
+            onChanged: _load,
+          ),
+        ],
+        if (_planAppChangeApi case final ai? when _isOwner(p)) ...[
+          const SizedBox(height: 8),
+          PlanAppChangesSection(
+            key: ValueKey('plan-app-changes-${p.id}'),
+            api: ai,
+            planId: p.id,
+            reloadOn: widget.training.serverChanges,
+            now: widget.now,
             onChanged: _load,
           ),
         ],
@@ -2453,10 +2484,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
             .toList()
           ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate)))
         .firstOrNull;
-    final raceToday = planRaceCountdown(
-                toIsoDate(p.startDate), toIsoDate(p.endDate), today)
-            .kind ==
-        PlanRaceCountdownKind.raceDay;
+    final raceToday = toIsoDate(p.endDate) == today &&
+        raceCountdownDate(_planRacesFor(p), today, today) == today;
 
     Widget card({
       required Key key,
@@ -3095,10 +3124,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
     final today = toIsoDate(widget.now());
     final goalDistanceM = heroRace != null ? heroRace.distanceM : p.goalDistanceM;
     final goalTimeSec = heroRace != null ? heroRace.goalTimeSec : p.goalTimeSeconds;
-    final raceIso = heroRace?.date ?? toIsoDate(p.endDate);
-    final countdown =
-        planRaceCountdown(toIsoDate(p.startDate), raceIso, today);
-    final relation = NextRaceCard.relation(l10n, countdown);
+    final raceIso =
+        raceCountdownDate(_planRacesFor(p), toIsoDate(p.endDate), today);
+    final countdown = raceIso == null
+        ? null
+        : planRaceCountdown(toIsoDate(p.startDate), raceIso, today);
+    final relation =
+        countdown == null ? '' : NextRaceCard.relation(l10n, countdown);
     final notStarted = _notStarted(p);
     final coachId = p.assignedByCoachId;
     final assigned = coachId != null && coachId != _viewerId();
@@ -3130,7 +3162,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
       if (relation.isNotEmpty)
         _pill(theme, relation,
             key: const Key('planDetailCountdown'),
-            emphasised: countdown.kind == PlanRaceCountdownKind.raceDay),
+            emphasised: countdown?.kind == PlanRaceCountdownKind.raceDay),
       if (p.status == 'paused')
         _pill(theme, l10n.planDetailPausedChip,
             key: const Key('planDetailPaused'), icon: Icons.pause),
@@ -3181,9 +3213,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                                     'value': formatFixed(
                                         p.vdot!, 1, activeLocaleTag)
                                   })),
-                        _chip(theme, Icons.event,
-                            formatDateMed(parseIsoDate(raceIso), tag),
-                            key: const Key('planDetailRaceDate')),
+                        // No date when the race on the end date was skipped
+                        // and none is left: the hero names no race day.
+                        if (raceIso != null)
+                          _chip(theme, Icons.event,
+                              formatDateMed(parseIsoDate(raceIso), tag),
+                              key: const Key('planDetailRaceDate')),
                       ],
                     ),
                     const SizedBox(height: 6),

@@ -26,6 +26,9 @@
 		logRecipe,
 		fetchHealthDataConsented,
 		isFoodConsentRequiredError,
+		fetchWaterIntake,
+		adjustWaterIntake,
+		importDeviceWater,
 		fetchNutritionPlansWithError,
 		fetchNutritionPlansByIds,
 		fetchMyNutritionAssignmentsWithError,
@@ -76,11 +79,11 @@
 		entryTimestampFor,
 		isDiaryToday,
 		isoDateOf,
+		latestDiaryDate,
 		msUntilNextLocalMidnight,
 		resolveDiaryDate,
 		stepDiaryDate,
 		trailingDates,
-		waterDayKey,
 	} from '#lib/nutrition/diary_day.ts';
 	import { formatDate } from '#lib/format/time.ts';
 	import type { FoodMacros } from '#lib/nutrition/food_search.ts';
@@ -88,6 +91,8 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { formatDecimal } from '#lib/format/number.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { moveDeviceWater } from '#lib/nutrition/water_move.ts';
+	import { WaterDays, waterQueueKey, withTabLock, type WaterDayView } from '#lib/nutrition/water_days.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -106,6 +111,8 @@
 	let viewDate = $state(isoDateOf(new Date()));
 	let todayIso = $state(isoDateOf(new Date()));
 	let yesterdayIso = $state(stepDiaryDate(isoDateOf(new Date()), -1, new Date()));
+	// Tomorrow when an entry is dated there, else today; null until asked.
+	let latestDay = $state<string | null>(null);
 	let authReady = $state(false);
 	// Deliberately plain `let`, not `$state`: the URL effect below writes them
 	// and must not re-run on its own writes.
@@ -119,7 +126,9 @@
 	let targets = $state<NutritionTargets | null>(null);
 	let exerciseKcal = $state(0);
 	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number }[]>([]);
-	let waterMl = $state(0);
+	let waterByDay = $state<Record<string, WaterDayView>>({});
+	const waterMl = $derived(waterByDay[viewDate]?.ml ?? null);
+	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
 	let weightKg = $state<number | null>(null);
 	let exerciseMinutes = $state(0);
 
@@ -163,13 +172,6 @@
 	const consumed = $derived<FoodMacros>(sumMacros(entries));
 	const groups = $derived<MealSlotGroup<FoodEntry>[]>(groupByMealSlot(entries));
 
-	function waterStorageKey(): string {
-		// User-scoped (issue #231): a shared browser profile's next account
-		// must not inherit — or increment — the prior account's water count.
-		// Day-scoped by the viewed day, so stepping back shows that day's count.
-		return `water_ml_${auth.user?.id ?? 'anon'}_${waterDayKey(viewDate)}`;
-	}
-
 	function litres(ml: number): string {
 		return formatDecimal(ml / 1000, 2, currentLocale()).replace(/[.,]?0+$/, '');
 	}
@@ -180,8 +182,24 @@
 			loading = false;
 			return;
 		}
+		void openWater(auth.user.id).send();
 		authReady = true;
 	});
+
+	/// Claude can log a meal up to a day ahead, so the diary opens tomorrow when
+	/// something is there. A failed read leaves today as the last day.
+	async function probeLatestDay() {
+		const now = new Date();
+		const today = isoDateOf(now);
+		const ahead = diaryWindow(
+			isoDateOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)),
+		);
+		const res = ahead
+			? await fetchFoodLogWithError(ahead.startIso, ahead.endIso).catch(() => null)
+			: null;
+		if (isoDateOf(new Date()) !== today) return;
+		latestDay = latestDiaryDate(res?.entries.map((e) => e.started_at) ?? [], now);
+	}
 
 	// The URL owns which day is shown, so a back-filled day is linkable and the
 	// browser's back button steps days. `?date=` is resolved fail-closed —
@@ -189,16 +207,27 @@
 	$effect(() => {
 		const requested = page.url.searchParams.get(DIARY_DATE_PARAM);
 		const now = new Date();
-		todayIso = isoDateOf(now);
-		yesterdayIso = stepDiaryDate(todayIso, -1, now);
-		const next = resolveDiaryDate(requested, now);
+		const today = isoDateOf(now);
+		todayIso = today;
+		yesterdayIso = stepDiaryDate(today, -1, now);
+		// A later day can only be answered once the probe has been.
+		if (latestDay === null && requested !== null && requested > today) {
+			if (authReady) untrack(() => void probeLatestDay());
+			return;
+		}
+		const next = resolveDiaryDate(requested, now, latestDay ?? today);
 		viewDate = next;
 		if (!authReady || next === loadedDate) return;
 		loadedDate = next;
 		// The fetch is a side effect of the URL changing, not a dependency of it:
 		// untracked so `load`'s own synchronous reads (`viewDate`, the auth store)
 		// cannot re-arm the effect that just wrote them.
-		untrack(() => void load());
+		untrack(
+			() =>
+				void load().then(() => {
+					if (latestDay === null) void probeLatestDay();
+				}),
+		);
 	});
 
 	// The effect above is the ONLY thing that recomputed the day, and it fires on
@@ -229,8 +258,10 @@
 			// Re-resolved from the URL, not stepped from `viewDate`: a bare
 			// `/nutrition` means "today" and must follow the clock onto the new day,
 			// while an explicit past `?date=` stays exactly where it is and only
-			// changes its label. Writing these does not re-arm the effect above —
-			// it reads neither.
+			// changes its label. `latestDay` does re-run the effect above, which
+			// finds this day already loaded.
+			latestDay = iso;
+			void probeLatestDay();
 			const next = resolveDiaryDate(page.url.searchParams.get(DIARY_DATE_PARAM), now);
 			if (next !== viewDate) {
 				viewDate = next;
@@ -243,7 +274,10 @@
 
 	onMount(() => {
 		const onVisibility = () => {
-			if (document.visibilityState === 'visible') syncDay();
+			if (document.visibilityState === 'visible') {
+				syncDay();
+				sendWater();
+			}
 		};
 		document.addEventListener('visibilitychange', onVisibility);
 		armRollover(new Date());
@@ -388,8 +422,8 @@
 				protein: Math.round(proByDay.get(iso) ?? 0),
 			}));
 
-			const stored = localStore()?.getItem(waterStorageKey()) ?? null;
-			waterMl = stored ? Number(stored) || 0 : 0;
+			await loadWater(day);
+			if (!current()) return;
 
 			await loadTemplates();
 			await loadRecipes();
@@ -432,10 +466,11 @@
 	let prevDayBtn = $state<HTMLButtonElement | null>(null);
 
 	async function stepForward() {
-		const next = stepDiaryDate(viewDate, 1, new Date());
-		// Landing on today disables the button that was just pressed, which would
-		// drop focus to the document body. Hand it to its sibling instead.
-		const willDisable = next === todayIso;
+		const last = latestDay ?? todayIso;
+		const next = stepDiaryDate(viewDate, 1, new Date(), last);
+		// Landing on the last day disables the button that was just pressed, which
+		// would drop focus to the document body. Hand it to its sibling instead.
+		const willDisable = next === last;
 		await goToDay(next);
 		if (willDisable) prevDayBtn?.focus();
 	}
@@ -608,22 +643,72 @@
 		}
 	}
 
+	// Water lives on the account (decisions § 3121). The page is behind the
+	// sign-in guard, so there is no signed-out count to keep.
+	let water: WaterDays | null = null;
+	let waterUserId: string | null = null;
+
+	function openWater(userId: string): WaterDays {
+		if (water && waterUserId === userId) return water;
+		waterByDay = {};
+		waterUserId = userId;
+		const opened: WaterDays = new WaterDays({
+			userId,
+			store: localStore(),
+			now: () => new Date(),
+			newId: () => crypto.randomUUID(),
+			read: async (day) => (await fetchWaterIntake(day)) ?? 0,
+			moveFirst: async () => {
+				const store = localStore();
+				if (store) await moveDeviceWater(store, userId, importDeviceWater);
+			},
+			adjust: async (tap) => {
+				try {
+					return await adjustWaterIntake(userId, tap.day, tap.delta_ml, tap.id);
+				} catch (e) {
+					console.warn('water tap not saved', e);
+					throw e;
+				}
+			},
+			exclusive: (send) => withTabLock(navigator.locks, waterQueueKey(userId), send),
+			onchange: (day, view) => {
+				if (waterUserId === userId) waterByDay[day] = view;
+			},
+			onlost: (e) =>
+				showToast(m('nutrition.waterSaveFailed', { error: errorCopy(e, m, 'nutrition.waterSaveFailed') }), 'error'),
+		});
+		water = opened;
+		return opened;
+	}
+
+	function sendWater() {
+		void water?.send();
+	}
+
+	async function loadWater(day: string) {
+		const userId = auth.user?.id;
+		if (!userId) return;
+		const store = localStore();
+		if (store) {
+			try {
+				await moveDeviceWater(store, userId, importDeviceWater);
+			} catch (e) {
+				console.warn('water move failed', e);
+			}
+		}
+		try {
+			await openWater(userId).load(day);
+		} catch (e) {
+			console.warn('water read failed', e);
+		}
+	}
+
 	function addWater() {
-		waterMl += WATER_UNIT_ML;
-		saveWater();
+		void water?.change(viewDate, WATER_UNIT_ML);
 	}
 	function removeWater() {
-		waterMl = Math.max(0, waterMl - WATER_UNIT_ML);
-		saveWater();
-	}
-	// The count is this device's only record of the day's water, but a full
-	// or blocked storage must not stop the tap from counting on screen.
-	function saveWater() {
-		try {
-			localStore()?.setItem(waterStorageKey(), String(waterMl));
-		} catch (_) {
-			/* quota / private mode — the on-screen count stands */
-		}
+		if (!waterMl) return;
+		void water?.change(viewDate, -WATER_UNIT_ML);
 	}
 
 	// A logged entry is the app's most frequently deleted row and is
@@ -696,7 +781,7 @@
 	// The arc clamps at full, so an over day is invisible without this.
 	const calorieBudget = $derived(dayBudget?.calories ?? null);
 	const waterTargetMl = $derived(hydrationTargetMl(weightKg, exerciseMinutes));
-	const waterBudget = $derived(hydrationBudget(waterMl, waterTargetMl));
+	const waterBudget = $derived(hydrationBudget(waterMl ?? 0, waterTargetMl));
 	const nutrientBudgets = $derived(
 		extendedNutrientBudgets(entries, extendedNutrientTargets(targets, exerciseMinutes)),
 	);
@@ -738,7 +823,7 @@
 	);
 
 	const isViewingToday = $derived(viewDate === todayIso);
-	const canGoForward = $derived(viewDate < todayIso);
+	const canGoForward = $derived(viewDate < (latestDay ?? todayIso));
 	const dayLabel = $derived(
 		isViewingToday
 			? m('dash.today')
@@ -747,6 +832,8 @@
 				: formatDate(viewDate),
 	);
 </script>
+
+<svelte:window ononline={sendWater} onstorage={(e) => water?.storageChanged(e.key, e.oldValue)} />
 
 <svelte:head><title>{m('nutrition.heading')} — Threkir</title></svelte:head>
 
@@ -951,31 +1038,41 @@
 			<NutritionAdherencePanel {adherence} isToday={isViewingToday} />
 		{/if}
 
-		{@const drunkPips = Math.round(waterMl / WATER_UNIT_ML)}
+		{@const drunkPips = Math.round((waterMl ?? 0) / WATER_UNIT_ML)}
 		{@const pipCount = Math.max(8, Math.round(waterTargetMl / WATER_UNIT_ML), drunkPips)}
 		<section class="card-elevated water-card">
 			<SectionHeader label={m('nutrition.water')} class="nutrition-card-head">
 				{#snippet trailing()}
 					<div class="budget-head" aria-live="polite">
-						<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
-						{#if waterBudget.reached}
-							<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
-						{:else}
-							<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
+						{#if waterMl !== null}
+							<span class="water-amount">{litres(waterMl)} / {litres(waterTargetMl)} L</span>
+							{#if waterBudget.reached}
+								<span class="budget-chip budget-on" data-testid="water-budget">{m('nutrition.waterGoalReached')}</span>
+							{:else}
+								<span class="budget-chip budget-left" data-testid="water-budget">{m('nutrition.waterRemaining', { n: litres(waterBudget.remainingMl) })}</span>
+							{/if}
 						{/if}
 					</div>
 				{/snippet}
 			</SectionHeader>
-			<div class="water-controls">
-				<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} aria-label={m('nutrition.waterRemove')}>−</button>
-				<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
-					{#each Array(pipCount) as _, i (i)}
-						<span class="water-pip" class:filled={i < drunkPips}></span>
-					{/each}
+			{#if waterFailed}
+				<p class="section-hint" role="alert" data-testid="water-load-failed">
+					<span class="material-symbols hint-icon" aria-hidden="true">error</span>
+					{m('nutrition.waterLoadFailed')}
+					<button class="btn btn-outline btn-sm" type="button" onclick={() => void loadWater(viewDate)}>{m('nutrition.retry')}</button>
+				</p>
+			{:else}
+				<div class="water-controls">
+					<button class="btn btn-outline btn-sm water-btn" type="button" onclick={removeWater} disabled={waterMl === null} aria-label={m('nutrition.waterRemove')}>−</button>
+					<div class="water-pips" class:water-pips-reached={waterBudget.reached} aria-hidden="true">
+						{#each Array(pipCount) as _, i (i)}
+							<span class="water-pip" class:filled={i < drunkPips}></span>
+						{/each}
+					</div>
+					<span class="water-units">{drunkPips} × 250 ml</span>
+					<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} disabled={waterMl === null} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
 				</div>
-				<span class="water-units">{drunkPips} × 250 ml</span>
-				<button class="btn btn-primary btn-sm water-btn" type="button" onclick={addWater} data-testid="add-water" aria-label={m('nutrition.waterAdd')}>＋</button>
-			</div>
+			{/if}
 		</section>
 
 		{#if nutrientBudgets.length > 0}
@@ -1158,7 +1255,7 @@
 								{#each g.entries as e (e.id)}
 									<li>
 										<div class="item-main">
-											<span class="item-name">{e.item_name}</span>
+											<span class="item-name">{e.item_name} {#if e.is_estimate}<span class="estimate-badge" title={m('nutrition.estimateHint')} data-testid="food-estimate">{m('nutrition.estimate')}</span>{/if}</span>
 											{#if e.protein_g || e.carbs_g || e.fat_g}
 												<span class="item-macros">
 													{#if e.protein_g}<span class="macro-chip macro-p">{e.protein_g}g P</span>{/if}{#if e.carbs_g}<span class="macro-chip macro-c">{e.carbs_g}g C</span>{/if}{#if e.fat_g}<span class="macro-chip macro-f">{e.fat_g}g F</span>{/if}
@@ -1793,6 +1890,16 @@
 	.meal-list li:last-child { border-bottom: none; }
 	.item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
 	.item-name { font-size: 0.95rem; color: var(--color-text); }
+	.estimate-badge {
+		display: inline-block;
+		font-size: var(--font-size-section-label);
+		font-weight: 600;
+		padding: 1px var(--space-sm);
+		border-radius: var(--radius-sm);
+		color: var(--color-text-secondary);
+		border: 1px dashed var(--color-border);
+		white-space: nowrap;
+	}
 	.item-macros { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 	.macro-chip {
 		font-size: var(--font-size-section-label);

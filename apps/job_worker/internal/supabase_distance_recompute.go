@@ -61,6 +61,45 @@ type RecordedTrackPoint struct {
 	// source switch or a continued run and opened a fresh one here, so the
 	// replay starts a fresh one too (replayRecordedTrack).
 	SegmentStart bool `json:"segmentStart,omitempty"`
+	// ElevationM / BaroElevationM are the GPS altitude and the phone's
+	// anchored barometric one. Only the climb reads them (runClimbM).
+	ElevationM     *float64 `json:"ele,omitempty"`
+	BaroElevationM *float64 `json:"baroEle,omitempty"`
+	// DistM is the recorder's cumulative credited distance, the axis the
+	// run page measures moving time and splits on (MovingTimeS, RealSplits).
+	DistM *float64 `json:"distM,omitempty"`
+}
+
+// UnmarshalJSON reads a point whose `ts` is empty or unreadable as one with no
+// time, as run_stats.ts does (Date.parse), so one bad string does not lose the
+// whole track.
+func (p *RecordedTrackPoint) UnmarshalJSON(b []byte) error {
+	type fields RecordedTrackPoint
+	aux := struct {
+		*fields
+		Timestamp json.RawMessage `json:"ts"`
+	}{fields: (*fields)(p)}
+	if err := json.Unmarshal(b, &aux); err != nil {
+		return err
+	}
+	p.Timestamp = trackTime(aux.Timestamp)
+	return nil
+}
+
+// trackTime is a stored `ts`, or nil when it names no instant. One without an
+// offset is taken as UTC: a track is written by one device, so the spans
+// between its points are the same.
+func trackTime(raw json.RawMessage) *time.Time {
+	var s string
+	if len(raw) == 0 || json.Unmarshal(raw, &s) != nil {
+		return nil
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			return &t
+		}
+	}
+	return nil
 }
 
 // ErrRunNotFound means the run named by a job payload no longer exists

@@ -139,6 +139,10 @@ typedef PlanWorkoutTargets = ({double? distanceM, int? paceSecPerKm});
 /// null end clears its column (decisions § 2092).
 typedef PlanWorkoutRange = ({int? min, int? max});
 
+/// A workout's new steps, written by [TrainingService.updateWorkout]; null
+/// [value] clears them.
+typedef PlanWorkoutSteps = ({WorkoutStructure? value});
+
 /// The `plan_workouts` patch [TrainingService.updateWorkout] sends. A null
 /// argument leaves its column alone, except inside [race] and [targets]:
 /// those write their columns as given, nulls included. A `rest` [kind]
@@ -154,7 +158,10 @@ typedef PlanWorkoutRange = ({int? min, int? max});
 /// `updatePlanWorkout`. [rpe] and [hr] write the effort and heart-rate
 /// ranges as given; a null argument leaves them alone, which is how the
 /// sheet keeps a bpm target it may not show (the deploy gate is off). A rest
-/// day clears both, since the table allows neither on one.
+/// day clears both, since the table allows neither on one. [steps] is given
+/// only when the steps change (`structureAfterTargetEdit`). A kind other than
+/// [fromKind] clears them here whatever was passed, as web's editor does; an
+/// easy, long or recovery run that keeps its kind keeps its steps.
 Map<String, dynamic> planWorkoutPatch({
   String? kind,
   String? fromKind,
@@ -163,6 +170,7 @@ Map<String, dynamic> planWorkoutPatch({
   PlanWorkoutRaceFields? race,
   PlanWorkoutRange? rpe,
   PlanWorkoutRange? hr,
+  PlanWorkoutSteps? steps,
 }) {
   final patch = <String, dynamic>{};
   if (kind != null) patch[PlanWorkoutRow.colKind] = kind;
@@ -200,6 +208,11 @@ Map<String, dynamic> planWorkoutPatch({
     if (hr != null) {
       patch[PlanWorkoutRow.colTargetHrMinBpm] = hr.min;
       patch[PlanWorkoutRow.colTargetHrMaxBpm] = hr.max;
+    }
+    if (kind != null && fromKind != null && kind != fromKind) {
+      patch[PlanWorkoutRow.colStructure] = null;
+    } else if (steps != null) {
+      patch[PlanWorkoutRow.colStructure] = steps.value?.toJson();
     }
   }
   if (notes != null) {
@@ -379,6 +392,41 @@ class TrainingService extends ChangeNotifier {
   /// methods can be driven without booting `Supabase.initialize`.
   @visibleForTesting
   TrainingService.withClient(SupabaseClient client) : _override = client;
+
+  /// Counts the times [serverMayHaveChanged] fired, for a screen that reloads
+  /// after its own writes and so does not listen to the service itself.
+  final ValueNotifier<int> serverChanges = ValueNotifier(0);
+
+  /// The plan may have changed somewhere else: every plan surface reads again
+  /// (`ServerRefresh`). [shareReadsOut] false after a change made from this
+  /// phone, which an overview read already out may predate.
+  void serverMayHaveChanged({bool shareReadsOut = true}) {
+    serverChanges.value++;
+    _keepOverviewRead = shareReadsOut;
+    try {
+      notifyListeners();
+    } finally {
+      _keepOverviewRead = false;
+    }
+  }
+
+  Future<ActivePlanOverview?>? _overviewRead;
+  DateTime? _overviewReadAt;
+  bool _keepOverviewRead = false;
+
+  /// How old a read still out may be and be shared on a refresh. Today starts
+  /// its own as the app resumes, just before the refresh tells everyone.
+  static const _sharedReadAge = Duration(seconds: 5);
+
+  @override
+  void notifyListeners() {
+    // A read that began before one of this service's own writes may predate it.
+    final at = _overviewReadAt;
+    final recent = at != null &&
+        DateTime.now().difference(at).abs() < _sharedReadAge;
+    if (!_keepOverviewRead || !recent) _overviewRead = null;
+    super.notifyListeners();
+  }
 
   Listenable? _runsLanded;
 
@@ -1104,9 +1152,26 @@ class TrainingService extends ChangeNotifier {
 
   /// The overview of the current plan — the one covering today, else the
   /// latest-ended — or, before any has started, of the queued one.
+  ///
+  /// Callers asking while a read is out share it: Home, Today, the Run tab and
+  /// Progress all ask on the same change.
   Future<ActivePlanOverview?> fetchActiveOverview() async {
     final uid = _uid;
     if (uid == null) return null;
+    final running = _overviewRead;
+    if (running != null && _overviewReadFor == uid) return running;
+    late final Future<ActivePlanOverview?> read;
+    read = _readActiveOverview(uid).whenComplete(() {
+      if (identical(_overviewRead, read)) _overviewRead = null;
+    });
+    _overviewReadAt = DateTime.now();
+    _overviewReadFor = uid;
+    return _overviewRead = read;
+  }
+
+  String? _overviewReadFor;
+
+  Future<ActivePlanOverview?> _readActiveOverview(String uid) async {
     try {
       // One deadline for the whole read, owned here rather than by each
       // caller, so a slow link still reaches the saved copy below.
@@ -1270,6 +1335,9 @@ class TrainingService extends ChangeNotifier {
             }
         ],
         'p_overlap': onOverlap.name,
+        // replace and trim are sent only after the overlap dialog, which
+        // names the plans they end: the runner's yes the RPC asks for.
+        'p_confirmed': onOverlap.name != 'refuse',
       });
     } catch (e, st) {
       Error.throwWithStackTrace(await _planCreateError(e, toIsoDate(startDate)), st);
@@ -1646,6 +1714,7 @@ class TrainingService extends ChangeNotifier {
     PlanWorkoutRaceFields? race,
     PlanWorkoutRange? rpe,
     PlanWorkoutRange? hr,
+    PlanWorkoutSteps? steps,
   }) async {
     final patch = planWorkoutPatch(
       kind: kind,
@@ -1655,6 +1724,7 @@ class TrainingService extends ChangeNotifier {
       race: race,
       rpe: rpe,
       hr: hr,
+      steps: steps,
     );
     if (patch.isEmpty) return;
     await _c.from(PlanWorkoutRow.table).update(patch).eq('id', workoutId);

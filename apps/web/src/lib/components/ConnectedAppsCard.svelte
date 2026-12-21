@@ -1,21 +1,22 @@
 <script lang="ts">
-	// Settings → Integrations: the OAuth clients the runner has let read their
+	// Settings → Integrations: the OAuth clients the runner has let use their
 	// training, from Supabase Auth's own grant list (issue #1650, decisions
-	// § 3032). Removing one is not reversible from here (the client has to run
-	// its sign-in again), so it confirms rather than offering undo.
+	// § 3032), one row per app (issue #1672 N4). Removing one is not reversible
+	// from here (the client has to run its sign-in again), so it confirms
+	// rather than offering undo.
 	import { onMount } from 'svelte';
-	import type { OAuthGrant } from '@supabase/supabase-js';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
+	import ConnectedAppAccess from '#lib/components/ConnectedAppAccess.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
-	import { listConnectedApps, revokeConnectedApp } from '#lib/oauth/consent.ts';
+	import { groupConnectedApps, listConnectedApps, revokeConnectedAppGroup, type ConnectedApp } from '#lib/oauth/consent.ts';
 
 	let loading = $state(true);
 	let loadFailed = $state(false);
-	let grants = $state<OAuthGrant[]>([]);
-	let confirming = $state<OAuthGrant | null>(null);
+	let apps = $state<ConnectedApp[]>([]);
+	let confirming = $state<ConnectedApp | null>(null);
 	let revoking = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
 
@@ -23,7 +24,7 @@
 		loading = true;
 		loadFailed = false;
 		try {
-			grants = await listConnectedApps(supabase);
+			apps = groupConnectedApps(await listConnectedApps(supabase));
 		} catch (e) {
 			console.error('connected apps: load failed', e);
 			loadFailed = true;
@@ -34,8 +35,6 @@
 
 	onMount(load);
 
-	const nameOf = (g: OAuthGrant) => g.client.name?.trim() || g.client.id;
-
 	function grantedOn(iso: string): string {
 		const d = new Date(iso);
 		if (Number.isNaN(d.getTime())) return iso;
@@ -43,25 +42,30 @@
 	}
 
 	async function revoke() {
-		const grant = confirming;
+		const app = confirming;
 		confirming = null;
-		if (!grant || revoking) return;
-		revoking = grant.client.id;
+		if (!app || revoking) return;
+		revoking = app.name;
 		actionError = null;
 		try {
-			await revokeConnectedApp(supabase, grant.client.id);
-			grants = grants.filter((g) => g.client.id !== grant.client.id);
-			showToast(m('connectedApps.revoked', { name: nameOf(grant) }), 'success');
-		} catch (e) {
-			console.error('connected apps: revoke failed', e);
-			actionError = m('connectedApps.revokeFailed');
+			const { revoked, error } = await revokeConnectedAppGroup(supabase, app.clientIds);
+			const left = app.clientIds.filter((id) => !revoked.includes(id));
+			apps = left.length === 0
+				? apps.filter((a) => a !== app)
+				: apps.map((a) => (a === app ? { ...a, clientIds: left } : a));
+			if (error) {
+				console.error('connected apps: revoke failed', error);
+				actionError = m('connectedApps.revokeFailed');
+			} else {
+				showToast(m('connectedApps.revoked', { name: app.name }), 'success');
+			}
 		} finally {
 			revoking = null;
 		}
 	}
 </script>
 
-<section class="card" data-testid="connected-apps-card">
+<section class="card" id="connected-apps" data-testid="connected-apps-card">
 	<h2>{m('connectedApps.heading')}</h2>
 	<p class="section-desc">{m('connectedApps.description')}</p>
 
@@ -70,23 +74,25 @@
 	{:else if loadFailed}
 		<p class="error" role="alert" data-testid="connected-apps-load-error">{m('connectedApps.loadFailed')}</p>
 		<button type="button" class="btn btn-outline btn-sm" onclick={load}>{m('connectedApps.retry')}</button>
-	{:else if grants.length === 0}
+	{:else if apps.length === 0}
 		<p class="section-hint" data-testid="connected-apps-empty">{m('connectedApps.empty')}</p>
 	{:else}
 		<ul class="apps" data-testid="connected-apps-list">
-			{#each grants as grant (grant.client.id)}
+			{#each apps as app (app.name)}
 				<li class="app" data-testid="connected-app-row">
 					<div class="info">
-						<span class="name">{nameOf(grant)}</span>
-						<span class="meta">{m('connectedApps.grantedOn', { date: grantedOn(grant.granted_at) })}</span>
-						<span class="meta">{m('connectedApps.access')}</span>
+						<span class="name">{app.name}</span>
+						<span class="meta">{m('connectedApps.grantedOn', { date: grantedOn(app.latestGrantedAt) })}</span>
+						{#if app.clientIds.length > 1}
+							<span class="meta" data-testid="connected-app-connections">{m('connectedApps.connections', { count: app.clientIds.length })}</span>
+						{/if}
 					</div>
 					<button
 						type="button"
 						class="btn btn-outline btn-sm danger"
-						onclick={() => (confirming = grant)}
+						onclick={() => (confirming = app)}
 						disabled={revoking !== null}
-						aria-busy={revoking === grant.client.id}
+						aria-busy={revoking === app.name}
 						data-testid="connected-app-revoke"
 					>
 						{m('connectedApps.revoke')}
@@ -94,6 +100,10 @@
 				</li>
 			{/each}
 		</ul>
+		<details class="access" data-testid="connected-apps-access">
+			<summary>{m('connectedApps.accessHeading')}</summary>
+			<ConnectedAppAccess />
+		</details>
 	{/if}
 
 	{#if actionError}
@@ -103,8 +113,8 @@
 
 <ConfirmDialog
 	open={confirming !== null}
-	title={confirming ? m('connectedApps.revokeTitle', { name: nameOf(confirming) }) : ''}
-	message={confirming ? m('connectedApps.revokeMessage', { name: nameOf(confirming) }) : ''}
+	title={confirming ? m('connectedApps.revokeTitle', { name: confirming.name }) : ''}
+	message={confirming ? m('connectedApps.revokeMessage', { name: confirming.name }) : ''}
 	confirmLabel={m('connectedApps.revoke')}
 	danger
 	onconfirm={revoke}
@@ -145,6 +155,15 @@
 	.meta {
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
+	}
+	.access {
+		margin-top: var(--space-sm);
+		font-size: 0.9rem;
+	}
+	.access summary {
+		cursor: pointer;
+		font-weight: 600;
+		padding: var(--space-xs) 0;
 	}
 	.danger {
 		color: var(--color-danger-text);

@@ -19,6 +19,8 @@ import 'package:ui_kit/ui_kit.dart'
         LoadingState,
         PrimaryAction;
 
+import '../plan_app_change_api.dart';
+import '../widgets/plan_app_changes.dart';
 import '../auth_error.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -27,6 +29,7 @@ import '../local_run_store.dart';
 import '../plan_labels.dart';
 import '../starter_plans.dart';
 import '../plan_calibration.dart' show PlanCalibration;
+import '../server_refresh.dart';
 import '../training_service.dart';
 import '../backend_timeout.dart';
 import '../fab_clearance.dart';
@@ -68,8 +71,15 @@ class PlansScreen extends StatefulWidget {
   /// gate (gated OFF by default). Null when no run store is in scope.
   final LocalRunStore? runStore;
 
+  /// Whole plans a connected app drafted, for Start plan. Null reads Supabase.
+  final PlanAppChangeApi? planAppChangeApi;
+
   const PlansScreen(
-      {super.key, required this.training, this.apiClient, this.runStore});
+      {super.key,
+      required this.training,
+      this.apiClient,
+      this.runStore,
+      this.planAppChangeApi});
 
   @override
   State<PlansScreen> createState() => _PlansScreenState();
@@ -78,9 +88,26 @@ class PlansScreen extends StatefulWidget {
 class _PlansScreenState extends State<PlansScreen> {
   List<TrainingPlanRow> _plans = const [];
   bool _loading = true;
+  bool _loadedOnce = false;
   _PlansLoadError? _error;
   _StatusFilter _filter;
   String? _creatingStarterId;
+  late final PlanAppChangeApi? _planAppChangeApi = widget.planAppChangeApi ??
+      (ApiClient.isInitialized ? SupabasePlanAppChangeApi() : null);
+
+  /// Global, so the section keeps its state (an open dialog, a start still
+  /// out) when a refresh takes the list from empty to its first plan.
+  final GlobalKey _draftsKey = GlobalKey();
+
+  Widget _aiDrafts() => switch (_planAppChangeApi) {
+        final api? => WholePlanDraftsSection(
+            key: _draftsKey,
+            api: api,
+            reloadOn: widget.training.serverChanges,
+            onStarted: (_) => _load(),
+          ),
+        null => const SizedBox.shrink(),
+      };
 
   @override
   void initState() {
@@ -131,9 +158,10 @@ class _PlansScreenState extends State<PlansScreen> {
     // A list already on screen stays there while it refreshes; a failed
     // refresh is a banner over it, as on plan detail, not an error page that
     // takes the plans away. The list reloads on every TrainingService change.
-    final refreshing = _plans.isNotEmpty;
+    // An empty list stays too: its drafts section may have a dialog open.
+    final refreshing = _loadedOnce;
     setState(() {
-      _loading = true;
+      _loading = !refreshing;
       _error = null;
     });
     try {
@@ -143,6 +171,7 @@ class _PlansScreenState extends State<PlansScreen> {
       setState(() {
         _plans = p;
         _loading = false;
+        _loadedOnce = true;
       });
     } catch (e, s) {
       debugPrint('PlansScreen._load failed: $e\n$s');
@@ -303,7 +332,7 @@ class _PlansScreenState extends State<PlansScreen> {
         onPressed: _openNewPlan,
       ),
       filters: _plans.isEmpty ? null : _filterBar(l10n),
-      onRefresh: _load,
+      onRefresh: () => pullToRefresh(_load),
       body: AsyncView<List<TrainingPlanRow>>(
         loading: _loading,
         error: _error,
@@ -319,6 +348,7 @@ class _PlansScreenState extends State<PlansScreen> {
           footer: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _aiDrafts(),
               _Starters(
                 today: DateTime.now(),
                 creatingId: _creatingStarterId,
@@ -392,9 +422,15 @@ class _PlansScreenState extends State<PlansScreen> {
           SizedBox(height: i == 0 ? 0 : AppInsets.itemGap),
       itemBuilder: (ctx, i) {
         if (i == 0) {
-          return ListSummary(
-            key: const ValueKey('plans-summary'),
-            text: l10n.plansCountMeta(shown.length, plans.length),
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _aiDrafts(),
+              ListSummary(
+                key: const ValueKey('plans-summary'),
+                text: l10n.plansCountMeta(shown.length, plans.length),
+              ),
+            ],
           );
         }
         final p = shown[i - 1];

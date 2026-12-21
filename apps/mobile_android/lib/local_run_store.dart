@@ -509,7 +509,8 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
   Future<Run> _save(Run run) async {
-    Run stamped = _withLastModified(_withCanonicalRoute(run), DateTime.now());
+    Run stamped = _withLastModified(
+        _withClimb(_withCanonicalRoute(run)), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
     // time. Prevents the cross-user contamination bug on a shared
     // device — when User A records a run, signs out, and User B
@@ -651,6 +652,10 @@ class LocalRunStore extends ChangeNotifier {
   /// synced copy with a pending edit takes the server row with the edit's
   /// fields laid on top, so the server's changes to every other field land,
   /// and the edit is re-based onto the row's `updated_at` and stays pending.
+  /// A synced copy the pulled row differs from only in its server
+  /// `updated_at` and a climb the copy already shows is kept as it is
+  /// ([pulledChangesOnlyClimb]), so the server's climb backfill does not
+  /// rewrite every run file of a long history (decisions § 3107, § 3124).
   /// Any other copy is replaced by the server row outright. Either way a
   /// local track survives a pulled row that carries none (tracks live in
   /// Storage and are lazy-loaded); an out-of-window copy is hydrated for it
@@ -678,6 +683,9 @@ class LocalRunStore extends ChangeNotifier {
             now),
         windowedOut: windowedOut,
       );
+    }
+    if (local != null && pulledChangesOnlyClimb(local: local, pulled: run)) {
+      return null;
     }
     final merged = (run.track.isEmpty && local != null && local.track.isNotEmpty)
         ? _withTrack(run, local.track)
@@ -890,6 +898,27 @@ class LocalRunStore extends ChangeNotifier {
       source: run.source,
       externalId: run.externalId,
       metadata: run.metadata,
+      createdAt: run.createdAt,
+    );
+  }
+
+  /// [run] carrying its climb under the key the list, the week and the recap
+  /// read, the key a pulled run carries it on (`ApiClient._runFromRow`). A run
+  /// that already states one, or whose track has no altitude, is unchanged.
+  static Run _withClimb(Run run) {
+    if (run.metadata?[MetadataKeys.elevationM] != null) return run;
+    final climb = storableRunClimbMetres(run.track, run.source);
+    if (climb == null) return run;
+    return Run(
+      id: run.id,
+      startedAt: run.startedAt,
+      duration: run.duration,
+      distanceMetres: run.distanceMetres,
+      track: run.track,
+      routeId: run.routeId,
+      source: run.source,
+      externalId: run.externalId,
+      metadata: {...?run.metadata, MetadataKeys.elevationM: climb},
       createdAt: run.createdAt,
     );
   }
@@ -2480,4 +2509,30 @@ Future<Map<String, dynamic>?> _readInProgress(String path) async {
     'header': header,
     'waypoints': waypoints,
   };
+}
+
+/// Whether [pulled] differs from the synced [local] copy only in what the
+/// server's climb backfill changes: `updated_at`, and a climb [local] already
+/// shows. Then rewriting the file would change nothing the phone reads. The
+/// copy keeps its older `server_updated_at`, so the next edit's swap misses
+/// once and re-reads the row, as for any change made elsewhere.
+bool pulledChangesOnlyClimb({required Run local, required Run pulled}) {
+  if (local.id != pulled.id ||
+      local.startedAt != pulled.startedAt ||
+      local.source != pulled.source ||
+      local.externalId != pulled.externalId) {
+    return false;
+  }
+  if (pulled.track.isNotEmpty) return false;
+  final lm = local.metadata ?? const <String, dynamic>{};
+  final pm = pulled.metadata ?? const <String, dynamic>{};
+  for (final key in const [MetadataKeys.trackUrl, MetadataKeys.hrSeriesUrl]) {
+    if (lm[key] != pm[key]) return false;
+  }
+  final changed = changedRunFields(local, pulled)
+    ..remove(RunEditField.metadata(MetadataKeys.elevationM));
+  if (changed.isNotEmpty) return false;
+  final shown = RunSummary.fromRun(local, synced: true).elevationM;
+  final stated = pm[MetadataKeys.elevationM];
+  return shown != null && stated is num && stated.toDouble() == shown;
 }

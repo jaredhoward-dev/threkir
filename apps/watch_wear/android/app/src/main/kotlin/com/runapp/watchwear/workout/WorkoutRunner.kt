@@ -52,6 +52,10 @@ data class WorkoutReview(
     val planWorkoutId: String,
     val adherence: String,
     val steps: List<WorkoutStepResultRecord>,
+    /// The workout's `scheduled_date` as the watch held it when the run started
+    /// (`yyyy-MM-dd`), the phone's `metadata.plan_workout_date`. Null on a run
+    /// queued by an older build.
+    val planWorkoutDate: String? = null,
 ) {
     /// Exactly the shape `WorkoutStepResult.toJson` writes on the phone, which
     /// both run detail screens render (docs/backend/metadata.md).
@@ -178,7 +182,8 @@ class WorkoutRunner(val workout: PushedWorkout) {
 
         val warningHit = when {
             step.durationS != null -> step.durationS - secs <= 10 && step.durationS > 20
-            else -> step.distanceM!! - dist <= 50 && step.distanceM > 100
+            step.distanceM != null -> step.distanceM - dist <= 50 && step.distanceM > 100
+            else -> false
         }
         if (!firedWarning && warningHit) {
             firedWarning = true
@@ -196,6 +201,7 @@ class WorkoutRunner(val workout: PushedWorkout) {
 
         while (!isComplete) {
             val cur = steps[idx]
+            if (cur.isOpen) break
             val hit = if (cur.durationS != null) stepSecs >= cur.durationS else stepDistanceM >= cur.distanceM!!
             if (!hit) break
             out += advance(status = STATUS_COMPLETED, carryOvershoot = true)
@@ -211,11 +217,14 @@ class WorkoutRunner(val workout: PushedWorkout) {
     }
 
     /// Results so far, the step in progress included as `skipped` — the
-    /// crash-recovery shape the phone writes on every in-progress save.
+    /// crash-recovery shape the phone writes on every in-progress save. An
+    /// open step is complete however long it lasted.
     fun snapshotResults(): List<WorkoutStepResultRecord> {
         val out = results.toMutableList()
         if (!isComplete && hasTotals) {
-            out += resultFor(idx, steps[idx], stepDistanceM, stepElapsedS, STATUS_SKIPPED)
+            val step = steps[idx]
+            val status = if (step.isOpen) STATUS_COMPLETED else STATUS_SKIPPED
+            out += resultFor(idx, step, stepDistanceM, stepElapsedS, status)
         }
         return out
     }
@@ -226,7 +235,8 @@ class WorkoutRunner(val workout: PushedWorkout) {
     fun adherence(): String {
         val rs = snapshotResults()
         if (rs.isEmpty()) return "abandoned"
-        var short = rs.size < steps.size
+        // A session the phone cut to fit the watch was not run in full.
+        var short = rs.size < steps.size || (workout.totalSteps ?: 0) > steps.size
         for (r in rs) {
             if (r.status == STATUS_SKIPPED) {
                 short = true
@@ -244,6 +254,7 @@ class WorkoutRunner(val workout: PushedWorkout) {
 
     fun review(): WorkoutReview = WorkoutReview(
         planWorkoutId = workout.planWorkoutId,
+        planWorkoutDate = workout.scheduledDate.toString(),
         adherence = adherence(),
         steps = snapshotResults(),
     )
@@ -368,10 +379,13 @@ class WorkoutRunner(val workout: PushedWorkout) {
     }
 }
 
-/// The three `runs.metadata` keys a run started from a pushed workout carries,
+/// The `runs.metadata` keys a run started from a pushed workout carries,
 /// for `buildRunMetadata`.
 fun WorkoutReview.metadataEntries(): JsonObject = buildJsonObject {
     put("plan_workout_id", planWorkoutId)
+    // The date the workout carried here, so a run started on a workout
+    // moved since does not complete it (decisions § 3112).
+    if (planWorkoutDate != null) put("plan_workout_date", planWorkoutDate)
     put("workout_step_results", stepResultsJson())
     put("workout_adherence", adherence)
 }

@@ -15,6 +15,7 @@ import 'local_run_store.dart';
 import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
+import 'water_days.dart';
 
 /// Pushes unsynced runs to the backend whenever:
 ///
@@ -59,6 +60,10 @@ class SyncService with WidgetsBindingObserver {
   /// (decisions § 1938). Runs before the drains so a foreign row's refused
   /// push is gone before this cycle would send it.
   final ForeignRowCleanup? foreignRowCleanup;
+
+  /// Optional — when provided, every trigger but a run saved here also sends
+  /// the water taps still waiting on this phone (decisions § 3121).
+  final WaterDays? waterDays;
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   bool _syncing = false;
@@ -106,6 +111,7 @@ class SyncService with WidgetsBindingObserver {
     this.socialService,
     this.watchQueue,
     this.foreignRowCleanup,
+    this.waterDays,
   });
 
   void start() {
@@ -258,6 +264,9 @@ class SyncService with WidgetsBindingObserver {
   }
 
   Future<void> _trySync(String reason) async {
+    // Ahead of the gates: a run that keeps failing must not hold the water,
+    // which sends one tap at a time and never throws.
+    if (reason != 'local-save') unawaited(waterDays?.send());
     if (_syncing) return;
     if (!_backoffBypassReasons.contains(reason) && _isInBackoff()) {
       debugPrint('SyncService: in backoff, skipping ($reason)');

@@ -15,6 +15,7 @@ import { shiftIsoDate } from './plan_bulk_ops.ts';
 export interface RestartWorkout {
 	kind: string;
 	scheduled_date: string;
+	skipped_at?: string | null;
 }
 
 /// The same test `create_training_plan` applies: every workout a walk-run,
@@ -27,12 +28,13 @@ export function isWalkRunPlan(workouts: readonly RestartWorkout[]): boolean {
 }
 
 /// The earliest race on or after `todayIso`, which blocks a restart: moving
-/// the plan would move race day off the real date. Null when every race is
-/// behind the runner, or the plan has none.
+/// the plan would move race day off the real date. A race the runner skipped
+/// blocks nothing. Null when every race is behind the runner or skipped, or
+/// the plan has none.
 export function upcomingRaceIso(workouts: readonly RestartWorkout[], todayIso: string): string | null {
 	let best: string | null = null;
 	for (const w of workouts) {
-		if (w.kind !== 'race') continue;
+		if (w.kind !== 'race' || w.skipped_at != null) continue;
 		const d = daysBetweenIso(todayIso, w.scheduled_date);
 		if (d == null || d < 0) continue;
 		if (best == null || w.scheduled_date < best) best = w.scheduled_date;

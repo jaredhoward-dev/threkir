@@ -2,12 +2,13 @@ import { expect, test } from '../fixtures/test';
 
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { browserDateOf, noonOnBrowserDay, waterStorageKey } from '../fixtures/dates';
+import { browserDate, browserDateOf, noonOnBrowserDay } from '../fixtures/dates';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
+import { expectWaterSaved } from '../fixtures/water';
 import { hydrationTargetMl } from '../../src/lib/nutrition/hydration';
 
 /**
@@ -35,6 +36,8 @@ test.describe('/nutrition — manual log, render, water', () => {
 		const admin = getAdminClient();
 		const stamp = Date.now();
 		const item = `E2E Oats ${stamp}`;
+		// Water is kept on the account (decisions § 3121): start the day empty.
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 
 		await page.goto('/nutrition/log');
 
@@ -68,9 +71,13 @@ test.describe('/nutrition — manual log, render, water', () => {
 		// Water tracker increments by one 250 ml unit.
 		await page.getByTestId('add-water').click();
 		await expect(page.locator('.water-units')).toContainText('1 × 250 ml');
+		await expect
+			.poll(async () => (await admin.from('water_intake').select('ml').eq('user_id', USER_A.id).eq('day', browserDate()).maybeSingle()).data?.ml)
+			.toBe(250);
 
 		// Cleanup.
 		await admin.from('food_log').delete().eq('id', created![0].id);
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 	});
 
 	test('log food via the in-place modal on /nutrition (no navigation)', async ({ page }) => {
@@ -194,6 +201,61 @@ test.describe('/nutrition — manual log, render, water', () => {
 			await expect(detailItem.first()).toContainText('500 mg');
 		} finally {
 			await admin.from('food_log').delete().eq('id', created![0].id);
+		}
+	});
+
+	test('the same catalogue food logs twice, and its saved meal logs again', async ({ page }) => {
+		const admin = getAdminClient();
+		const stamp = Date.now();
+		const item = `E2E Repeat ${stamp}`;
+		const meal = `E2E Repeat meal ${stamp}`;
+		await page.route('**/world.openfoodfacts.org/**', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					products: [{ code: `${stamp}`, product_name: item, nutriments: { 'energy-kcal_100g': 100 } }]
+				})
+			})
+		);
+		const logged = () =>
+			readRows(
+				'food_log by user_id+item_name',
+				admin
+					.from('food_log')
+					.select('id, product_ref, external_id')
+					.eq('user_id', USER_A.id)
+					.eq('item_name', item)
+			);
+		try {
+			for (let i = 0; i < 2; i++) {
+				await page.goto('/nutrition/log');
+				await page.getByTestId('food-search').fill('repeat');
+				await page.getByRole('button', { name: item }).click();
+				await page.getByTestId('confirm-log').click();
+				await expect(page).toHaveURL(/\/nutrition$/, { timeout: 10_000 });
+			}
+			const rows = await logged();
+			expect(rows.map((r) => [r.product_ref, r.external_id])).toEqual([
+				[`off:${stamp}`, null],
+				[`off:${stamp}`, null]
+			]);
+
+			const { data: template } = await admin
+				.from('meal_templates')
+				.insert({ user_id: USER_A.id, name: meal, item_count: 1 })
+				.select('id')
+				.single();
+			await admin
+				.from('meal_template_items')
+				.insert({ template_id: template!.id, position: 0, item_name: item, external_id: `off:${stamp}` });
+			await page.goto('/nutrition');
+			const row = page.getByTestId('meal-templates').locator('.template-row', { hasText: meal });
+			await row.getByTestId('log-template').click();
+			await expect.poll(async () => (await logged()).length).toBe(3);
+		} finally {
+			await admin.from('food_log').delete().eq('user_id', USER_A.id).eq('item_name', item);
+			await admin.from('meal_templates').delete().eq('user_id', USER_A.id).eq('name', meal);
 		}
 	});
 
@@ -559,14 +621,15 @@ test.describe('/nutrition — budget chips on an isolated user', () => {
 		// One 250 ml add reduces the remaining by exactly one unit.
 		await page.getByTestId('add-water').click();
 		await expect(chip).toHaveText(`${(WATER_TARGET_ML - 250) / 1000} L left`);
+		await expectWaterSaved(user.id, 250);
 
-		// Drive the chip across the goal: seed the per-day counter to one unit
-		// below the target, reload, and the final add must flip the chip + pips
-		// to the reached state.
-		await page.evaluate(
-			({ key, ml }) => localStorage.setItem(key, String(ml)),
-			{ key: waterStorageKey(user.id), ml: WATER_TARGET_ML - 250 },
-		);
+		// Drive the chip across the goal: set the day's count on the account to
+		// one unit below the target, reload, and the final add must flip the
+		// chip + pips to the reached state.
+		const { error: waterErr } = await getAdminClient()
+			.from('water_intake')
+			.upsert({ user_id: user.id, day: browserDate(), ml: WATER_TARGET_ML - 250 });
+		if (waterErr) throw waterErr;
 		await page.reload();
 		await expect(chip).toHaveText('0.25 L left');
 		await page.getByTestId('add-water').click();

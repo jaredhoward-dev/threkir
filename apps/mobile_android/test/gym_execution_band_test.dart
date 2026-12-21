@@ -11,6 +11,7 @@ GymRunnerStep _step({
   int? repsMax,
   double? weightKg = 100,
   int? durationS,
+  double? percent,
 }) =>
     GymRunnerStep(
       exerciseName: name,
@@ -21,6 +22,7 @@ GymRunnerStep _step({
       targetRepsMax: repsMax,
       targetWeightKg: weightKg,
       targetDurationS: durationS,
+      targetPercent1rm: percent,
     );
 
 Future<void> _pumpBand(
@@ -51,6 +53,25 @@ Future<void> _pumpBand(
 
 void main() {
   group('GymExecutionBand', () {
+    testWidgets('a load set as a share of the max is shown', (tester) async {
+      await _pumpBand(
+        tester,
+        state: GymBandState(
+          step: _step(weightKg: null, percent: 72.5),
+          total: 3,
+          currentIndex: 0,
+          setNumber: 1,
+          setCount: 3,
+          restRemainingS: 0,
+          entered: false,
+          targetHit: false,
+          complete: false,
+          abandoned: false,
+        ),
+      );
+      expect(find.textContaining('5 × 72.5% of your max'), findsOneWidget);
+    });
+
     testWidgets('renders nothing when state is empty (no step + not complete)',
         (tester) async {
       await _pumpBand(tester, state: GymBandState.empty);

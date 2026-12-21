@@ -42,7 +42,7 @@ class TemplateSourceEntry {
     this.proteinG,
     this.carbsG,
     this.fatG,
-    this.externalId,
+    this.productRef,
   });
 
   final String itemName;
@@ -51,7 +51,7 @@ class TemplateSourceEntry {
   final double? proteinG;
   final double? carbsG;
   final double? fatG;
-  final String? externalId;
+  final String? productRef;
 }
 
 /// One item within a template draft. Mirrors a `meal_template_items` row
@@ -144,7 +144,7 @@ class TemplateLogInput {
     required this.proteinG,
     required this.carbsG,
     required this.fatG,
-    required this.externalId,
+    required this.productRef,
   });
 
   final String itemName;
@@ -153,7 +153,7 @@ class TemplateLogInput {
   final double? proteinG;
   final double? carbsG;
   final double? fatG;
-  final String? externalId;
+  final String? productRef;
 }
 
 /// The default slot for a template promoted from `entries`: the common slot
@@ -186,7 +186,7 @@ MealTemplateDraft templateFromEntries(
   for (final e in entries) {
     final itemName = e.itemName.trim();
     if (itemName.isEmpty) continue;
-    final ext = e.externalId;
+    final ref = e.productRef;
     items.add(MealTemplateDraftItem(
       position: items.length,
       itemName: itemName,
@@ -195,7 +195,7 @@ MealTemplateDraft templateFromEntries(
       proteinG: _numericOrNull(e.proteinG),
       carbsG: _numericOrNull(e.carbsG),
       fatG: _numericOrNull(e.fatG),
-      externalId: (ext != null && ext.isNotEmpty) ? ext : null,
+      externalId: (ref != null && ref.isNotEmpty) ? ref : null,
     ));
   }
   final trimmed = (name ?? '').trim();
@@ -229,7 +229,7 @@ List<TemplateLogInput> entriesFromTemplate(
         proteinG: it.proteinG,
         carbsG: it.carbsG,
         fatG: it.fatG,
-        externalId: it.externalId,
+        productRef: it.externalId,
       ),
   ];
 }
