@@ -196,3 +196,8 @@ test('the system prompt tells the model how a season context is shaped (issue #1
 	assert.match(COACH_SYSTEM_PROMPT, /each with its own `plan`, `plan_weeks` and `plan_workouts`/);
 	assert.match(planEditHandoffAddendum(true), /With a `season` in the context, use the `id` of the plan whose workouts the change touches; one link changes one plan\./);
 });
+
+test('the system prompt says a connected app made the changes in plan_app_changes (issue #1672 J4)', () => {
+	assert.match(COACH_SYSTEM_PROMPT, /`plan_app_changes` lists the recent changes a connected app/);
+	assert.match(COACH_SYSTEM_PROMPT, /not by the runner or their coach/);
+});

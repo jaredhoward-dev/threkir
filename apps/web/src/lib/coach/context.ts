@@ -19,6 +19,7 @@ import { dbError } from '../core/supabase_error';
 import { distinctExerciseCount } from '../gym/gym_prs';
 import { isKnownTimeZone, wallClockIn } from '../social/zoned_time';
 import { pickCurrentPlan, plansFollowing } from '../training/plan_current';
+import { loadPlanAppChanges } from './plan_app_changes_context';
 import type { CoachPlanScope } from './types';
 
 export type { CoachPlanScope };
@@ -143,6 +144,7 @@ export const COACH_CONTEXT_CONTAINERS: ReadonlyMap<string, 'object' | 'list' | '
 		['plan_weeks', 'list'],
 		['plan_workouts', 'list'],
 		['recent_runs', 'list'],
+		['plan_app_changes', 'list'],
 		['season', 'blocks'],
 	]);
 
@@ -267,6 +269,13 @@ export const COACH_CONTEXT_REGISTRY: Readonly<Record<string, CoachContextEntry>>
 	'plan_workouts.completed_at': PLAN_FIELD,
 	'plan_workouts.manually_completed': PLAN_FIELD,
 	'plan_workouts.skipped_at': PLAN_FIELD,
+	// What a connected app (Claude) changed on these plans and whether the
+	// runner undid it: plan history, so the plan bullet covers it.
+	'plan_app_changes.plan_id': PLAN_FIELD,
+	'plan_app_changes.app': PLAN_FIELD,
+	'plan_app_changes.made_at': PLAN_FIELD,
+	'plan_app_changes.undone_at': PLAN_FIELD,
+	'plan_app_changes.changes': PLAN_FIELD,
 	'recent_runs.id': RUN_FIELD,
 	'recent_runs.started_at': RUN_FIELD,
 	'recent_runs.distance_m': RUN_FIELD,
@@ -709,8 +718,22 @@ export async function buildContext(
 		return null;
 	})();
 
-	const [planBlocks, recentRuns, recentLifts, prefs, nutrition7d] =
-		await Promise.all([planLane, runsLane, liftsLane, settingsLane, nutritionLane]);
+	const planAppChangesLane = planLane.then((blocks) =>
+		loadPlanAppChanges(
+			supabase,
+			userId,
+			blocks.map((b) => String(b.plan.id)),
+		),
+	);
+
+	const [planBlocks, recentRuns, recentLifts, prefs, nutrition7d, planAppChanges] = await Promise.all([
+		planLane,
+		runsLane,
+		liftsLane,
+		settingsLane,
+		nutritionLane,
+		planAppChangesLane,
+	]);
 
 	// A season is sent as blocks so each week and workout stays with its plan;
 	// a single plan keeps the flat keys the Coach has always been sent.
@@ -742,6 +765,7 @@ export async function buildContext(
 			profile: profile ?? null,
 			runner_context: runnerContext,
 			...planContext,
+			plan_app_changes: planAppChanges,
 			recent_runs: recentRuns ?? [],
 			recent_lifts: recentLifts,
 			nutrition_7d: nutrition7d,

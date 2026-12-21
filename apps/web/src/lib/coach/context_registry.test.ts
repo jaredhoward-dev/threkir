@@ -91,6 +91,24 @@ function fullFixture(): Record<string, Record<string, unknown>[]> {
 				route_id: 'route-1',
 			}),
 		],
+		plan_changes: [
+			{
+				id: 'c1',
+				user_id: USER,
+				plan_id: 'p1',
+				client_id: 'app-1',
+				client_name: 'Claude',
+				changes: [
+					{
+						id: 'k1',
+						before: { scheduled_date: '2026-06-01', kind: 'easy', target_distance_m: 8_000, notes: 'hr 150' },
+						after: { scheduled_date: '2026-06-02', kind: 'easy', target_distance_m: 8_000, notes: 'hr 150' },
+					},
+				],
+				created_at: RECENT,
+				undone_at: null,
+			},
+		],
 		gym_workouts: [{ id: 'g1', user_id: USER, title: 'Pull', started_at: RECENT }],
 		gym_sets: [{ workout_id: 'g1', exercise_name: 'Row', reps: 5, weight_kg: 60 }],
 		food_log: [{ user_id: USER, started_at: RECENT, calories: 2_000, protein_g: 100, carbs_g: 250, fat_g: 70 }],
