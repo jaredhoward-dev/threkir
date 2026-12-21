@@ -354,7 +354,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
       const ids = rows.map((r) => r.id);
       const [byHand, motions] = rows.length === 0
         ? [new Set<string>(), new Map<string, RunMotion>()]
-        : await Promise.all([deps.handEnteredRuns(auth.token, ids), deps.runMotion(auth.token, ids)]);
+        : await Promise.all([deps.handEnteredRuns(auth.token, ids), deps.runMotion ? deps.runMotion(auth.token, ids) : new Map()]);
       const body = {
         from,
         to: day.todayIso,

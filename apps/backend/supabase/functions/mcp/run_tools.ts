@@ -20,7 +20,8 @@ export interface RunDetailDeps {
   handEnteredRuns: (token: string, runIds: string[]) => Promise<Set<string>>;
   /// mcp_run_motion: the stored moving time and splits of those of `runIds`
   /// that have current ones. A run missing from the map has none.
-  runMotion: (token: string, runIds: string[]) => Promise<Map<string, RunMotion>>;
+  /// Optional, like the gym and goal reads: a deps set without it reads none.
+  runMotion?: (token: string, runIds: string[]) => Promise<Map<string, RunMotion>>;
 }
 
 export interface RunMotion {
@@ -141,7 +142,7 @@ export function registerRunTools(
         deps.readTrainingPrefs(token, userId),
         deps.getRunLaps(token, row.id),
         deps.handEnteredRuns(token, [row.id]),
-        deps.runMotion(token, [row.id]),
+        deps.runMotion ? deps.runMotion(token, [row.id]) : Promise.resolve(new Map<string, RunMotion>()),
       ]);
       const motion = motions.get(row.id);
       const day = dayContext(prefs, now());
