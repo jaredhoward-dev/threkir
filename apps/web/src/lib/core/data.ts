@@ -15512,6 +15512,37 @@ export async function fetchFoodLog(fromIso: string, toIso: string): Promise<Food
 	return (await fetchFoodLogWithError(fromIso, toIso)).entries;
 }
 
+/// Millilitres of water logged on `day` (YYYY-MM-DD), or null when none was.
+export async function fetchWaterIntake(day: string): Promise<number | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const { data, error } = await supabase
+		.from(TABLES.water_intake)
+		.select('ml')
+		.eq('user_id', userId)
+		.eq('day', day)
+		.maybeSingle();
+	if (error) throw dbError(error);
+	return data?.ml ?? null;
+}
+
+/// Adds `deltaMl` (negative to remove) to `day`'s water and returns the new
+/// total. A change, never a total, so a stale device cannot overwrite a newer
+/// count (decisions § 3121).
+export async function adjustWaterIntake(day: string, deltaMl: number): Promise<number> {
+	const { data, error } = await supabase.rpc('adjust_water_intake', { p_day: day, p_delta_ml: deltaMl });
+	if (error) throw dbError(error);
+	return data;
+}
+
+/// Moves this device's own day counts to the account once; a day the account
+/// already holds keeps the larger count.
+export async function importDeviceWater(days: Record<string, number>): Promise<number> {
+	const { data, error } = await supabase.rpc('import_device_water', { p_days: days });
+	if (error) throw dbError(error);
+	return data;
+}
+
 export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntry> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('not signed in');

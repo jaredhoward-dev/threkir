@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import type { BrowserContext, Page } from '@playwright/test';
 
-import { browserDateOf, noonOnBrowserDay, waterStorageKey } from '../fixtures/dates';
+import { browserDate, browserDateOf, noonOnBrowserDay } from '../fixtures/dates';
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -35,6 +35,8 @@ test.describe('/nutrition — manual log, render, water', () => {
 		const admin = getAdminClient();
 		const stamp = Date.now();
 		const item = `E2E Oats ${stamp}`;
+		// Water is kept on the account (decisions § 3121): start the day empty.
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 
 		await page.goto('/nutrition/log');
 
@@ -68,9 +70,13 @@ test.describe('/nutrition — manual log, render, water', () => {
 		// Water tracker increments by one 250 ml unit.
 		await page.getByTestId('add-water').click();
 		await expect(page.locator('.water-units')).toContainText('1 × 250 ml');
+		await expect
+			.poll(async () => (await admin.from('water_intake').select('ml').eq('user_id', USER_A.id).eq('day', browserDate()).maybeSingle()).data?.ml)
+			.toBe(250);
 
 		// Cleanup.
 		await admin.from('food_log').delete().eq('id', created![0].id);
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 	});
 
 	test('log food via the in-place modal on /nutrition (no navigation)', async ({ page }) => {
@@ -615,13 +621,13 @@ test.describe('/nutrition — budget chips on an isolated user', () => {
 		await page.getByTestId('add-water').click();
 		await expect(chip).toHaveText(`${(WATER_TARGET_ML - 250) / 1000} L left`);
 
-		// Drive the chip across the goal: seed the per-day counter to one unit
-		// below the target, reload, and the final add must flip the chip + pips
-		// to the reached state.
-		await page.evaluate(
-			({ key, ml }) => localStorage.setItem(key, String(ml)),
-			{ key: waterStorageKey(user.id), ml: WATER_TARGET_ML - 250 },
-		);
+		// Drive the chip across the goal: set the day's count on the account to
+		// one unit below the target, reload, and the final add must flip the
+		// chip + pips to the reached state.
+		const { error: waterErr } = await getAdminClient()
+			.from('water_intake')
+			.upsert({ user_id: user.id, day: browserDate(), ml: WATER_TARGET_ML - 250 });
+		if (waterErr) throw waterErr;
 		await page.reload();
 		await expect(chip).toHaveText('0.25 L left');
 		await page.getByTestId('add-water').click();

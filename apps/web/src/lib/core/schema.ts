@@ -35,6 +35,7 @@ export const TABLES = {
 	gym_routine_exercises: 'gym_routine_exercises',
 	gym_routine_sets: 'gym_routine_sets',
 	food_log: 'food_log',
+	water_intake: 'water_intake',
 	meal_templates: 'meal_templates',
 	meal_template_items: 'meal_template_items',
 	recipes: 'recipes',
