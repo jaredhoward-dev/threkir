@@ -258,6 +258,73 @@ test('a run another tab added first counts as already here', async () => {
 	assert.deepEqual([out.imported, out.skipped, out.failed], [0, 1, 0]);
 });
 
+/// A FIT recorded on a treadmill: three heart-rate records with no position,
+/// and a session of 1800 s over 5000 m.
+function treadmillFit(): Uint8Array {
+	const chunks: Buffer[] = [];
+	const define = (local: number, global: number, fields: [number, number, number][]) => {
+		const def = Buffer.alloc(6 + fields.length * 3);
+		def[0] = 0x40 | local;
+		def.writeUInt16LE(global, 3);
+		def[5] = fields.length;
+		fields.forEach((f, i) => def.set(f, 6 + i * 3));
+		chunks.push(def);
+	};
+	const t0 = 1000000000;
+	define(0, 20, [[253, 4, 0x86], [3, 1, 0x02]]);
+	for (const [dt, bpm] of [[0, 140], [1, 150], [2, 160]] as const) {
+		const d = Buffer.alloc(6);
+		d.writeUInt32LE(t0 + dt, 1);
+		d[5] = bpm;
+		chunks.push(d);
+	}
+	define(1, 18, [[2, 4, 0x86], [5, 1, 0x00], [6, 1, 0x00], [7, 4, 0x86], [9, 4, 0x86]]);
+	const session = Buffer.alloc(15);
+	session[0] = 1;
+	session.writeUInt32LE(t0, 1);
+	session[5] = 1;
+	session[6] = 1;
+	session.writeUInt32LE(1800 * 1000, 7);
+	session.writeUInt32LE(5000 * 100, 11);
+	chunks.push(session);
+	const body = Buffer.concat(chunks);
+	const header = Buffer.alloc(12);
+	header[0] = 12;
+	header[1] = 0x10;
+	header.writeUInt16LE(2140, 2);
+	header.writeUInt32LE(body.length, 4);
+	header.write('.FIT', 8, 'ascii');
+	return new Uint8Array(Buffer.concat([header, body, Buffer.alloc(2)]));
+}
+
+test('a treadmill file comes in without a map, with its heart rate and Strava\'s distance and time', async () => {
+	const account = new Account();
+	const out = await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 4800 }]),
+			'activities/1.fit': treadmillFit(),
+		}),
+		account,
+	);
+	assert.deepEqual([out.imported, out.failed, out.missingMaps.items.length], [1, 0, 0]);
+	const { input } = account.runs[0];
+	assert.equal(input.track, undefined);
+	assert.deepEqual(input.hrSeries?.map((s) => s.bpm), [140, 150, 160]);
+	assert.deepEqual([input.distance_m, input.duration_s], [4800, 1800]);
+});
+
+test('a treadmill file gives the distance when the csv row has none', async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([{ id: '1', file: 'activities/1.fit', metres: 0 }]),
+			'activities/1.fit': treadmillFit(),
+		}),
+		account,
+	);
+	assert.equal(account.runs[0].input.distance_m, 5000);
+});
+
 test('an archive zipped again from its folder imports with its tracks', async () => {
 	const account = new Account();
 	const out = await importStravaZip(
