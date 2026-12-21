@@ -146,7 +146,7 @@ select throws_ok(
   'a trim over a completed workout raises TR001'
 );
 select throws_ok(
-  $$ select create_training_plan(plan, weeks, 'trim') from prf_args where label = 'trims_ran_ahead' $$,
+  $$ select create_training_plan(plan, weeks, 'trim', true) from prf_args where label = 'trims_ran_ahead' $$,
   'TR001',
   'trim_training_plan: completed workouts fall after 2033-05-10',
   'create_training_plan lets the trim refusal through unchanged'

@@ -9,10 +9,11 @@
 --      replaces or trims is a `confirm`, an overlap it may not touch is a
 --      `refused`.
 --   2. create_training_plan grades every plan the app saves: a refused plan
---      raises PLNR1, a `confirm` raises PLNC1 unless p_confirmed. `replace`
---      no longer abandons a plan the runner was not told about. `unknown`
---      (too little history) is allowed here: the app discloses estimated
---      paces itself.
+--      (a week at 1.5x the four before it, an impossible workout) raises
+--      PLNR1, and replacing or trimming a plan raises PLNC1 unless
+--      p_confirmed, so `replace` no longer abandons a plan nobody agreed to
+--      end. A step-up week and `unknown` (too little history) are allowed
+--      here: the app shows its own ramp check and estimated-pace notice.
 --   3. mcp_draft_training_plan (the connector) stores a draft; it cannot
 --      start one. mcp_discard_training_plan_draft drops it.
 --   4. start_drafted_plan is the app's "Start plan": refused when the draft
@@ -113,6 +114,7 @@ begin
     raise exception using errcode = 'invalid_parameter_value',
       message = 'create_training_plan: days per week must be between 2 and 7';
   end if;
+  perform (p_plan->>'goal_event')::public.goal_event;
   if v_goal_distance is null or v_goal_distance <= 0 then
     raise exception using errcode = 'invalid_parameter_value',
       message = 'create_training_plan: goal distance must be positive';
@@ -134,6 +136,7 @@ begin
       raise exception using errcode = 'invalid_parameter_value',
         message = 'create_training_plan: every week needs a week_index';
     end if;
+    perform (wk->>'phase')::public.plan_phase;
     if wk ? 'workouts' and jsonb_typeof(wk->'workouts') <> 'array' then
       raise exception using errcode = 'invalid_parameter_value',
         message = 'create_training_plan: a week''s workouts must be a list';
@@ -143,6 +146,7 @@ begin
         raise exception using errcode = 'invalid_parameter_value',
           message = 'create_training_plan: every workout needs a kind and a date';
       end if;
+      perform (wo->>'kind')::public.workout_kind;
       if (wo->>'scheduled_date')::date not between v_start and v_end then
         raise exception using errcode = 'invalid_parameter_value',
           message = 'create_training_plan: every workout must fall between the plan''s start and end dates';
@@ -448,12 +452,12 @@ begin
       message = 'create_training_plan: this plan is past the safe limits',
       detail = (v_grade -> 'reasons')::text;
   end if;
-  -- Two hard days side by side are the app generator's own back-to-back
-  -- weekend for an ultra, so in the app only what ends a plan or steps a
-  -- week up needs the runner's yes here; grade_training_plan still lists it.
-  if (v_grade -> 'reasons') @> '[{"level":"confirm"}]'::jsonb
-     and exists (select 1 from jsonb_array_elements(v_grade -> 'reasons') x
-                  where x ->> 'level' = 'confirm' and x ->> 'code' <> 'hard_days_adjacent')
+  -- In the app, the runner's yes is for what the plan ends: the overlap
+  -- dialog names those plans. A step-up week is shown by the app's own ramp
+  -- check (plan_ramp.ts) and two hard days side by side are the generator's
+  -- back-to-back weekend for an ultra; grade_training_plan lists both.
+  if ((v_grade -> 'reasons') @> '[{"code":"replaces_plan"}]'::jsonb
+      or (v_grade -> 'reasons') @> '[{"code":"trims_plan"}]'::jsonb)
      and not coalesce(p_confirmed, false) then
     raise exception using
       errcode = 'PLNC1',

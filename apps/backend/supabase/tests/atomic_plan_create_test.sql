@@ -117,7 +117,7 @@ select throws_ok(
 
 -- 5. trim ends the overlapped plan the day before and writes everything.
 select lives_ok(
-  $$ select create_training_plan(plan, weeks, 'trim') from apc_args where label = 'overlapping' $$,
+  $$ select create_training_plan(plan, weeks, 'trim', true) from apc_args where label = 'overlapping' $$,
   'an overlapping create with trim succeeds'
 );
 reset role;
@@ -146,7 +146,7 @@ select is(
 delete from training_plans where name = 'Autumn half';
 set local role authenticated;
 select lives_ok(
-  $$ select create_training_plan(plan, weeks, 'replace') from apc_args where label = 'starts_before' $$,
+  $$ select create_training_plan(plan, weeks, 'replace', true) from apc_args where label = 'starts_before' $$,
   'an overlapping create with replace succeeds'
 );
 reset role;
