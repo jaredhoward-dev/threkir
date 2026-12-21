@@ -1,0 +1,274 @@
+{
+  "_about": "The queue of water taps not yet confirmed by the server. Read by apps/web/src/lib/nutrition/water_queue.test.ts and apps/mobile_android/test/water_queue_test.dart: both sides must give these answers (docs/architecture/parity_pairs.md).",
+  "parse": [
+    {
+      "name": "nothing stored",
+      "raw": null,
+      "queue": []
+    },
+    {
+      "name": "corrupt text is an empty queue",
+      "raw": "{not json",
+      "queue": []
+    },
+    {
+      "name": "not a list is an empty queue",
+      "raw": "{\"a\":1}",
+      "queue": []
+    },
+    {
+      "name": "a malformed tap is dropped, the rest stay in order",
+      "raw": "[{\"id\": \"tap-00000001\", \"day\": \"2026-12-21\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"x\"}, {\"id\": \"tap-00000009\", \"day\": \"yesterday\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"tap-00000010\", \"day\": \"2026-12-21\", \"delta_ml\": 0, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"tap-00000011\", \"day\": \"2026-12-21\", \"delta_ml\": 1.5, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"tap-00000003\", \"day\": \"2026-12-21\", \"delta_ml\": -250, \"at\": \"2026-12-21T08:02:00.000Z\"}]",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        },
+        {
+          "id": "tap-00000003",
+          "day": "2026-12-21",
+          "delta_ml": -250,
+          "at": "2026-12-21T08:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "a repeated id is kept once",
+      "raw": "[{\"id\": \"tap-00000001\", \"day\": \"2026-12-21\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"tap-00000001\", \"day\": \"2026-12-21\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:00:00.000Z\"}, {\"id\": \"tap-00000002\", \"day\": \"2026-12-20\", \"delta_ml\": 250, \"at\": \"2026-12-21T08:01:00.000Z\"}]",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        },
+        {
+          "id": "tap-00000002",
+          "day": "2026-12-20",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:01:00.000Z"
+        }
+      ]
+    }
+  ],
+  "remove": [
+    {
+      "name": "by id, order kept",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        },
+        {
+          "id": "tap-00000002",
+          "day": "2026-12-20",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:01:00.000Z"
+        },
+        {
+          "id": "tap-00000003",
+          "day": "2026-12-21",
+          "delta_ml": -250,
+          "at": "2026-12-21T08:02:00.000Z"
+        }
+      ],
+      "id": "tap-00000002",
+      "left": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        },
+        {
+          "id": "tap-00000003",
+          "day": "2026-12-21",
+          "delta_ml": -250,
+          "at": "2026-12-21T08:02:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "an unknown id changes nothing",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ],
+      "id": "tap-00000404",
+      "left": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "stale": [
+    {
+      "name": "60 days old is dropped, a day younger is kept",
+      "now": "2026-12-21T08:00:00.000Z",
+      "queue": [
+        {
+          "id": "tap-00000020",
+          "day": "2026-10-22",
+          "delta_ml": 250,
+          "at": "2026-10-22T08:00:00.000Z"
+        },
+        {
+          "id": "tap-00000021",
+          "day": "2026-10-23",
+          "delta_ml": 250,
+          "at": "2026-10-23T08:00:00.000Z"
+        }
+      ],
+      "left": [
+        {
+          "id": "tap-00000021",
+          "day": "2026-10-23",
+          "delta_ml": 250,
+          "at": "2026-10-23T08:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "name": "a clock set back does not drop a tap from the future",
+      "now": "2026-01-01T00:00:00.000Z",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ],
+      "left": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "shown": [
+    {
+      "name": "no taps waiting",
+      "saved": 750,
+      "day": "2026-12-21",
+      "queue": [
+        {
+          "id": "tap-00000002",
+          "day": "2026-12-20",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:01:00.000Z"
+        }
+      ],
+      "ml": 750
+    },
+    {
+      "name": "only this day's taps count",
+      "saved": 750,
+      "day": "2026-12-21",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        },
+        {
+          "id": "tap-00000002",
+          "day": "2026-12-20",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:01:00.000Z"
+        }
+      ],
+      "ml": 1000
+    },
+    {
+      "name": "unknown stays unknown, taps or not",
+      "saved": null,
+      "day": "2026-12-21",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ],
+      "ml": null
+    },
+    {
+      "name": "never below 0, tap by tap as the server does it",
+      "saved": 0,
+      "day": "2026-12-21",
+      "queue": [
+        {
+          "id": "tap-00000003",
+          "day": "2026-12-21",
+          "delta_ml": -250,
+          "at": "2026-12-21T08:02:00.000Z"
+        },
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ],
+      "ml": 250
+    },
+    {
+      "name": "never above 20000",
+      "saved": 19900,
+      "day": "2026-12-21",
+      "queue": [
+        {
+          "id": "tap-00000001",
+          "day": "2026-12-21",
+          "delta_ml": 250,
+          "at": "2026-12-21T08:00:00.000Z"
+        }
+      ],
+      "ml": 20000
+    }
+  ],
+  "refused": [
+    {
+      "code": "22023",
+      "refused": true
+    },
+    {
+      "code": "22P02",
+      "refused": true
+    },
+    {
+      "code": "PGRST301",
+      "refused": false
+    },
+    {
+      "code": "42501",
+      "refused": false
+    },
+    {
+      "code": "57014",
+      "refused": false
+    },
+    {
+      "code": null,
+      "refused": false
+    }
+  ]
+}
