@@ -80,6 +80,7 @@ as $$
       ('food_log', 'mcp_food_log'),
       ('food_write', 'mcp_food_write'),
       ('goal_write', 'mcp_goal_write'),
+      ('gym_write', 'mcp_gym_write'),
       ('plan_write', 'mcp_plan_write'),
       ('training_write', 'mcp_training_write')
     ) as n(key, flag)
