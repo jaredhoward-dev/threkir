@@ -34,7 +34,7 @@ func TestStravaEvent_DropsNonCreateAspects(t *testing.T) {
 	be.jobs = []*Job{{
 		ID: 1, Kind: "strava_event",
 		Payload: stravaEventPayload(t, StravaEventPayload{
-			ObjectType: "activity", AspectType: "update",
+			ObjectType: "activity", AspectType: "delete",
 			ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
 		}),
 	}}
@@ -44,7 +44,7 @@ func TestStravaEvent_DropsNonCreateAspects(t *testing.T) {
 	_ = w.Run(ctx)
 
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
-		t.Fatalf("update aspect should finish done; got %v", be.finished)
+		t.Fatalf("delete aspect should finish done; got %v", be.finished)
 	}
 	if len(st.activityCalls) != 0 {
 		t.Errorf("non-create must not hit Strava; got %d activity fetches", len(st.activityCalls))
@@ -631,37 +631,94 @@ func TestStravaEvent_NoTrackAtStravaIsSettledAsNone(t *testing.T) {
 	}
 }
 
-func TestStravaEvent_PrivacyChangeNarrowsTheRunAndNeverWidensIt(t *testing.T) {
+func stravaUpdateJob(t *testing.T, updates map[string]any) *Job {
+	t.Helper()
+	return &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+		ObjectType: "activity", AspectType: "update", ObjectID: 100, OwnerID: 200,
+		EventTime: 1700000000, Updates: updates,
+	})}
+}
+
+// Strava sends `updates.private` only for a move to or from Only You, so the
+// update is acted on whatever it carries (decisions § 3130).
+func TestStravaEvent_AnyUpdateNarrowsTheRunAndNeverWidensIt(t *testing.T) {
 	yes, no := true, false
+	title := map[string]any{"title": "Morning run"}
 	for _, c := range []struct {
 		name            string
 		public, follows bool
+		updates         map[string]any
 		act             StravaActivity
 		want            []string
+		fetches         int
 	}{
-		{"public run made Only Me", true, false, StravaActivity{Private: &yes, Visibility: "only_me"}, []string{"run-100:false:false"}},
-		{"public run limited to followers", true, false, StravaActivity{Private: &no, Visibility: "followers_only"}, []string{"run-100:false:true"}},
-		{"private run opened on Strava", false, false, StravaActivity{Private: &no, Visibility: "everyone"}, nil},
+		{"public run made Only You", true, false, map[string]any{"private": "true"}, StravaActivity{Private: &yes, Visibility: "only_me"}, []string{"run-100:false:false"}, 1},
+		{"Everyone to Followers, private false", true, false, map[string]any{"private": "false"}, StravaActivity{Private: &no, Visibility: "followers_only"}, []string{"run-100:false:true"}, 1},
+		{"Everyone to Followers, no private key", true, false, title, StravaActivity{Private: &no, Visibility: "followers_only"}, []string{"run-100:false:true"}, 1},
+		{"Everyone to Followers, no updates at all", true, false, nil, StravaActivity{Private: &no, Visibility: "followers_only"}, []string{"run-100:false:true"}, 1},
+		{"Followers to Everyone does not widen", false, true, map[string]any{"private": "false"}, StravaActivity{Private: &no, Visibility: "everyone"}, nil, 1},
+		{"title-only update of a public run", true, false, title, StravaActivity{Private: &no, Visibility: "everyone"}, nil, 1},
+		{"run nobody else sees costs no request", false, false, title, StravaActivity{Private: &no, Visibility: "everyone"}, nil, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			act := c.act
 			act.ID, act.Distance, act.SportType = 100, 6000, "Run"
 			be, st := connectedStrava(&act)
 			be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: c.public, FollowersOnly: c.follows}
-			job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
-				ObjectType: "activity", AspectType: "update", ObjectID: 100, OwnerID: 200,
-				EventTime: time.Now().Unix(), Updates: map[string]any{"private": "true"},
-			})}
-			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, c.updates)); err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(be.audiences, c.want) {
 				t.Errorf("audiences = %v, want %v", be.audiences, c.want)
 			}
+			if len(st.activityCalls) != c.fetches {
+				t.Errorf("activity fetches = %d, want %d", len(st.activityCalls), c.fetches)
+			}
 			if len(be.insertedStravaRuns) != 0 {
-				t.Error("a privacy change must not import")
+				t.Error("an update must not import")
 			}
 		})
+	}
+}
+
+func TestStravaEvent_UpdateForAnActivityNotHeldCostsNoRequest(t *testing.T) {
+	be, st := connectedStrava(&StravaActivity{ID: 100, SportType: "Run"})
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.activityCalls) != 0 || len(be.insertedStravaRuns) != 0 || len(be.audiences) != 0 {
+		t.Errorf("fetches=%d inserts=%d audiences=%v", len(st.activityCalls), len(be.insertedStravaRuns), be.audiences)
+	}
+}
+
+// A run that may be too open is never widened by a failed read, and a
+// throttle or an outage leaves the job to be retried.
+func TestStravaEvent_UpdateWhoseActivityCannotBeReadIsRetriedAndWritesNothing(t *testing.T) {
+	for _, status := range []StravaFetchOutcome{StravaFetchRateLimited, StravaFetchTransient} {
+		be, st := connectedStrava(nil)
+		st.byActivity[100] = StravaActivityResult{Status: status}
+		be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: true}
+		job := stravaUpdateJob(t, map[string]any{"title": "Morning run"})
+		be.webhookEvents["strava:200:100:update:1700000000"] = true
+		err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job)
+		if !isTransient(err) {
+			t.Fatalf("status %v: err = %v, want a transient error so the job is retried", status, err)
+		}
+		if len(be.webhookDeletes) != 1 {
+			t.Errorf("status %v: dedupe row not rolled back: %v", status, be.webhookDeletes)
+		}
+		if len(be.audiences) != 0 {
+			t.Errorf("status %v: audiences = %v, want none", status, be.audiences)
+		}
+	}
+	be, st := connectedStrava(nil)
+	st.byActivity[100] = StravaActivityResult{Status: StravaFetchNotFound}
+	be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: true}
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if len(be.audiences) != 0 {
+		t.Errorf("a refused read must write nothing; audiences = %v", be.audiences)
 	}
 }
 

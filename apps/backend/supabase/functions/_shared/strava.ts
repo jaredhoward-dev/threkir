@@ -109,8 +109,8 @@ export function runExceedsStravaAudience(
 
 /// Narrow an imported run to the audience its activity now has on Strava.
 /// Never widens: the runner may have chosen a smaller audience here. Called
-/// when Strava says the activity's privacy changed, not on an ordinary sync,
-/// so a run the runner published here themselves stays as they set it.
+/// when Strava says the activity was updated, not on an ordinary sync, so a
+/// run the runner published here themselves stays as they set it.
 export async function narrowRunToStrava(
 	supabase: DbClient,
 	userId: string,
@@ -136,6 +136,39 @@ export async function narrowRunToStrava(
 		.eq('id', data.id);
 	if (upErr) throw upErr;
 	return true;
+}
+
+/// What an activity update from Strava did to the run held for it.
+/// `retry` means the activity could not be read, so the run may still be open
+/// to more people than on Strava and the event has to come again.
+export type StravaUpdateOutcome = 'nothing_to_narrow' | 'no_grant' | 'unchanged' | 'narrowed' | 'retry';
+
+/// Act on any activity update from Strava, whatever `updates` carries: the
+/// event says `private` only for a move to or from Only You, so a move from
+/// Everyone to Followers can only be seen by reading the activity again
+/// (decisions § 3130). A run nobody else can see here cannot be narrowed, so
+/// it costs no Strava request. `fetchActivity` answers null when there is no
+/// grant to read with.
+export async function narrowRunOnStravaUpdate(
+	supabase: DbClient,
+	userId: string,
+	activityId: number,
+	fetchActivity: () => Promise<StravaFetchResult | null>,
+): Promise<StravaUpdateOutcome> {
+	const { data, error } = await supabase
+		.from('runs')
+		.select('id, is_public, followers_only')
+		.eq('user_id', userId)
+		.eq('source', 'strava')
+		.or(stravaRunFilter(activityId))
+		.limit(1)
+		.maybeSingle();
+	if (error) throw error;
+	if (!data || (data.is_public !== true && data.followers_only !== true)) return 'nothing_to_narrow';
+	const fetched = await fetchActivity();
+	if (fetched === null) return 'no_grant';
+	if (fetched.status !== 'ok') return 'retry';
+	return (await narrowRunToStrava(supabase, userId, fetched.activity)) ? 'narrowed' : 'unchanged';
 }
 
 /// Reason a Strava refresh permanently failed. `invalid_grant` — the

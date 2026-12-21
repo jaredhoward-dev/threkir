@@ -260,7 +260,16 @@ The phone's archive import used to save every ride, swim and yoga session as a r
 
 ### Who can see an imported run
 
-A run takes the runner's default audience, capped by who can see the activity on Strava (`audienceWithinStrava` ↔ the worker's `AudienceWithinStrava`): Only Me is private here whatever the default, and Followers is at most followers. Without a `visibility` field, `private: false` counts as followers, and neither field as private. When Strava reports a privacy change on a run already here, the webhook narrows it and never widens it.
+A run takes the runner's default audience, capped by who can see the activity on Strava (`audienceWithinStrava` ↔ the worker's `AudienceWithinStrava`): Only Me is private here whatever the default, and Followers is at most followers. Without a `visibility` field, `private: false` counts as followers, and neither field as private. When Strava reports any update to an activity whose run is already here, the webhook reads the activity again and narrows the run to who can see it on Strava now; it never widens it ([decisions § 3130](../architecture/decisions.md)).
+
+The update is acted on whatever its `updates` object carries. Strava's webhook documentation gives `updates.private` two values, `"true"` (Only You) and `"false"` (Followers Only or Everyone), so a move from Everyone to Followers cannot be told from the event and is only visible on the activity itself. Both receivers follow the same steps (`narrowRunOnStravaUpdate` in `_shared/strava.ts` ↔ `handleStravaEvent` in the worker):
+
+- No run held for the activity, or a run nobody else can see here: nothing can be narrowed, so no Strava request is made.
+- Otherwise one `GET /activities/{id}`, then the cap above. A title or sport change on a run that is public here costs that one request and writes nothing.
+- The activity could not be read: nothing is written, so the run is never widened by a failure. The Edge Function rolls back its dedupe row and answers 500 for any failed read, so Strava delivers the event again; the worker rolls back the dedupe row and retries the job on a throttle or an outage, and drops a read Strava refused outright (a 4xx), where a retry cannot help.
+- No grant to read with (the runner disconnected): the event is acknowledged and the run stays as it is.
+
+The documentation does not say whether Strava sends an update event at all for a move between Everyone and Followers. If it sends none, the run keeps its audience here until the next update event for that activity.
 
 A run imported before this that is public here and private on Strava is counted by a sync (`wider_than_strava`), not changed: the runner may have published it here on purpose, and the database cannot tell, because Strava's setting was never stored. The archive has no visibility column, so an archive import takes the runner's default alone.
 

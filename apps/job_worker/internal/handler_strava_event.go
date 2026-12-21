@@ -22,8 +22,10 @@ import (
 //   - Athlete deauthorization (`athlete` / `update`, `authorized:
 //     "false"`) → drop the Vault tokens and stamp the integration
 //     disconnected (handleStravaDeauthorization).
-//   - An `update` that carries `updates.private` → narrow the run here to
-//     who can see the activity on Strava now, never widen it.
+//   - Any activity `update` for a run held here that others can see →
+//     read the activity again and narrow the run to who can see it on
+//     Strava now, never widen it. `updates.private` is not required:
+//     Strava sends it only for a move to or from Only You.
 //   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
@@ -53,8 +55,8 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	if w.Strava == nil {
 		return errors.New("strava_event: Strava client not configured (missing STRAVA_CLIENT_ID/SECRET)")
 	}
-	privacyChanged := p.IsPrivacyChange()
-	if p.ObjectType != "activity" || (p.AspectType != "create" && !privacyChanged) {
+	updated := p.IsActivityUpdate()
+	if p.ObjectType != "activity" || (p.AspectType != "create" && !updated) {
 		// Strava ack'd 200 already at the webhook endpoint for these;
 		// the job exists only because we enqueued before filtering.
 		// Drop cleanly.
@@ -78,12 +80,12 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	if err != nil {
 		return fmt.Errorf("strava_event: dedupe check: %w", err)
 	}
-	if privacyChanged && existing == nil {
-		// Nothing here to narrow; the create event reads the new setting.
+	if updated && (existing == nil || (!existing.IsPublic && !existing.FollowersOnly)) {
+		// Nothing here to narrow, so no Strava request is spent on it.
 		return nil
 	}
 	// A run an earlier attempt inserted without its track is finished below.
-	if !privacyChanged && existing != nil && !existing.OwedTrack() {
+	if !updated && existing != nil && !existing.OwedTrack() {
 		w.Log.Info("strava_event: already imported (backfill won the race)", "activity_id", p.ObjectID)
 		return nil
 	}
@@ -128,7 +130,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		}
 	}
 
-	if existing != nil && !privacyChanged {
+	if existing != nil && !updated {
 		return w.storeStravaTrack(ctx, accessToken, p.ObjectID, existing.ID, userID, existing.ActivityType, existing.StartedAt)
 	}
 
@@ -155,6 +157,11 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		}
 		return &HTTPError{StatusCode: 503, Body: reason}
 	case StravaFetchNotFound:
+		if updated {
+			w.Log.Warn("strava_event: updated activity unreadable; run left as it is",
+				"activity_id", p.ObjectID, "run_id", existing.ID)
+			return nil
+		}
 		w.Log.Info("strava_event: activity vanished or fetch unauthorised; dropping",
 			"activity_id", p.ObjectID)
 		return nil
@@ -164,7 +171,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return errors.New("strava_event: fetch ok but activity nil")
 	}
 
-	if privacyChanged {
+	if updated {
 		isPublic, followersOnly := AudienceWithinStrava(existing.IsPublic, existing.FollowersOnly, act)
 		if isPublic == existing.IsPublic && followersOnly == existing.FollowersOnly {
 			return nil
