@@ -1211,8 +1211,10 @@ $$;
 -- outlives the connection. Null when Auth has no such table or client.
 -- An app picks its own name when it registers, so the name is text a stranger
 -- wrote, and it reaches emails, replies and the plan page. The same rule as the
--- apps' client_name helpers: whitespace runs become one space; control,
--- zero-width and direction characters go; 60 characters at most.
+-- apps' client_name helpers: whitespace runs become one space; control, format
+-- (zero-width, direction, tag) and private-use characters go; 60 characters at
+-- most. The characters are listed, not classed, because what \s and [:cntrl:]
+-- cover depends on the database's locale.
 create or replace function private.clean_client_name(p_name text)
 returns text
 language sql
@@ -1221,8 +1223,12 @@ set search_path = ''
 as $$
   select nullif(case when length(n) > 60 then rtrim(left(n, 59)) || '…' else n end, '')
     from (select btrim(regexp_replace(
-                   regexp_replace(coalesce(p_name, ''), '[\s\u2028\u2029]+', ' ', 'g'),
-                   '[\u0001-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]',
+                   regexp_replace(coalesce(p_name, ''),
+                     '[\u0009-\u000D\u0020\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+', ' ', 'g'),
+                   '[\u0001-\u001F\u007F-\u009F\u00AD\u0600-\u0605\u061C\u06DD\u070F\u0890\u0891\u08E2\u180E'
+                   || '\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uE000-\uF8FF\uFFF9-\uFFFB'
+                   || '\U000110BD\U000110CD\U00013430-\U0001343F\U0001BCA0-\U0001BCA3\U0001D173-\U0001D17A'
+                   || '\U000E0001\U000E0020-\U000E007F\U000F0000-\U000FFFFD\U00100000-\U0010FFFD]',
                    '', 'g')) as n) x;
 $$;
 

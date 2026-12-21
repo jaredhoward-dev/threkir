@@ -12,7 +12,7 @@
 
 begin;
 
-select plan(12);
+select plan(13);
 
 insert into auth.users (id, email, encrypted_password, email_confirmed_at, instance_id, aud, role, is_anonymous)
 values
@@ -24,6 +24,9 @@ values
 select is(
   private.clean_client_name(E'  Claude\n\tCode\u202E\u200B  '), 'Claude Code',
   'an app''s name loses line breaks, direction and zero-width characters');
+select is(
+  private.clean_client_name('Claude' || chr(917569) || chr(917608) || chr(57344) || chr(65279) || 'Code'), 'Claude Code',
+  'and invisible tag and private-use characters, as the apps'' own rule');
 select is(
   row(length(private.clean_client_name(repeat('a', 90))), private.clean_client_name(E' \u200B '))::text,
   row(60, null::text)::text,
