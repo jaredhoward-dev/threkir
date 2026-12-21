@@ -20,6 +20,12 @@
 // <env>.tfvars.sops is decrypted to a private file outside the repo, handed to
 // the env plan as -var-file, and removed on exit.
 //
+// And for the guard in front of stack 1: infra/bootstrap keeps its state in a
+// gitignored local file, so a checkout without it plans the live state bucket
+// as new. Every deploy-env.sh case runs a copy of bin/ in a scratch tree, so a
+// fake state file can be present or absent without touching this checkout's
+// infra/bootstrap, where a real one may sit.
+//
 // Not covered: sops's own rule matching and KMS (stubbed), Terraform itself
 // (stubbed — every plan but the env stack's reports no changes) and
 // disaster-recovery.sh (interactive).
@@ -29,7 +35,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -65,7 +71,15 @@ case "$*" in
   *"sts get-caller-identity --query Account"*) echo "$STUB_ACCOUNT" ;;
   *"sts get-caller-identity"*) echo '{}' ;;
   *"configure get region"*) echo us-east-1 ;;
-  *"s3api head-bucket"*) exit 0 ;;
+  *"s3api head-bucket"*)
+    printf 'head-bucket AWS_PROFILE=%s\n' "\${AWS_PROFILE:-}" >> "$STUB_LOG"
+    case "\${STUB_HEAD_BUCKET:-200}" in
+      200) exit 0 ;;
+      404) echo "An error occurred (404) when calling the HeadBucket operation: Not Found" >&2; exit 254 ;;
+      403) echo "An error occurred (403) when calling the HeadBucket operation: Forbidden" >&2; exit 254 ;;
+      expired) echo "Error when retrieving token from sso: Token has expired and refresh failed" >&2; exit 255 ;;
+      silent) exit 255 ;;
+    esac ;;
   *"get-bucket-versioning"*) echo Enabled ;;
   "lambda "*)
     fn=""; ver=""; prev=""
@@ -95,7 +109,7 @@ case "$*" in
     # A -var-file is logged with the file's mode, so a case can check that the
     # decrypted tfvars was private while the plan ran, and gone after.
     for a in "$@"; do
-      [[ "$a" == -var-file=* ]] && printf 'plan-var-file %s %s %s\\n' "\${PWD##*/infra/}" "$(stat -c %a "\${a#-var-file=}")" "\${a#-var-file=}" >> "$STUB_LOG"
+      [[ "$a" == -var-file=* ]] && printf 'plan-var-file %s %s %s\\n' "\${PWD##*/infra/}" "$(stat -c %a "\${a#-var-file=}" 2>/dev/null || stat -f %Lp "\${a#-var-file=}")" "\${a#-var-file=}" >> "$STUB_LOG"
     done
     case "$PWD" in */infra/envs/*) exit "\${STUB_ENV_PLAN:-2}" ;; *) exit 0 ;; esac ;;
   "apply "*)
@@ -126,6 +140,8 @@ const re = (s) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
  *   config: () => string,
  *   sopsCalls: () => string[],
  *   run: (script: string, args?: string[], opts?: { account?: string, input?: string, env?: NodeJS.ProcessEnv }) => Run,
+ *   deploy: (args: string[], opts?: { input?: string, env?: NodeJS.ProcessEnv, bootstrapState?: boolean }) => Run,
+ *   tree: string,
  *   lambda: string,
  * }} Workspace
  */
@@ -157,31 +173,43 @@ function withWorkspace(shape, fn) {
 		const lambda = join(root, 'lambda');
 		mkdirSync(lambda);
 		const estate = realpathSync(dir);
+		const tree = join(realpathSync(root), 'tree');
+		/** @param {string} script @param {string[]} args @param {{ account?: string, input?: string, env?: NodeJS.ProcessEnv }} opts */
+		const exec = (script, args, opts) => {
+			/** @type {NodeJS.ProcessEnv} */
+			const env = {
+				...process.env,
+				PATH: `${stubs}:${process.env.PATH}`,
+				INFRA_SECRETS_DIR: estate,
+				STUB_LOG: log,
+				STUB_ARN: ARN_TF,
+				STUB_ACCOUNT: opts.account ?? PIN,
+				STUB_LAMBDA: lambda,
+				...opts.env,
+			};
+			delete env.EXPECTED_AWS_ACCOUNT;
+			const r = spawnSync('bash', [script, ...args], { encoding: 'utf8', env, input: opts.input ?? '' });
+			return { status: r.status, out: `${r.stdout}${r.stderr}` };
+		};
 		fn({
 			estate,
+			tree,
+			deploy: (args, opts = {}) => {
+				if (!existsSync(join(tree, 'bin'))) {
+					cpSync(join(REPO_ROOT, 'bin'), join(tree, 'bin'), { recursive: true });
+					for (const stack of ['bootstrap', 'dns', 'github-oidc', 'envs/preview']) {
+						mkdirSync(join(tree, 'infra', stack), { recursive: true });
+					}
+				}
+				const state = join(tree, 'infra', 'bootstrap', 'terraform.tfstate');
+				if (opts.bootstrapState === false) rmSync(state, { force: true });
+				else writeFileSync(state, '');
+				return exec(join(tree, 'bin', 'deploy-env.sh'), args, opts);
+			},
 			config: () => readFileSync(join(estate, '.sops.yaml'), 'utf8'),
 			sopsCalls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean),
 			lambda,
-			run: (script, args = [], opts = {}) => {
-				/** @type {NodeJS.ProcessEnv} */
-				const env = {
-					...process.env,
-					PATH: `${stubs}:${process.env.PATH}`,
-					INFRA_SECRETS_DIR: estate,
-					STUB_LOG: log,
-					STUB_ARN: ARN_TF,
-					STUB_ACCOUNT: opts.account ?? PIN,
-					STUB_LAMBDA: lambda,
-					...opts.env,
-				};
-				delete env.EXPECTED_AWS_ACCOUNT;
-				const r = spawnSync('bash', [join(REPO_ROOT, 'bin', script), ...args], {
-					encoding: 'utf8',
-					env,
-					input: opts.input ?? '',
-				});
-				return { status: r.status, out: `${r.stdout}${r.stderr}` };
-			},
+			run: (script, args = [], opts = {}) => exec(join(REPO_ROOT, 'bin', script), args, opts),
 		});
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -328,11 +356,11 @@ function seedLambdas(dir, overrides = {}) {
 const liveOf = (dir, fn) => readFileSync(join(dir, `threkir-web-preview-${fn}.live`), 'utf8').trim();
 
 test('deploy-env.sh repoints every live alias the env apply moved past, with no second prompt', () => {
-	withWorkspace({}, ({ lambda, sopsCalls, run }) => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
 		seedLambdas(lambda);
 		// One "y" for the apply prompt and nothing more: a repoint prompt would
 		// read EOF, decline, and leave the alias behind.
-		const r = run('deploy-env.sh', ['preview', '--skip-preflight'], { input: 'y\n' });
+		const r = deploy(['preview', '--skip-preflight'], { input: 'y\n' });
 		assert.equal(r.status, 0, r.out);
 		assert.ok(sopsCalls().includes('apply envs/preview'), sopsCalls().join('\n'));
 		for (const fn of SYNCED) assert.equal(liveOf(lambda, fn), '4', fn);
@@ -340,9 +368,9 @@ test('deploy-env.sh repoints every live alias the env apply moved past, with no 
 });
 
 test('deploy-env.sh holds an alias that was already behind before the apply', () => {
-	withWorkspace({}, ({ lambda, sopsCalls, run }) => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
 		seedLambdas(lambda, { coach: [5, 6] });
-		const r = run('deploy-env.sh', ['preview', '--skip-preflight', '--auto-approve']);
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve']);
 		assert.equal(r.status, 0, r.out);
 		assert.equal(liveOf(lambda, 'coach'), '5');
 		assert.match(r.out, /live was already behind before the apply \(v5, newest v6\)/);
@@ -353,9 +381,9 @@ test('deploy-env.sh holds an alias that was already behind before the apply', ()
 });
 
 test('deploy-env.sh --plan applies nothing and repoints nothing', () => {
-	withWorkspace({}, ({ lambda, sopsCalls, run }) => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
 		seedLambdas(lambda, { coach: [3, 4] });
-		const r = run('deploy-env.sh', ['preview', '--skip-preflight', '--plan']);
+		const r = deploy(['preview', '--skip-preflight', '--plan']);
 		assert.equal(r.status, 0, r.out);
 		assert.deepEqual(sopsCalls(), []);
 		assert.equal(liveOf(lambda, 'coach'), '3');
@@ -363,9 +391,9 @@ test('deploy-env.sh --plan applies nothing and repoints nothing', () => {
 });
 
 test('deploy-env.sh only reports drift when the env stack had nothing to apply', () => {
-	withWorkspace({}, ({ lambda, sopsCalls, run }) => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
 		seedLambdas(lambda, { coach: [3, 4] });
-		const r = run('deploy-env.sh', ['preview', '--skip-preflight', '--auto-approve'], { env: { STUB_ENV_PLAN: '0' } });
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve'], { env: { STUB_ENV_PLAN: '0' } });
 		assert.equal(r.status, 0, r.out);
 		assert.match(r.out, /report only/);
 		assert.match(r.out, /live at v3, newest published is v4/);
@@ -375,9 +403,9 @@ test('deploy-env.sh only reports drift when the env stack had nothing to apply',
 });
 
 test('deploy-env.sh fails loudly, naming the manual step, when the sync fails after the apply', () => {
-	withWorkspace({}, ({ lambda, sopsCalls, run }) => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
 		seedLambdas(lambda);
-		const r = run('deploy-env.sh', ['preview', '--skip-preflight', '--auto-approve'], { env: { STUB_ALIAS_FAIL: '1' } });
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve'], { env: { STUB_ALIAS_FAIL: '1' } });
 		assert.equal(r.status, 1, r.out);
 		assert.ok(sopsCalls().includes('apply envs/preview'), sopsCalls().join('\n'));
 		assert.match(r.out, /envs\/preview WAS applied, but repointing the Lambda live aliases failed/);
@@ -387,9 +415,9 @@ test('deploy-env.sh fails loudly, naming the manual step, when the sync fails af
 });
 
 test('deploy-env.sh plans the env stack with the decrypted estate tfvars, and removes it on exit', () => {
-	withWorkspace({ files: { 'threkir/preview.tfvars.sops': 'CIPHERTEXT\n' } }, ({ estate, lambda, sopsCalls, run }) => {
+	withWorkspace({ files: { 'threkir/preview.tfvars.sops': 'CIPHERTEXT\n' } }, ({ estate, lambda, sopsCalls, deploy, tree }) => {
 		seedLambdas(lambda);
-		const r = run('deploy-env.sh', ['preview', '--skip-preflight', '--auto-approve']);
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve']);
 		assert.equal(r.status, 0, r.out);
 		assert.ok(sopsCalls().includes(`--decrypt ${estate}/threkir/preview.tfvars.sops`), sopsCalls().join('\n'));
 		const planned = sopsCalls().filter((c) => c.startsWith('plan-var-file '));
@@ -397,8 +425,91 @@ test('deploy-env.sh plans the env stack with the decrypted estate tfvars, and re
 		const [, stack, mode, file] = (planned[0] ?? '').split(' ');
 		assert.equal(stack, 'envs/preview');
 		assert.equal(mode, '600');
-		assert.ok(file && !file.startsWith(REPO_ROOT), file);
+		assert.ok(file && !file.startsWith(REPO_ROOT) && !file.startsWith(tree), file);
 		assert.ok(!existsSync(file), `${file} survived the run`);
 		assert.ok(sopsCalls().includes('apply envs/preview'), sopsCalls().join('\n'));
+	});
+});
+
+const STACK_ONE = /Stack 1\/4: bootstrap/;
+/** @param {string[]} calls */
+const terraformRan = (calls) => calls.some((c) => c.startsWith('apply ') || c.startsWith('plan-var-file '));
+
+test('deploy-env.sh plans stack 1 without asking AWS when the bootstrap state file is present', () => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
+		seedLambdas(lambda);
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve'], { env: { STUB_HEAD_BUCKET: 'expired' } });
+		assert.equal(r.status, 0, r.out);
+		assert.match(r.out, STACK_ONE);
+		assert.ok(!sopsCalls().some((c) => c.startsWith('head-bucket ')), sopsCalls().join('\n'));
+		assert.ok(sopsCalls().includes('apply envs/preview'), sopsCalls().join('\n'));
+	});
+});
+
+test('deploy-env.sh stops before stack 1 when the state file is missing and the state bucket exists', () => {
+	withWorkspace({ files: { 'threkir/preview.tfvars.sops': 'CIPHERTEXT\n' } }, ({ lambda, sopsCalls, deploy, tree }) => {
+		seedLambdas(lambda);
+		for (const flags of [['--auto-approve'], ['--plan'], []]) {
+			const r = deploy(['preview', '--skip-preflight', ...flags], { bootstrapState: false, input: 'y\ny\ny\ny\n' });
+			assert.equal(r.status, 1, r.out);
+			assert.match(r.out, /infra\/bootstrap\/terraform\.tfstate is missing here, and s3:\/\/threkir-tfstate already exists/);
+			assert.match(r.out, /Nothing was planned or applied/);
+			assert.match(r.out, re(`cp <checkout that ran the first bootstrap apply>/infra/bootstrap/terraform.tfstate ${tree}/infra/bootstrap/terraform.tfstate\n`));
+			assert.doesNotMatch(r.out, STACK_ONE);
+		}
+		assert.deepEqual(sopsCalls(), Array(3).fill('head-bucket AWS_PROFILE=threkir'));
+		assert.ok(!terraformRan(sopsCalls()));
+	});
+});
+
+test('deploy-env.sh names the main checkout in the copy command when that checkout holds the state file', () => {
+	withWorkspace({}, ({ deploy, tree }) => {
+		const main = join(dirname(tree), 'main');
+		mkdirSync(join(main, 'infra', 'bootstrap'), { recursive: true });
+		writeFileSync(join(main, 'infra', 'bootstrap', 'terraform.tfstate'), '');
+		writeFileSync(join(main, 'tracked'), '');
+		/** @param {...string} args */
+		const git = (...args) => {
+			const r = spawnSync('git', ['-C', main, '-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8' });
+			assert.equal(r.status, 0, r.stderr);
+		};
+		git('init', '-q');
+		git('add', 'tracked');
+		git('commit', '-q', '-m', 'init');
+		git('worktree', 'add', '-q', tree);
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve'], { bootstrapState: false });
+		assert.equal(r.status, 1, r.out);
+		assert.match(r.out, re(`cp ${main}/infra/bootstrap/terraform.tfstate ${tree}/infra/bootstrap/terraform.tfstate\n`));
+	});
+});
+
+test('deploy-env.sh proceeds to a first bootstrap when the state file is missing and the bucket answers 404', () => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
+		seedLambdas(lambda);
+		const r = deploy(['preview', '--skip-preflight', '--auto-approve'], { bootstrapState: false, env: { STUB_HEAD_BUCKET: '404' } });
+		assert.equal(r.status, 0, r.out);
+		assert.match(r.out, /first bootstrap, stack 1 will create it/);
+		assert.match(r.out, STACK_ONE);
+		assert.ok(sopsCalls().includes('apply envs/preview'), sopsCalls().join('\n'));
+	});
+});
+
+test('deploy-env.sh stops, saying it cannot tell, when the state file is missing and the bucket check fails any other way', () => {
+	withWorkspace({}, ({ lambda, sopsCalls, deploy }) => {
+		seedLambdas(lambda);
+		const said = { 403: /\(403\).*Forbidden/, expired: /Token has expired/, silent: /head-bucket exited 255 with no message/ };
+		for (const [mode, message] of Object.entries(said)) {
+			const r = deploy(['preview', '--skip-preflight', '--auto-approve'], {
+				bootstrapState: false,
+				env: { STUB_HEAD_BUCKET: mode, AWS_PROFILE: 'operator-profile' },
+			});
+			assert.equal(r.status, 1, `${mode}\n${r.out}`);
+			assert.match(r.out, /s3:\/\/threkir-tfstate could not be checked \(AWS_PROFILE=operator-profile\)/);
+			assert.match(r.out, message);
+			assert.match(r.out, /Cannot tell a first bootstrap from a checkout without the state file/);
+			assert.match(r.out, /cp .*infra\/bootstrap\/terraform\.tfstate/);
+			assert.doesNotMatch(r.out, STACK_ONE);
+		}
+		assert.deepEqual(sopsCalls(), Array(3).fill('head-bucket AWS_PROFILE=operator-profile'));
 	});
 });
