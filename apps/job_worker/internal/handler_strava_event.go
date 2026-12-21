@@ -33,9 +33,10 @@ import (
 //     non-200; we'd rather drop the event than have it bounce.
 //   - Activity already imported → finish_job(done), unless an earlier
 //     attempt left the run owed its track, which is then fetched.
-//   - Strava 429 / 503 on the activity fetch → defer + retry. The
+//   - Strava 429 / 5xx on the activity fetch → defer + retry. The
 //     `webhook_events` dedupe row is rolled back so the next
-//     attempt isn't suppressed.
+//     attempt isn't suppressed. A 429 waits StravaReadLimitWindow, so
+//     the attempt budget outlasts the limit's window.
 //   - Activity is a Ride / sport we don't surface → finish_job(done).
 //   - Token-refresh failures + ingest failures bubble through the
 //     classifier; 5xx defers, 4xx + parse errors fail permanent.
@@ -157,11 +158,16 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 			w.Log.Warn("strava_event: failed to roll back dedupe row before retry",
 				"err", delErr, "event_id", eventID)
 		}
-		reason := "strava rate-limited"
 		if result.Status == StravaFetchTransient {
-			reason = "strava transient (5xx/network)"
+			return &HTTPError{StatusCode: 503, Body: "strava transient (5xx/network)"}
 		}
-		return &HTTPError{StatusCode: 503, Body: reason}
+		// Retried at the default 30 s, the job's five attempts were spent in
+		// two minutes of a limit that stays shut for up to fifteen, and an
+		// update lost that way leaves its run too open.
+		return &RetryAfterError{
+			Err:   &HTTPError{StatusCode: 503, Body: "strava rate-limited"},
+			After: StravaReadLimitWindow,
+		}
 	case StravaFetchNotFound:
 		if updated {
 			w.Log.Warn("strava_event: updated activity unreadable; run left as it is",
@@ -306,6 +312,11 @@ func (w *Worker) forgetStravaAudience(ctx context.Context, userID string, activi
 }
 
 const stravaNarrowAttempts = 3
+
+// StravaReadLimitWindow is the longer of the two windows Strava's read limit
+// is counted in below a day: a throttled request cannot succeed before the
+// current one ends (https://developers.strava.com/docs/rate-limits/).
+const StravaReadLimitWindow = 15 * time.Minute
 
 // storeStravaTrack asks Strava for an imported run's track, stores it and
 // settles the run. The run is already inserted and marked as owed its track,

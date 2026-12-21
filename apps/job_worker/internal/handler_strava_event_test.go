@@ -859,6 +859,53 @@ func TestStravaEvent_AMetadataChangeDuringTheStravaReadIsKept(t *testing.T) {
 	}
 }
 
+// Strava's read limit is counted over 15 minutes. Retried every 30 s, a
+// throttled update spent its five attempts in two minutes and was dropped
+// with the run still too open.
+func TestStravaEvent_AThrottledReadWaitsOutTheRateLimitWindow(t *testing.T) {
+	const defaultMaxAttempts = 5
+	for _, c := range []struct {
+		name      string
+		aspect    string
+		status    StravaFetchOutcome
+		wantDelay int
+	}{
+		{"throttled update", "update", StravaFetchRateLimited, 900},
+		{"throttled create", "create", StravaFetchRateLimited, 900},
+		{"outage on an update keeps the ordinary delay", "update", StravaFetchTransient, 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(nil)
+			st.byActivity[100] = StravaActivityResult{Status: c.status}
+			be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: true}
+			if c.aspect == "create" {
+				delete(be.stravaRuns, importedKey{"user-A", 100})
+			}
+			be.jobs = []*Job{{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+				ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
+			})}}
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			_ = newStravaWorker(be, st).Run(ctx)
+			if len(be.deferred) != 1 || len(be.finished) != 0 {
+				t.Fatalf("deferred=%v finished=%v, want one deferral", be.deferred, be.finished)
+			}
+			if got := be.deferred[0].DelayS; got != c.wantDelay {
+				t.Errorf("delay = %d s, want %d", got, c.wantDelay)
+			}
+			if len(be.audiences) != 0 {
+				t.Errorf("a failed read must write nothing; audiences = %v", be.audiences)
+			}
+		})
+	}
+	if span := time.Duration(defaultMaxAttempts-1) * StravaReadLimitWindow; span < StravaReadLimitWindow {
+		t.Errorf("the attempt budget spans %v, less than one %v window", span, StravaReadLimitWindow)
+	}
+	if StravaReadLimitWindow < 15*time.Minute {
+		t.Errorf("StravaReadLimitWindow = %v, shorter than Strava's 15-minute window", StravaReadLimitWindow)
+	}
+}
+
 func TestRunAsReadFilter_PinsTheWriteToTheRowThatWasRead(t *testing.T) {
 	at := "2026-12-21T10:00:00.123456+00:00"
 	q := runAsReadFilter(&StravaRunRef{ID: "r1", IsPublic: true, UpdatedAt: &at})
