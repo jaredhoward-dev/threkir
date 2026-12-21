@@ -275,6 +275,37 @@ begin
               and exists (select 1 from jsonb_array_elements(p_weeks) wk
                            where (wk ->> 'week_index')::integer = (x ->> 'week')::integer - 1
                              and wk ->> 'phase' = 'race'));
+  -- With too little history a week is compared only with the plan's own
+  -- earlier weeks, so no week may pass an absolute cap; and a session with
+  -- no distance or duration carries a load nothing can measure.
+  -- A race is left out of the cap, so a 240-mile race week is not refused.
+  select v_reasons || coalesce(jsonb_agg(jsonb_build_object(
+           'code', 'week_over_cap', 'level', 'refused', 'week', c.week_index + 1,
+           'week_start', v_start + c.week_index * 7)
+           order by c.week_index), '[]'::jsonb)
+    into v_reasons
+    from (
+      select (wk ->> 'week_index')::integer as week_index,
+             sum(greatest(coalesce(private.json_positive(wo -> 'target_distance_m'), 0),
+                          coalesce(private.json_positive(wo -> 'target_duration_seconds'), 0) * 1000
+                            / coalesce((v_recent ->> 'sec_per_km')::double precision, 360),
+                          private.workout_structure_metres(wo -> 'structure',
+                            coalesce((v_recent ->> 'sec_per_km')::double precision, 360)))) as metres
+        from jsonb_array_elements(p_weeks) wk
+        cross join lateral jsonb_array_elements(coalesce(wk -> 'workouts', '[]'::jsonb)) wo
+       where wo ->> 'kind' not in ('rest', 'race')
+       group by 1
+    ) c
+   where c.metres > 250000;
+  select v_reasons || coalesce(jsonb_agg(jsonb_build_object(
+           'code', 'untargeted_workout', 'level', 'unknown', 'date', wo ->> 'scheduled_date')
+           order by wo ->> 'scheduled_date'), '[]'::jsonb)
+    into v_reasons
+    from jsonb_array_elements(p_weeks) wk
+    cross join lateral jsonb_array_elements(coalesce(wk -> 'workouts', '[]'::jsonb)) wo
+   where wo ->> 'kind' <> 'rest'
+     and coalesce(private.json_positive(wo -> 'target_distance_m'), private.json_positive(wo -> 'target_duration_seconds')) is null
+     and coalesce(private.workout_structure_metres(wo -> 'structure', 360), 0) = 0;
   v_reasons := v_reasons || v_extra;
   return jsonb_build_object(
     'verdict', case
@@ -504,6 +535,9 @@ begin
   if coalesce(p_plan->>'goal_event', '') not in ('distance_5k', 'distance_10k', 'distance_half', 'distance_full', 'custom') then
     raise exception 'goal_event must be distance_5k, distance_10k, distance_half, distance_full or custom.' using errcode = 'MCPV1';
   end if;
+  if private.mcp_mentions_heart_rate(p_plan->>'name') or private.mcp_mentions_heart_rate(p_plan->>'notes') then
+    raise exception 'The plan''s name and notes cannot mention heart rate.' using errcode = 'MCPV1';
+  end if;
   if char_length(p_plan->>'name') > 120 or char_length(p_plan->>'notes') > 2000 then
     raise exception 'The name can be at most 120 characters and the notes 2000.' using errcode = 'MCPV1';
   end if;
@@ -569,8 +603,9 @@ begin
       if char_length(wo->>'race_name') > 120 then
         raise exception 'A race name can be at most 120 characters.' using errcode = 'MCPV1';
       end if;
-      if private.mcp_mentions_heart_rate(wo->>'notes') then
-        raise exception 'Workout notes cannot set heart-rate targets.' using errcode = 'MCPV1';
+      if private.mcp_mentions_heart_rate(wo->>'notes') or private.mcp_mentions_heart_rate(wo->>'race_name')
+         or private.mcp_mentions_heart_rate((wo->'structure')::text) then
+        raise exception 'A workout''s notes, race name and steps cannot set heart-rate targets.' using errcode = 'MCPV1';
       end if;
     end loop;
   end loop;
@@ -590,6 +625,20 @@ as $$
     from private.plan_week_loads(private.whole_plan_snapshot(p_plan, p_weeks), 360) l;
 $$;
 
+-- A plan name that mentions heart rate is withheld from the connector, as
+-- mcp_training_plans withholds the plan (20280301100000).
+create or replace function private.whole_plan_mask_names(p_items jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(jsonb_agg(case when private.mcp_mentions_heart_rate(x ->> 'name')
+                                 then (x - 'plan_id') || '{"name": null, "name_withheld": true}'::jsonb
+                                 else x - 'plan_id' end order by n), '[]'::jsonb)
+    from jsonb_array_elements(coalesce(p_items, '[]'::jsonb)) with ordinality r(x, n);
+$$;
+
 -- What the connector is told about a stored draft. p_grade carries the
 -- hidden-activity count when the draft was just graded; a repeat answers 0
 -- rather than measure again.
@@ -604,8 +653,8 @@ as $$
     'expires_at', p_draft.expires_at,
     'status', p_draft.status,
     'verdict', p_draft.verdict,
-    'reasons', p_draft.reasons,
-    'replaces', (select coalesce(jsonb_agg(r - 'plan_id'), '[]'::jsonb) from jsonb_array_elements(p_draft.replaces) r),
+    'reasons', private.whole_plan_mask_names(p_draft.reasons),
+    'replaces', private.whole_plan_mask_names(p_draft.replaces),
     'hidden_activities', coalesce((p_grade ->> 'hidden_activities')::integer, 0),
     'weeks', private.whole_plan_week_list(p_draft.plan, p_draft.weeks));
 $$;
@@ -682,8 +731,8 @@ begin
   end if;
 
   return jsonb_build_object(
-    'draft_id', null, 'expires_at', null, 'verdict', 'refused', 'reasons', v_grade -> 'reasons',
-    'replaces', (select coalesce(jsonb_agg(r - 'plan_id'), '[]'::jsonb) from jsonb_array_elements(v_grade -> 'replaces') r),
+    'draft_id', null, 'expires_at', null, 'verdict', 'refused', 'reasons', private.whole_plan_mask_names(v_grade -> 'reasons'),
+    'replaces', private.whole_plan_mask_names(v_grade -> 'replaces'),
     'hidden_activities', v_grade -> 'hidden_activities',
     'weeks', private.whole_plan_week_list(p_plan, p_weeks), 'repeated', false);
 end;
@@ -801,9 +850,13 @@ begin
                               'repeated', false);
   end if;
 
-  for r in select value from jsonb_array_elements(v_grade -> 'replaces') where value -> 'coach' = 'true'::jsonb loop
-    perform private.notify_coach_of_ai_plan_edit((r ->> 'plan_id')::uuid);
-  end loop;
+  -- The coach hears of a replacement once: when it reaches them, or, if it
+  -- never did, when the runner starts it without them.
+  if v_draft.status = 'open' then
+    for r in select value from jsonb_array_elements(v_grade -> 'replaces') where value -> 'coach' = 'true'::jsonb loop
+      perform private.notify_coach_of_ai_plan_edit((r ->> 'plan_id')::uuid);
+    end loop;
+  end if;
   v_plan_id := private.insert_training_plan(v_uid, v_draft.plan, v_draft.weeks, v_draft.overlap);
   update public.training_plan_drafts d
      set status = 'started', decided_at = now(), plan_id = v_plan_id
@@ -854,6 +907,7 @@ revoke execute on function private.grade_whole_plan(uuid, jsonb, jsonb, text, da
 revoke execute on function private.insert_training_plan(uuid, jsonb, jsonb, text) from public, anon, authenticated;
 revoke execute on function private.check_connector_plan(jsonb, jsonb) from public, anon, authenticated;
 revoke execute on function private.whole_plan_week_list(jsonb, jsonb) from public, anon, authenticated;
+revoke execute on function private.whole_plan_mask_names(jsonb) from public, anon, authenticated;
 revoke execute on function private.whole_plan_draft_reply(public.training_plan_drafts, jsonb) from public, anon, authenticated;
 
 revoke execute on function public.create_training_plan(jsonb, jsonb, text) from public, anon;

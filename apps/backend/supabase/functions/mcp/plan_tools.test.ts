@@ -197,6 +197,11 @@ Deno.test('a refused plan says nothing was drafted, and every warning is said', 
   assertStringIncludes(replacing.text, 'Nothing has started');
 });
 
+Deno.test('a plan name withheld for heart rate is never shown', () => {
+  const text = wholePlanReasonText({ code: 'replaces_plan', level: 'confirm', name: null, name_withheld: true, from: '2031-01-01', to: '2031-02-01' });
+  assertStringIncludes(text, 'whose name Claude cannot see');
+});
+
 Deno.test('a database refusal becomes a tool error; anything else is not dressed up', () => {
   assertStringIncludes(
     planToolErrorText(new TrainingWriteError('MCPV1', 'The plan ends before today.'), 'draft_training_plan') ?? '',
@@ -210,7 +215,7 @@ Deno.test('every reason the whole-plan grader adds has its own text, and the enu
   const grader = sql.slice(sql.indexOf('function private.grade_whole_plan'), sql.indexOf('-- ─────────────────────────── Writing a plan'));
   const codes = new Set([...grader.matchAll(/'code', '([a-z_]+)'/g)].map((m) => m[1]));
   for (const m of grader.matchAll(/then '([a-z_]+)' else '([a-z_]+)'/g)) [m[1], m[2]].forEach((c) => codes.add(c));
-  assertEquals([...codes].sort(), ['overlaps_plan', 'replaces_plan', 'trim_impossible', 'trims_plan']);
+  assertEquals([...codes].sort(), ['overlaps_plan', 'replaces_plan', 'trim_impossible', 'trims_plan', 'untargeted_workout', 'week_over_cap']);
   for (const code of codes) assert(!wholePlanReasonText({ code, level: 'confirm' }).includes('no text for'), code);
   assertStringIncludes(sql, `not in (${GOAL_EVENTS.map((k) => `'${k}'`).join(', ')})`);
   assertStringIncludes(sql, `overlap in (${PLAN_OVERLAPS.map((k) => `'${k}'`).join(', ')})`);
