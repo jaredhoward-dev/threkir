@@ -94,6 +94,7 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | `purge-stale-notifications` | 03:23 UTC daily | `notifications` older than 90 days | `20260922_001_data_retention_purge_jobs.sql` |
 | `purge-stale-device-tokens` | 03:29 UTC daily | `device_tokens` whose `last_seen_at` is over 60 days old | `20260922_001_data_retention_purge_jobs.sql` |
 | `prune-sign-in-devices` (`prune_sign_in_devices()`) | 04:23 UTC daily (`23 4 * * *`) | `sign_in_devices` classes unseen for 180 days after refreshing `last_seen_at` from live `auth.sessions`, never an account's most recently seen class | `20270804000002_sign_in_devices.sql` |
+| `purge-stale-cron-run-details` (`private.purge_stale_cron_run_details()`) | hourly (`53 * * * *`) | `cron.job_run_details` rows whose run started more than 14 days ago, at most 50,000 a run, oldest first: pg_cron's own run log, which it never purges and whose failed runs' messages can carry an error's text ([decisions § 3124](../architecture/decisions.md)) | `20280321100000_purge_cron_job_run_details.sql` |
 | `purge-stale-mcp-tool-calls` (`purge_stale_mcp_tool_calls()`) | 04:19 UTC daily (`19 4 * * *`) | `mcp_tool_calls` rows older than 90 days (`created_at`) | `20280222100000_mcp_tool_call_audit.sql` |
 | `purge-stale-plan-change-drafts` (`purge_stale_plan_change_drafts()`) | 04:25 UTC daily (`25 4 * * *`) | `plan_change_drafts` rows 7 days past `expires_at` | `20280309100000_plan_change_drafts.sql` |
 | `purge-stale-jobs` | 03:35 UTC daily | `jobs` rows in terminal state with `finished_at` older than 30 days | `20260928_001_gdpr_dsar_closeouts.sql` |
@@ -104,7 +105,7 @@ The GDPR Art 5(1)(e) storage-limitation principle requires retention to be "no l
 | `purge-stale-reports` | 03:59 UTC daily | Resolved `reports` (and their direct-message snapshots) 6 months after `reviewed_at` when dismissed, 12 months when reviewed; never a pending or `legal_hold` report. Gated on `private.feature_flags` `reports_retention_purge` (absent = off), which `20271022000001` switched on after the owner's sign-off ([decisions § 2234](../architecture/decisions.md)) | `20271021000040_reports_keep_on_reporter_delete_retention.sql` |
 | `cleanup-deletion-audit-log` | 03:53 UTC daily | `deletion_audit_log` rows whose `deleted_at` is over 7 years old (six years being the longest ordinary civil limitation period among the jurisdictions served, plus a year of margin; nothing becomes eligible before September 2033) | `20270713000002_deletion_evidence_retention.sql` |
 
-Twenty-seven `cron.schedule`d retention jobs are live — every row above except
+Twenty-eight `cron.schedule`d retention jobs are live — every row above except
 `cleanup-stale-export-blobs`, which is deliberately unscheduled and is listed
 so nobody re-derives it as missing. Each live one deletes rows, except the
 checkpoint health job (scrubs columns), the export reap and the route-photo

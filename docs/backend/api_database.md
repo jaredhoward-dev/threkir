@@ -2244,6 +2244,7 @@ Pinned by `app_version_policy_test.sql` (19 assertions).
 | `expire-event-waitlist-offers` | `*/5 * * * *` | Calls `private.expire_event_waitlist_offers()`: lapses event waitlist offers whose claim window has passed. | `20270726000002` |
 | `event-refund-sweep` | `23 * * * *` | Calls `invoke_event_refund_sweep()`, which invokes the event refund reconciliation Edge Function. | `20270726000001` |
 | `prune-sign-in-devices` | `23 4 * * *` | Calls `prune_sign_in_devices()`: refreshes `last_seen_at` from `auth.sessions`, then prunes stale sign-in device classes, never an account's most recent one. | `20270804000002` |
+| `purge-stale-cron-run-details` | `53 * * * *` | Calls `private.purge_stale_cron_run_details(p_limit integer default 50000)` (SECURITY DEFINER, no API role may execute it): deletes `cron.job_run_details` rows whose run started more than 14 days ago, at most `p_limit` a run, oldest `runid` first, so the history pg_cron kept before it is worked through in hourly batches. A row with no `start_time` is kept. 14 days outlasts the alert scraper's one-hour read with room for a week-on-week comparison and a scraper that was down over a holiday (decisions § 3124). pgtap: `cron_run_details_retention_test.sql`. | `20280321100000` |
 | `purge-stale-mcp-tool-calls` | `19 4 * * *` | Calls `purge_stale_mcp_tool_calls()`: deletes `mcp_tool_calls` rows older than 90 days (decisions § 3051). | `20280222100000` |
 | `purge-stale-plan-change-drafts` | `25 4 * * *` | Calls `purge_stale_plan_change_drafts()`: deletes `plan_change_drafts` rows 7 days past `expires_at` (decisions § 3113). | `20280309100000` |
 | `race-listings-sweep` | `*/5 * * * *` | Calls `invoke_race_listings_sweep()`, which invokes the race listings sweep Edge Function. | `20270805000002` |
@@ -2751,10 +2752,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 363 migrations write a function-level `from public, anon` revoke
-today (339 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 364 migrations write a function-level `from public, anon` revoke
+today (340 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 981 migrations in version order and fails the PR on
+keeps it — it replays all 982 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
