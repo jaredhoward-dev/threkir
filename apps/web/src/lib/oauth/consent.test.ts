@@ -224,3 +224,14 @@ test('the screen names the training writes: a run the runner reports, and change
 	assert.match(line, /default visibility for new runs/);
 	assert.match(line, /anyone can see it and your followers are notified/);
 });
+
+test('the screen names the gym reads and the routine writes, and leaves the runner\'s own routines alone', () => {
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canGym'));
+	assert.match(en['oauthConsent.canGym'], /sets, reps and loads/);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeGymRoutines'));
+	const line = en['oauthConsent.changeGymRoutines'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /create gym routines/);
+	assert.match(line, /delete the ones it created/);
+	assert.match(line, /Routines you made stay as they are/);
+});

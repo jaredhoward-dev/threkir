@@ -721,6 +721,11 @@ and install from there.
     is off in `apps/backend/ops/prod_config.json` today; **do not turn it on
     in this release**, only in a later one, after the new `mcp` function is
     live.
+  - Migration `20280315100000` (decisions § 3118) adds the gym reads and the
+    `gym_write` key to `mcp_tool_flags()`. The old function drops a key it
+    does not know and lists no gym tools, so nothing misbehaves in between;
+    the gym tools appear when the new function is deployed. `mcp_gym_write`
+    stays off in `prod_config.json` until its own sign-off.
 
   - A new `web@*` or phone build against a database still on the old
     `merge_my_settings` (before `20280308100200`) loses a new weekly goal: the

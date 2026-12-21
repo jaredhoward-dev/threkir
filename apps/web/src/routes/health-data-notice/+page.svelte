@@ -57,8 +57,9 @@
 	<p data-testid="ai-connector">
 		If you connect an AI assistant such as Claude to your account, it can read your run summaries
 		(distance, duration, pace, elevation), weekly totals, training plans with their workouts'
-		steps and notes (a note that mentions heart rate is held back), races, personal records
-		and follow-along sessions, and, only if you have given health-data consent, your food log
+		steps and notes (a note that mentions heart rate is held back), races, personal records,
+		follow-along sessions and gym log (your logged gym workouts with their sets, reps and loads,
+		and your gym routines), and, only if you have given health-data consent, your food log
 		(each entry's food, calories and nutrients, and each day's totals, and your daily nutrition
 		targets and what is left of them, but not the weight, height, age or sex they are worked out
 		from) and the check-in
@@ -67,7 +68,8 @@
 		receives your heart rate, heart-rate targets, GPS tracks, notes on your runs, runs imported from Strava or Garmin, or data
 		from Apple Health or Health Connect, beyond how many of those activities a week, a day or a
 		plan check left out, whether one holds a faster record, that one completed a planned workout
-		(so that one happened that day), and whether one overlaps a run it tries to log. The only things it can change are your own session plans, your training (a run you
+		(so that one happened that day), and whether one overlaps a run it tries to log. The only things it can change are your own session plans, your gym routines (it can create
+		one, and delete one it created), your training (a run you
 		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
 		with an undo) and, only with your health-data consent, your food log (it can add entries, and
 		change or delete the ones it added in the last 30 days), once we switch each on. Its

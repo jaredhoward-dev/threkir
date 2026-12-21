@@ -402,6 +402,12 @@
 			<strong>Follow-along sessions</strong>: your session plans and the sessions you have
 			completed.
 		</li>
+		<li data-testid="ai-connector-gym">
+			<strong>Your gym log</strong>: the gym workouts you logged, each with its date, title,
+			duration and every set (exercise, set type, reps, load, effort and time), and your gym
+			routines with their exercises and planned sets. A title or note that mentions heart rate is
+			held back. Routines a club owns are not sent.
+		</li>
 		<li>
 			<strong>Your session check-in scores, only if you have given health-data consent</strong>:
 			the 0 to 10 score you gave before a follow-along session that asks for one, with its
@@ -439,6 +445,11 @@
 			<strong>Your session plans</strong>: it can create a session plan, edit one of yours, or
 			delete one of yours. Deleting a plan does not delete the follow-along sessions you already
 			did with it.
+		</li>
+		<li data-testid="ai-connector-gym-writes">
+			<strong>Your gym routines</strong>: it can create a gym routine, with its exercises and each
+			set's reps, load, effort and rest, and delete a routine it created. It cannot edit or delete
+			routines you made, and cannot change your logged gym workouts.
 		</li>
 		<li data-testid="ai-connector-writes-training">
 			<strong>Your training</strong>: it can log a run, walk, hike or ride you tell it you did, with
