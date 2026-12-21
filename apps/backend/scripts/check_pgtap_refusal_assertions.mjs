@@ -2183,33 +2183,6 @@ export const FILTERED_RPC_ARGUMENTS = [
       'both the workouts and the plan window, which neither shift alone would produce.',
   },
   {
-    file: 'atomic_plan_create_test.sql',
-    description: 'an overlapping create with trim succeeds',
-    columns: ['training_plans.goal_event', 'training_plans.notes', 'training_plans.vdot'],
-    readBack: "the new plan is the caller's, active, generated, for its goal, with blank notes collapsed to null",
-    reason:
-      'create_training_plan casts `goal_event` and `vdot` out of the jsonb and collapses blank ' +
-      '`notes` to NULL, so none lands verbatim. The named read-back states all three as stored, ' +
-      'the NULL notes included.',
-  },
-  {
-    file: 'atomic_plan_create_test.sql',
-    description: 'an overlapping create with replace succeeds',
-    columns: ['training_plans.goal_event', 'training_plans.notes', 'training_plans.vdot'],
-    reason:
-      'The subject is the overlap resolution: that replace completes the plan the same window ' +
-      'refused under trim, which the assertion after it reads back. The columns written from the ' +
-      'jsonb are the trim case\'s claim, read back there for the same function.',
-  },
-  {
-    file: 'atomic_plan_create_test.sql',
-    description: 'a create into free dates needs no overlap choice',
-    columns: ['training_plans.goal_event', 'training_plans.notes', 'training_plans.vdot'],
-    reason:
-      'The subject is ownership: that a user_id smuggled into p_plan is ignored, which the ' +
-      'assertion after it reads back. The cast columns are the trim case\'s claim, read back there.',
-  },
-  {
     file: 'plan_chaining_followups_test.sql',
     description: 'shifting a block with the queued plans following it succeeds',
     columns: [
@@ -2251,34 +2224,6 @@ export const FILTERED_RPC_ARGUMENTS = [
       'The subject is that a paused plan holds no dates against the active one it now overlaps. ' +
       'The dates are `+ p_days` over the stored ones, and the named read-back states the paused ' +
       'plan\'s shifted window.',
-  },
-  {
-    file: 'walk_run_two_days_test.sql',
-    description: 'a two-day walk-run plan saves',
-    columns: ['training_plans.goal_event', 'training_plans.notes', 'training_plans.vdot'],
-    reason:
-      'The subject is that the two-day floor admits a walk-run plan, which the days_per_week ' +
-      'read-back after it states. The cast columns are atomic_plan_create_test.sql\'s trim case\'s ' +
-      'claim, read back there for the same function.',
-  },
-  {
-    file: 'plan_chaining_edges_test.sql',
-    description: 'a create with replace over two active plans succeeds',
-    columns: ['training_plans.goal_event', 'training_plans.notes', 'training_plans.vdot'],
-    reason:
-      'The subject is the overlap resolution: that replace completes every plan it overlaps and ' +
-      'leaves a queued and a paused plan alone, which the status read-back after it states. The ' +
-      'cast columns are atomic_plan_create_test.sql\'s trim case\'s claim, read back there for the ' +
-      'same function.',
-  },
-  {
-    file: 'plan_chaining_edges_test.sql',
-    description: 'a paused plan over the new dates does not make a refusing create refuse',
-    columns: ['training_plans.goal_event', 'training_plans.notes', 'training_plans.vdot'],
-    reason:
-      'The subject is that a paused plan is not an overlap to refuse over, which the status ' +
-      'read-back after it states. The cast columns are atomic_plan_create_test.sql\'s trim case\'s ' +
-      'claim, read back there for the same function.',
   },
   {
     file: 'plan_review_followups_test.sql',
