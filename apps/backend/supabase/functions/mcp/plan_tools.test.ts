@@ -2,6 +2,7 @@ import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/st
 import { makeMcpHandler } from './handler.ts';
 import {
   GOAL_EVENTS,
+  type GenerateInput,
   generateForRace,
   PLAN_MIN_WEEKS,
   PLAN_OVERLAPS,
@@ -77,7 +78,7 @@ async function rpc(handler: (r: Request) => Promise<Response>, body: Record<stri
 const call = (handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) =>
   rpc(handler, { method: 'tools/call', params: { name, arguments: args } });
 
-const GENERATE = { goal_event: 'distance_5k', race_date: '2031-03-09', days_per_week: 3, beginner_walk_run: true };
+const GENERATE: GenerateInput = { goal_event: 'distance_5k', race_date: '2031-03-09', days_per_week: 3, beginner_walk_run: true };
 
 Deno.test('the two tools exist only while mcp_training_write is on, and none starts a plan', async () => {
   const names = async (enabled: boolean) =>

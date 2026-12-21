@@ -77,6 +77,7 @@ import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
 import { EVENT_PARK_COURSE_EMBED, parseEventParkCourse, type EventParkCourse } from '../social/event_park_course';
 import { lastSessionCheckin, type SessionCheckin } from '../social/session_checkin';
+import { fetchSessionPlanRows } from '../social/session_plan_rows';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
 import type { RaceDateChange } from '../training/plan_race_date';
@@ -266,8 +267,6 @@ import type {
 	FinishMethod,
 	RaceSessionStatus,
 	SessionPlan,
-	SessionPlanBlock,
-	SessionPlanItem,
 	SessionPlanWithItems,
 	SessionItemKind,
 	ReportTargetKind,
@@ -16368,15 +16367,7 @@ export async function fetchSessionPlan(id: string): Promise<SessionPlanWithItems
 	if (error) throw dbError(error);
 	if (!plan) return null;
 
-	const [{ data: blocks }, { data: items }] = await Promise.all([
-		supabase.from('session_plan_blocks').select('*').eq('plan_id', id).order('position'),
-		supabase.from('session_plan_items').select('*').eq('plan_id', id).order('position')
-	]);
-	return {
-		...(plan as SessionPlan),
-		blocks: (blocks ?? []) as SessionPlanBlock[],
-		items: ((items ?? []) as SessionPlanItem[])
-	};
+	return { ...(plan as SessionPlan), ...(await fetchSessionPlanRows(supabase, id)) };
 }
 
 /// `changed`: someone else saved the plan since `expectedUpdatedAt` was read,

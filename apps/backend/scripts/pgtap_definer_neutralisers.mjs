@@ -3095,6 +3095,82 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'mcp_hidden_run_counts',
+    {
+      why: 'drops `r.user_id = auth.uid()` and `private.mcp_session_live()`, the token-owner and live-grant checks; keeps `private.mcp_source_hidden(r.source)` (left-out activities are what the function counts), the 200-day window the caller named and the grouping by week',
+      sql: `create or replace function public.mcp_hidden_run_counts(p_from date, p_to date)
+ returns table(week_start date, hidden_count integer)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  with prefs as (
+    select (select s.prefs ->> 'time_zone' from public.user_settings s where s.user_id = auth.uid()) as tz,
+           coalesce((select s.prefs ->> 'week_start_day' from public.user_settings s where s.user_id = auth.uid()), 'monday')
+             = 'sunday' as sunday
+  ),
+  hidden as (
+    select private.athlete_local_date(p.tz, r.started_at) as day, p.sunday
+      from public.runs r
+     cross join prefs p
+     where private.mcp_source_hidden(r.source)
+       and ${mine('r')}
+  )
+  select h.day - case when h.sunday then extract(dow from h.day)::integer
+                      else extract(isodow from h.day)::integer - 1 end,
+         count(*)::integer
+    from hidden h
+   where h.day between greatest(p_from, p_to - 200) and p_to
+   group by 1
+   order by 1;
+$neutralised$;`,
+      subject: 'runs r — the left-out activity whose owner check was dropped',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0f8', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-hidden@witness.local', '', now(), now());
+ insert into public.runs (id, user_id, started_at, distance_m, duration_s, source)
+   values ('00000000-0000-0000-0000-00000000c0f9', '00000000-0000-0000-0000-00000000c0f8',
+           '2026-03-04 12:00+00', 5000, 1500, 'garmin');`,
+        probe: `select count(*) from public.mcp_hidden_run_counts('2026-03-01', '2026-03-07');`,
+      },
+    },
+  ],
+  [
+    'mcp_run_laps',
+    {
+      why: 'drops `r.user_id = auth.uid()`, `private.mcp_session_live()` and the left-out-source screen (`not private.mcp_source_hidden(r.source)`); keeps the run id the caller named, the four projected keys, the malformed-entry filter, the order and the limit',
+      sql: `create or replace function public.mcp_run_laps(p_run_id uuid)
+ returns table(lap jsonb)
+ language sql stable security definer set search_path to 'public'
+as $neutralised$
+  select jsonb_build_object(
+           'index', e.value -> 'index',
+           'start_offset_s', e.value -> 'start_offset_s',
+           'distance_m', e.value -> 'distance_m',
+           'duration_s', e.value -> 'duration_s')
+    from public.runs r
+   cross join lateral jsonb_array_elements(
+           case when jsonb_typeof(r.metadata -> 'laps') = 'array' then r.metadata -> 'laps' else '[]'::jsonb end
+         ) with ordinality as e(value, ord)
+   where r.id = p_run_id
+     and jsonb_typeof(e.value) = 'object'
+     and ${mine('r')}
+   order by e.ord
+   limit 200;
+$neutralised$;`,
+      subject: 'runs r — the run whose laps are read',
+      witness: {
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+   values ('00000000-0000-0000-0000-00000000c0fa', 'authenticated', 'authenticated',
+           'pgtap-guard-mcp-laps@witness.local', '', now(), now());
+ insert into public.runs (id, user_id, started_at, distance_m, duration_s, source, metadata)
+   values ('00000000-0000-0000-0000-00000000c0fb', '00000000-0000-0000-0000-00000000c0fa',
+           '2026-03-04 12:00+00', 5000, 1500, 'garmin',
+           '{"laps":[{"index":1,"start_offset_s":0,"distance_m":5000,"duration_s":1500}]}');`,
+        probe: `select count(*) from public.mcp_run_laps('00000000-0000-0000-0000-00000000c0fb');`,
+      },
+    },
+  ],
 ]);
 
 // Definer relations a zero-or-empty assertion reads and that deliberately have

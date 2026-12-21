@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { type FoodWriteDeps, makeMcpHandler, type McpDeps, type NutritionDeps } from './handler.ts';
+import { type FoodWriteDeps, makeMcpHandler, type NutritionDeps } from './handler.ts';
 import {
   type FoodWritePayload,
   FoodWriteError,
@@ -12,9 +12,9 @@ import {
   writeEntryOf,
 } from './food_writes.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
-const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const NOW = Date.parse('2026-12-18T12:00:00Z');
 
 function jwt(payload: Record<string, unknown>): string {
@@ -102,35 +102,16 @@ function setup(o: Opts = {}) {
       return o.fail ? Promise.reject(o.fail) : Promise.resolve({ deleted: COFFEE, repeated: o.repeated ?? false });
     },
   };
-  const deps: McpDeps = {
-    enabled: true,
-    resource: RESOURCE,
-    allowedOrigins: [],
-    checkSession: () => Promise.resolve('live'),
+  const deps = testDeps({
     readToolFlags: () =>
       o.write === 'throws'
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, food_log: o.read ?? true, food_write: o.write ?? true }),
     spendToolCall: () => Promise.resolve(o.overCeiling ? { allowed: false, retryAfterSeconds: 30 } : { allowed: true }),
-    recordToolCall: () => Promise.resolve(),
-    listRecentRuns: () => Promise.resolve([]),
-    hiddenRunCounts: () => Promise.resolve([]),
-    markedDoneWorkouts: () => Promise.resolve([]),
-    handEnteredRuns: () => Promise.resolve(new Set<string>()),
-    getRun: () => Promise.resolve(null),
-    getRunLaps: () => Promise.resolve([]),
     readTrainingPrefs: () =>
       o.prefsFail
         ? Promise.reject(new Error('57014'))
         : Promise.resolve({ week_start_day: 'monday', time_zone: o.timeZone ?? 'America/New_York' }),
-    listPlans: () => Promise.resolve([]),
-    listPlanWorkouts: () => Promise.resolve([]),
-    listPersonalRecords: () => Promise.resolve([]),
-    listWorkoutSessions: () => Promise.resolve([]),
-    getWorkoutSession: () => Promise.resolve(null),
-    ownSessionPlanTitles: () => Promise.resolve(new Map()),
-    listSessionPlans: () => Promise.resolve([]),
-    getSessionPlan: () => Promise.resolve(null),
     reportFailure: (where) => {
       o.reports?.push(where);
       return Promise.resolve();
@@ -138,13 +119,13 @@ function setup(o: Opts = {}) {
     nutrition,
     ...(o.writes === 'absent' ? {} : { foodWrites }),
     now: () => NOW,
-  };
+  });
   return { handler: makeMcpHandler(deps), calls };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
   const res = await handler(
-    new Request(RESOURCE, {
+    new Request(TEST_RESOURCE, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

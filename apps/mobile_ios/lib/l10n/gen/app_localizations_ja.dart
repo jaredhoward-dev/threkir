@@ -25180,7 +25180,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get planDraftStartBody => 'このプランがあなたのプランになり、ワークアウトが「今日」と腕時計に表示されます。';
 
   @override
-  String get planDraftStartReasons => '開始すると、次の内容に同意したことになります:';
+  String get planDraftStartReasons => '開始すると、次の内容に同意したことになります：';
 
   @override
   String planDraftReasonWeekLoad(int week) {
@@ -25189,7 +25189,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String planDraftReasonHardDays(String first, String second) {
-    return 'きつい日が連続しています: $firstと$second。';
+    return 'きつい日が連続しています：$firstと$second。';
   }
 
   @override
