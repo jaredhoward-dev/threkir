@@ -15,6 +15,7 @@ import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'backend_timeout.dart';
+import 'client_name.dart';
 
 class ConnectedApp {
   const ConnectedApp({
@@ -41,10 +42,7 @@ List<ConnectedApp> parseConnectedApps(Object? body) {
     if (client is! Map) continue;
     final id = client['id'];
     if (id is! String || id.isEmpty || !seen.add(id)) continue;
-    final rawName = client['name'];
-    final name = rawName is String && rawName.trim().isNotEmpty
-        ? rawName.trim()
-        : id;
+    final name = clientDisplayName(client['name']) ?? id;
     final granted = g['granted_at'];
     out.add(
       ConnectedApp(

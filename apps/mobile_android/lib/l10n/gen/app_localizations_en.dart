@@ -14633,6 +14633,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionWaterSaveFailed => 'Couldn’t save your water. Try again.';
 
   @override
+  String get nutritionWaterLoadFailed =>
+      'Couldn\'t load your water for this day.';
+
+  @override
   String get nutritionNoTargets =>
       'Add your height, weight, age and gender to see calorie + macro targets.';
 
@@ -26865,4 +26869,87 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'Plan discarded.';
+
+  @override
+  String get connectedAppsAccessHeading =>
+      'What connected apps can see and change';
+
+  @override
+  String get connectedAppsCanHeading => 'It can see';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished';
+
+  @override
+  String get connectedAppsCanWeekly => 'Your weekly totals';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back';
+
+  @override
+  String get connectedAppsCanRaces => 'Your races';
+
+  @override
+  String get connectedAppsCanRecords => 'Your personal records';
+
+  @override
+  String get connectedAppsCanGoals =>
+      'Your goals: your weekly distance goal, your other run goals, and the goal race and target time of your current training plan';
+
+  @override
+  String get connectedAppsCanSessions => 'Your follow-along sessions';
+
+  @override
+  String get connectedAppsCanGym =>
+      'Your gym workouts (exercises, sets, reps and loads) and your gym routines';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      'Only if you\'ve given health-data consent: the check-in score (0 to 10) you gave before a follow-along session, with its question';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight';
+
+  @override
+  String get connectedAppsChangeHeading => 'It can change';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.';
+
+  @override
+  String get connectedAppsCannotHeading => 'It cannot see or do';
+
+  @override
+  String get connectedAppsCannotTracks => 'Your GPS tracks or where you ran';
+
+  @override
+  String get connectedAppsCannotHeartRate => 'Your heart rate';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log';
+
+  @override
+  String get connectedAppsCannotChange =>
+      'Change, add or delete anything other than what is listed under “It can change”';
 }

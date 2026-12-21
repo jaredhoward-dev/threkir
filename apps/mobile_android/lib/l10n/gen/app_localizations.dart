@@ -22743,6 +22743,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t save your water. Try again.'**
   String get nutritionWaterSaveFailed;
 
+  /// No description provided for @nutritionWaterLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your water for this day.'**
+  String get nutritionWaterLoadFailed;
+
   /// No description provided for @nutritionNoTargets.
   ///
   /// In en, this message translates to:
@@ -41884,6 +41890,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plan discarded.'**
   String get planDraftDiscarded;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web connectedApps.accessHeading
+  ///
+  /// In en, this message translates to:
+  /// **'What connected apps can see and change'**
+  String get connectedAppsAccessHeading;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.canHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It can see'**
+  String get connectedAppsCanHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRuns
+  ///
+  /// In en, this message translates to:
+  /// **'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished'**
+  String get connectedAppsCanRuns;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly
+  ///
+  /// In en, this message translates to:
+  /// **'Your weekly totals'**
+  String get connectedAppsCanWeekly;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canPlan
+  ///
+  /// In en, this message translates to:
+  /// **'Your training plan: past and upcoming workouts with their steps and notes, how each one was completed, and whether you, a coach or a template wrote the plan. A note that mentions heart rate is held back'**
+  String get connectedAppsCanPlan;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRaces
+  ///
+  /// In en, this message translates to:
+  /// **'Your races'**
+  String get connectedAppsCanRaces;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRecords
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal records'**
+  String get connectedAppsCanRecords;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canGoals
+  ///
+  /// In en, this message translates to:
+  /// **'Your goals: your weekly distance goal, your other run goals, and the goal race and target time of your current training plan'**
+  String get connectedAppsCanGoals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canSessions
+  ///
+  /// In en, this message translates to:
+  /// **'Your follow-along sessions'**
+  String get connectedAppsCanSessions;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canGym
+  ///
+  /// In en, this message translates to:
+  /// **'Your gym workouts (exercises, sets, reps and loads) and your gym routines'**
+  String get connectedAppsCanGym;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canSessionCheckin
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you\'ve given health-data consent: the check-in score (0 to 10) you gave before a follow-along session, with its question'**
+  String get connectedAppsCanSessionCheckin;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canFoodLog
+  ///
+  /// In en, this message translates to:
+  /// **'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight'**
+  String get connectedAppsCanFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It can change'**
+  String get connectedAppsChangeHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSessionPlans
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.'**
+  String get connectedAppsChangeSessionPlans;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.'**
+  String get connectedAppsChangeGymRoutines;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.'**
+  String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
+  String get connectedAppsChangeTraining;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.'**
+  String get connectedAppsChangeGoals;
+
+  /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.cannotHeading
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot see or do'**
+  String get connectedAppsCannotHeading;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotTracks
+  ///
+  /// In en, this message translates to:
+  /// **'Your GPS tracks or where you ran'**
+  String get connectedAppsCannotTracks;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHeartRate
+  ///
+  /// In en, this message translates to:
+  /// **'Your heart rate'**
+  String get connectedAppsCannotHeartRate;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHealth
+  ///
+  /// In en, this message translates to:
+  /// **'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log'**
+  String get connectedAppsCannotHealth;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange
+  ///
+  /// In en, this message translates to:
+  /// **'Change, add or delete anything other than what is listed under “It can change”'**
+  String get connectedAppsCannotChange;
 }
 
 class _AppLocalizationsDelegate

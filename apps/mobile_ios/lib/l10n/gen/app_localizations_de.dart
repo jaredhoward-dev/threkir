@@ -14778,6 +14778,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Wasser konnte nicht gespeichert werden. Versuch es noch einmal.';
 
   @override
+  String get nutritionWaterLoadFailed =>
+      'Dein Wasser für diesen Tag konnte nicht geladen werden.';
+
+  @override
   String get nutritionNoTargets =>
       'Gib Größe, Gewicht, Alter und Geschlecht an, um Kalorien- und Makro-Ziele zu sehen.';
 
@@ -27171,4 +27175,88 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'Plan verworfen.';
+
+  @override
+  String get connectedAppsAccessHeading =>
+      'Was verbundene Apps sehen und ändern können';
+
+  @override
+  String get connectedAppsCanHeading => 'Sichtbar für die App';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'Deine Laufübersichten: Datum, Aktivitätsart, Distanz, Zeit, Tempo, Bewegungszeit und Bewegungstempo, Höhenmeter, Splits pro Kilometer und Meile, Runden, ob du den Lauf von Hand eingetragen hast und ob du ins Ziel gekommen bist';
+
+  @override
+  String get connectedAppsCanWeekly => 'Deine Wochensummen';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'Dein Trainingsplan: vergangene und anstehende Workouts mit ihren Schritten und Notizen, wie jedes absolviert wurde und ob der Plan von dir, einem Coach oder aus einer Vorlage stammt. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten';
+
+  @override
+  String get connectedAppsCanRaces => 'Deine Rennen';
+
+  @override
+  String get connectedAppsCanRecords => 'Deine Bestzeiten';
+
+  @override
+  String get connectedAppsCanGoals =>
+      'Deine Ziele: dein wöchentliches Distanzziel, deine anderen Laufziele sowie Zielrennen und Zielzeit deines aktuellen Trainingsplans';
+
+  @override
+  String get connectedAppsCanSessions => 'Deine Mitmach-Einheiten';
+
+  @override
+  String get connectedAppsCanGym =>
+      'Deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Trainingsroutinen';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      'Nur wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: deine Check-in-Bewertung (0 bis 10) vor einer Mitmach-Einheit, mit ihrer Frage';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      'Nur wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: dein Ernährungstagebuch (Lebensmittel, Kalorien und Nährstoffe jeder Mahlzeit sowie die Tagessummen), das Wasser, das du an jedem Tag eingetragen hast, und deine täglichen Ernährungsziele mit dem, was davon noch übrig ist. Gewicht, Größe, Alter und Geschlecht werden nicht übermittelt, dein Eiweißziel richtet sich aber nach deinem Gewicht';
+
+  @override
+  String get connectedAppsChangeHeading => 'Änderbar für die App';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Erst wenn Threkir es freischaltet: deine eigenen Session-Pläne, die sie anlegen, bearbeiten und löschen kann. Club-Pläne und alles andere bleiben unverändert.';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Erst wenn Threkir es freischaltet: Trainingsroutinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die selbst angelegten wieder löschen. Deine eigenen Routinen bleiben unverändert.';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Einträge zu deinem Ernährungstagebuch hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien und Nährstoffe) und Einträge ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat. Einträge, die du selbst erfasst hast, kann sie nicht ändern.';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und deine geplanten Workouts ändern kann: verschieben, bearbeiten, hinzufügen oder auslassen. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest. Eine Änderung lässt sich rückgängig machen, bis das Workout absolviert oder erneut geändert wurde, und bei einem Plan von deinem Coach geht sie zuerst an deinen Coach, außer du entscheidest anders. Ein so eingetragener Lauf bekommt deine Standardsichtbarkeit für neue Läufe: Ist sie öffentlich, kann ihn jeder sehen und deine Follower werden benachrichtigt.';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Erst wenn Threkir es freischaltet, und erst nachdem du Ja gesagt hast: dein wöchentliches Distanzziel und deine anderen Laufziele, die sie festlegen, ändern oder entfernen kann. Jede Änderung lässt sich rückgängig machen. Zielrennen und Zielzeit deines Plans ändern sich nur über den Plan.';
+
+  @override
+  String get connectedAppsCannotHeading => 'Nicht sichtbar und nicht erlaubt';
+
+  @override
+  String get connectedAppsCannotTracks =>
+      'Deine GPS-Tracks oder wo du gelaufen bist';
+
+  @override
+  String get connectedAppsCannotHeartRate => 'Deine Herzfrequenz';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'Aus Strava oder Garmin importierte Läufe sowie Daten aus Apple Health oder Health Connect, außer wie viele davon in einer Woche, an einem Tag oder bei einer Planprüfung nicht mitgezählt wurden, ob einer davon schneller ist als eine angezeigte Bestzeit, welche geplanten Workouts einer davon erledigt hat und ob einer sich mit einem Lauf überschneidet, den sie eintragen will';
+
+  @override
+  String get connectedAppsCannotChange =>
+      'Etwas anderes ändern, hinzufügen oder löschen als das, was unter „Änderbar für die App“ steht';
 }

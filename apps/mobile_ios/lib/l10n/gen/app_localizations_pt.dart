@@ -14798,6 +14798,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível guardar a água. Tente novamente.';
 
   @override
+  String get nutritionWaterLoadFailed =>
+      'Não foi possível carregar a sua água deste dia.';
+
+  @override
   String get nutritionNoTargets =>
       'Introduza a sua altura, peso, idade e género para ver as metas de calorias e macros.';
 
@@ -27187,6 +27191,90 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'Plano descartado.';
+
+  @override
+  String get connectedAppsAccessHeading =>
+      'O que as apps ligadas podem ver e alterar';
+
+  @override
+  String get connectedAppsCanHeading => 'Pode ver';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, desnível, parciais por quilómetro e por milha, voltas, se adicionou a corrida manualmente e se terminou';
+
+  @override
+  String get connectedAppsCanWeekly => 'Os seus totais semanais';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'O seu plano de treino: os treinos passados e futuros com as respetivas etapas e notas, como cada um foi concluído e se o plano foi escrito por si, por um treinador ou vem de um modelo. Uma nota que menciona a frequência cardíaca não é enviada';
+
+  @override
+  String get connectedAppsCanRaces => 'As suas provas';
+
+  @override
+  String get connectedAppsCanRecords => 'Os seus recordes pessoais';
+
+  @override
+  String get connectedAppsCanGoals =>
+      'As suas metas: a sua meta de distância semanal, as suas outras metas de corrida e a prova-alvo e o tempo-alvo do seu plano de treino atual';
+
+  @override
+  String get connectedAppsCanSessions => 'As suas sessões guiadas';
+
+  @override
+  String get connectedAppsCanGym =>
+      'Os seus treinos de ginásio (exercícios, séries, repetições e cargas) e as suas rotinas de ginásio';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      'Apenas se tiver dado o consentimento de dados de saúde: a nota de check-in (de 0 a 10) que deu antes de uma sessão guiada, com a pergunta';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      'Apenas se tiver dado o consentimento de dados de saúde: o seu registo alimentar (os alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que registou em cada dia e as suas metas diárias de nutrição com o que ainda falta delas. O seu peso, altura, idade e sexo não são enviados, embora a sua meta de proteína acompanhe o seu peso';
+
+  @override
+  String get connectedAppsChangeHeading => 'Pode alterar';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Só quando o Threkir o ativar: os seus próprios planos de sessão, que pode criar, editar e eliminar. Os planos de clube e tudo o resto ficam como estão.';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Só quando o Threkir o ativar: criar rotinas de ginásio com exercícios, séries, repetições e cargas, e eliminar as que criou. As rotinas que fez ficam como estão.';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Só quando o Threkir o ativar, e apenas se tiver dado o consentimento de dados de saúde: adicionar entradas ao seu registo alimentar (alimento, refeição, hora, calorias e nutrientes) e alterar ou eliminar as entradas que a própria app adicionou nos últimos 30 dias. Não pode alterar as entradas registadas por si.';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Só quando o Threkir o ativar: o seu treino, onde pode registar uma corrida que lhe disser que fez (sem GPS nem frequência cardíaca) e alterar os seus treinos planeados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo completo, que só começa quando o iniciar na app. Uma alteração pode ser anulada até o treino ser feito ou alterado de novo e, num plano do seu treinador, as alterações vão primeiro para o seu treinador, salvo se decidir o contrário. Uma corrida registada pela app fica com a sua visibilidade predefinida para novas corridas: se for pública, qualquer pessoa a pode ver e os seus seguidores são notificados.';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que pode definir, alterar ou remover. Cada alteração pode ser anulada. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
+
+  @override
+  String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
+
+  @override
+  String get connectedAppsCannotTracks =>
+      'Os seus percursos GPS ou por onde correu';
+
+  @override
+  String get connectedAppsCannotHeartRate => 'A sua frequência cardíaca';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'As corridas importadas do Strava ou da Garmin, nem nada da app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida do que um recorde mostrado, que treinos planeados alguma concluiu e se alguma coincide com uma corrida que a app tente registar';
+
+  @override
+  String get connectedAppsCannotChange =>
+      'Alterar, adicionar ou eliminar o que quer que seja além do que aparece em “Pode alterar”';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -41968,6 +42056,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível salvar a água. Tente novamente.';
 
   @override
+  String get nutritionWaterLoadFailed =>
+      'Não foi possível carregar sua água deste dia.';
+
+  @override
   String get nutritionNoTargets =>
       'Informe sua altura, peso, idade e gênero para ver as metas de calorias e macros.';
 
@@ -54347,4 +54439,88 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get planDraftDiscarded => 'Plano descartado.';
+
+  @override
+  String get connectedAppsAccessHeading =>
+      'O que os apps conectados podem ver e alterar';
+
+  @override
+  String get connectedAppsCanHeading => 'Pode ver';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, tempo em movimento e ritmo em movimento, ganho de elevação, parciais por quilômetro e por milha, voltas, se você adicionou a corrida manualmente e se terminou';
+
+  @override
+  String get connectedAppsCanWeekly => 'Seus totais semanais';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'Seu plano de treino: os treinos passados e futuros com suas etapas e notas, como cada um foi concluído e se o plano foi escrito por você, por um treinador ou vem de um modelo. Uma nota que menciona a frequência cardíaca não é enviada';
+
+  @override
+  String get connectedAppsCanRaces => 'Suas provas';
+
+  @override
+  String get connectedAppsCanRecords => 'Seus recordes pessoais';
+
+  @override
+  String get connectedAppsCanGoals =>
+      'Suas metas: sua meta de distância semanal, suas outras metas de corrida e a prova-alvo e o tempo-alvo do seu plano de treino atual';
+
+  @override
+  String get connectedAppsCanSessions => 'Suas sessões guiadas';
+
+  @override
+  String get connectedAppsCanGym =>
+      'Seus treinos de academia (exercícios, séries, repetições e cargas) e suas rotinas de academia';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      'Apenas se você tiver dado o consentimento de dados de saúde: a nota de check-in (de 0 a 10) que você deu antes de uma sessão guiada, com a pergunta';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      'Apenas se você tiver dado o consentimento de dados de saúde: seu registro alimentar (os alimentos, calorias e nutrientes de cada refeição, e os totais de cada dia), a água que você registrou em cada dia e suas metas diárias de nutrição com o que ainda falta delas. Seu peso, altura, idade e sexo não são enviados, embora sua meta de proteína acompanhe seu peso';
+
+  @override
+  String get connectedAppsChangeHeading => 'Pode alterar';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Só quando o Threkir ativar: seus próprios planos de sessão, que ele pode criar, editar e excluir. Planos de clube e todo o resto ficam como estão.';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Só quando o Threkir ativar: criar rotinas de academia com exercícios, séries, repetições e cargas, e excluir as que ele criou. As rotinas que você fez ficam como estão.';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que ele adicionou nos últimos 30 dias. Ele não pode alterar os itens que você registrou por conta própria.';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você mesmo o iniciar no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Só quando o Threkir ativar, e só depois que você disser sim: sua meta de distância semanal e suas outras metas de corrida, que ele pode definir, alterar ou remover. Toda alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam pelo plano.';
+
+  @override
+  String get connectedAppsCannotHeading => 'Não pode ver nem fazer';
+
+  @override
+  String get connectedAppsCannotTracks =>
+      'Seus trajetos de GPS ou por onde você correu';
+
+  @override
+  String get connectedAppsCannotHeartRate => 'Sua frequência cardíaca';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'As corridas importadas do Strava ou da Garmin, ou qualquer coisa do app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida que um recorde que ele mostra, quais treinos planejados alguma concluiu e se alguma coincide com uma corrida que ele tente registrar';
+
+  @override
+  String get connectedAppsCannotChange =>
+      'Alterar, adicionar ou excluir qualquer coisa além do que aparece em “Pode alterar”';
 }

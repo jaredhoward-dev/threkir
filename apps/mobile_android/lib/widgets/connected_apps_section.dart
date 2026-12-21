@@ -9,6 +9,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../server_refresh.dart';
 import 'confirm_destructive.dart';
+import 'connected_app_access.dart';
 import 'top_banner.dart';
 
 /// Settings → Integrations: the apps the runner let into their account, each
@@ -144,6 +145,7 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
           ),
         );
       }
+      rows.add(const ConnectedAppAccess());
     }
     return Column(
       key: const ValueKey('connected-apps-section'),

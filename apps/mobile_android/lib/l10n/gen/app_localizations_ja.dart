@@ -13683,6 +13683,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionWaterSaveFailed => '水分を保存できませんでした。もう一度お試しください。';
 
   @override
+  String get nutritionWaterLoadFailed => 'この日の水分を読み込めませんでした。';
+
+  @override
   String get nutritionNoTargets => 'カロリー・マクロの目標を表示するには、身長・体重・年齢・性別を入力してください。';
 
   @override
@@ -25256,4 +25259,84 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get planDraftDiscarded => 'プランを破棄しました。';
+
+  @override
+  String get connectedAppsAccessHeading => '接続済みのアプリが閲覧・変更できるもの';
+
+  @override
+  String get connectedAppsCanHeading => '閲覧できるもの';
+
+  @override
+  String get connectedAppsCanRuns =>
+      'ランの概要（日付、種目、距離、タイム、ペース、移動時間と移動ペース、獲得標高、1 kmごと・1マイルごとのスプリット、ラップ、手入力かどうか、完走したかどうか）';
+
+  @override
+  String get connectedAppsCanWeekly => '週ごとの合計';
+
+  @override
+  String get connectedAppsCanPlan =>
+      'トレーニングプラン：過去と今後のワークアウトとそのステップやメモ、それぞれをどう完了したか、プランを作成したのがあなた、コーチ、テンプレートのどれか。心拍数に触れているメモは送信されません';
+
+  @override
+  String get connectedAppsCanRaces => 'レース';
+
+  @override
+  String get connectedAppsCanRecords => '自己ベスト';
+
+  @override
+  String get connectedAppsCanGoals =>
+      '目標：週間距離の目標、その他のランの目標、現在のトレーニングプランの目標レースと目標タイム';
+
+  @override
+  String get connectedAppsCanSessions => 'フォローアロングのセッション';
+
+  @override
+  String get connectedAppsCanGym => 'ジムのワークアウト（種目、セット、レップ数、重量）とジムのルーティン';
+
+  @override
+  String get connectedAppsCanSessionCheckin =>
+      '健康データの利用に同意している場合のみ：フォローアロングのセッション前に記録したチェックインのスコア（0〜10）とその質問';
+
+  @override
+  String get connectedAppsCanFoodLog =>
+      '健康データの利用に同意している場合のみ：食事記録（各食事の食品・カロリー・栄養素と、1日ごとの合計）、毎日記録した水分量、毎日の栄養目標およびその残り。体重・身長・年齢・性別は送信されませんが、たんぱく質の目標は体重に応じて決まります';
+
+  @override
+  String get connectedAppsChangeHeading => '変更できるもの';
+
+  @override
+  String get connectedAppsChangeSessionPlans =>
+      'Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランやその他のデータは変更されません。';
+
+  @override
+  String get connectedAppsChangeGymRoutines =>
+      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、自分が作成したルーティンの削除。あなたが作成したルーティンは変更されません。';
+
+  @override
+  String get connectedAppsChangeFoodLog =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。ご自身で記録した項目は変更できません。';
+
+  @override
+  String get connectedAppsChangeTraining =>
+      'Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトの変更（移動、編集、追加、スキップ）。新しいプラン全体の下書きも作成できますが、そのプランはあなたがアプリで開始するまで始まりません。変更は、そのワークアウトを実施するか再度変更するまで元に戻せます。コーチが作成したプランの場合は、あなたが別の方法を選ばない限り、まずコーチに送られます。このアプリが記録したランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。';
+
+  @override
+  String get connectedAppsChangeGoals =>
+      'Threkirが有効にした場合のみ、かつあなたが同意した後のみ：週間距離の目標とその他のランの目標の設定、変更、削除。変更はすべて元に戻せます。プランの目標レースと目標タイムは、プランを通してのみ変更されます。';
+
+  @override
+  String get connectedAppsCannotHeading => '閲覧・操作できないもの';
+
+  @override
+  String get connectedAppsCannotTracks => 'GPSトラックや走った場所';
+
+  @override
+  String get connectedAppsCannotHeartRate => '心拍数';
+
+  @override
+  String get connectedAppsCannotHealth =>
+      'StravaやGarminから取り込んだラン、ヘルスケアやヘルスコネクトのデータ（1週間・1日・プランの確認で除外した件数、表示中の自己ベストより速い記録があるかどうか、どの予定ワークアウトをそれで完了したか、記録しようとしたランと時間が重なるかどうかだけは伝わります）';
+
+  @override
+  String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';
 }
