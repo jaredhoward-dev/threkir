@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
@@ -150,7 +151,11 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// the phone is offline) null means "not known", and asking for body
   /// metrics the runner may have given already would be wrong.
   bool _targetsKnown = false;
-  int _waterMl = 0;
+  /// Null when the account could not be read and nothing was remembered for
+  /// the day: the count is unknown, which is not the same as none.
+  int? _waterMl = 0;
+  int _waterWritesSent = 0;
+  int _waterWritesApplied = 0;
   double? _weightKg;
 
   /// Owned offline-first cache for saved meal templates (mirrors how
@@ -270,13 +275,41 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
     await _moveDeviceWater(api, uid, prefs);
     try {
-      final ml = await api.fetchWaterIntake(day);
-      if (mounted && day == _viewDate) setState(() => _waterMl = ml ?? 0);
+      final ml = await api.fetchWaterIntake(day) ?? 0;
+      await _rememberSeenWater(prefs, uid, day, ml);
+      if (mounted && day == _viewDate) setState(() => _waterMl = ml);
     } catch (e) {
       debugPrint('nutrition_screen: water read failed: ${safeErrorLabel(e)}');
-      final still = prefs.getInt(_waterKey()) ?? 0;
-      if (mounted && day == _viewDate) setState(() => _waterMl = still);
+      // The count the account last answered for the day, or unknown: never
+      // a 0 the account may not hold.
+      final seen = _seenWater(prefs, uid)[day];
+      if (mounted && day == _viewDate) setState(() => _waterMl = seen);
     }
+  }
+
+  static Map<String, int> _seenWater(SharedPreferences prefs, String uid) {
+    final raw = prefs.getString('water_seen_$uid');
+    if (raw == null) return {};
+    try {
+      final parsed = jsonDecode(raw);
+      if (parsed is! Map) return {};
+      return {
+        for (final e in parsed.entries)
+          if (e.key is String && e.value is int && (e.value as int) >= 0)
+            e.key as String: e.value as int,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Keeps the newest 31 days the account answered, for a failed read.
+  static Future<void> _rememberSeenWater(
+      SharedPreferences prefs, String uid, String day, int ml) async {
+    final next = {..._seenWater(prefs, uid), day: ml};
+    final days = next.keys.toList()..sort((a, b) => b.compareTo(a));
+    await prefs.setString('water_seen_$uid',
+        jsonEncode({for (final d in days.take(31)) d: next[d]}));
   }
 
   /// Sends every `water_ml_<uid>_<day>` count this phone kept to the account
@@ -306,25 +339,41 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
   }
 
+  /// A reply is shown only when it answers the newest tap on the day still
+  /// in view; a failed tap takes back only its own change, unless a newer
+  /// reply already showed a total that never included it.
   Future<void> _changeWater(int deltaMl) async {
-    final before = _waterMl;
-    final optimistic = math.max(0, before + deltaMl);
-    if (optimistic == before) return;
-    setState(() => _waterMl = optimistic);
     final api = widget.api;
-    if (api == null || api.userId == null) {
+    final uid = api?.userId;
+    if (api == null || uid == null) {
+      final before = _waterMl ?? 0;
+      final optimistic = math.max(0, before + deltaMl);
+      if (optimistic == before) return;
+      setState(() => _waterMl = optimistic);
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(_waterKey(), optimistic);
       return;
     }
+    final shown = _waterMl;
+    if (shown != null && shown + deltaMl < 0) return;
+    if (shown != null) setState(() => _waterMl = shown + deltaMl);
     final day = _viewDate;
+    final write = ++_waterWritesSent;
     try {
       final total = await api.adjustWaterIntake(day, deltaMl);
-      if (mounted && day == _viewDate) setState(() => _waterMl = total);
+      final prefs = await SharedPreferences.getInstance();
+      await _rememberSeenWater(prefs, uid, day, total);
+      if (mounted && day == _viewDate && write == _waterWritesSent) {
+        _waterWritesApplied = write;
+        setState(() => _waterMl = total);
+      }
     } catch (e) {
       debugPrint('nutrition_screen: water save failed: ${safeErrorLabel(e)}');
       if (!mounted) return;
-      if (day == _viewDate) setState(() => _waterMl = before);
+      final now = _waterMl;
+      if (day == _viewDate && now != null && _waterWritesApplied < write) {
+        setState(() => _waterMl = math.max(0, now - deltaMl));
+      }
       showTopBanner(
           context, AppLocalizations.of(context).nutritionWaterSaveFailed);
     }
@@ -1734,10 +1783,11 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   Widget _waterCard(ThemeData theme, AppLocalizations l10n) {
     final tag = localeToTag(Localizations.localeOf(context));
-    final units = (_waterMl / _waterUnitMl).round();
+    final waterMl = _waterMl;
+    final units = ((waterMl ?? 0) / _waterUnitMl).round();
     final targetMl = hydrationTargetMl(_weightKg, _exerciseMinutes);
-    final budget = hydrationBudget(_waterMl, targetMl);
-    final drunkPips = (_waterMl / _waterUnitMl).round();
+    final budget = hydrationBudget(waterMl ?? 0, targetMl);
+    final drunkPips = units;
     // Goal-relative: enough pips to span the goal, but never fewer than the
     // amount already drunk (or a sensible floor of 8).
     final pipCount = [
@@ -1770,15 +1820,21 @@ class _NutritionScreenState extends State<NutritionScreen>
                 children: [
                   Text(
                     l10n.nutritionWaterAmount(
-                      _litres(_waterMl, tag),
+                      waterMl == null ? '–' : _litres(waterMl, tag),
                       _litres(targetMl, tag),
                     ),
                     style: theme.textTheme.bodyMedium,
                   ),
-                  _waterChip(theme, l10n, budget, tag),
+                  if (waterMl == null)
+                    Text(l10n.nutritionWaterUnknown,
+                        key: const Key('nutritionWaterUnknown'),
+                        style: theme.textTheme.bodySmall)
+                  else
+                    _waterChip(theme, l10n, budget, tag),
                   // Here rather than between the pips and +, where at 2x
                   // it left the pips no room beside two 48 dp buttons.
-                  Text('$units × 250 ml', style: theme.textTheme.bodySmall),
+                  Text('${waterMl == null ? '–' : units} × 250 ml',
+                      style: theme.textTheme.bodySmall),
                 ],
               ),
             ],
@@ -1789,7 +1845,7 @@ class _NutritionScreenState extends State<NutritionScreen>
               IconButton(
                 icon: const Icon(Icons.remove),
                 tooltip: l10n.nutritionWaterRemove,
-                onPressed: _waterMl <= 0
+                onPressed: waterMl == null || waterMl <= 0
                     ? null
                     : () => _changeWater(-_waterUnitMl),
               ),
