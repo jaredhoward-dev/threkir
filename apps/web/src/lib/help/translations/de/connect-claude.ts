@@ -35,7 +35,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'Deine Laufzusammenfassungen: Datum, Aktivitätsart, Distanz, Zeit, Pace, Höhenmeter und Runden.',
-						'Deine Wochensummen, deine Wettkämpfe und deine Bestzeiten.',
+						'Deine Wochensummen, deine Rennen und deine Bestzeiten.',
 						'Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.',
 						'Deine Mitmach-Sessions.',
 						'Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Session angegeben hast.',
