@@ -135,7 +135,7 @@ set local role mcp_connector;
 insert into t select 'trim_r', mcp_draft_training_plan((select r -> 'plan' from t where k = 'trim'), (select r -> 'weeks' from t where k = 'trim'), 'trim', 'req-trim-0001');
 select ok((select r ->> 'verdict' = 'confirm' and r -> 'reasons' @> '[{"code":"trims_plan","name":"New block"}]' from t where k = 'trim_r'), 'ending a plan early needs a clear yes too');
 reset role;
-update training_plans set updated_at = updated_at + interval '1 second' where id = (select (r ->> 'plan_id')::uuid from t where k = 'started');
+update training_plans set name = 'New block, renamed' where id = (select (r ->> 'plan_id')::uuid from t where k = 'started');
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
 set local role authenticated;
 select throws_ok(
