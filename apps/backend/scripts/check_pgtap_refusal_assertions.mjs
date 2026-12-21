@@ -2419,8 +2419,8 @@ export const FILTERED_RPC_ARGUMENTS = [
       'create_training_plan hands p_plan to private.insert_training_plan, which casts each column ' +
       'out of the jsonb, trims `name` and collapses blank `notes` to NULL, so none lands verbatim. ' +
       'The named read-back finds the plan by its stored name and states goal_event, notes, vdot and ' +
-      'current_5k_seconds. days_per_week, goal_distance_m and goal_time_seconds are plain casts ' +
-      'that it does not state.',
+      'current_5k_seconds; the assertion after it states goal_distance_m, goal_time_seconds and ' +
+      'days_per_week.',
   },
   {
     file: 'atomic_plan_create_test.sql',
