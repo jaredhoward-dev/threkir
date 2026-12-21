@@ -78,8 +78,9 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// without a club (issue #1623) added events_authored. The connector's
 	// tool-call record (migration 20280222100000) added mcp_tool_calls. Plan
 	// changes a connected app made (migration 20280309100000) added
-	// plan_changes + plan_change_drafts.
-	assertEquals(specs.length, 95, `expected 95 specs, got ${specs.length}`);
+	// plan_changes + plan_change_drafts. Water intake (migration
+	// 20280318100000) added water_intake.
+	assertEquals(specs.length, 96, `expected 96 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -151,6 +152,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'gym_routines.json',
 		'exercises.json',
 		'food_log.json',
+		'water_intake.json',
 		'meal_templates.json',
 		'recipes.json',
 		'nutrition_plans.json',
@@ -905,6 +907,7 @@ Deno.test('every spec is read under a total order so offset paging cannot skip a
 	assertEquals(orderForTable('personal_records'), 'user_id,distance');
 	assertEquals(orderForTable('event_attendees'), 'event_id,user_id,instance_start');
 	assertEquals(orderForTable('food_log'), 'id');
+	assertEquals(orderForTable('water_intake'), 'user_id,day');
 });
 
 Deno.test('avatarCandidatePaths enumerates the stable per-extension avatar set', () => {

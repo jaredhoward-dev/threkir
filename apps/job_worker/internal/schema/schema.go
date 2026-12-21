@@ -93,6 +93,7 @@ const (
 	TableExercises                = "exercises"
 	TableGymRoutines              = "gym_routines"
 	TableFoodLog                  = "food_log"
+	TableWaterIntake              = "water_intake"
 	TableMealTemplates            = "meal_templates"
 	TableRecipes                  = "recipes"
 	TableNutritionPlans           = "nutrition_plans"
