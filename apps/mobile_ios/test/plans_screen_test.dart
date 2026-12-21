@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart'
     show EdgeFadeScroll, EdgeFadeScrollState, EmptyState, ListSkeleton, ProgressBar;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/plan_app_change_api.dart';
+import '../lib/plan_draft_start.dart';
 import '../lib/plan_labels.dart' show starterStartDate;
 import '../lib/screens/plan_library_screen.dart';
 import '../lib/screens/plans_screen.dart';
@@ -150,7 +152,7 @@ TrainingPlanRow _queuedPlan(int days) =>
         goalEvent: 'distance_full');
 
 Future<void> _pumpSignedIn(WidgetTester tester, _FakeTraining training,
-    {double textScale = 1.0}) async {
+    {double textScale = 1.0, PlanAppChangeApi? planAppChangeApi}) async {
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -160,11 +162,42 @@ Future<void> _pumpSignedIn(WidgetTester tester, _FakeTraining training,
             .copyWith(textScaler: TextScaler.linear(textScale)),
         child: child!,
       ),
-      home: PlansScreen(training: training, apiClient: _SignedInApi()),
+      home: PlansScreen(
+          training: training,
+          apiClient: _SignedInApi(),
+          planAppChangeApi: planAppChangeApi),
     ),
   );
   await tester.pump();
   await tester.pump();
+}
+
+class _DraftsApi implements PlanAppChangeApi {
+  @override
+  Future<List<PlanAppChangeRow>> changes(String planId) async => const [];
+  @override
+  Future<List<PlanAppDraftRow>> openDrafts(String planId, DateTime now) async =>
+      const [];
+  @override
+  Future<void> undo(String changeId) async {}
+  @override
+  Future<void> discardDraft(String draftId) async {}
+  @override
+  Future<List<WholePlanDraftRow>> wholePlanDrafts(DateTime now) async => [
+        WholePlanDraftRow(
+          id: 'wp-1',
+          appName: 'Claude',
+          verdict: 'ok',
+          summary: planDraftSummary({'name': 'Drafted base'}, const []),
+          reasons: const [],
+        ),
+      ];
+  @override
+  Future<PlanDraftStartResult?> startWholePlan(String draftId,
+          {required bool confirmed}) async =>
+      null;
+  @override
+  Future<void> discardWholePlan(String draftId) async {}
 }
 
 /// Tall enough that a ListView builds every card the test names.
@@ -791,6 +824,24 @@ void main() {
           DateTime(2026, 10, 25));
       expect(starterStartDate('c25k', DateTime(2026, 10, 14, 18)),
           DateTime(2026, 10, 15));
+    });
+  });
+
+  group('PlansScreen — plans a connected app drafted', () {
+    testWidgets('show above the list with Start plan', (tester) async {
+      _tallView(tester);
+      await _pumpSignedIn(tester, _FakeTraining([_plan('p1', 'Base', 'active', DateTime(2026, 12, 1), DateTime(2027, 2, 1))]),
+          planAppChangeApi: _DraftsApi());
+      expect(find.text('Drafted base'), findsOneWidget);
+      expect(find.byKey(const ValueKey('whole-plan-start-wp-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('plans-summary')), findsOneWidget);
+    });
+
+    testWidgets('show with no plans yet, above the starters', (tester) async {
+      _tallView(tester);
+      await _pumpSignedIn(tester, _FakeTraining([]),
+          planAppChangeApi: _DraftsApi());
+      expect(find.byKey(const ValueKey('whole-plan-start-wp-1')), findsOneWidget);
     });
   });
 }
