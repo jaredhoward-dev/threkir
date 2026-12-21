@@ -127,6 +127,11 @@ language sql stable as $$
      and e.global_segment_id = ('c1a10000-0000-0000-0000-0000000000d' || p_segment)::uuid
 $$;
 
+-- Every write runs in a statement of its own, before the assertion that
+-- reads it: a read in the writing statement sees that statement's snapshot,
+-- from before the write.
+create temp table uc_out (n int primary key, v text);
+
 -- ── The matcher's write ──
 
 -- 2.
@@ -145,50 +150,61 @@ select is(pg_temp.uc_state('1', '2'), 'ok',
   'a catalogue segment that is no park course is timed ok as before');
 
 -- 5.
+insert into uc_out
+select 5, pg_temp.uc_score('2', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 210, '2026-10-16T14:05:00Z');
 select is(
-  pg_temp.uc_score('2', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 210, '2026-10-16T14:05:00Z')
-    || ':' || pg_temp.uc_state('2', '1'),
+  (select v from uc_out where n = 5) || ':' || pg_temp.uc_state('2', '1'),
   'recorded:ok', 'a run that follows the course''s route is timed ok');
 
 -- 6.
+insert into uc_out
+select 6, pg_temp.uc_score('3', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 220, '2026-10-17T13:05:00Z');
 select is(
-  pg_temp.uc_score('3', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 220, '2026-10-17T13:05:00Z')
-    || ':' || pg_temp.uc_state('3', '1'),
+  (select v from uc_out where n = 6) || ':' || pg_temp.uc_state('3', '1'),
   'recorded:ok', 'a going attendee''s time in the group run''s window is timed ok');
 
 -- 7.
+insert into uc_out
+select 7, pg_temp.uc_score('4', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 230, '2026-10-19T13:05:00Z');
 select is(
-  pg_temp.uc_score('4', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 230, '2026-10-19T13:05:00Z')
-    || ':' || pg_temp.uc_state('4', '1'),
+  (select v from uc_out where n = 7) || ':' || pg_temp.uc_state('4', '1'),
   'recorded:unclaimed', 'the same attendee''s time outside the window is unclaimed');
 
 -- 8.
+insert into uc_out
+select 8, pg_temp.uc_score('5', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 240, '2026-10-20T14:05:00Z');
 select is(
-  pg_temp.uc_score('5', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 240, '2026-10-20T14:05:00Z')
-    || ':' || pg_temp.uc_state('5', '1'),
+  (select v from uc_out where n = 8) || ':' || pg_temp.uc_state('5', '1'),
   'recorded:unclaimed', 'another runner''s plain run is unclaimed too');
 
 -- 9.
+insert into uc_out
+select 9, pg_temp.uc_score('7', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 295, '2026-10-22T14:05:00Z');
 select is(
-  pg_temp.uc_score('7', array['c1a10000-0000-0000-0000-0000000000d1']::uuid[], 295, '2026-10-22T14:05:00Z')
-    || ':' || pg_temp.uc_state('7', '1'),
-  'recorded:ok', 'a re-score keeps an ok time from before the rule ok');
+  (select v from uc_out where n = 9) || ':' || pg_temp.uc_state('7', '1') || ':'
+    || (select time_seconds::text from global_segment_efforts
+         where run_id = 'c1a20000-0000-0000-0000-000000000007'
+           and global_segment_id = 'c1a10000-0000-0000-0000-0000000000d1'),
+  'recorded:ok:295', 'a re-score keeps an ok time from before the rule ok');
 
 -- 10.
+insert into uc_out
+select 10, pg_temp.uc_score('1', array['c1a10000-0000-0000-0000-0000000000d1', 'c1a10000-0000-0000-0000-0000000000d2']::uuid[],
+                            205, '2026-10-15T14:05:00Z');
 select is(
-  pg_temp.uc_score('1', array['c1a10000-0000-0000-0000-0000000000d1', 'c1a10000-0000-0000-0000-0000000000d2']::uuid[],
-                   205, '2026-10-15T14:05:00Z')
-    || ':' || pg_temp.uc_state('1', '1') || ':'
+  (select v from uc_out where n = 10) || ':' || pg_temp.uc_state('1', '1') || ':'
     || (select time_seconds::text from global_segment_efforts
          where run_id = 'c1a20000-0000-0000-0000-000000000001'
            and global_segment_id = 'c1a10000-0000-0000-0000-0000000000d1'),
   'recorded:unclaimed:205', 'a re-score keeps unclaimed and takes the new time');
 
 -- 11.
+insert into uc_out
+select 11, pg_temp.uc_score('4', '{}'::uuid[], 0, '2026-10-19T13:05:00Z');
 select is(
-  pg_temp.uc_score('4', '{}'::uuid[], 0, '2026-10-19T13:05:00Z')
-    || ':' || (select count(*)::text from global_segment_efforts
-                where run_id = 'c1a20000-0000-0000-0000-000000000004'),
+  (select v from uc_out where n = 11) || ':'
+    || (select count(*)::text from global_segment_efforts
+         where run_id = 'c1a20000-0000-0000-0000-000000000004'),
   'recorded:0', 'a re-score that no longer times the course removes the unclaimed time');
 
 -- 12.
@@ -224,11 +240,13 @@ select results_eq(
 -- ── Attempts ──
 
 -- 16.
+insert into uc_out
+select 16, record_park_course_attempts('c1a20000-0000-0000-0000-000000000001', 'v1', 4,
+    '[{"park_course_id":"c1a10000-0000-0000-0000-0000000000c1","outcome":"stopped_short","progress_m":100,"course_m":450,"missed_checkpoint":null,"checkpoint_count":0}]'::jsonb);
 select is(
-  record_park_course_attempts('c1a20000-0000-0000-0000-000000000001', 'v1', 4,
-    '[{"park_course_id":"c1a10000-0000-0000-0000-0000000000c1","outcome":"stopped_short","progress_m":100,"course_m":450,"missed_checkpoint":null,"checkpoint_count":0}]'::jsonb)
-    || ':' || (select count(*)::text from park_course_attempts
-                where run_id = 'c1a20000-0000-0000-0000-000000000001'),
+  (select v from uc_out where n = 16) || ':'
+    || (select count(*)::text from park_course_attempts
+         where run_id = 'c1a20000-0000-0000-0000-000000000001'),
   'recorded:0', 'a run that did not choose the course keeps no attempt on it');
 
 -- 17.
@@ -238,11 +256,13 @@ select is(
   true, 'and the pass is still stamped as finished');
 
 -- 18.
+insert into uc_out
+select 18, record_park_course_attempts('c1a20000-0000-0000-0000-000000000002', 'v1', 4,
+    '[{"park_course_id":"c1a10000-0000-0000-0000-0000000000c1","outcome":"stopped_short","progress_m":100,"course_m":450,"missed_checkpoint":null,"checkpoint_count":0}]'::jsonb);
 select is(
-  record_park_course_attempts('c1a20000-0000-0000-0000-000000000002', 'v1', 4,
-    '[{"park_course_id":"c1a10000-0000-0000-0000-0000000000c1","outcome":"stopped_short","progress_m":100,"course_m":450,"missed_checkpoint":null,"checkpoint_count":0}]'::jsonb)
-    || ':' || (select count(*)::text from park_course_attempts
-                where run_id = 'c1a20000-0000-0000-0000-000000000002'),
+  (select v from uc_out where n = 18) || ':'
+    || (select count(*)::text from park_course_attempts
+         where run_id = 'c1a20000-0000-0000-0000-000000000002'),
   'recorded:1', 'a run that follows the course''s route keeps its attempt');
 
 -- ── Add to board ──
