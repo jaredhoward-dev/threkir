@@ -430,7 +430,7 @@ Deno.test('hidden activities and workouts ticked by hand sit in their week, outs
 });
 
 // markedDoneTally cannot be imported: its module pulls in browser storage.
-Deno.test('web markedDoneTally still applies the rules marked_done copies', async () => {
+Deno.test('marked_done and web markedDoneTally apply the same rules', async () => {
   const web = await Deno.readTextFile(new URL('../../../../web/src/lib/training/goals.ts', import.meta.url));
   const body = web.slice(web.indexOf('export function markedDoneTally('));
   const fn = body.slice(0, body.indexOf('\n}'));
@@ -439,6 +439,13 @@ Deno.test('web markedDoneTally still applies the rules marked_done copies', asyn
     'if (w.scheduled_date < first || w.scheduled_date > last) continue;',
     "if (w.kind !== 'walk_run') distanceM += w.target_distance_m ?? 0;",
   ]) assert(fn.includes(rule), rule);
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'UTC', timeZoneKnown: true };
+  const tally = (scheduled_date: string, kind: string) =>
+    weeklyTotals([], ctx, 1, [], [{ scheduled_date, kind, target_distance_m: 5000 }])[0].marked_done;
+  assertEquals(tally('2026-12-18', 'easy'), { count: 1, planned_distance_km: 5 });
+  assertEquals(tally('2026-12-18', 'walk_run'), { count: 1, planned_distance_km: 0 });
+  assertEquals(tally('2026-12-13', 'easy').count, 0);
+  assertEquals(tally('2026-12-19', 'easy').count, 0);
 });
 
 Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a distance', () => {
