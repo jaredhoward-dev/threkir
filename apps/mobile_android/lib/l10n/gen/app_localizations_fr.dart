@@ -15450,9 +15450,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionVisibilityError => 'Impossible de modifier la visibilité.';
 
   @override
-  String get sessionSteps => 'Séquence';
-
-  @override
   String sessionStepHold(Object name, Object seconds) {
     return '$name · tenue ${seconds}s';
   }
@@ -15479,7 +15476,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String sessionEstDuration(Object minutes) {
-    return '~ $minutes min';
+    return 'Environ $minutes min';
   }
 
   @override
@@ -15650,11 +15647,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunFinish => 'Terminer la séance';
 
   @override
-  String sessionRunRemaining(Object seconds) {
-    return '${seconds}s';
-  }
-
-  @override
   String get sessionRunComplete => 'Séance terminée';
 
   @override
@@ -15705,8 +15697,15 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunEndTitle => 'Arrêter la séance ?';
 
   @override
-  String get sessionRunEndBody =>
-      'Enregistrez ce que vous avez fait comme séance partielle, continuez ou abandonnez-la.';
+  String sessionRunEndBody(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total mouvements',
+      one: '$total mouvement',
+    );
+    return 'Vous avez fait tout ou partie de $done sur $_temp0. Le chrono est arrêté.';
+  }
 
   @override
   String get sessionRunDiscardTitle => 'Abandonner la séance ?';
@@ -15728,11 +15727,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunVerdictAbandoned => 'Abandonnée';
 
   @override
-  String sessionRunStepCount(int index, int total) {
-    return 'Étape $index sur $total';
-  }
-
-  @override
   String get sessionRunSwitchSides => 'Changez de côté';
 
   @override
@@ -15742,10 +15736,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunGetReady => 'Préparez-vous';
 
   @override
-  String get sessionRunBack => 'Retour';
+  String get sessionRunBack => 'Revenir au précédent';
 
   @override
-  String get sessionRunRestart => 'Recommencer l\'étape';
+  String get sessionRunRestart => 'Recommencer ce mouvement';
 
   @override
   String get sessionRunGo => 'Partez';
@@ -27544,4 +27538,223 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Parcours au départ d\'ici';
+
+  @override
+  String get sessionWaitsForStart => 'Attend Démarrer';
+
+  @override
+  String get sessionRunsOn => 'S\'enchaîne tout seul';
+
+  @override
+  String get sessionCheckinFirst => 'Bilan au départ';
+
+  @override
+  String sessionRoundCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n tours',
+      one: '$n tour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionMetaRest(int seconds) {
+    return '$seconds s de repos entre les mouvements';
+  }
+
+  @override
+  String sessionMetaRoundRest(int seconds) {
+    return '$seconds s entre les tours';
+  }
+
+  @override
+  String sessionBlockNumber(int n) {
+    return 'Bloc $n';
+  }
+
+  @override
+  String sessionAmountSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
+  String sessionAmountReps(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n répét.',
+      one: '$n répét.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionAmountEachSide(String amount) {
+    return '$amount par côté';
+  }
+
+  @override
+  String sessionRepeatBlock(int rounds, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: 'Répéter $rounds fois',
+      one: 'Répéter $rounds fois',
+    );
+    return '$_temp0, avec $seconds s de repos entre chaque';
+  }
+
+  @override
+  String sessionRepeatBlockNoRest(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: 'Répéter $rounds fois',
+      one: 'Répéter $rounds fois',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionBlockMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String get sessionPublic => 'Public';
+
+  @override
+  String get sessionPrivate => 'Privé';
+
+  @override
+  String sessionRunMovementCount(int index, int total) {
+    return 'Mouvement $index sur $total';
+  }
+
+  @override
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  ) {
+    return 'Mouvement $index sur $total. Terminés : $done. Passés : $skipped.';
+  }
+
+  @override
+  String sessionRunPartialSemantics(int n) {
+    return 'Faits en partie : $n.';
+  }
+
+  @override
+  String sessionRunSummarySemantics(int done, int skipped, int left) {
+    return 'Terminés : $done. Passés : $skipped. Non atteints : $left.';
+  }
+
+  @override
+  String get sessionRunReady => 'Quand vous voulez';
+
+  @override
+  String get sessionRunPaused => 'En pause';
+
+  @override
+  String get sessionRunHold => 'Tenez';
+
+  @override
+  String get sessionRunLeftSide => 'Côté gauche';
+
+  @override
+  String get sessionRunRightSide => 'Côté droit';
+
+  @override
+  String sessionRunThen(String step) {
+    return 'Puis : $step';
+  }
+
+  @override
+  String get sessionRunNextLabel => 'Ensuite';
+
+  @override
+  String get sessionRunSummary => 'Résumé de la séance';
+
+  @override
+  String sessionRunSecondsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'secondes',
+      one: 'seconde',
+      zero: 'seconde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionRunRepsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'répétitions',
+      one: 'répétition',
+      zero: 'répétition',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionRunRestartHint =>
+      'Le reprendre depuis le compte à rebours.';
+
+  @override
+  String get sessionRunBackHint => 'Refaire l\'étape précédente.';
+
+  @override
+  String get sessionRunEndHint =>
+      'Enregistrer ce que vous avez fait, ou l\'abandonner.';
+
+  @override
+  String get sessionRunReviewAndSave => 'Vérifier et enregistrer';
+
+  @override
+  String get sessionRunKeepGoing => 'Continuer';
+
+  @override
+  String get sessionRunNothingDone =>
+      'Rien n\'est encore fait, il n\'y a donc rien à enregistrer.';
+
+  @override
+  String get sessionRunStatusDone => 'Fait';
+
+  @override
+  String get sessionRunStatusPartial => 'Fait en partie';
+
+  @override
+  String get sessionRunStatusEarly => 'Arrêté plus tôt';
+
+  @override
+  String get sessionRunStatusSkipped => 'Passé';
+
+  @override
+  String get sessionRunStatusLeft => 'Non atteint';
+
+  @override
+  String get sessionRunActiveTime => 'Temps actif';
+
+  @override
+  String sessionRunOfPlanned(String actual, String planned) {
+    return '$actual sur $planned prévus';
+  }
+
+  @override
+  String get sessionRunCheckinBefore => 'Bilan avant de commencer';
+
+  @override
+  String sessionRunSecondsOf(int actual, int planned) {
+    return '$actual / $planned s';
+  }
+
+  @override
+  String get sessionRunSave => 'Enregistrer la séance';
 }

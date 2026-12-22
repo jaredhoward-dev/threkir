@@ -19361,10 +19361,6 @@
   "@sessionVisibilityError": {
     "description": "Shown when toggling a session plan's public visibility fails"
   },
-  "sessionSteps": "Sequence",
-  "@sessionSteps": {
-    "description": "Heading above the expanded list of movement steps"
-  },
   "sessionStepHold": "{name} · hold {seconds}s",
   "@sessionStepHold": {
     "description": "A timed hold step in the sequence",
@@ -19419,7 +19415,7 @@
       }
     }
   },
-  "sessionEstDuration": "Est. {minutes} min",
+  "sessionEstDuration": "About {minutes} min",
   "@sessionEstDuration": {
     "description": "Estimated total duration of a session plan in minutes",
     "placeholders": {
@@ -19654,15 +19650,6 @@
   "@sessionRunFinish": {
     "description": "The same button on the last step: it finishes the whole session"
   },
-  "sessionRunRemaining": "{seconds}s",
-  "@sessionRunRemaining": {
-    "description": "Remaining seconds on the current timed movement",
-    "placeholders": {
-      "seconds": {
-        "type": "Object"
-      }
-    }
-  },
   "sessionRunComplete": "Session complete",
   "@sessionRunComplete": {
     "description": "Heading shown when the follow-along session is finished"
@@ -19742,9 +19729,17 @@
   "@sessionRunEndTitle": {
     "description": "Title of the dialog shown on leaving a follow-along session with at least one movement done"
   },
-  "sessionRunEndBody": "Save what you've done as a partial workout, keep going, or discard it.",
+  "sessionRunEndBody": "You have done all or part of {done} of {total, plural, one{{total} movement} other{{total} movements}}. The clock is stopped.",
   "@sessionRunEndBody": {
-    "description": "Body of that dialog; its buttons are Save as partial, Resume and Discard"
+    "description": "Body of that dialog; its buttons are Review and save, Keep going and Discard",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
   },
   "sessionRunDiscardTitle": "Discard session?",
   "@sessionRunDiscardTitle": {
@@ -19770,18 +19765,6 @@
   "@sessionRunVerdictAbandoned": {
     "description": "Verdict label when the follow-along session was abandoned"
   },
-  "sessionRunStepCount": "Step {index} of {total}",
-  "@sessionRunStepCount": {
-    "description": "Progress counter in the follow-along session player",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "sessionRunSwitchSides": "Switch sides",
   "@sessionRunSwitchSides": {
     "description": "Spoken cue when a per-side movement switches from left to right in the session player"
@@ -19794,11 +19777,11 @@
   "@sessionRunGetReady": {
     "description": "Label over the 3-2-1 lead-in countdown before a timed step starts"
   },
-  "sessionRunBack": "Back",
+  "sessionRunBack": "Back to the one before",
   "@sessionRunBack": {
     "description": "Button that goes back to the start of the current step, or to the previous step"
   },
-  "sessionRunRestart": "Restart step",
+  "sessionRunRestart": "Restart this movement",
   "@sessionRunRestart": {
     "description": "Button that restarts the current step from its lead-in"
   },
@@ -35236,5 +35219,307 @@
   "runNearbyCoursesTitle": "Courses starting here",
   "@runNearbyCoursesTitle": {
     "description": "Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip."
+  },
+  "sessionWaitsForStart": "Waits for Start",
+  "@sessionWaitsForStart": {
+    "description": "Chip on a session plan: each timed movement waits for the Start button"
+  },
+  "sessionRunsOn": "Runs on by itself",
+  "@sessionRunsOn": {
+    "description": "Chip on a session plan: movements follow each other without a tap"
+  },
+  "sessionCheckinFirst": "Check-in first",
+  "@sessionCheckinFirst": {
+    "description": "Chip on a session plan that asks its 0-10 check-in question before starting"
+  },
+  "sessionRoundCount": "{n, plural, one{{n} round} other{{n} rounds}}",
+  "@sessionRoundCount": {
+    "description": "How many rounds a block of a session plan runs",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionMetaRest": "{seconds} s rest between movements",
+  "@sessionMetaRest": {
+    "description": "Part of a block's summary line: the rest between two movements",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionMetaRoundRest": "{seconds} s between rounds",
+  "@sessionMetaRoundRest": {
+    "description": "Part of a block's summary line: the rest between two rounds",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionBlockNumber": "Block {n}",
+  "@sessionBlockNumber": {
+    "description": "Stands in for the name of an unnamed block of a session plan",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionAmountSeconds": "{seconds} s",
+  "@sessionAmountSeconds": {
+    "description": "How long a movement lasts, beside its name",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionAmountReps": "{n, plural, one{{n} rep} other{{n} reps}}",
+  "@sessionAmountReps": {
+    "description": "How many repetitions a movement has, beside its name",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionAmountEachSide": "{amount} each side",
+  "@sessionAmountEachSide": {
+    "description": "A movement's time or repetitions when it runs once on the left and once on the right",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRepeatBlock": "{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}, resting {seconds} s in between",
+  "@sessionRepeatBlock": {
+    "description": "Last line of a repeating block on the saved plan",
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRepeatBlockNoRest": "{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}",
+  "@sessionRepeatBlockNoRest": {
+    "description": "Last line of a repeating block with no rest between its rounds",
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionBlockMinutes": "{minutes} min",
+  "@sessionBlockMinutes": {
+    "description": "Estimated minutes one block of a session plan takes",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionPublic": "Public",
+  "@sessionPublic": {
+    "description": "Chip on a session plan anyone can open"
+  },
+  "sessionPrivate": "Private",
+  "@sessionPrivate": {
+    "description": "Chip on a session plan only its author sees"
+  },
+  "sessionRunMovementCount": "Movement {index} of {total}",
+  "@sessionRunMovementCount": {
+    "description": "Title of the session player: which movement of the plan is on now",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunProgressSemantics": "Movement {index} of {total}. {done} completed, {skipped} skipped.",
+  "@sessionRunProgressSemantics": {
+    "description": "Screen reader label for the player's progress strip",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunPartialSemantics": "{n} partly done.",
+  "@sessionRunPartialSemantics": {
+    "description": "Added to the progress strip's label while some movements have been done in one round or on one side only",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunSummarySemantics": "{done} completed, {skipped} skipped, {left} not reached.",
+  "@sessionRunSummarySemantics": {
+    "description": "Screen reader label for the progress strip on the end summary",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunReady": "Ready when you are",
+  "@sessionRunReady": {
+    "description": "Phase shown in the player while a timed movement waits for Start"
+  },
+  "sessionRunPaused": "Paused",
+  "@sessionRunPaused": {
+    "description": "Phase shown in the player while it is paused"
+  },
+  "sessionRunHold": "Hold",
+  "@sessionRunHold": {
+    "description": "Phase shown in the player while a held position is being timed"
+  },
+  "sessionRunLeftSide": "Left side",
+  "@sessionRunLeftSide": {
+    "description": "Which side the current step of a movement works"
+  },
+  "sessionRunRightSide": "Right side",
+  "@sessionRunRightSide": {
+    "description": "Which side the current step of a movement works"
+  },
+  "sessionRunThen": "Then {step}",
+  "@sessionRunThen": {
+    "description": "Under the word Rest in the player: the movement after it",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRunNextLabel": "Next",
+  "@sessionRunNextLabel": {
+    "description": "Small heading over the step that comes next in the player"
+  },
+  "sessionRunSummary": "Session summary",
+  "@sessionRunSummary": {
+    "description": "What comes after the last step in the player"
+  },
+  "sessionRunSecondsUnit": "{n, plural, one{second} other{seconds}}",
+  "@sessionRunSecondsUnit": {
+    "description": "Unit under the player's large countdown number",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRepsUnit": "{n, plural, one{rep} other{reps}}",
+  "@sessionRunRepsUnit": {
+    "description": "Unit under the player's large repetition count",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRestartHint": "Start it again from the countdown.",
+  "@sessionRunRestartHint": {
+    "description": "Description under Restart this movement in the player's menu"
+  },
+  "sessionRunBackHint": "Do the previous step again.",
+  "@sessionRunBackHint": {
+    "description": "Description under Back to the one before in the player's menu"
+  },
+  "sessionRunEndHint": "Save what you have done, or discard it.",
+  "@sessionRunEndHint": {
+    "description": "Description under End session in the player's menu"
+  },
+  "sessionRunReviewAndSave": "Review and save",
+  "@sessionRunReviewAndSave": {
+    "description": "Main choice when a session is ended early: opens its summary"
+  },
+  "sessionRunKeepGoing": "Keep going",
+  "@sessionRunKeepGoing": {
+    "description": "Choice when ending a session early: return to it"
+  },
+  "sessionRunNothingDone": "Nothing is done yet, so there is nothing to save.",
+  "@sessionRunNothingDone": {
+    "description": "Shown when a session is ended before any movement was done"
+  },
+  "sessionRunStatusDone": "Done",
+  "@sessionRunStatusDone": {
+    "description": "A movement that was completed, on the session summary"
+  },
+  "sessionRunStatusPartial": "Partly done",
+  "@sessionRunStatusPartial": {
+    "description": "A movement done in only some of its rounds or on one side, and the summary's title when the session was not finished in full"
+  },
+  "sessionRunStatusEarly": "Stopped early",
+  "@sessionRunStatusEarly": {
+    "description": "A movement marked done before its time was up, on the session summary"
+  },
+  "sessionRunStatusSkipped": "Skipped",
+  "@sessionRunStatusSkipped": {
+    "description": "A movement that was skipped, on the session summary"
+  },
+  "sessionRunStatusLeft": "Not reached",
+  "@sessionRunStatusLeft": {
+    "description": "A movement the session ended before, on the session summary"
+  },
+  "sessionRunActiveTime": "Active time",
+  "@sessionRunActiveTime": {
+    "description": "Row on the session summary: time spent, pauses left out"
+  },
+  "sessionRunOfPlanned": "{actual} of {planned} planned",
+  "@sessionRunOfPlanned": {
+    "description": "Active time against the plan's estimate, both as minutes and seconds",
+    "placeholders": {
+      "actual": {
+        "type": "String"
+      },
+      "planned": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRunCheckinBefore": "Check-in before starting",
+  "@sessionRunCheckinBefore": {
+    "description": "Row on the session summary: the 0-10 score given before starting"
+  },
+  "sessionRunSecondsOf": "{actual} / {planned} s",
+  "@sessionRunSecondsOf": {
+    "description": "Seconds done against seconds planned for one movement",
+    "placeholders": {
+      "actual": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunSave": "Save session",
+  "@sessionRunSave": {
+    "description": "Saves the session from its summary"
   }
 }

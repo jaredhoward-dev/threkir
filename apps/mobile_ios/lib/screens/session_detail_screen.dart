@@ -10,20 +10,23 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../audio_cues.dart';
 import '../event_gym_template.dart';
 import '../l10n/gen/app_localizations.dart';
-import '../fab_clearance.dart';
 import '../health_consent_gate.dart';
 import '../local_gym_store.dart';
 import '../offline_sync_store.dart';
 import '../session_checkin.dart';
+import '../session_outline.dart';
 import '../session_pacing.dart';
 import '../session_resume.dart';
 import '../session_resume_store.dart';
 import '../session_step_label.dart';
-import '../session_step_rounds.dart';
 import '../session_steps.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
+import '../widgets/pinned_action_bar.dart';
 import '../widgets/session_checkin_picker.dart';
+import '../widgets/session_progress_strip.dart';
+import '../widgets/session_summary.dart';
 import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
@@ -31,7 +34,10 @@ import '../undo_queue.dart';
 import '../widgets/undo_bar.dart';
 import '../widgets/visibility_icon.dart';
 
-/// Read-only mobile view of a session plan's expanded sequence
+typedef SessionDemonstration = Widget Function(
+    BuildContext context, SessionStep step);
+
+/// Read-only mobile view of a session plan's blocks and movements
 /// (session_planner.md P1) plus the timed follow-along runner (P2). The editor
 /// lives on web first; mobile reads + plays back.
 class SessionDetailScreen extends StatefulWidget {
@@ -42,6 +48,7 @@ class SessionDetailScreen extends StatefulWidget {
     required this.planId,
     this.titleHint,
     this.resumeStore = const SessionResumeStore(),
+    this.demonstration,
   });
 
   final ApiClient api;
@@ -51,6 +58,10 @@ class SessionDetailScreen extends StatefulWidget {
 
   /// The runner's in-progress record (issue #1655); a test swaps it.
   final SessionResumeStore resumeStore;
+
+  /// How a movement goes, drawn above its name in the player. The player is
+  /// laid out to look right without one.
+  final SessionDemonstration? demonstration;
 
   @override
   State<SessionDetailScreen> createState() => _SessionDetailScreenState();
@@ -78,7 +89,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   String? _title;
   bool _isOfficial = false;
   String? _discipline;
+  String? _equipment;
   List<SessionStep> _steps = const [];
+  List<SessionOutlineBlock> _outline = const [];
   bool _isPublic = false;
   bool _waitBetweenSteps = false;
   String? _checkinLabel;
@@ -142,7 +155,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _title = data.plan.title;
         _isOfficial = data.isOfficial;
         _discipline = data.plan.discipline;
+        _equipment = data.plan.equipment;
         _steps = expandSessionSteps(input).steps;
+        _outline = outlineSession(input);
         _isPublic = data.plan.isPublic;
         _waitBetweenSteps = data.plan.waitBetweenSteps;
         _checkinLabel = data.plan.checkinLabel;
@@ -252,6 +267,14 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     return c == null ? null : parseSessionCheckin(c.toJson());
   }
 
+  /// The score the end summary may show: consent is on record now, not only
+  /// when the question was asked; unknown counts as no.
+  Future<int?> _checkinScoreToShow() async {
+    final score = _checkin?.score;
+    if (score == null) return null;
+    return await healthDataConsented(widget.api) == true ? score : null;
+  }
+
   int get _estimateS => _steps.isEmpty ? 0 : _steps.last.cumulativeS;
 
   Future<void> _play({RunnerResume? resumeFrom}) async {
@@ -293,7 +316,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         settings: ScreenName.sessionRunner.settings,
         builder: (_) => _SessionRunnerPage(
           steps: _steps,
-          title: _title,
+          outline: _outline,
+          checkinScore: _checkinScoreToShow(),
+          demonstration: widget.demonstration,
           waitBetweenSteps: _waitBetweenSteps,
           resumeFrom: resumeFrom,
           onProgress: _saveProgress,
@@ -544,6 +569,147 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     );
   }
 
+  List<Widget> _meta(AppLocalizations l10n) {
+    final discipline = _discipline?.trim() ?? '';
+    final equipment = _equipment?.trim() ?? '';
+    return [
+      if (discipline.isNotEmpty)
+        DetailMeta(icon: Icons.self_improvement, text: discipline),
+      if (_estimateS > 0)
+        DetailMeta(
+          icon: Icons.schedule,
+          text: l10n.sessionEstDuration((_estimateS / 60).round()),
+        ),
+      if (equipment.isNotEmpty)
+        DetailMeta(icon: Icons.fitness_center, text: equipment),
+      DetailMeta(
+        icon: Icons.timer,
+        text: _waitBetweenSteps ? l10n.sessionWaitsForStart : l10n.sessionRunsOn,
+      ),
+      if (sessionCheckinLabel(_checkinLabel) != null)
+        DetailMeta(icon: Icons.favorite_border, text: l10n.sessionCheckinFirst),
+      DetailMeta(
+        icon: visibilityIcon(isPublic: _isPublic),
+        text: _isPublic ? l10n.sessionPublic : l10n.sessionPrivate,
+      ),
+    ];
+  }
+
+  Widget _startButton(AppLocalizations l10n) {
+    void start() => _start.openOnce(_play);
+    const key = Key('session-start');
+    const icon = Icon(Icons.play_arrow);
+    final label = Text(l10n.sessionRunStart);
+    // Resume is the page's filled button while there is a run to go back to.
+    return _offerRecord != null
+        ? OutlinedButton.icon(
+            key: key, onPressed: start, icon: icon, label: label)
+        : FilledButton.icon(
+            key: key, onPressed: start, icon: icon, label: label);
+  }
+
+  /// One block as it is read: its movements once each, with the rounds and
+  /// rests said once beside them.
+  Widget _blockCard(
+      AppLocalizations l10n, int index, SessionOutlineBlock block) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final name = block.name ??
+        (block.id == null ? null : l10n.sessionBlockNumber(index + 1));
+    return ListCard(
+      margin: const EdgeInsets.only(bottom: AppSpace.smPlus),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (name != null) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(name, style: theme.textTheme.titleMedium),
+                  ),
+                ),
+                if (block.seconds >= 30) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  Text(
+                    l10n.sessionBlockMinutes((block.seconds / 60).round()),
+                    style: muted,
+                  ),
+                ],
+              ],
+            ),
+            Text(sessionBlockMeta(l10n, block), style: muted),
+            const SizedBox(height: AppSpace.sm),
+          ],
+          for (final (i, item) in block.items.indexed)
+            MergeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExcludeSemantics(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 28),
+                        child: Text('${i + 1}', style: muted),
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.movementName.isEmpty
+                                ? l10n.sessionRest
+                                : item.movementName,
+                            style: theme.textTheme.bodyLarge,
+                          ),
+                          if (item.cue?.isNotEmpty ?? false)
+                            Text(item.cue!, style: muted),
+                          if (item.tempo?.isNotEmpty ?? false)
+                            Text(item.tempo!, style: muted),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    // As wide as it needs, so every amount ends at the edge.
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+                      child: Text(
+                        sessionAmount(
+                          l10n,
+                          kind: item.kind,
+                          durationS: item.durationS,
+                          reps: item.reps,
+                          perSide: item.perSide,
+                        ),
+                        textAlign: TextAlign.end,
+                        style: muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (block.rounds > 1) ...[
+            const SizedBox(height: AppSpace.sm),
+            DetailMeta(
+              icon: Icons.repeat,
+              text: block.restBetweenRoundsS > 0
+                  ? l10n.sessionRepeatBlock(
+                      block.rounds, block.restBetweenRoundsS)
+                  : l10n.sessionRepeatBlockNoRest(block.rounds),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -573,46 +739,25 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   title: l10n.sessionNotFound,
                 )
               : ListView(
-                  padding: EdgeInsets.fromLTRB(
-                      16, 16, 16, fabScrollClearance(context)),
+                  padding: const EdgeInsets.all(AppSpace.md),
                   children: [
                     if (_offerRecord != null && _offerPlan != null)
                       _resumeCard(l10n),
                     DetailHero(
                       title: _title ?? l10n.gymPeerSessions,
-                      padding: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.only(bottom: AppSpace.md),
                       badges: [
                         if (_isOfficial) const OfficialBadge(size: 16),
                       ],
+                      meta: _meta(l10n),
                     ),
-                    SectionHeader.title(label: l10n.sessionSteps),
-                    const SizedBox(height: 8),
-                    for (final group in groupSessionStepsByRound(_steps)) ...[
-                      if (group.showHeading)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: Text(
-                            l10n.sessionRunRound(group.round, group.roundCount),
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        ),
-                      for (final s in group.steps)
-                        ListTile(
-                          dense: true,
-                          title: Text(sessionStepLabel(l10n, s)),
-                          subtitle: s.cue == null ? null : Text(s.cue!),
-                        ),
-                    ],
+                    for (final (i, block) in _outline.indexed)
+                      _blockCard(l10n, i, block),
                   ],
                 ),
-      floatingActionButtonLocation: pageFabLocation(context),
-      floatingActionButton: (_loading || _steps.isEmpty || widget.gymStore == null)
+      bottomBar: (_loading || _steps.isEmpty || widget.gymStore == null)
           ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _start.openOnce(_play),
-              icon: const Icon(Icons.play_arrow),
-              label: Text(l10n.sessionRunStart),
-            ),
+          : PinnedActionBar(child: _startButton(l10n)),
     );
   }
 }
@@ -652,11 +797,14 @@ class _SessionRunOutcome {
   /// The measured session time (session_resume.dart), null when none ran.
   final int? durationS;
 
-  /// Saved from the End session dialog, before the last step.
+  /// Saved from a summary opened before the last step.
   final bool endedEarly;
 }
 
-enum _EndChoice { save, discard }
+enum _EndChoice { review, discard }
+
+/// Why the summary is up: the last step ended, or the reader ended it.
+enum _SummaryKind { complete, early }
 
 /// Where a resumed session picks up (session_resume.dart resolveResume).
 class RunnerResume {
@@ -697,6 +845,7 @@ class SessionBandState {
     required this.total,
     required this.remainingS,
     this.next,
+    this.afterNext,
     this.phase = PacingPhase.running,
     this.shownPhase = PacingPhase.running,
     this.countdownS,
@@ -705,8 +854,11 @@ class SessionBandState {
 
   final SessionStep? step;
 
-  /// The step after [step], previewed while a rest runs.
+  /// The step after [step], null on the last one.
   final SessionStep? next;
+
+  /// The step after [next]: what a coming rest leads to.
+  final SessionStep? afterNext;
   final int index;
   final int total;
 
@@ -727,6 +879,7 @@ class SessionBandState {
       other is SessionBandState &&
       other.step == step &&
       other.next == next &&
+      other.afterNext == afterNext &&
       other.index == index &&
       other.total == total &&
       other.remainingS == remainingS &&
@@ -736,8 +889,8 @@ class SessionBandState {
       other.canPause == canPause;
 
   @override
-  int get hashCode => Object.hash(step, next, index, total, remainingS, phase,
-      shownPhase, countdownS, canPause);
+  int get hashCode => Object.hash(step, next, afterNext, index, total,
+      remainingS, phase, shownPhase, countdownS, canPause);
 }
 
 final Stopwatch _sessionMonotonic = Stopwatch()..start();
@@ -757,20 +910,27 @@ int Function() sessionWallClock = () => DateTime.now().millisecondsSinceEpoch;
 /// session_pacing's (wait for Start, lead-in, switch sides, Back / Restart /
 /// Skip, the double-tap guard), driven by explicit timestamps; this page only
 /// ticks the clock while a phase is counting, speaks the cues, and renders a
-/// [SessionBandState]. Pops a [_SessionRunOutcome] on finish (the per-step
-/// results); pops null on a discarded abandon.
+/// [SessionBandState]. The last step, or Review and save, opens the summary;
+/// nothing is logged until Save session there, which pops a
+/// [_SessionRunOutcome] (the per-step results). A discarded run pops null.
 class _SessionRunnerPage extends StatefulWidget {
   const _SessionRunnerPage({
     required this.steps,
-    required this.title,
+    required this.outline,
+    required this.checkinScore,
     required this.waitBetweenSteps,
+    this.demonstration,
     this.resumeFrom,
     this.onProgress,
   });
 
   final List<SessionStep> steps;
-  final String? title;
+  final List<SessionOutlineBlock> outline;
+
+  /// Null when there is no score, or it may not be shown.
+  final Future<int?> checkinScore;
   final bool waitBetweenSteps;
+  final SessionDemonstration? demonstration;
   final RunnerResume? resumeFrom;
   final void Function(RunnerProgress progress)? onProgress;
 
@@ -798,6 +958,11 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   Timer? _timer;
   Timer? _saveTimer;
   bool _finished = false;
+  _SummaryKind? _summary;
+  // The clock was stopped for the End session dialog or an early summary, and
+  // keeping going starts it again.
+  bool _held = false;
+  int? _checkinScore;
   int _announcedIndex = -1;
   PacingPhase? _lastPhase;
   int? _lastCountdownSpoken;
@@ -819,6 +984,13 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     } catch (e) {
       debugPrint('session runner wakelock enable failed: $e');
     }
+    unawaited(widget.checkinScore.then(
+      (score) {
+        if (mounted && score != null) setState(() => _checkinScore = score);
+      },
+      onError: (Object e) =>
+          debugPrint('session runner check-in consent failed: $e'),
+    ));
   }
 
   bool _started = false;
@@ -840,6 +1012,11 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     // The record is rewritten every few seconds whatever the phase, not only
     // while a clock counts (the 250 ms ticker stops on a wait or a reps step),
     // so a run killed mid-wait resumes with its time.
+    _startSaving();
+    _sync();
+  }
+
+  void _startSaving() {
     try {
       _saveTimer = Timer.periodic(
           const Duration(milliseconds: sessionResumeSaveEveryMs),
@@ -847,7 +1024,6 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     } catch (e) {
       debugPrint('session runner save timer start failed: $e');
     }
-    _sync();
   }
 
   // Backgrounding is the last moment the app is sure to run.
@@ -861,7 +1037,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   }
 
   void _saveNow() {
-    if (_finished || !_started) return;
+    // Reading the summary is not time spent training.
+    if (_finished || !_started || _summary != null) return;
     _report(_advance());
   }
 
@@ -904,11 +1081,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     }
     // Leaving cuts the voice off, except its "Session complete".
     if (!_lastLineOwed) {
-      try {
-        _cues.stop();
-      } catch (e) {
+      unawaited(_cues.stop().catchError((Object e) {
         debugPrint('session runner cue stop failed: $e');
-      }
+      }));
     }
     super.dispose();
   }
@@ -946,7 +1121,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   void _sync() {
     final s = _pacing;
     if (s.phase == PacingPhase.done) {
-      _finish();
+      _openSummary(_SummaryKind.complete);
       return;
     }
     if (_counting(s)) {
@@ -974,7 +1149,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       index: s.index,
       total: widget.steps.length,
       remainingS: shown == PacingPhase.running ? remaining : null,
-      next: s.index + 1 < widget.steps.length ? widget.steps[s.index + 1] : null,
+      next: _stepAt(s.index + 1),
+      afterNext: _stepAt(s.index + 2),
       phase: s.phase,
       shownPhase: shown,
       countdownS:
@@ -984,6 +1160,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
       canPause: s.phase == PacingPhase.paused || _counting(s),
     );
   }
+
+  SessionStep? _stepAt(int index) =>
+      index < widget.steps.length ? widget.steps[index] : null;
 
   void _speak(
       PacingState s, SessionStep step, PacingPhase shown, int? remaining) {
@@ -1013,22 +1192,47 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     _lastPhase = s.phase;
   }
 
-  void _finish({bool endedEarly = false}) {
+  void _openSummary(_SummaryKind kind) {
     _timer?.cancel();
     _timer = null;
     _saveTimer?.cancel();
     _saveTimer = null;
-    if (_finished || !mounted) return;
-    _finished = true;
-    if (!endedEarly) {
+    if (_finished || _summary != null || !mounted) return;
+    if (kind == _SummaryKind.complete) {
       _say(AppLocalizations.of(context).sessionRunComplete);
       _lastLineOwed = true;
     }
-    final estimateS =
-        widget.steps.isEmpty ? 0 : widget.steps.last.cumulativeS;
+    setState(() => _summary = kind);
+  }
+
+  /// Back from an early summary to the step it was opened on.
+  void _returnToRun() {
+    setState(() => _summary = null);
+    _sampleMs = sessionRunnerClock();
+    _startSaving();
+    _release();
+    _sync();
+  }
+
+  void _release() {
+    if (_held && _pacing.phase == PacingPhase.paused) _togglePauseUnguarded();
+    _held = false;
+  }
+
+  int get _plannedS =>
+      widget.steps.isEmpty ? 0 : widget.steps.last.cumulativeS;
+
+  void _save() {
+    if (_finished) return;
+    _finished = true;
     Navigator.of(context).pop(_SessionRunOutcome(
-        _results(), measuredDurationS(_activeMs, estimateS), _startedAtMs,
-        endedEarly: endedEarly));
+        _results(), measuredDurationS(_activeMs, _plannedS), _startedAtMs,
+        endedEarly: _summary == _SummaryKind.early));
+  }
+
+  void _discard() {
+    _finished = true;
+    Navigator.of(context).pop();
   }
 
   /// The steps with an outcome. One never reached has no row, which is what
@@ -1054,55 +1258,61 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
 
   Future<void> _confirmEnd() async {
     // Held while the dialog is up: a step running out behind it would log
-    // time nobody spent, and the last one would close the dialog, not the
-    // page.
-    final held = _counting(_pacing);
-    if (held) _togglePauseUnguarded();
+    // time nobody spent.
+    _held = _counting(_pacing);
+    if (_held) _togglePauseUnguarded();
     if (_finished) return;
     final l10n = AppLocalizations.of(context);
     final canSave = hasCompletedMovement(_results());
+    final soFar =
+        sessionProgress(widget.outline, widget.steps, _pacing.outcomes, null);
     final choice = await showDialog<_EndChoice>(
       context: context,
-      builder: (dialog) {
-        final resume = TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: Text(l10n.sessionRunResume),
-        );
-        return AlertDialog(
-          title: Text(
-              canSave ? l10n.sessionRunEndTitle : l10n.sessionRunDiscardTitle),
-          content: Text(
-              canSave ? l10n.sessionRunEndBody : l10n.sessionRunDiscardBody),
-          actions: [
-            if (!canSave) resume,
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, _EndChoice.discard),
-              style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(dialog).colorScheme.error),
-              child: Text(l10n.sessionRunDiscardConfirm),
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.sessionRunEndTitle),
+        content: Text(canSave
+            ? l10n.sessionRunEndBody(soFar.done + soFar.partial, soFar.total)
+            : l10n.sessionRunNothingDone),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, _EndChoice.discard),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialog).colorScheme.error),
+            child: Text(l10n.sessionRunDiscardConfirm),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialog),
+            child: Text(l10n.sessionRunKeepGoing),
+          ),
+          if (canSave)
+            FilledButton(
+              key: const Key('session-end-review'),
+              onPressed: () => Navigator.pop(dialog, _EndChoice.review),
+              child: Text(l10n.sessionRunReviewAndSave),
             ),
-            if (canSave) resume,
-            if (canSave)
-              FilledButton(
-                key: const Key('session-end-save'),
-                onPressed: () => Navigator.pop(dialog, _EndChoice.save),
-                child: Text(l10n.sessionResumeSavePartial),
-              ),
-          ],
-        );
-      },
+        ],
+      ),
     );
     if (!mounted) return;
     switch (choice) {
-      case _EndChoice.save:
-        _finish(endedEarly: true);
+      case _EndChoice.review:
+        _openSummary(_SummaryKind.early);
       case _EndChoice.discard:
-        Navigator.of(context).pop();
+        _discard();
       case null:
-        if (held && _pacing.phase == PacingPhase.paused) {
-          _togglePauseUnguarded();
-        }
+        _release();
     }
+  }
+
+  Future<void> _confirmDiscard() async {
+    final l10n = AppLocalizations.of(context);
+    final discard = await confirmDestructive(
+      context,
+      title: l10n.sessionRunDiscardTitle,
+      body: l10n.sessionRunDiscardBody,
+      confirmLabel: l10n.sessionRunDiscardConfirm,
+    );
+    if (mounted && discard) _discard();
   }
 
   // ── Audio cues — each effect in its own try/catch so a TTS failure never
@@ -1194,255 +1404,578 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final title = widget.title ?? l10n.gymPeerSessions;
-    // The close button, End session and the system back all ask first;
-    // finishing pops past the guard with the results.
+    final summary = _summary;
+    // The close button, End session and the system back all ask first, except
+    // from an early summary, where they go back to the player.
     return PopScope<Object?>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmEnd();
+        if (didPop) return;
+        switch (summary) {
+          case null:
+            _confirmEnd();
+          case _SummaryKind.early:
+            _returnToRun();
+          case _SummaryKind.complete:
+            _confirmDiscard();
+        }
       },
-      child: PushedPage(
-        title: title,
-        leading: IconButton(
+      child: summary == null
+          ? ValueListenableBuilder<SessionBandState>(
+              valueListenable: _band,
+              builder: (context, state, _) => _player(context, l10n, state),
+            )
+          : _summaryPage(l10n, summary),
+    );
+  }
+
+  Widget _player(
+      BuildContext context, AppLocalizations l10n, SessionBandState state) {
+    final progress = sessionProgress(
+        widget.outline, widget.steps, _pacing.outcomes, _pacing.index);
+    final title =
+        l10n.sessionRunMovementCount(progress.currentNumber, progress.total);
+    // Where the bar cannot hold the title, or the buttons a row, everything
+    // but the buttons scrolls as one.
+    final width = MediaQuery.sizeOf(context).width;
+    final compact = width / (MediaQuery.textScalerOf(context).scale(14) / 14) < 340;
+    final strip = SessionProgressStrip(progress: progress);
+    final step = state.step;
+    if (step == null) return const SizedBox.shrink();
+    final band = _SessionExecutionBand(
+      step: step,
+      state: state,
+      demonstration: widget.demonstration,
+      onPause: () => _tap(PacingTap.pause),
+      header: compact
+          ? [
+              PageHeading(title, style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: AppSpace.sm),
+              strip,
+              const SizedBox(height: AppSpace.md),
+            ]
+          : const [],
+      footer: compact
+          ? [const SizedBox(height: AppSpace.lg), _NextCard(state: state)]
+          : const [],
+    );
+    return PushedPage(
+      key: ValueKey('session-player-$compact'),
+      title: title,
+      leading: IconButton(
+        icon: const Icon(Icons.close),
+        tooltip: l10n.sessionRunAbandon,
+        onPressed: _confirmEnd,
+      ),
+      moreKey: const Key('session-menu'),
+      actions: [
+        AppBarAction(
+          key: const Key('session-restart'),
+          icon: const Icon(Icons.replay),
+          label: l10n.sessionRunRestart,
+          description: l10n.sessionRunRestartHint,
+          menuOnly: true,
+          onPressed: () => _tap(PacingTap.restart),
+        ),
+        AppBarAction(
+          key: const Key('session-back'),
+          icon: const Icon(Icons.undo),
+          label: l10n.sessionRunBack,
+          description: l10n.sessionRunBackHint,
+          menuOnly: true,
+          onPressed: () => _tap(PacingTap.back),
+        ),
+        AppBarAction(
+          key: const Key('session-end'),
           icon: const Icon(Icons.close),
-          tooltip: l10n.sessionRunAbandon,
+          label: l10n.sessionRunAbandon,
+          description: l10n.sessionRunEndHint,
+          menuOnly: true,
           onPressed: _confirmEnd,
         ),
-        body: ValueListenableBuilder<SessionBandState>(
-          valueListenable: _band,
-          builder: (_, state, child) => _SessionExecutionBand(
-            title: title,
-            state: state,
-            onDone: () => _tap(PacingTap.done),
-            onSkip: () => _tap(PacingTap.skip),
-            onPause: () => _tap(PacingTap.pause),
-            onStart: () => _tap(PacingTap.start),
-            onBack: () => _tap(PacingTap.back),
-            onRestart: () => _tap(PacingTap.restart),
-            onEnd: _confirmEnd,
-          ),
+      ],
+      bottomBar: _PlayerControls(
+        state: state,
+        stacked: compact,
+        onStart: () => _tap(PacingTap.start),
+        onDone: () => _tap(PacingTap.done),
+        onSkip: () => _tap(PacingTap.skip),
+      ),
+      body: compact
+          ? band
+          : Column(
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+                  child: strip,
+                ),
+                Expanded(child: band),
+              ],
+            ),
+    );
+  }
+
+  Widget _summaryPage(AppLocalizations l10n, _SummaryKind kind) {
+    final progress =
+        sessionProgress(widget.outline, widget.steps, _pacing.outcomes, null);
+    final early = kind == _SummaryKind.early;
+    return PushedPage(
+      key: const Key('session-summary-page'),
+      title: progress.done == progress.total
+          ? l10n.sessionRunComplete
+          : l10n.sessionRunStatusPartial,
+      leading: early
+          ? BackButton(
+              key: const Key('session-summary-back'), onPressed: _returnToRun)
+          : IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: l10n.sessionRunDiscardConfirm,
+              onPressed: _confirmDiscard,
+            ),
+      bottomBar: PinnedActionBar(
+        child: Row(
+          children: [
+            TextButton(
+              key: const Key('session-summary-discard'),
+              onPressed: _confirmDiscard,
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error),
+              child: Text(l10n.sessionRunDiscardConfirm),
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: FilledButton(
+                key: const Key('session-summary-save'),
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52)),
+                child: Text(l10n.sessionRunSave, textAlign: TextAlign.center),
+              ),
+            ),
+          ],
         ),
+      ),
+      body: SessionSummary(
+        progress: progress,
+        activeS: measuredDurationS(_activeMs, _plannedS) ?? 0,
+        plannedS: _plannedS,
+        checkinScore: _checkinScore,
       ),
     );
   }
 }
 
+String _stepName(AppLocalizations l10n, SessionStep s) =>
+    s.movementName.isEmpty ? l10n.sessionRest : s.movementName;
+
+String? _sideName(AppLocalizations l10n, SessionStep s) => switch (s.side) {
+      SessionSide.left => l10n.sessionRunLeftSide,
+      SessionSide.right => l10n.sessionRunRightSide,
+      null => null,
+    };
+
+/// The step on screen: how it goes when there is a demonstration, its name and
+/// side, what the player is doing in words, and one number.
 class _SessionExecutionBand extends StatelessWidget {
   const _SessionExecutionBand({
-    required this.title,
+    required this.step,
     required this.state,
-    required this.onDone,
-    required this.onSkip,
+    required this.demonstration,
     required this.onPause,
-    required this.onStart,
-    required this.onBack,
-    required this.onRestart,
-    required this.onEnd,
+    this.header = const [],
+    this.footer = const [],
   });
 
-  final String title;
+  final SessionStep step;
   final SessionBandState state;
-  final VoidCallback onDone;
-  final VoidCallback onSkip;
+  final SessionDemonstration? demonstration;
   final VoidCallback onPause;
-  final VoidCallback onStart;
-  final VoidCallback onBack;
-  final VoidCallback onRestart;
-  final VoidCallback onEnd;
 
-  String _movementName(AppLocalizations l10n, SessionStep s) {
-    switch (s.side) {
-      case SessionSide.left:
-        return l10n.sessionSideLeft(s.movementName);
-      case SessionSide.right:
-        return l10n.sessionSideRight(s.movementName);
-      case null:
-        return s.movementName.isEmpty ? l10n.sessionRest : s.movementName;
+  /// What scrolls with the step on a small screen or at a large text size.
+  final List<Widget> header;
+  final List<Widget> footer;
+
+  ({IconData icon, String label, Color? fill, Color? line}) _phase(
+      BuildContext context, AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    final go = scheme.primary.withValues(alpha: 0.18);
+    if (state.phase == PacingPhase.paused) {
+      return (
+        icon: Icons.pause,
+        label: l10n.sessionRunPaused,
+        fill: null,
+        line: scheme.outline
+      );
     }
+    return switch (state.shownPhase) {
+      PacingPhase.waiting => (
+          icon: Icons.pause,
+          label: l10n.sessionRunReady,
+          fill: null,
+          line: scheme.outline
+        ),
+      PacingPhase.leadIn => (
+          icon: Icons.timer,
+          label: l10n.sessionRunGetReady,
+          fill: go,
+          line: scheme.primary
+        ),
+      PacingPhase.switching => (
+          icon: Icons.swap_horiz,
+          label: l10n.sessionRunSwitchSides,
+          fill: scheme.surfaceContainerHighest,
+          line: scheme.onSurface
+        ),
+      _ when step.kind == SessionItemKind.rest => (
+          icon: Icons.hourglass_empty,
+          label: l10n.sessionRest,
+          fill: scheme.surfaceContainerHighest,
+          line: scheme.outline
+        ),
+      _ => (
+          icon: Icons.play_arrow,
+          label: step.kind == SessionItemKind.hold
+              ? l10n.sessionRunHold
+              : l10n.sessionRunGo,
+          fill: go,
+          line: scheme.primary
+        ),
+    };
+  }
+
+  /// The one number: what is counting down, or how much of the movement there
+  /// is to do before it starts.
+  (int, String, Key)? _clock(AppLocalizations l10n) {
+    if (step.kind == SessionItemKind.reps) {
+      final n = step.reps ?? 0;
+      return n > 0
+          ? (n, l10n.sessionRunRepsUnit(n), const Key('session-target'))
+          : null;
+    }
+    final countdown = state.countdownS;
+    if (countdown != null) {
+      return (
+        countdown,
+        l10n.sessionRunSecondsUnit(countdown),
+        const Key('session-lead-in-count')
+      );
+    }
+    final remaining = state.remainingS;
+    if (remaining != null) {
+      return (
+        remaining,
+        l10n.sessionRunSecondsUnit(remaining),
+        const Key('session-remaining')
+      );
+    }
+    final target = step.durationS ?? 0;
+    return target > 0
+        ? (
+            target,
+            l10n.sessionRunSecondsUnit(target),
+            const Key('session-target')
+          )
+        : null;
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final step = state.step;
-    if (step == null) {
-      return EmptyState(
-        icon: Icons.task_alt,
-        title: l10n.sessionRunComplete,
-      );
-    }
-    final isTimed = step.kind != SessionItemKind.reps &&
-        (step.durationS ?? 0) > 0 &&
-        state.remainingS != null;
-    final target = step.durationS ?? 0;
-    final progress = (isTimed && target > 0)
-        ? ((target - state.remainingS!) / target).clamp(0.0, 1.0)
-        : 0.0;
+    final muted = theme.textTheme.titleMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final rest = step.kind == SessionItemKind.rest;
+    final next = state.next;
+    final side = _sideName(l10n, step);
+    final phase = _phase(context, l10n);
+    final clock = _clock(l10n);
+    Widget line(String text, {TextStyle? style, Key? key}) => Text(text,
+        key: key, textAlign: TextAlign.center, style: style ?? muted);
 
-    // Centred while it fits, scrolling when it does not: at a large text
-    // size the step, timer, cue and four buttons outgrow a phone.
-    return LayoutBuilder(
+    // On a small screen or at a large text size the step scrolls, so the
+    // number stays put above the buttons instead of going out of sight.
+    final pinned = header.isNotEmpty;
+
+    // Centred while it fits, scrolling when it does not.
+    final content = LayoutBuilder(
       builder: (context, viewport) => SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(AppSpace.md),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: (viewport.maxHeight - 32).clamp(0, double.infinity),
+            minHeight: (viewport.maxHeight - 2 * AppSpace.md)
+                .clamp(0, double.infinity),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              PageHeading(title, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Text(
-                l10n.sessionRunStepCount(state.index + 1, state.total),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-              if (step.roundCount > 1) ...[
-                const SizedBox(height: 4),
-                Text(
-                  l10n.sessionRunRound(step.round, step.roundCount),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.labelMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ...header,
+              if (demonstration != null) ...[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 208),
+                  child: demonstration!(context, rest && next != null ? next : step),
                 ),
+                const SizedBox(height: AppSpace.md),
               ],
-              const SizedBox(height: 12),
-              Text(
-                _movementName(l10n, step),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall,
-              ),
-              if (isTimed) ...[
-                const SizedBox(height: 24),
-                Text(
-                  l10n.sessionRunRemaining(state.remainingS!),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.displayMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ProgressBar(value: progress),
-              ],
-              if (!isTimed &&
-                  step.kind != SessionItemKind.reps &&
-                  target > 0) ...[
-                const SizedBox(height: 4),
-                Text(
-                  l10n.sessionRunRemaining(target),
-                  key: const Key('session-target'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ],
-              if (state.shownPhase == PacingPhase.waiting) ...[
-                const SizedBox(height: 24),
-                FilledButton(
-                  key: const Key('session-start-step'),
-                  onPressed: onStart,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(64),
-                    textStyle: theme.textTheme.titleLarge,
-                  ),
-                  child: Text(l10n.sessionRunStartStep),
-                ),
-              ],
-              if (state.countdownS != null) ...[
-                const SizedBox(height: 24),
-                Text(
-                  state.shownPhase == PacingPhase.switching
-                      ? l10n.sessionRunSwitchSides
-                      : l10n.sessionRunGetReady,
-                  key: const Key('session-lead-in-label'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                Text(
-                  '${state.countdownS}',
-                  key: const Key('session-lead-in-count'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.displayMedium?.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-              if (step.kind == SessionItemKind.rest &&
-                  state.next != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  l10n.sessionRunNext(sessionStepLabel(l10n, state.next!)),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ],
-              if (step.cue != null && step.cue!.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text(
-                  step.cue!,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ],
-              const SizedBox(height: 32),
-              // Start is the one filled button while the step waits; a Done
-              // before it has run would only record a skip.
-              if (state.shownPhase != PacingPhase.waiting) ...[
-                FilledButton(
-                  onPressed: onDone,
-                  child: Text(state.index + 1 == state.total
-                      ? l10n.sessionRunFinish
-                      : step.kind == SessionItemKind.rest
-                          ? l10n.sessionRunEndRest
-                          : l10n.sessionRunDone),
-                ),
-                const SizedBox(height: 8),
-              ],
-              OutlinedButton(
-                onPressed: onSkip,
-                child: Text(l10n.sessionRunSkip),
-              ),
-              if (state.canPause) ...[
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  onPressed: onPause,
-                  child: Text(state.phase == PacingPhase.paused
-                      ? l10n.sessionRunResume
-                      : l10n.sessionRunPause),
-                ),
-              ],
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onBack,
-                      child: Text(l10n.sessionRunBack),
+              line(_stepName(l10n, step),
+                  key: const Key('session-step-name'),
+                  style: theme.textTheme.headlineSmall),
+              if (side != null) line(side),
+              if (rest && next != null)
+                line(l10n.sessionRunThen(_stepName(l10n, next))),
+              if (step.roundCount > 1)
+                line(l10n.sessionRunRound(step.round, step.roundCount),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant)),
+              if (!pinned) ...[
+                const SizedBox(height: AppSpace.md),
+                Center(
+                  child: Container(
+                    key: const Key('session-phase'),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.md, vertical: AppSpace.sm),
+                    decoration: ShapeDecoration(
+                      color: phase.fill,
+                      shape: StadiumBorder(
+                        side: BorderSide(
+                            width: 1.5,
+                            color: phase.line ?? theme.colorScheme.outline),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(phase.icon),
+                        const SizedBox(width: AppSpace.sm),
+                        Flexible(
+                          child: Text(phase.label,
+                              style: theme.textTheme.titleMedium),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onRestart,
-                      child: Text(l10n.sessionRunRestart),
-                    ),
+                ),
+              ],
+              if (clock case (final value, final unit, final key)
+                  when !pinned) ...[
+                const SizedBox(height: AppSpace.sm),
+                MergeSemantics(
+                  child: Column(
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$value',
+                          key: key,
+                          style: theme.textTheme.displayLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      line(unit),
+                    ],
                   ),
+                ),
+              ],
+              for (final detail in [step.cue, step.tempo])
+                if (detail != null && detail.isNotEmpty) ...[
+                  const SizedBox(height: AppSpace.sm),
+                  line(detail,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant)),
                 ],
-              ),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: onEnd,
-                child: Text(l10n.sessionRunAbandon),
-              ),
+              if (state.canPause) ...[
+                const SizedBox(height: AppSpace.md),
+                Center(
+                  child: OutlinedButton(
+                    onPressed: onPause,
+                    child: Text(state.phase == PacingPhase.paused
+                        ? l10n.sessionRunResume
+                        : l10n.sessionRunPause),
+                  ),
+                ),
+              ],
+              ...footer,
             ],
           ),
+        ),
+      ),
+    );
+    if (!pinned) return content;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: content),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpace.md, AppSpace.sm, AppSpace.md, 0),
+          child: MergeSemantics(
+            child: Row(
+              children: [
+                if (clock case (final value, _, final key)) ...[
+                  Text(
+                    '$value',
+                    key: key,
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.smPlus),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(phase.label,
+                          key: const Key('session-phase'),
+                          style: theme.textTheme.titleSmall),
+                      if (clock case (_, final unit, _))
+                        Text(unit,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What follows this step, always on screen, so a rest is not the first the
+/// reader hears of it.
+class _NextCard extends StatelessWidget {
+  const _NextCard({required this.state});
+
+  final SessionBandState state;
+
+  String _line(AppLocalizations l10n) {
+    final next = state.next;
+    if (next == null) return l10n.sessionRunSummary;
+    final after = state.afterNext;
+    return [
+      _stepName(l10n, next),
+      ?_sideName(l10n, next),
+      sessionAmount(
+        l10n,
+        kind: next.kind,
+        durationS: next.durationS,
+        reps: next.reps,
+        perSide: false,
+        // The number and its unit stay on one line.
+      ).replaceAll(' ', '\u00A0'),
+      if (next.kind == SessionItemKind.rest && after != null)
+        l10n.sessionRunThen(_stepName(l10n, after)),
+    ].where((part) => part.isNotEmpty).join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return ListCard(
+      key: const Key('session-next'),
+      dense: true,
+      margin: EdgeInsets.zero,
+      child: MergeSemantics(
+        child: Row(
+          children: [
+            Icon(Icons.skip_next, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: AppSpace.smPlus),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.sessionRunNextLabel,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                  Text(_line(l10n), style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The one filled button and Skip, where a thumb reaches them.
+class _PlayerControls extends StatelessWidget {
+  const _PlayerControls({
+    required this.state,
+    required this.stacked,
+    required this.onStart,
+    required this.onDone,
+    required this.onSkip,
+  });
+
+  final SessionBandState state;
+
+  /// One under the other, without the Next card, where a row does not fit.
+  final bool stacked;
+  final VoidCallback onStart;
+  final VoidCallback onDone;
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final waiting = state.shownPhase == PacingPhase.waiting;
+    final rest = state.step?.kind == SessionItemKind.rest;
+    // Start is the one filled button while the step waits; a Done before it
+    // has run would only record a skip.
+    final primary = FilledButton(
+      key: Key(waiting ? 'session-start-step' : 'session-done'),
+      onPressed: waiting ? onStart : onDone,
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 58)),
+      child: Text(
+        waiting
+            ? l10n.sessionRunStartStep
+            : state.next == null
+                ? l10n.sessionRunFinish
+                : rest
+                    ? l10n.sessionRunEndRest
+                    : l10n.sessionRunDone,
+        textAlign: TextAlign.center,
+      ),
+    );
+    // Ending a rest and skipping it are the same thing.
+    final skip = rest
+        ? null
+        : OutlinedButton(
+            key: const Key('session-skip'),
+            onPressed: onSkip,
+            style: OutlinedButton.styleFrom(
+                minimumSize: Size(0, stacked ? 48 : 58)),
+            child: Text(l10n.sessionRunSkip),
+          );
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppInsets.gutter, AppSpace.sm, AppInsets.gutter, AppSpace.md),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.sm,
+          children: stacked
+              ? [primary, ?skip]
+              : [
+                  Row(
+                    spacing: AppSpace.sm,
+                    children: [Expanded(child: primary), ?skip],
+                  ),
+                  _NextCard(state: state),
+                ],
         ),
       ),
     );

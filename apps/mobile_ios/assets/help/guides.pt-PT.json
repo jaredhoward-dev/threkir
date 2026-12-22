@@ -1090,10 +1090,11 @@
             "type": "steps",
             "items": [
               "Dê-lhe um **Título** que identifique a sequência, como “Fluxo de abertura da anca, 45 min”.",
-              "Adicione uma **Disciplina** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.",
+              "Abra **Opções** e adicione uma **Disciplina** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.",
               "Se quiser, prima **Adicionar bloco** para o dividir em secções como Aquecimento, De pé e Desaquecimento. Um plano sem blocos é executado de seguida, do início ao fim.",
               "Prima **Adicionar movimento** para cada postura ou exercício e escreva o nome em **Movimento**.",
-              "Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimento cronometrada, ou **Reps.** para um exercício contado. Depois introduza os **Segundos** ou as **Repetições** e o **Bloco** a que pertence.",
+              "Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimento cronometrada, ou **Reps.** para um exercício contado. Depois introduza os **Segundos** ou as **Repetições**.",
+              "Prima um movimento da lista para o voltar a abrir. **Mover para cima** e **Mover para baixo** mudam o lugar dele e, para lá do limite de um bloco, passam-no para o seguinte.",
               "Marque **Por lado (esquerdo e direito)** para tudo o que se faz de cada lado. É executado uma vez para cada lado, por isso demora o dobro.",
               "Se quiser, adicione um **Tempo** e uma **Indicação**, a instrução de respiração ou alinhamento mostrada junto ao movimento enquanto alguém segue a sessão.",
               "Verifique a duração estimada que o editor calcula por si e prima **Guardar**."
@@ -1127,7 +1128,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Abra o plano e prima **Iniciar sessão**. Prima **Começar** em cada movimento cronometrado, a menos que tenha desativado **Esperar por mim entre os passos**. Nas repetições, prima **Concluir movimento** quando terminar. Pode **Pausar**, **Retomar** ou **Saltar** um passo. Para parar mais cedo, prima **Terminar sessão** e escolha **Guardar como parcial** para manter o que fez. Quando termina, a sessão fica guardada no seu registo de ginásio como treino."
+            "text": "Abra o plano e prima **Iniciar sessão**. Prima **Começar** em cada movimento cronometrado, a menos que tenha desativado **Esperar por mim entre os passos**. Nas repetições, prima **Concluir movimento** quando terminar. Pode **Pausar**, **Retomar** ou **Saltar** um passo. Para parar mais cedo, prima **Terminar sessão** e escolha **Rever e guardar**. Isso, ou terminar o último movimento, abre um resumo do que fez e do que saltou. Prima aí **Guardar sessão** para a juntar ao seu registo de ginásio como treino."
           },
           {
             "type": "p",
@@ -1141,7 +1142,7 @@
           {
             "type": "list",
             "items": [
-              "**Tornar pública** permite que qualquer pessoa o encontre e siga. **Copiar link de partilha** torna o plano público e copia um link que funciona sem iniciar sessão.",
+              "As duas opções estão em **Mais ações**. **Tornar pública** permite que qualquer pessoa o encontre e siga. **Copiar link de partilha** torna o plano público e copia um link que funciona sem iniciar sessão.",
               "**Publicar num clube**: escolha o clube em **Escolha um clube…** e prima **Publicar**. Aparece em **Modelos de sessão** no separador **Modelos** do clube, e os membros premem **Adotar** para obter a sua própria cópia."
             ]
           }

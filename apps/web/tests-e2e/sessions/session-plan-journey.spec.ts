@@ -4,7 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
-import { doneOnceRunning, pressDone } from '../fixtures/session-runner';
+import { doneOnceRunning, pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * Session-plan journey — the full cradle-to-grave life of a single yoga/pilates
@@ -82,9 +82,10 @@ test.describe('session plan journey', () => {
 				await expect(modal).toBeVisible({ timeout: 5_000 });
 
 				await modal.getByLabel('Title').fill(planTitle);
+				await modal.getByTestId('session-options').locator('summary').click();
 				await modal.getByLabel('Discipline').fill(discipline);
 
-				const cards = modal.locator('.item-card');
+				const cards = modal.getByTestId('session-movement');
 				// Movement 0 (default row): a plain hold.
 				await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Downward Dog');
 				await cards.nth(0).getByLabel('Seconds').fill('30');
@@ -97,18 +98,17 @@ test.describe('session plan journey', () => {
 
 				// Movement 2: a reps movement (no countdown — advances on Done).
 				await modal.getByRole('button', { name: 'Add movement' }).click();
-				await cards.nth(2).getByLabel('Type').selectOption('reps');
+				await cards.nth(2).getByRole('radio', { name: 'Reps' }).check();
 				await cards.nth(2).getByLabel('Movement', { exact: true }).fill('The Hundred');
-				await cards.nth(2).getByLabel('Reps', { exact: true }).fill('100');
+				await cards.nth(2).getByRole('spinbutton', { name: 'Reps' }).fill('100');
 
 				await modal.getByRole('button', { name: 'Save', exact: true }).click();
 
-				// Navigated to the read view; the per-side hold expanded to L/R:
-				// Downward Dog + Low Lunge (Left) + Low Lunge (Right) + The Hundred.
+				// Navigated to the read view, one row per movement.
 				await expect(page.getByRole('heading', { name: planTitle })).toBeVisible({
 					timeout: 10_000
 				});
-				await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(4);
+				await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(3);
 
 				const planRow = await readRow(
 					'session_plans by title',
@@ -126,9 +126,10 @@ test.describe('session plan journey', () => {
 			// ── 2. USER_A publishes the plan (the RLS hinge for the follower) ───
 			await test.step('USER_A makes the plan public', async () => {
 				// The detail page is already mounted on /sessions/[id] from step 1.
+				await page.getByTestId('session-actions-trigger').click();
 				await page.getByTestId('session-toggle-public').click();
-				// Toggle label flips once the write settles (Make public → Make private).
-				await expect(page.getByTestId('session-toggle-public')).toHaveText(/private/i, {
+				// The chip flips once the write settles.
+				await expect(page.locator('.visibility-chip')).toHaveText(/Public/, {
 					timeout: 10_000
 				});
 
@@ -216,18 +217,18 @@ test.describe('session plan journey', () => {
 					await expect(band.getByTestId('session-step-name')).toHaveText('Downward Dog');
 					await doneOnceRunning(runner);
 					// Step 2: Low Lunge (Left).
-					await expect(band.getByTestId('session-step-name')).toHaveText('Low Lunge (Left)');
+					await expect(band.getByTestId('session-step-name')).toHaveText('Low Lunge');
+					await expect(band.getByTestId('session-side')).toHaveText('Left side');
 					await doneOnceRunning(runner);
 					// Step 3: Low Lunge (Right).
-					await expect(band.getByTestId('session-step-name')).toHaveText(
-						'Low Lunge (Right)'
-					);
+					await expect(band.getByTestId('session-step-name')).toHaveText('Low Lunge');
+					await expect(band.getByTestId('session-side')).toHaveText('Right side');
 					await doneOnceRunning(runner);
 					// Step 4: The Hundred (reps — no countdown). Done on the last step finishes.
 					await expect(band.getByTestId('session-step-name')).toHaveText('The Hundred');
 					await pressDone(runner);
 
-					await expect(runner).toBeHidden({ timeout: 10_000 });
+					await saveSession(runner);
 					await expect(followerPage.getByText('Session saved.')).toBeVisible({
 						timeout: 10_000
 					});

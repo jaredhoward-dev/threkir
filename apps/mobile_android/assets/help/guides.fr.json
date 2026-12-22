@@ -1090,10 +1090,11 @@
             "type": "steps",
             "items": [
               "Donnez-lui un **Titre** qui nomme la séquence, comme « Flow d'ouverture des hanches, 45 min ».",
-              "Ajoutez une **Discipline** (par exemple Vinyasa yoga) et le **Matériel** à prévoir, comme un tapis ou un reformer.",
+              "Ouvrez **Options** et ajoutez une **Discipline** (par exemple Vinyasa yoga) et le **Matériel** à prévoir, comme un tapis ou un reformer.",
               "Appuyez si vous le souhaitez sur **Ajouter un bloc** pour le découper en sections comme Échauffement, Debout et Retour au calme. Un plan sans blocs se déroule d'une traite.",
               "Appuyez sur **Ajouter un mouvement** pour chaque posture ou exercice et saisissez son nom dans **Mouvement**.",
-              "Choisissez son **Type** : **Tenue** pour une posture minutée, **Flow** pour un enchaînement de mouvements minuté, ou **Répét.** pour un exercice compté. Saisissez ensuite les **Secondes** ou les **Répétitions**, et le **Bloc** auquel il appartient.",
+              "Choisissez son **Type** : **Tenue** pour une posture minutée, **Flow** pour un enchaînement de mouvements minuté, ou **Répét.** pour un exercice compté. Saisissez ensuite les **Secondes** ou les **Répétitions**.",
+              "Appuyez sur un mouvement de la liste pour le rouvrir. **Monter** et **Descendre** changent sa place et, au-delà du bord d'un bloc, le font passer dans le suivant.",
               "Cochez **Par côté (gauche & droite)** pour tout ce qui se fait de chaque côté. Le mouvement est exécuté une fois de chaque côté, il dure donc deux fois plus longtemps.",
               "Ajoutez si vous le souhaitez un **Tempo** et une **Indication**, la consigne de respiration ou d'alignement affichée à côté du mouvement pendant qu'on le suit.",
               "Vérifiez la durée estimée que l'éditeur calcule pour vous, puis appuyez sur **Enregistrer**."
@@ -1127,7 +1128,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Ouvrez le plan et appuyez sur **Démarrer la séance**. Appuyez sur **Démarrer** pour chaque mouvement minuté, sauf si vous avez désactivé **M'attendre entre les étapes**. Pour les répétitions, appuyez sur **Terminer le mouvement** une fois fini. Vous pouvez mettre en **Pause**, **Reprendre** ou **Passer** une étape. Pour vous arrêter plus tôt, appuyez sur **Arrêter la séance** et choisissez **Enregistrer comme partielle** pour garder ce que vous avez fait. À la fin, la séance est enregistrée dans votre journal de muscu."
+            "text": "Ouvrez le plan et appuyez sur **Démarrer la séance**. Appuyez sur **Démarrer** pour chaque mouvement minuté, sauf si vous avez désactivé **M'attendre entre les étapes**. Pour les répétitions, appuyez sur **Terminer le mouvement** une fois fini. Vous pouvez mettre en **Pause**, **Reprendre** ou **Passer** une étape. Pour vous arrêter plus tôt, appuyez sur **Arrêter la séance** et choisissez **Vérifier et enregistrer**. Ce choix, ou la fin du dernier mouvement, ouvre un résumé de ce que vous avez fait et passé. Appuyez-y sur **Enregistrer la séance** pour l'ajouter à votre journal de muscu."
           },
           {
             "type": "p",
@@ -1141,7 +1142,7 @@
           {
             "type": "list",
             "items": [
-              "**Rendre public** permet à tout le monde de le trouver et de le suivre. **Copier le lien de partage** rend le plan public et copie un lien qui fonctionne sans connexion.",
+              "Les deux se trouvent sous **Plus d'actions**. **Rendre public** permet à tout le monde de le trouver et de le suivre. **Copier le lien de partage** rend le plan public et copie un lien qui fonctionne sans connexion.",
               "**Publier dans un club** : choisissez le club dans **Choisir un club…** et appuyez sur **Publier**. Il apparaît sous **Modèles de séance** dans l'onglet **Modèles** du club, et les membres appuient sur **Adopter** pour obtenir leur propre copie."
             ]
           }

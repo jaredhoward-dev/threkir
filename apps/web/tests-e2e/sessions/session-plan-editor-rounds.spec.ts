@@ -1,5 +1,3 @@
-import type { Locator } from '@playwright/test';
-
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -17,11 +15,6 @@ import { readRow, readRows } from '../fixtures/db-read';
  * every value and the rows hold them. An unnamed rest used to be dropped on
  * save, because the editor kept only named rows (`savableSessionItems`).
  */
-
-// A getByLabel exact match reads the whole <label>'s text, and this one wraps
-// its <select>, so the option names ("No block", "Circuit") are part of it and
-// "Block" never matches. The combobox's accessible name is "Block" alone.
-const blockSelect = (card: Locator) => card.getByRole('combobox', { name: 'Block', exact: true });
 
 test.describe('/sessions — editor rounds + rests round-trip', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -55,22 +48,21 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await modal.getByTestId('session-block-rest').fill('15');
 		await modal.getByTestId('session-block-rest-rounds').fill('45');
 
-		const cards = modal.locator('.item-card');
-		await cards.nth(0).getByLabel('Type').selectOption('reps');
+		// The empty movement a new plan opens with moved into the first block.
+		const cards = modal.getByTestId('session-movement');
+		await cards.nth(0).getByTestId('session-movement-row').click();
+		await cards.nth(0).getByRole('radio', { name: 'Reps' }).check();
 		await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Squat');
-		await cards.nth(0).getByLabel('Reps', { exact: true }).fill('10');
-		await blockSelect(cards.nth(0)).selectOption({ label: 'Circuit' });
+		await cards.nth(0).getByRole('spinbutton', { name: 'Reps' }).fill('10');
 
 		await modal.getByRole('button', { name: 'Add movement' }).click();
-		await cards.nth(1).getByLabel('Type').selectOption('rest');
+		await cards.nth(1).getByRole('radio', { name: 'Rest' }).check();
 		await cards.nth(1).getByLabel('Seconds', { exact: true }).fill('20');
-		await blockSelect(cards.nth(1)).selectOption({ label: 'Circuit' });
 
 		await modal.getByRole('button', { name: 'Add movement' }).click();
-		await cards.nth(2).getByLabel('Type').selectOption('reps');
+		await cards.nth(2).getByRole('radio', { name: 'Reps' }).check();
 		await cards.nth(2).getByLabel('Movement', { exact: true }).fill('Lunge');
-		await cards.nth(2).getByLabel('Reps', { exact: true }).fill('8');
-		await blockSelect(cards.nth(2)).selectOption({ label: 'Circuit' });
+		await cards.nth(2).getByRole('spinbutton', { name: 'Reps' }).fill('8');
 
 		await modal.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
@@ -110,29 +102,68 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await page.reload();
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		const steps = page.getByTestId('session-steps');
-		await expect(steps.getByTestId('session-round-heading')).toHaveText([
-			'Round 1 of 2',
-			'Round 2 of 2'
-		]);
-		for (const round of [0, 1]) {
-			const list = steps.locator('ol').nth(round);
-			await expect(list.getByText('Squat', { exact: false })).toHaveCount(1);
-			await expect(list.getByText('Rest · 20s', { exact: true })).toHaveCount(1);
-		}
+		await expect(steps.locator('li')).toHaveCount(3);
+		await expect(steps.locator('li').nth(1)).toContainText('20 s');
+		await expect(steps.getByTestId('session-block')).toContainText(
+			'2 rounds · 15 s rest between movements · 45 s between rounds'
+		);
+		await expect(steps.getByTestId('session-repeat')).toContainText(
+			'Repeat 2 times, resting 45 s in between'
+		);
 
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-edit').click();
 		const editor = page.locator('.modal');
 		await expect(editor).toBeVisible({ timeout: 5_000 });
+		// A saved plan opens as a list, with every movement on one line.
+		await expect(editor.getByTestId('session-movement')).toHaveCount(3);
+		await expect(editor.getByLabel('Movement', { exact: true })).toHaveCount(0);
+		await editor.getByRole('button', { name: 'Edit block: Circuit' }).click();
 		await expect(editor.getByLabel('Block name', { exact: true })).toHaveValue('Circuit');
 		await expect(editor.getByTestId('session-block-rounds')).toHaveValue('2');
 		await expect(editor.getByTestId('session-block-rest')).toHaveValue('15');
 		await expect(editor.getByTestId('session-block-rest-rounds')).toHaveValue('45');
-		const reopened = editor.locator('.item-card');
-		await expect(reopened).toHaveCount(3);
-		await expect(reopened.nth(1).getByLabel('Type')).toHaveValue('rest');
-		await expect(reopened.nth(1).getByLabel('Movement', { exact: true })).toHaveValue('');
-		await expect(reopened.nth(1).getByLabel('Seconds', { exact: true })).toHaveValue('20');
+		const rest = editor.getByTestId('session-movement').nth(1);
+		await rest.getByTestId('session-movement-row').click();
+		await expect(editor.getByLabel('Block name', { exact: true })).toHaveCount(0);
+		await expect(rest.getByRole('radio', { name: 'Rest' })).toBeChecked();
+		await expect(rest.getByLabel('Movement', { exact: true })).toHaveValue('');
+		await expect(rest.getByLabel('Seconds', { exact: true })).toHaveValue('20');
 	});
+
+	test('a movement can be moved between blocks, copied and removed', async ({ page }) => {
+		await page.goto('/sessions');
+		await page.getByRole('button', { name: 'New session' }).click();
+		const modal = page.locator('.modal', { hasText: 'New session' });
+		await modal.getByLabel('Movement', { exact: true }).fill('Squat');
+		await modal.getByRole('spinbutton', { name: 'Seconds' }).fill('30');
+		await modal.getByRole('button', { name: 'Add movement' }).click();
+		await modal.getByLabel('Movement', { exact: true }).fill('Plank');
+		await modal.getByRole('button', { name: 'Add block' }).click();
+		await modal.getByLabel('Block name', { exact: true }).fill('Main');
+
+		const names = async () =>
+			(await modal.getByTestId('session-movement-row').allInnerTexts()).map((x) => x.split('\n')[0]);
+		const main = modal.getByTestId('session-block').nth(0);
+		const row = (name: string) => modal.getByTestId('session-movement-row').filter({ hasText: name });
+
+		await row('Plank').click();
+		await modal.getByRole('button', { name: 'Move up' }).click();
+		await expect.poll(names).toEqual(['Plank', 'Squat']);
+		await modal.getByRole('button', { name: 'Move up' }).click();
+		await expect(main.getByTestId('session-movement')).toHaveCount(1);
+		await expect(main).toContainText('Plank');
+
+		await row('Squat').click();
+		await modal.getByRole('button', { name: 'Move up' }).click();
+		await expect(modal.getByTestId('session-block')).toHaveCount(1);
+		await expect.poll(names).toEqual(['Plank', 'Squat']);
+		await modal.getByRole('button', { name: 'Duplicate' }).click();
+		await expect.poll(names).toEqual(['Plank', 'Squat', 'Squat']);
+		await modal.getByRole('button', { name: 'Remove movement' }).click();
+		await expect.poll(names).toEqual(['Plank', 'Squat']);
+	});
+
 
 	test('a new plan waits between steps; turned off it saves off and the runner never waits', async ({
 		page
@@ -146,12 +177,14 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await expect(modal).toBeVisible({ timeout: 5_000 });
 		await modal.getByLabel('Title').fill(title);
 
+		await modal.getByTestId('session-options').locator('summary').click();
 		const wait = modal.getByRole('checkbox', { name: 'Wait for me between steps' });
 		await expect(wait).toBeChecked();
 		await wait.uncheck();
 		await expect(wait).not.toBeChecked();
+		await expect(modal.getByTestId('session-options-summary')).toContainText('Runs on by itself');
 
-		const cards = modal.locator('.item-card');
+		const cards = modal.getByTestId('session-movement');
 		await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Reach');
 		await cards.nth(0).getByLabel('Seconds').fill('2');
 		await modal.getByRole('button', { name: 'Add movement' }).click();
@@ -173,9 +206,11 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 
 		await page.reload();
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-edit').click();
 		const editor = page.locator('.modal');
 		await expect(editor).toBeVisible({ timeout: 5_000 });
+		await editor.getByTestId('session-options').locator('summary').click();
 		await expect(
 			editor.getByRole('checkbox', { name: 'Wait for me between steps' })
 		).not.toBeChecked();

@@ -73,7 +73,8 @@ test.describe('/sessions — session plan build, read, attach', () => {
 			}
 		});
 
-		await page.getByRole('button', { name: 'Delete' }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-delete').click();
 		const dialog = page.locator('.modal', { hasText: 'Delete' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Delete' }).click();
@@ -108,7 +109,7 @@ test.describe('/sessions — session plan build, read, attach', () => {
 
 		// Three movements: a hold, a per-side hold, and a reps item.
 		// Movement 0 (default row): Downward Dog, hold 30s.
-		const cards = modal.locator('.item-card');
+		const cards = modal.getByTestId('session-movement');
 		await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Downward Dog');
 		await cards.nth(0).getByLabel('Seconds').fill('30');
 
@@ -120,22 +121,21 @@ test.describe('/sessions — session plan build, read, attach', () => {
 
 		// Movement 2: The Hundred, reps.
 		await modal.getByRole('button', { name: 'Add movement' }).click();
-		await cards.nth(2).getByLabel('Type').selectOption('reps');
+		await cards.nth(2).getByRole('radio', { name: 'Reps' }).check();
 		await cards.nth(2).getByLabel('Movement', { exact: true }).fill('The Hundred');
-		await cards.nth(2).getByLabel('Reps', { exact: true }).fill('100');
+		await cards.nth(2).getByRole('spinbutton', { name: 'Reps' }).fill('100');
 
 		await modal.getByRole('button', { name: 'Save', exact: true }).click();
 
-		// Navigated to the detail/read view; the per-side hold expanded to L/R.
+		// Navigated to the detail/read view; one row per movement, a per-side hold saying so.
 		await expect(page.getByRole('heading', { name: planTitle })).toBeVisible({
 			timeout: 10_000
 		});
 		const steps = page.getByTestId('session-steps').locator('li');
-		// 1 (Downward Dog) + 2 (Low Lunge L/R) + 1 (The Hundred) = 4 steps.
-		await expect(steps).toHaveCount(4);
-		await expect(steps.nth(1)).toContainText('Low Lunge (Left)');
-		await expect(steps.nth(2)).toContainText('Low Lunge (Right)');
-		await expect(steps.nth(3)).toContainText('100 reps');
+		await expect(steps).toHaveCount(3);
+		await expect(steps.nth(1)).toContainText('Low Lunge');
+		await expect(steps.nth(1)).toContainText('45 s each side');
+		await expect(steps.nth(2)).toContainText('100 reps');
 
 		// The plan persisted with three items, one per_side.
 		const admin = getAdminClient();
@@ -158,7 +158,7 @@ test.describe('/sessions — session plan build, read, attach', () => {
 		// Reopen from the list to confirm reuse (read round-trips).
 		await page.goto('/sessions');
 		await page.getByRole('link', { name: planTitle }).click();
-		await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(4);
+		await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(3);
 
 		// Create a class event USER_A organises, then attach the plan.
 		const eventTitle = `e2e-class ${stamp}`;

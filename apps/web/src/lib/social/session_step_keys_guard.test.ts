@@ -18,7 +18,6 @@ function svelteFiles(dir: string): string[] {
 }
 
 const STEP_PAGES = [
-	'src/routes/sessions/[id]/+page.svelte',
 	'src/routes/share/session/[id]/+page.svelte',
 	'src/routes/clubs/[slug]/events/[id]/+page.svelte'
 ];

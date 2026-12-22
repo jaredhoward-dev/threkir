@@ -242,7 +242,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Frog'), findsOneWidget);
+    expect(
+        tester.widget<Text>(find.byKey(const Key('session-step-name'))).data,
+        'Frog');
     expect(
       find.byKey(const Key('session-start-step')),
       findsOneWidget,
@@ -432,6 +434,10 @@ void main() {
     },
   );
 
+  String? shownSeconds(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const Key('session-remaining')))
+      .data;
+
   Future<void> startPigeon(WidgetTester tester) async {
     await open(tester);
     await tester.tap(find.text('Start session'));
@@ -441,7 +447,7 @@ void main() {
     await tester.pump();
     monotonic += 3000;
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('30s'), findsOneWidget);
+    expect(shownSeconds(tester), '30');
   }
 
   testWidgets('ending early saves what was done as partial', (tester) async {
@@ -457,9 +463,14 @@ void main() {
     await tester.tap(find.byTooltip('End session'));
     await tester.pumpAndSettle();
     expect(find.text('End session?'), findsOneWidget);
-    expect(find.text('Resume'), findsOneWidget);
+    expect(find.text('Keep going'), findsOneWidget);
     expect(find.text('Discard'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('session-end-save')));
+    await tester.tap(find.byKey(const Key('session-end-review')));
+    await tester.pumpAndSettle();
+    expect(gym.workouts, isEmpty, reason: 'the summary comes first');
+    expect(find.text('Stopped early'), findsOneWidget);
+    expect(find.text('20 / 30 s'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-summary-save')));
     await pumpUntil(
       tester,
       () => gym.workouts.isNotEmpty,
@@ -500,8 +511,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('End session'));
     await tester.pumpAndSettle();
-    expect(find.text('Discard session?'), findsOneWidget);
-    expect(find.byKey(const Key('session-end-save')), findsNothing);
+    expect(find.textContaining('nothing to save'), findsOneWidget);
+    expect(find.byKey(const Key('session-end-review')), findsNothing);
   });
 
   testWidgets('the clock holds while the end dialog is open', (tester) async {
@@ -516,13 +527,77 @@ void main() {
     expect(find.text('Pigeon'), findsOneWidget,
         reason: 'the step must not run out behind the dialog');
 
-    await tester.tap(find.text('Resume').last);
+    await tester.tap(find.text('Keep going'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('25s'), findsOneWidget);
+    expect(shownSeconds(tester), '25');
     expect(find.widgetWithText(OutlinedButton, 'Pause'), findsOneWidget,
         reason: 'keeping going picks the clock back up');
   });
+
+  testWidgets('a finished run left on its summary is offered back to save', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const Key('session-skip')));
+      await tester.pump();
+    }
+    monotonic += 800;
+    await tester.tap(find.byKey(const Key('session-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('session-summary')), findsOneWidget);
+    expect(resume.records['me']!.phase, PacingPhase.done);
+
+    // The app is closed here and the plan opened again.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('session-resume-finish-saving'))
+          .evaluate()
+          .isNotEmpty,
+      describe: 'the finish-saving prompt',
+    );
+    expect(find.byType(FilledButton), findsOneWidget,
+        reason: 'Finish saving is the page\'s one filled button');
+  });
+
+  for (final consented in [true, false]) {
+    testWidgets(
+      'the summary ${consented ? 'shows' : 'hides'} the check-in ${consented ? 'with' : 'without'} health-data consent',
+      (tester) async {
+        resume.records['me'] = _record(
+          checkin: const ResumeCheckin(label: 'Energy', score: 6),
+        );
+        await open(
+          tester,
+          api: _PlanApi(checkinLabel: 'Energy', consented: consented),
+        );
+        await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('session-resume'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the resume prompt',
+        );
+        await tester.tap(find.byKey(const ValueKey('session-resume')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('End session'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('session-end-review')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('6 out of 10'),
+          consented ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
 
   testWidgets('an unfinished run with nothing completed offers no save', (
     tester,
@@ -594,6 +669,8 @@ void main() {
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(
         tester,
         () => gym.workouts.isNotEmpty,
@@ -652,6 +729,8 @@ void main() {
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(
         tester,
         () => gym.workouts.isNotEmpty,

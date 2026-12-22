@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow, readRow } from '../fixtures/db-read';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * Session planner — depth coverage for the genuinely-uncovered corners of the
@@ -185,11 +185,12 @@ test.describe('/sessions — planner depth', () => {
 		await expect(modal).toBeVisible({ timeout: 5_000 });
 
 		await modal.getByLabel('Title').fill(title);
+		await modal.getByTestId('session-options').locator('summary').click();
 		await modal.getByLabel('Equipment').fill('Reformer');
 		// The "Make public" toggle is off by default — flip it on.
 		await modal.getByText('Make public').click();
 
-		const card = modal.locator('.item-card').nth(0);
+		const card = modal.getByTestId('session-movement').nth(0);
 		await card.getByLabel('Movement', { exact: true }).fill('Footwork');
 		await card.getByLabel('Seconds').fill('40');
 
@@ -241,7 +242,8 @@ test.describe('/sessions — planner depth', () => {
 
 		// Confirm the delete. The detail page's delete dialog shares the "Delete"
 		// label with the header button, so scope the confirm to the dialog.
-		await page.getByRole('button', { name: 'Delete' }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-delete').click();
 		const dialog = page.locator('.modal', { hasText: 'Delete this session plan?' });
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
 		await dialog.getByRole('button', { name: 'Delete' }).click();
@@ -294,12 +296,14 @@ test.describe('/sessions — planner depth', () => {
 		await page.getByTestId('session-start').click();
 		const band = page.getByTestId('session-runner').getByTestId('session-execution-band');
 
-		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Left)');
+		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon');
+		await expect(band.getByTestId('session-side')).toHaveText('Left side');
 		await pressDone(page.getByTestId('session-runner'));
-		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Right)');
+		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon');
+		await expect(band.getByTestId('session-side')).toHaveText('Right side');
 		await pressDone(page.getByTestId('session-runner'));
 
-		await expect(page.getByTestId('session-runner')).toBeHidden({ timeout: 10_000 });
+		await saveSession(page.getByTestId('session-runner'));
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
 		await expect.poll(async () => !!(await findWorkout(planId)), { timeout: 10_000 }).toBe(true);
@@ -348,6 +352,7 @@ test.describe('/sessions — planner depth', () => {
 		// Starts private.
 		await expect(page.locator('.visibility-chip')).toHaveText(/Private/i);
 
+		await page.getByTestId('session-actions-trigger').click();
 		await page.getByTestId('session-copy-share-link').click();
 
 		// Copying a link on a PRIVATE plan publishes it, so it is gated by a

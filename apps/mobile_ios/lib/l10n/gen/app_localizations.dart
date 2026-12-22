@@ -23619,12 +23619,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t change visibility.'**
   String get sessionVisibilityError;
 
-  /// Heading above the expanded list of movement steps
-  ///
-  /// In en, this message translates to:
-  /// **'Sequence'**
-  String get sessionSteps;
-
   /// A timed hold step in the sequence
   ///
   /// In en, this message translates to:
@@ -23658,7 +23652,7 @@ abstract class AppLocalizations {
   /// Estimated total duration of a session plan in minutes
   ///
   /// In en, this message translates to:
-  /// **'Est. {minutes} min'**
+  /// **'About {minutes} min'**
   String sessionEstDuration(Object minutes);
 
   /// Button to begin the guided weightlifting session runner
@@ -23937,12 +23931,6 @@ abstract class AppLocalizations {
   /// **'Finish session'**
   String get sessionRunFinish;
 
-  /// Remaining seconds on the current timed movement
-  ///
-  /// In en, this message translates to:
-  /// **'{seconds}s'**
-  String sessionRunRemaining(Object seconds);
-
   /// Heading shown when the follow-along session is finished
   ///
   /// In en, this message translates to:
@@ -24027,11 +24015,11 @@ abstract class AppLocalizations {
   /// **'End session?'**
   String get sessionRunEndTitle;
 
-  /// Body of that dialog; its buttons are Save as partial, Resume and Discard
+  /// Body of that dialog; its buttons are Review and save, Keep going and Discard
   ///
   /// In en, this message translates to:
-  /// **'Save what you\'ve done as a partial workout, keep going, or discard it.'**
-  String get sessionRunEndBody;
+  /// **'You have done all or part of {done} of {total, plural, one{{total} movement} other{{total} movements}}. The clock is stopped.'**
+  String sessionRunEndBody(int done, int total);
 
   /// Title of the dialog confirming abandonment of a follow-along session
   ///
@@ -24069,12 +24057,6 @@ abstract class AppLocalizations {
   /// **'Abandoned'**
   String get sessionRunVerdictAbandoned;
 
-  /// Progress counter in the follow-along session player
-  ///
-  /// In en, this message translates to:
-  /// **'Step {index} of {total}'**
-  String sessionRunStepCount(int index, int total);
-
   /// Spoken cue when a per-side movement switches from left to right in the session player
   ///
   /// In en, this message translates to:
@@ -24096,13 +24078,13 @@ abstract class AppLocalizations {
   /// Button that goes back to the start of the current step, or to the previous step
   ///
   /// In en, this message translates to:
-  /// **'Back'**
+  /// **'Back to the one before'**
   String get sessionRunBack;
 
   /// Button that restarts the current step from its lead-in
   ///
   /// In en, this message translates to:
-  /// **'Restart step'**
+  /// **'Restart this movement'**
   String get sessionRunRestart;
 
   /// Spoken cue when the lead-in countdown reaches zero and the step starts
@@ -42232,6 +42214,281 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Courses starting here'**
   String get runNearbyCoursesTitle;
+
+  /// Chip on a session plan: each timed movement waits for the Start button
+  ///
+  /// In en, this message translates to:
+  /// **'Waits for Start'**
+  String get sessionWaitsForStart;
+
+  /// Chip on a session plan: movements follow each other without a tap
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on by itself'**
+  String get sessionRunsOn;
+
+  /// Chip on a session plan that asks its 0-10 check-in question before starting
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in first'**
+  String get sessionCheckinFirst;
+
+  /// How many rounds a block of a session plan runs
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} round} other{{n} rounds}}'**
+  String sessionRoundCount(int n);
+
+  /// Part of a block's summary line: the rest between two movements
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s rest between movements'**
+  String sessionMetaRest(int seconds);
+
+  /// Part of a block's summary line: the rest between two rounds
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s between rounds'**
+  String sessionMetaRoundRest(int seconds);
+
+  /// Stands in for the name of an unnamed block of a session plan
+  ///
+  /// In en, this message translates to:
+  /// **'Block {n}'**
+  String sessionBlockNumber(int n);
+
+  /// How long a movement lasts, beside its name
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String sessionAmountSeconds(int seconds);
+
+  /// How many repetitions a movement has, beside its name
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} rep} other{{n} reps}}'**
+  String sessionAmountReps(int n);
+
+  /// A movement's time or repetitions when it runs once on the left and once on the right
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} each side'**
+  String sessionAmountEachSide(String amount);
+
+  /// Last line of a repeating block on the saved plan
+  ///
+  /// In en, this message translates to:
+  /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}, resting {seconds} s in between'**
+  String sessionRepeatBlock(int rounds, int seconds);
+
+  /// Last line of a repeating block with no rest between its rounds
+  ///
+  /// In en, this message translates to:
+  /// **'{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}'**
+  String sessionRepeatBlockNoRest(int rounds);
+
+  /// Estimated minutes one block of a session plan takes
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String sessionBlockMinutes(int minutes);
+
+  /// Chip on a session plan anyone can open
+  ///
+  /// In en, this message translates to:
+  /// **'Public'**
+  String get sessionPublic;
+
+  /// Chip on a session plan only its author sees
+  ///
+  /// In en, this message translates to:
+  /// **'Private'**
+  String get sessionPrivate;
+
+  /// Title of the session player: which movement of the plan is on now
+  ///
+  /// In en, this message translates to:
+  /// **'Movement {index} of {total}'**
+  String sessionRunMovementCount(int index, int total);
+
+  /// Screen reader label for the player's progress strip
+  ///
+  /// In en, this message translates to:
+  /// **'Movement {index} of {total}. {done} completed, {skipped} skipped.'**
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  );
+
+  /// Added to the progress strip's label while some movements have been done in one round or on one side only
+  ///
+  /// In en, this message translates to:
+  /// **'{n} partly done.'**
+  String sessionRunPartialSemantics(int n);
+
+  /// Screen reader label for the progress strip on the end summary
+  ///
+  /// In en, this message translates to:
+  /// **'{done} completed, {skipped} skipped, {left} not reached.'**
+  String sessionRunSummarySemantics(int done, int skipped, int left);
+
+  /// Phase shown in the player while a timed movement waits for Start
+  ///
+  /// In en, this message translates to:
+  /// **'Ready when you are'**
+  String get sessionRunReady;
+
+  /// Phase shown in the player while it is paused
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get sessionRunPaused;
+
+  /// Phase shown in the player while a held position is being timed
+  ///
+  /// In en, this message translates to:
+  /// **'Hold'**
+  String get sessionRunHold;
+
+  /// Which side the current step of a movement works
+  ///
+  /// In en, this message translates to:
+  /// **'Left side'**
+  String get sessionRunLeftSide;
+
+  /// Which side the current step of a movement works
+  ///
+  /// In en, this message translates to:
+  /// **'Right side'**
+  String get sessionRunRightSide;
+
+  /// Under the word Rest in the player: the movement after it
+  ///
+  /// In en, this message translates to:
+  /// **'Then {step}'**
+  String sessionRunThen(String step);
+
+  /// Small heading over the step that comes next in the player
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get sessionRunNextLabel;
+
+  /// What comes after the last step in the player
+  ///
+  /// In en, this message translates to:
+  /// **'Session summary'**
+  String get sessionRunSummary;
+
+  /// Unit under the player's large countdown number
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{second} other{seconds}}'**
+  String sessionRunSecondsUnit(int n);
+
+  /// Unit under the player's large repetition count
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{rep} other{reps}}'**
+  String sessionRunRepsUnit(int n);
+
+  /// Description under Restart this movement in the player's menu
+  ///
+  /// In en, this message translates to:
+  /// **'Start it again from the countdown.'**
+  String get sessionRunRestartHint;
+
+  /// Description under Back to the one before in the player's menu
+  ///
+  /// In en, this message translates to:
+  /// **'Do the previous step again.'**
+  String get sessionRunBackHint;
+
+  /// Description under End session in the player's menu
+  ///
+  /// In en, this message translates to:
+  /// **'Save what you have done, or discard it.'**
+  String get sessionRunEndHint;
+
+  /// Main choice when a session is ended early: opens its summary
+  ///
+  /// In en, this message translates to:
+  /// **'Review and save'**
+  String get sessionRunReviewAndSave;
+
+  /// Choice when ending a session early: return to it
+  ///
+  /// In en, this message translates to:
+  /// **'Keep going'**
+  String get sessionRunKeepGoing;
+
+  /// Shown when a session is ended before any movement was done
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is done yet, so there is nothing to save.'**
+  String get sessionRunNothingDone;
+
+  /// A movement that was completed, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get sessionRunStatusDone;
+
+  /// A movement done in only some of its rounds or on one side, and the summary's title when the session was not finished in full
+  ///
+  /// In en, this message translates to:
+  /// **'Partly done'**
+  String get sessionRunStatusPartial;
+
+  /// A movement marked done before its time was up, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped early'**
+  String get sessionRunStatusEarly;
+
+  /// A movement that was skipped, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get sessionRunStatusSkipped;
+
+  /// A movement the session ended before, on the session summary
+  ///
+  /// In en, this message translates to:
+  /// **'Not reached'**
+  String get sessionRunStatusLeft;
+
+  /// Row on the session summary: time spent, pauses left out
+  ///
+  /// In en, this message translates to:
+  /// **'Active time'**
+  String get sessionRunActiveTime;
+
+  /// Active time against the plan's estimate, both as minutes and seconds
+  ///
+  /// In en, this message translates to:
+  /// **'{actual} of {planned} planned'**
+  String sessionRunOfPlanned(String actual, String planned);
+
+  /// Row on the session summary: the 0-10 score given before starting
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in before starting'**
+  String get sessionRunCheckinBefore;
+
+  /// Seconds done against seconds planned for one movement
+  ///
+  /// In en, this message translates to:
+  /// **'{actual} / {planned} s'**
+  String sessionRunSecondsOf(int actual, int planned);
+
+  /// Saves the session from its summary
+  ///
+  /// In en, this message translates to:
+  /// **'Save session'**
+  String get sessionRunSave;
 }
 
 class _AppLocalizationsDelegate

@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
-import { doneOnceRunning } from '../fixtures/session-runner';
+import { doneOnceRunning, saveSession } from '../fixtures/session-runner';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -146,12 +146,28 @@ test.describe('/sessions/[id] — resume after a reload', () => {
 		const dialog = page.getByTestId('session-abandon-dialog');
 		await expect(dialog).toContainText('End session?');
 		await expect(dialog.getByRole('button', { name: 'Discard' })).toBeVisible();
-		await dialog.getByRole('button', { name: 'Resume' }).click();
+		await dialog.getByRole('button', { name: 'Keep going' }).click();
 		await expect(dialog).toBeHidden();
 		await expect(page.getByTestId('session-runner')).toBeVisible();
 
 		await end.click();
-		await dialog.getByRole('button', { name: 'Save as partial' }).click();
+		await expect(dialog).toContainText('You have done all or part of 1 of 3 movements.');
+		await dialog.getByRole('button', { name: 'Review and save' }).click();
+		// The summary can still be left for the session it came from.
+		const runner = page.getByTestId('session-runner');
+		await expect(runner.getByRole('heading', { name: 'Partly done' })).toBeVisible();
+		await runner.getByTestId('session-summary-back').click();
+		await expect(runner.getByTestId('session-step-name')).toHaveText('Frog');
+		await end.click();
+		await dialog.getByRole('button', { name: 'Review and save' }).click();
+		await expect(runner.getByTestId('session-summary-movement')).toHaveCount(3);
+		await expect(runner.getByTestId('session-summary-done')).toHaveText('1');
+		await expect(runner.getByTestId('session-summary-left')).toHaveText('2');
+		await expect(runner.getByTestId('session-strip')).toHaveAttribute(
+			'aria-label',
+			'1 completed, 0 skipped, 2 not reached.'
+		);
+		await saveSession(runner);
 		await expect(page.getByText('Partial workout saved.')).toBeVisible({ timeout: 10_000 });
 
 		const { data } = await admin
@@ -175,7 +191,7 @@ test.describe('/sessions/[id] — resume after a reload', () => {
 		await runToSecondStep(page, planId, title);
 		await page.getByTestId('session-abandon').click();
 		const dialog = page.getByTestId('session-abandon-dialog');
-		await expect(dialog).toContainText('Discard session?');
-		await expect(dialog.getByRole('button', { name: 'Save as partial' })).toHaveCount(0);
+		await expect(dialog).toContainText('there is nothing to save');
+		await expect(dialog.getByRole('button', { name: 'Review and save' })).toHaveCount(0);
 	});
 });

@@ -1090,10 +1090,11 @@
             "type": "steps",
             "items": [
               "Dê a ele um **Título** que nomeie a sequência, como “Flow de abertura de quadril, 45 min”.",
-              "Adicione uma **Modalidade** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.",
+              "Abra **Opções** e adicione uma **Modalidade** (por exemplo, ioga vinyasa) e o **Equipamento** que as pessoas devem ter à mão, como um tapete ou um reformer.",
               "Se quiser, clique em **Adicionar bloco** para dividi-lo em seções como Aquecimento, Em pé e Desaquecimento. Um plano sem blocos é executado de uma vez, do início ao fim.",
               "Clique em **Adicionar movimento** para cada postura ou exercício e digite o nome em **Movimento**.",
-              "Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimentos cronometrada, ou **Reps.** para um exercício contado. Depois, informe os **Segundos** ou as **Repetições** e o **Bloco** a que ele pertence.",
+              "Escolha o **Tipo**: **Sustentar** para uma postura cronometrada, **Flow** para uma sequência de movimentos cronometrada, ou **Reps.** para um exercício contado. Depois, informe os **Segundos** ou as **Repetições**.",
+              "Clique em um movimento da lista para abri-lo de novo. **Mover para cima** e **Mover para baixo** mudam o lugar dele e, além da borda de um bloco, passam o movimento para o próximo.",
               "Marque **Por lado (esquerdo e direito)** para o que for feito de cada lado. Ele é executado uma vez para cada lado, então leva o dobro do tempo.",
               "Se quiser, adicione um **Tempo** e uma **Indicação**, a orientação de respiração ou alinhamento mostrada ao lado do movimento enquanto alguém acompanha.",
               "Confira a duração estimada que o editor calcula para você e clique em **Salvar**."
@@ -1127,7 +1128,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Abra o plano e clique em **Iniciar sessão**. Clique em **Começar** em cada movimento cronometrado, a menos que você tenha desativado **Esperar por mim entre as etapas**. Nas repetições, clique em **Concluir movimento** quando terminar. Você pode **Pausar**, **Retomar** ou **Pular** uma etapa. Para parar antes, clique em **Encerrar sessão** e escolha **Salvar como parcial** para guardar o que você fez. Quando você termina, a sessão é salva no seu registro de academia como um treino."
+            "text": "Abra o plano e clique em **Iniciar sessão**. Clique em **Começar** em cada movimento cronometrado, a menos que você tenha desativado **Esperar por mim entre as etapas**. Nas repetições, clique em **Concluir movimento** quando terminar. Você pode **Pausar**, **Retomar** ou **Pular** uma etapa. Para parar antes, clique em **Encerrar sessão** e escolha **Revisar e salvar**. Isso, ou terminar o último movimento, abre um resumo do que você fez e pulou. Clique ali em **Salvar sessão** para adicioná-la ao seu registro de academia como um treino."
           },
           {
             "type": "p",
@@ -1141,7 +1142,7 @@
           {
             "type": "list",
             "items": [
-              "**Tornar pública** permite que qualquer pessoa o encontre e acompanhe. **Copiar link de compartilhamento** torna o plano público e copia um link que funciona sem entrar na conta.",
+              "As duas opções ficam em **Mais ações**. **Tornar pública** permite que qualquer pessoa o encontre e acompanhe. **Copiar link de compartilhamento** torna o plano público e copia um link que funciona sem entrar na conta.",
               "**Publicar em um clube**: escolha o clube em **Escolha um clube…** e clique em **Publicar**. Ele aparece em **Modelos de sessão** na aba **Modelos** do clube, e os membros clicam em **Adotar** para ter a própria cópia."
             ]
           }
