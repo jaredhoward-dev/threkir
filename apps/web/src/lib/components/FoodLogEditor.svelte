@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { searchFoodSources, scalePortion, type FoodSearchResult } from '#lib/nutrition/food_search.ts';
 	import { diaryWindow, entryTimestampFor, isoDateOf } from '#lib/nutrition/diary_day.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { recentFoods } from '#lib/nutrition/food_memory.ts';
-	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
+	import { foodNameKey, repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
 	import { createFoodEntry, fetchFoodHistory, type FoodEntry } from '#lib/core/data.ts';
 	import { MEAL_SLOTS, type MealSlot } from '#lib/nutrition/nutrition_totals.ts';
 	import { m, currentLocale } from '#lib/i18n/store.svelte.ts';
@@ -14,6 +15,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { PUBLIC_USDA_FDC_API_KEY } from '$app/env/public';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import ConfirmDialog from './ConfirmDialog.svelte';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 
@@ -159,7 +161,8 @@
 	const HISTORY_DAYS = 28;
 	let history = $state<FoodEntry[]>([]);
 	const recent = $derived(recentFoods(history, { slot: mealSlot }));
-	let addingRecent = $state(false);
+	const addingRecent = new SvelteSet<string>();
+	let confirmDone = $state(false);
 	let addedCount = $state(0);
 
 	// A shortcut beside the search, so a failed read leaves it out.
@@ -173,8 +176,9 @@
 	});
 
 	async function addRecent(entry: FoodEntry) {
-		if (addingRecent) return;
-		addingRecent = true;
+		const key = foodNameKey(entry.item_name);
+		if (addingRecent.has(key)) return;
+		addingRecent.add(key);
 		try {
 			await createFoodEntry({ ...repeatEntry(entry, mealSlot), started_at: startedAt() });
 			noteModalityData('nutrition');
@@ -184,8 +188,19 @@
 		} catch (e) {
 			showToast(m('nutrition.addFailed', { error: errorCopy(e, m, 'nutrition.addFailed') }), 'error');
 		} finally {
-			addingRecent = false;
+			addingRecent.delete(key);
 		}
+	}
+
+	function done() {
+		if (dirty.isDirty()) confirmDone = true;
+		else oncreated();
+	}
+
+	function discardAndFinish() {
+		dirty.rebaseline();
+		confirmDone = false;
+		oncreated();
 	}
 
 	async function saveManual() {
@@ -219,6 +234,17 @@
 </script>
 
 <UnsavedChangesGuard isDirty={dirty.isDirty} />
+
+<ConfirmDialog
+	open={confirmDone}
+	data-testid="log-food-discard"
+	title={m('common.unsavedTitle')}
+	message={m('common.unsavedBody')}
+	confirmLabel={m('common.discard')}
+	danger
+	onconfirm={discardAndFinish}
+	oncancel={() => (confirmDone = false)}
+/>
 
 <div class="food-log-editor">
 	{#if picked}
@@ -313,11 +339,12 @@
 									class="result"
 									aria-label={m('nutrition.addUsual', { item: r.item_name, meal: m(`nutrition.slot_${mealSlot}`) })}
 									aria-describedby={r.calories === null ? undefined : `recent-kcal-${r.id}`}
+									aria-busy={addingRecent.has(foodNameKey(r.item_name))}
 									onclick={() => void addRecent(r)}
 								>
 									<span class="result-main"><span class="result-name">{r.item_name}</span></span>
 									{#if r.calories !== null}
-										<span class="result-kcal" id={`recent-kcal-${r.id}`}>{r.calories}<span class="result-kcal-unit"> kcal</span></span>
+										<span class="result-kcal" id={`recent-kcal-${r.id}`}>{Math.round(r.calories)}<span class="result-kcal-unit"> kcal</span></span>
 									{/if}
 									<span class="material-symbols recent-add" aria-hidden="true">add</span>
 								</button>
@@ -469,7 +496,7 @@
 		{#if addedCount > 0}
 			<div class="added-bar">
 				<span data-testid="added-count">{m('nutrition.addedCount', { n: addedCount })}</span>
-				<button class="btn btn-primary" type="button" onclick={oncreated} data-testid="add-done">{m('nutrition.addDone')}</button>
+				<button class="btn btn-primary" type="button" onclick={done} data-testid="add-done">{m('nutrition.addDone')}</button>
 			</div>
 		{/if}
 	{/if}
