@@ -7275,7 +7275,7 @@
   "connectedAppsCannotTracks": "Tus recorridos GPS ni por dónde corriste",
   "connectedAppsCannotHeartRate": "Tu frecuencia cardíaca",
   "connectedAppsCannotHealth": "Las carreras importadas de Strava o Garmin, ni nada de Salud de Apple ni de Salud conectada, salvo cuántas se han omitido en una semana, un día o una revisión del plan, si alguna es más rápida que un récord que muestre, qué entrenamientos planificados completó alguna y si alguna se solapa con una carrera que intente registrar",
-  "connectedAppsCannotEditOwn": "Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición o ajustes. Solo cuando Threkir lo active, podrás permitirlo en Ajustes, app por app; ninguna app lo obtiene por sí sola. Threkir te pregunta entonces antes de cada cambio, y lo que la app elimine se puede restaurar durante 30 días.",
+  "connectedAppsCannotEditOwn": "Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición o ajustes. Solo cuando Threkir lo active, podrás permitirlo app por app, al conectarla o más tarde en Ajustes; ninguna app lo obtiene por sí sola. Threkir te pregunta entonces antes de cada cambio, y lo que la app elimine se puede restaurar durante 30 días.",
   "connectedAppsCannotChange": "Cambiar, añadir ni eliminar nada que no aparezca en «Puede cambiar»",
   "runNearbyCourseLabel": "{name} · {distance}",
   "runNearbyCourseRun": "Correr",

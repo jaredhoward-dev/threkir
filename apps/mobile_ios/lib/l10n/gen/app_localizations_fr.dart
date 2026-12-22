@@ -27468,7 +27468,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser dans les Réglages, une app à la fois ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 30 jours.';
+      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 30 jours.';
 
   @override
   String get connectedAppsCannotChange =>

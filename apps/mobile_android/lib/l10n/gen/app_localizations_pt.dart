@@ -27355,15 +27355,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Só quando o Threkir o ativar: os seus próprios planos de sessão, que pode criar, editar e eliminar. Os planos de clube ficam como estão.';
+      'Só quando o Threkir o ativar: os seus próprios planos de sessão, que a app pode criar, editar e eliminar. Os planos de clube ficam como estão.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Só quando o Threkir o ativar: criar rotinas de ginásio com exercícios, séries, repetições e cargas, e eliminar as que criou.';
+      'Só quando o Threkir o ativar: criar rotinas de ginásio com exercícios, séries, repetições e cargas, e eliminar as que a própria app criou.';
 
   @override
   String get connectedAppsChangeGymWorkouts =>
-      'Só quando o Threkir o ativar: registar um treino de ginásio que lhe disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que tenha terminado. Pode remover o que registou se não o tiver alterado desde então. O que regista é privado enquanto não o partilhar.';
+      'Só quando o Threkir o ativar: registar um treino de ginásio que lhe disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que tenha terminado. A app pode remover o que ela própria registou se não o tiver alterado desde então. O que a app regista é privado enquanto não o partilhar.';
 
   @override
   String get connectedAppsChangeFoodLog =>
@@ -27383,11 +27383,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsChangePlanUpkeep =>
-      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar, mudar o nome ou terminar um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. Não pode eliminar um plano.';
+      'Só quando o Threkir o ativar: marcar um treino planeado como feito ou não feito; pausar, retomar, mudar o nome ou terminar um plano; e adicionar ou alterar uma prova e o seu tempo-alvo. A app não pode eliminar um plano.';
 
   @override
   String get connectedAppsChangeGoals =>
-      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que pode definir, alterar ou remover. Cada alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
+      'Só quando o Threkir o ativar, e só depois de dizer que sim: a sua meta de distância semanal e as suas outras metas de corrida, que a app pode definir, alterar ou remover. Cada alteração pode ser desfeita. A prova-alvo e o tempo-alvo do seu plano só mudam através do plano.';
 
   @override
   String get connectedAppsChangeGear =>
@@ -27409,7 +27409,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto nas Definições, uma app de cada vez; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 30 dias.';
+      'Editar ou eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, nem alterar os seus ténis, bicicletas, rotas guardadas, água registada, refeições guardadas, receitas, plano de nutrição ou definições. Só quando o Threkir o ativar, pode permitir isto a uma app de cada vez, ao ligá-la ou mais tarde nas Definições; nenhuma app o obtém sozinha. O Threkir pergunta-lhe então antes de cada alteração, e o que a app eliminar pode ser restaurado durante 30 dias.';
 
   @override
   String get connectedAppsCannotChange =>
@@ -54831,15 +54831,15 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Só quando o Threkir ativar: criar rotinas de academia com exercícios, séries, repetições e cargas, e excluir as que ele criou.';
+      'Só quando o Threkir ativar: criar rotinas de academia com exercícios, séries, repetições e cargas, e excluir as que o próprio app criou.';
 
   @override
   String get connectedAppsChangeGymWorkouts =>
-      'Só quando o Threkir ativar: registrar um treino de academia que você disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que você concluiu. Ele pode remover o que registrou se você não tiver alterado desde então. O que ele registra é privado enquanto você não compartilhar.';
+      'Só quando o Threkir ativar: registrar um treino de academia que você disser que fez, com exercícios, séries, repetições, cargas, esforço e tempo, ou uma sessão guiada que você concluiu. O app pode remover o que ele próprio registrou se você não tiver alterado desde então. O que o app registra é privado enquanto você não compartilhar.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que ele adicionou nos últimos 30 dias.';
+      'Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias e nutrientes) e alterar ou excluir os itens que o próprio app adicionou nos últimos 30 dias.';
 
   @override
   String get connectedAppsChangeBodyWeight =>
@@ -54881,7 +54881,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso em Configurações, um app de cada vez; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 30 dias.';
+      'Editar ou excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, nem alterar seus tênis, bicicletas, rotas salvas, água registrada, refeições salvas, receitas, plano de nutrição ou configurações. Só quando o Threkir ativar, você poderá permitir isso a um app de cada vez, ao conectá-lo ou depois em Configurações; nenhum app recebe isso sozinho. O Threkir então pergunta a você antes de cada alteração, e o que o app excluir pode ser restaurado por 30 dias.';
 
   @override
   String get connectedAppsCannotChange =>

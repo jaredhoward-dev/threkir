@@ -25414,7 +25414,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、自分が作成したルーティンの削除。';
+      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、このアプリが作成したルーティンの削除。';
 
   @override
   String get connectedAppsChangeGymWorkouts =>
@@ -25462,7 +25462,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、フォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、設定でアプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
 
   @override
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';

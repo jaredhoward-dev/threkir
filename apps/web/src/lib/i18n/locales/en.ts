@@ -9111,7 +9111,7 @@ export const en = {
 	"oauthConsent.cannotTracks": "Your GPS tracks or where you ran",
 	"oauthConsent.cannotHeartRate": "Your heart rate",
 	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log",
-	"oauthConsent.cannotEditOwn": "Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this in Settings, for one app at a time; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.",
+	"oauthConsent.cannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.",
 	"oauthConsent.cannotChange": "Change, add or delete anything other than what is listed under “It can change”",
 	"oauthConsent.revokeNote": "You can remove this access at any time in Settings, under Integrations.",
 	"oauthConsent.approve": "Allow access",

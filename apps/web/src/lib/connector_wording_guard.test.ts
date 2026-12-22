@@ -45,7 +45,7 @@ const APP_CONDITION: Record<Locale, RegExp> = {
 	'pt-PT': /quando o Threkir o ativar/,
 	'pt-BR': /quando o Threkir ativar/,
 };
-const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing and deleting) on|on (editing and deleting|the scores))/i;
+const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing and deleting|the levels) on|on (editing and deleting|the scores))/i;
 
 const CONSENT_LINES: Record<string, Ability> = {
 	'oauthConsent.canRunNotes': 'runNotes',
@@ -85,6 +85,7 @@ const PRIVACY_BLOCKS: Record<string, Ability> = {
 	'ai-connector-writes-plan-upkeep': 'planUpkeep',
 	'ai-connector-writes-gear': 'gear',
 	'ai-connector-levels': 'levels',
+	'ai-connector-earlier': 'levels',
 	'ai-connector-edits': 'editOwn',
 	'ai-connector-approval': 'editOwn',
 	'ai-connector-trash': 'trash',
@@ -92,7 +93,7 @@ const PRIVACY_BLOCKS: Record<string, Ability> = {
 };
 
 const NEW_ABILITY_WORDS =
-	/log a gym workout|save a (body )?weight|titles? (and|or) (the )?notes|Recently deleted|editing and deleting|edit or delete (a run|routines you made|entries you|the ones you)|three levels|readiness|training load score|shoes? (and|or) (a )?bikes?|your saved routes|badges, streaks|saved meals|recipes|nutrition plan\b(?! you follow)|add water|rename or end a plan/i;
+	/log a gym workout|save a (body )?weight|titles? (and|or) (the )?notes|Recently deleted|editing and deleting|edit or delete (a run|routines you made|entries you|the ones you)|three levels|already connected|readiness|training load score|shoes? (and|or) (a )?bikes?|your saved routes|badges, streaks|saved meals|recipes|nutrition plan\b(?! you follow)|add water|rename or end a plan/i;
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..');
 const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
@@ -143,6 +144,7 @@ test('the Privacy Policy and health-data notice put each unreleased ability behi
 	if (isOff('runNotes') || isOff('moreReads') || isOff('moreHealthReads')) {
 		assert.match(all, /Only once we switch each on, it can also read the titles and notes of your runs[^.]*badges, streaks and challenges[^.]*only with your health-data consent, your readiness and training load scores/);
 	}
+	if (isOff('levels')) assert.match(all, /Once we switch that choice on, anything new we switch on after it/);
 	if (isOff('planUpkeep') || isOff('gear') || isOff('nutrition')) {
 		assert.match(all, /Only once we switch each on, it can also mark a planned workout done[^.]*add shoes and bikes[^.]*only with your health-data consent, add water[^.]*create a nutrition plan/);
 	}
@@ -192,6 +194,6 @@ test('the consent screen says this connection does not carry editing and deletin
 	const { en } = await import('./i18n/locales/en.ts');
 	assert.ok(TRAINING_READ.cannot.includes('oauthConsent.cannotEditOwn'));
 	const line = en['oauthConsent.cannotEditOwn'];
-	assert.match(line, /^Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself/);
+	assert.match(line, /^Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself/);
 	assert.match(line, /no app gets it by itself/);
 });

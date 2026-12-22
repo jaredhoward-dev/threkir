@@ -521,6 +521,8 @@ test('the screen names food logging, behind its switch and health-data consent, 
 	assert.match(line, /add entries to your food log/);
 	assert.match(line, /change or delete entries it added/);
 	assert.match(en['oauthConsent.cannotEditOwn'], /meals you entered yourself/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /finished follow-along sessions/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /when you connect it or later in Settings/);
 	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
 		'the cannot line points at the change heading the screen shows');
 });
