@@ -40,7 +40,7 @@ scripts/parks/
   list_waits.mjs                 offline step: every held or unbuilt course across the catalogue -> JSON on stdout
   unbuilt_parks.json             the waits of scouted parks with no catalogue folder yet, written by hand
   lib/course_recheck.mjs         pure: the weekly re-check: which parks a run takes, what a fresh rebuild means for each course, what is written, the report
-  recheck.mjs                    scheduled step (calls the map services): re-fetch and rebuild each park with a held course in a temporary copy -> rebuilt parks and cleared waits where a course now passes, and a report
+  recheck.mjs                    scheduled step (calls the map services): re-fetch and rebuild a window of the parks with a held course, then a window of the parks with none, in a temporary copy -> rebuilt parks and cleared waits where a course now passes, live courses that would now fail, and a report
   recheck_live_failures.json     live courses that fail the gate on fresh map data, written by recheck.mjs (only while there is one)
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
@@ -202,10 +202,12 @@ The manifest stays the authority on what a built course fails: the build writes 
 
 ### The weekly re-check
 
-`recheck.mjs` is what clears a wait without a person rebuilding the park (issue #1648, decisions § 3104). The **Park courses re-check** workflow runs it every Monday; `docs/features/park_courses.md` (The weekly re-check) has the rules and what its pull request contains. It works on a temporary copy of each park, so the committed folder changes only when a held course now passes: the rebuilt `snapshot.json`, `manifest.json` and GeoJSON, and `cleared_at` on the wait. A live course that would now fail is never touched: it goes into `recheck_live_failures.json` and the report.
+`recheck.mjs` is what clears a wait without a person rebuilding the park, and what notices a live course that fresh map data would now fail (issue #1648, decisions § 3104 and § 3134). The **Park courses re-check** workflow runs it every Monday; `docs/features/park_courses.md` (The weekly re-check) has the rules and what its pull request contains. It works on a temporary copy of each park, so the committed folder changes only when a held course now passes: the rebuilt `snapshot.json`, `manifest.json` and GeoJSON, and `cleared_at` on the wait. A live course that would now fail is never touched: it goes into `recheck_live_failures.json` and the report.
+
+A run takes two windows of parks, each sorted and moved on by the week number so nothing is stored between runs: up to `--max-parks` (5) of the parks with a held course, then up to `--max-live-parks` (10, or 0 for none) of the parks with none, whose courses are all live. `--park` narrows both to one park, whichever list it is in. A park whose fetch fails is skipped and named in the report; it is never read as a failing course.
 
 ```sh
-node scripts/parks/recheck.mjs --report-json /tmp/recheck.json --report-md /tmp/recheck.md --max-parks 1 --park us-va/pocahontas
+node scripts/parks/recheck.mjs --report-json /tmp/recheck.json --report-md /tmp/recheck.md --max-parks 1 --max-live-parks 0 --park us-va/pocahontas
 ```
 
 That command calls the OSM API, Overpass and USGS 3DEP. The tests (`lib/course_recheck.test.mjs`) inject the fetch and the build and reach nothing.
