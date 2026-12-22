@@ -356,8 +356,8 @@ test('run-photo delete sites sweep BOTH storage_path and thumb_512_path', () => 
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart');
 	assert.match(
 		apiClient,
-		/Future<void> deleteRun\(Run run\)[\s\S]*?colStoragePath[\s\S]*?colThumb512Path[\s\S]*?\}/,
-		'api_client.dart#deleteRun must select both RunPhotoRow.colStoragePath AND RunPhotoRow.colThumb512Path — same orphan-cleanup contract as the web twin.',
+		/Future<void> deleteRunById\([\s\S]*?colStoragePath[\s\S]*?colThumb512Path[\s\S]*?\}/,
+		'api_client.dart#deleteRunById must select both RunPhotoRow.colStoragePath AND RunPhotoRow.colThumb512Path — same orphan-cleanup contract as the web twin.',
 	);
 	assert.match(
 		apiClient,
@@ -382,13 +382,13 @@ test('run delete sites sweep the smoothed-position sidecar with the track', () =
 		'deleteRun (web) must add smoothedSidecarPath(user_id, id) to the runs-bucket removal.',
 	);
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRun\(Run run\)[\s\S]*?\n {2}\}/,
+		/Future<void> deleteRunById\([\s\S]*?\n {2}\}/,
 	);
-	assert.ok(apiClient, 'Could not locate deleteRun in api_client.dart');
+	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
 	assert.match(
 		apiClient![0],
-		/smoothedSidecarPath\(userId, run\.id\)[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
-		'api_client.dart#deleteRun must remove smoothedSidecarPath(userId, run.id) from the runs bucket too.',
+		/smoothedSidecarPath\(userId, runId\)[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
+		'api_client.dart#deleteRunById must remove smoothedSidecarPath(userId, runId) from the runs bucket too.',
 	);
 });
 
@@ -405,13 +405,18 @@ test('run delete sites sweep the map-matched track with the track', () => {
 		'deleteRun (web) must add `{user_id}/{run_id}.matched.json.gz` to the runs-bucket removal.',
 	);
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRun\(Run run\)[\s\S]*?\n {2}\}/,
+		/Future<void> deleteRunById\([\s\S]*?\n {2}\}/,
 	);
-	assert.ok(apiClient, 'Could not locate deleteRun in api_client.dart');
+	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
 	assert.match(
 		apiClient![0],
 		/\.matched\.json\.gz'[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
-		'api_client.dart#deleteRun must remove the map-matched track from the runs bucket too.',
+		'api_client.dart#deleteRunById must remove the map-matched track from the runs bucket too.',
+	);
+	assert.match(
+		apiClient![0],
+		/_trackPath\(userId, runId\)[\s\S]*?\.hr\.json\.gz'[\s\S]*?StorageBuckets\.runs\)\.remove\(/,
+		'api_client.dart#deleteRunById must remove the track and the heart rate file from the id alone: a queued delete holds no row to read them from.',
 	);
 });
 
