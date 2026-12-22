@@ -232,14 +232,6 @@ typedef _Owed = ({String file, int rule, String needle, String what});
 const _owed = <_Owed>[
   (
     file: 'lib/screens/run_detail_screen.dart',
-    rule: 4,
-    needle: 'final match = matchOnMap ? _buildMatchStatus() : null;',
-    what: 'the map-match status, a sentence with a Re-match button, sits in '
-        "the map's top end corner on a tall map; it belongs under the map, "
-        'where a short map already puts it',
-  ),
-  (
-    file: 'lib/screens/run_detail_screen.dart',
     rule: 3,
     needle: 'label: Text(l10n.runDetailMapPaceColours)',
     what: 'the labelled Pace colours chip floats over the track',

@@ -223,7 +223,7 @@ claimed. Nothing here was seen on a device.
 | Full-screen Run page map (`run_glance_map_screen.dart`) | `MapFirstPage` + `MapFirstSheet` | met (guard) | met (test): `run_glance_map_insets_test.dart` | met (guard) | met (guard) | Show course markers and Open in Explore are in the ⋮ menu (decisions § 2988); not re-read |
 | Route detail (`route_detail_screen.dart`) | `LiveRunMap`, framed in the scrolling page, seated through `MapChromeInsets` | not read | met (test): `route_detail_screen_test.dart` | met (test), same test | the name is the hero under the map | not read |
 | Public route (`public_route_screen.dart`) | the same | not read | met (test): `public_route_screen_test.dart` | met (test): Start run is pinned above the navigation bar | the hero under the map | not read |
-| Run detail (`run_detail_screen.dart`) | the same, since this sweep | owed: the labelled Pace colours chip over the track, and Replay as a small FAB under the stack instead of one of its round buttons | met since this sweep (test): `run_detail_map_controls_test.dart`; the stack, Replay and the chip were 12 dp in | met (test): the page's last line ends above a 3-button bar | the hero under the map | owed (rule 4): on a tall map the map-match status, a sentence with a Re-match button, sits in the map's top end corner (a short map already puts it under the map) |
+| Run detail (`run_detail_screen.dart`) | the same, since this sweep | owed: the labelled Pace colours chip over the track, and Replay as a small FAB under the stack instead of one of its round buttons | met since this sweep (test): `run_detail_map_controls_test.dart`; the stack, Replay and the chip were 12 dp in | met (test): the page's last line ends above a 3-button bar | the hero under the map | met since this sweep (rule 4, test): the map-match status with its Re-match button is a row under the map at every map height, and under the map pane on a wide screen, never over it (`run_detail_screen_test.dart`; the wide layout is not measured); rules 5 and 6 not read |
 | Public run (`public_run_screen.dart`) | the same, since this sweep | met: nothing but the stack over the map (read in source) | met since this sweep (test): `public_run_screen_test.dart`; the stack was 12 dp in | met (test): the page's last line ends above the navigation bar | the hero under the map | not read |
 | Run page idle glance (`pre_run_status.dart`) | a still `LiveRunMap` in the Run page; not touched this sweep | owed: the labelled Look around chip (a product choice) | no stack | not read | n/a | not read |
 | Recording page (`run_screen.dart`) | `LiveRunMap(controlStack: !isCountdown)`, placed by the page itself; not touched this sweep | not read | recording map met (test): `run_screen_recording_flow_test.dart`; owed: the finished run's map (`LiveRunMap(track: track, followRunner: false)`) is given no map-page insets, so its stack is 12 dp in (read in source, not measured) | owed: six bottom controls placed by hand (`_handPlaced`); measured with the stats panel open and collapsed, not inside the shell | not read | not read |
@@ -231,9 +231,9 @@ claimed. Nothing here was seen on a device.
 Not map pages: the share cards (`RouteShareCard`, `RunShareCard`) are
 rasterised to a PNG, and list thumbnails are drawings with no map behind them.
 
-Left for the next round, worst first: run detail's map-match status over the
-map; the Pace colours chip and the Replay FAB (Replay can be the stack's round
-button, the chip a ⋮ action or a row under the map); the recording page's
+Left for the next round, worst first: run detail's Pace colours chip and
+Replay FAB (Replay can be the stack's round button, the chip a ⋮ action or a
+row under the map); the recording page's
 hand-placed bottom controls and its finished-run map's seat; the route
 builder's status pill, search-field bar and draw toggle; and the Look around
 chip on the three still maps, which is the baseline's one-tap opener and so a

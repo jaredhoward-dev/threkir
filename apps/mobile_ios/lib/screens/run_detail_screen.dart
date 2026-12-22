@@ -24,7 +24,6 @@ import 'package:ui_kit/ui_kit.dart'
         KeepAliveChild,
         ListCard,
         MapChromeInsets,
-        MapControlSeat,
         MapOverlayChip,
         StatGrid,
         StatTile,
@@ -1398,6 +1397,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _buildMapStack(l10n)),
+                ?_buildMatchStatusRow(),
                 ?_buildSegmentCard(),
               ],
             ),
@@ -1406,12 +1406,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ],
       );
     }
-    // LiveRunMap scales its top corner down on a map too short for it. With
-    // the match status there that shrank Re-match past a fingertip, so on a
-    // short map, or at large text, the status sits under the map instead.
     final mapHeight = detailMapHeight(viewportHeight);
-    final matchOnMap =
-        mapHeight >= 170 + MediaQuery.textScalerOf(context).scale(90);
     return SectionScrollView(
       children: [
         // Map: show the recorded track if we have one; otherwise fall back
@@ -1426,17 +1421,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           KeepAliveChild(
             child: SizedBox(
               height: mapHeight,
-              child: _buildMapStack(l10n, matchOnMap: matchOnMap),
+              child: _buildMapStack(l10n),
             ),
           ),
-        if (hasMap && !matchOnMap)
-          if (_buildMatchStatus() case final match?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppInsets.gutter, 8, AppInsets.gutter, 0),
-              child: Align(
-                  alignment: AlignmentDirectional.centerStart, child: match),
-            ),
+        if (hasMap) ?_buildMatchStatusRow(),
         if (hasMap) ?_buildSegmentCard(),
         ...sections,
       ],
@@ -1493,23 +1481,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
   }
 
-  Widget _buildMapStack(AppLocalizations l10n, {bool matchOnMap = true}) {
+  Widget _buildMapStack(AppLocalizations l10n) {
     if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
-    return LayoutBuilder(
-      builder: (context, map) => MapChromeInsets(
-        insets: EdgeInsets.zero,
-        child: _buildMapLayers(l10n, map.maxWidth, matchOnMap: matchOnMap),
-      ),
+    return MapChromeInsets(
+      insets: EdgeInsets.zero,
+      child: _buildMapLayers(l10n),
     );
   }
 
-  /// The pace-colours chip with its legend, and how the line was matched to
-  /// the map under them, in the map's top end corner. [mapWidth] bounds the
-  /// match status, which has a sentence and a button in it.
-  Widget? _buildMapTopEnd(AppLocalizations l10n, double mapWidth,
-      {required bool matchOnMap}) {
-    final match = matchOnMap ? _buildMatchStatus() : null;
-    if (!_mapTrackHasTiming && match == null) return null;
+  /// The pace-colours chip with its legend, in the map's top end corner.
+  Widget? _buildMapTopEnd(AppLocalizations l10n) {
+    if (!_mapTrackHasTiming) return null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
@@ -1523,13 +1505,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           ),
           if (_colourByPace) const _MapPaceLegend(),
         ],
-        if (match != null)
-          ConstrainedBox(
-            constraints:
-                BoxConstraints(maxWidth: mapWidth - 2 * MapControlSeat.end),
-            child: match,
-          ),
       ],
+    );
+  }
+
+  /// How the line was matched to the map, a sentence with a button in it,
+  /// under the map: a map holds no content (rule 4, issue #1631).
+  Widget? _buildMatchStatusRow() {
+    final match = _buildMatchStatus();
+    if (match == null) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
+      child: Align(alignment: AlignmentDirectional.centerStart, child: match),
     );
   }
 
@@ -1546,8 +1533,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
   }
 
-  Widget _buildMapLayers(AppLocalizations l10n, double mapWidth,
-      {required bool matchOnMap}) {
+  Widget _buildMapLayers(AppLocalizations l10n) {
     return Stack(
       children: [
         ValueListenableBuilder<int?>(
@@ -1582,8 +1568,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
-              topEndControl: _buildMapTopEnd(l10n, mapWidth,
-                  matchOnMap: matchOnMap),
+              topEndControl: _buildMapTopEnd(l10n),
               cornerControl: run.track.length >= 2
                   ? FloatingActionButton.small(
                       heroTag: 'run-trace-replay',
