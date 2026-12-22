@@ -6,6 +6,7 @@ the exit marker with it, and a passing run fails as "exited without a status"
 flutter and adb whose `adb shell` drains stdin the way the real one does."""
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -550,6 +551,38 @@ class PatchFlutterToolTest(unittest.TestCase):
         job = job.split("\n  capture-watchos:\n")[0]
         self.assertLess(job.index("flutter/patch-flutter-tool.sh"),
                         job.index("melos bootstrap"))
+
+
+class IosStepLimitsTest(unittest.TestCase):
+    """The preview's step limit was the settling wait's own maximum, so on a
+    host that stayed busy the runner killed the step before the wait gave up
+    and the drive was never started (runs 50742851052 and 50995904909)."""
+
+    # Seconds of suite: the longest passing run of each so far, rounded up.
+    SUITE = {"Capture the store screens": 660, "Record the preview footage": 420}
+
+    def test_each_step_outlasts_the_bounds_inside_it(self):
+        with open(WORKFLOW) as f:
+            job = f.read().split("\n  capture-ios:\n")[1]
+        with open(os.path.join(HERE, "drive_env.sh")) as f:
+            env = f.read()
+        with open(os.path.join(HERE, "record-preview.sh")) as f:
+            env += f.read()
+
+        def default(name):
+            return int(re.search(r"\$\{%s:-(\d+)\}" % name, env).group(1))
+
+        for name, suite in self.SUITE.items():
+            with self.subTest(name):
+                step = job.split("      - name: %s\n" % name)[1]
+                step = step.split("\n      - name: ")[0]
+                limit = int(re.search(r"timeout-minutes: (\d+)", step).group(1))
+                quiet = re.search(r'STORE_QUIET_MAX_S: "(\d+)"', step)
+                quiet = int(quiet.group(1)) if quiet else default("STORE_QUIET_MAX_S")
+                bounds = (quiet + default("STORE_DRIVE_CONNECT_S") + suite
+                          + default("STORE_DRIVE_EXIT_S")
+                          + default("STORE_RECORDER_STOP_S"))
+                self.assertGreater(limit * 60, bounds)
 
 
 WORKFLOW = os.path.join(HERE, "..", "..", ".github", "workflows",

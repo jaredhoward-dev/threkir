@@ -733,8 +733,17 @@ jobs:
       - name: Record the preview footage
         id: preview
         if: ${{ !cancelled() }}
-        timeout-minutes: 20
+        # The scripts' own bounds have to fit inside this, or the step is
+        # killed before the drive starts: at 20 minutes, the same as the
+        # settling wait's default, runs 50742851052 and 50995904909 ended
+        # still waiting. 10 to settle, 10 to connect, about 7 for the suite,
+        # 3 to stop. The wait is shorter than the capture's because the
+        # simulator is past its first boot by now: in both runs the load
+        # stopped falling after about 5 minutes and stayed over the limit to
+        # the end, and drives have connected at loads of 34 to 48.
+        timeout-minutes: 35
         env:
+          STORE_QUIET_MAX_S: "600"
           STORE_APP: mobile_ios
           STORE_APP_BINARY: ${{ runner.temp }}/store-apps/preview/Runner.app
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
