@@ -504,6 +504,7 @@
 				{t('session.addItem')}
 			</button>
 		</header>
+		<span class="field-hint">{t('session.partsHint')}</span>
 		{#each items as item, ii (ii)}
 			<div class="item-card">
 				<div class="item-head">

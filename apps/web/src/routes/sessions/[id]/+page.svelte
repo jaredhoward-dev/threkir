@@ -34,6 +34,7 @@
 		type RunnerResume
 	} from '#lib/components/SessionRunner.svelte';
 	import {
+		hasCompletedMovement,
 		measuredDurationS,
 		SESSION_RESUME_TTL_MS,
 		resolveResume,
@@ -208,10 +209,14 @@
 		if (!plan || !uid || running) return;
 		const record = loadSessionResume(uid);
 		if (!record || record.planId !== plan.id) return;
-		resumeOffer = {
-			record,
-			resolved: resolveResume(record, expanded.steps, plan.updated_at, Date.now())
-		};
+		const resolved = resolveResume(record, expanded.steps, plan.updated_at, Date.now());
+		if (resolved.mode === 'partial_only' && !hasCompletedMovement(record.results)) {
+			// It can't be resumed and nothing in it was done: there is no
+			// choice to offer.
+			forgetRun();
+			return;
+		}
+		resumeOffer = { record, resolved };
 	}
 
 	function onRunnerProgress(progress: RunnerProgress) {
@@ -311,6 +316,18 @@
 		});
 	}
 
+	/// Ended early is partial however much was done: some of the plan was
+	/// never reached.
+	async function onEndEarly(
+		results: SessionStepResult[],
+		durationS: number | null,
+		startedAtMs: number
+	) {
+		if (await saveSession(results, 'partial', durationS, startedAtMs)) {
+			showToast(t('session.resume.partialSaved'), 'success');
+		}
+	}
+
 	function onRunnerCancel() {
 		forgetThisPlanRun();
 		running = false;
@@ -351,7 +368,7 @@
 		const sets =
 			verdict === 'partial' && results.length < expanded.steps.length
 				? results
-						.filter((r) => r.kind !== 'rest')
+						.filter((r) => r.kind !== 'rest' && r.status === 'completed')
 						.map((r) => ({
 							exercise_name: r.movementName,
 							duration_s: r.targetDurationS,
@@ -570,6 +587,7 @@
 							{t('session.resume.resume')}
 						</button>
 					{/if}
+					{#if resumeOffer.resolved.mode !== 'resume' || hasCompletedMovement(resumeOffer.record.results)}
 					<button
 						type="button"
 						class="btn {resumeOffer.resolved.mode === 'resume' ? 'btn-secondary' : 'btn-primary'}"
@@ -583,6 +601,7 @@
 							? t('session.resume.finishSaving')
 							: t('session.resume.savePartial')}
 					</button>
+					{/if}
 					<button type="button" class="btn btn-outline" onclick={discardRun} data-testid="session-resume-discard">
 						{t('session.resume.discard')}
 					</button>
@@ -704,6 +723,7 @@
 		{resumeFrom}
 		onprogress={onRunnerProgress}
 		onfinish={onSessionFinish}
+		onendearly={onEndEarly}
 		oncancel={onRunnerCancel}
 	/>
 {/if}

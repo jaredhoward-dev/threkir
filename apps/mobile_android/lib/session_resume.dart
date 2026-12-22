@@ -405,6 +405,12 @@ List<ResumeResult> resumeResults(
   return results;
 }
 
+/// Whether there is anything to save: at least one movement was completed.
+/// Skipped steps and rests are nothing done.
+bool hasCompletedMovement(List<SessionStepResult> results) => results.any((r) =>
+    r.kind != SessionItemKind.rest &&
+    r.status == SessionStepStatus.completed);
+
 /// When the current idle interval began: the phase start of a wait for Start
 /// or of an untimed (reps) step running, else null.
 int? sessionIdleSinceMs(PacingState state, List<PacingStep> steps) {

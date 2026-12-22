@@ -19638,9 +19638,13 @@
       }
     }
   },
-  "sessionRunDone": "Done",
+  "sessionRunDone": "Finish move",
   "@sessionRunDone": {
-    "description": "Button to mark the current movement complete in the session player"
+    "description": "Button that finishes the current movement and moves on; the workout goes on"
+  },
+  "sessionRunEndRest": "End rest",
+  "@sessionRunEndRest": {
+    "description": "Button that ends the rest being counted down and moves on"
   },
   "sessionRunSkip": "Skip",
   "@sessionRunSkip": {
@@ -19654,13 +19658,13 @@
   "@sessionRunResume": {
     "description": "Button to resume the paused follow-along session player"
   },
-  "sessionRunAbandon": "Abandon",
+  "sessionRunAbandon": "End session",
   "@sessionRunAbandon": {
     "description": "Button to abandon the follow-along session"
   },
-  "sessionRunFinish": "Finish",
+  "sessionRunFinish": "Finish session",
   "@sessionRunFinish": {
-    "description": "Button to finish and save the follow-along session"
+    "description": "The same button on the last step: it finishes the whole session"
   },
   "sessionRunRemaining": "{seconds}s",
   "@sessionRunRemaining": {
@@ -19745,6 +19749,14 @@
   "sessionRunSaveFailed": "Couldn't save session",
   "@sessionRunSaveFailed": {
     "description": "Banner shown when saving a follow-along session fails"
+  },
+  "sessionRunEndTitle": "End session?",
+  "@sessionRunEndTitle": {
+    "description": "Title of the dialog shown on leaving a follow-along session with at least one movement done"
+  },
+  "sessionRunEndBody": "Save what you've done as a partial workout, keep going, or discard it.",
+  "@sessionRunEndBody": {
+    "description": "Body of that dialog; its buttons are Save as partial, Resume and Discard"
   },
   "sessionRunDiscardTitle": "Discard session?",
   "@sessionRunDiscardTitle": {

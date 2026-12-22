@@ -5,12 +5,31 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ListSkeleton, PageHeading;
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/screens/session_detail_screen.dart';
+
+/// The real channel throws under flutter_test once a test runs real async work.
+class _NoOpWakelock extends WakelockPlusPlatformInterface {
+  bool _on = false;
+
+  @override
+  bool get isMock => true;
+
+  @override
+  Future<void> toggle({required bool enable}) async {
+    _on = enable;
+  }
+
+  @override
+  Future<bool> get enabled async => _on;
+}
 
 class _ThrowingFakeApi extends ApiClient {
   int calls = 0;
@@ -201,6 +220,130 @@ class _PacingFakeApi extends ApiClient {
       );
 }
 
+/// One cued per-side flow on a plan that runs on by itself.
+class _CuedFakeApi extends ApiClient {
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<({
+    SessionPlanRow plan,
+    List<SessionPlanBlockRow> blocks,
+    List<SessionPlanItemRow> items,
+    bool isOfficial,
+  })?> fetchSessionPlan(String id) async => (
+        plan: SessionPlanRow(
+          id: id,
+          authorId: 'me',
+          title: 'Warm-up',
+          isPublic: false,
+          waitBetweenSteps: false,
+          fromClubTemplate: false,
+          createdAt: DateTime.utc(2026, 1, 1),
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+        blocks: const <SessionPlanBlockRow>[],
+        items: [
+          SessionPlanItemRow(
+            id: 'i0',
+            planId: id,
+            position: 0,
+            movementName: 'Leg swings',
+            kind: 'flow',
+            durationS: 10,
+            perSide: true,
+            cue: 'Hold a wall',
+          ),
+        ],
+        isOfficial: false,
+      );
+}
+
+/// Hold 10 s, rest 10 s, twice, on a plan that waits between movements.
+class _RepeatsFakeApi extends _CuedFakeApi {
+  @override
+  Future<({
+    SessionPlanRow plan,
+    List<SessionPlanBlockRow> blocks,
+    List<SessionPlanItemRow> items,
+    bool isOfficial,
+  })?> fetchSessionPlan(String id) async => (
+        plan: SessionPlanRow(
+          id: id,
+          authorId: 'me',
+          title: 'Core',
+          isPublic: false,
+          waitBetweenSteps: true,
+          fromClubTemplate: false,
+          createdAt: DateTime.utc(2026, 1, 1),
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+        blocks: [
+          SessionPlanBlockRow(
+            id: 'b0',
+            planId: id,
+            position: 0,
+            rounds: 2,
+            restBetweenRoundsS: 10,
+          ),
+        ],
+        items: [
+          SessionPlanItemRow(
+            id: 'i0',
+            planId: id,
+            blockId: 'b0',
+            position: 0,
+            movementName: 'Curl-up',
+            kind: 'hold',
+            durationS: 10,
+            perSide: false,
+            cue: 'Low back stays put',
+          ),
+        ],
+        isOfficial: false,
+      );
+}
+
+/// The lines the speech engine was asked for, `stop` included. Each one is
+/// reported finished when [finish] is called.
+class _SpokenLines {
+  _SpokenLines(this.tester) {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'speak') {
+        final args = call.arguments;
+        lines.add('${args is Map ? args['text'] : args}');
+      } else if (call.method == 'stop') {
+        lines.add('<stop>');
+      }
+      return 1;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+
+  static const channel = MethodChannel('flutter_tts');
+  final WidgetTester tester;
+  final List<String> lines = [];
+
+  TestDefaultBinaryMessenger get messenger =>
+      tester.binding.defaultBinaryMessenger;
+
+  Future<void> finish() async {
+    await messenger.handlePlatformMessage(
+        channel.name,
+        const StandardMethodCodec()
+            .encodeMethodCall(const MethodCall('speak.onComplete')),
+        (_) {});
+    await tester.pump();
+  }
+
+  /// What was asked for since the last call.
+  List<String> take() {
+    final out = [...lines];
+    lines.clear();
+    return out;
+  }
+}
+
 Widget _scaled(Widget child, double scale) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -237,6 +380,9 @@ Future<LocalGymStore> _gymStore(Directory dir) async {
 }
 
 void main() {
+  // The plugin keeps the instance it first sees, so this precedes every test.
+  setUpAll(() => WakelockPlusPlatformInterface.instance = _NoOpWakelock());
+
   testWidgets('the loading frame stands step rows, not a bare spinner',
       (tester) async {
     final dir = Directory.systemTemp.createTempSync('session_detail_loading');
@@ -345,7 +491,7 @@ void main() {
       await _openRunner(tester, gym);
       expect(find.byType(BackButton), findsNothing);
 
-      await tester.tap(find.byTooltip('Abandon'));
+      await tester.tap(find.byTooltip('End session'));
       await tester.pumpAndSettle();
       expect(find.text('Discard session?'), findsOneWidget);
       await tester.tap(find.text('Resume'));
@@ -353,7 +499,7 @@ void main() {
       expect(find.text('Cat-Cow'), findsOneWidget,
           reason: 'Resume keeps the session running');
 
-      await tester.tap(find.byTooltip('Abandon'));
+      await tester.tap(find.byTooltip('End session'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
@@ -379,7 +525,7 @@ void main() {
       expect(find.text('Round 1 of 2'), findsOneWidget);
 
       now += 800;
-      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Finish move'));
       await tester.pump();
       expect(find.text('Rest'), findsOneWidget);
       expect(find.textContaining('Next: Lunge'), findsOneWidget);
@@ -388,7 +534,7 @@ void main() {
       await tester.pump();
       expect(find.text('Lunge'), findsOneWidget);
       now += 800;
-      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Finish move'));
       await tester.pump();
       expect(find.textContaining('Next: Squat'), findsOneWidget);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
@@ -396,7 +542,7 @@ void main() {
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text('Round 2 of 2'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Abandon'));
+      await tester.tap(find.byTooltip('End session'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
@@ -424,6 +570,10 @@ void main() {
       expect(find.textContaining('Pigeon'), findsOneWidget);
       expect(startStep, findsOneWidget);
       expect(find.text('Get ready'), findsNothing);
+      expect(find.byKey(const Key('session-target')), findsOneWidget,
+          reason: 'a waiting step says how long it is');
+      expect(find.byType(FilledButton), findsOneWidget,
+          reason: 'Start is the one filled button; Done would log a skip');
 
       await advance(5000);
       expect(startStep, findsOneWidget, reason: 'nothing counts before Start');
@@ -468,11 +618,125 @@ void main() {
       expect(find.text('Child pose'), findsOneWidget);
       expect(startStep, findsOneWidget);
 
-      await tester.tap(find.byTooltip('Abandon'));
+      await tester.tap(find.byTooltip('End session'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
       expect(find.text('Child pose'), findsNothing);
+    });
+
+    testWidgets('a hold, rest, repeat is followed by ear on one Start',
+        (tester) async {
+      // An earlier test can leave the plugin's cached instance unresolved.
+      SharedPreferences.setMockInitialValues({});
+      var now = 1000000;
+      final realClock = sessionRunnerClock;
+      sessionRunnerClock = () => now;
+      addTearDown(() => sessionRunnerClock = realClock);
+      final spoken = _SpokenLines(tester);
+      // One second of the clock; returns what was said in it.
+      Future<List<String>> second() async {
+        now += 1000;
+        await tester.pump(const Duration(milliseconds: 300));
+        final said = spoken.take()..remove('<stop>');
+        await spoken.finish();
+        return said;
+      }
+
+      Future<List<String>> seconds(int count) async =>
+          [for (var i = 0; i < count; i++) ...await second()];
+
+      await tester.pumpWidget(_wrap(SessionDetailScreen(
+          api: _RepeatsFakeApi(), gymStore: gym, planId: 'p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+      expect(spoken.take(),
+          ['Curl-up. Round 1 of 2. 10 seconds. Low back stays put']);
+      await spoken.finish();
+
+      await tester.tap(find.byKey(const Key('session-start-step')));
+      await tester.pump();
+      expect(spoken.take(), ['3']);
+      await spoken.finish();
+      expect(await seconds(3), ['2', '1', 'Go']);
+      expect(await seconds(10),
+          ['3', '2', '1', 'Rest. 10 seconds. Next: Curl-up']);
+      expect(await seconds(10),
+          ['3', '2', '1', 'Go. Round 2 of 2. 10 seconds']);
+      expect(find.byKey(const Key('session-start-step')), findsNothing);
+      expect(await seconds(10), ['3', '2', '1', 'Session complete']);
+      // Closing the player needs the fake clock and saving needs the real one,
+      // so this alternates them, where pumpUntil moves only the real one.
+      final saved = find.text('Session saved');
+      for (var i = 0; i < 200 && saved.evaluate().isEmpty; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(saved, findsOneWidget);
+      expect(gym.workouts, hasLength(1));
+    });
+
+    testWidgets(
+        'says the switch and the name in one line, and counts without cutting it',
+        (tester) async {
+      var now = 1000000;
+      final realClock = sessionRunnerClock;
+      sessionRunnerClock = () => now;
+      addTearDown(() => sessionRunnerClock = realClock);
+      final spoken = _SpokenLines(tester);
+      Future<void> advance(int ms) async {
+        now += ms;
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await tester.pumpWidget(_wrap(SessionDetailScreen(
+          api: _CuedFakeApi(), gymStore: gym, planId: 'p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(spoken.take(), ['Leg swings (Left)'],
+          reason: 'the name is not cut off by the count, and the cue waits');
+
+      // The "3" waited its turn; on a phone the name outlasts it.
+      await spoken.finish();
+      await spoken.finish();
+      spoken.take();
+      await advance(1000);
+      expect(spoken.take(), ['2']);
+      await spoken.finish();
+      await advance(1000);
+      expect(spoken.take(), ['1']);
+      await spoken.finish();
+      await advance(1000);
+      expect(spoken.take(), ['Go. 10 seconds. Hold a wall']);
+      await spoken.finish();
+
+      await advance(7000);
+      expect(spoken.take(), ['3']);
+      await spoken.finish();
+      await advance(1000);
+      expect(spoken.take(), ['2']);
+      await spoken.finish();
+      await advance(1000);
+      expect(spoken.take(), ['1']);
+      await spoken.finish();
+
+      await advance(1000);
+      expect(find.text('Switch sides'), findsOneWidget);
+      expect(spoken.take(), ['Switch sides. Leg swings (Right)']);
+      await spoken.finish();
+      await advance(3000);
+      expect(find.text('Switch sides'), findsNothing);
+      expect(spoken.take(), ['Go. 10 seconds'],
+          reason: 'the right side starts out loud too');
+
+      await tester.tap(find.byTooltip('End session'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('the system back asks too', (tester) async {
@@ -494,11 +758,12 @@ void main() {
       addTearDown(tester.view.reset);
       await _openRunner(tester, gym);
 
-      final abandon = find.widgetWithText(TextButton, 'Abandon');
+      final abandon = find.widgetWithText(TextButton, 'End session');
       await tester.ensureVisible(abandon);
       await tester.pumpAndSettle();
       for (final control in [
-        find.widgetWithText(FilledButton, 'Done'),
+        // The fixture has one step, so the button ends the session.
+        find.widgetWithText(FilledButton, 'Finish session'),
         find.widgetWithText(OutlinedButton, 'Skip'),
         abandon,
       ]) {
@@ -520,7 +785,7 @@ void main() {
       expect(heading, findsOneWidget);
       expect(tester.renderObject<RenderParagraph>(heading).didExceedMaxLines,
           isFalse);
-      final abandon = find.widgetWithText(TextButton, 'Abandon');
+      final abandon = find.widgetWithText(TextButton, 'End session');
       await tester.ensureVisible(abandon);
       await tester.pumpAndSettle();
       expect(tester.getRect(abandon).bottom, lessThanOrEqualTo(640));

@@ -10,16 +10,27 @@
 		index: number;
 		total: number;
 		remainingS: number | null;
+		/** The step waits on Start: its length shows, and Done does not. */
+		waiting?: boolean;
 		onDone: () => void;
 		onSkip: () => void;
-		onAbandon: () => void;
+		onEnd: () => void;
 	}
 
-	let { step, next = null, index, total, remainingS, onDone, onSkip, onAbandon }: Props = $props();
+	let { step, next = null, index, total, remainingS, waiting = false, onDone, onSkip, onEnd }: Props = $props();
 
 	const isTimed = $derived(step.kind !== 'reps' && (step.durationS ?? 0) > 0);
 
 	const movementName = $derived(sessionStepName(m, step));
+
+	// It ends this movement, not the workout, so it says which.
+	const doneLabel = $derived(
+		index + 1 === total
+			? m('session.run.finish')
+			: step.kind === 'rest'
+				? m('session.run.endRest')
+				: m('session.run.done')
+	);
 
 	const progress = $derived.by(() => {
 		if (!isTimed || remainingS === null) return 0;
@@ -50,6 +61,10 @@
 				<div class="bar-fill" style="width: {progress * 100}%"></div>
 			</div>
 		</div>
+	{:else if isTimed}
+		<p class="target" data-testid="session-target">
+			{m('session.run.remaining', { seconds: step.durationS ?? 0 })}
+		</p>
 	{/if}
 
 	{#if step.kind === 'rest' && next}
@@ -66,13 +81,17 @@
 	{/if}
 
 	<div class="actions">
-		<button type="button" class="btn btn-primary" onclick={onDone} data-testid="session-done">
-			{m('session.run.done')}
-		</button>
+		<!-- Start is the one filled button while the step waits; a Done before
+		     it has run would only record a skip. -->
+		{#if !waiting}
+			<button type="button" class="btn btn-primary" onclick={onDone} data-testid="session-done">
+				{doneLabel}
+			</button>
+		{/if}
 		<button type="button" class="btn btn-secondary" onclick={onSkip} data-testid="session-skip">
 			{m('session.run.skip')}
 		</button>
-		<button type="button" class="btn btn-danger" onclick={onAbandon} data-testid="session-abandon">
+		<button type="button" class="btn btn-secondary" onclick={onEnd} data-testid="session-abandon">
 			{m('session.run.abandon')}
 		</button>
 	</div>
@@ -119,6 +138,12 @@
 		height: 100%;
 		background: var(--color-primary);
 		transition: width 0.25s linear;
+	}
+	.target {
+		margin: 0;
+		font-weight: 600;
+		color: var(--color-text-secondary);
+		font-variant-numeric: tabular-nums;
 	}
 	.next {
 		margin: 0;

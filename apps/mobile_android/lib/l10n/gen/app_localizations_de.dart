@@ -15542,7 +15542,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => 'Fertig';
+  String get sessionRunDone => 'Bewegung abschließen';
+
+  @override
+  String get sessionRunEndRest => 'Pause beenden';
 
   @override
   String get sessionRunSkip => 'Überspringen';
@@ -15554,10 +15557,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionRunResume => 'Fortsetzen';
 
   @override
-  String get sessionRunAbandon => 'Abbrechen';
+  String get sessionRunAbandon => 'Einheit beenden';
 
   @override
-  String get sessionRunFinish => 'Beenden';
+  String get sessionRunFinish => 'Einheit abschließen';
 
   @override
   String sessionRunRemaining(Object seconds) {
@@ -15610,6 +15613,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get sessionRunSaveFailed => 'Einheit konnte nicht gespeichert werden';
+
+  @override
+  String get sessionRunEndTitle => 'Einheit beenden?';
+
+  @override
+  String get sessionRunEndBody =>
+      'Speichere das Geschaffte als unvollständige Einheit, mach weiter oder verwirf sie.';
 
   @override
   String get sessionRunDiscardTitle => 'Einheit verwerfen?';
