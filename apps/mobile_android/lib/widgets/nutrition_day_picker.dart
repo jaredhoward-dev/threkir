@@ -554,6 +554,7 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
     final enabled = iso.compareTo(_latestIso) <= 0;
     final selected = iso == widget.selected;
     final onTap = enabled ? () => _pick(iso) : null;
+    final goal = widget.goals[iso] ?? 0;
     return Semantics(
       container: true,
       button: true,
@@ -567,6 +568,12 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
               name,
               formatInteger(calories.toDouble(), tag),
             ),
+      value: goal > 0
+          ? l10n.commonLabelValue(
+              l10n.nutritionGoalLine,
+              '${formatInteger(goal.toDouble(), tag)} kcal',
+            )
+          : null,
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
