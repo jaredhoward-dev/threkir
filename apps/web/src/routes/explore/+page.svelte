@@ -1219,6 +1219,12 @@
 					{m('explore.buildHere')}
 				</a>
 			{/if}
+			{#if canPostRun && on.includes('events')}
+				<a class="btn btn-secondary" href="/group-runs/new" data-testid="explore-post-group-run">
+					<span class="material-symbols" aria-hidden="true">event</span>
+					{m('groupRun.postCta')}
+				</a>
+			{/if}
 		{/snippet}
 	</EmptyState>
 {/snippet}
