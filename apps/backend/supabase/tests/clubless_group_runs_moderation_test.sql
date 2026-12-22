@@ -20,7 +20,7 @@
 -- clubless_group_runs suite's (-61, -150) and the pace suite's (-62, -151).
 
 begin;
-select plan(20);
+select plan(19);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
   ('c1e56000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'host@cgrm.local', '', now(), now()),
@@ -116,15 +116,37 @@ select is(
 
 -- ── Limit: 3 live runs, a hidden one not counted ──────────────────────────
 
-select lives_ok(
-  $$ select post_group_run('Second run', 'SU', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.01, true) $$,
-  'with one run hidden the host posts a first live run');
-select lives_ok(
-  $$ select post_group_run('Third run', 'MO', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.02, true) $$,
-  'and a second live run');
-select lives_ok(
-  $$ select post_group_run('Fourth run', 'TU', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.03, true) $$,
-  'and a third: the hidden run does not count toward the limit');
+-- Each post is read back from the rows it stored, not taken on its not
+-- raising: a refused post aborts the suite here.
+insert into cgrm (k, id)
+select 'second', post_group_run('Second run', 'SU', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.01, true);
+insert into cgrm (k, id)
+select 'third', post_group_run('Third run', 'MO', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.02, true);
+insert into cgrm (k, id)
+select 'fourth', post_group_run('Fourth run', 'TU', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.03, true);
+reset role;
+
+select results_eq(
+  $$ select g.k, e.title, e.recurrence_byday, e.is_public, c.kind, c.shadow_hidden
+       from cgrm g
+       join events e on e.id = g.id
+       join clubs c on c.id = e.club_id
+      where g.k in ('second', 'third', 'fourth')
+      order by e.title $$,
+  $$ values ('fourth'::text, 'Fourth run'::text, array['TU']::text[], true, 'host'::text, false),
+            ('second'::text, 'Second run'::text, array['SU']::text[], true, 'host'::text, false),
+            ('third'::text,  'Third run'::text,  array['MO']::text[], true, 'host'::text, false) $$,
+  'with one run hidden the host posts three more, each stored as a live public run in its own host club');
+select results_eq(
+  $$ select c.shadow_hidden, count(*)::int
+       from clubs c
+      where c.owner_id = 'c1e56000-0000-0000-0000-000000000001' and c.kind = 'host'
+      group by c.shadow_hidden order by c.shadow_hidden $$,
+  $$ values (false, 3), (true, 1) $$,
+  'the host holds three live runs beside the hidden one: the hidden run does not count toward the limit');
+
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"c1e56000-0000-0000-0000-000000000001","role":"authenticated"}';
 select throws_ok(
   $$ select post_group_run('Fifth run', 'WE', '08:00', 'weekly', 'UTC', 'Harbour wall steps', -63.00, -152.04, true) $$,
   'P0001', 'group_run_limit_reached', 'a fourth live run is refused');
