@@ -1,14 +1,14 @@
 import { browserDayAt } from './dates';
 import { getAdminClient } from './local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from './saga-users';
-import { test as base } from './test';
+import type { test as Test } from './test';
 
 /**
  * A signed-in user of the test's own who may log food. The usual and recent
  * foods are built from 28 days of history, so a shared user's food would show
- * up among them.
+ * up among them. A spec passes in the `test` it imports from `fixtures/test`.
  */
-export const test = base.extend<{ eater: SagaUser }>({
+export const withEater = (base: typeof Test) => base.extend<{ eater: SagaUser }>({
 	eater: async ({}, use) => {
 		const [user] = await createSagaUsers(1, { displayNames: ['Eater'], healthConsent: true });
 		try {

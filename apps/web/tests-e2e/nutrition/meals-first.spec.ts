@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
-import { expect } from '../fixtures/test';
+import { expect, test as base } from '../fixtures/test';
 import { browserDate, browserDayStart } from '../fixtures/dates';
 import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { seedFood as seed, test } from '../fixtures/eater';
+import { seedFood as seed, withEater } from '../fixtures/eater';
 import type { SagaUser } from '../fixtures/saga-users';
+
+const test = withEater(base);
 
 /**
  * /nutrition, food first: four meals always shown, each with its own add

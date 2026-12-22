@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
-import { expect } from '../fixtures/test';
-import { seedFood, test } from '../fixtures/eater';
+import { expect, test as base } from '../fixtures/test';
+import { seedFood, withEater } from '../fixtures/eater';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { expectIconButtonsClearTheBar } from '../fixtures/tap-targets';
 import type { SagaUser } from '../fixtures/saga-users';
+
+const test = withEater(base);
 
 /**
  * /nutrition by keyboard, by screen reader and at high zoom: where focus goes
