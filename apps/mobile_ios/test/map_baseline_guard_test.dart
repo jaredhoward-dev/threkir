@@ -230,14 +230,6 @@ typedef _Owed = ({String file, int rule, String needle, String what});
 
 const _owed = <_Owed>[
   (
-    file: 'lib/screens/route_builder_screen.dart',
-    rule: 3,
-    needle: 'child: _StatusPill(',
-    what: 'the distance and climb status pill, with its drag actions, floats '
-        "over the canvas (map_first_page_guard_test.dart holds the builder's "
-        'rule 2 and rule 7 exemptions)',
-  ),
-  (
     file: 'lib/screens/run_screen.dart',
     rule: 7,
     needle: 'controlStackLift: stackLift',

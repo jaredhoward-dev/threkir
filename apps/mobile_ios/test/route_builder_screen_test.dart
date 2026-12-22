@@ -604,8 +604,9 @@ void main() {
     });
 
     testWidgets('the stack takes the one seat: the gutter in from the end '
-        'edge, the small gap above the mode row, the credit on the bar and '
-        'no labelled button over the map', (tester) async {
+        'edge, the small gap above the mode row, the credit on the status '
+        'panel, which is under the map and clear of the bar, and no '
+        'labelled button over the map', (tester) async {
       await pumpPhone(tester, 1);
       final zoomOut =
           tester.getRect(find.byKey(const ValueKey('route-builder-zoom-out')));
@@ -618,8 +619,25 @@ void main() {
       ].reduce(math.min);
       expect(screen.width - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
       expect(modeRow - zoomOut.bottom, closeTo(MapControlSeat.gap, 0.5));
+      final panel =
+          tester.getRect(find.byKey(const ValueKey('map-first-panel')));
+      final status = find.byKey(const Key('route-builder-status'));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('map-first-panel')),
+              matching: status),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: status,
+              matching: find.textContaining('Tap the map to place waypoints')),
+          findsOneWidget);
       expect(tester.getRect(find.byType(MapAttribution)).bottom,
-          closeTo(screen.height - navBar, 0.5));
+          closeTo(panel.top, 0.5));
+      expect(tester.getRect(status).top, greaterThanOrEqualTo(panel.top));
+      expect(tester.getRect(status).bottom,
+          lessThanOrEqualTo(screen.height - navBar + 0.5));
+      expect(tester.getSize(status).height, greaterThanOrEqualTo(48));
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('map-first-controls')),
@@ -644,7 +662,7 @@ void main() {
       expect(strip.bottom, lessThanOrEqualTo(640 - navBar));
     });
 
-    testWidgets('landscape: the footer and the status pill clear a side bar',
+    testWidgets('landscape: the footer and the status row clear a side bar',
         (tester) async {
       await pumpPhone(tester, 1,
           size: const Size(780, 360),
