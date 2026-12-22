@@ -70,8 +70,8 @@
 		ringFraction,
 		type MealSlot,
 	} from '#lib/nutrition/nutrition_totals.ts';
-	import { usualFoods } from '#lib/nutrition/food_memory.ts';
-	import { foodNameKey, repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
+	import { foodKey, usualFoods } from '#lib/nutrition/food_memory.ts';
+	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
 	import { macroBudget, type MacroKind } from '#lib/nutrition/nutrition_budget.ts';
 	import { hydrationTargetMl, hydrationBudget } from '#lib/nutrition/hydration.ts';
 	import {
@@ -206,7 +206,7 @@
 				slot,
 				entries: rows,
 				calories: knownCalories(rows),
-				eaten: new Set(rows.map((e) => foodNameKey(e.item_name))),
+				eaten: new Set(rows.map((e) => foodKey(e.item_name))),
 				usual: usualFoods(past, slot, dayBefore, { limit: USUAL_LIMIT }),
 			};
 		});
@@ -541,7 +541,7 @@
 	}
 
 	async function addUsual(entry: FoodEntry, slot: MealSlot) {
-		const key = `${slot}:${foodNameKey(entry.item_name)}`;
+		const key = `${slot}:${foodKey(entry.item_name)}`;
 		if (addingUsual.has(key)) return;
 		addingUsual.add(key);
 		const day = viewDate;
@@ -1241,8 +1241,8 @@
 						{#if g.usual.length > 0}
 							<div class="usual-foods" data-testid={`usual-${g.slot}`}>
 								{#each g.usual as u (u.id)}
-									{@const added = g.eaten.has(foodNameKey(u.item_name))}
-									{@const busy = addingUsual.has(`${g.slot}:${foodNameKey(u.item_name)}`)}
+									{@const added = g.eaten.has(foodKey(u.item_name))}
+									{@const busy = addingUsual.has(`${g.slot}:${foodKey(u.item_name)}`)}
 									{@const facts = [
 										u.calories === null ? null : `${Math.round(u.calories)} kcal`,
 										u.is_estimate ? m('nutrition.estimate') : null,

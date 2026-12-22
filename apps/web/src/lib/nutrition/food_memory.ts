@@ -30,7 +30,7 @@ interface Food<T> {
 }
 
 /// Not `trim()`, which strips U+0085 in Dart and keeps it in JavaScript.
-function foodKey(name: string): string {
+export function foodKey(name: string): string {
 	return fold(name.replace(/\s+/g, ' ').replace(/^ | $/g, ''));
 }
 

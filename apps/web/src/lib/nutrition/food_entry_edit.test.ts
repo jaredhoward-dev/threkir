@@ -5,12 +5,12 @@ import {
 	figureAt,
 	figureBase,
 	foodEntryPatch,
-	foodNameKey,
 	isValidAmount,
 	isValidFigure,
 	repeatEntry,
 	type FigureBases,
 } from './food_entry_edit';
+import { foodKey } from './food_memory';
 
 const entry: FoodEntry = {
 	id: 'e1',
@@ -102,8 +102,8 @@ test('a figure may be blank or 0, not negative or past its column', () => {
 });
 
 test('one food is one key whatever the case, accents or spacing', () => {
-	assert.equal(foodNameKey(' Crème  Brûlée '), foodNameKey('creme brulee'));
-	assert.notEqual(foodNameKey('Oats'), foodNameKey('Oat milk'));
+	assert.equal(foodKey(' Crème  Brûlée '), foodKey('creme brulee'));
+	assert.notEqual(foodKey('Oats'), foodKey('Oat milk'));
 });
 
 test('eating it again keeps the product and the estimate, not the row it came from', () => {

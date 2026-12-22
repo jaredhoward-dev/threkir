@@ -6,7 +6,6 @@
  */
 
 import type { FoodEntry, FoodEntryInput } from '#lib/core/data.ts';
-import { fold } from '../segments/catalogue_browse';
 import type { MealSlot } from './nutrition_totals';
 
 /// How many times the logged food the edit form accepts.
@@ -80,12 +79,6 @@ export function foodEntryPatch(
 		}
 	}
 	return patch;
-}
-
-/// Two entries with one key are the same food, folded as `food_memory.ts` does so
-/// a usual food's tick and the list agree.
-export function foodNameKey(name: string): string {
-	return fold(name.replace(/\s+/g, ' ').replace(/^ | $/g, ''));
 }
 
 /// `entry` as a new log at `slot`. An amount that was an estimate still is

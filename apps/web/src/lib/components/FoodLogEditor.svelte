@@ -6,8 +6,8 @@
 	import { searchFoodSources, scalePortion, type FoodSearchResult } from '#lib/nutrition/food_search.ts';
 	import { diaryWindow, entryTimestampFor, isoDateOf } from '#lib/nutrition/diary_day.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
-	import { recentFoods } from '#lib/nutrition/food_memory.ts';
-	import { foodNameKey, repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
+	import { foodKey, recentFoods } from '#lib/nutrition/food_memory.ts';
+	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
 	import { createFoodEntry, fetchFoodHistory, type FoodEntry } from '#lib/core/data.ts';
 	import { MEAL_SLOTS, type MealSlot } from '#lib/nutrition/nutrition_totals.ts';
 	import { m, currentLocale } from '#lib/i18n/store.svelte.ts';
@@ -202,7 +202,7 @@
 	});
 
 	async function addRecent(entry: FoodEntry) {
-		const key = foodNameKey(entry.item_name);
+		const key = foodKey(entry.item_name);
 		if (addingRecent.has(key)) return;
 		addingRecent.add(key);
 		try {
@@ -373,7 +373,7 @@
 									class="result"
 									aria-label={m('nutrition.addUsual', { item: r.item_name, meal: m(`nutrition.slot_${mealSlot}`) })}
 									aria-describedby={r.calories === null ? undefined : `recent-kcal-${r.id}`}
-									aria-busy={addingRecent.has(foodNameKey(r.item_name))}
+									aria-busy={addingRecent.has(foodKey(r.item_name))}
 									onclick={() => void addRecent(r)}
 								>
 									<span class="result-main"><span class="result-name">{r.item_name}</span></span>
