@@ -51,7 +51,9 @@
               "Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
               "Deine Mitmach-Einheiten, deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Gym-Routinen.",
               "Nur wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Einheit angegeben hast.",
-              "Erst wenn Threkir es freischaltet: die Titel und Notizen deiner Läufe. Erwähnt ein Titel oder eine Notiz die Herzfrequenz, wird sie zurückgehalten."
+              "Erst wenn Threkir es freischaltet: die Titel und Notizen deiner Läufe. Erwähnt ein Titel oder eine Notiz die Herzfrequenz, wird sie zurückgehalten.",
+              "Erst wenn Threkir es freischaltet: deine Schuhe und Räder, Namen und Distanzen deiner gespeicherten Routen, deine Abzeichen, Serien und Challenges sowie deine Einheiten, deinen ersten Wochentag und deine Standardaktivität.",
+              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: deine Werte für Bereitschaft und Trainingsbelastung sowie deine gespeicherten Mahlzeiten, Rezepte und deinen Ernährungsplan."
             ]
           }
         ]
@@ -72,7 +74,9 @@
               "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
               "Deine Gym-Routinen: neue anlegen und die selbst angelegten wieder löschen.",
               "Erst wenn Threkir es freischaltet: ein Krafttraining oder eine Mitmach-Einheit eintragen, von der du ihr erzählst, und einen selbst angelegten Eintrag entfernen, wenn du ihn seitdem nicht geändert hast.",
-              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: ein Körpergewicht speichern, das du ihr nennst."
+              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: ein Körpergewicht speichern, das du ihr nennst.",
+              "Erst wenn Threkir es freischaltet: ein geplantes Workout als erledigt oder nicht erledigt markieren; einen Plan pausieren, fortsetzen, umbenennen oder beenden; ein Rennen mit seiner Zielzeit hinzufügen oder ändern; und Schuhe und Räder hinzufügen.",
+              "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Wasser eintragen, eine gespeicherte Mahlzeit oder ein Rezept protokollieren und einen Ernährungsplan anlegen."
             ]
           }
         ]
@@ -87,10 +91,11 @@
           {
             "type": "list",
             "items": [
-              "Du wählst für jede App eine Stufe: nur lesen; hinzufügen; oder hinzufügen, bearbeiten und löschen. Eine App, die du früher verbunden hast, steigt nie von selbst eine Stufe auf.",
+              "Du wählst für jede App eine Stufe: nur lesen; hinzufügen; oder hinzufügen, bearbeiten und löschen. Eine App, die du früher verbunden hast, bekommt nichts Neues, bis du sie erneut verbindest oder es erlaubst.",
               "Threkir fragt dich vor jeder dieser Änderungen, im Chat oder in Threkir. Wenn du nicht antwortest, ändert sich nichts.",
               "Was die App löscht, bleibt 30 Tage unter „Zuletzt gelöscht“. Du kannst es wiederherstellen oder jederzeit endgültig löschen.",
-              "Aktivitäten aus Apple Health, Health Connect, Strava und Garmin bleiben unverändert. Das gilt auch für Distanz und Zeit eines Laufs, den du aufgezeichnet hast."
+              "Aktivitäten aus Apple Health, Health Connect, Strava und Garmin bleiben unverändert. Das gilt auch für Distanz und Zeit eines Laufs, den du aufgezeichnet hast.",
+              "Mit der letzten Stufe kann sie auch deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan, deine Einheiten, deinen ersten Wochentag und deine Standardaktivität ändern."
             ]
           }
         ]
