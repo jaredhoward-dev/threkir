@@ -15,7 +15,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { handleGenerate, type GenerateConfig } from './handler';
-import { ROUTE_PREFERENCES, buildCustomModel, type Fetcher, type RoutePreference } from './graphhopper';
+import {
+	GENERATE_PREFERENCES,
+	buildCustomModel,
+	type Fetcher,
+	type GeneratePreference,
+} from './graphhopper';
 import { parsePreferenceApplied } from './graph_cycle';
 
 const GC = 'http://gc.local';
@@ -68,7 +73,7 @@ function byEngine(onCycle: Fetcher, onRoundTrip: Fetcher): Fetcher {
 }
 
 async function generate(
-	preference: RoutePreference | undefined,
+	preference: GeneratePreference | undefined,
 	fetcher: Fetcher,
 	cfg: Partial<GenerateConfig>,
 ) {
@@ -148,7 +153,7 @@ test('no preference turns a servable route into a refusal, on any engine shape',
 			graphhopperUrl: GH,
 		});
 		assert.equal(baseline.status, 200, `${label}: baseline did not serve`);
-		for (const pref of ROUTE_PREFERENCES) {
+		for (const pref of GENERATE_PREFERENCES) {
 			const withPref = await generate(pref, makeFetcher(), {
 				graphCycleUrl: GC,
 				graphhopperUrl: GH,
@@ -182,7 +187,7 @@ test('on a sidecar-only deploy a preference still cannot deny a route', async ()
 		return { fetcher, bodies };
 	};
 
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		const { fetcher, bodies } = refusesPreference();
 		const res = await generate(pref, fetcher, { graphCycleUrl: GC });
 		assert.equal(
@@ -208,7 +213,7 @@ test('a preference never changes the served geometry into something shorter or e
 	// The never-deny retry is only honest if what it serves is a real route.
 	// A 200 carrying two points and no distance would satisfy the status
 	// assertion above and be useless.
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		const res = await generate(
 			pref,
 			byEngine(async () => gcLoopPoor(), async () => ghLoop(5000)),
@@ -228,7 +233,7 @@ test('a preference is claimed only when the SERVING engine names the same one', 
 	// Three ways to be wrong, all pinned: naming a different preference,
 	// naming one the request never carried, and naming one on a loop the
 	// unweighted retry found.
-	const cases: [string, string | undefined, RoutePreference | undefined, boolean][] = [
+	const cases: [string, string | undefined, GeneratePreference | undefined, boolean][] = [
 		['exact agreement', 'quiet', 'quiet', true],
 		['sidecar names a different one', 'scenic', 'quiet', false],
 		['sidecar names one nobody asked for', 'scenic', undefined, false],
@@ -253,7 +258,7 @@ test('a preference is claimed only when the SERVING engine names the same one', 
 });
 
 test('every preference the sidecar can honour round-trips through the body', async () => {
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		const res = await generate(
 			pref,
 			byEngine(async () => gcFound(5050, pref), async () => ghLoop(5000)),
@@ -269,7 +274,7 @@ test('round_trip claims only a preference GraphHopper could express as a model',
 	// `buildCustomModel` returns null and round_trip runs plain — it must
 	// therefore never report the preference as applied, on any path.
 	assert.equal(buildCustomModel('cul_de_sac'), null);
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		const res = await generate(
 			pref,
 			byEngine(async () => gcLoopPoor(), async () => ghLoop(5000)),
@@ -297,7 +302,7 @@ test('the in-browser fallback path claims nothing: an unreached server names no 
 });
 
 test('parsePreferenceApplied fails closed on every shape a sidecar could send', () => {
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		assert.equal(parsePreferenceApplied({ preferenceApplied: pref }), pref);
 	}
 	const rejected: unknown[] = [
@@ -376,7 +381,7 @@ test('every custom model is a soft weight — no multiplier may disconnect the g
 	// § 795: weights are soft only, because a hard filter can disconnect a
 	// buildable neighbourhood into "no loop" and the fallback then serves a
 	// WORSE route than the unbiased search would.
-	for (const pref of ROUTE_PREFERENCES) {
+	for (const pref of GENERATE_PREFERENCES) {
 		const model = buildCustomModel(pref);
 		if (model === null) continue;
 		assert.ok(model.priority.length > 0, `${pref}: an empty model is not a preference`);

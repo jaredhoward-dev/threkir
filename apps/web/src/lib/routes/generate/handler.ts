@@ -45,12 +45,17 @@ import {
 	buildCustomModel,
 	fetchRoundTrip,
 	GraphHopperError,
-	ROUTE_PREFERENCES,
+	GENERATE_PREFERENCES,
 	type Fetcher,
+	type GeneratePreference,
 	type LoopCandidate,
-	type RoutePreference,
 } from './graphhopper';
-import { fetchGraphCycle, GraphCycleError } from './graph_cycle';
+import {
+	fetchGraphCycle,
+	GraphCycleError,
+	type SidecarStrictReason,
+	type StrictLoopDetail,
+} from './graph_cycle';
 import { pickBestLoop } from './select';
 import { isValidTargetDistance } from '../route_loop';
 import { checkRouteRateLimit } from '../rate_limit';
@@ -71,7 +76,7 @@ export interface GenerateRequest {
 	seeds?: number;
 	/// Optional road-design preference, carried to both engines. Unset → today's
 	/// behaviour. Any unrecognised value is dropped at parse time.
-	preference?: RoutePreference;
+	preference?: GeneratePreference;
 }
 
 export interface GenerateConfig {
@@ -163,6 +168,10 @@ function supabaseProChecker(config: GenerateConfig) {
 	};
 }
 
+/// The sidecar's reasons, plus the one only this handler can know: the strict
+/// search was not configured, not reachable, or too old to understand the ask.
+export type StrictFallbackReason = SidecarStrictReason | 'unavailable';
+
 export type GenerateResult =
 	| {
 			status: 200;
@@ -179,8 +188,12 @@ export type GenerateResult =
 				/// Omitted when none was asked for AND when one was asked for but
 				/// couldn't be honoured, so the client can say so rather than
 				/// implying every ask lands.
-				preferenceApplied?: RoutePreference;
-			};
+				preferenceApplied?: GeneratePreference;
+				/// Present on every 200 to a `quiet_strict` ask that was not served
+				/// strictly, and on nothing else: the loop here may run along a busy
+				/// road. `unavailable` means the strict search never answered.
+				strictFallbackReason?: StrictFallbackReason;
+			} & StrictLoopDetail;
 	  }
 	| { status: 400 | 401 | 422 | 429 | 500 | 501 | 502; body: { error: string } }
 	| { status: 403; body: { error: 'pro_required'; upgrade: true } }
@@ -222,7 +235,7 @@ async function raceRoundTrip(
 	seeds: number,
 	config: GenerateConfig,
 	fetcher: Fetcher,
-	preference?: RoutePreference,
+	preference?: GeneratePreference,
 ): Promise<RoundTripRace> {
 	let lastError: unknown;
 	const results = await Promise.all(
@@ -283,9 +296,9 @@ export function parseGenerateRequest(raw: unknown): GenerateRequest | null {
 	// rather than 400'd: a stale/garbled knob must never block route generation.
 	if (
 		typeof r.preference === 'string' &&
-		(ROUTE_PREFERENCES as readonly string[]).includes(r.preference)
+		(GENERATE_PREFERENCES as readonly string[]).includes(r.preference)
 	) {
-		out.preference = r.preference as RoutePreference;
+		out.preference = r.preference as GeneratePreference;
 	}
 	return out;
 }
@@ -334,6 +347,12 @@ export async function handleGenerate(
 	// choice instead of a silent out-and-back + a generic shortfall banner.
 	let largestCleanM: number | null = null;
 
+	// Why a strict ask went unserved, kept past the sidecar call because a
+	// round_trip loop served below has to say it too. Unlike the soft preferences,
+	// where silence reads as "not applied", strict was a promise about busy roads.
+	const strictAsked = req.preference === 'quiet_strict';
+	let strictReason: StrictFallbackReason = 'unavailable';
+
 	// Whether the graph-cycle call FAILED, as opposed to answering "loop-poor".
 	// With no round_trip fallback configured the two ended at the same 502, so a
 	// sidecar outage and a cul-de-sac neighbourhood were one signal.
@@ -345,7 +364,7 @@ export async function handleGenerate(
 	// quality upgrade, not a hard dependency — so we swallow the throw and let
 	// round_trip serve.
 	if (config.graphCycleUrl) {
-		const searchGraphCycle = (preference?: RoutePreference) =>
+		const searchGraphCycle = (preference?: GeneratePreference) =>
 			fetchGraphCycle(
 				{
 					baseUrl: config.graphCycleUrl,
@@ -377,6 +396,7 @@ export async function handleGenerate(
 				throw e;
 			});
 			largestCleanM = result.largestCleanM;
+			strictReason = result.strictFallbackReason ?? 'unavailable';
 			if (result.loop) {
 				const body: GenerateBody = {
 					coordinates: result.loop.coordinates,
@@ -389,6 +409,9 @@ export async function handleGenerate(
 				// trusted to describe the loop actually served.
 				if (req.preference && result.preferenceApplied === req.preference) {
 					body.preferenceApplied = req.preference;
+					if (strictAsked) Object.assign(body, result.strictLoop);
+				} else if (strictAsked) {
+					body.strictFallbackReason = strictReason;
 				}
 				return { status: 200, body };
 			}
@@ -482,5 +505,6 @@ export async function handleGenerate(
 		body.largestLoopM = largestCleanM;
 	}
 	if (roundTripPreference) body.preferenceApplied = roundTripPreference;
+	if (strictAsked) body.strictFallbackReason = strictReason;
 	return { status: 200, body };
 }
