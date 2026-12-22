@@ -187,7 +187,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'It can remove one it logged if you have not changed it since',
 		'it can save a weight you tell it. It is not sent the weights on your account',
 		'read only; add, which lets it log new things and undo what it added; or add, edit and delete',
-		'An assistant keeps what its consent screen described when you connected it. Anything in this section that the screen did not list, to read or to change, stays off for that assistant until you connect it again or allow it under Connected apps',
+		'Once we switch the levels on, an assistant that is already connected gains nothing new by itself. If we then switch on something its consent screen did not list, to read or to change, it stays off for that assistant until you connect it again or allow it under Connected apps',
 		'the name and distance of your saved routes, never their map or coordinates',
 		'only if you have given health-data consent</strong>: your readiness and training load scores, but not the heart rate they may be worked out from',
 		'what it gets leaves those activities out too, so it can differ from what you see in Threkir',
@@ -245,7 +245,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
 	);
 	assert.ok(
-		notice.includes('An assistant you connected earlier gets nothing that its consent screen did not list until you connect it again or allow it under Connected apps'),
+		notice.includes("anything new we switch on after it that an assistant's consent screen did not list stays off until you connect that assistant again or allow it under Connected apps"),
 		'/health-data-notice no longer says an earlier connection gains nothing new by itself',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');

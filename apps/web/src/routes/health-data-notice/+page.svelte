@@ -97,9 +97,10 @@
 		delete what you entered yourself: your runs, gym workouts, gym routines, finished follow-along
 		sessions, shoes, bikes, saved routes and three settings (units, first day of the week and default
 		activity) and, only with your health-data consent, your meals, water, saved meals, recipes and
-		nutrition plan. An assistant you connected earlier gets nothing that its consent screen did not
-		list until you connect it again or allow it under Connected apps. Threkir asks you before each of these changes. What an
-		assistant deletes is kept for 30 days in Recently deleted, where you can restore it or delete it
+		nutrition plan. An assistant that is already connected does not get this by itself: you choose it
+		for each one. Once we switch that choice on, anything new we switch on after it that an assistant's
+		consent screen did not list stays off until you connect that assistant again or allow it under
+		Connected apps. Threkir asks you before each of these edits and deletes. What an assistant deletes is kept for 30 days in Recently deleted, where you can restore it or delete it
 		for good without waiting. Until it is erased it is in your account archive, and deleting your
 		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,
 		and any heart rate or session check-in score held with the other items.
