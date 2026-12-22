@@ -192,7 +192,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
       key: Key('run-park-course-claim-${t.effortId}'),
       padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, 12, 0),
       child: CourseClaimLine(
-        courseName: t.courseName,
+        courseName: t.courseShortName ?? t.courseName,
         time: formatEffortTime(t.timeSeconds.toDouble()),
         busy: _claiming == t.effortId,
         onAdd: _claiming != null ? null : () => _claim(t),

@@ -1246,7 +1246,8 @@ void main() {
 
     test('nearbyCourseCandidates keeps open courses whose start is in reach',
         () {
-      ParkCourseListing listing(String id, double startLat, String status) =>
+      ParkCourseListing listing(String id, double startLat, String status,
+              {String? shortName, String? routeId}) =>
           ParkCourseListing(
             course: ParkCourseRow.fromJson({
               'id': id,
@@ -1259,6 +1260,8 @@ void main() {
               'seasonal_closures': const <dynamic>[],
               'checkpoints': const [],
               'created_at': '2026-11-20T00:00:00Z',
+              'short_name': ?shortName,
+              'route_id': ?routeId,
             }),
             segment: GlobalSegmentRow.fromJson({
               'id': 's$id',
@@ -1287,6 +1290,14 @@ void main() {
         listing('shut', lat0, 'closed'),
       ], lat0, lng0);
       expect([for (final c in got) c.name], ['Course near']);
+
+      final named = nearbyCourseCandidates([
+        listing('near', lat0, 'open', shortName: 'Near 5K', routeId: 'r1'),
+      ], lat0, lng0).single;
+      expect(named.name, 'Near 5K',
+          reason: 'the summary line names the course as the chip does');
+      expect(named.segmentId, 'snear');
+      expect(named.routeId, 'r1');
     });
 
     test('the search box spans the radius around the runner', () {

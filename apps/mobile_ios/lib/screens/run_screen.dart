@@ -5436,11 +5436,22 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _coveredCourses = const [];
       final detector = _courseDetector;
       detector?.settle(raw.track);
+      // The server counts a run that followed a course's route as having
+      // chosen it, whether or not the phone could read the course.
+      final followedRouteId =
+          _selectedRoute?.id ?? _resumedRouteId ?? raw.routeId;
       _coveredCourses = _liveCourse != null || detector == null
           ? const []
           : [
               for (final t in detector.times)
-                (name: t.candidate.name, timeSeconds: t.timeSeconds),
+                if (followedRouteId == null ||
+                    t.candidate.routeId != followedRouteId)
+                  (
+                    name: t.candidate.name,
+                    timeSeconds: t.timeSeconds,
+                    segmentId: t.candidate.segmentId,
+                    routeId: t.candidate.routeId,
+                  ),
             ];
     } catch (e) {
       debugPrint('silent course settle failed: $e');
@@ -5720,7 +5731,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           await widget.runStore.save(linked);
           run = linked;
           if (mounted && _finishedRun?.id == linked.id) {
-            setState(() => _finishedRun = linked);
+            setState(() {
+              _finishedRun = linked;
+              _coveredCourses = [
+                for (final c in _coveredCourses)
+                  if (c.routeId != match.id) c,
+              ];
+            });
           }
         }
       } catch (e) {
@@ -5745,14 +5762,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // summary forever. The run is already saved locally above
         // (line `runStore.save(run)`) and WorkManager will retry the
         // cloud sync on the next periodic schedule.
-        await api
-            .saveRun(
-              run,
-              isPublic: widget.preferences.newRunsArePublic ? true : null,
-              followersOnly: widget.preferences.newRunsAreFollowersOnly,
-            )
-            .timeout(kBackendLoadTimeout);
-        await widget.runStore.markSynced(run.id);
+        await _pushFinishedRun(api, run);
         if (mounted) setState(() => _synced = true);
       } catch (e) {
         debugPrint('Auto-sync failed: $e');
@@ -7540,6 +7550,36 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _pushFinishedRun(ApiClient api, cm.Run run) async {
+    await api
+        .saveRun(
+          run,
+          isPublic: widget.preferences.newRunsArePublic ? true : null,
+          followersOnly: widget.preferences.newRunsAreFollowersOnly,
+        )
+        .timeout(kBackendLoadTimeout);
+    await widget.runStore.markSynced(run.id);
+  }
+
+  /// Add to board on a summary whose upload failed: one more upload of the
+  /// run the summary shows. Throws when it fails again.
+  Future<void> _retrySummarySync() async {
+    final api = widget.apiClient;
+    final run = _finishedRun;
+    if (api == null ||
+        api.userId == null ||
+        run == null ||
+        !widget.runStore.runs.any((r) => r.id == run.id)) {
+      throw StateError('no saved run to upload');
+    }
+    await _pushFinishedRun(api, run);
+    if (!mounted || _finishedRun?.id != run.id) return;
+    setState(() {
+      _synced = true;
+      _syncError = null;
+    });
+  }
+
   Widget _buildFinished(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // The line, exactly what the live map drew; off-track fixes are stored
@@ -7597,6 +7637,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                     covered: _coveredCourses,
                     synced: _synced,
                     syncFailed: _syncError != null,
+                    retrySync: _retrySummarySync,
                   ),
             onGiveHealthConsent: _heartRateNotSaved
                 ? () => openHealthConsent(context,

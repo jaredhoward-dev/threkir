@@ -407,6 +407,9 @@ RecapParkSummary recapParkSummary(List<RecapParkRow> rows) {
 /// One row of `run_park_course_times`: a park course the run completed.
 class RunParkCourseTime {
   final String effortId;
+
+  /// The course's `global_segments.id`; null from a row that leaves it out.
+  final String? globalSegmentId;
   final String courseName;
 
   /// The course's short name for a chip (decisions § 3103); null until the
@@ -463,6 +466,7 @@ class RunParkCourseTime {
     this.countsOnBoards = true,
     this.appealStatus,
     this.courseShortName,
+    this.globalSegmentId,
   });
 
   factory RunParkCourseTime.fromRow(Map<String, dynamic> row) => RunParkCourseTime(
@@ -482,6 +486,7 @@ class RunParkCourseTime {
         countsOnBoards: row['counts_on_boards'] as bool? ?? true,
         appealStatus: parseParkCourseAppealStatus(row['appeal_status']),
         courseShortName: row['course_short_name'] as String?,
+        globalSegmentId: row['global_segment_id'] as String?,
       );
 }
 

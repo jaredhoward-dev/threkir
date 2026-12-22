@@ -886,7 +886,9 @@ readers share one rule with the public ones.
 `run_park_course_times` as before and splits what it gets: a time in any other
 state stays a chip, and an `unclaimed` time is a line under the chips, "You
 also ran <course> in <time>", with "Not on the board" beneath it and an
-outlined **Add to board** button. The line uses the course's full name. The
+outlined **Add to board** button. The line uses the course's short name when
+it has one (issue #1661 § 5), as the chips do; web's line still uses the full
+name. The
 button calls `ApiClient.claimParkCourseEffort`
 (`claim_park_course_effort`) and is disabled, with a spinner in its place,
 while a call for any line of that run is in flight, so a second tap sends
@@ -928,27 +930,46 @@ with the button under the sentence at full width so it fits the summary's
 narrow column at 2x text. No new strings. It has two sources, in this order:
 
 1. **The phone, at once.** `_stop()` reads `LiveCourseDetector.times` once,
-   after the detector settles, into `_coveredCourses` (empty when the run chose
-   a course). The line shows with the detector's time before anything is
-   uploaded, and offline.
+   after the detector settles, into `_coveredCourses`. The phone's test for
+   "chose a course" follows the server's (`private.run_chose_global_segment`)
+   as far as the phone can know it: the list is empty when a course was timed
+   live, and it leaves out a course whose own route (`park_courses.route_id`,
+   carried on the candidate) is the route the run followed, even when the
+   course could not be read at the start, and one whose route the after-Stop
+   auto-link then files the run under. The line shows with the detector's
+   time and the course's short name (`short_name`, else the full name) before
+   anything is uploaded, and offline.
 2. **The server, once the run is scored.** The claim needs the effort's id,
    which exists only after the upload and `segment-match`. When the summary's
    sync finishes, the widget asks `run_park_courses_scored` every 3 s, up to
    10 times; when it answers true it reads `run_park_course_times` and the
-   run's `unclaimed` times replace the phone's lines, so the time shown is the
-   board's and a course the server did not time goes away.
+   run's times replace the phone's lines (matched by `global_segment_id`, by
+   name from a row without one). An `unclaimed` time keeps the line and the
+   button, at the board's time. A time in any other state is one the server
+   already counts as chosen (a group run on the course inside its window is
+   something the phone does not know), so its line becomes the standing
+   sentence with no button and no "Not on the board": "{course}: your time is
+   on the board." for `ok`, the under-review or excluded sentence otherwise.
+   A course the server did not time goes away.
 
 **Add to board** is live from the first moment. Pressed after the effort is
 known, it is run detail's claim, with the same answers: the line leaves and
 the banner says the time is on the board (or the under-review / excluded
-sentence); 55000, P0002 and any other failure show in the line in the error
-colour, announced, and the button works again. Pressed before the effort is
-known, the button turns to its spinner and waits: the claim is sent when the
-effort lands. A wait ends in words, never silently: the upload failed or the
-score did not arrive in the 10 reads ("Couldn't add your time to the board.
-Try again.", and a second press starts the reads again), or the server timed
-no such course ("This time can't be added to the board any more.", the line
-kept with its button off). Leaving the summary with a press still waiting
+sentence); 55000 and any other failure show in the line in the error colour,
+announced, and the button works again. After P0002 (the time is no longer
+the runner's to add, most often because it was added from run detail) the
+times are read again, as run detail does, and the line becomes that time's
+standing sentence with no button. Pressed before the effort is known, the
+button turns to its spinner and waits: the claim is sent when the effort
+lands, and a time the server already counts just shows its standing, never a
+refusal. A wait ends in words, never silently: "Couldn't add your time to
+the board. Try again." when the upload failed or the score did not arrive in
+the 10 reads, and "This time can't be added to the board any more." (line
+kept, button off) when the server timed no such course. Try again is a real
+retry: on a failed upload the press uploads the run again
+(`_retrySummarySync`, the same `saveRun` call the summary's sync makes, which
+also turns the summary's status to Synced) and then starts the reads; on a
+score that did not arrive it starts the reads again. Leaving the summary with a press still waiting
 sends nothing; the time stays private and claimable from the run's page, as
 does a line never pressed. A signed-out runner sees the time and no button.
 
@@ -3732,15 +3753,20 @@ These gate going live, not the code:
   an `unclaimed` time and leave its state and the log alone; a run holding
   an `unclaimed` time deletes cleanly.
 - Add to board on the phone's finished-run summary (issue #1661):
-  `test/finished_course_claims_test.dart` (13 tests, both twins): the line
+  `test/finished_course_claims_test.dart` (18 tests, both twins): the line
   from the phone before the upload, nothing for a run that covered no course,
   the server's time replacing the phone's and the claim, a press before the
   upload claiming when the effort lands, a failed claim kept and retried, a
-  closed course, a failed upload, reads that give up, a course the server did
-  not time, signed out, and the pane at 2x text;
-  `test/run_screen_live_course_test.dart` (3 added): a plain recording over a
+  closed course, a press on a failed upload uploading again (failing in words
+  each time it fails, claiming when it works, and asking the server when
+  there is no upload to retry), a time the server already counts reading as
+  on the board, a P0002 refusal re-reading the times, the short name on both
+  the phone's and the server's line, reads that give up, a course the server
+  did not time, signed out, and the pane at 2x text;
+  `test/run_screen_live_course_test.dart` (4 added): a plain recording over a
   nearby course ends on the line with no cue, one stopped short of it and a
-  chosen-course run show none.
+  chosen-course run show none, and a run that followed a course's route with
+  the course unread is not offered that course.
 - Add to board on web (issue #1661): `apps/web/src/lib/parks/course_claim.test.ts`
   (10 tests): which times are offered and which are chips, the three states a
   claim answers, the time leaving the line before the reload, and the wording

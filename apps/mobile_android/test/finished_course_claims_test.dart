@@ -74,12 +74,28 @@ class _Api extends ApiClient {
   }
 }
 
+/// Refuses every claim with P0002 and serves [current] as the run's times.
+class _SwitchingApi extends _Api {
+  _SwitchingApi()
+    : super(outcome: const PostgrestException(message: 'gone', code: 'P0002'));
+
+  List<Map<String, dynamic>> current = [_row()];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+    String runId,
+  ) async => current;
+}
+
 Widget _host(
   ApiClient? api, {
   bool synced = true,
   bool syncFailed = false,
-  List<CoveredCourse> covered = const [(name: _name, timeSeconds: 2892.4)],
+  List<CoveredCourse> covered = const [
+    (name: _name, timeSeconds: 2892.4, segmentId: null, routeId: null),
+  ],
   int pollAttempts = 3,
+  Future<void> Function()? retrySync,
   double textScale = 1,
   Size size = const Size(400, 600),
 }) => MaterialApp(
@@ -116,6 +132,7 @@ Widget _host(
                   covered: covered,
                   synced: synced,
                   syncFailed: syncFailed,
+                  retrySync: retrySync,
                   pollInterval: const Duration(seconds: 3),
                   pollAttempts: pollAttempts,
                 ),
@@ -261,14 +278,144 @@ void main() {
     tester,
   ) async {
     final api = _Api();
-    await tester.pumpWidget(_host(api, synced: false, syncFailed: true));
+    var retries = 0;
+    Future<void> retry() async {
+      retries++;
+      throw Exception('offline');
+    }
+
+    await tester.pumpWidget(
+      _host(api, synced: false, syncFailed: true, retrySync: retry),
+    );
     await tester.pump();
     await tester.tap(_add);
-    await tester.pump();
+    await _settle(tester);
+    expect(retries, 1);
     expect(_errorText, findsOneWidget);
     expect(api.scoredReads, 0);
     expect(api.claims, isEmpty);
     expect(find.text(_line), findsOneWidget);
+
+    await tester.tap(_add);
+    await _settle(tester);
+    expect(retries, 2, reason: 'Try again uploads again');
+  });
+
+  testWidgets('Try again after a failed upload uploads, then adds the time', (
+    tester,
+  ) async {
+    final api = _Api();
+    var synced = false;
+    late StateSetter rebuild;
+    Future<void> retry() async => rebuild(() => synced = true);
+
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          rebuild = setState;
+          return _host(
+            api,
+            synced: synced,
+            syncFailed: !synced,
+            retrySync: retry,
+          );
+        },
+      ),
+    );
+    await tester.pump();
+    await tester.tap(_add);
+    await _settle(tester);
+    expect(api.claims, ['effort-1']);
+    expect(_errorText, findsNothing);
+    expect(
+      find.text('Deep Run Park, 10 km: your time is on the board.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets(
+    'with no way to upload again, a tap on a failed upload still asks the '
+    'server, which a background sync may have reached',
+    (tester) async {
+      final api = _Api();
+      await tester.pumpWidget(_host(api, synced: false, syncFailed: true));
+      await tester.pump();
+      await tester.tap(_add);
+      await _settle(tester);
+      expect(api.scoredReads, 1);
+      expect(api.claims, ['effort-1']);
+      await tester.pump(const Duration(seconds: 5));
+    },
+  );
+
+  testWidgets(
+    'a time the server already counts says it is on the board: no button, '
+    'no "Not on the board", no refusal',
+    (tester) async {
+      final api = _Api(rows: [_row(state: 'ok')]);
+      await tester.pumpWidget(_host(api, synced: false));
+      await tester.pump();
+      await tester.tap(_add);
+      await tester.pump();
+      await tester.pumpWidget(_host(api));
+      await _settle(tester);
+      expect(
+        find.text('Deep Run Park, 10 km: your time is on the board.'),
+        findsOneWidget,
+      );
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.text('Not on the board'), findsNothing);
+      expect(find.textContaining("can't be added"), findsNothing);
+      expect(find.textContaining('You also ran'), findsNothing);
+      expect(api.claims, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a claim refused because the time was added elsewhere reads the times '
+    'again and says where it stands',
+    (tester) async {
+      final api = _SwitchingApi();
+      await tester.pumpWidget(_host(api));
+      await _settle(tester);
+      expect(_add, findsOneWidget);
+      api.current = [_row(state: 'ok')];
+      await tester.tap(_add);
+      await _settle(tester);
+      expect(api.claims, ['effort-1']);
+      expect(find.byType(OutlinedButton), findsNothing);
+      expect(
+        find.text('Deep Run Park, 10 km: your time is on the board.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('the lines use the short name, the phone\'s and the server\'s', (
+    tester,
+  ) async {
+    final api = _Api(
+      rows: [
+        {..._row(), 'course_short_name': 'Deep Run 10K', 'global_segment_id': 'seg-1'},
+      ],
+    );
+    const covered = [
+      (name: 'Deep Run 10K', timeSeconds: 2892.4, segmentId: 'seg-1', routeId: null),
+    ];
+    await tester.pumpWidget(_host(api, synced: false, covered: covered));
+    await tester.pump();
+    expect(find.text('You also ran Deep Run 10K in 48:12'), findsOneWidget);
+    await tester.tap(_add);
+    await tester.pump();
+    await tester.pumpWidget(_host(api, covered: covered));
+    await _settle(tester);
+    expect(api.claims, ['effort-1']);
+    expect(
+      find.text('Deep Run 10K: your time is on the board.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('a waiting tap fails in words when the upload then fails', (
