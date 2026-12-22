@@ -29,6 +29,8 @@ Future<void> _pump(
   List<({EventCourseTime time, String? name})>? times = const [],
   bool timesFailed = false,
   void Function(String runId)? onOpenRun,
+  VoidCallback? onRun,
+  bool runBusy = false,
 }) => tester.pumpWidget(
   MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -41,6 +43,8 @@ Future<void> _pump(
         times: times,
         timesFailed: timesFailed,
         onOpenRun: onOpenRun,
+        onRun: onRun,
+        runBusy: runBusy,
       ),
     ),
   ),
@@ -54,6 +58,33 @@ void main() {
     expect(find.text('Pocahontas State Park'), findsOneWidget);
     await tester.tap(find.byKey(const Key('event-park-course-link')));
     expect(opened, 1);
+  });
+
+  testWidgets('offers Run this course on an open course when the screen '
+      'passes the action', (tester) async {
+    var runs = 0;
+    await _pump(tester, _course(), onRun: () => runs++);
+    await tester.tap(find.widgetWithText(FilledButton, 'Run this course'));
+    expect(runs, 1);
+
+    await _pump(tester, _course());
+    expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+  });
+
+  testWidgets('never offers the run on a closed or seasonally closed course', (
+    tester,
+  ) async {
+    for (final status in ['closed', 'seasonal']) {
+      await _pump(tester, _course(status: status), onRun: () {});
+      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+    }
+  });
+
+  testWidgets('the run button is off while the course loads', (tester) async {
+    var runs = 0;
+    await _pump(tester, _course(), onRun: () => runs++, runBusy: true);
+    await tester.tap(find.byKey(const Key('event-park-course-run')));
+    expect(runs, 0);
   });
 
   testWidgets("shows the course's length only when the event gives none", (

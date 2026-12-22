@@ -1548,13 +1548,21 @@ void main() {
           },
         })!;
 
-    Future<void> pumpWith(WidgetTester tester, EventParkCourse? c) async {
+    Future<void> pumpWith(
+      WidgetTester tester,
+      EventParkCourse? c, {
+      String? viewerRsvp,
+    }) async {
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: EventDetailScreen(
-            social: _EventSocial(club: _club('member'), parkCourse: c),
+            social: _EventSocial(
+              club: _club('member'),
+              parkCourse: c,
+              viewerRsvp: viewerRsvp,
+            ),
             clubSlug: 'fake-slug',
             eventId: 'fake-event-id',
           ),
@@ -1580,6 +1588,29 @@ void main() {
           find.text(
               'This course is closed right now. Check the course page before you go.'),
           findsOneWidget);
+    });
+
+    _tallTest('offers Run this course to a runner who is going', (
+      tester,
+    ) async {
+      await pumpWith(tester, course('open'), viewerRsvp: 'going');
+      expect(find.byKey(const Key('event-park-course-run')), findsOneWidget);
+    });
+
+    _tallTest('does not offer the run to a runner who is not going', (
+      tester,
+    ) async {
+      await pumpWith(tester, course('open'));
+      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+      await pumpWith(tester, course('open'), viewerRsvp: 'maybe');
+      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+    });
+
+    _tallTest('does not offer the run on a closed course, going or not', (
+      tester,
+    ) async {
+      await pumpWith(tester, course('closed'), viewerRsvp: 'going');
+      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
     });
 
     _tallTest('shows nothing for an event naming no course', (tester) async {

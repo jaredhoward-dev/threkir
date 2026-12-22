@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart' show ApiClient;
+import 'package:core_models/core_models.dart'
+    show ParkCourseListing, ParkListing;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../adaptive_width.dart';
 import '../auth_error.dart';
+import '../event_park_course.dart';
+import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../preferences.dart';
@@ -15,13 +19,18 @@ import '../social_service.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/event_meet_point.dart';
+import '../widgets/event_park_course_block.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/section_scroll_view.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/unverified_tag.dart';
 import 'event_detail_screen.dart';
 import 'group_run_form_screen.dart';
+import 'park_courses_screen.dart'
+    show ParkCourseScreen, loadEventParkCourseIntoRecorder;
+import 'public_run_screen.dart';
 
 enum _Phase { loading, run, missing, failed }
 
@@ -56,6 +65,12 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
   bool _rsvpBusy = false;
   bool _deleting = false;
   ApiClient? _api;
+  List<({EventCourseTime time, String? name})>? _courseTimes;
+  bool _courseTimesFailed = false;
+  bool _loadingCourseRun = false;
+  final _open = SingleFlight();
+
+  ApiClient get _client => _api ??= widget.api ?? ApiClient();
 
   @override
   void initState() {
@@ -98,10 +113,68 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
         _meetPoint = point;
         _phase = event == null ? _Phase.missing : _Phase.run;
       });
+      if (event?.parkCourse != null) unawaited(_loadCourseTimes(event!));
     } catch (e) {
       debugPrint('GroupRunScreen load failed: $e');
       if (mounted) setState(() => _phase = _Phase.failed);
     }
+  }
+
+  /// An auxiliary read: a failure is a quiet line inside the course block.
+  Future<void> _loadCourseTimes(EventView e) async {
+    final instance = courseTimesOccurrence(
+      e.toRecurrence(),
+      e.hasLiveOccurrence ? e.nextInstanceStart : null,
+      DateTime.now(),
+    );
+    setState(() {
+      _courseTimes = null;
+      _courseTimesFailed = false;
+    });
+    try {
+      final times = await widget.social
+          .fetchEventCourseTimes(e.row.id, instance)
+          .timeout(kBackendLoadTimeout);
+      final names = times.isEmpty
+          ? const <String, ({String? name, String? avatarUrl})>{}
+          : await _client
+              .fetchGroupProfiles([for (final t in times) t.userId])
+              .timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() => _courseTimes = [
+            for (final t in times) (time: t, name: names[t.userId]?.name),
+          ]);
+    } catch (err) {
+      debugPrint('group run course times: read failed: $err');
+      if (mounted) setState(() => _courseTimesFailed = true);
+    }
+  }
+
+  Future<void> _openParkCourse(EventParkCourse course) async {
+    final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final api = _client;
+    ({ParkListing park, ParkCourseListing course})? found;
+    try {
+      found =
+          await api.fetchParkCourseById(course.id).timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('group run park course: open failed: $e');
+    }
+    if (!mounted) return;
+    final hit = found;
+    if (hit == null) {
+      showTopBanner(context, l10n.runDetailParkCourseOpenFailed);
+      return;
+    }
+    await navigator.push(MaterialPageRoute<void>(
+      settings: ScreenName.parkCourse.settings,
+      builder: (_) => ParkCourseScreen(
+        api: api,
+        listing: hit.park,
+        course: hit.course,
+      ),
+    ));
   }
 
   Future<void> _toggleGoing(EventView e) async {
@@ -247,7 +320,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
             menuOnly: true,
             onPressed: () => showReportSheet(
               context,
-              api: _api ??= widget.api ?? ApiClient(),
+              api: _client,
               targetKind: 'event',
               targetId: e.row.id,
             ),
@@ -309,6 +382,34 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 style: muted,
               ),
             ),
+            if (e.parkCourse case final course?) ...[
+              const SizedBox(height: 8),
+              EventParkCourseBlock(
+                course: course,
+                ownDistanceM: e.row.distanceM,
+                onOpen: () => _open.openOnce(() => _openParkCourse(course)),
+                onRun: going && e.hasLiveOccurrence
+                    ? () => loadEventParkCourseIntoRecorder(
+                          context,
+                          api: _client,
+                          courseId: course.id,
+                          busy: (v) {
+                            if (mounted) setState(() => _loadingCourseRun = v);
+                          },
+                        )
+                    : null,
+                runBusy: _loadingCourseRun,
+                times: _courseTimes,
+                timesFailed: _courseTimesFailed,
+                onOpenRun: (runId) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: ScreenName.publicRun.settings,
+                    builder: (_) =>
+                        PublicRunScreen(api: _client, runId: runId),
+                  ),
+                ),
+              ),
+            ],
             SectionHeader(label: l10n.groupRunPlaceLabel),
             if (e.row.meetLabel case final label?)
               Text(label,

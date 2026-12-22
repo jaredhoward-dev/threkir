@@ -43,7 +43,8 @@ import '../widgets/course_lines_map.dart';
 import '../widgets/error_state.dart';
 import '../widgets/event_meet_point.dart';
 import 'group_run_screen.dart';
-import 'park_courses_screen.dart' show ParkCourseScreen;
+import 'park_courses_screen.dart'
+    show ParkCourseScreen, loadEventParkCourseIntoRecorder;
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
@@ -259,6 +260,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// The course block's times (issue #1627); null while they load.
   List<({EventCourseTime time, String? name})>? _courseTimes;
   bool _courseTimesFailed = false;
+  bool _loadingCourseRun = false;
   int _courseTimesSeq = 0;
 
   @override
@@ -1655,6 +1657,17 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open
                     .openOnce(() => _openParkCourse(e.parkCourse!)),
+                onRun: _currentRsvp(e) == 'going' && _canRsvp
+                    ? () => loadEventParkCourseIntoRecorder(
+                          context,
+                          api: _api ??= ApiClient(),
+                          courseId: e.parkCourse!.id,
+                          busy: (v) {
+                            if (mounted) setState(() => _loadingCourseRun = v);
+                          },
+                        )
+                    : null,
+                runBusy: _loadingCourseRun,
                 times: _courseTimes,
                 timesFailed: _courseTimesFailed,
                 onOpenRun: (runId) => Navigator.of(context).push(
