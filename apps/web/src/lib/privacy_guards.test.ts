@@ -382,7 +382,7 @@ test('run delete sites sweep the smoothed-position sidecar with the track', () =
 		'deleteRun (web) must add smoothedSidecarPath(user_id, id) to the runs-bucket removal.',
 	);
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRunById\([\s\S]*?\n {2}\}/,
+		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
 	);
 	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
 	assert.match(
@@ -405,7 +405,7 @@ test('run delete sites sweep the map-matched track with the track', () => {
 		'deleteRun (web) must add `{user_id}/{run_id}.matched.json.gz` to the runs-bucket removal.',
 	);
 	const apiClient = read('../../packages/api_client/lib/src/api_client.dart').match(
-		/Future<void> deleteRunById\([\s\S]*?\n {2}\}/,
+		/Future<void> deleteRunById\([\s\S]*?\n {2}\}\n/,
 	);
 	assert.ok(apiClient, 'Could not locate deleteRunById in api_client.dart');
 	assert.match(
