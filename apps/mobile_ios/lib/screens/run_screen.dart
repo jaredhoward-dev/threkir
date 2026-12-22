@@ -133,7 +133,17 @@ import '../widgets/course_timing_cue.dart';
 import '../widgets/finished_course_claims.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
-import '../nearby_courses.dart' show NearbyCourseRead, readNearbyCourses;
+import '../event_course_run_offer.dart'
+    show
+        eventCourseOfferedOnIdleRun,
+        eventCourseRunAfter,
+        eventCourseRunIdleLead;
+import '../nearby_courses.dart'
+    show
+        GroupRunCourse,
+        GroupRunCourseRead,
+        NearbyCourseRead,
+        readNearbyCourses;
 import '../walk_in.dart' show DirectionsEnd;
 import '../long_course_rate.dart';
 import '../widgets/route_picker_sheet.dart';
@@ -1650,6 +1660,45 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final api = widget.apiClient;
     if (api == null || _raceCourse != null) return null;
     return (lat, lng) => readNearbyCourses(api, lat, lng);
+  }
+
+  /// The read behind the idle page's group run course (#1627): the soonest
+  /// group run on an open course the runner is going to and could be
+  /// starting now. None without a backend, or with a race loaded.
+  GroupRunCourseRead? get _preRunGroupRunRead {
+    final api = widget.apiClient;
+    if (api == null || _raceCourse != null) return null;
+    return () async {
+      final going = await widget.social
+          .fetchGoingOccurrences(
+            window: eventCourseRunIdleLead,
+            startedWithin: eventCourseRunAfter,
+          )
+          .timeout(kBackendLoadTimeout);
+      final now = DateTime.now();
+      for (final event in going) {
+        final course = event.parkCourse;
+        if (course == null ||
+            !eventCourseOfferedOnIdleRun(
+              start: event.nextInstanceStart,
+              courseStatus: course.status,
+              now: now,
+            )) {
+          continue;
+        }
+        // The event carries the course's name and status, not its route.
+        final found = await api
+            .fetchParkCourseById(course.id)
+            .timeout(kBackendLoadTimeout);
+        if (found == null) return null;
+        return GroupRunCourse(
+          listing: found.course,
+          eventTitle: event.row.title,
+          startsAt: event.nextInstanceStart,
+        );
+      }
+      return null;
+    };
   }
 
   bool _nearbyCourseLoading = false;
@@ -6740,6 +6789,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       courseWalkIn: _courseWalkIn,
                       glanceCourses: _glanceCourses,
                       nearbyCourses: _preRunCourseRead,
+                      groupRunCourse: _preRunGroupRunRead,
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,

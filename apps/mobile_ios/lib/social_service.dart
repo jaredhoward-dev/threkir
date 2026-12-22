@@ -2075,21 +2075,34 @@ class SocialService extends ChangeNotifier {
   /// hours. Used by the Run tab's "upcoming event" card. Returns the nearest
   /// one that has not been called off. Mirrors web's `fetchNextRsvpedEvent`.
   Future<EventView?> fetchNextRsvpedEvent({Duration window = const Duration(hours: 48)}) async {
+    final going = await fetchGoingOccurrences(window: window);
+    return going.isEmpty ? null : going.first;
+  }
+
+  /// The occurrences the current user is going to that start within [window]
+  /// from now, or started no more than [startedWithin] ago, soonest first,
+  /// without the ones called off. Each view's `nextInstanceStart` is the
+  /// occurrence answered for.
+  Future<List<EventView>> fetchGoingOccurrences({
+    required Duration window,
+    Duration startedWithin = Duration.zero,
+  }) async {
     final uid = _uid;
-    if (uid == null) return null;
+    if (uid == null) return const [];
     final now = DateTime.now();
+    final from = now.subtract(startedWithin);
     final end = now.add(window);
     final rsvps = await _c
         .from('event_attendees')
         .select('event_id, instance_start, status, events($_eventSelectCols)')
         .eq('user_id', uid)
         .eq('status', 'going')
-        .gte('instance_start', instanceStartKey(now))
+        .gte('instance_start', instanceStartKey(from))
         .lte('instance_start', instanceStartKey(end))
         .order('instance_start', ascending: true)
         .limit(_rsvpCandidateLimit);
     final rows = (rsvps as List).cast<Map<String, dynamic>>();
-    if (rows.isEmpty) return null;
+    if (rows.isEmpty) return const [];
 
     // An RSVP row survives its occurrence being called off — the organiser can
     // reinstate it — so the card has to subtract `event_exceptions` itself
@@ -2097,8 +2110,9 @@ class SocialService extends ChangeNotifier {
     // a run of cancellations: show nothing rather than a cancelled event.
     final cancelledByEvent = await fetchCancelledInstancesForEvents(
       [for (final r in rows) r['event_id'] as String],
-      now,
+      from,
     );
+    final out = <EventView>[];
     for (final row in rows) {
       final event = row['events'] as Map<String, dynamic>?;
       if (event == null) continue;
@@ -2109,16 +2123,16 @@ class SocialService extends ChangeNotifier {
       if (instance == null) continue;
       final cancelled = cancelledByEvent[row['event_id'] as String] ?? const [];
       if (isOccurrenceCancelled(cancelled, instance)) continue;
-      return EventView(
+      out.add(EventView(
         row: EventRow.fromJson(event),
         byday: _parseByday(event['recurrence_byday']),
         attendeeCount: 0, // not needed for the card
         viewerRsvp: 'going',
         nextInstanceStart: instance,
         parkCourse: parseEventParkCourse(event['park_course']),
-      );
+      ));
     }
-    return null;
+    return out;
   }
 
   Future<List<EventView>> _enrichEvents(List<dynamic> rawRows) async {

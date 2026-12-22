@@ -126,3 +126,45 @@ List<({NearbyCourseStart course, double distanceM})> coursesStartingAt(
   });
   return out;
 }
+
+/// The course of a group run the runner is going to (#1627), offered on the
+/// idle Run page wherever they stand.
+class GroupRunCourse {
+  const GroupRunCourse({
+    required this.listing,
+    required this.eventTitle,
+    required this.startsAt,
+  });
+
+  final ParkCourseListing listing;
+  final String eventTitle;
+  final DateTime startsAt;
+}
+
+/// Reads the group run course to offer now, null when there is none; throws
+/// on a failed read.
+typedef GroupRunCourseRead = Future<GroupRunCourse?> Function();
+
+/// A course the idle Run page offers: one starting where the runner stands
+/// ([distanceM] to its start line), or the course of [groupRun], the group
+/// run they are going to.
+typedef PreRunCourseOffer = ({
+  NearbyCourseStart course,
+  double? distanceM,
+  String? groupRun,
+});
+
+/// The offers the chip and its picker share: the group run's course first,
+/// then the courses starting here, a course never twice.
+List<PreRunCourseOffer> preRunCourseOffers({
+  required NearbyCourseStart? groupRunCourse,
+  required String? groupRun,
+  required List<({NearbyCourseStart course, double distanceM})> nearby,
+}) =>
+    [
+      if (groupRunCourse != null && groupRun != null)
+        (course: groupRunCourse, distanceM: null, groupRun: groupRun),
+      for (final n in nearby)
+        if (n.course.id != groupRunCourse?.id || groupRun == null)
+          (course: n.course, distanceM: n.distanceM, groupRun: null),
+    ];

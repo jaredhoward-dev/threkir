@@ -35175,6 +35175,43 @@
       }
     }
   },
+  "runGroupRunCourseLabel": "{name} · {event}",
+  "@runGroupRunCourseLabel": {
+    "description": "Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "runGroupRunCourseA11y": "Run {name}, the course of {event}, the group run you are going to.",
+  "@runGroupRunCourseA11y": {
+    "description": "Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "runCourseOffersA11y": "{count, plural, one{{count} course} other{{count} courses}} to choose from. Choose one to run.",
+  "@runCourseOffersA11y": {
+    "description": "Screen reader label of the idle Run page's course chip, a button, when it offers two or more courses and one of them is the course of a group run the runner is going to rather than one that starts where they stand; it opens a list to choose from.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runCourseOffersTitle": "Choose a course",
+  "@runCourseOffersTitle": {
+    "description": "Title of the sheet listing the courses the idle Run page offers when one of them is the course of a group run the runner is going to; the other rows are park courses that start where the runner stands."
+  },
   "runNearbyCoursesCount": "{count, plural, one{{count} course} other{{count} courses}}",
   "@runNearbyCoursesCount": {
     "description": "Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.",
