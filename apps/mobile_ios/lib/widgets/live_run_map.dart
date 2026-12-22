@@ -17,7 +17,8 @@ import '../tile_cache.dart';
 import '../course_gates.dart' show CourseGate;
 import '../gate_crossing.dart' show Gate;
 import 'course_lines_map.dart' show courseGateLayers;
-import 'park_course_map.dart' show courseGateBoxLayers, courseWalkInLayer;
+import 'park_course_map.dart'
+    show courseGateBoxLayers, courseStartBoxLayers, courseWalkInLayer;
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'route_ahead_layer.dart';
@@ -725,6 +726,7 @@ class LiveRunMap extends StatefulWidget {
     this.courseStartGate,
     this.courseFinishGate,
     this.courseBoxes,
+    this.offeredCourseBoxes = const [],
     this.courseWalkIn,
     this.keepInView,
     this.liveCheckpoints = const [],
@@ -869,6 +871,10 @@ class LiveRunMap extends StatefulWidget {
 
   /// A park course's start and finish boxes, drawn as its course page does.
   final ({Gate start, Gate finish})? courseBoxes;
+
+  /// The boxes of park courses offered to the runner and not chosen (#1661):
+  /// only each one's start box is drawn.
+  final List<({Gate start, Gate finish})> offeredCourseBoxes;
 
   /// A park course's stored walk to its start line, drawn dashed under the
   /// course as its page draws it. It takes the place of the straight pointer
@@ -1076,18 +1082,28 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
   List<Widget> _courseBoxLayers(BuildContext context, bool darkBasemap) {
     final b = widget.courseBoxes;
-    if (b == null) return const [];
+    final offered = widget.offeredCourseBoxes;
+    if (b == null && offered.isEmpty) return const [];
     try {
       final l10n = AppLocalizations.of(context);
-      return courseGateBoxLayers(
-        start: b.start,
-        finish: b.finish,
-        darkBasemap: darkBasemap,
-        startLabel: l10n.parksLegendStart,
-        finishLabel: l10n.parksLegendFinish,
-        bothLabel: l10n.parksLegendStartFinish,
-        centreLng: _boxesCentreLng(b),
-      );
+      return [
+        ...courseStartBoxLayers(
+          courses: offered,
+          darkBasemap: darkBasemap,
+          startLabel: l10n.parksLegendStart,
+          bothLabel: l10n.parksLegendStartFinish,
+        ),
+        if (b != null)
+          ...courseGateBoxLayers(
+            start: b.start,
+            finish: b.finish,
+            darkBasemap: darkBasemap,
+            startLabel: l10n.parksLegendStart,
+            finishLabel: l10n.parksLegendFinish,
+            bothLabel: l10n.parksLegendStartFinish,
+            centreLng: _boxesCentreLng(b),
+          ),
+      ];
     } catch (e) {
       debugPrint('live run map: course boxes failed: $e');
       return const [];

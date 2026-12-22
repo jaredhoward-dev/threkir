@@ -745,7 +745,11 @@ void main() {
       expect(find.bySemanticsLabel('Run Deep Run 10K. Its start is 56 m away.'),
           findsOneWidget);
       expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
-      expect(map(tester).courseBoxes?.start.lat, 37.4205);
+      expect(map(tester).courseBoxes, isNull,
+          reason: 'a finish box is drawn for a chosen course only');
+      expect(map(tester).offeredCourseBoxes.single.start.lat, 37.4205);
+      expect(find.byKey(const ValueKey('course-start-boxes')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-boxes')), findsNothing);
       expect(map(tester).keepInView, isNull);
       expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
       expect(ran, isEmpty);
@@ -775,7 +779,13 @@ void main() {
       expect(
           find.bySemanticsLabel('2 courses start here. Choose one to run.'),
           findsOneWidget);
-      expect(map(tester).courseBoxes?.start.lat, 37.4205);
+      expect(map(tester).courseBoxes, isNull);
+      expect([for (final b in map(tester).offeredCourseBoxes) b.start.lat],
+          [37.4205, 37.4207],
+          reason: 'every offered course has its start box on the map');
+      final drawn = tester.widget<PolygonLayer>(
+          find.byKey(const ValueKey('course-start-boxes')));
+      expect(drawn.polygons, hasLength(2));
 
       await tester.tap(find.byKey(chip));
       await tester.pump();

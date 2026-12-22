@@ -1772,8 +1772,11 @@ because a course is something you go and do, not a stretch you happen to run.
 - **The idle Run page's course chip** (mobile, issues #1661 and #1662,
   decisions § 3131): with nothing chosen and a current fix in a course's
   start box or within 100 m of its start line, the map preview draws that
-  course's boxes and offers it by its short name with **Run it**; two or
-  more read "2 courses" and open a picker (name, distance, laps, how far).
+  course's start box and offers it by its short name with **Run it**; two or
+  more read "2 courses" and open a picker (name, distance, laps, how far),
+  and every offered course's start box is on the map (#1661 § 1, decisions
+  § 3145). A finish box standing apart from its start is drawn only for the
+  course the runner picks.
   A tap follows the course's route as Run this course does (the chip shows
   it loading; a run started meanwhile follows it when it lands), so the run
   has chosen the course and is timed,

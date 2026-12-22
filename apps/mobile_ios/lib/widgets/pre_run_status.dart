@@ -928,11 +928,6 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
       groupRun: groupRun?.title,
       nearby: nearby,
     );
-    final offered = offers.isEmpty ? null : offers.first.course;
-    final mapBoxes = boxes ??
-        (offered == null
-            ? null
-            : (start: offered.start, finish: offered.finish));
     final RunGlanceView view = (
       lat: position.latitude,
       lng: position.longitude,
@@ -955,7 +950,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               showRouteEnds: true,
               routeArrows: true,
               offlinePackRouteId: widget.offlinePackRouteId,
-              courseBoxes: mapBoxes,
+              courseBoxes: boxes,
+              offeredCourseBoxes: [
+                for (final o in offers)
+                  (start: o.course.start, finish: o.course.finish),
+              ],
               courseWalkIn: widget.courseWalkIn,
               keepInView: startInView
                   ? Waypoint(lat: boxes!.start.lat, lng: boxes.start.lng)
