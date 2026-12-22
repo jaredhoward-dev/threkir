@@ -18,6 +18,7 @@ import '../lib/ble_treadmill.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -129,6 +130,65 @@ class _LiveApi extends ApiClient {
   @override
   Future<void> concludeLiveBroadcast(String runId) async {
     calls.add('conclude');
+  }
+}
+
+/// Signed in beside the start line of one park course, whose route is theirs
+/// to read whole.
+class _CourseApi extends _LiveApi {
+  final List<String> routeReads = [];
+
+  @override
+  Future<List<cm.ParkCourseListing>> fetchParkCoursesStartingIn({
+    required double minLat,
+    required double minLng,
+    required double maxLat,
+    required double maxLng,
+  }) async =>
+      [
+        cm.ParkCourseListing(
+          course: cm.ParkCourseRow.fromJson({
+            'id': 'c1',
+            'park_id': 'p1',
+            'global_segment_id': 's1',
+            'route_id': _loop.id,
+            'slug': 'river-loop',
+            'short_name': 'River 5K',
+            'course_shape': 'loop',
+            'status': 'open',
+            'geometry_source': 'osm',
+            'seasonal_closures': const <dynamic>[],
+            'checkpoints': const <dynamic>[],
+            'created_at': '2026-11-20T00:00:00Z',
+          }),
+          segment: cm.GlobalSegmentRow.fromJson({
+            'id': 's1',
+            'name': 'River Park, 5 km',
+            'waypoints': [
+              {'lat': 47.3703, 'lng': 8.54},
+              {'lat': 47.3743, 'lng': 8.54},
+            ],
+            'distance_m': 5000,
+            'surface': 'trail',
+            'is_active': true,
+            'created_at': '2026-11-20T00:00:00Z',
+            'start_gate_lat': 47.3703,
+            'start_gate_lng': 8.54,
+            'start_gate_bearing_deg': 0,
+            'start_gate_half_width_m': 15,
+            'end_gate_lat': 47.3703,
+            'end_gate_lng': 8.54,
+            'end_gate_bearing_deg': 0,
+            'end_gate_half_width_m': 15,
+          }),
+        ),
+      ];
+
+  @override
+  Future<({cm.Route? route, String? ownerId})> fetchRouteById(
+      String routeId) async {
+    routeReads.add(routeId);
+    return (route: _loop, ownerId: userId);
   }
 }
 
@@ -1105,6 +1165,32 @@ void main() {
           reason: 'docked, the centre button is the Start');
       await unmount(tester);
     });
+  });
+
+  // Issue #1661: near a start line the page offers the course, and only the
+  // tap chooses it, through the course page's Run this course.
+  testWidgets('the nearby course chip hands its course to Run this course',
+      (tester) async {
+    addTearDown(() => pendingArmRunWithRoute.value = null);
+    final api = _CourseApi();
+    await pumpRunScreen(tester, api: api);
+    const chip = ValueKey('pre-run-nearby-chip');
+    await pumpUntil(tester, () => geolocator._positions?.hasListener == true,
+        describe: 'the idle page listening for fixes');
+    geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+    await pumpUntil(tester, () => find.byKey(chip).evaluate().isNotEmpty,
+        describe: 'the nearby course chip');
+    expect(find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
+        findsOneWidget);
+    expect(api.routeReads, isEmpty);
+    expect(pendingArmRunWithRoute.value, isNull);
+
+    await tester.tap(find.byKey(chip));
+    await pumpUntil(tester, () => pendingArmRunWithRoute.value != null,
+        describe: 'the course handed to the recorder');
+    expect(api.routeReads, [_loop.id]);
+    expect(pendingArmRunWithRoute.value?.id, _loop.id);
+    await unmount(tester);
   });
 }
 
