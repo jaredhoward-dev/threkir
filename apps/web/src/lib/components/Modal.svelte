@@ -1,3 +1,9 @@
+<script lang="ts" module>
+	// Open modals, oldest first. Each listens on the window, so without this a
+	// key pressed in a confirm would also close the form it was asked from.
+	const openModals: symbol[] = [];
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -55,11 +61,14 @@
 	$effect(() => {
 		if (!open) return;
 		// Save focus + lock body scroll while open. Restore both on close.
+		const self = Symbol();
+		openModals.push(self);
 		prevFocus = document.activeElement as HTMLElement | null;
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 
 		const onKey = (e: KeyboardEvent) => {
+			if (openModals.at(-1) !== self) return;
 			if (e.key === 'Escape') {
 				e.stopPropagation();
 				onclose();
@@ -121,6 +130,7 @@
 		queueMicrotask(() => dialogEl?.focus());
 
 		return () => {
+			openModals.splice(openModals.indexOf(self), 1);
 			window.removeEventListener('keydown', onKey);
 			document.body.style.overflow = prevOverflow;
 			if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus();
