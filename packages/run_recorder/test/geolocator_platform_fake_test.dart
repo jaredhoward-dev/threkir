@@ -19,6 +19,8 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
   // [permissionState] so simple tests don't need to set both.
   LocationPermission? requestPermissionResult;
 
+  void Function()? onRequestPermission;
+
   StreamController<Position>? _positions;
   Stream<Position> get positions => _positions!.stream;
   int subscriptionsOpened = 0;
@@ -43,6 +45,7 @@ class _FakeGeolocatorPlatform extends GeolocatorPlatform {
 
   @override
   Future<LocationPermission> requestPermission() async {
+    onRequestPermission?.call();
     final result = requestPermissionResult ?? permissionState;
     permissionState = result;
     return result;
@@ -139,6 +142,33 @@ void main() {
 
   tearDown(() async {
     await fake.dispose();
+  });
+
+  group('RunRecorder.prepare(indoor: true)', () {
+    test('opens no position stream, even where location works', () async {
+      final r = RunRecorder();
+      await r.prepare(indoor: true);
+      expect(r.prepared, isTrue);
+      expect(fake.subscriptionsOpened, 0);
+      r.begin();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(fake.subscriptionsOpened, 0);
+      final run = await r.stop();
+      expect(run.track, isEmpty);
+      r.dispose();
+    });
+
+    test('asks for no permission and reports no error with location denied',
+        () async {
+      fake.permissionState = LocationPermission.denied;
+      var asked = 0;
+      fake.onRequestPermission = () => asked++;
+      final r = RunRecorder();
+      await r.prepare(indoor: true);
+      expect(asked, 0);
+      expect(r.prepared, isTrue);
+      r.dispose();
+    });
   });
 
   group('RunRecorder.prepare — error paths', () {

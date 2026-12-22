@@ -3031,7 +3031,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Con una vista despejada del cielo, el GPS obtiene la posición antes.';
+      'Con una vista despejada del cielo, el GPS obtiene la posición antes. Ya puedes empezar: la ruta y la distancia comienzan con la primera posición.';
+
+  @override
+  String get runPreRunSearchingCanStart => 'Buscando GPS · ya puedes empezar';
+
+  @override
+  String get runPreRunIndoorsLink => '¿Corres en interiores?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Carrera en interiores: GPS apagado, distancia según tus pasos';
+
+  @override
+  String get runPreRunIndoorsArmedBelt =>
+      'Carrera en interiores: distancia según la cinta de correr';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Carrera en interiores: solo tiempo hasta que permitas el acceso a «Actividad física»';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Deshacer';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -13215,6 +13236,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get liveRunMapApproximateLocation =>
       'La ubicación exacta está desactivada — el mapa no puede mostrar dónde estás';
+
+  @override
+  String get liveRunMapIndoor =>
+      'Carrera en interiores: el GPS está apagado, así que no hay mapa';
 
   @override
   String get liveRunMapRecentre => 'Centrar en mi ubicación';

@@ -691,6 +691,11 @@ class LiveRunMap extends StatefulWidget {
   /// precision on; the run screen's strip carries the settings action.
   final bool approximateLocation;
 
+  /// The runner chose an indoor run before Start, so the recorder opened no
+  /// position stream: the empty map says that instead of waiting for a fix
+  /// that is not coming.
+  final bool indoor;
+
   const LiveRunMap({
     super.key,
     required this.track,
@@ -715,6 +720,7 @@ class LiveRunMap extends StatefulWidget {
     this.coarsePosition = false,
     this.weakPosition = false,
     this.approximateLocation = false,
+    this.indoor = false,
     this.courseMarkers = const [],
     this.courseStartGate,
     this.courseFinishGate,
@@ -1871,17 +1877,20 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
     // No GPS fix yet and no planned route — wait for GPS
     if (currentLatLng == null && plannedLatLngs.isEmpty) {
-      if (widget.approximateLocation) {
+      if (widget.indoor || widget.approximateLocation) {
+        final l10n = AppLocalizations.of(context);
         return Center(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.location_disabled),
+                Icon(widget.indoor ? Icons.roofing : Icons.location_disabled),
                 const SizedBox(height: 12),
                 Text(
-                  AppLocalizations.of(context).liveRunMapApproximateLocation,
+                  widget.indoor
+                      ? l10n.liveRunMapIndoor
+                      : l10n.liveRunMapApproximateLocation,
                   textAlign: TextAlign.center,
                 ),
               ],

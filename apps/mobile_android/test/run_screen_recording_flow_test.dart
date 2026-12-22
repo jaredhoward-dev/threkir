@@ -200,6 +200,22 @@ class _DeniedGeolocatorPlatform extends _FakeGeolocatorPlatform {
   }
 }
 
+/// Geolocator fake whose grant can be taken away mid-test.
+class _RevocableGeolocatorPlatform extends _FakeGeolocatorPlatform {
+  bool revoked = false;
+  int requests = 0;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      revoked ? LocationPermission.denied : LocationPermission.always;
+
+  @override
+  Future<LocationPermission> requestPermission() async {
+    requests++;
+    return checkPermission();
+  }
+}
+
 /// Geolocator fake granting only approximate location (iOS Precise Location
 /// off / Android approximate only), and declining iOS's temporary
 /// full-accuracy prompt.
@@ -2017,6 +2033,114 @@ void main() {
 
       await unmountScreen(tester);
       await denied.dispose();
+    });
+
+    // #1662: the indoor run is chosen on the idle page, before Start.
+    Future<void> armIndoor(WidgetTester tester) async {
+      final link = find.byKey(const ValueKey('pre-run-indoors'));
+      for (var i = 0; i < 5 && link.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byKey(const ValueKey('pre-run-indoors-armed')),
+          findsOneWidget);
+    }
+
+    recordingWidgetTest('Running indoors? before Start records an indoor run '
+        'that takes no fix and asks nothing at Stop', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final runStore = await pumpCapturing(tester);
+      await armIndoor(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(find.text('Start without GPS?'), findsNothing);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(find.text('Waiting for GPS…'), findsNothing,
+          reason: 'no fix is coming to a run that asked for none');
+      expect(find.text('Indoor run: GPS is off, so there is no map'),
+          findsOneWidget);
+
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+
+      await holdFinish(tester);
+      tester.takeException();
+
+      expect(find.text('No distance recorded'), findsNothing,
+          reason: 'an indoor run was chosen before Start');
+      expect(runStore.captured, hasLength(1));
+      final saved = runStore.captured.single as cm.Run;
+      expect(saved.track, isEmpty,
+          reason: 'a fix through a window is not this run\'s distance');
+      expect(saved.distanceMetres, 0);
+      expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('an armed indoor run starts with location refused, '
+        'with no prompt and no "Start without GPS?"', (tester) async {
+      final gps = _RevocableGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpCapturing(tester);
+      await armIndoor(tester);
+      gps.revoked = true;
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(gps.requests, 0);
+      expect(find.text('Start without GPS?'), findsNothing);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(gps.requests, 0, reason: 'the recorder asks for nothing either');
+      expect(
+        find.text('No GPS — tracking will start when Location is on.'),
+        findsNothing,
+      );
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('Undo before Start puts the GPS run back',
+        (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final runStore = await pumpCapturing(tester);
+      await armIndoor(tester);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsOneWidget);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await countIntoRecording(tester);
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      await holdFinish(tester);
+      tester.takeException();
+
+      final saved = runStore.captured.single as cm.Run;
+      expect(saved.track, isNotEmpty);
+      expect(saved.metadata?[cm.MetadataKeys.indoor], isNull);
+
+      await unmountScreen(tester);
+      await gps.dispose();
     });
 
     recordingWidgetTest('a GPS run that ends with no fix asks, and Discard saves '

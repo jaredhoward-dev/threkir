@@ -4769,11 +4769,47 @@ abstract class AppLocalizations {
   /// **'Searching for GPS…'**
   String get runPreRunSearching;
 
-  /// Idle Run page: hint under Searching for GPS
+  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix
   ///
   /// In en, this message translates to:
-  /// **'A clear view of the sky gets a fix faster.'**
+  /// **'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.'**
   String get runPreRunSearchingHint;
+
+  /// Idle Run page map chip while location is on and no current GPS fix has arrived: Start is safe to press, the run begins and GPS joins when it finds the runner
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for GPS · you can start now'**
+  String get runPreRunSearchingCanStart;
+
+  /// Idle Run page: a one-line button shown while GPS is searching; tapping it makes the next run an indoor run before Start
+  ///
+  /// In en, this message translates to:
+  /// **'Running indoors?'**
+  String get runPreRunIndoorsLink;
+
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired; GPS is not used and distance is estimated from steps
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: GPS off, distance from your steps'**
+  String get runPreRunIndoorsArmed;
+
+  /// Idle Run page: the runner chose an indoor run and a treadmill is paired; distance comes from its belt
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: distance from your treadmill'**
+  String get runPreRunIndoorsArmedBelt;
+
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired, and Android's Physical activity permission is not granted, so no steps can be counted and the run would record time with no distance
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: time only until Physical activity access is allowed'**
+  String get runPreRunIndoorsArmedNoSteps;
+
+  /// Idle Run page: button that takes back the indoor run choice before Start
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get runPreRunIndoorsUndo;
 
   /// Idle Run page map chip: a GPS fix is arriving but is too coarse for the recorder to keep; accuracy is a formatted length such as 35 m
   ///
@@ -20396,6 +20432,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Precise location is off — the map can\'t show where you are'**
   String get liveRunMapApproximateLocation;
+
+  /// Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: GPS is not used, so no position will arrive
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: GPS is off, so there is no map'**
+  String get liveRunMapIndoor;
 
   /// Tooltip on the re-centre map button
   ///

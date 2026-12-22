@@ -3035,7 +3035,28 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Freie Sicht zum Himmel beschleunigt die Ortung.';
+      'Freie Sicht zum Himmel beschleunigt die Ortung. Du kannst jetzt starten: Route und Distanz beginnen mit der ersten Ortung.';
+
+  @override
+  String get runPreRunSearchingCanStart =>
+      'GPS wird gesucht · du kannst jetzt starten';
+
+  @override
+  String get runPreRunIndoorsLink => 'Läufst du drinnen?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Indoor-Lauf: GPS aus, Distanz aus deinen Schritten';
+
+  @override
+  String get runPreRunIndoorsArmedBelt => 'Indoor-Lauf: Distanz vom Laufband';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Indoor-Lauf: nur Zeit, bis der Zugriff auf „Körperliche Aktivität“ erlaubt ist';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Rückgängig';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -13224,6 +13245,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get liveRunMapApproximateLocation =>
       'Genauer Standort ist aus — die Karte kann deine Position nicht anzeigen';
+
+  @override
+  String get liveRunMapIndoor =>
+      'Indoor-Lauf: GPS ist aus, daher gibt es keine Karte';
 
   @override
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';

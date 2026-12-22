@@ -600,6 +600,11 @@ class RunRecorder {
   /// run has learned one is still step-filled: the caller persists
   /// [strideMetres] per runner and activity and passes it back here. Out of
   /// range or null means no seed.
+  ///
+  /// [indoor] is the runner saying before Start that this run has no sky:
+  /// no position stream is opened, no permission is asked and the retry
+  /// loop stays off, so a fix that leaks through a window cannot turn the
+  /// run into a GPS one. The clock, laps and a treadmill belt work as usual.
   Future<void> prepare({
     Route? route,
     int distanceFilterMetres = 3,
@@ -608,6 +613,7 @@ class RunRecorder {
     LocationAccuracy accuracy = LocationAccuracy.bestForNavigation,
     double accuracyGateMetres = kDefaultAccuracyGateMetres,
     double? initialStrideM,
+    bool indoor = false,
   }) async {
     if (_disposed) {
       throw StateError('RunRecorder.prepare() called after dispose()');
@@ -653,6 +659,12 @@ class RunRecorder {
     _preciseLocationOff = false;
     _resetTreadmill();
     _prepared = true;
+
+    if (indoor) {
+      _gpsRetryTimer?.cancel();
+      _gpsRetryTimer = null;
+      return;
+    }
 
     // Start the self-healing retry loop regardless of whether GPS is
     // available right now. If the user has Location off at the start of

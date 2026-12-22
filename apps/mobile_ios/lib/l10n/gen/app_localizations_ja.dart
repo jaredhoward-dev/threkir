@@ -2845,7 +2845,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPreRunSearching => 'GPSを検索しています…';
 
   @override
-  String get runPreRunSearchingHint => '空が開けた場所のほうが早く測位できます。';
+  String get runPreRunSearchingHint =>
+      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。ルートと距離は最初の測位から記録されます。';
+
+  @override
+  String get runPreRunSearchingCanStart => 'GPSを検索中 · 今すぐスタートできます';
+
+  @override
+  String get runPreRunIndoorsLink => '屋内で走りますか？';
+
+  @override
+  String get runPreRunIndoorsArmed => '屋内ラン：GPSオフ、距離は歩数から計算します';
+
+  @override
+  String get runPreRunIndoorsArmedBelt => '屋内ラン：距離はトレッドミルから取得します';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      '屋内ラン：「身体活動」へのアクセスを許可するまで時間のみ記録します';
+
+  @override
+  String get runPreRunIndoorsUndo => '元に戻す';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -12305,6 +12325,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get liveRunMapApproximateLocation => '正確な位置情報がオフです — 地図に現在地を表示できません';
+
+  @override
+  String get liveRunMapIndoor => '屋内ラン：GPSがオフのため、地図は表示されません';
 
   @override
   String get liveRunMapRecentre => '現在地に再センタリング';

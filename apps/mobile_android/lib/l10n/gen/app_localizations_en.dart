@@ -2995,7 +2995,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'A clear view of the sky gets a fix faster.';
+      'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.';
+
+  @override
+  String get runPreRunSearchingCanStart =>
+      'Searching for GPS · you can start now';
+
+  @override
+  String get runPreRunIndoorsLink => 'Running indoors?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Indoor run: GPS off, distance from your steps';
+
+  @override
+  String get runPreRunIndoorsArmedBelt =>
+      'Indoor run: distance from your treadmill';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Indoor run: time only until Physical activity access is allowed';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Undo';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -13089,6 +13111,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get liveRunMapApproximateLocation =>
       'Precise location is off — the map can\'t show where you are';
+
+  @override
+  String get liveRunMapIndoor => 'Indoor run: GPS is off, so there is no map';
 
   @override
   String get liveRunMapRecentre => 'Re-centre on my location';

@@ -3042,7 +3042,29 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Avec une vue dégagée sur le ciel, le signal GPS est capté plus vite.';
+      'Avec une vue dégagée sur le ciel, le signal GPS est capté plus vite. Vous pouvez démarrer maintenant : la trace GPS et la distance commencent au premier signal.';
+
+  @override
+  String get runPreRunSearchingCanStart =>
+      'Recherche du signal GPS · vous pouvez démarrer';
+
+  @override
+  String get runPreRunIndoorsLink => 'Vous courez en intérieur ?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Course en intérieur : GPS coupé, distance d\'après vos pas';
+
+  @override
+  String get runPreRunIndoorsArmedBelt =>
+      'Course en intérieur : distance d\'après le tapis de course';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Course en intérieur : temps seul tant que l\'accès « Activité physique » n\'est pas autorisé';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Annuler';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -13263,6 +13285,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get liveRunMapApproximateLocation =>
       'La position exacte est désactivée — la carte ne peut pas afficher où vous êtes';
+
+  @override
+  String get liveRunMapIndoor =>
+      'Course en intérieur : le GPS est coupé, il n\'y a donc pas de carte';
 
   @override
   String get liveRunMapRecentre => 'Recentrer sur ma position';
