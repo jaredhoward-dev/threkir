@@ -169,6 +169,11 @@ Deno.test('a failed token read asks Strava to retry on both paths, and is never 
 	assert(fetcher.includes('stravaGrantFromRead(tokenRows, tokenErr)'),
 		'the token read must go through stravaGrantFromRead, which throws on a read error');
 	assert(!/tokenErr\s*\|\|/.test(fetcher), 'a read error must not share a branch with a missing token');
+	assert(fetcher.includes('fetchStravaActivityWithGrant(supabase, userId, tokenRow, activityId)') &&
+		!SRC.includes('refreshStravaToken(') && !SRC.includes('fetchStravaActivity('),
+		'the refresh and the read go through fetchStravaActivityWithGrant, which retries a read refused after a refresh that failed for now');
+	assert(/fetchResult\.status === 'rate_limited'\) \{[^}]*askStravaAgain\('upstream_rate_limited'\)/.test(SRC),
+		'a new activity that could not be read for now must be asked for again');
 	const update = SRC.slice(SRC.indexOf('if (updated) {'), SRC.indexOf('isAlreadyImported('));
 	assert(/try \{\s*const outcome = await narrowRunOnStravaUpdate\(/.test(update),
 		'the update path must catch the throw so it reaches askStravaAgain');

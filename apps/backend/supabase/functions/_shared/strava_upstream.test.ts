@@ -15,6 +15,7 @@
 import { assert, assertEquals, assertRejects, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
 	fetchStravaActivity,
+	fetchStravaActivityWithGrant,
 	type StravaActivity,
 	gzipBytes,
 	isAlreadyImported,
@@ -431,6 +432,120 @@ Deno.test('a failed token read is retried; only a missing token is no grant', as
 	};
 	await assertRejects(() => narrowRunOnStravaUpdate(client, 'u', 5, failedRead));
 	assertEquals(writes, []);
+});
+
+/// Strava as the webhook meets it: the token endpoint and the activity read,
+/// each answering with a scripted status.
+function stravaAnswers(refreshStatus: number, readStatus: number, act: Partial<StravaActivity> = ONLY_ME) {
+	const bearers: Array<string | null> = [];
+	let refreshes = 0;
+	const { restore } = stubFetch((url, init) => {
+		if (url.endsWith('/oauth/token')) {
+			refreshes++;
+			return refreshStatus === 200
+				? Response.json({ access_token: 'fresh', refresh_token: 'next', expires_at: 4102444800 })
+				: Response.json({ error: 'invalid_grant' }, { status: refreshStatus });
+		}
+		bearers.push(new Headers(init?.headers).get('Authorization'));
+		return readStatus === 200 ? Response.json({ id: 5, ...act }) : new Response('no', { status: readStatus });
+	});
+	return { bearers, refreshes: () => refreshes, restore };
+}
+
+const EXPIRED = { access_token: 'old', refresh_token: 'r', token_expiry: '2020-01-01T00:00:00Z' };
+
+/// The webhook's own fetcher over a held run: the grant, then the read.
+function webhookRead(held: ReturnType<typeof heldRun>, grant = EXPIRED) {
+	const client = { ...held.client, rpc: () => Promise.resolve({ data: true, error: null }) };
+	const fetchActivity = async () => (await fetchStravaActivityWithGrant(client, 'u', grant, 5)).result;
+	return narrowRunOnStravaUpdate(client, 'u', 5, fetchActivity);
+}
+
+Deno.test('a refresh that failed for now turns a refused read into a retry, and nothing is written', async () => {
+	// The run is public here and now Only Me on Strava. The token expired, the
+	// refresh met a throttle or an outage, and the old token is refused. The
+	// grant is alive, so acknowledging the event would leave the run public.
+	const unwarn = silenceWarn();
+	for (const refreshStatus of [429, 500, 503]) {
+		for (const readStatus of [401, 403, 404]) {
+			const held = heldRun([true, false], { strava_audience: 'everyone' });
+			const strava = stravaAnswers(refreshStatus, readStatus);
+			try {
+				assertEquals(await webhookRead(held), 'retry', `refresh ${refreshStatus}, read ${readStatus}`);
+			} finally {
+				strava.restore();
+			}
+			assertEquals(strava.bearers, ['Bearer old']);
+			assertEquals(held.writes, []);
+			assertEquals(held.row!.metadata, { strava_audience: 'everyone' });
+		}
+	}
+	unwarn();
+});
+
+Deno.test('a dead grant is permanent: the refused read is acknowledged and the run keeps its audience', async () => {
+	for (const refreshStatus of [400, 401]) {
+		const held = heldRun([true, false], { strava_audience: 'everyone' });
+		const strava = stravaAnswers(refreshStatus, 401);
+		try {
+			assertEquals(await webhookRead(held), 'unreadable');
+		} finally {
+			strava.restore();
+		}
+		assertEquals(held.writes, []);
+		assertEquals([held.row!.is_public, held.row!.followers_only], [true, false]);
+	}
+});
+
+Deno.test('a refusal read with a valid token is permanent, refreshed or not', async () => {
+	const refreshed = heldRun([true, false]);
+	const afterRefresh = stravaAnswers(200, 404);
+	try {
+		assertEquals(await webhookRead(refreshed), 'unreadable');
+	} finally {
+		afterRefresh.restore();
+	}
+	assertEquals(afterRefresh.bearers, ['Bearer fresh']);
+	assertEquals(refreshed.writes, []);
+
+	const current = heldRun([true, false]);
+	const noRefresh = stravaAnswers(503, 404);
+	try {
+		assertEquals(
+			await webhookRead(current, { ...EXPIRED, token_expiry: '2100-01-01T00:00:00Z' }),
+			'unreadable',
+		);
+	} finally {
+		noRefresh.restore();
+	}
+	assertEquals(noRefresh.refreshes(), 0);
+	assertEquals(current.writes, []);
+});
+
+Deno.test('a refresh that failed for now still narrows when the old token is accepted', async () => {
+	const unwarn = silenceWarn();
+	const held = heldRun([true, false], { strava_audience: 'everyone' });
+	const strava = stravaAnswers(503, 200);
+	try {
+		assertEquals(await webhookRead(held), 'narrowed');
+	} finally {
+		strava.restore();
+	}
+	unwarn();
+	assertEquals(held.writes, [{ is_public: false, followers_only: false }]);
+});
+
+Deno.test('a new activity whose refresh failed for now is asked for again, not acknowledged and lost', async () => {
+	const client = heldRun(null).client;
+	const strava = stravaAnswers(429, 401);
+	try {
+		assertEquals(await fetchStravaActivityWithGrant(client, 'u', EXPIRED, 5), {
+			accessToken: 'old',
+			result: { status: 'rate_limited' },
+		});
+	} finally {
+		strava.restore();
+	}
 });
 
 Deno.test('gzipBytes — the bytes round-trip through a real gunzip', async () => {

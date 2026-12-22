@@ -293,8 +293,9 @@ export type StravaRefreshFailureReason = 'invalid_grant' | 'unauthorized';
 ///
 /// `onPermanentFailure` is invoked on a 4xx from Strava (dead grant) so a
 /// caller can wire a side effect — the cron sweep stamps `disconnected_at`
-/// so the row isn't retried forever. A 5xx is transient: no callback, the
-/// caller retries next tick.
+/// so the row isn't retried forever. A 5xx, a throttle (429) or a timeout
+/// (408, 425) is transient and says nothing about the grant: no callback, the
+/// caller retries next tick. Mirrors the Go worker's isRetryableUpstreamStatus.
 export async function refreshStravaToken(
 	supabase: DbClient,
 	userId: string,
@@ -312,7 +313,8 @@ export async function refreshStravaToken(
 		}),
 	});
 	if (!resp.ok) {
-		if (resp.status >= 400 && resp.status < 500 && onPermanentFailure) {
+		const forNow = resp.status === 408 || resp.status === 425 || resp.status === 429;
+		if (resp.status >= 400 && resp.status < 500 && !forNow && onPermanentFailure) {
 			let reason: StravaRefreshFailureReason = 'unauthorized';
 			if (resp.status === 400) {
 				try {
@@ -392,6 +394,38 @@ export async function fetchStravaActivity(
 	}
 	if (!resp.ok) return { status: 'not_found' };
 	return { status: 'ok', activity: (await resp.json()) as StravaActivity };
+}
+
+/// Read an activity with a stored grant, refreshing the access token first
+/// when it is within five minutes of expiry (a webhook can arrive hours after
+/// the runner last opened the app). A refresh that failed for now (a throttle
+/// or an outage at the token endpoint) leaves the old token in use, and a
+/// refusal read with that token says nothing about the activity: it is
+/// reported as `rate_limited`, so the event comes again instead of being
+/// acknowledged with the run left open. Only a refusal read with a valid
+/// token, or with a dead grant, is `not_found` (decisions § 3130).
+export async function fetchStravaActivityWithGrant(
+	supabase: DbClient,
+	userId: string,
+	grant: { access_token?: string | null; refresh_token?: string | null; token_expiry?: string | null },
+	activityId: number,
+): Promise<{ accessToken: string; result: StravaFetchResult }> {
+	let accessToken = grant.access_token ?? '';
+	let refreshFailedForNow = false;
+	if (grant.token_expiry && Date.now() + 300_000 > new Date(grant.token_expiry).getTime()) {
+		let grantDead = false;
+		const refreshed = await refreshStravaToken(supabase, userId, grant.refresh_token ?? '', () => {
+			grantDead = true;
+			return Promise.resolve();
+		});
+		if (refreshed) accessToken = refreshed;
+		else refreshFailedForNow = !grantDead;
+	}
+	const result = await fetchStravaActivity(accessToken, activityId);
+	if (refreshFailedForNow && result.status === 'not_found') {
+		return { accessToken, result: { status: 'rate_limited' } };
+	}
+	return { accessToken, result };
 }
 
 /// The runs a Strava activity arrived as: by `strava:<id>`, which every path

@@ -46,13 +46,12 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database } from '../_shared/database.ts';
 import {
-	fetchStravaActivity,
+	fetchStravaActivityWithGrant,
 	ingestActivity,
 	isAlreadyImported,
 	isStravaRunFamily,
 	stravaSport,
 	narrowRunOnStravaUpdate,
-	refreshStravaToken,
 	stravaGrantFromRead,
 	type StravaFetchResult,
 	StravaGearLinker,
@@ -307,7 +306,8 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	// Webhooks fire whenever Strava feels like it, including hours after the
 	// user last opened the app, so the token is refreshed within 5 minutes
 	// of expiry. Null: the user disconnected Strava but the integration row
-	// outlived the disconnect. A token read that failed throws instead.
+	// outlived the disconnect. A token read that failed throws instead, and a
+	// refresh that failed for now turns a refused read into a retry.
 	let accessToken = '';
 	const fetchActivity = async (): Promise<StravaFetchResult | null> => {
 		const { data: tokenRows, error: tokenErr } = await supabase.rpc(
@@ -316,19 +316,9 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		);
 		const tokenRow = stravaGrantFromRead(tokenRows, tokenErr);
 		if (tokenRow === null) return null;
-		accessToken = tokenRow.access_token as string;
-		if (tokenRow.token_expiry) {
-			const expiryMs = new Date(tokenRow.token_expiry as string).getTime();
-			if (Date.now() + 300_000 > expiryMs) {
-				const refreshed = await refreshStravaToken(
-					supabase,
-					userId,
-					tokenRow.refresh_token as string,
-				);
-				if (refreshed) accessToken = refreshed;
-			}
-		}
-		return fetchStravaActivity(accessToken, activityId);
+		const read = await fetchStravaActivityWithGrant(supabase, userId, tokenRow, activityId);
+		accessToken = read.accessToken;
+		return read.result;
 	};
 
 	if (updated) {
