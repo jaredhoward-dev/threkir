@@ -39,6 +39,7 @@
     {
       "slug": "occoneechee-half",
       "name": "Occoneechee State Park, half marathon",
+      "short_name": "Occoneechee Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -210,6 +211,7 @@
     {
       "slug": "occoneechee-10k",
       "name": "Occoneechee State Park, 10 km",
+      "short_name": "Occoneechee 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -315,6 +317,7 @@
     {
       "slug": "occoneechee-marathon",
       "name": "Occoneechee State Park, marathon",
+      "short_name": "Occoneechee Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

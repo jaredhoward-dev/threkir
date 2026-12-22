@@ -39,6 +39,7 @@
     {
       "slug": "sky-meadows-5k",
       "name": "Sky Meadows State Park, 5 km",
+      "short_name": "Sky Meadows 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -168,6 +169,7 @@
     {
       "slug": "sky-meadows-10k",
       "name": "Sky Meadows State Park, 10 km",
+      "short_name": "Sky Meadows 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -339,6 +341,7 @@
     {
       "slug": "sky-meadows-half",
       "name": "Sky Meadows State Park, half marathon",
+      "short_name": "Sky Meadows Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

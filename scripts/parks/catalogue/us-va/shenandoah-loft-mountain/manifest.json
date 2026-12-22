@@ -42,6 +42,7 @@
     {
       "slug": "shenandoah-loft-mountain-5k",
       "name": "Shenandoah National Park, Loft Mountain 5 km",
+      "short_name": "Loft Mountain 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -193,6 +194,7 @@
     {
       "slug": "shenandoah-loft-mountain-10k",
       "name": "Shenandoah National Park, Loft Mountain 10 km (2 laps)",
+      "short_name": "Loft Mountain 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -398,6 +400,7 @@
     {
       "slug": "shenandoah-loft-mountain-half",
       "name": "Shenandoah National Park, Big Run half marathon",
+      "short_name": "Big Run Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -610,6 +613,7 @@
     {
       "slug": "shenandoah-loft-mountain-marathon",
       "name": "Shenandoah National Park, Blackrock and Big Run marathon",
+      "short_name": "Blackrock and Big Run Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

@@ -39,6 +39,7 @@
     {
       "slug": "griffith-park-5k",
       "name": "Griffith Park, 5 km",
+      "short_name": "Griffith 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

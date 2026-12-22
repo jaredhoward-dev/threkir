@@ -9,6 +9,31 @@ class AppLocalizationsFr extends AppLocalizations {
   AppLocalizationsFr([String locale = 'fr']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'Activité';
+
+  @override
+  String get runIdleOptions => 'Options';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Options. Actif : $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Séance du jour';
+
+  @override
+  String get runIdleGuidedRunHint => 'Une voix vous guide pendant la course';
+
+  @override
+  String get runIdleRaceStrategyHint =>
+      'Allures cibles pour une distance de course';
+
+  @override
+  String get runIdleLiveLinkHint =>
+      'Quelqu\'un peut suivre cette sortie en direct';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Saisissez le code d\'invitation de votre lien.';
 
@@ -2420,9 +2445,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runStartA11yLabel => 'Démarrer la course';
 
   @override
-  String get runChooseRoute => 'Choisir un parcours';
-
-  @override
   String get runChangeRoute => 'Changer de parcours';
 
   @override
@@ -2534,16 +2556,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runLiveShareKeepPrivate => 'Garder privée';
 
   @override
-  String get runTrainingPlans => 'Plans d\'entraînement';
-
-  @override
   String get runTapToCancel => 'Touchez pour annuler';
 
   @override
   String get runLastRun => 'Dernière course';
-
-  @override
-  String get runFollowing => 'SUIVI';
 
   @override
   String get runCourseLoaded => 'Parcours chargé et prêt à courir.';
@@ -2875,10 +2891,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runAbandon => 'Abandonner';
-
-  @override
-  String get runNoRoutesSaved =>
-      'Aucun parcours enregistré. Importez-en un depuis l\'onglet Parcours.';
 
   @override
   String get runNotificationsOffHint =>
@@ -26961,6 +26973,37 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Changer le type';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'Vous avez aussi couru $course en $time';
+  }
+
+  @override
+  String get courseClaimAdd => 'Ajouter au classement';
+
+  @override
+  String get courseClaimAdding => 'Ajout de votre temps au classement';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course : votre temps est au classement.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Hors classement';
+
+  @override
+  String get courseClaimFailed =>
+      'Impossible d\'ajouter votre temps au classement. Réessayez.';
+
+  @override
+  String get courseClaimRefused =>
+      'Ce temps ne peut plus être ajouté au classement.';
+
+  @override
+  String get courseClaimClosed =>
+      'Ce parcours est fermé, son classement n\'accepte plus de nouveaux temps.';
 
   @override
   String get connectedAppsHeading => 'Applications connectées';

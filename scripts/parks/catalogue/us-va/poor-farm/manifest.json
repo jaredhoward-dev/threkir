@@ -39,6 +39,7 @@
     {
       "slug": "poor-farm-5k",
       "name": "Poor Farm Park, 5 km",
+      "short_name": "Poor Farm 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -251,6 +252,7 @@
     {
       "slug": "poor-farm-10k",
       "name": "Poor Farm Park, 10 km (2 laps)",
+      "short_name": "Poor Farm 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -579,6 +581,7 @@
     {
       "slug": "poor-farm-half",
       "name": "Poor Farm Park, half-marathon distance (3 laps)",
+      "short_name": "Poor Farm Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

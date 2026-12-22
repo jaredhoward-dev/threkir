@@ -40,6 +40,7 @@
     {
       "slug": "bryce-canyon-amphitheater-5k",
       "name": "Bryce Canyon National Park, Bryce Amphitheater 5 km",
+      "short_name": "Bryce Amphitheater 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -169,6 +170,7 @@
     {
       "slug": "bryce-canyon-amphitheater-10k",
       "name": "Bryce Canyon National Park, Bryce Amphitheater 10 km",
+      "short_name": "Bryce Amphitheater 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

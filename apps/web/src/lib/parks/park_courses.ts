@@ -423,6 +423,8 @@ export function parkCourseAttemptFromRow(r: ParkCourseAttemptRow): ParkCourseAtt
 export interface RunParkCourseTime {
 	effort_id: string;
 	course_name: string;
+	/** The course's short name for a chip (decisions § 3103); null until the catalogue has written one. */
+	course_short_name: string | null;
 	course_slug: string;
 	park_name: string;
 	park_slug: string;

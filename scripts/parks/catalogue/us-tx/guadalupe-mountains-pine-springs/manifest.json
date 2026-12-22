@@ -40,6 +40,7 @@
     {
       "slug": "guadalupe-mountains-pine-springs-10k",
       "name": "Guadalupe Mountains National Park, Pine Springs 10 km",
+      "short_name": "Pine Springs 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -169,6 +170,7 @@
     {
       "slug": "guadalupe-mountains-pine-springs-half",
       "name": "Guadalupe Mountains National Park, Pine Springs half marathon",
+      "short_name": "Pine Springs Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -334,6 +336,7 @@
     {
       "slug": "guadalupe-mountains-pine-springs-marathon",
       "name": "Guadalupe Mountains National Park, Pine Springs marathon (2 laps)",
+      "short_name": "Pine Springs Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

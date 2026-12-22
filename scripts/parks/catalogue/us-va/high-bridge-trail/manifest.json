@@ -57,6 +57,7 @@
     {
       "slug": "high-bridge-station-10k",
       "name": "High Bridge Station, 10 km",
+      "short_name": "High Bridge Station 10K",
       "race_distance": "10k",
       "course_shape": "out_and_back",
       "distance_m": 10000,
@@ -152,6 +153,7 @@
     {
       "slug": "river-road-to-prospect-half",
       "name": "River Road to Prospect, half-marathon distance",
+      "short_name": "River Road to Prospect Half",
       "race_distance": "half",
       "course_shape": "point_to_point",
       "distance_m": 21097.5,
@@ -315,6 +317,7 @@
     {
       "slug": "orchard-road-to-elam-marathon",
       "name": "Orchard Road to Elam, marathon distance",
+      "short_name": "Orchard Road to Elam Marathon",
       "race_distance": "marathon",
       "course_shape": "point_to_point",
       "distance_m": 42195,
@@ -584,6 +587,7 @@
     {
       "slug": "pamplin-50k",
       "name": "Pamplin, 50 km",
+      "short_name": "Pamplin 50K",
       "race_distance": "50k",
       "course_shape": "out_and_back",
       "distance_m": 50000,
@@ -833,6 +837,7 @@
     {
       "slug": "pamplin-50mi",
       "name": "Pamplin, 50 miles",
+      "short_name": "Pamplin 50 Mile",
       "race_distance": "50mi",
       "course_shape": "out_and_back",
       "distance_m": 80467.2,
@@ -1247,6 +1252,7 @@
     {
       "slug": "pamplin-100k",
       "name": "Pamplin, 100 km",
+      "short_name": "Pamplin 100K",
       "race_distance": "100k",
       "course_shape": "out_and_back",
       "distance_m": 100000,

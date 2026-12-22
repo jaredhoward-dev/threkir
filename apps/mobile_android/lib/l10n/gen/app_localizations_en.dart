@@ -9,6 +9,29 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'Activity';
+
+  @override
+  String get runIdleOptions => 'Options';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Options. Set: $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Today\'s workout';
+
+  @override
+  String get runIdleGuidedRunHint => 'A voice coach talks you through the run';
+
+  @override
+  String get runIdleRaceStrategyHint => 'Pace targets for a race distance';
+
+  @override
+  String get runIdleLiveLinkHint => 'Someone can follow this run as it happens';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Enter the invite code from your link.';
 
@@ -2384,9 +2407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runStartA11yLabel => 'Start run';
 
   @override
-  String get runChooseRoute => 'Choose route';
-
-  @override
   String get runChangeRoute => 'Change route';
 
   @override
@@ -2497,16 +2517,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runLiveShareKeepPrivate => 'Keep private';
 
   @override
-  String get runTrainingPlans => 'Training plans';
-
-  @override
   String get runTapToCancel => 'Tap to cancel';
 
   @override
   String get runLastRun => 'Last run';
-
-  @override
-  String get runFollowing => 'FOLLOWING';
 
   @override
   String get runCourseLoaded => 'Course loaded and ready to run.';
@@ -2834,10 +2848,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runAbandon => 'Abandon';
-
-  @override
-  String get runNoRoutesSaved =>
-      'No routes saved. Import one from the Routes tab.';
 
   @override
   String get runNotificationsOffHint =>
@@ -26584,6 +26594,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Change type';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'You also ran $course in $time';
+  }
+
+  @override
+  String get courseClaimAdd => 'Add to board';
+
+  @override
+  String get courseClaimAdding => 'Adding your time to the board';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: your time is on the board.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Not on the board';
+
+  @override
+  String get courseClaimFailed =>
+      'Couldn\'t add your time to the board. Try again.';
+
+  @override
+  String get courseClaimRefused =>
+      'This time can\'t be added to the board any more.';
+
+  @override
+  String get courseClaimClosed =>
+      'This course is closed, so its board takes no new times.';
 
   @override
   String get connectedAppsHeading => 'Connected apps';

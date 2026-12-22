@@ -42,6 +42,7 @@
     {
       "slug": "shenandoah-big-meadows-5k",
       "name": "Shenandoah National Park, Limberlost 5 km",
+      "short_name": "Limberlost 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -182,6 +183,7 @@
     {
       "slug": "shenandoah-big-meadows-10k",
       "name": "Shenandoah National Park, Limberlost 10 km (2 laps)",
+      "short_name": "Limberlost 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -370,6 +372,7 @@
     {
       "slug": "shenandoah-big-meadows-half",
       "name": "Shenandoah National Park, Whiteoak Canyon half marathon",
+      "short_name": "Whiteoak Canyon Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -702,6 +705,7 @@
     {
       "slug": "shenandoah-big-meadows-marathon",
       "name": "Shenandoah National Park, Big Meadows to Skyland marathon",
+      "short_name": "Big Meadows to Skyland Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

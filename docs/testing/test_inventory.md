@@ -387,7 +387,7 @@ Idle GPS preview handoff (decisions § 2520), one more: the idle page's preview 
 
 The map control stack (decisions § 2956), two more: the stack is off during the countdown, whose tap-anywhere would discard the start, and back once the run records; with the race-undo card over the stats panel the zoom pair and Re-centre lie above the card and a tap at their centre lands on them.
 
-### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 27 tests
+### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 31 tests
 
 The Run start screen's setup state (issue #1226), driven through the real recorder under a `RunStopDock` with a capturing run store. **A loaded plan workout (2):** a second run recorded after a workout run carries no `plan_workout_id`, `workout_step_results` or `workout_adherence`, and a cancelled countdown keeps the workout loaded so the run after it is still linked. **The followed route (4):** backing out of the picker (system back) keeps the route and its FOLLOWING card; "No route" clears it; the card's x clears it with no confirm on a 48 dp target; a tap on the card opens the picker. **The loaded-workout card (3):** "Workout loaded: Intervals" shows for an `initialWorkout`; its x (48 dp, no confirm) unloads it and the next saved run has no workout keys; loading today's workout replaces the today card and unloading brings it back. **The setup row (3):** every item is an `IdleSetupChip` with no `TextButton` / `OutlinedButton` left in the row, and a set item's fill differs from an unset one's; an armed guided run and a race strategy each look set and their 48 dp x clears them. **A live link shared before the run (1):** with a signed-in fake `ApiClient`, Share live link turns the chip into "Live link shared", a tap opens the re-share / stop sheet, and Stop sharing concludes the broadcast and restores the chip. **The card stack (1):** a followed route no longer hides today's workout card. **Leaving the screen (1):** disposing the Run screen inside a frame resets the shell's run signals once the frame ends, with no "widget tree was locked" assertion (decisions § 3088).
 
@@ -740,7 +740,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1093 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1094 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1268,7 +1268,7 @@ The park and course label maps against their vocabularies: each of `AGENCY_LABEL
 
 The segment-effort standing (was 13). Six added cases cover the coercion hole [§ 847](../architecture/decisions.md) closed: a boolean, a single-element array or any other non-numeric in the `rank` position must be dropped rather than coerced (`Number(true)` and `Number([1])` are both `1`, which is the gold crown); a numeric string is still a real answer because PostgREST serves a `bigint` count as one; a fraction is no answer, since the RPC returns `1 + count(...)`; a rank below 1 is no answer and 1 remains the floor; a repeated `effort_id` keeps the last row; and an unusable rank does not evict a usable one for another effort.
 
-### `apps/web/src/lib/segments/effort_state.test.ts` — 6 tests
+### `apps/web/src/lib/segments/effort_state.test.ts` — 7 tests
 
 What a catalogue effort's pill says on run detail (issue #1494): an `ok` effort shows its rank (or the unknown placeholder); an `excluded` or `under_review` effort names its state in place of the rank with the trimmed reason, or no reason when it is blank, and never a rank even when one arrives; a board row with no state and a state the build does not know keep the rank. The Dart twin is `catalogueEffortHeld`, covered in both phones' `run_segment_efforts_test.dart`.
 
@@ -1708,7 +1708,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,964 declared tests across 751 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,981 declared tests across 753 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 

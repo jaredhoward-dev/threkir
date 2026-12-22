@@ -52,6 +52,10 @@ class RunParkCourseAttempts extends StatefulWidget {
   /// waiting for, so the chips beside this widget can read again.
   final VoidCallback? onCourseTimeLanded;
 
+  /// Bumped by run detail when Add to board moved a time, so the standing
+  /// notes read the times again.
+  final int timesRefresh;
+
   /// Saves the run under a new on-foot activity type (the run edit path);
   /// true when it was saved. Absent, the activity note offers no change.
   final Future<bool> Function(String activityType)? onChangeActivityType;
@@ -80,6 +84,7 @@ class RunParkCourseAttempts extends StatefulWidget {
     this.now = DateTime.now,
     this.recheckInterval = kCourseTimeRecheckInterval,
     this.onCourseTimeLanded,
+    this.timesRefresh = 0,
     this.onChangeActivityType,
     this.isPrivate = false,
     this.boardPromptDismissed = false,
@@ -107,6 +112,12 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   void initState() {
     super.initState();
     _readBoth();
+  }
+
+  @override
+  void didUpdateWidget(RunParkCourseAttempts oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.timesRefresh != widget.timesRefresh) _loadTimes();
   }
 
   @override

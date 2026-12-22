@@ -526,7 +526,15 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `global_segments_in_bbox(extent, 50 m)` plus the segments the run already
   holds an effort on (`global_segments_held_by_run`, decisions § 2944), minus
   courses whose checkpoints do not parse. For each such candidate, the effort row must exist iff the matcher
-  times the run, with that time and start. A park course that is `closed` is
+  times the run, with that time and start. Its `state` is not part of the
+  recompute: a new row is `ok` when the run chose the course and `unclaimed`
+  when it did not (`private.run_chose_global_segment`, `20280225100000`,
+  decisions § 3095), and from then on only a decision, the owner's
+  `claim_park_course_effort` or a re-score of a run that has since chosen the
+  course moves it. A claim fires the triggers a new `ok` row fires (badges
+  through `global_segment_efforts_award_restored`, the hold, the outlier
+  check, a decision tombstone) and refreshes the month notices; the boards
+  are computed on read. A park course that is `closed` is
   no candidate and its rows are frozen as they were when it closed: no writer
   inserts, corrects or deletes one (`private.global_segment_course_closed`,
   `20271219001313`, decisions § 2465), so the contract holds only for the
@@ -569,7 +577,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
 - **pgtap:** `segment_match_jobs_test.sql`, the activity-type re-queue in
   `segment_match_activity_type_rematch_test.sql`, the bulk re-score in
   `catalogue_effort_rescore_test.sql`; the closed-course rule in
-  `park_course_boards_test.sql`.
+  `park_course_boards_test.sql`; the `unclaimed` state and the claim in
+  `park_course_unclaimed_effort_test.sql`.
 
 ## `run_route_coverage` and `segment_efforts` (a run's linked route)
 

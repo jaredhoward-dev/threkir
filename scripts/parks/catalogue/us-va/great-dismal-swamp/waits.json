@@ -1,0 +1,19 @@
+{
+  "waits": [
+    {
+      "id": "gds-washington-ditch-10k",
+      "course": "gds-washington-ditch-10k",
+      "race_distance": null,
+      "checks": [
+        "parking"
+      ],
+      "reason": "No public car park is mapped within 800 m of the start on Washington Ditch. It goes live once the White Marsh Road entrance lot is mapped in OpenStreetMap and the course ends are fetched again.",
+      "recorded_at": "2026-12-01",
+      "source": {
+        "issue": 1432,
+        "decision": 2684
+      },
+      "cleared_at": null
+    }
+  ]
+}

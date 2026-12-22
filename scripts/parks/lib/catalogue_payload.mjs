@@ -13,6 +13,7 @@ import { RACE_DISTANCES_M, haversineM, pathLengthM } from './course_geometry.mjs
 import { MAX_CLOSURES, courseClosureOrThrow } from './seasonal_closures.mjs';
 import { routeGuideRefusal } from './route_guide.mjs';
 import { assertNoThirdPartyMarks } from './third_party_marks.mjs';
+import { SHORT_NAME_MAX } from './short_name.mjs';
 import { walkInRefusal } from './walk_in.mjs';
 
 /** @typedef {import('./course_geometry.mjs').LatLng} LatLng */
@@ -83,7 +84,7 @@ export const RACE_DISTANCE_WORDS = Object.freeze({
  *   distance_m: number, elevation_m: number | null, official_distance_m: number | null,
  *   description: string | null, laps: number | null, checkpoints: { lat: number, lng: number }[], waypoints: LatLng[],
  *   start_gate: PayloadGate | null, end_gate: PayloadGate | null,
- *   route_guide: object | null, route_guide_checked_at: string | null, shared_use: string | null,
+ *   route_guide: object | null, route_guide_checked_at: string | null, shared_use: string | null, short_name: string | null,
  *   seasonal_closures: import('./seasonal_closures.mjs').CourseClosure[],
  *   walk_in: import('./walk_in.mjs').WalkIn | null,
  * }} PayloadCourse
@@ -203,6 +204,12 @@ function payloadCourse(entry, line, shape) {
 		`${slug}: laps must be a whole number from 1 to ${MAX_LAPS}`,
 	);
 
+	const shortName = entry.short_name ?? null;
+	check(
+		shortName === null || (typeof shortName === 'string' && shortName.length >= 1 && shortName.length <= SHORT_NAME_MAX && shortName === shortName.trim()),
+		`${slug}: short_name must be 1-${SHORT_NAME_MAX} characters with no space at either end; rebuild it`,
+	);
+
 	const sharedUse = entry.shared_use ?? null;
 	check(sharedUse === null || SHARED_USES.includes(sharedUse), `${slug}: shared_use ${sharedUse} is not one of ${SHARED_USES.join(', ')}`);
 
@@ -255,6 +262,7 @@ function payloadCourse(entry, line, shape) {
 		route_guide: guide,
 		route_guide_checked_at: guideCheckedAt,
 		shared_use: sharedUse,
+		short_name: shortName,
 		seasonal_closures: seasonalClosures(entry.seasonal_closures, slug),
 		walk_in: shape.walk_in,
 	};

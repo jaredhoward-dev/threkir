@@ -41,6 +41,7 @@
     {
       "slug": "saguaro-cactus-forest-5k",
       "name": "Saguaro National Park, Cactus Forest 5 km",
+      "short_name": "Cactus Forest 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -166,6 +167,7 @@
     {
       "slug": "saguaro-cactus-forest-10k",
       "name": "Saguaro National Park, Cactus Forest 10 km",
+      "short_name": "Cactus Forest 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -325,6 +327,7 @@
     {
       "slug": "saguaro-cactus-forest-half",
       "name": "Saguaro National Park, Cactus Forest half marathon",
+      "short_name": "Cactus Forest Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -558,6 +561,7 @@
     {
       "slug": "saguaro-cactus-forest-marathon",
       "name": "Saguaro National Park, Cactus Forest marathon (2 laps)",
+      "short_name": "Cactus Forest Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

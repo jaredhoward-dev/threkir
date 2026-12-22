@@ -41,6 +41,7 @@
     {
       "slug": "great-smoky-mountains-cosby-half",
       "name": "Great Smoky Mountains National Park, Cosby half marathon",
+      "short_name": "Cosby Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

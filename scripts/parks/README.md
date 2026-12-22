@@ -36,6 +36,12 @@ scripts/parks/
   lib/catalogue_local.mjs        pure: that load's SQL (seed guard + local official club + the sync)
   survey_pull.mjs                operator step: the stored line surveys -> each park's line_survey.json (reads production, writes only those files)
   survey_report.mjs              offline step: every pulled line_survey.json -> where each course line looks wrong
+  lib/course_waits.mjs           pure: the record of held and unbuilt courses: the checked parse, the reconcile against a manifest, the listing
+  list_waits.mjs                 offline step: every held or unbuilt course across the catalogue -> JSON on stdout
+  unbuilt_parks.json             the waits of scouted parks with no catalogue folder yet, written by hand
+  lib/course_recheck.mjs         pure: the weekly re-check: which parks a run takes, what a fresh rebuild means for each course, what is written, the report
+  recheck.mjs                    scheduled step (calls the map services): re-fetch and rebuild each park with a held course in a temporary copy -> rebuilt parks and cleared waits where a course now passes, and a report
+  recheck_live_failures.json     live courses that fail the gate on fresh map data, written by recheck.mjs (only while there is one)
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
     park.json                    the spec, written by hand
@@ -43,6 +49,7 @@ scripts/parks/
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
     line_survey.json             aggregates of the runs recorded on each course, written by survey_pull.mjs
+    waits.json                   the park's held and unbuilt courses and the check each failed, written by hand (only where there is one)
 ```
 
 Course GeoJSON and `snapshot.json` are written by `lib/compact_json.mjs`: one-space indent, but an array of scalars or an object of only numbers sits on one line, so each position (`[lng,lat,ele]`), each snapshot node (`{"lat":…,"lon":…,"ele":…}`) and each way's node list is one line, and a moved point shows as one changed line in a diff. Numbers are written exactly as `JSON.stringify` writes them (the build already rounds positions to 6 decimal places, about 0.1 m, and elevations to 0.1 m), so nothing the matcher, gate or tests read changes. Tags and every other object with a string in it stay one key per line. `build.mjs` rewrites a snapshot in this layout without changing its value, and `--check` refuses one that is not in it, so a park folder made with an older layout only needs a plain build (decisions § 2738). `manifest.json` keeps its two-space layout: it is the route guide and gate result a reviewer reads line by line, and it is a small share of a park's bytes.
@@ -149,6 +156,59 @@ A park's `park` may also carry `designation` and `unit_name` (decisions § 2890)
 A national forest (George Washington & Jefferson National Forests) is `"agency": "usfs"` and a national wildlife refuge `"agency": "usfws"` (decisions § 2593). Neither takes an `nps_park_code`, and the closures sweep does not read them: no feed of theirs is wired in, so their courses' closure, permit and seasonal-access notes come from the forest or refuge's own pages, recorded in `trail_review` with the URL and checked date. A refuge often limits hours or closes trails for hunts or nesting seasons; say so in the park's `trail_review`. Any park records such notes as `trail_review.seasonal_closures`: a list of `{ "trails", "closure", "source_urls" }`, one per closure, saying which courses it touches (Caledon State Park's eagle-nesting and resource-management closures are the first). A closure with dates a source gives also carries `courses` (`"all"` or the slugs it closes, `[]` for none), `closed_from` and `reopens_on` (park-local, `MM-DD` for a yearly season, `YYYY-MM-DD` for a one-off; `closed_from` may be left out of a one-off already in force), and then the build refuses it malformed, copies it onto each course's manifest entry, and the load stores it so the database shows the course `seasonal` while inside it (decisions § 2660; the Virginia Creeper Trail's Helene closure is dated and closes its Abingdon 50K, which turns on Trestle 16, and the five Whitetop courses, built ahead of the reopening, decisions § 2981). Without those fields the entry is prose for the reviewer and closes nothing. Other access notes (permits, hours, event rules, an unbridged crossing's season) go in `trail_review.access_notes`, a list of plain sentences each naming its source and checked date (Elizabeth Furnace has one). The build refuses one that is not a list of non-empty strings (a single string slipped through review once, issue #1542), and otherwise neither the build nor the payload reads it.
 
 A trail course (`courses`) is a loop. A point-to-point or out-and-back course on a rail trail is a race course (see *Linear race courses*).
+
+### Held and unbuilt courses: the waits record
+
+A course that is waiting on something has an entry in a record a job can read without opening an issue (issue #1648, decisions § 3098). There are two kinds of wait: a course the build built and the gate holds out (every `held` course of a live park, every course of a staged one), and a course that was scouted and never built because it would fail a check. A park's waits are in `catalogue/<region>/<park>/waits.json`; a scouted park with no catalogue folder has its waits in `scripts/parks/unbuilt_parks.json`, because every folder under a region is a built park.
+
+```json
+{
+  "waits": [
+    {
+      "id": "twin-lakes-half",
+      "course": null,
+      "race_distance": "half",
+      "checks": ["backtrack"],
+      "reason": "On the named trails the best half is three 7.0 km laps that each re-run 16 % of themselves, over the 15 % cap.",
+      "recorded_at": "2026-11-30",
+      "source": { "issue": 1595, "decision": 2855 },
+      "cleared_at": null
+    }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | a slug that never changes, unique in the file. A built course's id is its slug |
+| `course` | the built course's slug, or `null` while it is unbuilt |
+| `race_distance` | the distance of an unbuilt course (`5k` to `100k`); `null` for a built one, whose manifest has it |
+| `checks` | the gate checks it fails, from the table above and nothing else. For a built course, exactly the checks in its manifest `gate_failures` |
+| `reason` | what it waits on, for a person, 1 to 500 characters. No private name or path |
+| `recorded_at` | the day the wait was first written down |
+| `source` | where it came from: `issue`, `decision` or both, as numbers |
+| `cleared_at` | `null` while it waits; the day the course went live once it has |
+
+An `unbuilt_parks.json` entry is always unbuilt and adds `"park": { "region": "us-va", "slug": "<the folder it will get>", "name": "...", "osm_boundary": "way/<id>" }` (`osm_boundary` may be `null` when the scout did not record one).
+
+The manifest stays the authority on what a built course fails: the build writes it and `--check` compares it byte for byte, so the record only adds what the build cannot know. `lib/course_waits.test.mjs` keeps the two in step on the committed catalogue and fails when:
+
+- a course the gate holds has no open entry (add one when a build first holds a course);
+- an open entry names a course that is now live (set its `cleared_at`, which is the tick), or a cleared one names a course still held;
+- an entry's checks differ from the manifest's, or name a check the gate cannot emit;
+- an unbuilt entry's id is a course the manifest now has (set its `course`), or an `unbuilt_parks.json` entry's park now has a folder (move the entry into that folder's `waits.json`).
+
+`node scripts/parks/list_waits.mjs [--region us-va] [--park <slug>]` prints every open wait as `{ "waits": [...] }`: each entry's fields plus `region`, `park`, `park_built`, `park_name`, `osm_boundary`, `state` (`held` or `unbuilt`) and, for a held course, the manifest's `details` and `race_distance`. It exits 1, printing each disagreement, when a record is out of step. It reads files only; nothing re-checks a wait yet (the scheduled job is the rest of #1648).
+
+### The weekly re-check
+
+`recheck.mjs` is what clears a wait without a person rebuilding the park (issue #1648, decisions § 3104). The **Park courses re-check** workflow runs it every Monday; `docs/features/park_courses.md` (The weekly re-check) has the rules and what its pull request contains. It works on a temporary copy of each park, so the committed folder changes only when a held course now passes: the rebuilt `snapshot.json`, `manifest.json` and GeoJSON, and `cleared_at` on the wait. A live course that would now fail is never touched: it goes into `recheck_live_failures.json` and the report.
+
+```sh
+node scripts/parks/recheck.mjs --report-json /tmp/recheck.json --report-md /tmp/recheck.md --max-parks 1 --park us-va/pocahontas
+```
+
+That command calls the OSM API, Overpass and USGS 3DEP. The tests (`lib/course_recheck.test.mjs`) inject the fetch and the build and reach nothing.
 
 ## Route guides
 

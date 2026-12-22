@@ -40,6 +40,7 @@
     {
       "slug": "redwood-prairie-creek-5k",
       "name": "Redwood National and State Parks, Prairie Creek 5 km",
+      "short_name": "Prairie Creek 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

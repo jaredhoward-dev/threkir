@@ -107,6 +107,48 @@ abstract class AppLocalizations {
     Locale('pt', 'BR'),
   ];
 
+  /// Title of the sheet listing the activity types on the idle Run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity'**
+  String get runIdleActivityTitle;
+
+  /// Tooltip, screen-reader label and sheet title of the Options icon on the idle Run page.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get runIdleOptions;
+
+  /// Screen-reader label of the Options icon while something in its sheet is set; items is a comma-separated list of what is set.
+  ///
+  /// In en, this message translates to:
+  /// **'Options. Set: {items}'**
+  String runIdleOptionsSet(String items);
+
+  /// Options sheet row that loads today's plan workout onto the next run.
+  ///
+  /// In en, this message translates to:
+  /// **'Today\'s workout'**
+  String get runIdleTodaysWorkout;
+
+  /// Description under Guided run in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'A voice coach talks you through the run'**
+  String get runIdleGuidedRunHint;
+
+  /// Description under Race strategy in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace targets for a race distance'**
+  String get runIdleRaceStrategyHint;
+
+  /// Description under Share live link in the Options sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone can follow this run as it happens'**
+  String get runIdleLiveLinkHint;
+
   /// Inline error when the invite-code field is empty on submit
   ///
   /// In en, this message translates to:
@@ -3737,12 +3779,6 @@ abstract class AppLocalizations {
   /// **'Start run'**
   String get runStartA11yLabel;
 
-  /// Idle-screen button to pick a route to follow when no route is selected
-  ///
-  /// In en, this message translates to:
-  /// **'Choose route'**
-  String get runChooseRoute;
-
   /// Idle-screen button to change the selected route
   ///
   /// In en, this message translates to:
@@ -3917,12 +3953,6 @@ abstract class AppLocalizations {
   /// **'Keep private'**
   String get runLiveShareKeepPrivate;
 
-  /// Idle-screen button opening the training-plans list when no active plan exists
-  ///
-  /// In en, this message translates to:
-  /// **'Training plans'**
-  String get runTrainingPlans;
-
   /// Hint shown during the pre-run countdown — tapping anywhere aborts the start
   ///
   /// In en, this message translates to:
@@ -3934,12 +3964,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Last run'**
   String get runLastRun;
-
-  /// Uppercase label on the route-preview card indicating the run will follow this route
-  ///
-  /// In en, this message translates to:
-  /// **'FOLLOWING'**
-  String get runFollowing;
 
   /// One plain sentence on the Run tab's route card when the followed route is a park course (after Run this course): the course is in the recorder and the runner can press Start once at its start. Above the course page's start-box sentence and its directions button (#1584).
   ///
@@ -4498,12 +4522,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Abandon'**
   String get runAbandon;
-
-  /// Banner shown when the user taps Choose route but has no saved routes
-  ///
-  /// In en, this message translates to:
-  /// **'No routes saved. Import one from the Routes tab.'**
-  String get runNoRoutesSaved;
 
   /// One-time hint shown when notification permission is denied at run start
   ///
@@ -39269,7 +39287,7 @@ abstract class AppLocalizations {
   /// **'You\'re off the course. Head back to the course line.'**
   String get runCourseOffCourseLine;
 
-  /// Big message on the recording screen, also spoken, when the runner leaves the start box of a park course the app found near them (they did not pick it) and the course time starts
+  /// Big message on the recording screen, also spoken, when the runner leaves the start box of the park course they chose and the course time starts. Names the course.
   ///
   /// In en, this message translates to:
   /// **'Timing started: {course}'**
@@ -41470,6 +41488,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change type'**
   String get eventEditCategoryChangeConfirm;
+
+  /// Run detail: a park course this run covered without choosing it, with its time; beside the Add to board button (issue #1661)
+  ///
+  /// In en, this message translates to:
+  /// **'You also ran {course} in {time}'**
+  String courseClaimLine(String course, String time);
+
+  /// Run detail: button that puts the runner's own unclaimed park course time on the board
+  ///
+  /// In en, this message translates to:
+  /// **'Add to board'**
+  String get courseClaimAdd;
+
+  /// Run detail: screen reader label of the spinner on Add to board while the call is in flight
+  ///
+  /// In en, this message translates to:
+  /// **'Adding your time to the board'**
+  String get courseClaimAdding;
+
+  /// Run detail: banner after Add to board put the time on the course's board
+  ///
+  /// In en, this message translates to:
+  /// **'{course}: your time is on the board.'**
+  String courseClaimAdded(String course);
+
+  /// Run detail: the standing of a park course time the runner has not added to the board, shown in place of a place
+  ///
+  /// In en, this message translates to:
+  /// **'Not on the board'**
+  String get courseClaimNotOnBoard;
+
+  /// Run detail: Add to board did not go through; the line stays so the runner can try again
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t add your time to the board. Try again.'**
+  String get courseClaimFailed;
+
+  /// Run detail: the server refused Add to board because the time is no longer the runner's to add
+  ///
+  /// In en, this message translates to:
+  /// **'This time can\'t be added to the board any more.'**
+  String get courseClaimRefused;
+
+  /// Run detail: the server refused Add to board because the course is closed and its board is frozen
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed, so its board takes no new times.'**
+  String get courseClaimClosed;
 
   /// Settings → Integrations: heading of the connected apps (OAuth clients) section
   ///

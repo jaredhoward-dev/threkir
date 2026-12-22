@@ -41,6 +41,7 @@
     {
       "slug": "indiana-dunes-glenwood-5k",
       "name": "Indiana Dunes National Park, Glenwood Dunes 5 km",
+      "short_name": "Glenwood Dunes 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

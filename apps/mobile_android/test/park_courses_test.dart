@@ -630,4 +630,37 @@ void main() {
           [CourseNotice.ford, CourseNotice.parkHours]);
     });
   });
+
+  group('RunParkCourseTime.fromRow', () {
+    Map<String, dynamic> row([Map<String, dynamic> over = const {}]) => {
+          'effort_id': 'e1',
+          'course_name': 'Deep Run Park, 10 km (2 laps)',
+          'course_slug': 'deep-run-park-10k',
+          'park_name': 'Deep Run Park',
+          'park_slug': 'deep-run',
+          'region_code': 'US-VA',
+          'time_seconds': 3000,
+          'season': 2026,
+          'season_rank': null,
+          'month': 12,
+          'month_rank': null,
+          ...over,
+        };
+
+    test('reads the short name beside the full one', () {
+      final time =
+          RunParkCourseTime.fromRow(row({'course_short_name': 'Deep Run 10K'}));
+      expect(time.courseShortName, 'Deep Run 10K');
+      expect(time.courseName, 'Deep Run Park, 10 km (2 laps)');
+    });
+
+    test('a null short name, or a server too old to send one, reads as null',
+        () {
+      expect(
+          RunParkCourseTime.fromRow(row({'course_short_name': null}))
+              .courseShortName,
+          isNull);
+      expect(RunParkCourseTime.fromRow(row()).courseShortName, isNull);
+    });
+  });
 }

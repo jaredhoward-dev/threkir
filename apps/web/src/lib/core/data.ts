@@ -19,6 +19,7 @@ import type {
 	GlobalSegmentMatchedBy,
 	JsonObject,
 	OfficialFlag,
+	SegmentEffortDecision,
 	SegmentEffortState,
 	SegmentGateSource,
 	TrackPoint,
@@ -252,6 +253,7 @@ import {
 	type RecapParkRow,
 	type RunParkCourseTime,
 } from '../parks/park_courses';
+import { parseCourseClaimOutcome, type CourseClaimOutcome } from '../parks/course_claim';
 import type { GpxAttribution } from '../routes/route_gpx';
 import type { ParkCourseAttempt, RecapPeriodKind } from '../types';
 import { GYM_SESSION_DRAFT_KEY, hasSessionDraft } from '../gym/gym_session_draft';
@@ -847,6 +849,7 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 	return (data ?? []).map((r) => ({
 		effort_id: r.effort_id,
 		course_name: r.course_name,
+		course_short_name: r.course_short_name ?? null,
 		course_slug: r.course_slug,
 		park_name: r.park_name,
 		park_slug: r.park_slug,
@@ -861,6 +864,17 @@ export async function fetchRunParkCourseTimes(runId: string): Promise<RunParkCou
 		counts_on_boards: r.counts_on_boards ?? true,
 		appeal_status: parseParkCourseAppealStatus(r.appeal_status),
 	}));
+}
+
+/// Add to board (issue #1661, decisions § 3095): puts the caller's own
+/// `unclaimed` park course time on its boards and answers the state the time
+/// is left in, which the checks a new time gets may have made `under_review`
+/// or `excluded`. Throws the server's refusal with its code: `P0002` when the
+/// time is not the caller's or not waiting, `55000` while the course is closed.
+export async function claimParkCourseEffort(effortId: string): Promise<CourseClaimOutcome> {
+	const { data, error } = await supabase.rpc('claim_park_course_effort', { p_effort_id: effortId });
+	if (error) throw dbError(error);
+	return parseCourseClaimOutcome(data);
 }
 
 /// Why one of the caller's own runs got no time on each park course it set out
@@ -17034,7 +17048,7 @@ export interface SegmentEffortStateLogEntry {
 }
 
 export function parseSegmentEffortState(raw: unknown): SegmentEffortState {
-	return raw === 'excluded' || raw === 'under_review' ? raw : 'ok';
+	return raw === 'excluded' || raw === 'under_review' || raw === 'unclaimed' ? raw : 'ok';
 }
 
 export async function fetchAdminSegmentEffort(effortId: string): Promise<AdminSegmentEffort | null> {
@@ -17075,7 +17089,7 @@ export async function fetchSegmentEffortHistory(effortId: string): Promise<Segme
  *  runner. Returns the new state, or `unchanged`. */
 export async function adminSetSegmentEffortState(
 	effortId: string,
-	state: SegmentEffortState,
+	state: SegmentEffortDecision,
 	reason: string,
 ): Promise<SegmentEffortState | 'unchanged'> {
 	const { data, error } = await supabase.rpc('admin_set_segment_effort_state', {

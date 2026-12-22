@@ -4,6 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/park_course_board_screen.dart';
@@ -110,6 +111,47 @@ class _OpeningApi extends _FakeApi {
   }
 }
 
+Map<String, dynamic> _unclaimed(String name) => {
+      ..._row(name, null),
+      'month_rank': null,
+      'state': 'unclaimed',
+      'counts_on_boards': false,
+    };
+
+/// Answers Add to board with [outcome] (a state, or the error it throws) and
+/// then serves [after] as the run's times.
+class _ClaimApi extends _FakeApi {
+  _ClaimApi({required this.current, this.outcome = 'ok', this.after, this.claimGate});
+
+  List<Map<String, dynamic>> current;
+  final Object outcome;
+  final List<Map<String, dynamic>>? after;
+  final Completer<void>? claimGate;
+  final claims = <String>[];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(String runId) async {
+    reads++;
+    return current;
+  }
+
+  @override
+  Future<String> claimParkCourseEffort(String effortId) async {
+    claims.add(effortId);
+    if (claimGate != null) await claimGate!.future;
+    final result = outcome;
+    if (result is! String) throw result;
+    if (after != null) current = after!;
+    return result;
+  }
+}
+
+Future<void> _settleClaim(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump();
+  }
+}
+
 Future<void> _pump(WidgetTester tester, ApiClient api) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -194,5 +236,157 @@ void main() {
     expect(api.opened, ['pocahontas/beaver-lake-trail']);
     expect(find.text("Couldn't open this course."), findsOneWidget);
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  group('Add to board', () {
+    const line = 'You also ran Deep Run Park, 10 km in 24:12';
+    const claimKey = Key('run-park-course-claim-effort-Deep Run Park, 10 km');
+
+    testWidgets('an unclaimed time is a line with Add to board, never a chip', (tester) async {
+      final api = _ClaimApi(current: [_unclaimed('Deep Run Park, 10 km')]);
+      await _pump(tester, api);
+      expect(find.text(line), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Add to board'), findsOneWidget);
+      expect(find.text('Not on the board'), findsOneWidget);
+      expect(find.byType(ActionChip), findsNothing);
+      expect(api.claims, isEmpty);
+    });
+
+    testWidgets('a counted time keeps its chip beside an unclaimed line', (tester) async {
+      final api = _ClaimApi(current: [
+        _row('Beaver Lake Trail', 3, monthRank: 2),
+        _unclaimed('Deep Run Park, 10 km'),
+      ]);
+      await _pump(tester, api);
+      expect(find.byType(ActionChip), findsOneWidget);
+      expect(find.text('Beaver Lake Trail · 24:12 · #2 in May, #3 in 2027'), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+    });
+
+    testWidgets('the tap adds the time, which then reads as a course time with its place', (tester) async {
+      var claimed = 0;
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        after: [_row('Deep Run Park, 10 km', 9, monthRank: 2)],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: RunParkCourseChips(
+                api: api, runId: 'run-1', onClaimed: () => claimed++),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(api.claims, ['effort-Deep Run Park, 10 km']);
+      expect(claimed, 1);
+      expect(find.byKey(claimKey), findsNothing);
+      expect(find.text('Deep Run Park, 10 km · 24:12 · #2 in May, #9 in 2027'), findsOneWidget);
+      expect(find.text('Deep Run Park, 10 km: your time is on the board.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('a second tap while the first is in flight sends nothing', (tester) async {
+      final gate = Completer<void>();
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        after: [_row('Deep Run Park, 10 km', 9)],
+        claimGate: gate,
+      );
+      await _pump(tester, api);
+      await tester.tap(find.text('Add to board'));
+      await tester.pump();
+      expect(find.text('Add to board'), findsNothing);
+      expect(find.bySemanticsLabel('Adding your time to the board'), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed, isNull);
+      await tester.tap(find.byType(OutlinedButton), warnIfMissed: false);
+      await tester.pump();
+      expect(api.claims, hasLength(1));
+      gate.complete();
+      await _settleClaim(tester);
+      expect(api.claims, hasLength(1));
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('a time held after the claim says it is under review', (tester) async {
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        outcome: 'under_review',
+        after: [
+          {
+            ..._row('Deep Run Park, 10 km', null),
+            'month_rank': null,
+            'state': 'under_review',
+            'counts_on_boards': false,
+          },
+        ],
+      );
+      await _pump(tester, api);
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(find.byKey(claimKey), findsNothing);
+      expect(
+        find.text("Deep Run Park, 10 km: your 24:12 is under review, and it's off "
+            'the board until someone has checked it.'),
+        findsOneWidget,
+      );
+      expect(find.text('Deep Run Park, 10 km · 24:12'), findsOneWidget);
+      expect(find.textContaining('is on the board'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('a closed course refuses inline and keeps the line', (tester) async {
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        outcome: const PostgrestException(message: 'closed', code: '55000'),
+      );
+      await _pump(tester, api);
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(find.text(line), findsOneWidget);
+      expect(
+        find.text('This course is closed, so its board takes no new times.'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(OutlinedButton, 'Add to board'), findsOneWidget);
+    });
+
+    testWidgets('a time no longer the runner\'s to add says so and reads again', (tester) async {
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        outcome: const PostgrestException(message: 'not found', code: 'P0002'),
+      );
+      await _pump(tester, api);
+      expect(api.reads, 1);
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(api.reads, 2);
+      expect(
+        find.text("This time can't be added to the board any more."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failed call keeps the line, says it failed, and can be tried again', (tester) async {
+      final api = _ClaimApi(
+        current: [_unclaimed('Deep Run Park, 10 km')],
+        outcome: Exception('offline'),
+      );
+      await _pump(tester, api);
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(find.text(line), findsOneWidget);
+      expect(
+        find.text("Couldn't add your time to the board. Try again."),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Add to board'));
+      await _settleClaim(tester);
+      expect(api.claims, hasLength(2));
+    });
   });
 }

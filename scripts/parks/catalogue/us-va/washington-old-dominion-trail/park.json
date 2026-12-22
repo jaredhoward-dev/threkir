@@ -359,6 +359,7 @@
     {
       "slug": "wod-purcellville-to-clarks-crossing-50k",
       "name": "Purcellville to Clarks Crossing, 50 km",
+      "short_name": "Purcellville 50K",
       "race_distance": "50k",
       "course_shape": "point_to_point",
       "surface": "road",
@@ -471,6 +472,7 @@
     {
       "slug": "wod-purcellville-to-clarks-crossing-100k",
       "name": "Purcellville to Clarks Crossing and back, 100 km",
+      "short_name": "Purcellville 100K",
       "race_distance": "100k",
       "course_shape": "out_and_back",
       "surface": "road",

@@ -1,0 +1,60 @@
+{
+  "waits": [
+    {
+      "id": "river-road-to-prospect-half",
+      "course": "river-road-to-prospect-half",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses North Main Street (primary) at grade with no traffic signal.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "orchard-road-to-elam-marathon",
+      "course": "orchard-road-to-elam-marathon",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses North Main Street (primary) at grade with no traffic signal.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "pamplin-50mi",
+      "course": "pamplin-50mi",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses North Main Street (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "pamplin-100k",
+      "course": "pamplin-100k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses North Main Street (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    }
+  ]
+}

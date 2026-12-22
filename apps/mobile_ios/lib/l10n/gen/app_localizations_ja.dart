@@ -9,6 +9,29 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'アクティビティ';
+
+  @override
+  String get runIdleOptions => 'オプション';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'オプション。設定中：$items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => '今日のワークアウト';
+
+  @override
+  String get runIdleGuidedRunHint => '音声コーチがランをガイドします';
+
+  @override
+  String get runIdleRaceStrategyHint => 'レース距離に合わせた目標ペース';
+
+  @override
+  String get runIdleLiveLinkHint => 'このランをリアルタイムで見てもらえます';
+
+  @override
   String get clubInviteEnterCodeError => 'リンクの招待コードを入力してください。';
 
   @override
@@ -2249,9 +2272,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runStartA11yLabel => 'ランを開始';
 
   @override
-  String get runChooseRoute => 'ルートを選択';
-
-  @override
   String get runChangeRoute => 'ルートを変更';
 
   @override
@@ -2359,16 +2379,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runLiveShareKeepPrivate => '非公開にする';
 
   @override
-  String get runTrainingPlans => 'トレーニングプラン';
-
-  @override
   String get runTapToCancel => 'タップしてキャンセル';
 
   @override
   String get runLastRun => '前回のラン';
-
-  @override
-  String get runFollowing => 'フォロー中';
 
   @override
   String get runCourseLoaded => 'コースを読み込みました。いつでも走れます。';
@@ -2693,9 +2707,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runAbandon => '中止';
-
-  @override
-  String get runNoRoutesSaved => '保存済みのルートがありません。ルートタブからインポートしてください。';
 
   @override
   String get runNotificationsOffHint =>
@@ -24988,6 +24999,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => '種類を変更';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return '$courseも$timeで走りました';
+  }
+
+  @override
+  String get courseClaimAdd => 'ランキングに追加';
+
+  @override
+  String get courseClaimAdding => 'タイムをランキングに追加しています';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course：タイムがランキングに載りました。';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'ランキング対象外';
+
+  @override
+  String get courseClaimFailed => 'タイムをランキングに追加できませんでした。もう一度お試しください。';
+
+  @override
+  String get courseClaimRefused => 'このタイムはランキングに追加できなくなりました。';
+
+  @override
+  String get courseClaimClosed => 'このコースは閉鎖中のため、ランキングに新しいタイムを追加できません。';
 
   @override
   String get connectedAppsHeading => '接続済みのアプリ';

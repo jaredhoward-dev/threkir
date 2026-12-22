@@ -39,6 +39,7 @@
     {
       "slug": "caledon-5k",
       "name": "Caledon State Park, 5 km",
+      "short_name": "Caledon 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -263,6 +264,7 @@
     {
       "slug": "caledon-10k",
       "name": "Caledon State Park, 10 km",
+      "short_name": "Caledon 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -523,6 +525,7 @@
     {
       "slug": "caledon-half",
       "name": "Caledon State Park, half marathon",
+      "short_name": "Caledon Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

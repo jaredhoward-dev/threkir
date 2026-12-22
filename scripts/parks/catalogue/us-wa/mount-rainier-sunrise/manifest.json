@@ -40,6 +40,7 @@
     {
       "slug": "mount-rainier-sunrise-5k",
       "name": "Mount Rainier National Park, Sunrise 5 km",
+      "short_name": "Sunrise 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -181,6 +182,7 @@
     {
       "slug": "mount-rainier-sunrise-10k",
       "name": "Mount Rainier National Park, Sunrise 10 km (2 laps)",
+      "short_name": "Sunrise 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

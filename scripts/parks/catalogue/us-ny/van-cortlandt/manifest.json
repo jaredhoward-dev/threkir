@@ -39,6 +39,7 @@
     {
       "slug": "van-cortlandt-5k",
       "name": "Van Cortlandt Park, 5 km",
+      "short_name": "Van Cortlandt 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -392,6 +393,7 @@
     {
       "slug": "van-cortlandt-10k",
       "name": "Van Cortlandt Park, 10 km",
+      "short_name": "Van Cortlandt 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -777,6 +779,7 @@
     {
       "slug": "van-cortlandt-half",
       "name": "Van Cortlandt Park, half marathon",
+      "short_name": "Van Cortlandt Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

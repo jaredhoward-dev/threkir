@@ -4056,6 +4056,7 @@ export type Database = {
           season_reopens_on: string | null
           seasonal_closures: Json
           shared_use: string | null
+          short_name: string | null
           slug: string
           source_checked_at: string | null
           source_ref: string | null
@@ -4082,6 +4083,7 @@ export type Database = {
           season_reopens_on?: string | null
           seasonal_closures?: Json
           shared_use?: string | null
+          short_name?: string | null
           slug: string
           source_checked_at?: string | null
           source_ref?: string | null
@@ -4108,6 +4110,7 @@ export type Database = {
           season_reopens_on?: string | null
           seasonal_closures?: Json
           shared_use?: string | null
+          short_name?: string | null
           slug?: string
           source_checked_at?: string | null
           source_ref?: string | null
@@ -8675,6 +8678,10 @@ export type Database = {
           payload: Json
         }[]
       }
+      claim_park_course_effort: {
+        Args: { p_effort_id: string }
+        Returns: string
+      }
       claim_race_listing: {
         Args: { p_club_id: string; p_listing_id: string }
         Returns: undefined
@@ -11082,6 +11089,7 @@ export type Database = {
           appeal_status: string
           counts_on_boards: boolean
           course_name: string
+          course_short_name: string
           course_slug: string
           effort_id: string
           global_segment_id: string

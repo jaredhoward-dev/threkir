@@ -39,6 +39,7 @@
     {
       "slug": "mission-trails-old-mission-dam-5k",
       "name": "Mission Trails Regional Park, Old Mission Dam, 5 km",
+      "short_name": "Old Mission Dam 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

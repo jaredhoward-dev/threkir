@@ -45,7 +45,7 @@ decisions § 2383.
 | Run detail park course attempts, mobile half (#1446): the owner sees one card per park course the run started but got no time on, the one sentence saying which rule it missed (stopped short, missed checkpoint n of count, off the course, wrong way round) and a bar of how far along it got in their unit, opening the course; a failed read leaves the section out (`RunParkCourseAttempts`, `get_run_park_course_attempts`) | Shipped on mobile |
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
-| Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
+| Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); the to-go chip and "Timing started: {course}" name the course; and a run that chose no course gets none of this: the courses starting within 400 m (`fetchParkCoursesStartingIn`) are followed in silence so the finished summary can know a time offline, and nothing reaches the screen, the voice or the haptics (issue #1661, decisions § 3096, reversing the adoption this row shipped with). See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
 | The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
@@ -212,6 +212,25 @@ decisions § 2383.
   course row carries it to any reader. The web course page, the
   `/share/course` page, the phone's course page, its Run tab and its
   recording map draw it (see The pages).
+- **`short_name`** (text, nullable, 1-32 characters; migration
+  `20280226100100`, issue #1661 § 5, decisions § 3103): what a chip or a
+  one-line row shows where the full name ("Deep Run Park, 10 km (2 laps)")
+  does not fit: "Deep Run 10K". The build derives it by one rule
+  (`scripts/parks/lib/short_name.mjs`): the place the course's name states
+  before its distance (the lap note and the distance phrase come off the end,
+  "X National Park, Y" keeps Y, a trailing designation such as "State Park" or
+  "Park" is dropped), then the race distance's label (`5K`, `10K`, `15K`,
+  `Half`, `Marathon`, `50K`, `50 Mile`, `100K`). A course with no race
+  distance keeps its name. `short_name` on a course in `park.json` overrides
+  the rule; the build refuses one that is empty, padded, over 32 characters
+  or shared by two courses of one park, and names the override as the fix
+  (28 courses carry one). The third-party marks check reads it with the rest
+  of the manifest. The build writes it to the manifest, the load stores it
+  (a blank or absent one as null), and the course row carries it to any
+  reader, which falls back to the name while it is null.
+  `run_park_course_times` returns it as `course_short_name` (migration
+  `20280226100200`), and the web's and the phone's `RunParkCourseTime` carry
+  it; no screen shows it yet (followups).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -668,7 +687,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
 
 - **What the run records.** At the final save the phone recorder writes
   `runs.metadata.course_timing` when a park course was loaded for live timing
-  (followed from a route, or adopted on the way): `not_started` (never left
+  (the course the runner chose by following its route; a course merely
+  near a plain run writes nothing, decisions § 3096): `not_started` (never left
   the start box going forward), `started` (timing began, no finish) or
   `finished` (the live timer has a course time). It is a hint for this line
   only: the server never reads it and no board trusts it. Watch recordings and
@@ -770,6 +790,136 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
+
+## A time on a course the run did not choose
+
+Issue #1661 (owner decision 2026-12-19), decisions § 3095. Being near a start
+line is not choosing a course. The server half is migration
+`20280225100000`; Add to board is on web run detail (below), and the phone's
+follows under the same issue.
+
+**What choosing means.** A run chose a course when one of these holds, read
+in one place, `private.run_chose_global_segment`:
+
+- its `route_id` is the course's route (Run this course, and the watches'
+  Navigate and arm, all follow that route);
+- its `event_id` is an event that names the course (`events.park_course_id`);
+- its runner is going to an occurrence of a group run on the course and the
+  time started in that occurrence's window, 30 minutes before to 2 hours
+  after. A posted group run carries no link on the run, and this is the
+  window the group run's own page lists times by
+  ([Group runs on a course](#group-runs-on-a-course-issue-1627-decisions--3023)),
+  so a time that page would list is one that counts.
+
+**What `segment-match` writes.** It still times every uploaded run against
+every course. A time on a course the run chose is written `ok`, as before. A
+time on any other course is written `unclaimed`: the runner's own, on no
+board, in no record, badge, month notice or challenge, and not on a group
+run's page. Anti-cheat is unchanged for both: the physics check refuses a
+time before it is written, and the checks that act on a new `ok` time (the
+rewritten-track hold, the outlier report, a decision carried over from a
+deleted run) run when an `unclaimed` time becomes `ok`. A catalogue segment
+that is no park course has nothing to choose and is timed `ok`.
+
+**Add to board.** `claim_park_course_effort(effort_id)` moves the caller's
+own `unclaimed` time to `ok` and nothing else, and returns the state the time
+is left in (`under_review` when a check held it). A closed course's board is
+frozen, so a time on it cannot be added. Existing times stay `ok`; a re-score
+never takes a time off the board for this rule, and moves an `unclaimed` time
+to `ok` when the run has chosen the course by then.
+
+**Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
+`run_park_course_times` returns (`groupCourseTimes` in
+`apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
+It is one line under the chips, "You also ran {course} in {time}", with an
+**Add to board** button and "Only you can see this time." beneath. Pressing
+the button calls `claim_park_course_effort` (a POST: the function writes, so
+it never takes `{ get: true }`), takes the time off the line at once with the
+state the server answered, and reads the times again, so the time becomes a
+chip with its month and season places. A time the checks held on the way in
+(`under_review` or `excluded`) becomes a chip with no place, and the "off the
+board" card under it says so in the wording those states already have, with
+its Ask for a review. A refusal stays under the time (`role="alert"`): a
+closed course says its board is taking no new times and keeps the button; a
+time that is no longer waiting (`P0002`, claimed in another tab) says to
+reload and drops the button; anything else says to try again. One claim runs
+at a time and every Add to board is disabled while it does. Leaving the line
+alone writes nothing, and the time is offered again on every visit. The line
+is the owner's alone: the component renders nothing for anyone else, and the
+row itself is hidden from them by the select policy.
+
+**An unclaimed time is never "rank unknown".** The run's Segments list
+(`RunSegmentEfforts.svelte`) reads the owner's own effort rows, so it holds
+the unclaimed one. `effortStanding` (`segments/effort_state.ts`) answers
+`unclaimed` for it and the pill reads "Not on the board" instead of a place
+the ranks read cannot give.
+
+**The admin effort panel.** `SegmentEffortState` in `types.ts` holds all four
+column values, and `check_constraint_unions.mjs` holds it to the CHECK with
+no exemption. What an admin sets is `SegmentEffortDecision` (the other
+three). `/admin/reports` shows an unclaimed time as "Not added to a board by
+the runner" with one line saying there is nothing to decide, and no reason
+field and no exclude, hold or restore (`effortActions('unclaimed')` is
+empty). The server refuses one too, as the next paragraph says.
+
+An `unclaimed` time is no moderation subject. `private.set_segment_effort_state`,
+and so `admin_set_segment_effort_state`, refuses one (`55000`, hint
+`unclaimed`) before it reads or writes anything, so the time stays
+`unclaimed`, keeps no reason and gets no row in the state log
+(`20280226100000`, decisions § 3103). Only its owner's claim moves it.
+
+**Why no time.** The attempt diagnosis is kept only for a course the run
+chose, so a plain run that passed a start box is not told it missed a
+checkpoint.
+
+**What the runner's own pages show today.** `run_park_course_times` (owner
+only) returns an `unclaimed` time with `state = 'unclaimed'`,
+`counts_on_boards = false` and no place, and the owner can read the row. Every
+other reader of the runner's own times, "Your best" on the Look around map
+(`my_course_bests`), the done ticks, the badges and the recap, reads through
+the boards' rule and leaves it out. The issue suggests an unclaimed time
+should count on the runner's own pages; that is not built, because those
+readers share one rule with the public ones.
+
+**Add to board on the phone (run detail).** `RunParkCourseChips`
+(`widgets/run_park_course_chips.dart`, both phone twins) reads
+`run_park_course_times` as before and splits what it gets: a time in any other
+state stays a chip, and an `unclaimed` time is a line under the chips, "You
+also ran <course> in <time>", with "Not on the board" beneath it and an
+outlined **Add to board** button. The line uses the course's full name. The
+button calls `ApiClient.claimParkCourseEffort`
+(`claim_park_course_effort`) and is disabled, with a spinner in its place,
+while a call for any line of that run is in flight, so a second tap sends
+nothing. What follows depends on the answer:
+
+- `ok`: the times are read again without clearing the screen, the line
+  becomes a chip with its place, and a banner says the time is on the board.
+- `under_review` or `excluded`: the same re-read, and the banner is the
+  existing sentence for that state (`runDetailParkCourseUnderReviewNoReason`,
+  `runDetailParkCourseExcludedNoReason`). Run detail also tells
+  `RunParkCourseAttempts` to read the times again (`timesRefresh`), so its
+  standing note for the held time, with the stored reason and the appeal,
+  appears without leaving the page.
+- Refused with 55000 (the course is closed) or P0002 (no longer the runner's
+  to add): the reason shows in the line, in the error colour and announced to
+  a screen reader. After P0002 the times are read again, since the time may
+  have been added from another device.
+- Any other failure, a timeout included: the line stays and says the time
+  could not be added; the button works again.
+
+Leaving the line alone does nothing. Elsewhere on the phone an unclaimed time
+has its own standing: `catalogueEffortHeld` in
+`widgets/run_segment_efforts.dart` answers "Not on the board" for it in place
+of the rank pill, so it never reads as an unknown rank. The standing notes
+(`parkCourseStandingNotes`) leave an unclaimed time out, because the line
+above already says where it stands, and `pickShareCourse` leaves it off a
+share image because it does not count. Not built on the phone: the same line
+on the finished-run summary, which would read the silent detector's offline
+time (`LiveCourseDetector.times`), and two rules shared with web that still
+count an unclaimed time as a time, `boardPromptTime` (a private run with one
+counted and one unclaimed time is not asked "Show this run on the board?")
+and `courseTimeStatus` (an unclaimed time on a second course ends the pending
+line for a chosen course that has no answer yet).
 
 ## Show this run on the board?
 
@@ -1856,7 +2006,8 @@ platforms:
   point has a height. The credit is one line (below). On the phone the
   filled primary action is "Run this course", which loads the course into the
   recorder ready to start and does not start it (decisions § 2604). The Run
-  tab's route card then says so: "Course loaded and ready to run.", the
+  tab's route chip then names the course, and a note under the row of
+  controls says so: "Course loaded and ready to run.", the
   course page's own start-box sentence, and a directions button that goes
   where every other directions button to the course goes and says where
   (decisions § 2937, § 2947); a closed course gets no directions, and a route
@@ -2015,8 +2166,7 @@ platforms:
   so the distance, the clock, the top chip (still the straight line to the
   start line), the tracker, the off-course and off-route warnings and the
   turn cues never read it, and the follow camera is not held on it once the
-  run is recording. A course the run adopts without following its route
-  draws no walk: the runner was already at its start. A walk that cannot be
+  run is recording. A walk that cannot be
   read or drawn leaves both maps as they were (L4). No wording was added.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
@@ -2738,6 +2888,81 @@ what its `gate_failures` name, rebuild, commit, and publish a `backend@*`
 release (preview it first with a `dry_run` dispatch: the course moves from
 `staged` to `created`, or from `held_live` to `updated` or `unchanged`).
 
+Every held course, and every course scouted and never built because it would
+fail a check, has an entry in the waits record (issue #1648, decisions
+§ 3098): `scripts/parks/catalogue/<region>/<park>/waits.json` in the park's
+folder, or `scripts/parks/unbuilt_parks.json` for a scouted park with no
+folder yet (Pole Green Park, Bryan Park). An entry has a stable `id`, the
+built `course` slug or `null`, the gate `checks` it fails, a `reason`, the day
+it was `recorded_at`, its `source` (an issue or decision number) and
+`cleared_at`, set on the day the course goes live. The manifest stays the
+authority on what a built course fails; the record adds what the build cannot
+know. To add an entry, copy a neighbour's and fill the fields
+(`scripts/parks/README.md` § Held and unbuilt courses has the field table);
+`scripts/parks/lib/course_waits.test.mjs`, in CI's globbed parks suites, fails
+when a held course has no open entry, when an open entry names a course that
+is now live, when an entry's checks are not the manifest's or not ones the
+gate emits, and when an unbuilt park's entry outlives its folder being added.
+`node scripts/parks/list_waits.mjs [--region <region>] [--park <slug>]` prints
+every open wait across the catalogue as JSON, which the weekly re-check below
+reads. The record
+holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
+Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
+
+**The weekly re-check** (issue #1648, decisions § 3104). The **Park courses
+re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays 07:17 UTC
+and by hand) runs `scripts/parks/recheck.mjs`, which takes the parks with a
+built, held course from the waits record and, one park at a time, copies the
+park to a temporary folder, re-fetches its snapshot there with
+`fetch_snapshot.mjs` (the full fetch, then `--course-ends-only` once the
+manifest is rebuilt), rebuilds and compares the gate's verdict with the
+committed manifest. Each course of a rechecked park is one of three things:
+
+- **Newly passes**: it was held, or its park staged, and the fresh build
+  loads it. The run writes the rebuilt park (snapshot, manifest, GeoJSON) and
+  sets `cleared_at` on its wait. A course of the same park that is still held
+  on other checks gets those checks in its wait, since the guard compares
+  them; its `reason` is left for a person to reword.
+- **Still held**: nothing is written, however much the snapshot moved. A
+  park is only rewritten when a wait clears.
+- **A live course that would now fail** (a trail deleted or retagged, or a
+  build the fresh snapshot refuses): the course stays live and none of its
+  park's files are written, not even for another course of that park that
+  now passes. It is recorded in `scripts/parks/recheck_live_failures.json`
+  (region, park, course, checks, details, the day first seen), which exists
+  only while one fails, and listed in the pull request under **Live courses
+  that would now fail**. A failure already recorded on the same checks
+  changes nothing, so it is raised once, not weekly; the entry goes when the
+  course passes a later run. Only parks that also have a held course are
+  rebuilt, so a live course in a park with no wait is not covered.
+
+When a park was written or that record changed, the run opens one **draft**
+pull request from a `parks-recheck/<run id>` branch with those files and the
+report as its body. Mark it ready for review to start CI: a pull request
+opened with the workflow's own token starts no workflow runs, and a draft's
+gate is red by design. Merging it and publishing a `backend@*` release loads
+the cleared courses. When nothing changed the run writes nothing and opens
+nothing; its report is in the run summary and the `parks-recheck` artifact
+(`report.json`, `report.md`). Merge or close a re-check pull request before
+its parks come round again, or the next run over them opens a second one.
+
+The cap is 5 parks a run (`max_parks` on a manual run). Each park costs one
+OSM API request per way, at most five Overpass queries, and elevation
+requests only for nodes that moved, all through the fetcher's own retries and
+Overpass failover; parks run one after another, and two runs never overlap.
+The window of parks moves on by one cap each week and wraps, with nothing
+stored between runs, so 12 parks are all reached in three weeks. A park whose
+fetch fails is named in the report and taken again when its turn returns; the
+run is red only when every park failed. Unbuilt courses are not rechecked:
+there is no spec to rebuild until one is scouted, so the report lists them as
+waiting. To run it by hand, dispatch the workflow from `main` (optionally
+`park` = `<region>/<slug>` for one park). The script can be run locally with
+`node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
+[--max-parks <n>] [--park <region>/<slug>]`; it calls the public map services
+and writes the catalogue in place, so keep `--max-parks` small and review the
+diff. The first pull request needs the repository setting that lets Actions
+open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
+
 The fixture park in `seed.sql` is fictional and exists only so local and CI
 stacks have something to render.
 
@@ -2899,8 +3124,7 @@ the warning allows that much more there: both thresholds widen by the spread
 15 m (`CourseLineSpread`, `kLiveCourseSpreadCapM` in
 `live_course_timing.dart`). A stretch, or a course, with no station keeps the
 35 m warning exactly. The run screen reads the spread
-(`ApiClient.fetchParkCourseLineSpread`) once a course is followed or
-adopted, as an L4 effect: offline, a failed read or no survey leaves the
+(`ApiClient.fetchParkCourseLineSpread`) once a course is followed, as an L4 effect: offline, a failed read or no survey leaves the
 warning as it was. The runner is never drawn onto the line while within GPS
 error of it: that would hide the very case the survey looks for (#1588).
 Recording is phone-only, so there is no web twin; the watches' course timers
@@ -3411,6 +3635,42 @@ These gate going live, not the code:
 
 ## Tests
 
+- The weekly re-check (issue #1648, decisions § 3104): `scripts/parks/lib/course_recheck.test.mjs`
+  (22 tests): which parks a run takes under the cap and how the window moves
+  each week, a held course that now passes, one still held on the same or
+  other checks, a live course that would now fail, a refused build, the
+  waits record after a write, the live-failures record (kept byte for byte
+  while a failure lasts, cleared when it passes), `recheckPark` against an
+  injected fetch and build (the committed park is never written), and the
+  pull request body. Nothing in it reaches a network.
+- The waits record (issue #1648, decisions § 3098): `scripts/parks/lib/course_waits.test.mjs`
+  (19 tests): the checked parse of a park's `waits.json` and of
+  `unbuilt_parks.json`, the reconcile against a manifest (a held course with
+  no entry, an open entry for a live course, checks that differ), the
+  listing, and the committed catalogue's own record.
+- The chosen-course rule (decisions § 3095): `supabase/tests/park_course_unclaimed_effort_test.sql`
+  (39 assertions): the matcher's write is `unclaimed` for a plain run and
+  `ok` for a run on the course's route, for a going attendee in the group
+  run's window and for a segment that is no park course; a re-score keeps
+  either state; `effort_counts_on_boards` refuses `unclaimed`; attempts are
+  kept only for a chosen course; the claim moves only the caller's own
+  `unclaimed` time, is refused on a closed course, awards as a new time does
+  and writes no decision; the effort-state writer and the admin RPC refuse
+  an `unclaimed` time and leave its state and the log alone; a run holding
+  an `unclaimed` time deletes cleanly.
+- Add to board on web (issue #1661): `apps/web/src/lib/parks/course_claim.test.ts`
+  (10 tests): which times are offered and which are chips, the three states a
+  claim answers, the time leaving the line before the reload, and the wording
+  key for a closed course, a time that is gone and any other failure;
+  `segments/effort_state.test.ts` (the "Not on the board" standing) and
+  `routes/admin/reports/segment_effort.test.ts` (no action on an unclaimed
+  time, its own label). `tests-e2e/parks/run-course-claim.spec.ts` (5 tests):
+  a run that followed no route is scored `unclaimed` by the real
+  `segment-match`, the owner sees the line, Add to board is the real
+  `claim_park_course_effort` call and the chip then shows "#1 in May, #1 in
+  2026"; leaving the line changes nothing; the Segments list says "Not on the
+  board"; a closed-course refusal (the RPC's answer mocked) stays under the
+  time; another runner sees neither the line nor the time.
 - Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
 - Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
   (24 assertions): an open or seasonal course can be chosen and a closed or

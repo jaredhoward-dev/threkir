@@ -1,5 +1,6 @@
 import 'package:core_models/core_models.dart' show ActivityType;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show SheetScaffold;
 
 import '../activity_type_labels.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -39,4 +40,42 @@ class ActivityChips extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The same choice as a list in a sheet, for the Run page's one activity
+/// chip. Resolves the picked type, or null when the sheet is closed.
+Future<ActivityType?> pickActivity(
+  BuildContext context, {
+  required ActivityType selected,
+}) {
+  return showModalBottomSheet<ActivityType>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      final l10n = AppLocalizations.of(ctx);
+      return SheetScaffold(
+        padding: EdgeInsets.zero,
+        title: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Text(l10n.runIdleActivityTitle),
+        ),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final t in ActivityType.values)
+              ListTile(
+                key: ValueKey('run-idle-activity-${t.name}'),
+                leading: Icon(t.icon),
+                title: Text(activityTypeLabel(l10n, t)),
+                selected: t == selected,
+                trailing: t == selected ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.of(ctx).pop(t),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
+    },
+  );
 }

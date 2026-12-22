@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
 import '../lib/park_courses.dart';
-import '../lib/preferences.dart';
 import '../lib/screens/fitness_hub_screen.dart';
 import '../lib/screens/home_screen.dart';
 import '../lib/screens/park_courses_screen.dart';
@@ -122,22 +121,13 @@ void main() {
         isFalse,
         reason: 'nothing stays pushed above the shell');
 
-    // The route behind a catalogue course carries its segment's name and
-    // distance (private.load_park_catalogue), which is what the recorder's
-    // Following card shows.
-    await pumpUntilFound(tester, find.text(l10n.runFollowing),
-        describe: 'the Following card on the recorder');
-    final following = find
-        .ancestor(
-            of: find.text(l10n.runFollowing), matching: find.byType(Material))
-        .first;
-    expect(find.descendant(of: following, matching: find.text(course.name)),
-        findsOneWidget);
-    expect(
-        find.descendant(
-            of: following,
-            matching: find.text(formatDistanceForPref(course.distanceM))),
-        findsOneWidget);
-    expect(find.text(l10n.runChangeRoute), findsOneWidget);
+    // The route behind a catalogue course carries its segment's name
+    // (private.load_park_catalogue), which is what the recorder's route chip
+    // shows, with the course's note under the row.
+    final followed = find.byKey(const ValueKey('run-followed-route-name'));
+    await pumpUntilFound(tester, followed,
+        describe: 'the route chip naming the course on the recorder');
+    expect(tester.widget<Text>(followed).data, course.name);
+    expect(find.byTooltip(l10n.runClearRouteTooltip), findsOneWidget);
   });
 }

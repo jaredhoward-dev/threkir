@@ -1,0 +1,410 @@
+// The scheduled re-check of waiting courses (issue #1648, decisions § 3104):
+// what a park's fresh rebuild means for each of its courses, what the job may
+// write, and the report it leaves. Pure, except `recheckPark`, which works in
+// a temporary copy of one park through an injected fetch and build, so the
+// committed park is read and never written here.
+//
+// A course of a rechecked park lands in one of three lists:
+//   newly_passes    it was held (or its park staged) and the fresh build loads it
+//   still_held      it was held and still is, on the same or other checks
+//   live_now_fails  it loads today and the fresh build would hold it, or the
+//                   fresh build is refused outright
+// A live course is never closed, held or edited by the job: a park with one
+// that would now fail is reported and none of its files are written.
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { WAITS_FILE, parseWaits, reconcileParkWaits, waitingCourses } from './course_waits.mjs';
+
+export const LIVE_FAILURES_FILE = 'recheck_live_failures.json';
+export const DEFAULT_MAX_PARKS = 5;
+const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * @typedef {import('./course_waits.mjs').ListedWait} ListedWait
+ * @typedef {import('./course_waits.mjs').WaitsManifest} WaitsManifest
+ * @typedef {{ region: string, park: string }} ParkRef
+ * @typedef {{
+ *   region: string,
+ *   park: string,
+ *   course: string,
+ *   wait_id: string | null,
+ *   checks_before: string[],
+ *   checks_now: string[],
+ *   details: string[],
+ * }} CourseOutcome
+ * @typedef {{
+ *   region: string,
+ *   park: string,
+ *   build_error: string | null,
+ *   newly_passes: CourseOutcome[],
+ *   still_held: CourseOutcome[],
+ *   live_now_fails: CourseOutcome[],
+ * }} ParkOutcome
+ * @typedef {{ region: string, park: string, course: string, checks: string[], details: string[], first_seen: string }} LiveFailure
+ * @typedef {{
+ *   generated_at: string,
+ *   changed: boolean,
+ *   parks_with_held_courses: number,
+ *   rechecked: ParkRef[],
+ *   deferred: ParkRef[],
+ *   written: ParkRef[],
+ *   newly_passes: CourseOutcome[],
+ *   still_held: CourseOutcome[],
+ *   live_now_fails: CourseOutcome[],
+ *   live_failures_cleared: { region: string, park: string, course: string }[],
+ *   not_rechecked: { region: string, park: string, id: string, why: string }[],
+ *   errors: { region: string, park: string, error: string }[],
+ * }} RecheckReport
+ */
+
+/** @param {ParkRef} p */
+const key = (p) => `${p.region}/${p.park}`;
+
+/** @param {string[]} checks */
+const checkKey = (checks) => [...checks].sort().join(',');
+
+/**
+ * The whole weeks since the epoch, which moves the window `selectParks` takes
+ * on by one cap each week with nothing stored between runs. The epoch began
+ * on a Thursday, so the number turns over at 00:00 UTC each Thursday: a
+ * Monday run and a rerun before Thursday take the same parks.
+ *
+ * @param {Date} now
+ */
+export function weekIndex(now) {
+	return Math.floor(now.getTime() / MS_PER_WEEK);
+}
+
+/**
+ * The parks one run re-checks. Only a park with a built, held course can be
+ * rebuilt: an unbuilt course has no spec to build, so it is listed in the
+ * report as waiting on a scout. The window of `maxParks` moves through the
+ * sorted parks by one whole window a week and wraps, so every park is reached
+ * within ceil(parks / maxParks) weeks.
+ *
+ * @param {ListedWait[]} waits
+ * @param {{ maxParks: number, week: number }} opts
+ * @returns {{ rechecked: ParkRef[], deferred: ParkRef[], notRechecked: RecheckReport['not_rechecked'] }}
+ */
+export function selectParks(waits, { maxParks, week }) {
+	if (!Number.isInteger(maxParks) || maxParks < 1) throw new Error('maxParks must be a whole number of at least 1');
+	/** @type {Map<string, ParkRef>} */
+	const parks = new Map();
+	for (const w of waits) {
+		if (w.state === 'held' && w.park_built) parks.set(key(w), { region: w.region, park: w.park });
+	}
+	const sorted = [...parks.values()].sort((a, b) => key(a).localeCompare(key(b)));
+	const take = Math.min(maxParks, sorted.length);
+	const start = sorted.length === 0 ? 0 : (week * maxParks) % sorted.length;
+	const rechecked = Array.from({ length: take }, (_, i) => sorted[(start + i) % sorted.length]);
+	const taken = new Set(rechecked.map(key));
+	return {
+		rechecked,
+		deferred: sorted.filter((p) => !taken.has(key(p))),
+		notRechecked: waits
+			.filter((w) => w.state === 'unbuilt')
+			.map((w) => ({
+				region: w.region,
+				park: w.park,
+				id: w.id,
+				why: w.park_built ? 'unbuilt course: nothing to rebuild until it is scouted into park.json' : 'unbuilt park: no catalogue folder to rebuild',
+			})),
+	};
+}
+
+/**
+ * What the fresh manifest means for each course of one park.
+ *
+ * @param {ParkRef} ref
+ * @param {WaitsManifest} oldManifest the committed manifest
+ * @param {WaitsManifest} newManifest the manifest built from the fresh snapshot
+ * @param {import('./course_waits.mjs').CourseWait[]} waits the park's `waits.json`
+ * @returns {ParkOutcome}
+ */
+export function classifyPark(ref, oldManifest, newManifest, waits) {
+	const where = key(ref);
+	const before = waitingCourses(oldManifest, where);
+	const now = waitingCourses(newManifest, where);
+	/** @type {ParkOutcome} */
+	const out = { ...ref, build_error: null, newly_passes: [], still_held: [], live_now_fails: [] };
+	const slugs = [...(newManifest.courses ?? []), ...(newManifest.race_courses ?? [])].map((c) => c.slug);
+	for (const course of slugs) {
+		const was = before.get(course);
+		const is = now.get(course);
+		if (was === undefined && is === undefined) continue;
+		/** @type {CourseOutcome} */
+		const outcome = {
+			...ref,
+			course,
+			wait_id: waits.find((w) => w.course === course && w.cleared_at === null)?.id ?? null,
+			checks_before: was?.checks ?? [],
+			checks_now: is?.checks ?? [],
+			details: is?.details ?? [],
+		};
+		if (was !== undefined && is === undefined) out.newly_passes.push(outcome);
+		else if (was !== undefined) out.still_held.push(outcome);
+		else out.live_now_fails.push(outcome);
+	}
+	return out;
+}
+
+/**
+ * A park whose fresh snapshot the build refuses (a way deleted or retagged so
+ * a course can no longer be traced): every course that loads today is one
+ * that would now fail, and the held ones stay held as they were.
+ *
+ * @param {ParkRef} ref
+ * @param {WaitsManifest} oldManifest
+ * @param {import('./course_waits.mjs').CourseWait[]} waits
+ * @param {string} error
+ * @returns {ParkOutcome}
+ */
+export function classifyRefusedBuild(ref, oldManifest, waits, error) {
+	const before = waitingCourses(oldManifest, key(ref));
+	/** @type {ParkOutcome} */
+	const out = { ...ref, build_error: error, newly_passes: [], still_held: [], live_now_fails: [] };
+	for (const { slug: course } of [...(oldManifest.courses ?? []), ...(oldManifest.race_courses ?? [])]) {
+		const was = before.get(course);
+		if (was === undefined) {
+			out.live_now_fails.push({ ...ref, course, wait_id: null, checks_before: [], checks_now: ['source_data'], details: [`source_data: the build refused the fresh snapshot: ${error}`] });
+		} else {
+			out.still_held.push({
+				...ref,
+				course,
+				wait_id: waits.find((w) => w.course === course && w.cleared_at === null)?.id ?? null,
+				checks_before: was.checks,
+				checks_now: was.checks,
+				details: was.details,
+			});
+		}
+	}
+	return out;
+}
+
+/**
+ * Whether the job writes a park's rebuilt files: only when a wait cleared and
+ * no live course of the park would now fail. A snapshot that moved without
+ * releasing a course is not a change.
+ *
+ * @param {ParkOutcome} outcome
+ */
+export function shouldWritePark(outcome) {
+	return outcome.build_error === null && outcome.newly_passes.length > 0 && outcome.live_now_fails.length === 0;
+}
+
+/**
+ * The park's `waits.json` after a rebuild that is being written: `cleared_at`
+ * on each wait whose course now loads, and the fresh checks on a wait whose
+ * course is still held on other ones, which the reconcile guard requires. The
+ * `reason` of a still-held wait is left for a person. Entries keep their order
+ * and every other field.
+ *
+ * @param {string} text the committed `waits.json`
+ * @param {ParkOutcome} outcome
+ * @param {string} today YYYY-MM-DD
+ * @returns {string}
+ */
+export function updatedWaitsText(text, outcome, today) {
+	const file = /** @type {{ waits: { course: string | null, checks: string[], cleared_at: string | null }[] }} */ (JSON.parse(text));
+	const passed = new Set(outcome.newly_passes.map((c) => c.course));
+	const held = new Map(outcome.still_held.map((c) => [c.course, c.checks_now]));
+	for (const wait of file.waits) {
+		if (wait.course === null || wait.cleared_at !== null) continue;
+		if (passed.has(wait.course)) wait.cleared_at = today;
+		const checks = held.get(wait.course);
+		if (checks !== undefined && checkKey(checks) !== checkKey(wait.checks)) wait.checks = checks;
+	}
+	return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+/**
+ * The record of live courses that fail on fresh map data, after this run: the
+ * rechecked parks' entries are replaced by what this run found, and a park
+ * the run did not reach (or could not fetch) keeps its entries. A failure
+ * already recorded on the same checks keeps its entry byte for byte, so a
+ * course that fails week after week is one change, not one a week.
+ *
+ * @param {LiveFailure[]} existing
+ * @param {ParkOutcome[]} outcomes one per park this run rebuilt
+ * @param {string} today YYYY-MM-DD
+ * @returns {{ failures: LiveFailure[], cleared: RecheckReport['live_failures_cleared'] }}
+ */
+export function mergeLiveFailures(existing, outcomes, today) {
+	const rechecked = new Set(outcomes.map(key));
+	const failures = existing.filter((f) => !rechecked.has(key(f)));
+	/** @type {RecheckReport['live_failures_cleared']} */
+	const cleared = [];
+	const found = outcomes.flatMap((o) => o.live_now_fails);
+	for (const f of existing) {
+		if (rechecked.has(key(f)) && !found.some((c) => key(c) === key(f) && c.course === f.course)) {
+			cleared.push({ region: f.region, park: f.park, course: f.course });
+		}
+	}
+	for (const c of found) {
+		const prior = existing.find((f) => key(f) === key(c) && f.course === c.course && checkKey(f.checks) === checkKey(c.checks_now));
+		failures.push(prior ?? { region: c.region, park: c.park, course: c.course, checks: c.checks_now, details: c.details, first_seen: today });
+	}
+	failures.sort((a, b) => `${key(a)}/${a.course}`.localeCompare(`${key(b)}/${b.course}`));
+	return { failures, cleared };
+}
+
+/**
+ * @param {string | null} text the committed record, or null when there is none
+ * @returns {LiveFailure[]}
+ */
+export function parseLiveFailures(text) {
+	if (text === null) return [];
+	const json = /** @type {{ live_failures?: unknown }} */ (JSON.parse(text));
+	if (!Array.isArray(json.live_failures)) throw new Error(`${LIVE_FAILURES_FILE} must be { "live_failures": [...] }`);
+	return /** @type {LiveFailure[]} */ (json.live_failures);
+}
+
+/**
+ * The record's file text, or null when no live course fails and the file
+ * should not exist.
+ *
+ * @param {LiveFailure[]} failures
+ */
+export function liveFailuresText(failures) {
+	return failures.length === 0 ? null : `${JSON.stringify({ live_failures: failures }, null, 2)}\n`;
+}
+
+/**
+ * Rebuild one park from fresh map data in a temporary copy and say what it
+ * means. The fetch is the catalogue's own (`fetch_snapshot.mjs`, then its
+ * `--course-ends-only` pass once the manifest is rebuilt, then the build
+ * again), injected so a test never reaches a network. Returns the outcome
+ * and, when the park is to be written, the files to put in its folder.
+ *
+ * @param {{
+ *   ref: ParkRef,
+ *   parkDir: string,
+ *   workDir: string,
+ *   today: string,
+ *   fetchSnapshot: (dir: string, mode: 'full' | 'course-ends') => Promise<void>,
+ *   build: (dir: string) => Map<string, string>,
+ * }} opts `workDir` is an empty directory this call may fill
+ * @returns {Promise<{ outcome: ParkOutcome, files: Map<string, string> | null }>}
+ */
+export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot, build }) {
+	const where = key(ref);
+	fs.cpSync(parkDir, workDir, { recursive: true });
+	const waitsText = fs.readFileSync(path.join(parkDir, WAITS_FILE), 'utf8');
+	const waits = parseWaits(waitsText, `${where}/${WAITS_FILE}`, 'park');
+	/** @type {WaitsManifest} */
+	const oldManifest = JSON.parse(fs.readFileSync(path.join(parkDir, 'manifest.json'), 'utf8'));
+
+	/** @param {unknown} err */
+	const refused = (err) => ({
+		outcome: classifyRefusedBuild(ref, oldManifest, waits, (err instanceof Error ? err.message : String(err)).replaceAll(workDir, where)),
+		files: null,
+	});
+	await fetchSnapshot(workDir, 'full');
+	try {
+		for (const [file, contents] of build(workDir)) fs.writeFileSync(file, contents);
+	} catch (err) {
+		return refused(err);
+	}
+	await fetchSnapshot(workDir, 'course-ends');
+	/** @type {Map<string, string>} */
+	let outputs;
+	try {
+		outputs = build(workDir);
+	} catch (err) {
+		return refused(err);
+	}
+	const manifestText = outputs.get(path.join(workDir, 'manifest.json'));
+	if (manifestText === undefined) throw new Error(`${where}: the build wrote no manifest.json`);
+	/** @type {WaitsManifest} */
+	const newManifest = JSON.parse(manifestText);
+	const outcome = classifyPark(ref, oldManifest, newManifest, waits);
+	if (!shouldWritePark(outcome)) return { outcome, files: null };
+
+	const newWaitsText = updatedWaitsText(waitsText, outcome, today);
+	const problems = reconcileParkWaits(parseWaits(newWaitsText, `${where}/${WAITS_FILE}`, 'park'), newManifest, where);
+	if (problems.length > 0) throw new Error(`the rebuilt park and its waits record disagree: ${problems.join('; ')}`);
+	/** @type {Map<string, string>} */
+	const files = new Map([[WAITS_FILE, newWaitsText]]);
+	for (const [file, contents] of outputs) files.set(path.relative(workDir, file), contents);
+	return { outcome, files };
+}
+
+/**
+ * @param {{
+ *   generatedAt: string,
+ *   selection: ReturnType<typeof selectParks>,
+ *   outcomes: ParkOutcome[],
+ *   written: ParkRef[],
+ *   liveFailuresCleared: RecheckReport['live_failures_cleared'],
+ *   liveFailuresChanged: boolean,
+ *   errors: RecheckReport['errors'],
+ * }} run
+ * @returns {RecheckReport}
+ */
+export function buildReport({ generatedAt, selection, outcomes, written, liveFailuresCleared, liveFailuresChanged, errors }) {
+	return {
+		generated_at: generatedAt,
+		changed: written.length > 0 || liveFailuresChanged,
+		parks_with_held_courses: selection.rechecked.length + selection.deferred.length,
+		rechecked: selection.rechecked,
+		deferred: selection.deferred,
+		written,
+		newly_passes: outcomes.flatMap((o) => o.newly_passes),
+		still_held: outcomes.flatMap((o) => o.still_held),
+		live_now_fails: outcomes.flatMap((o) => o.live_now_fails),
+		live_failures_cleared: liveFailuresCleared,
+		not_rechecked: selection.notRechecked,
+		errors,
+	};
+}
+
+/** @param {string} text */
+const cell = (text) => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
+
+/**
+ * The report as the pull request's body.
+ *
+ * @param {RecheckReport} report
+ * @returns {string}
+ */
+export function reportMarkdown(report) {
+	const written = new Set(report.written.map(key));
+	const lines = [
+		'The weekly re-check rebuilt each park below from fresh OpenStreetMap and elevation data and ran the go-live gate (issue #1648).',
+		'',
+		`Rechecked ${report.rechecked.length} of ${report.parks_with_held_courses} parks with a held course; ${report.deferred.length} wait for a later run.`,
+		'',
+		'## Courses that now pass',
+		'',
+	];
+	if (report.newly_passes.length === 0) lines.push('None.');
+	for (const c of report.newly_passes) {
+		const note = written.has(key(c))
+			? 'rebuilt park and cleared wait in this pull request'
+			: 'not written: a live course of the same park would now fail, see below';
+		lines.push(`- \`${key(c)}\` \`${c.course}\`: was held on ${c.checks_before.join(', ')}; ${note}`);
+	}
+	lines.push('', '## Live courses that would now fail', '');
+	if (report.live_now_fails.length === 0) lines.push('None.');
+	else lines.push('These courses stay live and their files are unchanged. Each needs a person to look at the map change.', '', '| Park | Course | Checks | Detail |', '|---|---|---|---|');
+	for (const c of report.live_now_fails) {
+		lines.push(`| \`${key(c)}\` | \`${c.course}\` | ${c.checks_now.join(', ')} | ${cell(c.details.join('; '))} |`);
+	}
+	if (report.live_failures_cleared.length > 0) {
+		lines.push('', '## Live courses that pass again', '');
+		for (const c of report.live_failures_cleared) lines.push(`- \`${key(c)}\` \`${c.course}\`: removed from \`${LIVE_FAILURES_FILE}\``);
+	}
+	const moved = report.still_held.filter((c) => checkKey(c.checks_before) !== checkKey(c.checks_now));
+	lines.push('', '## Still held', '', `Courses still held: ${report.still_held.length}. On different checks than before: ${moved.length}.`);
+	for (const c of moved) {
+		lines.push(`- \`${key(c)}\` \`${c.course}\`: ${c.checks_before.join(', ')} -> ${c.checks_now.join(', ')}${written.has(key(c)) ? ' (checks updated in its wait; its reason needs rewording by a person)' : ''}`);
+	}
+	if (report.errors.length > 0) {
+		lines.push('', '## Parks the run could not fetch', '');
+		for (const e of report.errors) lines.push(`- \`${key(e)}\`: ${cell(e.error)}`);
+	}
+	lines.push('');
+	return lines.join('\n');
+}

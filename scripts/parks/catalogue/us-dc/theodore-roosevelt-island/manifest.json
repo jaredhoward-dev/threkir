@@ -39,6 +39,7 @@
     {
       "slug": "theodore-roosevelt-island-5k",
       "name": "Theodore Roosevelt Island, 5 km",
+      "short_name": "Theodore Roosevelt Island 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -220,6 +221,7 @@
     {
       "slug": "theodore-roosevelt-island-10k",
       "name": "Theodore Roosevelt Island, 10 km (2 laps)",
+      "short_name": "Theodore Roosevelt Island 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

@@ -39,6 +39,7 @@
     {
       "slug": "douthat-5k",
       "name": "Douthat State Park, 5 km",
+      "short_name": "Douthat 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -208,6 +209,7 @@
     {
       "slug": "douthat-10k",
       "name": "Douthat State Park, 10 km",
+      "short_name": "Douthat 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -428,6 +430,7 @@
     {
       "slug": "douthat-half",
       "name": "Douthat State Park, half marathon",
+      "short_name": "Douthat Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -671,6 +674,7 @@
     {
       "slug": "douthat-marathon",
       "name": "Douthat State Park, marathon",
+      "short_name": "Douthat Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

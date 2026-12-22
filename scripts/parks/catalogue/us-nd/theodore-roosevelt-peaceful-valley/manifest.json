@@ -40,6 +40,7 @@
     {
       "slug": "theodore-roosevelt-peaceful-valley-half",
       "name": "Theodore Roosevelt National Park, Peaceful Valley half marathon (3 laps)",
+      "short_name": "Peaceful Valley Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

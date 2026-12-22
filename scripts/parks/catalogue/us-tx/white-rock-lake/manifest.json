@@ -38,6 +38,7 @@
     {
       "slug": "white-rock-lake-loop",
       "name": "White Rock Lake Loop",
+      "short_name": "White Rock Lake Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "road",

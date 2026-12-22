@@ -40,6 +40,7 @@
     {
       "slug": "badlands-castle-trail-10k",
       "name": "Badlands National Park, Castle Trail 10 km",
+      "short_name": "Castle Trail 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -151,6 +152,7 @@
     {
       "slug": "badlands-castle-trail-half",
       "name": "Badlands National Park, Castle Trail half marathon (3 laps)",
+      "short_name": "Castle Trail Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

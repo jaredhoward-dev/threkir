@@ -1,5 +1,4 @@
 // ignore_for_file: avoid_relative_lib_imports
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
@@ -15,8 +14,10 @@ import '../lib/widgets/track_preview.dart';
 /// The same run therefore drew two different shapes depending on which card
 /// you looked at.
 ///
-/// These tests compute the distortion rather than restating it, then pin the
-/// spark painter to the shared helper so the duplicate can't grow back.
+/// These tests compute the distortion rather than restating it. The spark
+/// painter itself went with the route card when the idle Run page became one
+/// row of controls (decisions § 3102), so what is left pins the shared helper
+/// every remaining thumbnail projects through.
 
 Waypoint _w(double lat, double lng) => Waypoint(lat: lat, lng: lng);
 
@@ -87,8 +88,7 @@ void main() {
 
     test('the correction survives the sub-100-px sizes the spark cards use',
         () {
-      // The finish card paints at 72x56 logical px with pad 4 — the same
-      // call shape `_TrackSparkPainter.paint` now makes.
+      // The spark cards painted at 72x56 logical px with pad 4.
       final projected = projectTrack(_metricSquare(60), 72, 56, pad: 4);
       var minX = projected.first.dx, maxX = projected.first.dx;
       var minY = projected.first.dy, maxY = projected.first.dy;
@@ -104,36 +104,6 @@ void main() {
       expect(maxX, lessThanOrEqualTo(72 - 4 + 1e-9));
       expect(minY, greaterThanOrEqualTo(4 - 1e-9));
       expect(maxY, lessThanOrEqualTo(56 - 4 + 1e-9));
-    });
-  });
-
-  group('_TrackSparkPainter delegates to the shared projection', () {
-    String sparkPainterSource() {
-      final src = File('lib/screens/run_screen.dart').readAsStringSync();
-      final start = src.indexOf('class _TrackSparkPainter');
-      expect(start, greaterThan(0),
-          reason: '_TrackSparkPainter moved — move this guard with it.');
-      final end = src.indexOf('\nclass ', start + 1);
-      return end == -1 ? src.substring(start) : src.substring(start, end);
-    }
-
-    test('it projects through projectTrack', () {
-      expect(
-        sparkPainterSource()
-            .contains('projectTrack(track, size.width, size.height, pad: 4)'),
-        isTrue,
-        reason: 'The spark painter must reuse projectTrack so the finish '
-            'card and the routes list draw one shape for one run.',
-      );
-    });
-
-    test('it holds no bounding-box scan of its own', () {
-      final body = sparkPainterSource();
-      for (final marker in const ['maxLng', 'minLng', 'maxLat', 'minLat']) {
-        expect(body.contains(marker), isFalse,
-            reason: 'A local $marker scan means the cos(midLat) correction '
-                'has been duplicated (or dropped) again.');
-      }
     });
   });
 }

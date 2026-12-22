@@ -1,0 +1,46 @@
+{
+  "waits": [
+    {
+      "id": "swift-creek-half",
+      "course": "swift-creek-half",
+      "race_distance": null,
+      "checks": [
+        "road_connector"
+      ],
+      "reason": "Runs 275 m along a road in one go, over 250 m; runs 345 m along a road in one go, over 250 m.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1430
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "swift-creek-marathon",
+      "course": "swift-creek-marathon",
+      "race_distance": null,
+      "checks": [
+        "road_connector"
+      ],
+      "reason": "Runs 275 m along a road in one go, over 250 m; runs 274 m along a road in one go, over 250 m; runs 345 m along a road in one go, over 250 m.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1430
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "swift-creek-50k",
+      "course": "swift-creek-50k",
+      "race_distance": null,
+      "checks": [
+        "road_connector"
+      ],
+      "reason": "Runs 275 m along a road in one go, over 250 m; runs 645 m along a road in one go, over 250 m; runs 274 m along a road in one go, over 250 m; runs 345 m along a road in one go, over 250 m.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1430
+      },
+      "cleared_at": null
+    }
+  ]
+}

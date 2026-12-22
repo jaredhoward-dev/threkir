@@ -40,6 +40,7 @@
     {
       "slug": "manassas-5k",
       "name": "Manassas National Battlefield Park, 5 km",
+      "short_name": "Manassas 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -151,6 +152,7 @@
     {
       "slug": "manassas-10k",
       "name": "Manassas National Battlefield Park, 10 km (2 laps)",
+      "short_name": "Manassas 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

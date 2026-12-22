@@ -39,6 +39,7 @@
     {
       "slug": "powhatan-5k",
       "name": "Powhatan State Park, 5 km",
+      "short_name": "Powhatan 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -188,6 +189,7 @@
     {
       "slug": "powhatan-10k",
       "name": "Powhatan State Park, 10 km",
+      "short_name": "Powhatan 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

@@ -17,7 +17,8 @@ export type EffortStanding =
 			kind: 'held';
 			labelKey: 'segmentEfforts.stateExcluded' | 'segmentEfforts.stateUnderReview';
 			reason: string | null;
-	  };
+	  }
+	| { kind: 'unclaimed'; labelKey: 'courseClaim.notOnBoard' };
 
 const HELD_KEY = {
 	excluded: 'segmentEfforts.stateExcluded',
@@ -27,7 +28,9 @@ const HELD_KEY = {
 /**
  * The standing a catalogue effort's pill shows: its state when it is held
  * (`excluded` / `under_review`), with the trimmed reason or null, else its
- * rank. A state this build does not know keeps the rank (which the RPC does
+ * rank. An `unclaimed` time (a park course the run did not choose, decisions
+ * § 3095) is on no board until its runner adds it, so it says that and never
+ * a rank the RPC cannot give. A state this build does not know keeps the rank (which the RPC does
  * not answer for a non-`ok` effort, so it reads as unknown) rather than
  * guessing a label, as the park course card leaves one out.
  */
@@ -40,5 +43,6 @@ export function effortStanding(
 		const reason = effort.state_reason?.trim() ?? '';
 		return { kind: 'held', labelKey: HELD_KEY[state], reason: reason === '' ? null : reason };
 	}
+	if (state === 'unclaimed') return { kind: 'unclaimed', labelKey: 'courseClaim.notOnBoard' };
 	return { kind: 'rank', rank };
 }

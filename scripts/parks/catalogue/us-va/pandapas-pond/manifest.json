@@ -38,6 +38,7 @@
     {
       "slug": "pandapas-pond-5k",
       "name": "Pandapas Pond and Poverty Creek, 5 km",
+      "short_name": "Pandapas Pond 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -176,6 +177,7 @@
     {
       "slug": "pandapas-pond-10k",
       "name": "Pandapas Pond and Poverty Creek, 10 km",
+      "short_name": "Pandapas Pond 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -387,6 +389,7 @@
     {
       "slug": "pandapas-pond-half",
       "name": "Pandapas Pond and Poverty Creek, half marathon",
+      "short_name": "Pandapas Pond Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -743,6 +746,7 @@
     {
       "slug": "pandapas-pond-marathon",
       "name": "Pandapas Pond and Poverty Creek, marathon",
+      "short_name": "Pandapas Pond Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

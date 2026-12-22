@@ -40,6 +40,7 @@
     {
       "slug": "big-bend-chisos-basin-marathon",
       "name": "Big Bend National Park, Chisos Basin marathon (2 laps)",
+      "short_name": "Chisos Basin Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

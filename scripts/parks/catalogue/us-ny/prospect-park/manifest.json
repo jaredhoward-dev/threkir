@@ -39,6 +39,7 @@
     {
       "slug": "prospect-park-10k",
       "name": "Prospect Park, 10 km",
+      "short_name": "Prospect 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

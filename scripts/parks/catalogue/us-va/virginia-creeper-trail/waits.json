@@ -1,0 +1,90 @@
+{
+  "waits": [
+    {
+      "id": "creeper-abingdon-50k",
+      "course": "creeper-abingdon-50k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses West Laurel Avenue (trunk) at grade 2 times.",
+      "recorded_at": "2026-12-01",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "creeper-whitetop-to-alvarado-marathon",
+      "course": "creeper-whitetop-to-alvarado-marathon",
+      "race_distance": null,
+      "checks": [
+        "foot_access",
+        "major_road_crossing"
+      ],
+      "reason": "Way 126517199 is closed to people on foot (access=no, highway=cycleway); way 126545987 is closed to people on foot (foot=no); crosses West Laurel Avenue (trunk) at grade.",
+      "recorded_at": "2026-12-15",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "creeper-whitetop-to-watauga-50k",
+      "course": "creeper-whitetop-to-watauga-50k",
+      "race_distance": null,
+      "checks": [
+        "foot_access",
+        "major_road_crossing"
+      ],
+      "reason": "Way 126517199 is closed to people on foot (access=no, highway=cycleway); way 126545987 is closed to people on foot (foot=no); crosses West Laurel Avenue (trunk) at grade.",
+      "recorded_at": "2026-12-15",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "creeper-whitetop-out-and-back-half",
+      "course": "creeper-whitetop-out-and-back-half",
+      "race_distance": null,
+      "checks": [
+        "foot_access"
+      ],
+      "reason": "Way 126545987 is closed to people on foot (foot=no).",
+      "recorded_at": "2026-12-15",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "creeper-whitetop-out-and-back-marathon",
+      "course": "creeper-whitetop-out-and-back-marathon",
+      "race_distance": null,
+      "checks": [
+        "foot_access"
+      ],
+      "reason": "Way 126545987 is closed to people on foot (foot=no).",
+      "recorded_at": "2026-12-15",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "creeper-whitetop-out-and-back-50k",
+      "course": "creeper-whitetop-out-and-back-50k",
+      "race_distance": null,
+      "checks": [
+        "foot_access"
+      ],
+      "reason": "Way 126545987 is closed to people on foot (foot=no).",
+      "recorded_at": "2026-12-15",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    }
+  ]
+}

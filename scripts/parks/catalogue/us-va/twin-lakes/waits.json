@@ -1,0 +1,19 @@
+{
+  "waits": [
+    {
+      "id": "twin-lakes-half",
+      "course": null,
+      "race_distance": "half",
+      "checks": [
+        "backtrack"
+      ],
+      "reason": "On the named trails the best half is three 7.0 km laps that each re-run 16 % of themselves, over the 15 % cap. OpenStreetMap leaves the Dogwood Hollow Trail cut off from the network by a 66 m gap (node 13438449893 to node 13436101710); with that link mapped the scout rates the same half at 4 %.",
+      "recorded_at": "2026-11-30",
+      "source": {
+        "issue": 1595,
+        "decision": 2855
+      },
+      "cleared_at": null
+    }
+  ]
+}

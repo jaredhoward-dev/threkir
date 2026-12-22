@@ -26,16 +26,24 @@ insert into parks (id, slug, name, agency, region_code, country_code, timezone, 
 values
   ('a7a70000-0000-0000-0000-0000000000e1', 'pca-park', 'PCA Park',
    'state', 'US-VA', 'US', 'America/New_York', true);
-insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source, checkpoints)
+-- The run follows the course's route: an attempt is kept only for a course
+-- the run chose (20280225100000).
+insert into routes (id, user_id, name, waypoints, distance_m, is_public)
+values
+  ('a7a70000-0000-0000-0000-0000000000c1', 'a7000000-0000-0000-0000-0000000000a1', 'PCA Loop',
+   '[{"lat":37.0,"lng":-77.0},{"lat":37.004,"lng":-77.0}]', 450, true);
+insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source, route_id, checkpoints)
 values
   ('a7a70000-0000-0000-0000-0000000000f1', 'a7a70000-0000-0000-0000-0000000000e1',
    'a7a70000-0000-0000-0000-0000000000d1', 'pca-loop', 'loop', 'osm',
+   'a7a70000-0000-0000-0000-0000000000c1',
    '[{"lat":37.001,"lng":-77.0},{"lat":37.002,"lng":-77.0},{"lat":37.003,"lng":-77.0},{"lat":37.0035,"lng":-77.0}]');
 
-insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public)
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public, route_id)
 values ('a7b00000-0000-0000-0000-000000000001', 'a7000000-0000-0000-0000-0000000000a1',
         '2026-09-01 09:00:00+00', 5000, 1800, 'app', 'run',
-        'a7000000-0000-0000-0000-0000000000a1/a7b00000-0000-0000-0000-000000000001.json.gz', true);
+        'a7000000-0000-0000-0000-0000000000a1/a7b00000-0000-0000-0000-000000000001.json.gz', true,
+        'a7a70000-0000-0000-0000-0000000000c1');
 insert into storage.objects (bucket_id, name, version) values
   ('runs', 'a7000000-0000-0000-0000-0000000000a1/a7b00000-0000-0000-0000-000000000001.json.gz', 'v1');
 

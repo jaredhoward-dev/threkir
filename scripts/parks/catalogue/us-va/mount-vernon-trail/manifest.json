@@ -50,6 +50,7 @@
     {
       "slug": "mvt-roosevelt-island-10k",
       "name": "Roosevelt Island, 10 km",
+      "short_name": "Roosevelt Island 10K",
       "race_distance": "10k",
       "course_shape": "out_and_back",
       "distance_m": 10000,
@@ -183,6 +184,7 @@
     {
       "slug": "mvt-belle-haven-5k",
       "name": "Belle Haven, 5 km",
+      "short_name": "Belle Haven 5K",
       "race_distance": "5k",
       "course_shape": "out_and_back",
       "distance_m": 5000,
@@ -308,6 +310,7 @@
     {
       "slug": "mvt-gravelly-point-to-fort-hunt-half",
       "name": "Gravelly Point to Fort Hunt, half-marathon distance",
+      "short_name": "Gravelly Point to Fort Hunt Half",
       "race_distance": "half",
       "course_shape": "point_to_point",
       "distance_m": 21097.5,
@@ -741,6 +744,7 @@
     {
       "slug": "mvt-roosevelt-island-marathon",
       "name": "Roosevelt Island, marathon distance",
+      "short_name": "Roosevelt Island Marathon",
       "race_distance": "marathon",
       "course_shape": "out_and_back",
       "distance_m": 42195,

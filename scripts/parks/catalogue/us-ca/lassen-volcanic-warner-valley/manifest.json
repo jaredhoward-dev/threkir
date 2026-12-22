@@ -41,6 +41,7 @@
     {
       "slug": "lassen-volcanic-warner-valley-5k",
       "name": "Lassen Volcanic National Park, Warner Valley 5 km",
+      "short_name": "Warner Valley 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -148,6 +149,7 @@
     {
       "slug": "lassen-volcanic-warner-valley-10k",
       "name": "Lassen Volcanic National Park, Warner Valley 10 km (2 laps)",
+      "short_name": "Warner Valley 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

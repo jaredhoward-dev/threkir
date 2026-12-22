@@ -41,6 +41,7 @@
     {
       "slug": "capitol-reef-old-wagon-trail-5k",
       "name": "Capitol Reef National Park, Old Wagon Trail 5 km",
+      "short_name": "Old Wagon Trail 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
