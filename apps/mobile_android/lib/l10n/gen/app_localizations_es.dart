@@ -2888,9 +2888,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runSettings => 'Ajustes';
 
   @override
-  String get runStartAnyway => 'Iniciar de todos modos';
-
-  @override
   String get runOpenSettings => 'Abrir ajustes';
 
   @override

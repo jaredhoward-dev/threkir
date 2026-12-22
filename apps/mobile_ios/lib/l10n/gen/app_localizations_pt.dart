@@ -2898,9 +2898,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSettings => 'Definições';
 
   @override
-  String get runStartAnyway => 'Iniciar mesmo assim';
-
-  @override
   String get runOpenSettings => 'Abrir definições';
 
   @override
@@ -30305,9 +30302,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runSettings => 'Configurações';
-
-  @override
-  String get runStartAnyway => 'Iniciar mesmo assim';
 
   @override
   String get runOpenSettings => 'Abrir configurações';

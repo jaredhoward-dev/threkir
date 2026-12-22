@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart'
+    show Permission;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show MapControlSeat, StatTile;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
@@ -1878,11 +1880,38 @@ void main() {
       tester.takeException();
     }
 
-    recordingWidgetTest(
-        'a Start asks one question: the location prompt, and refusing it '
-        'holds the run', (tester) async {
-      final denied = _DeniedGeolocatorPlatform();
-      GeolocatorPlatform.instance = denied;
+    // permission_handler as Android answers it. [rationale] is what
+    // shouldShowRequestPermissionRationale says on each read (false once it
+    // runs out); [requested] collects every permission a request names.
+    void mockAndroidPermissions({
+      List<bool> rationale = const [],
+      List<int>? requested,
+      bool activityGranted = true,
+      bool requestThrows = false,
+    }) {
+      final answers = [...rationale];
+      mockMethodChannel('flutter.baseflow.com/permissions/methods',
+          (call) async {
+        switch (call.method) {
+          case 'checkPermissionStatus':
+            return call.arguments == Permission.activityRecognition.value &&
+                    !activityGranted
+                ? 0
+                : 1;
+          case 'requestPermissions':
+            requested?.addAll((call.arguments as List).cast<int>());
+            if (requestThrows) throw PlatformException(code: 'boom');
+            return {for (final p in (call.arguments as List)) p: 0};
+          case 'shouldShowRequestPermissionRationale':
+            return answers.isEmpty ? false : answers.removeAt(0);
+          default:
+            return null;
+        }
+      });
+    }
+
+    Future<void> expectHeldThenDialog(
+        WidgetTester tester, _DeniedGeolocatorPlatform denied) async {
       final runStore = await pumpCapturing(tester);
 
       await tester.tap(find.text('START'));
@@ -1900,8 +1929,93 @@ void main() {
 
       await tester.tap(find.text('START'));
       await tester.pump();
-      expect(denied.requests, 1, reason: 'the prompt is raised once a visit');
+      expect(denied.requests, 1, reason: 'the prompt is raised once');
       expect(find.text('Start without GPS?'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await denied.dispose();
+    }
+
+    recordingWidgetTest(
+        'a Start asks one question: the location prompt, and refusing it '
+        'holds the run', (tester) async {
+      mockAndroidPermissions(rationale: [false, true]);
+      final denied = _DeniedGeolocatorPlatform();
+      GeolocatorPlatform.instance = denied;
+      await expectHeldThenDialog(tester, denied);
+    });
+
+    recordingWidgetTest(
+        'a second refusal at the prompt holds the run too, though Android '
+        'answers it "denied forever"', (tester) async {
+      mockAndroidPermissions(rationale: [true, false]);
+      final denied = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = denied;
+      await expectHeldThenDialog(tester, denied);
+    });
+
+    recordingWidgetTest(
+        'a request Android no longer prompts for asked nothing, so that '
+        'press reaches the dialog', (tester) async {
+      mockAndroidPermissions();
+      final denied = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = denied;
+      await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
+      await tester.pump();
+      expect(denied.requests, 1);
+      expect(find.text('Start without GPS?'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await denied.dispose();
+    });
+
+    recordingWidgetTest(
+        'a GPS Start requests neither notifications nor Physical activity',
+        (tester) async {
+      final requested = <int>[];
+      mockAndroidPermissions(requested: requested, activityGranted: false);
+      await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(requested, isEmpty,
+          reason: 'Start asks one question at most, and with location '
+              'granted it has none');
+
+      await unmountScreen(tester);
+    });
+
+    recordingWidgetTest(
+        'Record time only asks for Physical activity, which measures that '
+        'run, and starts whatever the answer', (tester) async {
+      final requested = <int>[];
+      mockAndroidPermissions(
+          requested: requested, activityGranted: false, requestThrows: true);
+      final denied = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = denied;
+      await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
+      await tester.pump();
+      expect(requested, isEmpty);
+      await tester.tap(find.text('Record time only'));
+      await tester.pump();
+      expect(requested, [Permission.activityRecognition.value]);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
 
       await unmountScreen(tester);
       await denied.dispose();
@@ -1915,6 +2029,9 @@ void main() {
       await pumpCapturing(tester);
 
       await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
       await tester.pump();
       expect(asked.requests, 1);
       expect(find.text('Start without GPS?'), findsNothing);
@@ -1934,8 +2051,8 @@ void main() {
 
       await tester.tap(find.text('START'));
       await tester.pump();
-      // The first Start raised the system prompt, which was refused.
-      await tester.tap(find.text('START'));
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
       await tester.pump();
       expect(find.text('Start without GPS?'), findsOneWidget);
       expect(
@@ -1965,8 +2082,8 @@ void main() {
 
       await tester.tap(find.text('START'));
       await tester.pump();
-      // The first Start raised the system prompt, which was refused.
-      await tester.tap(find.text('START'));
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Open settings'));
       await tester.pump();
@@ -2012,8 +2129,8 @@ void main() {
 
       await tester.tap(find.text('START'));
       await tester.pump();
-      // The first Start raised the system prompt, which was refused.
-      await tester.tap(find.text('START'));
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Record time only'));
       await tester.pump();

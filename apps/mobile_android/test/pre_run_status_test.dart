@@ -86,6 +86,16 @@ class _FakeProbe implements PreRunProbe {
   Future<bool> preciseLocation() async => precise;
 
   @override
+  bool promptsForPrecise = true;
+  bool preciseAfterRequest = true;
+
+  @override
+  Future<void> requestPreciseLocation() async {
+    calls.add('requestPreciseLocation');
+    precise = preciseAfterRequest;
+  }
+
+  @override
   Future<Position?> lastKnownPosition() async => lastKnown;
 
   @override
@@ -1213,11 +1223,48 @@ void main() {
   }
 
   group('losses the run can start with', () {
-    testWidgets('approximate location only offers settings', (tester) async {
+    final approximate = find.byKey(const ValueKey('pre-run-approximate'));
+
+    testWidgets('approximate location asks the system for precise first',
+        (tester) async {
       final probe = _FakeProbe()..precise = false;
       await _pump(tester, probe);
-      expect(find.byKey(const ValueKey('pre-run-approximate')), findsOneWidget);
       expect(find.text(_l10n.runPreciseLocationOff), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runPreRunAllow)));
+      await _settleChecks(tester);
+      expect(probe.calls, ['requestPreciseLocation']);
+      expect(approximate, findsNothing);
+    });
+
+    testWidgets('a refused upgrade leaves Settings as the row\'s action',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..precise = false
+        ..preciseAfterRequest = false;
+      await _pump(tester, probe);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runPreRunAllow)));
+      await _settleChecks(tester);
+      expect(find.descendant(
+              of: approximate, matching: find.text(_l10n.runPreRunAllow)),
+          findsNothing);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runOpenSettings)));
+      await _settleChecks(tester);
+      expect(probe.calls, ['requestPreciseLocation', 'openAppSettings']);
+    });
+
+    testWidgets('where the system has no upgrade prompt the row opens Settings',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..precise = false
+        ..promptsForPrecise = false;
+      await _pump(tester, probe);
+      await tester.tap(find.descendant(
+          of: approximate, matching: find.text(_l10n.runOpenSettings)));
+      await _settleChecks(tester);
+      expect(probe.calls, ['openAppSettings']);
     });
 
     final line = find.byKey(const ValueKey('pre-run-limits'));

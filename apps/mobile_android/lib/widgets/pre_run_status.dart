@@ -158,6 +158,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   bool? _servicesOn;
   LocationPermission? _permission;
   bool? _precise;
+  bool _preciseAsked = false;
   final Map<PreRunExtra, ph.PermissionStatus?> _extras = {};
 
   Position? _fix;
@@ -616,6 +617,13 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     if (mounted && _running) await _refresh();
   }
 
+  /// The system's upgrade prompt first; once it has been raised, the row
+  /// offers Settings, which is all that is left if it was refused.
+  Future<void> _requestPrecise() {
+    setState(() => _preciseAsked = true);
+    return _act('precise location request', widget.probe.requestPreciseLocation);
+  }
+
   Future<void> _requestLocation() => _act('location request', () async {
         await widget.probe.requestLocationPermission();
       });
@@ -657,14 +665,17 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         ? null
         : preRunRemedy(PreRunExtra.activityRecognition,
             _extras[PreRunExtra.activityRecognition]);
+    final askPrecise = widget.probe.promptsForPrecise && !_preciseAsked;
     final warnings = <Widget>[
       if (preRunWantsFixes(gps) && _precise == false)
         _Warning(
           key: const ValueKey('pre-run-approximate'),
           icon: Icons.location_searching,
           text: l10n.runPreciseLocationOff,
-          action: l10n.runOpenSettings,
-          onAction: () => _act('app settings', widget.probe.openAppSettings),
+          action: askPrecise ? l10n.runPreRunAllow : l10n.runOpenSettings,
+          onAction: askPrecise
+              ? _requestPrecise
+              : () => _act('app settings', widget.probe.openAppSettings),
         ),
       if (limits.isNotEmpty)
         ListCard.row(

@@ -2716,9 +2716,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSettings => '設定';
 
   @override
-  String get runStartAnyway => 'このまま開始';
-
-  @override
   String get runOpenSettings => '設定を開く';
 
   @override

@@ -3633,10 +3633,6 @@
   "@runSettings": {
     "description": "Action label on banners that deep-link to system or app settings"
   },
-  "runStartAnyway": "Start anyway",
-  "@runStartAnyway": {
-    "description": "Dismiss action on the background-location nudge dialog — start the run without granting all-time location"
-  },
   "runOpenSettings": "Open settings",
   "@runOpenSettings": {
     "description": "Confirm action on dialogs that deep-link to app settings"
