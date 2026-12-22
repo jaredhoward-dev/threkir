@@ -175,7 +175,7 @@ The Claude connector end to end against a live stack (issue #1650, [decisions §
 
 The read-only `mcp_connector` role ([decisions § 3036](../architecture/decisions.md)): the custom access token hook gives a token carrying `client_id` the role and leaves `aud`, every other event and an empty `client_id` alone, and only Auth may call it; PostgREST may switch to the role and it inherits nothing of `authenticated`. As the role, each table the connector's tools read returns only the user's own rows (never another runner's public ones), embeds as the tools embed them, and `mcp_training_prefs` returns the week start and zone; it cannot insert, update or delete, read `runs.track_url`, `runs.metadata`, plan workout notes or structure, the settings bag, `storage.objects` or the consent stamp; the food log needs health-data consent; every read is empty once the grant's session row is gone or the token has no `session_id`; and no SECURITY DEFINER function in `public` but the connector's two is executable by the role.
 
-### `apps/mobile_android/test/local_run_store_test.dart` — 107 tests
+### `apps/mobile_android/test/local_run_store_test.dart` — 109 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
 
