@@ -3496,6 +3496,7 @@
   "notificationBellUnread": "{count, plural, one{Notificações, {count} não lida} other{Notificações, {count} não lidas}}",
   "liveRunMapWaitingGps": "Aguardando GPS…",
   "liveRunMapApproximateLocation": "A localização precisa está desativada — o mapa não consegue mostrar onde você está",
+  "liveRunMapIndoor": "Corrida em ambiente fechado: o GPS está desligado, então não há mapa",
   "liveRunMapRecentre": "Recentralizar na minha localização",
   "liveRunMapFollowRunner": "Voltar ao corredor",
   "liveRunMapFollowStopped": "O mapa parou de seguir a posição",

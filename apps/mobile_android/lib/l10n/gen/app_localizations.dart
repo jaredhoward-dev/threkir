@@ -20433,6 +20433,12 @@ abstract class AppLocalizations {
   /// **'Precise location is off — the map can\'t show where you are'**
   String get liveRunMapApproximateLocation;
 
+  /// Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: GPS is not used, so no position will arrive
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: GPS is off, so there is no map'**
+  String get liveRunMapIndoor;
+
   /// Tooltip on the re-centre map button
   ///
   /// In en, this message translates to:

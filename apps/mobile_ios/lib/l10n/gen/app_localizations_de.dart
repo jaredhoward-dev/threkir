@@ -13247,6 +13247,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Genauer Standort ist aus — die Karte kann deine Position nicht anzeigen';
 
   @override
+  String get liveRunMapIndoor =>
+      'Indoor-Lauf: GPS ist aus, daher gibt es keine Karte';
+
+  @override
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';
 
   @override

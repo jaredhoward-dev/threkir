@@ -6913,6 +6913,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               activity: isCountdown ? null : _activityType,
               ghostPosition: _computeGhostPosition(),
               approximateLocation: !isCountdown && _preciseLocationOff,
+              indoor: _indoorArmed && !_treadmillPaired,
               courseStartGate: _raceCourse?.startGate,
               courseFinishGate: _raceCourse?.finishGate,
               courseBoxes: _courseBoxes,

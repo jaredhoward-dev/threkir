@@ -13113,6 +13113,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Precise location is off — the map can\'t show where you are';
 
   @override
+  String get liveRunMapIndoor => 'Indoor run: GPS is off, so there is no map';
+
+  @override
   String get liveRunMapRecentre => 'Re-centre on my location';
 
   @override

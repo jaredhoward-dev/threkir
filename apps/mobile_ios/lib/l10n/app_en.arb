@@ -17208,6 +17208,10 @@
   "@liveRunMapApproximateLocation": {
     "description": "Live map placeholder shown instead of liveRunMapWaitingGps while the run records under an approximate location grant and no fix has arrived"
   },
+  "liveRunMapIndoor": "Indoor run: GPS is off, so there is no map",
+  "@liveRunMapIndoor": {
+    "description": "Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: GPS is not used, so no position will arrive"
+  },
   "liveRunMapRecentre": "Re-centre on my location",
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"

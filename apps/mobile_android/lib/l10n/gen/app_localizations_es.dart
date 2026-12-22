@@ -13238,6 +13238,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'La ubicación exacta está desactivada — el mapa no puede mostrar dónde estás';
 
   @override
+  String get liveRunMapIndoor =>
+      'Carrera en interiores: el GPS está apagado, así que no hay mapa';
+
+  @override
   String get liveRunMapRecentre => 'Centrar en mi ubicación';
 
   @override

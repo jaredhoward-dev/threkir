@@ -2063,6 +2063,10 @@ void main() {
       expect(find.text('Start without GPS?'), findsNothing);
       await countIntoRecording(tester);
       expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(find.text('Waiting for GPS…'), findsNothing,
+          reason: 'no fix is coming to a run that asked for none');
+      expect(find.text('Indoor run: GPS is off, so there is no map'),
+          findsOneWidget);
 
       for (var i = 0; i < 3; i++) {
         gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));

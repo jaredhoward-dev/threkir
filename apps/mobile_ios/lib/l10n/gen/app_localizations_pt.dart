@@ -13259,6 +13259,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'A localização exata está desativada — o mapa não consegue mostrar onde está';
 
   @override
+  String get liveRunMapIndoor =>
+      'Corrida em interiores: o GPS está desligado, por isso não há mapa';
+
+  @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
 
   @override
@@ -40644,6 +40648,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get liveRunMapApproximateLocation =>
       'A localização precisa está desativada — o mapa não consegue mostrar onde você está';
+
+  @override
+  String get liveRunMapIndoor =>
+      'Corrida em ambiente fechado: o GPS está desligado, então não há mapa';
 
   @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';

@@ -3496,6 +3496,7 @@
   "notificationBellUnread": "{count, plural, one{Benachrichtigungen, {count} ungelesen} other{Benachrichtigungen, {count} ungelesen}}",
   "liveRunMapWaitingGps": "Warte auf GPS…",
   "liveRunMapApproximateLocation": "Genauer Standort ist aus — die Karte kann deine Position nicht anzeigen",
+  "liveRunMapIndoor": "Indoor-Lauf: GPS ist aus, daher gibt es keine Karte",
   "liveRunMapRecentre": "Auf meinen Standort zentrieren",
   "liveRunMapFollowRunner": "Zurück zur laufenden Person",
   "liveRunMapFollowStopped": "Die Karte folgt nicht mehr",

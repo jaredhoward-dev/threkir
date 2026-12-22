@@ -12327,6 +12327,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapApproximateLocation => '正確な位置情報がオフです — 地図に現在地を表示できません';
 
   @override
+  String get liveRunMapIndoor => '屋内ラン：GPSがオフのため、地図は表示されません';
+
+  @override
   String get liveRunMapRecentre => '現在地に再センタリング';
 
   @override

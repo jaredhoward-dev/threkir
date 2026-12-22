@@ -13287,6 +13287,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'La position exacte est désactivée — la carte ne peut pas afficher où vous êtes';
 
   @override
+  String get liveRunMapIndoor =>
+      'Course en intérieur : le GPS est coupé, il n\'y a donc pas de carte';
+
+  @override
   String get liveRunMapRecentre => 'Recentrer sur ma position';
 
   @override

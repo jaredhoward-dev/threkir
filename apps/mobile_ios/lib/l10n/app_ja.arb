@@ -3496,6 +3496,7 @@
   "notificationBellUnread": "{count, plural, other{通知、未読{count}件}}",
   "liveRunMapWaitingGps": "GPS を待っています…",
   "liveRunMapApproximateLocation": "正確な位置情報がオフです — 地図に現在地を表示できません",
+  "liveRunMapIndoor": "屋内ラン：GPSがオフのため、地図は表示されません",
   "liveRunMapRecentre": "現在地に再センタリング",
   "liveRunMapFollowRunner": "ランナーの位置に戻る",
   "liveRunMapFollowStopped": "地図の追従が停止しています",
