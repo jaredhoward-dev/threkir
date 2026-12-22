@@ -2229,6 +2229,8 @@ void main() {
       expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
       expect(runStore.capturedInProgress, isNotEmpty);
       for (final checkpoint in runStore.capturedInProgress) {
+        expect((checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoor], true,
+            reason: 'Finish on the recovered partial copies this as it is');
         expect(
             (checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoorSource],
             'chosen',
@@ -3407,6 +3409,98 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       tester.takeException();
       await gps.dispose();
+    });
+
+    cm.Run beltPartial() => cm.Run(
+          id: 'resume-belt-1',
+          startedAt: DateTime(2026, 4, 10, 9, 0, 0),
+          duration: const Duration(minutes: 20),
+          distanceMetres: 3200,
+          track: const [],
+          source: cm.RunSource.app,
+          metadata: {
+            'activity_type': 'run',
+            'in_progress_saved_at':
+                DateTime(2026, 4, 10, 9, 40, 0).toIso8601String(),
+            cm.MetadataKeys.indoor: true,
+            cm.MetadataKeys.indoorSource: 'chosen',
+          },
+        );
+
+    Future<_CapturingRunStore> pumpBeltResume(WidgetTester tester) async {
+      final s = await makeStores();
+      SharedPreferences.setMockInitialValues({
+        'treadmill_device_id': 'AA:BB:CC:DD:EE:FF',
+        'treadmill_device_name': 'NordicTrack T9',
+      });
+      final runStore = _CapturingRunStore();
+      await runStore.init(overrideDirectory: runsDir);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+            initialResumablePartial: beltPartial(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      return runStore;
+    }
+
+    recordingWidgetTest('a killed indoor belt run resumes with treadmill mode '
+        'on and takes no fix', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpBeltResume(tester);
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      final map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      expect(map.currentPosition, isNull,
+          reason: 'a fix through a window is not this run\'s');
+      expect(map.track, isEmpty);
+      final sw = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      expect(sw.value, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('Finish now on a recovered indoor belt run saves it '
+        'as indoor', (tester) async {
+      final runStore = await pumpBeltResume(tester);
+      await tester.tap(find.text('Finish now'));
+      await pumpUntil(tester, () => runStore.captured.isNotEmpty,
+          describe: 'Finish now to persist the recovered partial');
+      final saved = runStore.captured.single as cm.Run;
+      expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
     });
 
     recordingWidgetTest('an armed belt run with location refused is asked '
