@@ -14622,6 +14622,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo cargar la comida de este día.';
 
   @override
+  String get nutritionTotalsPartial =>
+      'Los totales solo cuentan la comida guardada en este teléfono.';
+
+  @override
   String get nutritionWorkoutsLoadFailed =>
       'No se pudieron cargar los entrenamientos de este día. Tus objetivos de calorías y agua no los incluyen.';
 

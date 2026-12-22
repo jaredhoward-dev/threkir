@@ -1186,11 +1186,47 @@ void _diaryDayTests() {
 
       api.failFood = true;
       hold.complete();
-      await _pumpUntil(tester, () => api.failedFoodReads == 1,
-          describe: 'the read to fail');
-      await tester.pump();
+      await _pumpUntil(tester, () => tester.any(find.text(loadFailed)),
+          describe: 'the failed read to show');
       expect(find.text('Leftovers'), findsOneWidget);
-      expect(find.text(loadFailed), findsNothing);
+      expect(
+          tester.getTopLeft(find.text(loadFailed)).dy <
+              tester.getTopLeft(find.text('Leftovers')).dy,
+          isTrue);
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets("a day held only in part does not pass for the whole day's total",
+      (tester) async {
+    const partial = 'Totals count only the food saved on this phone.';
+    final f = await _store('day_partial_');
+    final api = _DiaryApi(runDaysAgo: 30);
+    final hold = Completer<void>();
+    for (var i = 1; i <= 7; i++) {
+      api.heldFood[_DiaryApi.isoAgo(i)] = hold;
+    }
+    await tester.runAsync(() => f.store.createLocal(
+          startedAt: _DiaryApi.noon(7),
+          itemName: 'Leftovers',
+          mealSlot: 'dinner',
+          calories: 700,
+        ));
+    try {
+      await openToday(tester, api, f.store);
+      expect(find.text(partial), findsNothing);
+      expect(find.text('2560 kcal left'), findsOneWidget);
+
+      await stepToUnreadDay(tester);
+      expect(find.text(partial), findsOneWidget);
+      expect(find.textContaining('kcal left'), findsNothing);
+
+      hold.complete();
+      await _pumpUntil(tester, () => tester.any(find.text('1860 kcal left')),
+          describe: 'the whole day, once the account answered');
+      expect(find.text(partial), findsNothing);
     } finally {
       await pumpUntilStoreWritesSettle(tester);
       f.dir.deleteSync(recursive: true);

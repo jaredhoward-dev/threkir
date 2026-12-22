@@ -1133,7 +1133,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           if (!_deferredDeleteIds.contains(r['id'])) FoodEntry.fromRow(r),
       ];
 
-  /// What the page may say about a day it holds no rows for. Signed out there
+  /// What the page may say about the viewed day's food. Signed out there
   /// is nothing to ask, so what the phone holds is the whole answer.
   _DayRead get _dayRead {
     if (_answeredDays.contains(_viewDate) || widget.api?.userId == null) {
@@ -1141,6 +1141,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
     return _loadingDay == _viewDate ? _DayRead.loading : _DayRead.failed;
   }
+
+  /// Whether the totals add up only what the phone holds of a day the account
+  /// has not answered for: a floor, which nothing may subtract from a goal.
+  bool get _totalsPartial => _dayRead != _DayRead.answered;
 
   bool get _anyPending =>
       widget.store.hasPending ||
@@ -1154,7 +1158,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     final theme = Theme.of(context);
     final today = _dayEntries;
     final groups = groupByMealSlot(today);
-    final dayRead = today.isEmpty ? _dayRead : _DayRead.answered;
+    final dayRead = _dayRead;
     return HubTabBody(
       title: l10n.fitnessTabNutrition,
       // None of these is gated on `_refreshing`: every one of them writes
@@ -1232,7 +1236,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             _dayBar(theme, l10n),
             const SizedBox(height: 12),
             _ringsCard(theme, l10n,
-                dayRead == _DayRead.answered ? sumMacros(today) : null),
+                today.isEmpty && _totalsPartial ? null : sumMacros(today)),
             const SizedBox(height: 12),
             _waterCard(theme, l10n),
             const SizedBox(height: 12),
@@ -1253,13 +1257,16 @@ class _NutritionScreenState extends State<NutritionScreen>
               _recipesCard(theme, l10n),
               const SizedBox(height: 12),
             ],
-            if (dayRead == _DayRead.loading)
-              ListSkeleton.section(label: l10n.commonLoading, hasLeading: false)
-            else if (dayRead == _DayRead.failed) ...[
+            if (dayRead == _DayRead.failed)
               AppErrorState.inline(
                 message: l10n.nutritionDayLoadFailed,
                 onRetry: _refresh,
               ),
+            if (groups.isNotEmpty)
+              ...groups.map((g) => _mealGroup(theme, l10n, g))
+            else if (dayRead == _DayRead.loading)
+              ListSkeleton.section(label: l10n.commonLoading, hasLeading: false)
+            else if (dayRead == _DayRead.failed)
               // Logging needs no server, so a day that cannot be read keeps
               // the button an empty one has.
               Center(
@@ -1268,8 +1275,8 @@ class _NutritionScreenState extends State<NutritionScreen>
                   icon: const Icon(Icons.add),
                   label: Text(l10n.nutritionLogFood),
                 ),
-              ),
-            ] else if (groups.isEmpty)
+              )
+            else
               EmptyState(
                 icon: Icons.restaurant,
                 title: _viewingToday
@@ -1279,9 +1286,7 @@ class _NutritionScreenState extends State<NutritionScreen>
                 ctaLabel: l10n.nutritionLogFood,
                 ctaIcon: Icons.add,
                 onCta: _logFood,
-              )
-            else
-              ...groups.map((g) => _mealGroup(theme, l10n, g)),
+              ),
             if (today.isNotEmpty) ...[
               const SizedBox(height: 12),
               _trendCard(theme, l10n),
@@ -1499,7 +1504,17 @@ class _NutritionScreenState extends State<NutritionScreen>
       margin: EdgeInsets.zero,
       child: Column(
         children: [
-          if (budget != null) ...[
+          if (c != null && _totalsPartial) ...[
+            Text(
+              l10n.nutritionTotalsPartial,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (budget != null &&
+              (!_totalsPartial || budget.calories.exceeded)) ...[
             _calorieChip(theme, l10n, budget.calories),
             const SizedBox(height: 12),
           ],
@@ -1717,7 +1732,7 @@ class _NutritionScreenState extends State<NutritionScreen>
       NutrientBudget n) {
     final label = _nutrientLabel(l10n, n.labelKey);
     final amount = StringBuffer();
-    if (n.partial) amount.write('${l10n.nutritionNutrientAtLeast} ');
+    if (n.partial || _totalsPartial) amount.write('${l10n.nutritionNutrientAtLeast} ');
     amount.write(_nutrientAmount(n.consumed, n.unit, tag));
     if (n.target != null) {
       amount.write(' / ${_nutrientAmount(n.target!.toDouble(), n.unit, tag)}');
@@ -1772,6 +1787,8 @@ class _NutritionScreenState extends State<NutritionScreen>
       text = l10n.nutritionNutrientReached;
       bg = theme.colorScheme.secondaryContainer;
       fg = theme.colorScheme.onSecondaryContainer;
+    } else if (_totalsPartial) {
+      return const SizedBox.shrink();
     } else if (n.remaining != null) {
       text = l10n.nutritionNutrientLeft(
           _nutrientAmount(n.remaining!, n.unit, tag), n.unit);
@@ -2093,7 +2110,9 @@ class _NutritionScreenState extends State<NutritionScreen>
               style: theme.textTheme.titleSmall),
           // Under the title: beside it the two pills left a French reader
           // 66 dp for the words.
-          if (summary.deltaPerDay != null || protein.daysMetGoal != null) ...[
+          if (!_totalsPartial &&
+              (summary.deltaPerDay != null ||
+                  protein.daysMetGoal != null)) ...[
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,

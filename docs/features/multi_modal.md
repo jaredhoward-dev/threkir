@@ -1041,6 +1041,13 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
     grading it would flag a bowl of fruit as an overshoot. **Cholesterol** is
     ungraded — the 300 mg/day cap left the Dietary Guidelines in 2015 and no
     numeric limit replaced it.
+- **A day the account has not answered for (mobile).** Food the phone holds
+  for it still shows and still adds up, under "Totals count only the food
+  saved on this phone", with no "left" or weekly-average figure, since those
+  would treat a part as the whole. When the read failed, the message and
+  Retry sit above the meals. What was read is one account's: an account
+  switch on the mounted tab drops the goal, the read days and the saved
+  meals and recipes.
 - **Dynamic TDEE ("base + exercise").** The daily calorie goal is the
   Mifflin-St Jeor base (activity level treated as your *non-exercise*
   baseline) **plus** the calories burned by today's logged runs + gym

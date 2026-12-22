@@ -13535,6 +13535,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionDayLoadFailed => 'この日の食事を読み込めませんでした。';
 
   @override
+  String get nutritionTotalsPartial => '合計には、このスマートフォンに保存された食事だけが含まれています。';
+
+  @override
   String get nutritionWorkoutsLoadFailed =>
       'この日のワークアウトを読み込めませんでした。カロリーと水分の目標には含まれていません。';
 

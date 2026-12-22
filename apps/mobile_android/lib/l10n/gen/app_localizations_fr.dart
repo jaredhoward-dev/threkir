@@ -14674,6 +14674,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger les repas de ce jour.';
 
   @override
+  String get nutritionTotalsPartial =>
+      'Les totaux ne comptent que les repas enregistrés sur ce téléphone.';
+
+  @override
   String get nutritionWorkoutsLoadFailed =>
       'Impossible de charger les entraînements de ce jour. Vos objectifs de calories et d\'eau n\'en tiennent pas compte.';
 
