@@ -564,7 +564,9 @@ async function writeBackupZip(
 	if (appsSection.opened) await zip.add(appsSpec.entry, appsSection.body);
 	note('connected_apps', appsSection.summary);
 
-	// jobs summary — count by kind. Audit's preferred shape over the
+	// jobs summary — count by kind. A queued bulk job names a run, not a
+	// user, and carries the runner in `jobs.owner`, so both are matched
+	// (decisions § 3149). Audit's preferred shape over the
 	// raw payload (which would leak internal retry state). Aggregation
 	// helper lives in backup_spec.ts so it can be unit-tested.
 	const jobKinds: Array<{ kind: string }> = [];
@@ -574,7 +576,7 @@ async function writeBackupZip(
 				const { data, error, count } = await supabase
 					.from('jobs')
 					.select('kind', offset === 0 ? { count: 'exact' } : {})
-					.filter('payload->>user_id', 'eq', userId)
+					.or(`payload->>user_id.eq.${userId},owner.eq.${userId}`)
 					.order('id', { ascending: true })
 					.range(offset, offset + limit - 1);
 				if (error) {

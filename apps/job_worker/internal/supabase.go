@@ -1556,6 +1556,15 @@ var orderByTable = map[string]string{
 	schema.TableWaterIntake:              "user_id,day",
 }
 
+// exportJobsFilter is the PostgREST filter for the jobs that are a user's:
+// those whose payload names the user, and the queued bulk jobs whose payload
+// names a run and whose runner is in jobs.owner (migration 20280324100000,
+// set again on a re-queue by 20280326100000). The same pair delete-account's
+// drain matches. uid is already query-escaped.
+func exportJobsFilter(uid string) string {
+	return "or=(payload->>user_id.eq." + uid + ",owner.eq." + uid + ")"
+}
+
 func orderForExportTable(table string) string {
 	if o, ok := orderByTable[table]; ok {
 		return o
@@ -3021,6 +3030,9 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 	// raw payload would leak internal retry state + worker timing
 	// details; the audit's preferred shape is a count-by-kind summary.
 	//
+	// A queued bulk job names a run, not a user, and carries the runner
+	// in jobs.owner, so exportJobsFilter matches either.
+	//
 	// Fetch the kind column only via PostgREST jsonb path filter, then
 	// group + count in Go. The counts are a reduction, so the walk keeps
 	// one integer per kind however many jobs the subject has run.
@@ -3031,7 +3043,7 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		jq.Set("select", "kind")
 		jq.Set("order", orderForExportTable(schema.TableJobs))
 		u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + jq.Encode() +
-			"&payload->>user_id=eq." + uid
+			"&" + exportJobsFilter(uid)
 		type jobKindRow struct {
 			Kind string `json:"kind"`
 		}
