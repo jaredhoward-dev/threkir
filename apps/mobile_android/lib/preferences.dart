@@ -187,7 +187,7 @@ class Preferences extends ChangeNotifier {
       'background_location_nudge_dismissed';
   static const _kLearnedStridePrefix = 'learned_stride_m';
 
-  static const _kNotifDeniedHintShown = 'notif_denied_hint_shown';
+  static const _kPreRunLimitDismissedPrefix = 'pre_run_limit_dismissed_';
 
   // Account ids this install has run the one-time foreign-row reconcile for
   // (decisions § 1938). Device-scoped on purpose: the reconcile cleans THIS
@@ -731,39 +731,23 @@ class Preferences extends ChangeNotifier {
         '$_kLearnedStridePrefix:$userId:$activity', strideM);
   }
 
-  /// Whether the one-time OEM battery-optimisation hint has been shown. Many
-  /// Android OEMs (Samsung Stamina, Xiaomi MIUI, OnePlus) kill the recording
-  /// foreground service unless the app is exempted from battery optimisation,
-  /// which silently drops a long run. We surface a single dismissible hint
-  /// before the first long run; this flag keeps it from nagging afterward.
-  bool get batteryOptHintShown =>
-      _prefs.getBool(_kBatteryOptHintShown) ?? false;
+  /// Whether the runner chose "Don't remind me" for a limit on the idle Run
+  /// page's warning line ([limit] is a `PreRunExtra` name). Per device: each
+  /// names a permission or a setting of this phone. Battery optimisation and
+  /// "Allow all the time" keep the keys of the Start dialogs they replace, so
+  /// a runner who dismissed those is not told again.
+  bool preRunLimitDismissed(String limit) =>
+      _prefs.getBool(_preRunLimitKey(limit)) ?? false;
 
-  Future<void> setBatteryOptHintShown() async {
-    await _prefs.setBool(_kBatteryOptHintShown, true);
+  Future<void> setPreRunLimitDismissed(String limit, bool dismissed) async {
+    await _prefs.setBool(_preRunLimitKey(limit), dismissed);
   }
 
-  /// Whether the pre-run background-location nudge has been dismissed.
-  /// Denying "Allow all the time" is a deliberate choice, so one dismissal
-  /// silences the dialog; the flag is cleared once always-on is observed
-  /// granted, so a later revocation re-arms the nudge (issue #266).
-  bool get backgroundLocationNudgeDismissed =>
-      _prefs.getBool(_kBackgroundLocationNudgeDismissed) ?? false;
-
-  Future<void> setBackgroundLocationNudgeDismissed(bool value) async {
-    await _prefs.setBool(_kBackgroundLocationNudgeDismissed, value);
-  }
-
-  /// Whether the one-time "notifications are off, the live run notification
-  /// won't show" hint has been surfaced. Denying POST_NOTIFICATIONS on
-  /// Android 13+ silently no-ops the lock-screen stats; this flag keeps the
-  /// disclosure from repeating on every run.
-  bool get notifDeniedHintShown =>
-      _prefs.getBool(_kNotifDeniedHintShown) ?? false;
-
-  Future<void> setNotifDeniedHintShown() async {
-    await _prefs.setBool(_kNotifDeniedHintShown, true);
-  }
+  static String _preRunLimitKey(String limit) => switch (limit) {
+        'batteryOptimisation' => _kBatteryOptHintShown,
+        'backgroundLocation' => _kBackgroundLocationNudgeDismissed,
+        _ => '$_kPreRunLimitDismissedPrefix$limit',
+      };
 
   /// Whether the one-time foreign-row reconcile has completed for [userId]
   /// on this device (decisions § 1938).

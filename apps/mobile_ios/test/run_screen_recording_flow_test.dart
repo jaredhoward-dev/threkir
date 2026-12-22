@@ -178,14 +178,20 @@ class _ServicesOffGeolocatorPlatform extends _FakeGeolocatorPlatform {
 /// Geolocator fake whose location permission was refused at START.
 class _DeniedGeolocatorPlatform extends _FakeGeolocatorPlatform {
   int openedAppSettings = 0;
+  int requests = 0;
+
+  /// What the system prompt is answered with.
+  LocationPermission answer = LocationPermission.denied;
+  LocationPermission _current = LocationPermission.denied;
 
   @override
-  Future<LocationPermission> checkPermission() async =>
-      LocationPermission.denied;
+  Future<LocationPermission> checkPermission() async => _current;
 
   @override
-  Future<LocationPermission> requestPermission() async =>
-      LocationPermission.denied;
+  Future<LocationPermission> requestPermission() async {
+    requests++;
+    return _current = answer;
+  }
 
   @override
   Future<bool> openAppSettings() async {
@@ -1856,12 +1862,63 @@ void main() {
       tester.takeException();
     }
 
+    recordingWidgetTest(
+        'a Start asks one question: the location prompt, and refusing it '
+        'holds the run', (tester) async {
+      final denied = _DeniedGeolocatorPlatform();
+      GeolocatorPlatform.instance = denied;
+      final runStore = await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(denied.requests, 1);
+      expect(find.text('Start without GPS?'), findsNothing,
+          reason: 'the prompt was this Start\'s one question');
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('START'), findsOneWidget,
+          reason: 'a run that can get no fix starts only on "Record time '
+              'only"');
+      expect(runStore.capturedInProgress, isEmpty);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(denied.requests, 1, reason: 'the prompt is raised once a visit');
+      expect(find.text('Start without GPS?'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await denied.dispose();
+    });
+
+    recordingWidgetTest('allowing the location prompt goes straight to the count',
+        (tester) async {
+      final asked = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.whileInUse;
+      GeolocatorPlatform.instance = asked;
+      await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(asked.requests, 1);
+      expect(find.text('Start without GPS?'), findsNothing);
+      expect(find.text('START'), findsNothing);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+
+      await unmountScreen(tester);
+      await asked.dispose();
+    });
+
     recordingWidgetTest('a denied location stops START at a dialog, and Cancel does '
         'not start a run (#1300 BUG-012)', (tester) async {
       final denied = _DeniedGeolocatorPlatform();
       GeolocatorPlatform.instance = denied;
       final runStore = await pumpCapturing(tester);
 
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The first Start raised the system prompt, which was refused.
       await tester.tap(find.text('START'));
       await tester.pump();
       expect(find.text('Start without GPS?'), findsOneWidget);
@@ -1890,6 +1947,9 @@ void main() {
       GeolocatorPlatform.instance = denied;
       await pumpCapturing(tester);
 
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The first Start raised the system prompt, which was refused.
       await tester.tap(find.text('START'));
       await tester.pump();
       await tester.tap(find.text('Open settings'));
@@ -1934,6 +1994,9 @@ void main() {
       GeolocatorPlatform.instance = denied;
       final runStore = await pumpCapturing(tester);
 
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The first Start raised the system prompt, which was refused.
       await tester.tap(find.text('START'));
       await tester.pump();
       await tester.tap(find.text('Record time only'));
@@ -2159,7 +2222,7 @@ void main() {
     });
   });
 
-  group('RunScreen — pre-run Android permission dialogs', () {
+  group('RunScreen — what Start leaves to the warning line (Android)', () {
     // permission_handler values: location = 3, locationAlways = 4; status
     // denied = 0, granted = 1.
     final settingsCalls = <String>[];
@@ -2194,17 +2257,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    Future<void> leaveDialog(WidgetTester tester, String label) async {
-      await tester.tap(find.widgetWithText(FilledButton, label).last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      // Longer than the 3 s countdown, so a start that was not held would
-      // already be recording.
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(seconds: 1));
-      }
-    }
-
     Future<void> unmount(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());
       for (var i = 0; i < 4; i++) {
@@ -2214,23 +2266,26 @@ void main() {
     }
 
     recordingWidgetTest(
-        'Open settings on "Allow location all the time" holds the start '
-        'instead of recording behind Settings', (tester) async {
+        'START asks nothing about "Allow all the time" or battery '
+        'optimisation: the idle page\'s warning line carries both',
+        (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
         mockPermissions(alwaysGranted: false);
         await pumpRunScreen(tester, preRunDialogsSeen: false);
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.text('2 things limit this run'), findsOneWidget);
+
         await tapStartToDialog(tester);
-        expect(find.text('Allow location all the time'), findsOneWidget);
-
-        await leaveDialog(tester, 'Open settings');
-
-        expect(settingsCalls, ['app']);
-        expect(find.text('START'), findsOneWidget,
-            reason: 'the runner is in Settings; the run must wait for them '
-                'to come back and tap START again');
+        expect(find.text('Allow location all the time'), findsNothing);
         expect(find.text('Keep recording alive in the background'),
             findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('START'), findsNothing,
+            reason: 'nothing stands between this Start and its countdown');
+        expect(settingsCalls, isEmpty);
         await unmount(tester);
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -2238,53 +2293,33 @@ void main() {
     });
 
     recordingWidgetTest(
-        'Open settings on the battery-optimisation hint holds the start too',
-        (tester) async {
+        "Don't remind me is kept on the device and takes the item off the "
+        'line', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
         mockPermissions(alwaysGranted: true);
         await pumpRunScreen(tester, preRunDialogsSeen: false);
-        await tapStartToDialog(tester);
-        expect(find.text('Keep recording alive in the background'),
-            findsOneWidget);
-
-        await leaveDialog(tester, 'Open settings');
-
-        expect(settingsCalls, ['battery']);
-        expect(find.text('START'), findsOneWidget);
-        await unmount(tester);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
-
-    recordingWidgetTest(
-        'the battery-optimisation hint shows on the first START with no run '
-        'length to judge by, is marked shown, and Not now starts the run',
-        (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      try {
-        mockPermissions(alwaysGranted: true);
-        await pumpRunScreen(tester, preRunDialogsSeen: false);
-        await tapStartToDialog(tester);
-        expect(find.text('Keep recording alive in the background'),
-            findsOneWidget,
-            reason: 'no route, workout or goal is set; the hint is not '
-                'gated on a long run');
-
-        await tester.tap(find.widgetWithText(TextButton, 'Not now'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.tap(find.text('1 thing limits this run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-
-        expect(settingsCalls, isEmpty);
-        expect(find.text('START'), findsNothing,
-            reason: 'declining the hint must not hold the run');
+        expect(find.text('Keep recording alive in the background'),
+            findsOneWidget);
+        await tester.tap(find.text("Don't remind me"));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await pumpUntil(
+          tester,
+          () => find.text('1 thing limits this run').evaluate().isEmpty,
+          describe: 'the warning line to go',
+        );
         await unmount(tester);
 
         final reread = Preferences();
         await reread.init();
-        expect(reread.batteryOptHintShown, isTrue,
-            reason: 'the hint is one-time');
+        expect(reread.preRunLimitDismissed('batteryOptimisation'), isTrue);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }

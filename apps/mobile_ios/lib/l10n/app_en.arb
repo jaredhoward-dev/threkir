@@ -3867,6 +3867,27 @@
   "@runPreRunAllow": {
     "description": "Idle Run page: button that shows the system prompt for a missing permission"
   },
+  "runPreRunLimits": "{count, plural, one{{count} thing limits this run} other{{count} things limit this run}}",
+  "@runPreRunLimits": {
+    "description": "Idle Run page: the one warning line, a button, counting the things that cost this run something without stopping it (a permission that is off, battery optimisation). It opens a sheet listing each with its fix. Also the sheet's title.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runPreRunDontRemind": "Don't remind me",
+  "@runPreRunDontRemind": {
+    "description": "Idle Run page, warnings sheet: button that stops the app listing this item on this device until it is fixed"
+  },
+  "runPreRunActivityTitle": "Physical activity is off",
+  "@runPreRunActivityTitle": {
+    "description": "Idle Run page, warnings sheet (Android): title of the row for the Physical activity permission being off. Quote the permission's name as Android shows it in this language"
+  },
+  "runPreRunNotificationsTitle": "Notifications are off",
+  "@runPreRunNotificationsTitle": {
+    "description": "Idle Run page, warnings sheet (Android): title of the row for notifications being off"
+  },
   "runNoDistanceTitle": "No distance recorded",
   "@runNoDistanceTitle": {
     "description": "Title of the dialog shown at Stop when the run has no GPS fix and no step distance"

@@ -3068,6 +3068,27 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runPreRunAllow => 'Permitir';
 
   @override
+  String runPreRunLimits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cosas limitan esta carrera',
+      one: '$count cosa limita esta carrera',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runPreRunDontRemind => 'No recordármelo';
+
+  @override
+  String get runPreRunActivityTitle => '«Actividad física» está desactivada';
+
+  @override
+  String get runPreRunNotificationsTitle =>
+      'Las notificaciones están desactivadas';
+
+  @override
   String get runNoDistanceTitle => 'No se registró distancia';
 
   @override
