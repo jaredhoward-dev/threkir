@@ -15,11 +15,13 @@ import {
 	checkTasks,
 	compareAppVersions,
 	cronFunctionsFromMigrations,
+	featureFlagState,
 	flagNamesFromMigrations,
 	functionEnvReads,
 	overlayDotenv,
 	parseProdConfig,
 	signoffProblem,
+	testerFlagNamesFromMigrations,
 	webFlagsFrom,
 } from './prod_config.mjs';
 
@@ -30,7 +32,8 @@ const ISSUE = 'https://github.com/jaredhoward-dev/threkir/issues/1097#issuecomme
 const parse = (over) => parseProdConfig({ ...EMPTY, ...over });
 
 const REPO = {
-	flagNames: new Set(['live_overlay', 'signup_source']),
+	flagNames: new Set(['live_overlay', 'signup_source', 'mcp_gym_write']),
+	testerFlagNames: new Set(['mcp_gym_write']),
 	functionEnvRead: new Set(['EXAMPLE_TOGGLE_ENABLED', 'CRON_SECRET']),
 	webFlags: new Set(['PUBLIC_COACH_ENABLED', 'PUBLIC_AI_PLAN_ENABLED', 'PUBLIC_COURSE_DRIVE_ENABLED']),
 	cronFunctions: new Set(['race_listings_sweep', 'event_refund_sweep']),
@@ -67,8 +70,54 @@ test('an entry is { enabled, signoff } and nothing more', () => {
 	assert.match(parse({ feature_flags: { 'Live-Overlay': { enabled: false } } }).problems[0], /not a valid name/);
 	assert.match(parse({ function_env: { parkrun: { enabled: false } } }).problems[0], /not a valid name/);
 	assert.deepEqual(parse({ feature_flags: { live_overlay: { enabled: false } } }).config?.feature_flags, {
-		live_overlay: { enabled: false, signoff: null },
+		live_overlay: { enabled: false, testers: false, signoff: null },
 	});
+});
+
+test('a feature flag may be on for testers, with enabled false and a sign-off', () => {
+	const flag = (/** @type {Record<string, unknown>} */ v) => parse({ feature_flags: { mcp_gym_write: v } });
+	const r = flag({ enabled: false, testers: true, signoff: ISSUE });
+	assert.deepEqual(r.problems, []);
+	assert.deepEqual(r.config?.feature_flags.mcp_gym_write, { enabled: false, testers: true, signoff: ISSUE });
+	assert.deepEqual(flag({ enabled: false, testers: false }).problems, []);
+	assert.match(flag({ enabled: false, testers: true }).problems.join('\n'), /on for testers with no signoff/);
+	assert.match(flag({ enabled: false, testers: true, signoff: 'yes' }).problems.join('\n'), /neither a GitHub issue/);
+	assert.match(flag({ enabled: true, testers: true, signoff: ISSUE }).problems.join('\n'), /on for everyone and for testers/);
+	assert.match(flag({ testers: true, signoff: ISSUE }).problems.join('\n'), /enabled must be true or false/);
+	assert.match(flag({ enabled: 'testers', signoff: ISSUE }).problems.join('\n'), /enabled must be true or false/);
+	for (const bad of ['true', 1, null, ['00000000-0000-4000-8000-000000000001']]) {
+		assert.match(flag({ enabled: false, testers: bad, signoff: ISSUE }).problems.join('\n'), /testers must be true or false/);
+	}
+	assert.match(
+		parse({ function_env: { EXAMPLE_TOGGLE_ENABLED: { enabled: false, testers: true, signoff: ISSUE } } }).problems[0],
+		/unknown key\(s\) testers/,
+	);
+	assert.match(
+		parse({ web_env: { PUBLIC_COACH_ENABLED: { enabled: false, testers: true, signoff: ISSUE } } }).problems[0],
+		/unknown key\(s\) testers/,
+	);
+});
+
+test('each flag has one state, and both at once is off', () => {
+	assert.equal(featureFlagState({ enabled: false, testers: false, signoff: null }), 'off');
+	assert.equal(featureFlagState({ enabled: false, testers: true, signoff: ISSUE }), 'testers');
+	assert.equal(featureFlagState({ enabled: true, testers: false, signoff: ISSUE }), 'everyone');
+	assert.equal(featureFlagState({ enabled: true, testers: true, signoff: ISSUE }), 'off');
+});
+
+test('only a flag whose newest gate asks the shared check can be on for testers', () => {
+	const testers = { enabled: false, testers: true, signoff: ISSUE };
+	assert.deepEqual(repoCheck({ feature_flags: { mcp_gym_write: testers } }).problems, []);
+	assert.match(repoCheck({ feature_flags: { live_overlay: testers } }).problems[0], /does not ask private\.feature_flag_on_for\(\)/);
+
+	const gate = (/** @type {string} */ body) => `create or replace function private.a_gate_enabled()\nreturns boolean as $$\n${body}\n$$;`;
+	const shared = gate("  select private.feature_flag_on_for('a_gate', auth.uid());");
+	const direct = gate("  select coalesce((select f.enabled from private.feature_flags f where f.name = 'a_gate'), false);");
+	assert.deepEqual([...testerFlagNamesFromMigrations([direct, shared])], ['a_gate']);
+	assert.deepEqual([...testerFlagNamesFromMigrations([shared, direct])], [], 'the newest definition decides');
+	assert.deepEqual([...testerFlagNamesFromMigrations([gate("  select private.feature_flag_on_for('b_gate', auth.uid());")])], [], 'another flag is not this one');
+	assert.deepEqual([...testerFlagNamesFromMigrations([gate("  -- private.feature_flag_on_for('a_gate', auth.uid())\n  select false;")])], []);
+	assert.deepEqual([...flagNamesFromMigrations([shared])], ['a_gate'], 'a gate written only on the shared check still defines its flag');
 });
 
 test('enabling needs a sign-off that links the approval', () => {
