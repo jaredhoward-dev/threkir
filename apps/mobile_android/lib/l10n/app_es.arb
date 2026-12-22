@@ -3980,6 +3980,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal consumidas",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "En el objetivo",
   "nutritionMacroOver": "{n} por encima del objetivo",
   "@nutritionMacroOver": {
@@ -4024,7 +4033,7 @@
     }
   },
   "nutritionWeekOverGoal": "{n} sobre el objetivo/día",
-  "nutritionWeekProtein": "Proteína {met}/{total, plural, one{{total} día} other{{total} días}}",
+  "nutritionWeekProtein": "Proteínas {met}/{total, plural, one{{total} día} other{{total} días}}",
   "@nutritionWeekOverGoal": {
     "description": "Weekly trend chip: avg kcal over the daily goal",
     "placeholders": {
@@ -4059,9 +4068,6 @@
   "nutritionCalendarKey": "La barra bajo cada día muestra qué parte de tu objetivo consumiste.",
   "nutritionCalendarDayLogged": "{date}, {n} kcal",
   "nutritionCalendarDayEmpty": "{date}, nada registrado",
-  "nutritionKcalLeftWord": "kcal restantes",
-  "nutritionKcalOverWord": "kcal de más",
-  "nutritionKcalEatenWord": "kcal consumidas",
   "nutritionMacrosToggle": "Macros",
   "nutritionAddToMeal": "{meal}: añadir alimento",
   "nutritionAddUsual": "{meal}: añadir {item}",
@@ -5177,7 +5183,7 @@
   "undoDismissed": "{count, plural, =1{Notificación descartada} other{{count} notificaciones descartadas}}",
   "routeConditionsRemoved": "Informe de estado eliminado",
   "gearWearLogRemoved": "Observación eliminada",
-  "nutritionEntryRemoved": "{item} eliminado",
+  "nutritionEntryRemoved": "Eliminado: {item}",
   "runSocialCommentRemoved": "Comentario eliminado",
   "routeDetailReviewRemoved": "Reseña eliminada",
   "routeMarkerRemoved": "Marcador eliminado",

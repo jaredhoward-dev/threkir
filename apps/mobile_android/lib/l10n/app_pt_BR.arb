@@ -2926,7 +2926,7 @@
   "prefsMaxHr": "Frequência cardíaca máxima",
   "prefsMaxHrNotSet": "Não definido — usa 208 − 0,7 × idade",
   "prefsHrBpm": "{bpm} bpm",
-  "prefsSectionFueling": "Reabastecimento na prova",
+  "prefsSectionFueling": "Abastecimento na prova",
   "prefsCarbsPerHour": "Carboidratos por hora",
   "prefsCarbsPerHourValue": "{grams} g/h",
   "prefsFluidPerHour": "Líquido por hora",
@@ -3980,6 +3980,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal consumidas",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "Na meta",
   "nutritionMacroOver": "{n} acima da meta",
   "@nutritionMacroOver": {
@@ -4024,7 +4033,7 @@
     }
   },
   "nutritionWeekOverGoal": "{n} acima da meta/dia",
-  "nutritionWeekProtein": "Proteína {met}/{total, plural, one{{total} dia} other{{total} dias}}",
+  "nutritionWeekProtein": "Proteínas {met}/{total, plural, one{{total} dia} other{{total} dias}}",
   "@nutritionWeekOverGoal": {
     "description": "Weekly trend chip: avg kcal over the daily goal",
     "placeholders": {
@@ -4059,9 +4068,6 @@
   "nutritionCalendarKey": "A barra abaixo de cada dia mostra quanto você comeu em relação à sua meta.",
   "nutritionCalendarDayLogged": "{date}, {n} kcal",
   "nutritionCalendarDayEmpty": "{date}, nada registrado",
-  "nutritionKcalLeftWord": "kcal restantes",
-  "nutritionKcalOverWord": "kcal acima",
-  "nutritionKcalEatenWord": "kcal consumidas",
   "nutritionMacrosToggle": "Macros",
   "nutritionAddToMeal": "Adicionar comida ao {meal}",
   "nutritionAddUsual": "Adicionar {item} ao {meal}",
@@ -4085,9 +4091,9 @@
   "nutritionSlotLunch": "Almoço",
   "nutritionSlotDinner": "Jantar",
   "nutritionSlotSnack": "Lanche",
-  "nutritionMealProtein": "Proteína",
+  "nutritionMealProtein": "Proteínas",
   "nutritionMealCarbs": "Carboidratos",
-  "nutritionMealFat": "Gordura",
+  "nutritionMealFat": "Gorduras",
   "nutritionMealItemsHeading": "Itens",
   "nutritionMealNoItems": "Nada registrado para esta refeição.",
   "nutritionMealTrendHeading": "Últimos 7 dias",
@@ -5177,7 +5183,7 @@
   "undoDismissed": "{count, plural, =1{Notificação descartada} other{{count} notificações descartadas}}",
   "routeConditionsRemoved": "Relato de condição removido",
   "gearWearLogRemoved": "Observação removida",
-  "nutritionEntryRemoved": "{item} removido",
+  "nutritionEntryRemoved": "Removido: {item}",
   "runSocialCommentRemoved": "Comentário removido",
   "routeDetailReviewRemoved": "Avaliação removida",
   "routeMarkerRemoved": "Marcador removido",

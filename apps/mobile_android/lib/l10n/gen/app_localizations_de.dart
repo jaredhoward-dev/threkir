@@ -1569,7 +1569,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get bodyMetricsTitle => 'Körperdaten';
 
   @override
-  String get bodyMetricsTileSubtitle => 'Größe, Gewicht & Nährwertziele';
+  String get bodyMetricsTileSubtitle => 'Größe, Gewicht & Ernährungsziele';
 
   @override
   String get bodyMetricsConsentTitle => 'Gesundheitsdaten speichern';
@@ -1592,7 +1592,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get bodyMetricsTargetsHint =>
-      'Dient zur Schätzung deiner täglichen Kalorien- und Makroziele.';
+      'Dient zur Schätzung deiner täglichen Kalorien- und Makro-Ziele.';
 
   @override
   String get bodyMetricsSaveHint =>
@@ -14790,14 +14790,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionNutrientsHint =>
-      'Referenzwerte. Jede Summe zählt nur die protokollierten Einträge, die diesen Nährstoff angeben.';
+      'Referenzwerte. Jede Summe zählt nur die erfassten Einträge, die diesen Nährstoff angeben.';
 
   @override
   String get nutritionNutrientAtLeast => 'mindestens';
 
   @override
   String nutritionNutrientPartial(int reported, int total, String nutrient) {
-    return '$reported von $total protokollierten Einträgen geben $nutrient an';
+    return '$reported von $total erfassten Einträgen geben $nutrient an';
   }
 
   @override
@@ -14869,7 +14869,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionTargetsExerciseHint =>
-      'Heute protokollierte Läufe und Gym-Einheiten werden zusätzlich addiert.';
+      'Heute erfasste Läufe und Gym-Einheiten werden zusätzlich addiert.';
 
   @override
   String get nutritionTargetsMacrosHeading => 'Makros';
@@ -14892,7 +14892,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionTargetsDefaultsHint =>
-      'Das Aktivitätsniveau ist dein typischer Tag ohne Workouts — protokollierte Läufe und Gym-Einheiten werden separat addiert. Beide werden beim Ändern gespeichert.';
+      'Das Aktivitätsniveau ist dein typischer Tag ohne Workouts — erfasste Läufe und Gym-Einheiten werden separat addiert. Beide werden beim Ändern gespeichert.';
 
   @override
   String get nutritionTargetsMetricsHeading => 'Körperdaten';
@@ -14950,6 +14950,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal gegessen';
+  }
+
+  @override
   String get nutritionOnTarget => 'Ziel erreicht';
 
   @override
@@ -14994,7 +14999,7 @@ class AppLocalizationsDe extends AppLocalizations {
       other: '$total Tage',
       one: '$total Tag',
     );
-    return 'Protein $met/$_temp0';
+    return 'Eiweiß $met/$_temp0';
   }
 
   @override
@@ -15038,14 +15043,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Trag einen gemessenen Maximalpuls ein, aus einer harten Belastung oder einem Test, damit deine Zonen zu dir passen.';
 
   @override
-  String get nutritionCalendarOpen => 'Show the month';
+  String get nutritionCalendarOpen => 'Monat anzeigen';
 
   @override
-  String get nutritionCalendarClose => 'Show the week';
+  String get nutritionCalendarClose => 'Woche anzeigen';
 
   @override
   String get nutritionCalendarKey =>
-      'The bar under a day shows how much of your goal you ate.';
+      'Der Balken unter einem Tag zeigt, wie viel deines Tagesziels du erreicht hast.';
 
   @override
   String nutritionCalendarDayLogged(String date, String n) {
@@ -15054,84 +15059,76 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String nutritionCalendarDayEmpty(String date) {
-    return '$date, nothing logged';
+    return '$date, nichts erfasst';
   }
 
   @override
-  String get nutritionKcalLeftWord => 'kcal left';
-
-  @override
-  String get nutritionKcalOverWord => 'kcal over';
-
-  @override
-  String get nutritionKcalEatenWord => 'kcal eaten';
-
-  @override
-  String get nutritionMacrosToggle => 'Macros';
+  String get nutritionMacrosToggle => 'Makros';
 
   @override
   String nutritionAddToMeal(String meal) {
-    return 'Add food to $meal';
+    return 'Lebensmittel zum $meal hinzufügen';
   }
 
   @override
   String nutritionAddUsual(String item, String meal) {
-    return 'Add $item to $meal';
+    return '$item zum $meal hinzufügen';
   }
 
   @override
   String nutritionFoodAdded(String item) {
-    return '$item added';
+    return '$item hinzugefügt';
   }
 
   @override
-  String get nutritionRecentHeading => 'Eaten recently';
+  String get nutritionRecentHeading => 'Zuletzt gegessen';
 
   @override
-  String get nutritionSavedHeading => 'Saved meals and recipes';
+  String get nutritionSavedHeading => 'Gespeicherte Mahlzeiten und Rezepte';
 
   @override
-  String get nutritionAddDone => 'Done';
+  String get nutritionAddDone => 'Fertig';
 
   @override
   String nutritionAddedCount(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n foods added',
-      one: '$n food added',
+      other: '$n Lebensmittel hinzugefügt',
+      one: '$n Lebensmittel hinzugefügt',
     );
     return '$_temp0';
   }
 
   @override
-  String get nutritionEditTitle => 'Edit food';
+  String get nutritionEditTitle => 'Lebensmittel bearbeiten';
 
   @override
-  String get nutritionEditSave => 'Save';
+  String get nutritionEditSave => 'Speichern';
 
   @override
-  String get nutritionEditFailed => 'Couldn\'t save the change. Try again.';
+  String get nutritionEditFailed =>
+      'Änderung konnte nicht gespeichert werden. Versuche es erneut.';
 
   @override
-  String get nutritionEditAmount => 'Amount';
+  String get nutritionEditAmount => 'Menge';
 
   @override
   String nutritionMealMenu(String meal) {
-    return 'More for $meal';
+    return 'Weitere Optionen für $meal';
   }
 
   @override
-  String get nutritionMealSeeDetail => 'See details';
+  String get nutritionMealSeeDetail => 'Details anzeigen';
 
   @override
-  String get nutritionMealSaveAsMeal => 'Save as a meal';
+  String get nutritionMealSaveAsMeal => 'Als Mahlzeit speichern';
 
   @override
-  String get nutritionMealSaveAsRecipe => 'Save as a recipe';
+  String get nutritionMealSaveAsRecipe => 'Als Rezept speichern';
 
   @override
-  String get nutritionMoreHeading => 'Nutrients and trends';
+  String get nutritionMoreHeading => 'Nährstoffe und Trends';
 
   @override
   String get nutritionEmptyTitle => 'Heute noch nichts erfasst';
@@ -15153,7 +15150,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionSlotSnack => 'Snack';
 
   @override
-  String get nutritionMealProtein => 'Protein';
+  String get nutritionMealProtein => 'Eiweiß';
 
   @override
   String get nutritionMealCarbs => 'Kohlenhydrate';
@@ -15246,7 +15243,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionSaveFailed =>
-      'Essen konnte nicht protokolliert werden. Versuche es erneut.';
+      'Essen konnte nicht erfasst werden. Versuche es erneut.';
 
   @override
   String get nutritionMealSlot => 'Mahlzeit';
@@ -15274,7 +15271,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionSaveAsMealDescription =>
-      'Das Essen dieses Tages mit einem Tipp wieder eintragen';
+      'Das Essen dieses Tages mit einem Tipp wieder erfassen';
 
   @override
   String get nutritionSaveAsMealTitle => 'Als Mahlzeitvorlage speichern';
@@ -15366,7 +15363,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionRecipeServingsHint =>
-      'Die Zutaten werden summiert und dann durch die Portionen geteilt. Eine Portion zu protokollieren fügt einen einzigen Eintrag mit den kombinierten Makros hinzu.';
+      'Die Zutaten werden summiert und dann durch die Portionen geteilt. Eine Portion zu erfassen fügt einen einzigen Eintrag mit den kombinierten Makros hinzu.';
 
   @override
   String get nutritionSaveRecipe => 'Rezept speichern';

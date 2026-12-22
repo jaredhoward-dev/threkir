@@ -2926,8 +2926,8 @@
   "prefsMaxHr": "Frequência cardíaca máxima",
   "prefsMaxHrNotSet": "Não definido — utiliza 208 − 0,7 × idade",
   "prefsHrBpm": "{bpm} bpm",
-  "prefsSectionFueling": "Reabastecimento de prova",
-  "prefsCarbsPerHour": "Carboidratos por hora",
+  "prefsSectionFueling": "Abastecimento em prova",
+  "prefsCarbsPerHour": "Hidratos de carbono por hora",
   "prefsCarbsPerHourValue": "{grams} g/h",
   "prefsFluidPerHour": "Líquido por hora",
   "prefsFluidPerHourValue": "{ml} ml/h",
@@ -3885,7 +3885,7 @@
   "nutritionLogFromPhoto": "Registar a partir de uma fotografia",
   "nutritionLogFromPhotoDescription": "Tire uma fotografia ao seu prato",
   "platePhotoTitle": "Registar a partir de uma fotografia",
-  "platePhotoIntro": "Tire ou escolha uma fotografia da sua refeição. O Threkir estima o que está no prato, e verifica e edita cada entrada antes de guardar.",
+  "platePhotoIntro": "Tire ou escolha uma fotografia da sua refeição. O Threkir estima o que está no prato, e o utilizador verifica e edita cada entrada antes de guardar.",
   "platePhotoTakePhoto": "Tirar fotografia",
   "platePhotoChoosePhoto": "Escolher fotografia",
   "platePhotoPreviewLabel": "A fotografia da sua refeição",
@@ -3903,7 +3903,7 @@
   "platePhotoCalories": "kcal",
   "platePhotoProtein": "Proteínas (g)",
   "platePhotoCarbs": "Hidratos de carbono (g)",
-  "platePhotoFat": "Gordura (g)",
+  "platePhotoFat": "Gorduras (g)",
   "platePhotoSave": "Guardar entradas ({count})",
   "platePhotoSaving": "A guardar…",
   "platePhotoErrorConsent": "O registo por fotografia do prato precisa que aceite o aviso de IA atualizado.",
@@ -3914,7 +3914,7 @@
   "platePhotoErrorUnavailable": "Registar a partir de uma fotografia não está disponível agora. Adicione a refeição manualmente.",
   "nutritionCalories": "Calorias",
   "nutritionProtein": "Proteínas",
-  "nutritionCarbs": "Carboidratos",
+  "nutritionCarbs": "Hidratos de carbono",
   "nutritionFat": "Gorduras",
   "nutritionFiber": "Fibra",
   "nutritionSugar": "Açúcar",
@@ -3980,6 +3980,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal consumidas",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "Na meta",
   "nutritionMacroOver": "{n} acima da meta",
   "@nutritionMacroOver": {
@@ -4024,7 +4033,7 @@
     }
   },
   "nutritionWeekOverGoal": "{n} acima da meta/dia",
-  "nutritionWeekProtein": "Proteína {met}/{total, plural, one{{total} dia} other{{total} dias}}",
+  "nutritionWeekProtein": "Proteínas {met}/{total, plural, one{{total} dia} other{{total} dias}}",
   "@nutritionWeekOverGoal": {
     "description": "Weekly trend chip: avg kcal over the daily goal",
     "placeholders": {
@@ -4059,9 +4068,6 @@
   "nutritionCalendarKey": "A barra por baixo de cada dia mostra quanto comeu em relação à sua meta.",
   "nutritionCalendarDayLogged": "{date}, {n} kcal",
   "nutritionCalendarDayEmpty": "{date}, nada registado",
-  "nutritionKcalLeftWord": "kcal restantes",
-  "nutritionKcalOverWord": "kcal acima",
-  "nutritionKcalEatenWord": "kcal consumidas",
   "nutritionMacrosToggle": "Macros",
   "nutritionAddToMeal": "Adicionar comida ao {meal}",
   "nutritionAddUsual": "Adicionar {item} ao {meal}",
@@ -4085,9 +4091,9 @@
   "nutritionSlotLunch": "Almoço",
   "nutritionSlotDinner": "Jantar",
   "nutritionSlotSnack": "Lanche",
-  "nutritionMealProtein": "Proteína",
-  "nutritionMealCarbs": "Carboidratos",
-  "nutritionMealFat": "Gordura",
+  "nutritionMealProtein": "Proteínas",
+  "nutritionMealCarbs": "Hidratos de carbono",
+  "nutritionMealFat": "Gorduras",
   "nutritionMealItemsHeading": "Itens",
   "nutritionMealNoItems": "Nada registado para esta refeição.",
   "nutritionMealTrendHeading": "Últimos 7 dias",
@@ -4406,7 +4412,7 @@
   "roadbookSummary": "{distance} · {vert} de ganho · meta {time}",
   "roadbookFuel": "Abastecimento",
   "roadbookHeat": "Calor",
-  "roadbookCarbs": "Carboidratos",
+  "roadbookCarbs": "Hidratos de carbono",
   "roadbookFluid": "Líquido",
   "roadbookCarbsValue": "{grams} g",
   "roadbookFluidValue": "{ml} ml",
@@ -5177,7 +5183,7 @@
   "undoDismissed": "{count, plural, =1{Notificação descartada} other{{count} notificações descartadas}}",
   "routeConditionsRemoved": "Relato de condição removido",
   "gearWearLogRemoved": "Observação removida",
-  "nutritionEntryRemoved": "{item} removido",
+  "nutritionEntryRemoved": "Removido: {item}",
   "runSocialCommentRemoved": "Comentário removido",
   "routeDetailReviewRemoved": "Avaliação removida",
   "routeMarkerRemoved": "Marcador removido",

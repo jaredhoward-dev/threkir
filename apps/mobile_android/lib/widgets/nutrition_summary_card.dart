@@ -110,7 +110,10 @@ class NutritionSummaryCard extends StatelessWidget {
           if (budget != null && budget.calories.remaining != null)
             _bar(context, eaten!.calories, goal!.calories, budget.calories),
           if (goal == null && targetsKnown) ...[
-            Text(l10n.nutritionNoTargets, style: muted),
+            Semantics(
+              container: true,
+              child: Text(l10n.nutritionNoTargets, style: muted),
+            ),
             if (onAddBodyMetrics != null)
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -134,23 +137,28 @@ class NutritionSummaryCard extends StatelessWidget {
             _macro(context, l10n, tag, l10n.nutritionFat, eaten?.fatG,
                 goal?.fatG, budget?.fat),
             if (goal != null && goal.exerciseKcal > 0)
-              Row(
-                children: [
-                  Icon(Icons.local_fire_department,
-                      size: AppIconSize.dense,
-                      color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(width: AppSpace.xs),
-                  Expanded(
-                    child: Text(
-                      isToday
-                          ? l10n.nutritionGoalBreakdown(
-                              goal.baseCalories, goal.exerciseKcal)
-                          : l10n.nutritionDayGoalBreakdown(
-                              goal.baseCalories, goal.exerciseKcal),
-                      style: muted,
+              Semantics(
+                container: true,
+                child: Row(
+                  children: [
+                    Icon(Icons.local_fire_department,
+                        size: AppIconSize.dense,
+                        color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(width: AppSpace.xs),
+                    Expanded(
+                      child: Text(
+                        _grouped(
+                            isToday
+                                ? l10n.nutritionGoalBreakdown(
+                                    goal.baseCalories, goal.exerciseKcal)
+                                : l10n.nutritionDayGoalBreakdown(
+                                    goal.baseCalories, goal.exerciseKcal),
+                            tag),
+                        style: muted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             Align(
               alignment: AlignmentDirectional.centerEnd,
@@ -184,17 +192,25 @@ class NutritionSummaryCard extends StatelessWidget {
       return _marked(Icons.check, theme.colorScheme.primary,
           Text(l10n.nutritionOnTarget, style: number));
     }
-    final (int n, String unit) = switch (remaining) {
-      null => (eaten.calories, l10n.nutritionKcalEatenWord),
-      < 0 => (calories!.over, l10n.nutritionKcalOverWord),
-      _ => (remaining, l10n.nutritionKcalLeftWord),
+    final (int n, String message) = switch (remaining) {
+      null => (eaten.calories, l10n.nutritionCaloriesEaten(eaten.calories)),
+      < 0 => (calories!.over, l10n.nutritionCaloriesOver(calories.over)),
+      _ => (remaining, l10n.nutritionCaloriesLeft(remaining)),
     };
-    final text = Text.rich(TextSpan(children: [
-      TextSpan(text: formatInteger(n.toDouble(), tag), style: number),
-      TextSpan(text: ' $unit', style: word),
+    final sentence = _grouped(message, tag);
+    final figure = formatInteger(n.toDouble(), tag);
+    final at = sentence.indexOf(figure);
+    final text = Text.rich(TextSpan(style: word, children: [
+      TextSpan(text: sentence.substring(0, at)),
+      TextSpan(text: figure, style: number),
+      TextSpan(text: sentence.substring(at + figure.length)),
     ]));
     return over ? _marked(Icons.arrow_upward, number?.color, text) : text;
   }
+
+  /// The catalogue's int placeholders print bare digits ("1600").
+  String _grouped(String message, String tag) => message.replaceAllMapped(
+      RegExp(r'\d+'), (m) => formatInteger(double.parse(m[0]!), tag));
 
   Widget _marked(IconData icon, Color? color, Widget text) => Row(
         mainAxisSize: MainAxisSize.min,
@@ -259,7 +275,9 @@ class NutritionSummaryCard extends StatelessWidget {
                 else if (budget?.reached ?? false)
                   _marked(Icons.check, theme.colorScheme.primary,
                       Text(l10n.nutritionMacroReached, style: small)),
-                Text(amount, style: theme.textTheme.bodyMedium),
+                Text(amount,
+                    semanticsLabel: eaten == null ? unknownMessage : null,
+                    style: theme.textTheme.bodyMedium),
               ],
             ),
           ],

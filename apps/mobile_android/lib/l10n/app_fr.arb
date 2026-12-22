@@ -3951,7 +3951,7 @@
   "nutritionTargetsFatHint": "{n}% des calories",
   "nutritionTargetsDefaultsHeading": "Vos valeurs par défaut",
   "nutritionTargetsDefaultsHint": "Le niveau d'activité correspond à votre journée type hors entraînements — les courses et séances de muscu enregistrées sont ajoutées séparément. Les deux sont enregistrés dès que vous les modifiez.",
-  "nutritionTargetsMetricsHeading": "Mesures corporelles",
+  "nutritionTargetsMetricsHeading": "Données corporelles",
   "nutritionTargetsMetricsHint": "La taille, le poids, la date de naissance et le genre sont des données de santé : leur modification est donc soumise à votre consentement.",
   "nutritionTargetsEditMetrics": "Modifier les données corporelles",
   "nutritionTargetsUnset": "Non renseigné",
@@ -3974,6 +3974,15 @@
   "nutritionCaloriesOver": "{n} kcal de trop",
   "@nutritionCaloriesOver": {
     "description": "Calorie budget chip: kcal over the ceiling",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionCaloriesEaten": "{n} kcal consommées",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
     "placeholders": {
       "n": {
         "type": "int"
@@ -4059,9 +4068,6 @@
   "nutritionCalendarKey": "La barre sous un jour indique la part de votre objectif que vous avez consommée.",
   "nutritionCalendarDayLogged": "{date}, {n} kcal",
   "nutritionCalendarDayEmpty": "{date}, rien d'enregistré",
-  "nutritionKcalLeftWord": "kcal restantes",
-  "nutritionKcalOverWord": "kcal de trop",
-  "nutritionKcalEatenWord": "kcal consommées",
   "nutritionMacrosToggle": "Macros",
   "nutritionAddToMeal": "{meal} : ajouter un aliment",
   "nutritionAddUsual": "{meal} : ajouter {item}",
@@ -4089,7 +4095,7 @@
   "nutritionMealCarbs": "Glucides",
   "nutritionMealFat": "Lipides",
   "nutritionMealItemsHeading": "Aliments",
-  "nutritionMealNoItems": "Rien enregistré pour ce repas.",
+  "nutritionMealNoItems": "Rien d'enregistré pour ce repas.",
   "nutritionMealTrendHeading": "7 derniers jours",
   "nutritionDelete": "Supprimer",
   "nutritionEstimate": "Estimation",
@@ -5177,7 +5183,7 @@
   "undoDismissed": "{count, plural, =1{Notification supprimée} other{{count} notifications supprimées}}",
   "routeConditionsRemoved": "Signalement supprimé",
   "gearWearLogRemoved": "Observation supprimée",
-  "nutritionEntryRemoved": "{item} supprimé",
+  "nutritionEntryRemoved": "Supprimé : {item}",
   "runSocialCommentRemoved": "Commentaire supprimé",
   "routeDetailReviewRemoved": "Avis supprimé",
   "routeMarkerRemoved": "Repère supprimé",

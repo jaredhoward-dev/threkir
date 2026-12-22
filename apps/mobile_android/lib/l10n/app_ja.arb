@@ -2926,7 +2926,7 @@
   "prefsMaxHr": "最大心拍数",
   "prefsMaxHrNotSet": "未設定 — 208 − 0.7 × 年齢で代替",
   "prefsHrBpm": "{bpm} bpm",
-  "prefsSectionFueling": "レース補給",
+  "prefsSectionFueling": "レース中の補給",
   "prefsCarbsPerHour": "1時間あたりの炭水化物",
   "prefsCarbsPerHourValue": "{grams} g/h",
   "prefsFluidPerHour": "1時間あたりの水分",
@@ -3896,7 +3896,7 @@
   "platePhotoEmpty": "その写真から食品を認識できませんでした。戻って別の写真を試すか、手動で追加してください。",
   "platePhotoReviewHeading": "保存する前に確認してください",
   "platePhotoReviewHint": "これは推定値です。違っているものは編集し、写っていないものは削除してください。",
-  "platePhotoMealSlot": "食事",
+  "platePhotoMealSlot": "食事区分",
   "platePhotoItemName": "食品",
   "platePhotoRemoveItem": "{name} を削除",
   "platePhotoLowConfidence": "推定の確度が低い",
@@ -3917,7 +3917,7 @@
   "nutritionCarbs": "炭水化物",
   "nutritionFat": "脂質",
   "nutritionFiber": "食物繊維",
-  "nutritionSugar": "糖質",
+  "nutritionSugar": "糖類",
   "nutritionSodium": "ナトリウム",
   "nutritionSaturatedFat": "飽和脂肪",
   "nutritionCholesterol": "コレステロール",
@@ -3980,6 +3980,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "摂取 {n} kcal",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "目標達成",
   "nutritionMacroOver": "{n} 超過",
   "@nutritionMacroOver": {
@@ -4024,7 +4033,7 @@
     }
   },
   "nutritionWeekOverGoal": "目標より1日 {n} 多い",
-  "nutritionWeekProtein": "タンパク質 {met}/{total}日",
+  "nutritionWeekProtein": "たんぱく質 {met}/{total}日",
   "@nutritionWeekOverGoal": {
     "description": "Weekly trend chip: avg kcal over the daily goal",
     "placeholders": {
@@ -4059,9 +4068,6 @@
   "nutritionCalendarKey": "日付の下のバーは、目標に対して食べた量を示します。",
   "nutritionCalendarDayLogged": "{date}、{n} kcal",
   "nutritionCalendarDayEmpty": "{date}、記録なし",
-  "nutritionKcalLeftWord": "kcal 残り",
-  "nutritionKcalOverWord": "kcal 超過",
-  "nutritionKcalEatenWord": "kcal 摂取",
   "nutritionMacrosToggle": "マクロ",
   "nutritionAddToMeal": "{meal}に食品を追加",
   "nutritionAddUsual": "{meal}に{item}を追加",
@@ -4085,12 +4091,12 @@
   "nutritionSlotLunch": "昼食",
   "nutritionSlotDinner": "夕食",
   "nutritionSlotSnack": "間食",
-  "nutritionMealProtein": "タンパク質",
+  "nutritionMealProtein": "たんぱく質",
   "nutritionMealCarbs": "炭水化物",
   "nutritionMealFat": "脂質",
   "nutritionMealItemsHeading": "項目",
   "nutritionMealNoItems": "この食事の記録はありません。",
-  "nutritionMealTrendHeading": "過去7日間",
+  "nutritionMealTrendHeading": "直近7日間",
   "nutritionDelete": "削除",
   "nutritionEstimate": "推定値",
   "nutritionEstimateHint": "この食品の栄養価は推定値です",
@@ -4135,7 +4141,7 @@
   "nutritionTemplateItems": "{n}件",
   "nutritionDeleteTemplate": "削除",
   "nutritionDeleteTemplateTitle": "この食事テンプレートを削除しますか？",
-  "nutritionDeleteTemplateMessage": "{name} を削除します。これまでに記録済みの食事は日記に残ります。",
+  "nutritionDeleteTemplateMessage": "{name} を削除します。すでに記録した食事は食事記録に残ります。",
   "nutritionRecipes": "レシピ",
   "nutritionSaveAsRecipe": "レシピとして保存",
   "nutritionSaveAsRecipeDescription": "この日の食事を何人分かの料理にまとめます",
@@ -4154,7 +4160,7 @@
   "nutritionRecipeMeta": "材料{n}件・{servings}人前",
   "nutritionDeleteRecipe": "削除",
   "nutritionDeleteRecipeTitle": "このレシピを削除しますか？",
-  "nutritionDeleteRecipeMessage": "{name} を削除します。これまでに記録済みの食事は日記に残ります。",
+  "nutritionDeleteRecipeMessage": "{name} を削除します。すでに記録した食事は食事記録に残ります。",
   "sessionEmpty": "セッションプランはまだありません。",
   "sessionEmptyHint": "再利用できるヨガ・ピラティス・クラスのシーケンスをWebで作成しましょう。",
   "sessionUntitled": "無題のセッション",
