@@ -72,3 +72,17 @@ test("the backend job's limits fit together, and outlast the iOS job", () => {
 	assert.ok(holding >= ios, `the hold (${holding} min) covers the iOS job's limit (${ios} min)`);
 	assert.ok(wait + holding + 10 <= limit, `${wait} + ${holding} + 10 minutes fit in ${limit}`);
 });
+
+// Cloudflare publishes a new quick tunnel's DNS record minutes after the
+// tunnel registers, which the wait for the iOS job's first build absorbs.
+test('the tunnel opens before the backend waits to be asked for', () => {
+	const backend = readFileSync(WORKFLOW, 'utf8').split('\n  capture-ios-backend:\n')[1].split('\n  capture-ios:\n')[0];
+	const at = (/** @type {string} */ name) => {
+		const index = backend.indexOf(`- name: ${name}\n`);
+		assert.notEqual(index, -1, name);
+		return index;
+	};
+	assert.ok(at('Open a quick tunnel') < at('Wait for the iOS job to ask for the backend'));
+	assert.ok(at('Start local Supabase stack') < at('Check the stack through the tunnel'));
+	assert.ok(at('Check the stack through the tunnel') < at('Hand the endpoint to the iOS job'));
+});
