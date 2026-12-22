@@ -6840,6 +6840,7 @@ export const en = {
 	"gym.routine.editor.goneTitle": "This routine was deleted while you were editing",
 	"gym.routine.editor.goneBody": "Nothing you typed is lost. You can save it as a new routine.",
 	"gym.routine.editor.saveAsNew": "Save as a new routine",
+	"gym.routine.editor.unfinished": "You have an unfinished workout from this routine, with {sets, plural, one {# set} other {# sets}} logged. Finish it or save it as it is before you change the routine: a phone with an older version of the app would put those sets under the wrong exercises.",
 	"gym.routine.saveAsRoutine": "Save as routine",
 	"gym.routine.repeatLast": "Repeat last",
 	"gym.routine.targetRepsMax": "to",

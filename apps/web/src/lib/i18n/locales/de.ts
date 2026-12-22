@@ -6821,6 +6821,7 @@ export const messages = {
 	"gym.routine.editor.goneTitle": "Diese Routine wurde gelöscht, während du sie bearbeitet hast",
 	"gym.routine.editor.goneBody": "Deine Eingaben sind noch da. Du kannst sie als neue Routine speichern.",
 	"gym.routine.editor.saveAsNew": "Als neue Routine speichern",
+	"gym.routine.editor.unfinished": "Du hast ein unvollendetes Workout mit dieser Routine, mit {sets, plural, one {# erfassten Satz} other {# erfassten Sätzen}}. Beende es oder speichere es so, wie es ist, bevor du die Routine änderst: Ein Handy mit einer älteren App-Version würde diese Sätze unter den falschen Übungen eintragen.",
 	"gym.routine.saveAsRoutine": "Als Routine speichern",
 	"gym.routine.repeatLast": "Letztes wiederholen",
 	"gym.routine.targetRepsMax": "bis",

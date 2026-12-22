@@ -6821,6 +6821,7 @@ export const messages = {
 	"gym.routine.editor.goneTitle": "Cette routine a été supprimée pendant que vous la modifiiez",
 	"gym.routine.editor.goneBody": "Votre saisie est conservée. Vous pouvez l'enregistrer comme nouvelle routine.",
 	"gym.routine.editor.saveAsNew": "Enregistrer comme nouvelle routine",
+	"gym.routine.editor.unfinished": "Vous avez un entraînement inachevé avec cette routine, avec {sets, plural, one {# série enregistrée} other {# séries enregistrées}}. Terminez-le ou enregistrez-le tel quel avant de modifier la routine : un téléphone doté d'une ancienne version de l'application placerait ces séries sous les mauvais exercices.",
 	"gym.routine.saveAsRoutine": "Enregistrer comme routine",
 	"gym.routine.repeatLast": "Répéter la dernière",
 	"gym.routine.targetRepsMax": "à",

@@ -20,6 +20,7 @@
 		draftLoggedCount,
 		draftRoutineId,
 		hasSessionDraft,
+		draftSteps,
 		stripSessionDraft,
 	} from '#lib/gym/gym_session_draft.ts';
 	import type { Exercise } from '#lib/types.ts';
@@ -50,9 +51,10 @@
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	let showCreate = $state(false);
-	// The in-flight guided-session draft whose routine still exists, if any —
-	// what the resume card offers. A draft whose routine was deleted has nothing
-	// to replay against and degrades to a plain workout row in the list below.
+	// The in-flight guided-session draft, if any: what the resume card offers. A
+	// draft that carries its own steps resumes even after its routine was
+	// deleted; an older one has nothing to replay against then and degrades to a
+	// plain workout row in the list below.
 	let resumable = $state<{ draft: GymWorkout; routineId: string; title: string } | null>(null);
 	let confirmingDraftDiscard = $state(false);
 	let draftBusy = $state(false);
@@ -105,6 +107,7 @@
 		const draft = rows.find((r) => hasSessionDraft(r.metadata));
 		const routineId = draft ? draftRoutineId(draft.metadata) : null;
 		if (!draft || !routineId) return null;
+		if (draftSteps(draft.metadata)) return { draft, routineId, title: draft.title ?? '' };
 		const routine = (await fetchGymRoutines()).find((r) => r.id === routineId);
 		if (!routine) return null;
 		return { draft, routineId, title: routine.title };

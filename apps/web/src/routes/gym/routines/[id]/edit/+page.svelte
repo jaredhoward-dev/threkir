@@ -6,11 +6,16 @@
 	import {
 		fetchGymExerciseNames,
 		fetchGymRoutineDetail,
+		fetchGymSessionDraft,
+		updateGymWorkout,
 		type GymRoutineDetail,
+		type GymWorkout,
 	} from '#lib/core/data.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
+	import { draftLoggedCount, stripSessionDraft } from '#lib/gym/gym_session_draft.ts';
+	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 
@@ -19,6 +24,11 @@
 
 	let detail = $state<GymRoutineDetail | null>(null);
 	let suggestions = $state<string[]>([]);
+	/// An unfinished session of this routine that has reached the server. This
+	/// app version resumes it on its own steps, but a phone still on an older one
+	/// replays it onto the routine as edited, so it is offered as it stands first.
+	let unfinished = $state<GymWorkout | null>(null);
+	let savingDraft = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 	const isOwner = $derived(!!detail && !!auth.user && detail.routine.author_id === auth.user.id);
@@ -36,10 +46,28 @@
 		}
 	}
 
+	async function saveUnfinishedAsIs() {
+		if (!unfinished || savingDraft) return;
+		savingDraft = true;
+		try {
+			await updateGymWorkout(unfinished.id, {
+				metadata: stripSessionDraft(unfinished.metadata),
+			});
+			unfinished = null;
+			showToast(t('gym.session.saved'), 'success');
+		} catch (e) {
+			console.error('gym draft save-as-is failed', e);
+			showToast(t('gym.session.saveFailed'), 'error');
+		} finally {
+			savingDraft = false;
+		}
+	}
+
 	onMount(async () => {
 		await auth.ready();
 		if (!auth.user) return;
 		await load();
+		if (isOwner) unfinished = await fetchGymSessionDraft(routineId);
 		// The names only feed autocomplete, so the form does not wait for them.
 		suggestions = await fetchGymExerciseNames().catch(() => []);
 	});
@@ -71,6 +99,23 @@
 		{:else if !isOwner}
 			<p class="empty" data-testid="routine-edit-not-yours">{t('gym.routine.editor.notYours')}</p>
 		{:else}
+			{#if unfinished}
+				<div class="unfinished" role="status" data-testid="routine-edit-unfinished">
+					<p>
+						{t('gym.routine.editor.unfinished', {
+							sets: draftLoggedCount(unfinished.metadata),
+						})}
+					</p>
+					<button
+						class="btn btn-secondary"
+						onclick={saveUnfinishedAsIs}
+						disabled={savingDraft}
+						data-testid="routine-edit-save-as-is"
+					>
+						{t('gym.draft.saveAsIs')}
+					</button>
+				</div>
+			{/if}
 			<RoutineEditor
 				existing={detail}
 				{suggestions}
@@ -100,6 +145,20 @@
 		flex-direction: column;
 		align-items: flex-start;
 		gap: var(--space-md);
+	}
+	.unfinished {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-md);
+		padding: var(--space-md);
+		margin-bottom: var(--space-lg);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-bg-secondary);
+	}
+	.unfinished p {
+		margin: 0;
 	}
 	.empty {
 		color: var(--color-text-secondary);
