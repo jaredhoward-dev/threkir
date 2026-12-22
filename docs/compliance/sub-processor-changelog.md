@@ -235,6 +235,15 @@ need a notarised log of changes prior to a specific date, email
 * **Why it is not a sub-processor**: as for the entries below, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
 * **Gate**: the reads ship with the connector. The writes are built and off: `mcp_gym_write` is off in `apps/backend/ops/prod_config.json` until the owner + CISO + counsel sign-off. The consent screen, the Privacy Policy and the Consumer Health Data notice name both before a runner approves.
 * **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
+## Planned — AI assistants a runner connects — gym logging, edits, deletes and Recently deleted (no new sub-processor)
+
+* **What changes** (issue #1684, decisions § 3157): nothing yet; none of this is built. The wording describes, each only once we switch it on: the titles and notes of the runner's runs reaching the assistant, less any that mention heart rate; the assistant logging a gym workout, a finished follow-along session or, with health-data consent, a body weight the runner tells it (the weights on the account are not sent); a level per connected app (read only; add; add, edit and delete); and, at the last level only, editing and deleting the runs, gym workouts, routines, finished sessions and, with health-data consent, meals the runner entered, after Threkir itself asks. What an assistant deletes is kept for 30 days, is in the data export, goes with the account, and its health data goes when health-data consent is withdrawn.
+* **Why it is not a sub-processor**: as for the entries above, the runner directs the transfer to an assistant they chose. **CISO / counsel to confirm.**
+* **Gate**: not built, and no switch exists. The consent screen, the Privacy Policy and the Consumer Health Data notice carry draft wording.
+* **Activation date**: not set. No notice has been sent.
+* **Opt-out path**: disconnect the assistant under Settings → Integrations → Connected apps, which ends its access at once.
+
 ## Planned — AI assistants a runner connects — whole training plans (no new sub-processor)
 
 * **What changes** (issue #1672, decisions § 3115): with `mcp_training_write` on, the assistant can draft a whole training plan, from Threkir's own generator or written by itself, and discard it. The database grades it as it grades a single change and keeps it as a draft; the plan starts only when the runner starts it in the Threkir app, which can end a plan it overlaps once the runner agrees. Nothing new is read beyond the recent volume a plan change was already checked against.
