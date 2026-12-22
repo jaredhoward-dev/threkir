@@ -369,7 +369,7 @@ export function registerPlanChangeTools(
         required: ['operations'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true },
     },
     (args, ctx) =>
       call('draft_plan_change', () => deps.draft(tokenOf(ctx.http?.authInfo), args.operations, args.plan_id ?? null), draftResult),
@@ -394,7 +394,7 @@ export function registerPlanChangeTools(
         required: ['draft_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     (args, ctx) =>
       call(
@@ -420,7 +420,7 @@ export function registerPlanChangeTools(
         required: ['change_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     (args, ctx) => call('undo_plan_change', () => deps.undo(tokenOf(ctx.http?.authInfo), args.change_id), undoResult),
   );

@@ -22,6 +22,7 @@
 /// error codes and tool names only.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { hintsFor, TOOL_EFFECTS } from './test_tool_effects.ts';
 
 const BASE = (Deno.env.get('MCP_E2E_URL') ?? 'http://127.0.0.1:24321').replace(/\/+$/, '');
 const ANON_KEY = Deno.env.get('MCP_E2E_ANON_KEY') ?? '';
@@ -462,11 +463,7 @@ Deno.test({
       const tools = await runnerMcp.listTools();
       assertEquals(tools.map((x) => x.name).sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort());
       for (const tool of tools) {
-        const a = tool.annotations ?? {};
-        const isRead = READ_TOOLS.includes(tool.name);
-        assertEquals(a.readOnlyHint, isRead, `${tool.name} readOnlyHint`);
-        assertEquals(a.openWorldHint, false, `${tool.name} openWorldHint`);
-        assertEquals(a.destructiveHint, tool.name.startsWith('delete_'), `${tool.name} destructiveHint`);
+        assertEquals(tool.annotations, hintsFor(TOOL_EFFECTS[tool.name]), tool.name);
       }
       assertEquals((await alexMcp.initialize()).status, 200, 'initialize as the second user');
     });

@@ -779,7 +779,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       title: 'Create a session plan',
       description: PLAN_CREATE_DESCRIPTION,
       inputSchema: strictInput<PlanCreatePayload>(PLAN_CREATE_SCHEMA),
-      annotations: WRITE,
+      annotations: { ...WRITE, idempotentHint: true },
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
@@ -799,7 +799,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       title: 'Change a session plan',
       description: PLAN_UPDATE_DESCRIPTION,
       inputSchema: strictInput<PlanUpdatePayload & { plan_id: string; updated_at: string }>(PLAN_UPDATE_SCHEMA),
-      annotations: { ...WRITE, idempotentHint: true },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
@@ -897,7 +897,7 @@ function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps
         required: ['started_at', 'distance_m', 'duration_s'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, idempotentHint: true },
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
