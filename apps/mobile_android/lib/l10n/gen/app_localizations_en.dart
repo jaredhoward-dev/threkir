@@ -14788,6 +14788,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal eaten';
+  }
+
+  @override
   String get nutritionOnTarget => 'On target';
 
   @override
@@ -14894,15 +14899,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String nutritionCalendarDayEmpty(String date) {
     return '$date, nothing logged';
   }
-
-  @override
-  String get nutritionKcalLeftWord => 'kcal left';
-
-  @override
-  String get nutritionKcalOverWord => 'kcal over';
-
-  @override
-  String get nutritionKcalEatenWord => 'kcal eaten';
 
   @override
   String get nutritionMacrosToggle => 'Macros';

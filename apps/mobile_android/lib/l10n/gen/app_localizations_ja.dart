@@ -13827,6 +13827,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '摂取 $n kcal';
+  }
+
+  @override
   String get nutritionOnTarget => '目標達成';
 
   @override
@@ -13904,100 +13909,89 @@ class AppLocalizationsJa extends AppLocalizations {
       'ゾーンを自分に合わせるため、きつい運動やテストで測った最大心拍数を入力してください。';
 
   @override
-  String get nutritionCalendarOpen => 'Show the month';
+  String get nutritionCalendarOpen => '月表示に切り替え';
 
   @override
-  String get nutritionCalendarClose => 'Show the week';
+  String get nutritionCalendarClose => '週表示に切り替え';
 
   @override
-  String get nutritionCalendarKey =>
-      'The bar under a day shows how much of your goal you ate.';
+  String get nutritionCalendarKey => '日付の下のバーは、目標に対して食べた量を示します。';
 
   @override
   String nutritionCalendarDayLogged(String date, String n) {
-    return '$date, $n kcal';
+    return '$date、$n kcal';
   }
 
   @override
   String nutritionCalendarDayEmpty(String date) {
-    return '$date, nothing logged';
+    return '$date、記録なし';
   }
 
   @override
-  String get nutritionKcalLeftWord => 'kcal left';
-
-  @override
-  String get nutritionKcalOverWord => 'kcal over';
-
-  @override
-  String get nutritionKcalEatenWord => 'kcal eaten';
-
-  @override
-  String get nutritionMacrosToggle => 'Macros';
+  String get nutritionMacrosToggle => 'マクロ';
 
   @override
   String nutritionAddToMeal(String meal) {
-    return 'Add food to $meal';
+    return '$mealに食品を追加';
   }
 
   @override
   String nutritionAddUsual(String item, String meal) {
-    return 'Add $item to $meal';
+    return '$mealに$itemを追加';
   }
 
   @override
   String nutritionFoodAdded(String item) {
-    return '$item added';
+    return '$itemを追加しました';
   }
 
   @override
-  String get nutritionRecentHeading => 'Eaten recently';
+  String get nutritionRecentHeading => '最近食べたもの';
 
   @override
-  String get nutritionSavedHeading => 'Saved meals and recipes';
+  String get nutritionSavedHeading => '保存した食事とレシピ';
 
   @override
-  String get nutritionAddDone => 'Done';
+  String get nutritionAddDone => '完了';
 
   @override
   String nutritionAddedCount(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n foods added',
-      one: '$n food added',
+      other: '$n件の食品を追加しました',
     );
     return '$_temp0';
   }
 
   @override
-  String get nutritionEditTitle => 'Edit food';
+  String get nutritionEditTitle => '食品を編集';
 
   @override
-  String get nutritionEditSave => 'Save';
+  String get nutritionEditSave => '保存';
 
   @override
-  String get nutritionEditFailed => 'Couldn\'t save the change. Try again.';
+  String get nutritionEditFailed => '変更を保存できませんでした。もう一度お試しください。';
 
   @override
-  String get nutritionEditAmount => 'Amount';
+  String get nutritionEditAmount => '量';
 
   @override
   String nutritionMealMenu(String meal) {
-    return 'More for $meal';
+    return '$mealのその他の操作';
   }
 
   @override
-  String get nutritionMealSeeDetail => 'See details';
+  String get nutritionMealSeeDetail => '詳細を見る';
 
   @override
-  String get nutritionMealSaveAsMeal => 'Save as a meal';
+  String get nutritionMealSaveAsMeal => '食事として保存';
 
   @override
-  String get nutritionMealSaveAsRecipe => 'Save as a recipe';
+  String get nutritionMealSaveAsRecipe => 'レシピとして保存';
 
   @override
-  String get nutritionMoreHeading => 'Nutrients and trends';
+  String get nutritionMoreHeading => '栄養素と推移';
 
   @override
   String get nutritionEmptyTitle => '今日はまだ何も記録していません';

@@ -22983,6 +22983,12 @@ abstract class AppLocalizations {
   /// **'{n} kcal over'**
   String nutritionCaloriesOver(int n);
 
+  /// Calories eaten so far, when no goal is set
+  ///
+  /// In en, this message translates to:
+  /// **'{n} kcal eaten'**
+  String nutritionCaloriesEaten(int n);
+
   /// No description provided for @nutritionOnTarget.
   ///
   /// In en, this message translates to:
@@ -23132,24 +23138,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{date}, nothing logged'**
   String nutritionCalendarDayEmpty(String date);
-
-  /// Follows a large number: 1,600 kcal left
-  ///
-  /// In en, this message translates to:
-  /// **'kcal left'**
-  String get nutritionKcalLeftWord;
-
-  /// Follows a large number: 120 kcal over
-  ///
-  /// In en, this message translates to:
-  /// **'kcal over'**
-  String get nutritionKcalOverWord;
-
-  /// Follows a large number, when no goal is set: 1,050 kcal eaten
-  ///
-  /// In en, this message translates to:
-  /// **'kcal eaten'**
-  String get nutritionKcalEatenWord;
 
   /// Button that shows or hides protein, carbs and fat
   ///

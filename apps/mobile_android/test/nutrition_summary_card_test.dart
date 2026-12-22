@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme, ProgressBar;
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/locale_support.dart';
+import '../lib/l10n/number_format.dart';
 import '../lib/nutrition_targets.dart';
 import '../lib/nutrition_totals.dart';
 import '../lib/widgets/nutrition_summary_card.dart';
+import 'app_font.dart';
 import 'worst_case_layout.dart';
 
 const _targets = NutritionTargets(
@@ -43,8 +46,10 @@ NutritionSummaryCard _card({
       onAddBodyMetrics: onAddBodyMetrics,
     );
 
-Future<void> _pump(WidgetTester tester, Widget card, {ThemeData? theme}) =>
+Future<void> _pump(WidgetTester tester, Widget card,
+        {ThemeData? theme, Locale? locale}) =>
     tester.pumpWidget(MaterialApp(
+      locale: locale,
       theme: theme ?? AppTheme.light,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -118,18 +123,64 @@ void main() {
     expect(find.text('130 / 360 g'), findsOneWidget);
     expect(find.text('34 / 75 g'), findsOneWidget);
     expect(find.byType(ProgressBar), findsNWidgets(4));
-    expect(find.text('Goal 2150 + 500 kcal burned today'), findsOneWidget);
+    expect(find.text('Goal 2,150 + 500 kcal burned today'), findsOneWidget);
     await tester.tap(find.text('Targets'));
     expect(targets, 1);
     await tester.tap(find.text('Macros'));
     expect(asked, isFalse);
   });
 
+  for (final (tag, left, over, eaten, goal) in [
+    ('en', '1,600 kcal left', '1,120 kcal over', '1,050 kcal eaten',
+        'Goal 2,150 + 500 kcal burned today'),
+    ('de', '1.600 kcal übrig', '1.120 kcal über dem Ziel',
+        '1.050 kcal gegessen', 'Ziel 2.150 + 500 kcal heute verbrannt'),
+    ('ja', '残り 1,600 kcal', '1,120 kcal 超過', '摂取 1,050 kcal',
+        '目標 2,150 + 本日消費 500 kcal'),
+  ]) {
+    testWidgets('[$tag] each state is its own sentence, in its own order',
+        (tester) async {
+      final locale = Locale(tag);
+      await _pump(tester, _card(consumed: _ate(1050), expanded: true),
+          locale: locale);
+      expect(_text(left), findsOneWidget);
+      expect(find.text(goal), findsOneWidget);
+      await _pump(tester, _card(consumed: _ate(3770)), locale: locale);
+      expect(_text(over), findsOneWidget);
+      await _pump(tester, _card(consumed: _ate(1050), targets: null),
+          locale: locale);
+      expect(_text(eaten), findsOneWidget);
+    });
+  }
+
+  testWidgets('every locale groups the number and draws only it large',
+      (tester) async {
+    for (final locale in AppLocalizations.supportedLocales) {
+      await _pump(tester, _card(consumed: _ate(1050)), locale: locale);
+      final figure = formatInteger(1600, localeToTag(locale));
+      expect(figure, isNot('1600'), reason: '$locale');
+      final large = <String>[];
+      tester
+          .widget<RichText>(find.descendant(
+              of: find.byKey(const Key('nutritionSummaryToggle')),
+              matching: find.byWidgetPredicate((w) =>
+                  w is RichText && w.text.toPlainText().contains(figure))))
+          .text
+          .visitChildren((span) {
+        if (span is TextSpan && span.style?.fontWeight == FontWeight.w700) {
+          large.add(span.text!);
+        }
+        return true;
+      });
+      expect(large, [figure], reason: '$locale');
+    }
+  });
+
   testWidgets('another day says that day, and no exercise says nothing',
       (tester) async {
     await _pump(
         tester, _card(consumed: _ate(1), isToday: false, expanded: true));
-    expect(find.text('Goal 2150 + 500 kcal burned that day'), findsOneWidget);
+    expect(find.text('Goal 2,150 + 500 kcal burned that day'), findsOneWidget);
     await _pump(
         tester,
         _card(
@@ -225,6 +276,86 @@ void main() {
     );
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
+    await _pump(tester, _card(consumed: _ate(1050)),
+        locale: const Locale('ja'));
+    expect(
+      tester
+          .getSemantics(find.byKey(const Key('nutritionSummaryToggle')))
+          .label,
+      startsWith('残り 1,600 kcal\n'),
+    );
     handle.dispose();
+  });
+
+  testWidgets('a reader meets the lines in the order they are drawn',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    List<String> traversal() => [
+          for (final n in tester.semantics.simulatedAccessibilityTraversal())
+            n.label,
+        ];
+    await _pump(tester, _card(consumed: _ate(1050), expanded: true));
+    expect(traversal(), [
+      '1,600 kcal left\nMacros',
+      'Calories\n1,050 / 2,650 kcal',
+      'Protein\n53 / 140 g',
+      'Carbs\n130 / 360 g',
+      'Fat\n34 / 75 g',
+      'Goal 2,150 + 500 kcal burned today',
+      'Targets',
+    ]);
+    await _pump(tester,
+        _card(consumed: _ate(1050), targets: null, onAddBodyMetrics: () {}));
+    expect(traversal(), [
+      '1,050 kcal eaten\nMacros',
+      'Add your height, weight, age and gender to see calorie + macro targets.',
+      'Add body metrics',
+    ]);
+    handle.dispose();
+  });
+
+  testWidgets('an amount not known is spoken as such, not as a bare unit',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester,
+        _card(unknownMessage: 'Loading…', targets: null, expanded: true));
+    expect(find.text('— g'), findsNWidgets(3));
+    expect(find.bySemanticsLabel('Protein\nLoading…'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('—')), findsNothing);
+    handle.dispose();
+  });
+
+  // Last: a loaded font stays for the file, and the contrast guideline above
+  // samples the bar's track instead of Manrope's thinner strokes.
+  testWidgets('German over target keeps its words whole beside the toggle',
+      (tester) async {
+    await loadAppFont();
+    useWorstCasePhone(tester);
+    for (final scale in [1.0, 2.0]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.light,
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(scale)),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: _card(consumed: _ate(3770)),
+          ),
+        ),
+      ));
+      final headline = tester.getRect(_text('1.120 kcal über dem Ziel'));
+      final toggle = tester.getRect(
+          find.text(l10nFor(const Locale('de')).nutritionMacrosToggle));
+      expect(headline.overlaps(toggle), isFalse, reason: '${scale}x');
+      expect(headline.right, lessThanOrEqualTo(288), reason: '${scale}x');
+      expect(toggle.right, lessThanOrEqualTo(288), reason: '${scale}x');
+      expectNoOverflow(tester, 'German over target at ${scale}x');
+    }
   });
 }

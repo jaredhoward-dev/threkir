@@ -3977,6 +3977,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "摂取 {n} kcal",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "目標達成",
   "nutritionMacroOver": "{n} 超過",
   "@nutritionMacroOver": {
@@ -4056,9 +4065,6 @@
   "nutritionCalendarKey": "日付の下のバーは、目標に対して食べた量を示します。",
   "nutritionCalendarDayLogged": "{date}、{n} kcal",
   "nutritionCalendarDayEmpty": "{date}、記録なし",
-  "nutritionKcalLeftWord": "kcal 残り",
-  "nutritionKcalOverWord": "kcal 超過",
-  "nutritionKcalEatenWord": "kcal 摂取",
   "nutritionMacrosToggle": "マクロ",
   "nutritionAddToMeal": "{meal}に食品を追加",
   "nutritionAddUsual": "{meal}に{item}を追加",

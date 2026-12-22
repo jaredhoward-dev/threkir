@@ -18963,6 +18963,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal eaten",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "On target",
   "nutritionMacroOver": "{n} over target",
   "@nutritionMacroOver": {
@@ -19092,18 +19101,6 @@
         "type": "String"
       }
     }
-  },
-  "nutritionKcalLeftWord": "kcal left",
-  "@nutritionKcalLeftWord": {
-    "description": "Follows a large number: 1,600 kcal left"
-  },
-  "nutritionKcalOverWord": "kcal over",
-  "@nutritionKcalOverWord": {
-    "description": "Follows a large number: 120 kcal over"
-  },
-  "nutritionKcalEatenWord": "kcal eaten",
-  "@nutritionKcalEatenWord": {
-    "description": "Follows a large number, when no goal is set: 1,050 kcal eaten"
   },
   "nutritionMacrosToggle": "Macros",
   "@nutritionMacrosToggle": {

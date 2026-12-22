@@ -3977,6 +3977,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal consumidas",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "Na meta",
   "nutritionMacroOver": "{n} acima da meta",
   "@nutritionMacroOver": {
@@ -4056,9 +4065,6 @@
   "nutritionCalendarKey": "A barra abaixo de cada dia mostra quanto você comeu em relação à sua meta.",
   "nutritionCalendarDayLogged": "{date}, {n} kcal",
   "nutritionCalendarDayEmpty": "{date}, nada registrado",
-  "nutritionKcalLeftWord": "kcal restantes",
-  "nutritionKcalOverWord": "kcal acima",
-  "nutritionKcalEatenWord": "kcal consumidas",
   "nutritionMacrosToggle": "Macros",
   "nutritionAddToMeal": "Adicionar comida ao {meal}",
   "nutritionAddUsual": "Adicionar {item} ao {meal}",

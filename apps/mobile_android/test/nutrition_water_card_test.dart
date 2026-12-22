@@ -17,23 +17,33 @@ Future<void> _pump(WidgetTester tester, Widget card) =>
       home: Scaffold(body: SingleChildScrollView(child: card)),
     ));
 
+List<String> _traversal(WidgetTester tester) => [
+      for (final n in tester.semantics.simulatedAccessibilityTraversal())
+        n.label.isEmpty ? n.tooltip : n.label,
+    ];
+
+List<String> _spoken(WidgetTester tester) =>
+    [for (final a in tester.takeAnnouncements()) a.message];
+
 NutritionWaterCard _card({
+  String day = '2026-12-22',
   int? consumedMl,
   int targetMl = 2650,
   bool loadFailed = false,
   bool savedOnPhone = false,
   VoidCallback onAdd = _noop,
   VoidCallback onRemove = _noop,
-  VoidCallback onRetry = _noop,
+  Future<void> Function()? onRetry,
 }) =>
     NutritionWaterCard(
+      day: day,
       consumedMl: consumedMl,
       targetMl: targetMl,
       loadFailed: loadFailed,
       savedOnPhone: savedOnPhone,
       onAdd: onAdd,
       onRemove: onRemove,
-      onRetry: onRetry,
+      onRetry: onRetry ?? () async {},
     );
 
 bool _enabled(WidgetTester tester, IconData icon) =>
@@ -65,6 +75,16 @@ void main() {
         ));
         await tester.pump();
         expectNoOverflow(tester, 'Nutrition water');
+        for (final icon in [Icons.remove, Icons.add]) {
+          final button = find.widgetWithIcon(IconButton, icon);
+          final size = tester.getSize(button);
+          expect(size.width, greaterThanOrEqualTo(48));
+          expect(size.height, greaterThanOrEqualTo(48));
+          expect(button.hitTestable(), findsOneWidget);
+          final rect = tester.getRect(button);
+          expect(rect.left, greaterThanOrEqualTo(0));
+          expect(rect.right, lessThanOrEqualTo(320));
+        }
       }
     });
   }
@@ -124,16 +144,78 @@ void main() {
         _card(
             loadFailed: true,
             onAdd: () => added++,
-            onRetry: () => retried++));
+            onRetry: () async => retried++));
     expect(find.text("Couldn't load your water for this day."), findsOneWidget);
     await tester.tap(find.text('Retry'));
     await tester.tap(find.byTooltip('Add water'));
     expect((added, retried), (1, 1));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('a change waiting for a connection says it is saved',
       (tester) async {
     await _pump(tester, _card(consumedMl: 750, savedOnPhone: true));
     expect(find.byKey(const Key('nutritionWaterWaiting')), findsOneWidget);
+  });
+
+  testWidgets('quick taps are read out once, as the amount they reach',
+      (tester) async {
+    await _pump(tester, _card(consumedMl: 2000));
+    for (final ml in [2250, 2500, 2750]) {
+      await tester.tap(find.byTooltip('Add water'));
+      await _pump(tester, _card(consumedMl: ml));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(_spoken(tester), isEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    expect(_spoken(tester), ['Water 2.75 / 2.65 L. Goal reached']);
+
+    await _pump(tester, _card(consumedMl: 2750, savedOnPhone: true));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_spoken(tester),
+        ["Saved on this phone. It will sync when you're back online."]);
+  });
+
+  testWidgets('a load failure is read out, and so is a retry that fails',
+      (tester) async {
+    await _pump(tester, _card());
+    await _pump(tester, _card(loadFailed: true));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_spoken(tester), ["Couldn't load your water for this day."]);
+    await tester.tap(find.text('Retry'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_spoken(tester), ["Couldn't load your water for this day."]);
+    await tester.tap(find.text('Retry'));
+    await _pump(tester, _card(consumedMl: 500));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_spoken(tester), ['Water 0.5 / 2.65 L']);
+  });
+
+  testWidgets('loading a count or stepping to another day is not read out',
+      (tester) async {
+    await _pump(tester, _card());
+    await _pump(tester, _card(consumedMl: 500));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Add water'));
+    await _pump(tester, _card(consumedMl: 750));
+    await _pump(tester,
+        _card(day: '2026-12-21', consumedMl: 1500, savedOnPhone: true));
+    await tester.pump(const Duration(seconds: 1));
+    expect(_spoken(tester), isEmpty);
+  });
+
+  testWidgets('a reader meets the row, its buttons, then the status lines',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, _card(loadFailed: true, savedOnPhone: true));
+    expect(_traversal(tester), [
+      'Water',
+      'Remove water',
+      'Add water',
+      "Couldn't load your water for this day.",
+      'Retry',
+      "Saved on this phone. It will sync when you're back online.",
+    ]);
+    handle.dispose();
   });
 }

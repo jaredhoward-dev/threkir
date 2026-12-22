@@ -14938,6 +14938,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal gegessen';
+  }
+
+  @override
   String get nutritionOnTarget => 'Ziel erreicht';
 
   @override
@@ -15026,14 +15031,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Trag einen gemessenen Maximalpuls ein, aus einer harten Belastung oder einem Test, damit deine Zonen zu dir passen.';
 
   @override
-  String get nutritionCalendarOpen => 'Show the month';
+  String get nutritionCalendarOpen => 'Monat anzeigen';
 
   @override
-  String get nutritionCalendarClose => 'Show the week';
+  String get nutritionCalendarClose => 'Woche anzeigen';
 
   @override
   String get nutritionCalendarKey =>
-      'The bar under a day shows how much of your goal you ate.';
+      'Der Balken unter einem Tag zeigt, wie viel deines Tagesziels du erreicht hast.';
 
   @override
   String nutritionCalendarDayLogged(String date, String n) {
@@ -15042,84 +15047,76 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String nutritionCalendarDayEmpty(String date) {
-    return '$date, nothing logged';
+    return '$date, nichts erfasst';
   }
 
   @override
-  String get nutritionKcalLeftWord => 'kcal left';
-
-  @override
-  String get nutritionKcalOverWord => 'kcal over';
-
-  @override
-  String get nutritionKcalEatenWord => 'kcal eaten';
-
-  @override
-  String get nutritionMacrosToggle => 'Macros';
+  String get nutritionMacrosToggle => 'Makros';
 
   @override
   String nutritionAddToMeal(String meal) {
-    return 'Add food to $meal';
+    return 'Lebensmittel zum $meal hinzufügen';
   }
 
   @override
   String nutritionAddUsual(String item, String meal) {
-    return 'Add $item to $meal';
+    return '$item zum $meal hinzufügen';
   }
 
   @override
   String nutritionFoodAdded(String item) {
-    return '$item added';
+    return '$item hinzugefügt';
   }
 
   @override
-  String get nutritionRecentHeading => 'Eaten recently';
+  String get nutritionRecentHeading => 'Zuletzt gegessen';
 
   @override
-  String get nutritionSavedHeading => 'Saved meals and recipes';
+  String get nutritionSavedHeading => 'Gespeicherte Mahlzeiten und Rezepte';
 
   @override
-  String get nutritionAddDone => 'Done';
+  String get nutritionAddDone => 'Fertig';
 
   @override
   String nutritionAddedCount(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
       locale: localeName,
-      other: '$n foods added',
-      one: '$n food added',
+      other: '$n Lebensmittel hinzugefügt',
+      one: '$n Lebensmittel hinzugefügt',
     );
     return '$_temp0';
   }
 
   @override
-  String get nutritionEditTitle => 'Edit food';
+  String get nutritionEditTitle => 'Lebensmittel bearbeiten';
 
   @override
-  String get nutritionEditSave => 'Save';
+  String get nutritionEditSave => 'Speichern';
 
   @override
-  String get nutritionEditFailed => 'Couldn\'t save the change. Try again.';
+  String get nutritionEditFailed =>
+      'Änderung konnte nicht gespeichert werden. Versuche es erneut.';
 
   @override
-  String get nutritionEditAmount => 'Amount';
+  String get nutritionEditAmount => 'Menge';
 
   @override
   String nutritionMealMenu(String meal) {
-    return 'More for $meal';
+    return 'Weitere Optionen für $meal';
   }
 
   @override
-  String get nutritionMealSeeDetail => 'See details';
+  String get nutritionMealSeeDetail => 'Details anzeigen';
 
   @override
-  String get nutritionMealSaveAsMeal => 'Save as a meal';
+  String get nutritionMealSaveAsMeal => 'Als Mahlzeit speichern';
 
   @override
-  String get nutritionMealSaveAsRecipe => 'Save as a recipe';
+  String get nutritionMealSaveAsRecipe => 'Als Rezept speichern';
 
   @override
-  String get nutritionMoreHeading => 'Nutrients and trends';
+  String get nutritionMoreHeading => 'Nährstoffe und Trends';
 
   @override
   String get nutritionEmptyTitle => 'Heute noch nichts erfasst';

@@ -3977,6 +3977,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal gegessen",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "Ziel erreicht",
   "nutritionMacroOver": "{n} über dem Ziel",
   "@nutritionMacroOver": {
@@ -4056,9 +4065,6 @@
   "nutritionCalendarKey": "Der Balken unter einem Tag zeigt, wie viel deines Tagesziels du erreicht hast.",
   "nutritionCalendarDayLogged": "{date}, {n} kcal",
   "nutritionCalendarDayEmpty": "{date}, nichts erfasst",
-  "nutritionKcalLeftWord": "kcal übrig",
-  "nutritionKcalOverWord": "kcal über dem Ziel",
-  "nutritionKcalEatenWord": "kcal gegessen",
   "nutritionMacrosToggle": "Makros",
   "nutritionAddToMeal": "Lebensmittel zum {meal} hinzufügen",
   "nutritionAddUsual": "{item} zum {meal} hinzufügen",
