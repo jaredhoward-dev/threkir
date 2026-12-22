@@ -42094,6 +42094,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change, add or delete anything other than what is listed under “It can change”'**
   String get connectedAppsCannotChange;
+
+  /// Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {distance}'**
+  String runNearbyCourseLabel(String name, String distance);
+
+  /// Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Run it'**
+  String get runNearbyCourseRun;
+
+  /// Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {name}. Its start is {distance} away.'**
+  String runNearbyCourseA11y(String name, String distance);
+
+  /// Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course} other{{count} courses}}'**
+  String runNearbyCoursesCount(int count);
+
+  /// Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.'**
+  String runNearbyCoursesA11y(int count);
+
+  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Courses starting here'**
+  String get runNearbyCoursesTitle;
 }
 
 class _AppLocalizationsDelegate

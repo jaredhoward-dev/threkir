@@ -7254,5 +7254,11 @@
   "connectedAppsCannotTracks": "GPSトラックや走った場所",
   "connectedAppsCannotHeartRate": "心拍数",
   "connectedAppsCannotHealth": "StravaやGarminから取り込んだラン、ヘルスケアやヘルスコネクトのデータ（1週間・1日・プランの確認で除外した件数、表示中の自己ベストより速い記録があるかどうか、どの予定ワークアウトをそれで完了したか、記録しようとしたランと時間が重なるかどうかだけは伝わります）",
-  "connectedAppsCannotChange": "「変更できるもの」に挙げたもの以外のデータの変更、追加、削除"
+  "connectedAppsCannotChange": "「変更できるもの」に挙げたもの以外のデータの変更、追加、削除",
+  "runNearbyCourseLabel": "{name} · {distance}",
+  "runNearbyCourseRun": "走る",
+  "runNearbyCourseA11y": "{name}を走る。スタートまで{distance}。",
+  "runNearbyCoursesCount": "{count, plural, other{コース{count}件}}",
+  "runNearbyCoursesA11y": "{count, plural, other{ここから始まるコースが{count}件あります}}。走るコースを選んでください。",
+  "runNearbyCoursesTitle": "ここから始まるコース"
 }

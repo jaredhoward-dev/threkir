@@ -27307,4 +27307,42 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get connectedAppsCannotChange =>
       'Etwas anderes ändern, hinzufügen oder löschen als das, was unter „Änderbar für die App“ steht';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => 'Laufen';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return '$name laufen. Der Start ist $distance entfernt.';
+  }
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Strecken',
+      one: '$count Strecke',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Strecken starten hier',
+      one: '$count Strecke startet hier',
+    );
+    return '$_temp0. Wähle eine zum Laufen.';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'Strecken, die hier starten';
 }

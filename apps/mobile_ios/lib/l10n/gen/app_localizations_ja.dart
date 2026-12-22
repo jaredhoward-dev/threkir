@@ -25383,4 +25383,40 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => '走る';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return '$nameを走る。スタートまで$distance。';
+  }
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'コース$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ここから始まるコースが$count件あります',
+    );
+    return '$_temp0。走るコースを選んでください。';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'ここから始まるコース';
 }

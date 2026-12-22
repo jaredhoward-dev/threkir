@@ -119,6 +119,7 @@ import '../widgets/course_loaded_note.dart';
 import '../widgets/course_timing_cue.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
+import '../nearby_courses.dart' show NearbyCourseRead, readNearbyCourses;
 import '../walk_in.dart' show DirectionsEnd;
 import '../long_course_rate.dart';
 import '../widgets/route_picker_sheet.dart';
@@ -1620,6 +1621,21 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   late final GlanceCourseSource? _glanceCourses = widget.apiClient == null
       ? null
       : GlanceCourseSource.api(widget.apiClient!, widget.preferences);
+
+  /// The nearby read behind the idle map's course chip (#1661); none
+  /// without a backend, or with a race loaded.
+  NearbyCourseRead? get _preRunCourseRead {
+    final api = widget.apiClient;
+    if (api == null || _raceCourse != null) return null;
+    return (lat, lng) => readNearbyCourses(api, lat, lng);
+  }
+
+  /// The chip's "Run it": the course page's Run this course.
+  Future<void> _runNearbyCourse(cm.ParkCourseListing course) async {
+    final run = _glanceCourses?.run;
+    if (run == null || !mounted) return;
+    await run(context, course);
+  }
 
   /// The stored walk to the followed course's start line, for the map.
   List<({double lat, double lng})>? get _courseWalkIn => _raceCourse != null
@@ -6771,6 +6787,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       courseBoxes: _courseBoxes,
                       courseWalkIn: _courseWalkIn,
                       glanceCourses: _glanceCourses,
+                      nearbyCourses: _preRunCourseRead,
+                      onRunCourse: _runNearbyCourse,
                       bottomPadding: 8 + startArea,
                     ),
                   ),
