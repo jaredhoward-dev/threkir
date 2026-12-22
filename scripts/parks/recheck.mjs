@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The scheduled re-check of park courses (issue #1648, decisions § 3104 and
-// § 3134). For a window of the parks with a held course, then a window of the
-// parks whose courses are all live, one park at a time: copy the park to a
+// § 3134). For the parks with a live failure on record (decisions § 3139),
+// then a window of the parks with a held course, then a window of the parks
+// whose courses are all live, one park at a time: copy the park to a
 // temporary folder, re-fetch its snapshot there with `fetch_snapshot.mjs` (the
 // catalogue's own fetch, with its own retries, Overpass failover and reuse of
 // the elevation of every node that has not moved), rebuild, fetch the course
@@ -15,10 +16,11 @@
 // paths given, which belong outside the repository.
 //
 // THIS SCRIPT CALLS PUBLIC SERVICES (the OSM API, Overpass, USGS 3DEP). The
-// weekly workflow runs it; by hand, keep both caps small.
+// weekly workflow runs it; by hand, keep the caps small.
 //
 // Run: node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
-//        [--max-parks 5] [--max-live-parks 10] [--park <region>/<slug>]
+//        [--max-parks 5] [--max-live-parks 10] [--max-recorded-parks 5]
+//        [--park <region>/<slug>]
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -30,6 +32,7 @@ import { buildPark } from './build.mjs';
 import {
 	DEFAULT_MAX_LIVE_PARKS,
 	DEFAULT_MAX_PARKS,
+	DEFAULT_MAX_RECORDED_PARKS,
 	LIVE_FAILURES_FILE,
 	buildReport,
 	liveFailuresText,
@@ -39,6 +42,8 @@ import {
 	reportMarkdown,
 	selectLiveParks,
 	selectParks,
+	selectRecordedParks,
+	visitOrder,
 	weekIndex,
 } from './lib/course_recheck.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
@@ -66,8 +71,8 @@ function fetchSnapshot(dir, mode) {
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
-	/** @type {{ reportJson: string | null, reportMd: string | null, maxParks: number, maxLiveParks: number, park: string | null }} */
-	const opts = { reportJson: null, reportMd: null, maxParks: DEFAULT_MAX_PARKS, maxLiveParks: DEFAULT_MAX_LIVE_PARKS, park: null };
+	/** @type {{ reportJson: string | null, reportMd: string | null, maxParks: number, maxLiveParks: number, maxRecordedParks: number, park: string | null }} */
+	const opts = { reportJson: null, reportMd: null, maxParks: DEFAULT_MAX_PARKS, maxLiveParks: DEFAULT_MAX_LIVE_PARKS, maxRecordedParks: DEFAULT_MAX_RECORDED_PARKS, park: null };
 	for (let i = 0; i < argv.length; i += 2) {
 		const value = argv[i + 1];
 		if (value === undefined || value.startsWith('--')) return null;
@@ -75,6 +80,7 @@ function parseArgs(argv) {
 		else if (argv[i] === '--report-md') opts.reportMd = value;
 		else if (argv[i] === '--max-parks' && /^[1-9]\d*$/.test(value)) opts.maxParks = Number(value);
 		else if (argv[i] === '--max-live-parks' && /^(0|[1-9]\d*)$/.test(value)) opts.maxLiveParks = Number(value);
+		else if (argv[i] === '--max-recorded-parks' && /^(0|[1-9]\d*)$/.test(value)) opts.maxRecordedParks = Number(value);
 		else if (argv[i] === '--park' && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(value)) opts.park = value;
 		else return null;
 	}
@@ -86,7 +92,7 @@ function parseArgs(argv) {
 async function main(argv) {
 	const opts = parseArgs(argv);
 	if (opts === null) {
-		console.error('usage: node scripts/parks/recheck.mjs --report-json <file> --report-md <file> [--max-parks <n>] [--max-live-parks <n>] [--park <region>/<slug>]');
+		console.error('usage: node scripts/parks/recheck.mjs --report-json <file> --report-md <file> [--max-parks <n>] [--max-live-parks <n>] [--max-recorded-parks <n>] [--park <region>/<slug>]');
 		process.exit(2);
 	}
 	const { waits, problems, parks } = readCatalogueWaits(CATALOGUE, UNBUILT_PARKS);
@@ -101,7 +107,11 @@ async function main(argv) {
 	const wanted = (p) => opts.park === null || `${p.region}/${p.park}` === opts.park;
 	const selection = selectParks(waits.filter(wanted), { maxParks: opts.maxParks, week });
 	const liveSelection = selectLiveParks(parks.filter(wanted), waits, { maxParks: opts.maxLiveParks, week });
-	const rechecked = [...selection.rechecked, ...liveSelection.rechecked];
+	const liveFailuresPath = path.join(HERE, LIVE_FAILURES_FILE);
+	const before = readIfExists(liveFailuresPath);
+	const recordedFailures = parseLiveFailures(before);
+	const recorded = selectRecordedParks(recordedFailures.filter(wanted), parks, { maxParks: opts.maxRecordedParks, week });
+	const rechecked = visitOrder(recorded, selection, liveSelection);
 
 	/** @type {import('./lib/course_recheck.mjs').ParkOutcome[]} */
 	const outcomes = [];
@@ -109,7 +119,10 @@ async function main(argv) {
 	const written = [];
 	/** @type {import('./lib/course_recheck.mjs').RecheckReport['errors']} */
 	const errors = [];
-	for (const ref of rechecked) {
+	/** @type {import('./lib/course_recheck.mjs').Visit[]} */
+	const visits = [];
+	for (const { window, ...ref } of rechecked) {
+		const startedAt = Date.now();
 		const parkDir = path.join(CATALOGUE, ref.region, ref.park);
 		const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'parks-recheck-'));
 		console.log(`rechecking ${ref.region}/${ref.park}`);
@@ -126,12 +139,12 @@ async function main(argv) {
 			console.error(`${ref.region}/${ref.park}: ${error}`);
 		} finally {
 			fs.rmSync(workDir, { recursive: true, force: true });
+			visits.push({ ...ref, window, seconds: Math.round((Date.now() - startedAt) / 1000) });
+			console.log(`${ref.region}/${ref.park}: ${visits[visits.length - 1].seconds} s`);
 		}
 	}
 
-	const liveFailuresPath = path.join(HERE, LIVE_FAILURES_FILE);
-	const before = readIfExists(liveFailuresPath);
-	const { failures, cleared } = mergeLiveFailures(parseLiveFailures(before), outcomes, today);
+	const { failures, cleared } = mergeLiveFailures(recordedFailures, outcomes, today);
 	const after = liveFailuresText(failures);
 	if (after !== before) {
 		if (after === null) fs.rmSync(liveFailuresPath);
@@ -140,6 +153,9 @@ async function main(argv) {
 
 	const report = buildReport({
 		generatedAt: now.toISOString(),
+		onlyPark: opts.park,
+		recorded,
+		visits,
 		selection,
 		liveSelection,
 		outcomes,
@@ -152,7 +168,7 @@ async function main(argv) {
 	fs.writeFileSync(opts.reportMd, reportMarkdown(report));
 	if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `changed=${report.changed}\n`);
 	console.log(
-		`${selection.rechecked.length} parks with a held course and ${liveSelection.rechecked.length} with none rechecked, ${written.length} written, ${report.newly_passes.length} courses now pass, ${report.live_now_fails.length} live courses would now fail, ${errors.length} parks failed to fetch`,
+		`${rechecked.length} parks rechecked (${recorded.rechecked.length} with a live failure on record, ${selection.rechecked.length} in the held window, ${liveSelection.rechecked.length} in the live window), ${written.length} written, ${report.newly_passes.length} courses now pass, ${report.live_now_fails.length} live courses would now fail, ${errors.length} parks failed to fetch`,
 	);
 	if (rechecked.length > 0 && errors.length === rechecked.length) process.exit(1);
 }

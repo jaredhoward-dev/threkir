@@ -1,7 +1,8 @@
 name: Park courses re-check
 
 # Weekly re-check of the park courses (issue #1648, decisions § 3104 and
-# § 3134): a capped number of the parks with a course the go-live gate holds,
+# § 3134): the parks with a live failure already on record (decisions § 3139),
+# then a capped number of the parks with a course the go-live gate holds,
 # then a capped number of the parks whose courses are all live. One at a time,
 # scripts/parks/recheck.mjs re-fetches the park's snapshot into a temporary
 # copy, rebuilds it and runs the gate. When a held course now passes, or a
@@ -9,6 +10,11 @@ name: Park courses re-check
 # pull request with the rebuilt parks and the report as its body. When
 # nothing changed it writes nothing and opens nothing. A live course is never
 # closed or edited here: it is listed in the pull request for a person.
+#
+# The cheapest run by hand is one park: set `park`, or set max_parks to 1 with
+# max_live_parks and max_recorded_parks at 0. Every run's summary lists the
+# parks it visited with the seconds each took and the parks it left out, which
+# is what the caps and the timeout below are revised from.
 on:
   schedule:
     # 07:17 UTC every Monday: after the dependency audit, off the top of the
@@ -17,15 +23,19 @@ on:
   workflow_dispatch:
     inputs:
       max_parks:
-        description: Parks to re-check in this run (each is about a dozen requests to public map services)
+        description: Parks with a held course to re-check in this run, at least 1 (each is about a dozen requests to public map services; 1 with the other two caps at 0 is the smallest run)
         required: false
         default: '5'
       max_live_parks:
         description: Parks with no held course to re-check in this run, for a live course that would now fail (0 for none)
         required: false
         default: '10'
+      max_recorded_parks:
+        description: Parks named in recheck_live_failures.json to re-check first, on top of the two caps above (0 for none)
+        required: false
+        default: '5'
       park:
-        description: Re-check one park only, as <region>/<slug> (for example us-va/pocahontas)
+        description: Re-check one park only, as <region>/<slug> (for example us-va/pocahontas); the caps then only decide whether its list is taken at all
         required: false
         default: ''
 
@@ -60,28 +70,35 @@ jobs:
           node-version: 24.20.0
 
       # The parks scripts import nothing outside the repository and Node's
-      # standard library, so there is no install step. MAX_PARKS and
-      # MAX_LIVE_PARKS are the per-run caps that keep a run inside the
-      # services' limits: the script takes a different window of each kind of
-      # park each week, so a park past its cap is reached by a later run.
+      # standard library, so there is no install step. MAX_PARKS,
+      # MAX_LIVE_PARKS and MAX_RECORDED_PARKS are the per-run caps that keep a
+      # run inside the services' limits: the script takes a different window
+      # of each kind of park each week, so a park past its cap is reached by a
+      # later run. The report is the run's summary whenever the script got far
+      # enough to write one, a run in which every park failed included.
       - name: Re-check held and live courses
         id: recheck
         env:
           MAX_PARKS: ${{ inputs.max_parks || '5' }}
           MAX_LIVE_PARKS: ${{ inputs.max_live_parks || '10' }}
+          MAX_RECORDED_PARKS: ${{ inputs.max_recorded_parks || '5' }}
           ONLY_PARK: ${{ inputs.park }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/parks-recheck"
-          args=(--report-json "$RUNNER_TEMP/parks-recheck/report.json" --report-md "$RUNNER_TEMP/parks-recheck/report.md" --max-parks "$MAX_PARKS" --max-live-parks "$MAX_LIVE_PARKS")
+          args=(--report-json "$RUNNER_TEMP/parks-recheck/report.json" --report-md "$RUNNER_TEMP/parks-recheck/report.md" --max-parks "$MAX_PARKS" --max-live-parks "$MAX_LIVE_PARKS" --max-recorded-parks "$MAX_RECORDED_PARKS")
           if [ -n "$ONLY_PARK" ]; then
             args+=(--park "$ONLY_PARK")
           fi
-          if ! node scripts/parks/recheck.mjs "${args[@]}"; then
-            echo "::error::The park courses re-check stopped: either an input was refused (max_parks must be a whole number of at least 1, max_live_parks a whole number of at least 0, park must be <region>/<slug>), the waits record and a manifest disagree (the lines above name the park; node scripts/parks/list_waits.mjs reproduces it offline), or every park in this run failed to fetch from the OSM API, Overpass or USGS 3DEP (the lines above name each park and the request that failed; a later run takes them again). Nothing was written to the repository."
+          status=0
+          node scripts/parks/recheck.mjs "${args[@]}" || status=$?
+          if [ -f "$RUNNER_TEMP/parks-recheck/report.md" ]; then
+            cat "$RUNNER_TEMP/parks-recheck/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The park courses re-check stopped: either an input was refused (max_parks must be a whole number of at least 1, max_live_parks and max_recorded_parks whole numbers of at least 0, park must be <region>/<slug>), the waits record and a manifest disagree (the lines above name the park; node scripts/parks/list_waits.mjs reproduces it offline), or every park in this run failed to fetch from the OSM API, Overpass or USGS 3DEP (the lines above name each park and the request that failed; a later run takes them again). Nothing was written to the repository."
             exit 1
           fi
-          cat "$RUNNER_TEMP/parks-recheck/report.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Collect the changed catalogue files
         if: steps.recheck.outputs.changed == 'true'

@@ -202,12 +202,16 @@ The manifest stays the authority on what a built course fails: the build writes 
 
 ### The weekly re-check
 
-`recheck.mjs` is what clears a wait without a person rebuilding the park, and what notices a live course that fresh map data would now fail (issue #1648, decisions § 3104 and § 3134). The **Park courses re-check** workflow runs it every Monday; `docs/features/park_courses.md` (The weekly re-check) has the rules and what its pull request contains. It works on a temporary copy of each park, so the committed folder changes only when a held course now passes: the rebuilt `snapshot.json`, `manifest.json` and GeoJSON, and `cleared_at` on the wait. A live course that would now fail is never touched: it goes into `recheck_live_failures.json` and the report.
+`recheck.mjs` is what clears a wait without a person rebuilding the park, and what notices a live course that fresh map data would now fail (issue #1648, decisions § 3104, § 3134 and § 3139). The **Park courses re-check** workflow runs it every Monday; `docs/features/park_courses.md` (The weekly re-check) has the rules and what its pull request contains. It works on a temporary copy of each park, so the committed folder changes only when a held course now passes: the rebuilt `snapshot.json`, `manifest.json` and GeoJSON, and `cleared_at` on the wait. A live course that would now fail is never touched: it goes into `recheck_live_failures.json` and the report.
 
 A run takes two windows of parks, each sorted and moved on by the week number so nothing is stored between runs: up to `--max-parks` (5) of the parks with a held course, then up to `--max-live-parks` (10, or 0 for none) of the parks with none, whose courses are all live. `--park` narrows both to one park, whichever list it is in. A park whose fetch fails is skipped and named in the report; it is never read as a failing course.
 
+Ahead of both windows go the parks named in the committed `recheck_live_failures.json`, up to `--max-recorded-parks` (5, or 0 for none), on top of the two caps and without moving either window. A recorded failure is therefore looked at again on every run: fixed on the map, its entry goes that week; still failing, its entry stays byte for byte and the run writes nothing. A park taken first is visited once, even when its window also takes it. The record a run reads is the one on the branch it runs from, so a failure counts from the run after its report pull request merges.
+
+The report (`--report-md`, which the workflow also writes to the run summary) ends with **This run**: each park visited, in order, with why it was taken, the seconds it took and what was found, then the parks left out and why (past a cap, no catalogue folder, unbuilt). The smallest run that still does the whole job is one park:
+
 ```sh
-node scripts/parks/recheck.mjs --report-json /tmp/recheck.json --report-md /tmp/recheck.md --max-parks 1 --max-live-parks 0 --park us-va/pocahontas
+node scripts/parks/recheck.mjs --report-json "$TMPDIR/recheck.json" --report-md "$TMPDIR/recheck.md" --max-parks 1 --max-live-parks 0 --max-recorded-parks 0 --park us-va/pocahontas
 ```
 
 That command calls the OSM API, Overpass and USGS 3DEP. The tests (`lib/course_recheck.test.mjs`) inject the fetch and the build and reach nothing.

@@ -14,7 +14,10 @@
 //
 // A run takes two windows of parks (decisions § 3134): parks with a held
 // course, and parks with none, whose courses are all live. Both move by the
-// week number, so nothing is stored between runs.
+// week number, so nothing is stored between runs. Ahead of both go the parks
+// named in the live-failures record (decisions § 3139), which is committed
+// state the run already keeps, so a recorded failure is looked at again every
+// week and not when its park's turn returns.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +28,7 @@ import { readIfExists } from './read_if_exists.mjs';
 export const LIVE_FAILURES_FILE = 'recheck_live_failures.json';
 export const DEFAULT_MAX_PARKS = 5;
 export const DEFAULT_MAX_LIVE_PARKS = 10;
+export const DEFAULT_MAX_RECORDED_PARKS = 5;
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -49,9 +53,17 @@ const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
  *   live_now_fails: CourseOutcome[],
  * }} ParkOutcome
  * @typedef {{ region: string, park: string, course: string, checks: string[], details: string[], first_seen: string }} LiveFailure
+ * @typedef {'recorded' | 'held' | 'live'} VisitWindow
+ * @typedef {{ region: string, park: string, window: VisitWindow }} PlannedVisit
+ * @typedef {{ region: string, park: string, window: VisitWindow, seconds: number }} Visit
  * @typedef {{
  *   generated_at: string,
  *   changed: boolean,
+ *   only_park: string | null,
+ *   recorded_rechecked: ParkRef[],
+ *   recorded_deferred: ParkRef[],
+ *   recorded_missing: ParkRef[],
+ *   visits: Visit[],
  *   parks_with_held_courses: number,
  *   rechecked: ParkRef[],
  *   deferred: ParkRef[],
@@ -157,6 +169,49 @@ export function selectLiveParks(builtParks, waits, { maxParks, week }) {
 	if (!Number.isInteger(maxParks) || maxParks < 0) throw new Error('maxParks must be a whole number of at least 0');
 	const held = parksWithHeldCourse(waits);
 	return weekWindow(builtParks.filter((p) => !held.has(key(p))), { maxParks, week });
+}
+
+/**
+ * The parks named in the live-failures record that one run re-checks before
+ * either window, so a failure the map has since fixed clears on the next run
+ * and one that lasts is confirmed weekly (its entry is kept byte for byte, so
+ * confirming it writes nothing). They have a cap of their own and take no
+ * place from the windows. Past the cap they rotate by the week like the
+ * windows do. A recorded park with no manifest any more cannot be rebuilt
+ * and is handed back as `missing`. `maxParks` may be 0, which takes none.
+ *
+ * @param {LiveFailure[]} failures the committed record
+ * @param {ParkRef[]} builtParks every park with a manifest
+ * @param {{ maxParks: number, week: number }} opts
+ * @returns {{ rechecked: ParkRef[], deferred: ParkRef[], missing: ParkRef[] }}
+ */
+export function selectRecordedParks(failures, builtParks, { maxParks, week }) {
+	if (!Number.isInteger(maxParks) || maxParks < 0) throw new Error('maxParks must be a whole number of at least 0');
+	const built = new Set(builtParks.map(key));
+	/** @type {Map<string, ParkRef>} */
+	const named = new Map();
+	for (const f of failures) named.set(key(f), { region: f.region, park: f.park });
+	const refs = [...named.values()].sort((a, b) => key(a).localeCompare(key(b)));
+	return { ...weekWindow(refs.filter((p) => built.has(key(p))), { maxParks, week }), missing: refs.filter((p) => !built.has(key(p))) };
+}
+
+/**
+ * The order one run visits its parks in: the recorded ones first, then the
+ * held window, then the live window, each park once under the first reason
+ * that takes it.
+ *
+ * @param {{ rechecked: ParkRef[] }} recorded
+ * @param {{ rechecked: ParkRef[] }} selection
+ * @param {{ rechecked: ParkRef[] }} liveSelection
+ * @returns {PlannedVisit[]}
+ */
+export function visitOrder(recorded, selection, liveSelection) {
+	/** @type {Map<string, PlannedVisit>} */
+	const visits = new Map();
+	for (const [window, parks] of /** @type {[VisitWindow, ParkRef[]][]} */ ([['recorded', recorded.rechecked], ['held', selection.rechecked], ['live', liveSelection.rechecked]])) {
+		for (const p of parks) if (!visits.has(key(p))) visits.set(key(p), { region: p.region, park: p.park, window });
+	}
+	return [...visits.values()];
 }
 
 /**
@@ -380,6 +435,9 @@ export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot,
 /**
  * @param {{
  *   generatedAt: string,
+ *   onlyPark: string | null,
+ *   recorded: ReturnType<typeof selectRecordedParks>,
+ *   visits: Visit[],
  *   selection: ReturnType<typeof selectParks>,
  *   liveSelection: ReturnType<typeof selectLiveParks>,
  *   outcomes: ParkOutcome[],
@@ -390,10 +448,15 @@ export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot,
  * }} run
  * @returns {RecheckReport}
  */
-export function buildReport({ generatedAt, selection, liveSelection, outcomes, written, liveFailuresCleared, liveFailuresChanged, errors }) {
+export function buildReport({ generatedAt, onlyPark, recorded, visits, selection, liveSelection, outcomes, written, liveFailuresCleared, liveFailuresChanged, errors }) {
 	return {
 		generated_at: generatedAt,
 		changed: written.length > 0 || liveFailuresChanged,
+		only_park: onlyPark,
+		recorded_rechecked: recorded.rechecked,
+		recorded_deferred: recorded.deferred,
+		recorded_missing: recorded.missing,
+		visits,
 		parks_with_held_courses: selection.rechecked.length + selection.deferred.length,
 		rechecked: selection.rechecked,
 		deferred: selection.deferred,
@@ -413,8 +476,54 @@ export function buildReport({ generatedAt, selection, liveSelection, outcomes, w
 /** @param {string} text */
 const cell = (text) => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
 
+/** @param {ParkRef[]} parks */
+const names = (parks) => parks.map((p) => `\`${key(p)}\``).join(', ');
+
+const WINDOW_LABEL = { recorded: 'live failure on record', held: 'held course', live: 'no held course' };
+
 /**
- * The report as the pull request's body.
+ * What the run visited, how long each park took and what it left for a later
+ * run, which is what the caps and the job's timeout are revised from.
+ *
+ * @param {RecheckReport} report
+ * @returns {string[]}
+ */
+function runLines(report) {
+	const written = new Set(report.written.map(key));
+	const failed = new Set(report.errors.map(key));
+	/** @param {CourseOutcome[]} list @param {ParkRef} p */
+	const count = (list, p) => list.filter((c) => key(c) === key(p)).length;
+	const total = report.visits.reduce((sum, v) => sum + v.seconds, 0);
+	const lines = ['', '## This run', ''];
+	if (report.only_park !== null) lines.push(`Narrowed to \`${report.only_park}\`: every other park was left out by the \`park\` input.`, '');
+	if (report.visits.length === 0) lines.push('No park was visited.');
+	else lines.push(`Visited ${report.visits.length} parks in ${total} s, in this order.`, '', '| Park | Taken as | Seconds | Result |', '|---|---|---|---|');
+	for (const v of report.visits) {
+		const result = failed.has(key(v))
+			? 'fetch failed, skipped'
+			: `${count(report.newly_passes, v)} now pass, ${count(report.still_held, v)} still held, ${count(report.live_now_fails, v)} live would now fail${written.has(key(v)) ? '; written' : ''}`;
+		lines.push(`| \`${key(v)}\` | ${WINDOW_LABEL[v.window]} | ${v.seconds} | ${result} |`);
+	}
+	const visited = new Set(report.visits.map(key));
+	/** @param {ParkRef[]} parks */
+	const left = (parks) => parks.filter((p) => !visited.has(key(p)));
+	/** @type {[ParkRef[], string][]} */
+	const skipped = [
+		[left(report.recorded_deferred), 'with a live failure on record, past this run\'s cap; a later run takes them'],
+		[report.recorded_missing, `named in \`${LIVE_FAILURES_FILE}\` with no catalogue folder to rebuild; remove their entries by hand`],
+		[left(report.deferred), 'with a held course, past this run\'s cap; a later run takes them'],
+		[left(report.live_deferred), 'with no held course, past this run\'s cap; a later run takes them'],
+	];
+	lines.push('', '### Not visited', '');
+	const before = lines.length;
+	for (const [parks, why] of skipped) if (parks.length > 0) lines.push(`- ${parks.length} ${why}: ${names(parks)}`);
+	for (const n of report.not_rechecked) lines.push(`- \`${key(n)}\` \`${n.id}\`: ${n.why}`);
+	if (lines.length === before) lines.push('Nothing: every park in scope was visited.');
+	return lines;
+}
+
+/**
+ * The report as the pull request's body and the run's summary.
  *
  * @param {RecheckReport} report
  * @returns {string}
@@ -426,6 +535,7 @@ export function reportMarkdown(report) {
 		'',
 		`Rechecked ${report.rechecked.length} of ${report.parks_with_held_courses} parks with a held course; ${report.deferred.length} wait for a later run.`,
 		`Rechecked ${report.live_rechecked.length} of ${report.parks_without_held_courses} parks with no held course, for a live course that would now fail; ${report.live_deferred.length} wait for a later run.`,
+		`Rechecked first ${report.recorded_rechecked.length} of ${report.recorded_rechecked.length + report.recorded_deferred.length} parks with a live failure on record; ${report.recorded_deferred.length} wait for a later run.`,
 		'',
 		'## Courses that now pass',
 		'',
@@ -456,6 +566,6 @@ export function reportMarkdown(report) {
 		lines.push('', '## Parks the run could not fetch', '');
 		for (const e of report.errors) lines.push(`- \`${key(e)}\`: ${cell(e.error)}`);
 	}
-	lines.push('');
+	lines.push(...runLines(report), '');
 	return lines.join('\n');
 }
