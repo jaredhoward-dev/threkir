@@ -18,6 +18,7 @@ class _FakeFoodApi extends ApiClient {
   Set<String> failedDeletes = const {};
 
   final productRefs = <String?>[];
+  final updates = <Map<String, Object?>>[];
   List<FoodLogRow> recent = const [];
 
   @override
@@ -83,6 +84,20 @@ class _FakeFoodApi extends ApiClient {
     DateTime? lastModifiedAt,
   }) async {
     calls.add('update:$id');
+    updates.add({
+      'item_name': itemName,
+      'meal_slot': mealSlot,
+      'calories': calories,
+      'protein_g': proteinG,
+      'carbs_g': carbsG,
+      'fat_g': fatG,
+      'fiber_g': fiberG,
+      'sugar_g': sugarG,
+      'sodium_mg': sodiumMg,
+      'saturated_fat_g': saturatedFatG,
+      'cholesterol_mg': cholesterolMg,
+      'is_public': isPublic,
+    });
     if (failedUpdates.contains(id)) throw StateError('update failed');
   }
 
@@ -113,6 +128,24 @@ Map<String, dynamic> _serverRow(
       'last_modified_at':
           (lastModifiedAt ?? DateTime.utc(2026, 6, 1)).toIso8601String(),
       'created_at': DateTime.utc(2026, 6, 1).toIso8601String(),
+    };
+
+Map<String, dynamic> _fullRow(String id) => {
+      ..._serverRow(id, itemName: 'Oats'),
+      'meal_slot': 'breakfast',
+      'calories': 350.0,
+      'protein_g': 12.0,
+      'carbs_g': 60.0,
+      'fat_g': 6.0,
+      'fiber_g': 8.0,
+      'sugar_g': 1.0,
+      'sodium_mg': 5.0,
+      'saturated_fat_g': 1.5,
+      'cholesterol_mg': 0.0,
+      'is_estimate': true,
+      'is_public': true,
+      'product_ref': 'off:111',
+      'external_id': 'mcp:req-1:1',
     };
 
 /// Tests for [LocalFoodStore] — the disk-backed offline food-log cache.
@@ -276,6 +309,81 @@ void main() {
       await store.updateLocal('abc-123', itemName: 'Edited');
       expect(store.hasPending, isTrue);
       expect(store.rows.first['item_name'], 'Edited');
+    });
+
+    test('an edit changes what it names, keeps the rest, and pushes it all',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      await store.updateLocal('f1',
+          itemName: 'Porridge',
+          mealSlot: 'snack',
+          calories: 0,
+          proteinG: 1,
+          carbsG: 2,
+          fatG: 3);
+      final row = store.rows.single;
+      final edited = {
+        'item_name': 'Porridge',
+        'meal_slot': 'snack',
+        'calories': 0.0,
+        'protein_g': 1.0,
+        'carbs_g': 2.0,
+        'fat_g': 3.0,
+      };
+      final expected = {..._fullRow('f1'), ...edited}
+        ..remove('last_modified_at');
+      expect({...row}..remove('last_modified_at'), expected);
+
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.updates.single, {
+        for (final key in api.updates.single.keys) key: expected[key],
+      });
+    });
+  });
+
+  group('logAgain', () {
+    test('copies the food into a new private entry at the new time and meal',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      final source = store.rowsById['f1']!.entry;
+      final at = DateTime(2026, 6, 9, 19);
+      final again =
+          await store.logAgain(source, startedAt: at, mealSlot: 'dinner');
+
+      expect(again.id, isNot('f1'));
+      expect(again.syncState, FoodSyncState.pendingCreate);
+      final stamps = ['id', 'created_at', 'last_modified_at'];
+      expect({...again.row}..removeWhere((k, _) => stamps.contains(k)), {
+        ..._fullRow('f1'),
+        'started_at': at.toUtc().toIso8601String(),
+        'meal_slot': 'dinner',
+        'is_public': false,
+        'external_id': null,
+      }..removeWhere((k, _) => stamps.contains(k)));
+      expect(store.rowsById['f1']!.row, _fullRow('f1'));
+    });
+
+    test('leaves an unknown amount unknown, and a plain entry unmarked',
+        () async {
+      await store.replaceFromServer([_serverRow('f1', itemName: 'Oats')]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+      expect(again.entry.calories, isNull);
+      expect(again.entry.fiberG, isNull);
+      expect(again.entry.productRef, isNull);
+      expect(again.entry.isEstimate, isFalse);
+    });
+
+    test('takes the product of an old row out of external_id, not the id',
+        () async {
+      await store.replaceFromServer([
+        {..._serverRow('f1'), 'external_id': 'usda:9'},
+      ]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+      expect(again.row['product_ref'], 'usda:9');
+      expect(again.row['external_id'], isNull);
     });
   });
 

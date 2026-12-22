@@ -165,6 +165,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     double? saturatedFatG,
     double? cholesterolMg,
     String? productRef,
+    bool isEstimate = false,
     bool isPublic = false,
   }) async {
     final id = OfflineSyncStore.newUuid();
@@ -183,6 +184,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       'sodium_mg': sodiumMg,
       'saturated_fat_g': saturatedFatG,
       'cholesterol_mg': cholesterolMg,
+      'is_estimate': isEstimate,
       'is_public': isPublic,
       'product_ref': productRef,
       'external_id': null,
@@ -198,7 +200,33 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     return stored;
   }
 
-  /// Patch an existing entry. Preserves `pendingCreate` if the entry
+  /// Log [source]'s food again as a new entry. The product and the estimate
+  /// mark come along because the amounts do. `external_id` names one write and
+  /// sharing was a choice about the old entry, so neither is copied.
+  Future<StoredFood> logAgain(
+    FoodEntry source, {
+    required DateTime startedAt,
+    required String mealSlot,
+  }) =>
+      createLocal(
+        startedAt: startedAt,
+        itemName: source.itemName,
+        mealSlot: mealSlot,
+        calories: source.calories,
+        proteinG: source.proteinG,
+        carbsG: source.carbsG,
+        fatG: source.fatG,
+        fiberG: source.fiberG,
+        sugarG: source.sugarG,
+        sodiumMg: source.sodiumMg,
+        saturatedFatG: source.saturatedFatG,
+        cholesterolMg: source.cholesterolMg,
+        productRef: source.productRef,
+        isEstimate: source.isEstimate,
+      );
+
+  /// Patch an existing entry. A field left null keeps its value, so this
+  /// cannot blank an amount. Preserves `pendingCreate` if the entry
   /// hasn't been pushed yet — the next sync replays the full insert with
   /// the merged values.
   Future<void> updateLocal(
