@@ -25,6 +25,8 @@
 	} from '#lib/social/session_steps.ts';
 	import { workoutDraftFromSession } from '#lib/social/event_gym_template.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import Modal from '#lib/components/Modal.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
@@ -54,8 +56,8 @@
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
-	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
-	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
+	import { sessionAmount, sessionBlockMeta } from '#lib/social/session_step_label.ts';
+	import { outlineSession } from '#lib/social/session_outline.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildSessionShareCanonical } from '#lib/share/share_session_meta.ts';
@@ -71,6 +73,9 @@
 	let running = $state(false);
 	let checkinPrompt = $state<{ label: string; lastScore: number | null } | null>(null);
 	let checkin = $state<SessionCheckin | null>(null);
+	/// The end summary may show the score: consent is on record now, not only
+	/// when the question was asked.
+	let checkinShown = $state(false);
 	let startBusy = $state(false);
 	let visibilityBusy = $state(false);
 	let shareBusy = $state(false);
@@ -150,27 +155,60 @@
 		await load();
 	});
 
-	const expanded = $derived.by(() => {
-		if (!plan) return { steps: [], totalS: 0 };
-		const input: SessionPlanInput = {
-			blocks: plan.blocks,
-			items: plan.items.map((it) => ({
-				id: it.id,
-				block_id: it.block_id,
-				position: it.position,
-				movement_name: it.movement_name,
-				kind: it.kind,
-				duration_s: it.duration_s,
-				reps: it.reps,
-				per_side: it.per_side,
-				tempo: it.tempo,
-				cue: it.cue
-			}))
-		};
-		return expandSessionSteps(input);
+	const planInput = $derived<SessionPlanInput>({
+		blocks: plan?.blocks ?? [],
+		items: (plan?.items ?? []).map((it) => ({
+			id: it.id,
+			block_id: it.block_id,
+			position: it.position,
+			movement_name: it.movement_name,
+			kind: it.kind,
+			duration_s: it.duration_s,
+			reps: it.reps,
+			per_side: it.per_side,
+			tempo: it.tempo,
+			cue: it.cue
+		}))
 	});
+	const expanded = $derived(expandSessionSteps(planInput));
+	const outline = $derived(outlineSession(planInput));
 
-	const stepLabel = (step: (typeof expanded.steps)[number]) => sessionStepLabel(t, step);
+	/// What the owner does to the plan, rather than with it.
+	const planActions = $derived<ActionMenuItem[]>([
+		{
+			id: 'edit',
+			label: t('session.edit'),
+			description: t('session.menu.edit'),
+			icon: 'edit',
+			onSelect: () => (showEdit = true),
+			testid: 'session-edit'
+		},
+		{
+			id: 'share',
+			label: t('session.copyShareLink'),
+			description: t('session.menu.share'),
+			icon: 'share',
+			onSelect: startShare,
+			testid: 'session-copy-share-link'
+		},
+		{
+			id: 'visibility',
+			label: plan?.is_public ? t('session.makePrivate') : t('session.makePublic'),
+			description: plan?.is_public ? t('session.menu.makePrivate') : t('session.menu.makePublic'),
+			icon: plan?.is_public ? 'lock' : 'public',
+			onSelect: () => void toggleVisibility(),
+			testid: 'session-toggle-public'
+		},
+		{
+			id: 'delete',
+			label: t('session.delete'),
+			description: t('session.menu.delete'),
+			icon: 'delete',
+			destructive: true,
+			onSelect: () => (confirmDelete = true),
+			testid: 'session-delete'
+		}
+	]);
 
 	let deleting = $state(false);
 	async function doDelete() {
@@ -270,6 +308,13 @@
 		workoutId = offer.record.workoutId ?? crypto.randomUUID();
 		resumeOffer = null;
 		running = true;
+		checkinShown = false;
+		if (checkin) {
+			fetchHealthDataConsented().then(
+				(consented) => (checkinShown = consented),
+				(e) => console.warn('session check-in: consent read failed', e)
+			);
+		}
 	}
 
 	/// Save as partial, or, for a finished run whose save did not land (a
@@ -467,6 +512,7 @@
 		const label = checkinPrompt?.label;
 		checkinPrompt = null;
 		checkin = label && score !== null ? { label, score } : null;
+		checkinShown = true;
 		running = true;
 	}
 
@@ -612,77 +658,113 @@
 			{#snippet badge()}{#if plan?.is_official}<OfficialBadge size={18} />{/if}{/snippet}
 			{#snippet sub()}
 				<p>
-					{#if plan?.discipline}{plan.discipline}{/if}
-					{#if plan?.equipment}· {plan.equipment}{/if}
-					{#if expanded.totalS > 0}
-						· {t('session.estDuration', { minutes: Math.round(expanded.totalS / 60) })}
-					{/if}
-					<span class="visibility-chip" class:is-public={plan?.is_public}>
-						{plan?.is_public ? t('session.public') : t('session.private')}
-					</span>
+					{[
+						plan?.discipline,
+						plan?.equipment,
+						expanded.totalS > 0
+							? t('session.estDuration', { minutes: Math.round(expanded.totalS / 60) })
+							: null
+					]
+						.filter(Boolean)
+						.join(' · ')}
 				</p>
 			{/snippet}
 			{#snippet actions()}
-				{#if expanded.steps.length > 0}
-					<button
-						type="button"
-						class="btn btn-primary"
-						onclick={startFresh}
-						disabled={startBusy}
-						data-testid="session-start"
-					>
-						{t('session.run.start')}
-					</button>
-				{/if}
 				{#if isOwner}
-					<button
-						type="button"
-						class="btn btn-secondary"
-						onclick={toggleVisibility}
-						disabled={visibilityBusy}
-						data-testid="session-toggle-public"
-					>
-						{plan?.is_public ? t('session.makePrivate') : t('session.makePublic')}
-					</button>
-					<button
-						type="button"
-						class="btn btn-secondary"
-						onclick={startShare}
-						disabled={shareBusy}
-						data-testid="session-copy-share-link"
-					>
-						{t('session.copyShareLink')}
-					</button>
-					<button type="button" class="btn btn-secondary" onclick={() => (showEdit = true)}>
-						{t('session.edit')}
-					</button>
-					<button type="button" class="btn btn-danger" onclick={() => (confirmDelete = true)}>
-						{t('session.delete')}
-					</button>
+					<ActionMenu
+						items={planActions}
+						label={t('session.menu')}
+						icon="tune"
+						testid="session-actions"
+					/>
 				{/if}
 			{/snippet}
+			<ul class="chips">
+				<li>
+					<span class="material-symbols" aria-hidden="true">timer</span>
+					{plan.wait_between_steps ? t('session.optWaits') : t('session.optRunsOn')}
+				</li>
+				{#if sessionCheckinLabel(plan) !== null}
+					<li>
+						<span class="material-symbols" aria-hidden="true">favorite</span>{t('session.optCheckin')}
+					</li>
+				{/if}
+				<li class="visibility-chip" class:is-public={plan.is_public}>
+					<span class="material-symbols" aria-hidden="true">{plan.is_public ? 'public' : 'lock'}</span>
+					{plan.is_public ? t('session.public') : t('session.private')}
+				</li>
+			</ul>
 		</PageHeader>
 
-		<section>
-			<h2>{t('session.steps')}</h2>
-			<div data-testid="session-steps">
-				{#each groupSessionStepsByRound(expanded.steps) as group (group.key)}
-					{#if group.showHeading}
-						<h3 class="round-heading" data-testid="session-round-heading">
-							{t('session.run.round', { round: group.round, total: group.roundCount })}
-						</h3>
-					{/if}
-					<ol class="steps">
-						{#each group.steps as step (step.key)}
+		{#if expanded.steps.length > 0}
+			<div class="start-bar">
+				<button
+					type="button"
+					class="btn {resumeOffer ? 'btn-outline' : 'btn-primary'}"
+					onclick={startFresh}
+					disabled={startBusy}
+					data-testid="session-start"
+				>
+					{t('session.run.start')}
+				</button>
+			</div>
+		{/if}
+
+		<div class="blocks" data-testid="session-steps">
+			{#each outline as block, bi (block.id ?? 'loose')}
+				<section class="block" data-testid="session-block">
+					<header class="block-head">
+						<div>
+							<h2>
+								{block.name ??
+									(block.id !== null
+										? t('session.blockNumber', { n: bi + 1 })
+										: t('session.items'))}
+							</h2>
+							{#if block.id !== null}
+								<p class="block-meta">{sessionBlockMeta(t, block)}</p>
+							{/if}
+						</div>
+						{#if block.seconds >= 30}
+							<span class="block-meta">
+								{t('session.blockMinutes', { minutes: Math.round(block.seconds / 60) })}
+							</span>
+						{/if}
+					</header>
+					<ol>
+						{#each block.items as item, ii (item.id)}
 							<li>
-								<span class="step-label">{stepLabel(step)}</span>
-								{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
+								<span class="number" aria-hidden="true">{ii + 1}</span>
+								<span class="movement">
+									{item.movement_name || t('session.rest')}
+									{#if item.cue}<span class="detail">{item.cue}</span>{/if}
+									{#if item.tempo}<span class="detail">{item.tempo}</span>{/if}
+								</span>
+								<span class="amount">
+									{sessionAmount(t, {
+										kind: item.kind,
+										durationS: item.duration_s,
+										reps: item.reps,
+										perSide: item.per_side
+									})}
+								</span>
 							</li>
 						{/each}
 					</ol>
-				{/each}
-			</div>
-		</section>
+					{#if block.rounds > 1}
+						<p class="repeat" data-testid="session-repeat">
+							<span class="material-symbols" aria-hidden="true">repeat</span>
+							{block.restBetweenRoundsS > 0
+								? t('session.repeatBlock', {
+										rounds: block.rounds,
+										seconds: block.restBetweenRoundsS
+									})
+								: t('session.repeatBlockNoRest', { rounds: block.rounds })}
+						</p>
+					{/if}
+				</section>
+			{/each}
+		</div>
 
 		{#if isOwner && !plan.club_id && adminClubs.length > 0}
 			<section class="publish-row">
@@ -720,6 +802,8 @@
 	<SessionRunner
 		{plan}
 		steps={expanded.steps}
+		{outline}
+		checkinScore={checkinShown ? (checkin?.score ?? null) : null}
 		{resumeFrom}
 		onprogress={onRunnerProgress}
 		onfinish={onSessionFinish}
@@ -782,40 +866,133 @@
 	.muted {
 		color: var(--color-text-tertiary);
 	}
-	.visibility-chip {
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+		margin: var(--space-xs) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.chips li {
 		display: inline-flex;
 		align-items: center;
-		font-size: 0.72rem;
-		font-weight: 600;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--color-text-tertiary);
-		background: var(--color-bg-secondary);
-		padding: 0.1rem var(--space-sm);
-		border-radius: var(--radius-sm);
-	}
-	.visibility-chip.is-public {
-		color: var(--color-primary);
-		background: var(--color-primary-light);
-	}
-	.steps {
-		display: flex;
-		flex-direction: column;
 		gap: var(--space-xs);
-		padding-inline-start: var(--space-lg);
+		padding: var(--space-2xs) var(--space-sm);
+		border: 1px solid var(--color-border);
+		border-radius: 999px;
+		color: var(--color-text-secondary);
+		font-size: 0.875rem;
 	}
-	.steps li {
+	.chips .material-symbols {
+		font-size: 1.05rem;
+	}
+	.blocks {
 		display: flex;
 		flex-direction: column;
+		gap: var(--space-md);
+		max-width: 48rem;
 	}
-	.round-heading {
-		font-size: 0.95rem;
-		margin: var(--space-sm) 0 var(--space-xs);
+	.block {
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-surface);
+		overflow: hidden;
+	}
+	.block-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-md);
+		padding: var(--space-sm) var(--space-md);
+		background: var(--color-bg-tertiary);
+	}
+	.block-head h2 {
+		margin: 0;
+		font-size: 1.05rem;
+		font-weight: 700;
+		overflow-wrap: anywhere;
+	}
+	.block-meta {
+		margin: 0;
 		color: var(--color-text-secondary);
+		font-size: 0.875rem;
 	}
-	.step-cue {
+	span.block-meta {
+		white-space: nowrap;
+	}
+	.block ol {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.block li {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		min-height: 3.25rem;
+		padding: var(--space-sm) var(--space-md);
+		border-top: 1px solid var(--color-bg-tertiary);
+	}
+	.number {
+		min-width: 1.4rem;
 		color: var(--color-text-tertiary);
-		font-size: 0.85rem;
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
+	}
+	.movement {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.detail {
+		display: block;
+		color: var(--color-text-secondary);
+		font-size: 0.875rem;
+	}
+	.amount {
+		color: var(--color-text-secondary);
+		font-size: 0.95rem;
+		text-align: end;
+	}
+	.repeat {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		margin: 0;
+		padding: var(--space-sm) var(--space-md);
+		border-top: 1px dashed var(--color-border);
+		color: var(--color-text-secondary);
+		font-size: 0.875rem;
+	}
+	.repeat .material-symbols {
+		font-size: 1.2rem;
+	}
+	.start-bar {
+		margin-bottom: var(--space-lg);
+	}
+	.start-bar .btn {
+		min-height: var(--tap-target-min);
+	}
+	/* On a phone Start stays at the bottom, in reach however long the plan. */
+	@media (max-width: 40rem) {
+		.start-bar {
+			position: fixed;
+			inset: auto 0 0 var(--sidebar-collapsed-width);
+			z-index: 5;
+			margin: 0;
+			padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + var(--safe-area-bottom));
+			border-top: 1px solid var(--color-border);
+			background: var(--color-bg);
+		}
+		.start-bar .btn {
+			width: 100%;
+			min-height: 3.5rem;
+			font-size: 1.1rem;
+		}
+		.page {
+			padding-bottom: 6rem;
+		}
 	}
 	.publish-row {
 		display: flex;

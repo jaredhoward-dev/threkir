@@ -87,17 +87,18 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 		await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(2);
 
 		// Open the editor on the existing plan.
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-edit').click();
 		const modal = page.locator('.modal');
 		await expect(modal).toBeVisible({ timeout: 5_000 });
-		await expect(modal.locator('.item-card')).toHaveCount(2);
+		await expect(modal.getByTestId('session-movement')).toHaveCount(2);
 
 		// Append a third movement and save the update.
 		await modal.getByRole('button', { name: 'Add movement' }).click();
-		const newCard = modal.locator('.item-card').nth(2);
-		await newCard.getByLabel('Type').selectOption('reps');
+		const newCard = modal.getByTestId('session-movement').nth(2);
+		await newCard.getByRole('radio', { name: 'Reps' }).check();
 		await newCard.getByLabel('Movement', { exact: true }).fill('Teaser');
-		await newCard.getByLabel('Reps', { exact: true }).fill('6');
+		await newCard.getByRole('spinbutton', { name: 'Reps' }).fill('6');
 		await modal.getByRole('button', { name: 'Save', exact: true }).click();
 
 		await expect(modal).toHaveCount(0, { timeout: 10_000 });
@@ -143,9 +144,10 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 		};
 
 		await page.goto(`/sessions/${planId}`);
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-edit').click();
 		const modal = page.locator('.modal');
-		await expect(modal.locator('.item-card')).toHaveCount(1);
+		await expect(modal.getByTestId('session-movement')).toHaveCount(1);
 		await changeElsewhere('From elsewhere');
 
 		const title = modal.getByLabel('Title');
@@ -170,7 +172,8 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 	test('a plan deleted while its editor is open can be saved as a new one', async ({ page }) => {
 		const { id: planId } = await seedPlan([{ position: 0, movement_name: 'Roll Up', reps: 8 }]);
 		await page.goto(`/sessions/${planId}`);
-		await page.getByRole('button', { name: 'Edit', exact: true }).click();
+		await page.getByTestId('session-actions-trigger').click();
+		await page.getByTestId('session-edit').click();
 		const modal = page.locator('.modal');
 		await modal.getByLabel('Title').fill('Rescued plan');
 		const { error } = await getAdminClient().from('session_plans').delete().eq('id', planId);

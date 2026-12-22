@@ -55,10 +55,10 @@ for (const { path, setter, state } of PAGES) {
 		);
 
 		// The button the user clicks is the gate, never the writer.
-		assert.match(source, /onclick=\{startShare\}/, 'the share button must call the gate');
+		assert.match(source, /(onclick=\{|onSelect: )startShare\b/, 'the share button must call the gate');
 		assert.doesNotMatch(
 			source,
-			/onclick=\{proceedShare\}/,
+			/(onclick=\{|onSelect: )proceedShare\b/,
 			'proceedShare is reachable only through the dialog',
 		);
 

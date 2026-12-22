@@ -59,7 +59,7 @@ test.describe('/clubs — create session template via the hub', () => {
 		const editor = page.locator('.session-editor');
 		await expect(editor).toBeVisible({ timeout: 5_000 });
 		await editor.getByLabel('Title', { exact: true }).fill(title);
-		const card = editor.locator('.item-card').first();
+		const card = editor.getByTestId('session-movement').first();
 		await card.getByRole('combobox', { name: 'Movement' }).fill('Sun Salutation');
 		await card.getByLabel('Seconds', { exact: true }).fill('60');
 

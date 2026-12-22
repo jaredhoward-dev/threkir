@@ -18,15 +18,26 @@
 		icon?: string;
 		/// Classes for the trigger and for each labelled button.
 		buttonClass?: string;
+		/// Shows the trigger as its icon alone, named by `label`: for a bar with
+		/// no room for words, like the session player's. Always a menu, however
+		/// few the actions.
+		iconOnly?: boolean;
 		testid?: string;
 	}
 
-	let { items, label, icon = 'add', buttonClass = 'btn btn-outline', testid }: Props = $props();
+	let {
+		items,
+		label,
+		icon = 'add',
+		buttonClass = 'btn btn-outline',
+		iconOnly = false,
+		testid,
+	}: Props = $props();
 
 	const menu = new MenuButton();
 	const uid = $props.id();
 
-	let asButtons = $derived(fitsAsButtons(items));
+	let asButtons = $derived(!iconOnly && fitsAsButtons(items));
 	let ordered = $derived(menuOrder(items));
 
 	function pick(item: ActionMenuItem) {
@@ -66,6 +77,7 @@
 			class="{buttonClass} action-menu-trigger"
 			class:open={menu.open}
 			aria-haspopup="menu"
+			aria-label={iconOnly ? label : undefined}
 			aria-expanded={menu.open}
 			onmousedown={menu.onTriggerMousedown}
 			onclick={() => void menu.toggle()}
@@ -73,8 +85,10 @@
 			data-testid={testid ? `${testid}-trigger` : undefined}
 		>
 			<span class="material-symbols" aria-hidden="true">{icon}</span>
-			{label}
-			<span class="material-symbols caret" aria-hidden="true">expand_more</span>
+			{#if !iconOnly}
+				{label}
+				<span class="material-symbols caret" aria-hidden="true">expand_more</span>
+			{/if}
 		</button>
 		{#if menu.open}
 			<div
