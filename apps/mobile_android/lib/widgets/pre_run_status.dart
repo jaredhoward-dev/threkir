@@ -85,6 +85,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.indoorFromBelt = false,
     this.indoorCountsSteps = true,
     this.onIndoorChanged,
+    this.onFixAction,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
     this.clock = DateTime.now,
@@ -150,6 +151,11 @@ class PreRunStatusSliver extends StatefulWidget {
 
   /// Arms or undoes the indoor run; null offers neither.
   final ValueChanged<bool>? onIndoorChanged;
+
+  /// One of this page's own fix actions was tapped (a prompt or a settings
+  /// page is about to open), so the host can tell that trip out of the app
+  /// from the runner leaving.
+  final VoidCallback? onFixAction;
 
   /// Space under the stage for whatever floats over the bottom of the page.
   final double bottomPadding;
@@ -669,6 +675,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
 
   Future<void> _act(String what, Future<void> Function() call) async {
     try {
+      widget.onFixAction?.call();
       await call();
     } catch (e) {
       debugPrint('pre-run $what failed: $e');

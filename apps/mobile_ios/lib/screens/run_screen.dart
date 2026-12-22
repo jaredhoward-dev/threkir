@@ -561,6 +561,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // The runner said on the idle page that the next run is indoors. Held
   // from that tap to the end of the run it starts.
   bool _indoorArmed = false;
+
+  // When an idle-page fix button was last tapped. The app leaving the
+  // screen within [_idleFixTripWindow] of it is that button's settings trip.
+  DateTime? _idleFixActionAt;
+  static const Duration _idleFixTripWindow = Duration(seconds: 5);
   BleTreadmillStatus _treadmillStatus = BleTreadmillStatus.disconnected;
   double? _treadmillSpeedKmh;
 
@@ -1261,9 +1266,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } else if (state != AppLifecycleState.inactive) {
       _recorder?.setAppForeground(false);
     }
+    // A settings page one of the idle page's own fix buttons opened is not
+    // the runner leaving: the indoor choice is still there on the way back.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      _disarmIndoor();
+      final fixAt = _idleFixActionAt;
+      if (fixAt == null ||
+          DateTime.now().difference(fixAt) > _idleFixTripWindow) {
+        _disarmIndoor();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _idleFixActionAt = null;
     }
     // L4 auxiliary: this only ever decides whether to show a disclosure.
     // Nothing in here may touch recording state, so it carries its own
@@ -6860,6 +6873,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,
+                      onFixAction: () => _idleFixActionAt = DateTime.now(),
                       indoorArmed: _indoorArmed && _plainRun,
                       indoorFromBelt: _treadmillPaired,
                       indoorCountsSteps: _activityType.strideMetres > 0,

@@ -226,6 +226,20 @@ class _ExtrasProbe extends PlatformPreRunProbe {
   }
 }
 
+/// Physical activity refused for good: only the app's settings page fixes it.
+class _BlockedStepsProbe extends PlatformPreRunProbe {
+  int openedAppSettings = 0;
+
+  @override
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) async =>
+      extra == PreRunExtra.activityRecognition
+          ? ph.PermissionStatus.permanentlyDenied
+          : ph.PermissionStatus.granted;
+
+  @override
+  Future<void> openAppSettings() async => openedAppSettings++;
+}
+
 class _RevocableGeolocatorPlatform extends _FakeGeolocatorPlatform {
   bool revoked = false;
   int requests = 0;
@@ -2344,6 +2358,48 @@ void main() {
       expect(find.byKey(const ValueKey('pre-run-indoors')), findsOneWidget);
 
       // The resume restarted Supabase's session refresh timer.
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('the indoor line\'s own Open settings trip keeps the '
+        'choice; the next time the app is left drops it', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final probe = _BlockedStepsProbe();
+      await pumpCapturing(tester, probe: probe);
+      await armIndoor(tester);
+
+      Future<void> leaveAndReturn() async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          await tester.pump();
+        }
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      await tester.tap(find.descendant(
+          of: armedLine, matching: find.text('Open settings')));
+      await tester.pump();
+      expect(probe.openedAppSettings, 1);
+      await leaveAndReturn();
+      expect(armedLine, findsOneWidget,
+          reason: 'the runner went to grant access and came back');
+
+      await leaveAndReturn();
+      expect(armedLine, findsNothing);
+
+      // The resumes restarted Supabase's session refresh timer.
       Supabase.instance.client.auth.stopAutoRefresh();
       await unmountScreen(tester);
       await gps.dispose();
