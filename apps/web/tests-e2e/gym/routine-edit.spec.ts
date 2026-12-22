@@ -209,6 +209,59 @@ test.describe('/gym/routines/[id]/edit', () => {
 		expect(await storedTitle(r.id)).toBe(r.title);
 	});
 
+	test('nothing can be typed or left behind while a save or a reload is out', async ({
+		page,
+		mockRoute,
+	}) => {
+		const r = await seed();
+		await openEditor(page, r);
+		const title = page.getByTestId('routine-title');
+
+		let release = () => {};
+		let held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, '**/rest/v1/rpc/save_gym_routine*', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await changeElsewhere(r.id, 'From elsewhere');
+		await title.fill('Typed here');
+		await page.getByTestId('routine-save').click();
+		await expect(title).toBeDisabled();
+		await expect(page.getByTestId('routine-add-exercise')).toBeDisabled();
+		await page.locator('.page-head-back').click();
+		await expect(page).toHaveURL(new RegExp(`/gym/routines/${r.id}/edit$`));
+		release();
+		await expect(page.getByTestId('routine-conflict')).toBeVisible();
+		await expect(title).toBeEnabled();
+		await expect(title).toHaveValue('Typed here');
+
+		held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, /\/rest\/v1\/gym_routines\?/, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.getByTestId('routine-load-latest').click();
+		await expect(title).toBeDisabled();
+		release();
+		await expect(title).toBeEnabled();
+		await expect(title).toHaveValue('From elsewhere');
+
+		await title.fill('Saved at last');
+		await page.getByTestId('routine-save').click();
+		await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`));
+		expect(await storedTitle(r.id)).toBe('Saved at last');
+	});
+
+	test('a failed read is an error, not a missing routine', async ({ page, mockRoute }) => {
+		const r = await seed(USER_B.id, true);
+		await mockRoute(page, '**/rest/v1/public_gym_routines*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+		);
+		await page.goto(`/gym/routines/${r.id}`);
+		await expect(page.getByTestId('routine-load-error')).toBeVisible();
+		await expect(page.getByText('Routine not found.')).toHaveCount(0);
+	});
+
 	test('leaving with changes asks first, and leaving without them does not', async ({ page }) => {
 		const r = await seed();
 		await openEditor(page, r);

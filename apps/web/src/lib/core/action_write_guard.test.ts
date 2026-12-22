@@ -63,6 +63,8 @@ test('a gym routine edit is saved in one transaction, over the version the edito
 		'no saved exercise or set is changed outside save_gym_routine',
 	);
 	const editor = readFileSync(resolve('src/lib/components/RoutineEditor.svelte'), 'utf-8');
+	assert.match(editor, /<fieldset class="fields" disabled=\{saving\}>/, 'no typing while a save is out');
+	assert.match(editor, /isBusy=\{\(\) => saving\}/, 'and no leaving');
 	const save = editor.slice(editor.indexOf('async function save()'), editor.indexOf('</script>'));
 	for (const status of ['changed', 'gone']) {
 		const start = save.indexOf(`if (result.status === '${status}') {`);
