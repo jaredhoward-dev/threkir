@@ -103,16 +103,16 @@ void _expectApart(WidgetTester tester, {required bool legend}) {
     expect(map.contains(control.topLeft), isTrue, reason: '$control in $map');
     expect(map.contains(control.bottomRight - const Offset(1, 1)), isTrue,
         reason: '$control in $map');
-    for (final other in top) {
-      expect(control.overlaps(other), isFalse, reason: '$control on $other');
-    }
   }
   expect(controls[0].overlaps(controls[1]), isFalse);
   expect(controls[0].overlaps(controls[2]), isFalse);
   expect(controls[1].overlaps(controls[2]), isFalse);
   for (final other in top) {
-    expect(other.top, greaterThanOrEqualTo(map.top));
+    expect(other.top, greaterThanOrEqualTo(map.bottom),
+        reason: '$other floats over the map $map');
   }
+  expect(
+      find.descendant(of: _map, matching: find.byType(FilterChip)), findsNothing);
 }
 
 void main() {
@@ -123,7 +123,7 @@ void main() {
   });
 
   testWidgets('with room, Replay is the top round button of the one stack, '
-      'over the zoom pair, and the chip keeps the top corner', (tester) async {
+      'over the zoom pair, and the Pace colours chip is under the map', (tester) async {
     await _pump(tester, screenHeight: 800);
     final map = tester.getRect(_map);
     final zoomIn = tester.getRect(_zoomIn);
@@ -148,7 +148,8 @@ void main() {
     await tester.tap(_replay);
     await tester.pump();
     expect(tester.widget<MapRoundButton>(_replay).label, 'Replay this run');
-    expect(tester.getRect(_chip).topRight, map.topRight + const Offset(-MapControlSeat.end, 12));
+    expect(tester.getRect(_chip).top, greaterThanOrEqualTo(map.bottom));
+    expect(tester.getSize(_chip).height, greaterThanOrEqualTo(48));
     _expectApart(tester, legend: false);
   });
 
@@ -190,7 +191,7 @@ void main() {
     // the second a viewport the peek rule cuts the map below that on.
     for (final screenHeight in [336.0, 300.0]) {
       testWidgets('a ${screenHeight.round()} dp screen at ${textScale}x text '
-          'keeps the stack, with Replay in its row, and the chip apart',
+          'keeps the stack in one row with Replay, and nothing else on the map',
           (tester) async {
         await _pump(tester, screenHeight: screenHeight, textScale: textScale);
         expect(

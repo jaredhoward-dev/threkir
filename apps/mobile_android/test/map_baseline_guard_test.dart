@@ -230,12 +230,6 @@ typedef _Owed = ({String file, int rule, String needle, String what});
 
 const _owed = <_Owed>[
   (
-    file: 'lib/screens/run_detail_screen.dart',
-    rule: 3,
-    needle: 'label: Text(l10n.runDetailMapPaceColours)',
-    what: 'the labelled Pace colours chip floats over the track',
-  ),
-  (
     file: 'lib/screens/route_builder_screen.dart',
     rule: 3,
     needle: 'child: _StatusPill(',

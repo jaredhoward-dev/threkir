@@ -738,7 +738,6 @@ class LiveRunMap extends StatefulWidget {
     this.controlStack = false,
     this.controlStackLift = 0,
     this.controlStackTop = 0,
-    this.topEndControl,
     this.onReplay,
     this.replaying = false,
     this.tileHealth,
@@ -779,12 +778,6 @@ class LiveRunMap extends StatefulWidget {
   /// Names the re-centre button where the dot is somebody else: a spectator's
   /// map goes back to the runner, not to "my location".
   final String? recentreLabel;
-
-  /// A host's control in the map's top end corner (run detail's pace-colours
-  /// chip). It shares the map's end edge with the control stack: on a map too
-  /// short for both, the stack lies in one row along the foot, and below
-  /// that this control is scaled to what is left.
-  final Widget? topEndControl;
 
   /// Draws Replay as the stack's top round button on a finished run's map,
   /// a pause while [replaying]. The host owns the playback and moves
@@ -1749,9 +1742,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     );
   }
 
-  /// The map's end edge under [LiveRunMap.topEndControl]: the control stack
-  /// as a column when [height] holds it, otherwise one row along the map's
-  /// foot.
+  /// The control stack: a column when [height] holds it, otherwise one row
+  /// along the map's foot.
   Widget _controls(
     BuildContext context,
     double height, {
@@ -1801,9 +1793,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         ),
       ],
     ];
-    final column = buttons.length * 48 +
-        (buttons.length - 1) * 8 +
-        (widget.topEndControl == null ? 0 : 8);
+    final column = buttons.length * 48 + (buttons.length - 1) * 8;
     final tall = height >= column;
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -2293,7 +2283,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ],
         ),
 
-        if (_stack || widget.topEndControl != null)
+        if (_stack)
           Positioned.fill(
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =
@@ -2319,38 +2309,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               padding: EdgeInsets.only(
                   top: seatTop, right: seatEnd, bottom: seatBase + lift),
               child: LayoutBuilder(
-                builder: (context, edge) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    // Scaled down only when the map is too short for it and
-                    // one row of controls, so the two never overlap.
-                    if (widget.topEndControl != null)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: math.max(0, edge.maxHeight - 56),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.topRight,
-                          child: widget.topEndControl,
-                        ),
-                      ),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, room) => Align(
-                          alignment: Alignment.bottomRight,
-                          child: _controls(
-                            context,
-                            room.maxHeight,
-                            currentLatLng: currentLatLng,
-                            wholeRoute: _userPanned && fitBounds
-                                ? allPoints
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                builder: (context, room) => Align(
+                  alignment: Alignment.bottomRight,
+                  child: _controls(
+                    context,
+                    room.maxHeight,
+                    currentLatLng: currentLatLng,
+                    wholeRoute: _userPanned && fitBounds ? allPoints : null,
+                  ),
                 ),
               ),
               ),
