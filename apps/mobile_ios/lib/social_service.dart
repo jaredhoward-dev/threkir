@@ -2074,18 +2074,42 @@ class SocialService extends ChangeNotifier {
   /// Events that the current user is going to (status='going') in the next N
   /// hours. Used by the Run tab's "upcoming event" card. Returns the nearest
   /// one that has not been called off. Mirrors web's `fetchNextRsvpedEvent`.
+  /// A failed cancellation read shows the run rather than hiding it, and
+  /// only the row shown is parsed.
   Future<EventView?> fetchNextRsvpedEvent({Duration window = const Duration(hours: 48)}) async {
-    final going = await fetchGoingOccurrences(window: window);
+    final going = await _goingOccurrences(
+      window: window,
+      startedWithin: Duration.zero,
+      cancellations: fetchCancelledInstancesForEvents,
+      firstOnly: true,
+    );
     return going.isEmpty ? null : going.first;
   }
 
   /// The occurrences the current user is going to that start within [window]
   /// from now, or started no more than [startedWithin] ago, soonest first,
   /// without the ones called off. Each view's `nextInstanceStart` is the
-  /// occurrence answered for.
+  /// occurrence answered for. Throws when either read fails: the idle Run
+  /// page offers a course on this answer, unasked, so "could not read the
+  /// cancellations" must not pass for "not called off" (decisions § 3145).
   Future<List<EventView>> fetchGoingOccurrences({
     required Duration window,
     Duration startedWithin = Duration.zero,
+  }) =>
+      _goingOccurrences(
+        window: window,
+        startedWithin: startedWithin,
+        cancellations: _readCancelledInstancesForEvents,
+        firstOnly: false,
+      );
+
+  Future<List<EventView>> _goingOccurrences({
+    required Duration window,
+    required Duration startedWithin,
+    required Future<Map<String, List<DateTime>>> Function(
+            List<String> eventIds, DateTime since)
+        cancellations,
+    required bool firstOnly,
   }) async {
     final uid = _uid;
     if (uid == null) return const [];
@@ -2108,7 +2132,7 @@ class SocialService extends ChangeNotifier {
     // reinstate it — so the card has to subtract `event_exceptions` itself
     // rather than trust that a `going` row means the run is on. Fail-closed on
     // a run of cancellations: show nothing rather than a cancelled event.
-    final cancelledByEvent = await fetchCancelledInstancesForEvents(
+    final cancelledByEvent = await cancellations(
       [for (final r in rows) r['event_id'] as String],
       from,
     );
@@ -2131,6 +2155,7 @@ class SocialService extends ChangeNotifier {
         nextInstanceStart: instance,
         parkCourse: parseEventParkCourse(event['park_course']),
       ));
+      if (firstOnly) break;
     }
     return out;
   }
@@ -2426,30 +2451,37 @@ class SocialService extends ChangeNotifier {
     List<String> eventIds,
     DateTime since,
   ) async {
-    if (eventIds.isEmpty) return const {};
     try {
-      final pages = await Future.wait([
-        for (final c in chunkList(eventIds))
-          _c
-              .from('event_exceptions')
-              .select('event_id, instance_start')
-              .inFilter('event_id', c)
-              .gte('instance_start', instanceStartKey(since)),
-      ]);
-      final out = <String, List<DateTime>>{};
-      for (final rows in pages) {
-        for (final r in (rows as List)) {
-          final id = (r as Map)['event_id'];
-          final at = parseIsoStrictValue(r['instance_start']);
-          if (id is! String || at == null) continue;
-          (out[id] ??= <DateTime>[]).add(at.toUtc());
-        }
-      }
-      return out;
+      return await _readCancelledInstancesForEvents(eventIds, since);
     } catch (e) {
       debugPrint('fetchCancelledInstancesForEvents failed: $e');
       return const {};
     }
+  }
+
+  Future<Map<String, List<DateTime>>> _readCancelledInstancesForEvents(
+    List<String> eventIds,
+    DateTime since,
+  ) async {
+    if (eventIds.isEmpty) return const {};
+    final pages = await Future.wait([
+      for (final c in chunkList(eventIds))
+        _c
+            .from('event_exceptions')
+            .select('event_id, instance_start')
+            .inFilter('event_id', c)
+            .gte('instance_start', instanceStartKey(since)),
+    ]);
+    final out = <String, List<DateTime>>{};
+    for (final rows in pages) {
+      for (final r in (rows as List)) {
+        final id = (r as Map)['event_id'];
+        final at = parseIsoStrictValue(r['instance_start']);
+        if (id is! String || at == null) continue;
+        (out[id] ??= <DateTime>[]).add(at.toUtc());
+      }
+    }
+    return out;
   }
 
   /// Whether the signed-in host can take payments, and the currency their
