@@ -120,6 +120,16 @@ export const EXPECTED_SURVIVORS = [
     reason: "its subject is the root and apps/web package.json manifests, which the mutation leaves intact; a drift between them doubles supabase-js in the web bundle (decisions § 2341)",
   },
   {
+    file: './supabase/functions/mcp/tool_text_guard.test.ts',
+    name: 'the SQL reading follows calls, replacements and every way of raising',
+    reason: "its subject is the guard's own SQL reader, run on planted migrations; the case that reads the real connector functions is the one the blanked migrations kill",
+  },
+  {
+    file: './supabase/functions/mcp/tool_text_guard.test.ts',
+    name: 'the guard catches what it is for',
+    reason: "its subject is the guard's own word lists, run on planted strings; the cases that read the served tools and the function sources are the ones that test the modules",
+  },
+  {
     file: './supabase/functions/segment-match/park_course_runs.test.ts',
     name: 'the net reaches the function with a timed run on every course',
     reason: "its subject is fixtures/park_course_runs.json's coverage (every course has a timed run to replay), which the mutation leaves intact; the cases that replay those runs through the matcher are the ones that test the function",

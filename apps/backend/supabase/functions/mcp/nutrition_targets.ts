@@ -62,7 +62,7 @@ export function targetsReply(row: NutritionTargetsRow): TargetsReply {
     if (row.estimated_entries > 0) notes.push('Some entries are estimates, so what is left is approximate.');
     if (row.source === 'body_metrics' && row.hidden_activities > 0) {
       notes.push(
-        `This target leaves out ${row.hidden_activities} activit${row.hidden_activities === 1 ? 'y' : 'ies'} from Apple Health, Health Connect, Strava or Garmin that Claude cannot see, so it is lower than the target Threkir shows for the day. Tell the runner, and point them to the app for the full figure.`,
+        `This target leaves out ${row.hidden_activities} activit${row.hidden_activities === 1 ? 'y' : 'ies'} from Apple Health, Health Connect, Strava or Garmin that connected apps cannot see, so it is lower than the target Threkir shows for the day. Tell the runner, and point them to the app for the full figure.`,
       );
     }
   }

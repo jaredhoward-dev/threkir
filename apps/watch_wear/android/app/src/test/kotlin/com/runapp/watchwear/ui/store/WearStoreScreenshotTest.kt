@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
 import androidx.wear.compose.material.TimeSource
@@ -47,10 +48,8 @@ import com.runapp.watchwear.tiles.ActiveRunTileService
 import com.runapp.watchwear.ui.DuskPalette
 import com.runapp.watchwear.ui.DuskTheme
 import com.runapp.watchwear.ui.PostRunScreen
+import com.runapp.watchwear.ui.PreRunScreen
 import com.runapp.watchwear.ui.RunningScreen
-import com.runapp.watchwear.workout.PushedStep
-import com.runapp.watchwear.workout.StepKind
-import com.runapp.watchwear.workout.WorkoutView
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -69,9 +68,12 @@ import kotlin.math.sin
 /// and flattens each onto an opaque square for Play; a plain
 /// `testDebugUnitTest` renders every one and writes nothing.
 ///
-/// Five, in Play's listing order: the running screen, a workout step, the
-/// tile, the complication, the summary. The first two and the last are the
-/// app's Compose screens. The tile is the layout `ActiveRunTileService`
+/// Five, in Play's listing order, each a different surface: the running
+/// screen, the start screen, the tile, the complication, the summary. The
+/// first two and the last are the app's Compose screens, and tell one run:
+/// the route picked on the start screen is the one the running screen is
+/// 6.42 km into with 3.60 km to go, and the summary is that 10.02 km done.
+/// The tile is the layout `ActiveRunTileService`
 /// answers a tile request with, inflated by the AndroidX tile renderer. The
 /// complication is the data `ActiveRunComplicationService` gives a watch
 /// face, drawn by the AndroidX complication renderer on a plain digital
@@ -89,28 +91,46 @@ class WearStoreScreenshotTest {
 
     @Test
     fun running() = capture("01-running") {
-        Running(workoutView = null)
+        Running()
     }
 
     @Test
-    fun workoutStep() = capture("02-workout-step") {
-        Running(
-            workoutView = WorkoutView(
-                step = PushedStep(
-                    kind = StepKind.Rep,
-                    repIndex = 3,
-                    repTotal = 6,
-                    distanceM = 800,
-                    durationS = null,
-                    paceSPerKm = 270,
-                    toleranceSPerKm = 10,
-                ),
-                index = 4,
-                stepCount = 13,
-                remainingM = 340.0,
-                remainingS = null,
-                paced = true,
-            ),
+    fun start() = capture("02-start") {
+        PreRunScreen(
+            queuedCount = 0,
+            queueUnreadable = false,
+            rejectedCount = 0,
+            syncBlockedBy = null,
+            syncing = false,
+            authed = true,
+            authFault = null,
+            online = true,
+            batteryOptimised = false,
+            batteryPercent = 86,
+            activeRace = null,
+            onToggleAttempt = {},
+            pendingRecoveryDistance = null,
+            preferredUnit = DistanceUnit.KM,
+            activityType = "run",
+            selectedRouteName = "River loop",
+            selectedRouteWaypoints = DemoRoute.loop,
+            targetPaceSecPerKm = 300,
+            todaysWorkout = null,
+            followWorkout = false,
+            onToggleWorkout = {},
+            onCycleActivity = {},
+            onCyclePace = {},
+            onOpenRoutePicker = {},
+            onStart = {},
+            onSignIn = {},
+            onSignOut = {},
+            onFixBattery = {},
+            onRecover = {},
+            onDiscardRecovery = {},
+            onSync = {},
+            onDiscardRejected = {},
+            onOpenCalibration = null,
+            listState = rememberScalingLazyListState(initialCenterItemIndex = 0),
         )
     }
 
@@ -187,7 +207,7 @@ class WearStoreScreenshotTest {
     }
 
     @Composable
-    private fun Running(workoutView: WorkoutView?) {
+    private fun Running() {
         RunningScreen(
             elapsedMs = ELAPSED_MS,
             distanceM = DISTANCE_M,
@@ -207,7 +227,7 @@ class WearStoreScreenshotTest {
             ambient = false,
             raceRun = null,
             raceToStartM = null,
-            workoutView = workoutView,
+            workoutView = null,
             courseCue = null,
             onPause = {},
             onResume = {},

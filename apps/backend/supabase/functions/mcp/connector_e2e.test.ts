@@ -31,6 +31,25 @@ const PRM_URL = `${RESOURCE}/.well-known/oauth-protected-resource`;
 const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 const PROTOCOL_VERSION = '2025-06-18';
 
+/// The redirect addresses each app documents (sources and dates in
+/// docs/features/web_app_auth.md § Which apps can sign in). `redirectUris` is
+/// what one client registers; each is signed in through by a client of its
+/// own, because Auth asks the user only once per client. The Grok
+/// app (grok.com) documents none, so it has no row: add one when xAI does.
+const APP_REDIRECTS: ReadonlyArray<{ app: string; redirectUris: readonly string[] }> = [
+  { app: 'Claude', redirectUris: [CLAUDE_CALLBACK] },
+  // ChatGPT gives each connection its own callback id and does not document
+  // the id's form; this one is made up.
+  { app: 'ChatGPT', redirectUris: ['https://chatgpt.com/connector/oauth/e2e-callback-id'] },
+  // Used instead when the authorization server sends `iss` (RFC 9207), which
+  // Auth v2.200.0 does not.
+  { app: 'ChatGPT, stable address', redirectUris: ['https://chatgpt.com/connector_platform_oauth_redirect'] },
+  {
+    app: 'Grok Build',
+    redirectUris: ['https://www.cursor.com/agents/mcp/oauth/callback', 'http://localhost:8787/callback'],
+  },
+];
+
 const RUNNER = { email: 'runner@test.com', password: 'testtest' };
 const ALEX = { email: 'alex@test.com', password: 'testtest' };
 /// Has no plan of their own, and their own minute of calls to spend.
@@ -159,13 +178,17 @@ async function authServerMetadata(authorizationServer: string): Promise<AuthServ
 
 /// Dynamic client registration as Claude does it: a public client, no secret,
 /// and no apikey header (Claude has none).
-async function registerClient(as: AuthServer, name: string): Promise<string> {
+async function registerClient(
+  as: AuthServer,
+  name: string,
+  redirectUris: readonly string[] = [CLAUDE_CALLBACK],
+): Promise<string> {
   const res = await fetch(as.registration_endpoint, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
       client_name: name,
-      redirect_uris: [CLAUDE_CALLBACK],
+      redirect_uris: redirectUris,
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
@@ -177,23 +200,41 @@ async function registerClient(as: AuthServer, name: string): Promise<string> {
   return j.client_id;
 }
 
-/// Authorize, approve on the consent screen as the signed-in user, exchange
-/// the code with PKCE and `resource`, and prove the code cannot be replayed.
-async function connect(as: AuthServer, clientId: string, clientName: string, user: Session): Promise<string> {
-  const verifier = randomB64url(32);
-  const state = randomB64url(16);
+async function startAuthorize(
+  as: AuthServer,
+  clientId: string,
+  redirectUri: string,
+  verifier: string,
+  state: string,
+): Promise<Response> {
   const q = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
-    redirect_uri: CLAUDE_CALLBACK,
+    redirect_uri: redirectUri,
     code_challenge: await s256(verifier),
     code_challenge_method: 'S256',
     state,
     scope: 'openid email profile offline_access',
     resource: RESOURCE,
   });
-  const authorize = await fetch(`${as.authorization_endpoint}?${q}`, { redirect: 'manual' });
-  await authorize.body?.cancel();
+  const res = await fetch(`${as.authorization_endpoint}?${q}`, { redirect: 'manual' });
+  await res.body?.cancel();
+  return res;
+}
+
+/// Authorize, approve on the consent screen as the signed-in user, exchange
+/// the code with PKCE and `resource`, and prove the code is bound to its
+/// redirect address and verifier and cannot be replayed.
+async function connect(
+  as: AuthServer,
+  clientId: string,
+  clientName: string,
+  user: Session,
+  redirectUri = CLAUDE_CALLBACK,
+): Promise<string> {
+  const verifier = randomB64url(32);
+  const state = randomB64url(16);
+  const authorize = await startAuthorize(as, clientId, redirectUri, verifier, state);
   assert(authorize.status >= 300 && authorize.status < 400, `authorize answered ${authorize.status}, not a redirect`);
   const consentPage = new URL(authorize.headers.get('location') ?? '', BASE);
   assertEquals(consentPage.pathname, '/oauth/consent', 'authorize redirects to the consent screen');
@@ -204,21 +245,21 @@ async function connect(as: AuthServer, clientId: string, clientName: string, use
   const details = await fetch(`${BASE}/auth/v1/oauth/authorizations/${authorizationId}`, { headers: userHeaders });
   if (!details.ok) throw new Error(`consent lookup: HTTP ${details.status} ${await errorOf(details)}`);
   const d = await details.json();
-  let redirectUrl: string;
-  if (typeof d.redirect_url === 'string' && !('authorization_id' in d)) {
-    redirectUrl = d.redirect_url;
-  } else {
-    assertEquals(d.client?.name, clientName, 'the consent lookup names the registering client');
-    const consent = await fetch(`${BASE}/auth/v1/oauth/authorizations/${authorizationId}/consent`, {
-      method: 'POST',
-      headers: { ...userHeaders, 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'approve' }),
-    });
-    if (!consent.ok) throw new Error(`consent approve: HTTP ${consent.status} ${await errorOf(consent)}`);
-    redirectUrl = (await consent.json()).redirect_url;
-  }
+  assert(
+    d.authorization_id && !d.redirect_url,
+    'Auth asks the user; a client already approved would skip the checks here, so register one per sign-in',
+  );
+  assertEquals(d.client?.name, clientName, 'the consent lookup names the registering client');
+  assertEquals(d.redirect_uri, redirectUri, 'the consent lookup carries the address the screen shows');
+  const consent = await fetch(`${BASE}/auth/v1/oauth/authorizations/${authorizationId}/consent`, {
+    method: 'POST',
+    headers: { ...userHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'approve' }),
+  });
+  if (!consent.ok) throw new Error(`consent approve: HTTP ${consent.status} ${await errorOf(consent)}`);
+  const redirectUrl: string = (await consent.json()).redirect_url;
   const back = new URL(redirectUrl);
-  assertEquals(`${back.origin}${back.pathname}`, CLAUDE_CALLBACK, 'approval redirects to the client callback');
+  assertEquals(`${back.origin}${back.pathname}`, redirectUri, 'approval redirects to the client callback');
   assertEquals(back.searchParams.get('state'), state, 'approval returns the same state');
   const code = back.searchParams.get('code');
   assert(code, 'approval returns a code');
@@ -226,26 +267,35 @@ async function connect(as: AuthServer, clientId: string, clientName: string, use
   const form = {
     grant_type: 'authorization_code',
     code,
-    redirect_uri: CLAUDE_CALLBACK,
+    redirect_uri: redirectUri,
     client_id: clientId,
     code_verifier: verifier,
     resource: RESOURCE,
   };
-  const exchange = await fetch(as.token_endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString(),
-  });
+  const exchangeCode = (fields: Record<string, string>) =>
+    fetch(as.token_endpoint, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(fields).toString(),
+    });
+  // Neither refusal spends the code: the exchange after them still works.
+  for (const [what, wrong] of [
+    ['another redirect address', { redirect_uri: `${redirectUri}/other` }],
+    ['another PKCE verifier', { code_verifier: randomB64url(32) }],
+  ] as const) {
+    const res = await exchangeCode({ ...form, ...wrong });
+    const error = await errorOf(res);
+    assertEquals(res.status, 400, `the exchange refuses ${what}`);
+    assert(error.includes('invalid_grant'), `the exchange with ${what} answered "${error}"`);
+  }
+
+  const exchange = await exchangeCode(form);
   if (!exchange.ok) throw new Error(`code exchange: HTTP ${exchange.status} ${await errorOf(exchange)}`);
   const t = await exchange.json();
   assert(typeof t.access_token === 'string', 'the exchange returns an access token');
   assert(typeof t.refresh_token === 'string', 'offline_access returns a refresh token');
 
-  const replay = await fetch(as.token_endpoint, {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams(form).toString(),
-  });
+  const replay = await exchangeCode(form);
   assertEquals(replay.status, 400, 'a code is single use');
   await replay.body?.cancel();
 
@@ -691,7 +741,7 @@ Deno.test({
       const list = async () => ok(await morganMcp.call('list_gym_routines', {}), 'list_gym_routines').routines;
       // deno-lint-ignore no-explicit-any
       const mine = (await list()).find((r: any) => r.routine_id === made.routine_id);
-      assertEquals([mine?.made_by_claude, mine?.exercises[0].sets[0].weight_kg], [true, 60]);
+      assertEquals([mine?.made_by_connected_app, mine?.exercises[0].sets[0].weight_kg], [true, 60]);
       refused(await alexMcp.call('delete_gym_routine', { routine_id: made.routine_id }), "delete_gym_routine on another user's routine");
       ok(await morganMcp.call('delete_gym_routine', { routine_id: made.routine_id }), 'delete_gym_routine');
       // deno-lint-ignore no-explicit-any
@@ -771,6 +821,44 @@ Deno.test({
       const rows = direct.status === 200 ? (await direct.json()).length : (await direct.body?.cancel(), 0);
       assertEquals(rows, 0, 'PostgREST reads nothing with the revoked token');
       assertEquals((await alexMcp.initialize()).status, 200, 'the other grant still works');
+    });
+
+    for (const { app, redirectUris } of APP_REDIRECTS) {
+      await t.step(`${app}: signs in at its own redirect address and calls a tool; any other address is refused`, async () => {
+        const name = `${app} (connector e2e, redirect)`;
+        for (const uri of redirectUris) {
+          const id = await registerClient(as, name, redirectUris);
+          const wrong = await startAuthorize(as, id, `${uri}/other`, randomB64url(32), randomB64url(16));
+          assertEquals(wrong.status, 400, `an address beside ${uri} is refused`);
+          assertEquals(wrong.headers.get('location'), null, 'a refused address is never redirected to');
+
+          const conn = new Connector(await connect(as, id, name, morgan, uri));
+          assertEquals((await conn.initialize()).status, 200, `initialize after ${uri}`);
+          ok(await conn.call('get_goals', {}), `get_goals after ${uri}`);
+        }
+      });
+    }
+
+    await t.step('Auth answers a client it has approved before with the finished redirect and no client name', async () => {
+      // What the consent page's own confirmation rests on (web
+      // lib/oauth/consent.ts, loadConsentRequest): a change here changes it.
+      const [first, second] = ['https://one.example/callback', 'https://two.example/callback'];
+      const name = 'Connector e2e, approved before';
+      const id = await registerClient(as, name, [first, second]);
+      await connect(as, id, name, morgan, first);
+      const authorize = await startAuthorize(as, id, second, randomB64url(32), randomB64url(16));
+      const authorizationId = new URL(authorize.headers.get('location') ?? '', BASE).searchParams.get('authorization_id');
+      assert(authorizationId, 'the consent redirect carries an authorization_id');
+      const headers = { apikey: ANON_KEY, authorization: `Bearer ${morgan.token}` };
+      const details = await fetch(`${BASE}/auth/v1/oauth/authorizations/${authorizationId}`, { headers });
+      assertEquals(details.status, 200, 'the lookup of an approved client');
+      const d = await details.json();
+      assertEquals(Object.keys(d), ['redirect_url'], 'the answer is the redirect alone');
+      assertEquals(new URL(d.redirect_url).host, 'two.example', 'at the address this request asked for');
+      const grants = await fetch(`${BASE}/auth/v1/user/oauth/grants`, { headers });
+      assertEquals(grants.status, 200, 'the grant list');
+      const listed: Array<{ client: { id: string } }> = await grants.json();
+      assert(listed.some((g) => g.client.id === id), 'the approved client is on the grant list the page reads');
     });
 
     // Last: it spends the runner's minute.

@@ -15,7 +15,7 @@ export function parseAgeState(data: unknown): AgeState {
 
 const REFUSALS: Record<Exclude<AgeState, 'ok'>, string> = {
   under_18:
-    'Threkir only connects to Claude for runners aged 18 and over, and the birth date on this account is under 18, so nothing was read or saved. If the date is wrong, the runner can correct it in the Threkir app under Settings, Account.',
+    'Threkir only connects to other apps for runners aged 18 and over, and the birth date on this account is under 18, so nothing was read or saved. If the date is wrong, the runner can correct it in the Threkir app under Settings, Account.',
   age_unconfirmed:
     'This Threkir account has not confirmed its age yet, so nothing was read or saved. The runner can sign in at threkir.com, confirm it there, and then ask again.',
 };

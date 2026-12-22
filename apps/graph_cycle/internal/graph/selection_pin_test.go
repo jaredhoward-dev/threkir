@@ -183,7 +183,7 @@ func TestScoreLoopBandsNeverCross(t *testing.T) {
 	edge := target * (1 + distanceBand)
 	worstIn := &Loop{Coords: square, DistanceM: edge, AreaEfficiency: spurFloor, share: 0}
 	bestOut := &Loop{Coords: square, DistanceM: math.Nextafter(edge, math.Inf(1)), AreaEfficiency: 1, share: 1}
-	for _, pref := range []Preference{PrefNone, PrefQuiet, PrefScenic, PrefCulDeSac} {
+	for _, pref := range []Preference{PrefNone, PrefQuiet, PrefScenic, PrefCulDeSac, PrefQuietStrict} {
 		in := scoreLoop(worstIn, target, pref)
 		out := scoreLoop(bestOut, target, pref)
 		if in <= out {

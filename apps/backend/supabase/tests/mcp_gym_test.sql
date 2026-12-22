@@ -187,7 +187,7 @@ update gym_routine_sets s set target_weight_kg = 110 from gym_routine_exercises 
  where e.id = s.routine_exercise_id and e.routine_id = (select v from ids where k = 'kg') and s.set_index = 0;
 set local role mcp_connector;
 select throws_ok($$ select mcp_delete_gym_routine((select v from ids where k = 'kg')) $$,
-  'MCPP1', 'This routine was edited since Claude made it, so deleting it would lose the runner''s changes; the runner can delete it in Threkir.',
+  'MCPP1', 'This routine was edited since a connected app made it, so deleting it would lose the runner''s changes; the runner can delete it in Threkir.',
   'a routine the runner edited since is not deleted');
 select ok(exists (select 1 from mcp_gym_routines() where id = (select v from ids where k = 'kg')), 'and is still there');
 reset role;
@@ -206,7 +206,7 @@ reset role;
 update private.feature_flags set enabled = false where name = 'mcp_gym_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_create_gym_routine('{"request_id": "pgtap-gym-0040", "title": "T", "unit": "kg", "exercises": [{"name": "Row", "sets": [{"reps": 8}]}]}') $$,
-  'MCPF1', 'Creating gym routines from Claude is not switched on.', 'the flag off refuses');
+  'MCPF1', 'Creating gym routines from a connected app is not switched on.', 'the flag off refuses');
 select is((mcp_tool_flags() ->> 'gym_write')::boolean, false, 'mcp_tool_flags answers gym_write');
 set local "request.jwt.claims" = '{"sub":"3f100000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f100000-0000-4000-8000-0000000000ff","client_id":"c1"}';
 select is((select count(*)::integer from mcp_gym_workouts(now() - interval '30 days', now() + interval '1 day'))

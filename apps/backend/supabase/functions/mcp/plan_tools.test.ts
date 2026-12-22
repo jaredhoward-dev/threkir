@@ -194,7 +194,7 @@ Deno.test('a refused plan says nothing was drafted, and every warning is said', 
   );
   assertStringIncludes(replacing.text, 'ends the runner\'s plan "Old block"');
   assertStringIncludes(replacing.text, 'goes to the coach first');
-  assertStringIncludes(replacing.text, '2 recent activities that Claude cannot see');
+  assertStringIncludes(replacing.text, '2 recent activities that connected apps cannot see');
   assertStringIncludes(replacing.text, 'Nothing has started');
 });
 

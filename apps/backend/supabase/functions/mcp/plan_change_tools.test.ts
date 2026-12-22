@@ -207,7 +207,7 @@ Deno.test('warnings, a refusal, hidden activities and a coach are all said in th
   const refused = draftResult({ ...DRAFT, draft_id: null, expires_at: null, verdict: 'refused', reasons: [high], hidden_activities: 3 });
   assertStringIncludes(refused.text, 'Week 2 (from 2031-03-10) would be 1.5 times or more');
   assertStringIncludes(refused.text, 'Refused: nothing was drafted');
-  assertStringIncludes(refused.text, '3 recent activities that Claude cannot see');
+  assertStringIncludes(refused.text, '3 recent activities that connected apps cannot see');
   const unknown = draftResult({ ...DRAFT, verdict: 'unknown', reasons: [{ code: 'history_too_short', level: 'unknown' }] });
   assertStringIncludes(unknown.text, 'Do not call it safe');
   assertStringIncludes(unknown.text, 'and every warning');
@@ -238,10 +238,10 @@ Deno.test('each kind of change reads plainly, from the masked view the database 
 
 Deno.test('a withheld note is named, never shown, and replacing one says so', () => {
   const held = view({ notes: null, notes_withheld: true });
-  assertStringIncludes(changeView(change(held, { ...held, date: '2031-03-06' })).summary, 'keeps a note Claude cannot see');
+  assertStringIncludes(changeView(change(held, { ...held, date: '2031-03-06' })).summary, 'keeps a note connected apps cannot see');
   assertStringIncludes(
     changeView(change(held, view({ notes: 'Easy' }), { notes_change: true })).summary,
-    'replaces a note Claude cannot see, because it mentions heart rate',
+    'replaces a note connected apps cannot see, because it mentions heart rate',
   );
   assertStringIncludes(reasonText({ code: 'withheld_note_replaced', level: 'confirm', date: '2031-03-04' }), 'Tell the runner the note is there');
 });

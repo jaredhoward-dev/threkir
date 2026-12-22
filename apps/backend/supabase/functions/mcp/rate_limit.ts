@@ -24,7 +24,7 @@ export type ToolCallSpend = { allowed: true } | { allowed: false; retryAfterSeco
 export type SpendToolCall = (token: string) => Promise<ToolCallSpend>;
 
 export const RATE_LIMIT_UNAVAILABLE =
-  'Threkir could not check its limit on requests from Claude, so this was not run. Try again in a minute.';
+  'Threkir could not check its limit on requests from connected apps, so this was not run. Try again in a minute.';
 
 export function waitText(seconds: number): string {
   const s = Math.max(1, Math.ceil(seconds));
@@ -36,7 +36,7 @@ export function waitText(seconds: number): string {
 }
 
 export function rateLimitedText(retryAfterSeconds: number): string {
-  return `Claude has reached Threkir's limit on how often it can use your Threkir account. Try again in ${waitText(retryAfterSeconds)}.`;
+  return `This app has reached Threkir's limit on how often it can use your Threkir account. Try again in ${waitText(retryAfterSeconds)}.`;
 }
 
 function refusal(text: string) {

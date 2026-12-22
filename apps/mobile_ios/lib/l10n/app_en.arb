@@ -34637,7 +34637,7 @@
   "@connectedAppsHeading": {
     "description": "Settings → Integrations: heading of the connected apps (OAuth clients) section"
   },
-  "connectedAppsDescription": "Apps you have allowed into your training, such as Claude. Removing one stops it straight away.",
+  "connectedAppsDescription": "Apps you have allowed into your training, such as an AI assistant. Removing one stops it straight away.",
   "@connectedAppsDescription": {
     "description": "Connected apps section: what it lists"
   },
@@ -34653,7 +34653,7 @@
   "@connectedAppsRetry": {
     "description": "Connected apps: retry loading the list"
   },
-  "connectedAppsEmpty": "No apps are connected. When you connect one, such as Claude, it shows here.",
+  "connectedAppsEmpty": "No apps are connected. When you connect one, such as an AI assistant, it shows here.",
   "@connectedAppsEmpty": {
     "description": "Connected apps: none connected"
   },

@@ -17,6 +17,7 @@ on:
     paths:
       - .github/workflows/store-screenshots.yml
       - assets/store/**
+      - .github/actions/store-backend-link/**
       - assets/fonts/manrope-fontconfig.sh
       - apps/mobile_android/integration_test/store/**
       - apps/mobile_ios/integration_test/store/**
@@ -28,7 +29,8 @@ concurrency:
 permissions:
   contents: read
   # The start-supabase action logs in to ghcr.io for its image pulls
-  # (start_stack.sh incident 9).
+  # (start_stack.sh incident 9). The two halves of the iOS capture declare
+  # their own, with actions: read for the hand-off between them.
   packages: read
 
 env:
@@ -231,6 +233,254 @@ jobs:
           path: build/store-preview/android/
           if-no-files-found: error
 
+  capture-ios-backend:
+    # The iOS capture's Supabase stack, on Linux (issue #1666, decisions
+    # § 3151). Inside the macOS job it ran in Docker in a Colima VM nested in
+    # the runner's own VM, about 50 times slower than a workstation, and the
+    # capture timed out on sign-in and on its queries. Two hosted jobs cannot
+    # reach each other, so this one publishes the stack through a Cloudflare
+    # quick tunnel (no account, no stored secret) and holds it until the iOS
+    # job has finished. Neither job `needs:` the other; they hand each other
+    # one artifact each (.github/actions/store-backend-link).
+    #
+    # What the tunnel publishes is link.mjs's gate, not the stack: a request
+    # without the run's token gets 403. The token is made here, encrypted to
+    # a key the iOS job made, and never printed, because this repository's
+    # logs and artifacts are public and the local stack's service role key is
+    # the CLI's well-known one.
+    #
+    # The stack starts only once the iOS job asks for it, about when its
+    # first app build ends, so the demo account's dates are as fresh for the
+    # capture as they were when the stack started beside it.
+    name: Run the iOS capture's backend
+    runs-on: ubuntu-latest
+    # GitHub stops a hosted job at 360 minutes, and everything here has to fit
+    # under that together:
+    #   140  waiting for the iOS job to ask (KEY_WAIT_SECONDS): its queue for a
+    #        macOS runner plus its first build, 36 minutes when measured, so it
+    #        can queue for about 100
+    #   200  from then on, stack start included (HOLD_SECONDS): the iOS job's
+    #        whole limit, so a job that has asked always ends first
+    #    10  checkout and the tunnel before, and the logs and the shutdown after
+    # An iOS job that asks after the 140 finds this job ended and fails at
+    # "Reach the backend on localhost", which says so; re-run all jobs then.
+    # Raise capture-ios's limit only by taking the same minutes off the 140.
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: read
+      # wait_for_artifact.sh lists this run's artifacts and jobs.
+      actions: read
+    env:
+      LINK: .github/actions/store-backend-link
+      # The iOS job's `name:`. If it is renamed and this is not, the waits
+      # below never see it finish and run to their limits.
+      IOS_JOB: Capture on the iOS simulator
+      GATE_PORT: "24390"
+      KEY_WAIT_SECONDS: "8400"
+      HOLD_SECONDS: "12000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # link.mjs runs on the Node the rest of CI pins.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+      # cloudflared is the one program this job downloads: a release binary,
+      # pinned by version and checksum like the Docker tools it replaces.
+      # Its log is safe to print: it names the tunnel's URL, which answers
+      # 403 to anyone without the token.
+      #
+      # Opened first, before the stack it will serve: Cloudflare publishes a
+      # new quick tunnel's DNS record minutes after the tunnel registers (2 to
+      # 22 measured, cloudflare/cloudflared#1835, December 2026). Opened after
+      # the stack, it left the check below 3 minutes for that, and the two
+      # took 3 min 5 s together in run 51092844142. The iOS job's first build
+      # is usually longer than the delay. Until the stack starts, the gate
+      # has nothing behind it.
+      - name: Open a quick tunnel
+        id: tunnel
+        env:
+          CLOUDFLARED_VERSION: 2026.12.2
+          CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/link"
+          mkdir -p "$work"
+          if ! curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$work/cloudflared" \
+              "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64" \
+            || ! echo "$CLOUDFLARED_SHA256  $work/cloudflared" | sha256sum -c -; then
+            echo "::error::cloudflared ${CLOUDFLARED_VERSION} did not download or did not match its pinned checksum. Nothing here is about the app or the stack."
+            exit 1
+          fi
+          chmod +x "$work/cloudflared"
+
+          ( umask 077; openssl rand -hex 32 > "$work/token" )
+          echo "::add-mask::$(cat "$work/token")"
+          ( umask 077; printf 'x-store-link-token: %s\n' "$(cat "$work/token")" > "$work/header" )
+
+          nohup node "$LINK/link.mjs" gate "$work/token" "$GATE_PORT" 24321 > "$work/gate.log" 2>&1 &
+          echo $! > "$work/gate.pid"
+          nohup "$work/cloudflared" tunnel --no-autoupdate --url "http://127.0.0.1:$GATE_PORT" > "$work/cloudflared.log" 2>&1 &
+          echo $! > "$work/cloudflared.pid"
+
+          url=""
+          deadline=$((SECONDS + 120))
+          until url="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$work/cloudflared.log" | grep -v '//api\.' | head -1)" && [ -n "$url" ]; do
+            if [ "$SECONDS" -ge "$deadline" ] || ! kill -0 "$(cat "$work/cloudflared.pid")" 2>/dev/null; then
+              cat "$work/cloudflared.log"
+              echo "::error::cloudflared did not report a quick tunnel URL within 2 minutes (its log is above). Quick tunnels have no uptime guarantee; if trycloudflare.com refused the request, re-run all jobs. Nothing here is about the app or the stack."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "quick tunnel: $url"
+          echo "$url" > "$work/url"
+      - name: Wait for the iOS job to ask for the backend
+        id: asked
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          code=0
+          bash "$LINK/wait_for_artifact.sh" "store-backend-key-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/link-key" "$KEY_WAIT_SECONDS" "$IOS_JOB" || code=$?
+          case "$code" in
+            0)
+              echo "asked=true" >> "$GITHUB_OUTPUT"
+              echo "hold_until=$(($(date +%s) + HOLD_SECONDS))" >> "$GITHUB_OUTPUT"
+              ;;
+            3)
+              echo "::warning::The iOS capture job ended before it asked for a backend (it failed earlier, or never got a macOS runner), so no stack was started. See 'Capture on the iOS simulator'."
+              echo "asked=false" >> "$GITHUB_OUTPUT"
+              ;;
+            5)
+              echo "::error::GitHub's API kept refusing this job's requests for the iOS job's key (the last answer is above; it was not a rate limit, which is waited out). A 401 or 403 is this job's token or its actions: read permission; a 5xx is GitHub. Nothing here is about the stack."
+              exit 1
+              ;;
+            *)
+              echo "::error::The iOS capture job did not upload its key (artifact store-backend-key-$GITHUB_RUN_ATTEMPT) within $((KEY_WAIT_SECONDS / 60)) minutes; the line above says whether it is still queued for a macOS runner or still building. Waiting longer would leave too little of this job's own limit to outlast the capture. Re-run all jobs. Nothing here is about the stack."
+              exit 1
+              ;;
+          esac
+      - uses: ./.github/actions/setup-supabase-cli
+        if: ${{ steps.asked.outputs.asked == 'true' }}
+        with:
+          version: 2.84.2
+      # The iOS job stops waiting for the endpoint 30 minutes after it asked,
+      # so a start still going at 22, with the seed and the tunnel to come,
+      # has nobody left to serve. A usual start takes about 5.
+      - name: Start local Supabase stack
+        if: ${{ steps.asked.outputs.asked == 'true' }}
+        timeout-minutes: 22
+        uses: ./.github/actions/start-supabase
+      - name: Load the store demo account
+        id: demo
+        if: ${{ steps.asked.outputs.asked == 'true' }}
+        working-directory: apps/backend
+        run: |
+          DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
+          ANON_KEY=$(supabase status -o env | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')
+          if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f ../../assets/store/demo/store_demo_seed.sql; then
+            echo "::error::assets/store/demo/store_demo_seed.sql did not load into the local stack. A migration has most likely changed a table it writes; the Android job loads the same file."
+            exit 1
+          fi
+          echo "anon_key=$ANON_KEY" >> "$GITHUB_OUTPUT"
+      # A request without the token has to be refused before the URL is handed
+      # to anyone.
+      - name: Check the stack through the tunnel
+        id: endpoint
+        if: ${{ steps.asked.outputs.asked == 'true' }}
+        env:
+          ANON_KEY: ${{ steps.demo.outputs.anon_key }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/link"
+          url="$(cat "$work/url")"
+          probe() { curl -s -o /dev/null -w "%{http_code}$1" --max-time 15 "${@:2}" -H "apikey: $ANON_KEY" "$url/auth/v1/health" || true; }
+          started=$SECONDS
+          until [ "$(probe '' -H @"$work/header")" = 200 ]; do
+            if [ "$((SECONDS - started))" -ge 180 ]; then
+              echo "last answer through the tunnel: $(probe ' %{errormsg}' -H @"$work/header")"
+              tail -50 "$work/cloudflared.log" "$work/gate.log"
+              echo "::error::The stack's auth health check did not answer 200 through the quick tunnel within 3 minutes. The stack itself passed its readiness probes in the step before, so this is the tunnel or the gate (logs above). 'Could not resolve host' is Cloudflare still not publishing the hostname's DNS record, although the tunnel has been open since this job began: re-run all jobs."
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "the stack answered through the tunnel after $((SECONDS - started)) s"
+          bare="$(probe '')"
+          if [ "$bare" != 403 ]; then
+            echo "::error::A request without the link token got $bare through the tunnel, not 403: the gate is not what the tunnel publishes. Stopping before the URL is handed to anyone."
+            exit 1
+          fi
+
+          mkdir -p "$work/endpoint"
+          node "$LINK/link.mjs" seal "$RUNNER_TEMP/link-key/public.pem" "$work/token" "$url" "$ANON_KEY" "$work/endpoint/endpoint.json"
+      - name: Hand the endpoint to the iOS job
+        if: ${{ steps.endpoint.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-backend-endpoint-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/link/endpoint/endpoint.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Hold the stack until the iOS job has finished
+        id: hold
+        if: ${{ steps.endpoint.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOLD_UNTIL: ${{ steps.asked.outputs.hold_until }}
+        run: |
+          code=0
+          bash "$LINK/hold_for_job.sh" "$IOS_JOB" "$HOLD_UNTIL" "$RUNNER_TEMP/link" gate cloudflared || code=$?
+          case "$code" in
+            0) ;;
+            3)
+              echo "::error::The gate or the tunnel died while the iOS job was still using the backend (named above, after its log), so the capture has lost its stack."
+              exit 1
+              ;;
+            *)
+              echo "::error::$((HOLD_SECONDS / 60)) minutes after the iOS job asked for this backend it had not been seen to finish, although that is its whole time limit. Either GitHub's API stopped answering this job (see above), or capture-ios's timeout-minutes was raised without HOLD_SECONDS. The tunnel is closed now, so a capture still running loses its stack."
+              exit 1
+              ;;
+          esac
+      # What the stack and the link did, on every run that got this far: a
+      # slow capture is read here, beside the iOS job's forwarder log.
+      - name: Describe the stack and the link
+        if: ${{ !cancelled() && steps.demo.outcome == 'success' }}
+        working-directory: apps/backend
+        run: |
+          work="$RUNNER_TEMP/link"
+          echo "load $(cut -d' ' -f1-3 /proc/loadavg)"
+          docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} mem {{.MemUsage}}' || true
+          DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
+          psql "$DB_URL" -c "select calls, round(mean_exec_time) as mean_ms, round(total_exec_time) as total_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query from pg_stat_statements order by total_exec_time desc limit 20" || true
+          if [ -f "$work/gate.log" ]; then
+            echo "gate: $(grep -c ' ms$' "$work/gate.log" || true) requests forwarded, $(grep -c '\] 403 ' "$work/gate.log" || true) refused, $(grep -c '\] 502 ' "$work/gate.log" || true) failed, $(grep -c ' broke off after ' "$work/gate.log" || true) broke off"
+            echo "::group::gate log (last 200 lines)"
+            tail -200 "$work/gate.log"
+            echo "::endgroup::"
+          fi
+          if [ -f "$work/cloudflared.log" ]; then
+            echo "::group::cloudflared log (last 100 lines)"
+            tail -100 "$work/cloudflared.log"
+            echo "::endgroup::"
+          fi
+      - name: Close the tunnel and stop the stack
+        if: ${{ always() }}
+        working-directory: apps/backend
+        run: |
+          work="$RUNNER_TEMP/link"
+          for part in cloudflared gate; do
+            if [ -f "$work/$part.pid" ]; then
+              kill "$(cat "$work/$part.pid")" 2>/dev/null || true
+            fi
+          done
+          rm -f "$work/token" "$work/header"
+          if command -v supabase >/dev/null; then
+            supabase stop --no-backup || true
+          fi
+
   capture-ios:
     # The App Store set. The same suite as the Android job, from the
     # byte-identical apps/mobile_ios twin, on an iOS simulator of the 6.9"
@@ -241,16 +491,31 @@ jobs:
     # on demand.
     #
     # The suite signs in to a local Supabase stack, which needs Docker, and
-    # GitHub's macOS images ship none. Docker runs here in a Colima VM, on the
-    # Intel image because the Apple-silicon runners cannot nest a VM. If that
-    # stops being true, the "Start Docker" step fails naming it, and the
-    # compose job still renders the Play set.
+    # GitHub's macOS images ship none. The stack runs on Linux, in
+    # capture-ios-backend, and this job reaches it on localhost through
+    # link.mjs's forwarder (decisions § 3151). Nothing here starts Docker or
+    # a VM. If the backend never arrives, "Reach the backend on localhost"
+    # fails naming it, and the compose job still renders the Play set.
+    #
+    # Still the Intel image, which the Colima VM needed and this design does
+    # not: the runner is left as it was so that the first runs change one
+    # thing.
     name: Capture on the iOS simulator
     runs-on: macos-15-intel
-    # Measured on run 50099453687: app build 36 min, Docker 6, the Supabase
-    # stack 32, the simulator's first boot 15, so the capture had 12 of 105
-    # minutes left, and its own build and the preview footage come after it.
+    # Measured on run 50099453687 with the stack in this job: app build
+    # 36 min, Docker 6, the Supabase stack 32, the simulator's first boot 15.
+    # The limit is kept until runs without Docker and the stack say what the
+    # job now takes. capture-ios-backend's HOLD_SECONDS is this same limit:
+    # change them together, inside the budget written there.
     timeout-minutes: 200
+    permissions:
+      contents: read
+      # wait_for_artifact.sh lists this run's artifacts and jobs.
+      actions: read
+    env:
+      LINK: .github/actions/store-backend-link
+      # capture-ios-backend's `name:`; see IOS_JOB there.
+      BACKEND_JOB: Run the iOS capture's backend
     outputs:
       screens: ${{ steps.screens.outcome }}
       preview: ${{ steps.preview.outcome }}
@@ -263,6 +528,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The pinned flutter drive launches the simulator's app without waiting
+      # for the log stream it finds the app through, and waits for ever when
+      # the app is up first (runs 50550502355 and 50812833371, decisions
+      # § 3154). No stable release has the upstream fix yet.
+      - name: Patch flutter drive to wait for the simulator's log
+        run: |
+          if ! bash assets/store/flutter/patch-flutter-tool.sh; then
+            echo "::error::assets/store/flutter/await-simulator-log-stream.patch did not go into Flutter $FLUTTER_VERSION. If the pin just moved, re-base the patch, or delete it if the new version has the fix."
+            exit 1
+          fi
       - name: Cache pub-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -320,11 +595,11 @@ jobs:
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
 
-      # Built before Docker starts, with retries: the Swift packages' binary
-      # targets (Sentry, gRPC) download at build time, and in run 44318164666
-      # both downloads dropped mid-capture with the Colima VM up. Once
-      # resolved into build/ios/SourcePackages, the store apps' own builds
-      # (after the stack is up) skip package updates and only recompile what
+      # Built first, with retries: the Swift packages' binary targets
+      # (Sentry, gRPC) download at build time, and in run 44318164666 both
+      # downloads dropped mid-capture. Once resolved into
+      # build/ios/SourcePackages, the store apps' own builds (after the
+      # backend is reachable) skip package updates and only recompile what
       # their target and dart-defines change.
       - name: Build the app for the simulator
         working-directory: apps/mobile_ios
@@ -339,140 +614,70 @@ jobs:
           echo "::error::apps/mobile_ios did not build for the simulator after 3 attempts. If every attempt failed on a package download, it is the network; otherwise it is the app, and build-mobile-ios in ci.yml should show the same failure."
           exit 1
 
-      # The projects' own Intel binaries, not Homebrew's: Homebrew stopped
-      # shipping bottles for Intel Macs, so `brew install colima docker`
-      # compiled Go, OpenSSL and Lima for 45 to 54 minutes. psql comes from the
-      # libpq the image already carries.
-      - name: Start Docker (Colima)
-        env:
-          COLIMA_VERSION: 0.10.3
-          COLIMA_SHA256: 3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b
-          LIMA_VERSION: 2.3.1
-          LIMA_SHA256: 56a2c9f6a78267d333ebd48da3e254898dc5dce81eb16757e8908404de909baf
-          DOCKER_CLI_VERSION: 29.10.2
-          DOCKER_CLI_SHA256: 9c6e016313cca6e838e902a8506e3da2aed0ebcbe0f1d40ca483e65e5523a14d
-          # Public resolvers, not Lima's host forwarder (192.168.5.1): in run
-          # 50533199875 that forwarder timed out on every lookup of ghcr.io,
-          # so not one image could be pulled. With --dns, Colima turns Lima's
-          # host resolver off and the VM asks these directly.
-          COLIMA_DNS: "--dns 1.1.1.1 --dns 8.8.8.8"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+      # The backend runs on Linux, in capture-ios-backend, which starts the
+      # stack when this key appears and answers with the tunnel's URL and
+      # the link token encrypted to it (decisions § 3151). Asked for here,
+      # after the long first build, so the demo account's dates are fresh
+      # when the capture reads them.
+      - name: Ask the Linux job for the backend
         run: |
           set -euo pipefail
-          tools="$RUNNER_TEMP/docker-tools"
-          mkdir -p "$tools/bin"
-          fetch() {
-            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$tools/$3" "$1"
-            echo "$2  $tools/$3" | shasum -a 256 -c -
-          }
-          if ! fetch "https://github.com/abiosoft/colima/releases/download/v${COLIMA_VERSION}/colima-Darwin-x86_64" "$COLIMA_SHA256" colima \
-            || ! fetch "https://github.com/lima-vm/lima/releases/download/v${LIMA_VERSION}/lima-${LIMA_VERSION}-Darwin-x86_64.tar.gz" "$LIMA_SHA256" lima.tar.gz \
-            || ! fetch "https://download.docker.com/mac/static/stable/x86_64/docker-${DOCKER_CLI_VERSION}.tgz" "$DOCKER_CLI_SHA256" docker.tgz; then
-            echo "::error::A pinned Docker tool (Colima, Lima or the Docker CLI) did not download or did not match its checksum. Nothing here is about the app."
-            exit 1
-          fi
-          tar -xzf "$tools/lima.tar.gz" -C "$tools"
-          tar -xzf "$tools/docker.tgz" -C "$tools/bin" --strip-components=1 docker/docker
-          install -m 0755 "$tools/colima" "$tools/bin/colima"
-          export PATH="$tools/bin:$PATH"
-          echo "$tools/bin" >> "$GITHUB_PATH"
-          if ! "$(brew --prefix libpq)/bin/psql" --version; then
-            echo "::error::This macOS image no longer carries libpq, so there is no psql to load the store demo account with. Install one here."
-            exit 1
-          fi
-          # shellcheck disable=SC2086 # COLIMA_DNS is two flag pairs
-          if ! colima start --cpu 2 --memory 5 --disk 60 $COLIMA_DNS; then
-            echo "::error::Colima could not start a Docker VM on this macOS runner (most likely the image no longer allows a nested VM). The iOS capture needs Docker for the local Supabase stack; nothing here is about the app. The compose job still renders the Play set."
-            exit 1
-          fi
-          echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
-          echo "$(brew --prefix libpq)/bin" >> "$GITHUB_PATH"
-          echo "COLIMA_DNS=$COLIMA_DNS" >> "$GITHUB_ENV"
-      # Every image the stack runs comes from ghcr.io, so the VM must resolve
-      # it before `supabase start`, which otherwise spends its pull retries on
-      # a dead resolver and fails naming the image. A VM that cannot resolve
-      # it gets its resolver configuration printed and one restart, then the
-      # step fails: a resolver that is still dead is a runner network fault.
-      - name: Check that the Docker VM resolves ghcr.io
-        run: |
-          set -uo pipefail
-          resolves() { colima ssh -- getent hosts ghcr.io; }
-          if resolves; then
-            exit 0
-          fi
-          echo "::warning::The Colima VM cannot resolve ghcr.io. Its resolver configuration:"
-          colima ssh -- cat /etc/resolv.conf || true
-          colima ssh -- sh -c 'command -v resolvectl >/dev/null && resolvectl status' || true
-          echo "Restarting Colima once."
-          # shellcheck disable=SC2086 # COLIMA_DNS is two flag pairs
-          if ! { colima stop && colima start --cpu 2 --memory 5 --disk 60 $COLIMA_DNS; }; then
-            echo "::error::Colima did not come back after the restart for its resolver. Nothing here is about the app."
-            exit 1
-          fi
-          if resolves; then
-            echo "ghcr.io resolves after the restart."
-            exit 0
-          fi
-          echo "::error::The Colima VM still cannot resolve ghcr.io after one restart, so the stack's images cannot be pulled. This is the runner's network, not the app or the stack."
-          exit 1
-      - uses: ./.github/actions/setup-supabase-cli
+          mkdir -p "$RUNNER_TEMP/link/key"
+          node "$LINK/link.mjs" keygen "$RUNNER_TEMP/link/private.pem" "$RUNNER_TEMP/link/key/public.pem"
+      - name: Upload the key the endpoint is sealed to
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          version: 2.84.2
-      # Not the start-supabase action: its port-clean retry is built on
-      # Linux's ss, sysctl and /proc, and the problem it solves (a stack port
-      # inside Linux's ephemeral range) does not arise on macOS, whose range
-      # starts at 49152. The services the capture never reaches stay off:
-      # the edge runtime, the log pipeline (vector cannot mount Colima's
-      # socket), Studio and its postgres-meta, imgproxy and the pooler.
-      # Realtime and Mailpit stay off too. Realtime only pushes live updates
-      # to screens that load over REST first (coach, club, races), and in
-      # run 50496497623 its WAL poll was the VM's heaviest load: 1,882 polls
-      # at 405 ms each, with realtime at 312% CPU and kong at 546% in a
-      # 2-CPU VM, while sign-in timed out. Nothing captured sends mail.
-      # decisions § 3089.
-      #
-      # The CLI's own health wait is not used: on a Storage timeout it
-      # removes every container before printing anything (run 44237921645
-      # showed an empty Storage log), so the step waits itself, longer, and
-      # prints each unhealthy container's health probe and log on failure.
-      - name: Start the local Supabase stack
-        working-directory: apps/backend
+          name: store-backend-key-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/link/key/public.pem
+          if-no-files-found: error
+          retention-days: 1
+      # The app keeps http://localhost:24321 (drive_env.sh): its dev
+      # auto-login only signs in against a loopback backend
+      # (dev_auto_login.dart), and link.mjs's forwarder is what listens there.
+      # 30 minutes covers the Linux job's stack start (about 5 on that
+      # runner) and a slow image pull.
+      - name: Reach the backend on localhost
+        id: demo
         env:
-          GHCR_TOKEN: ${{ github.token }}
-          GHCR_USER: ${{ github.actor }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin || echo "::warning::ghcr.io login failed; pulling anonymously"
-          if ! supabase start --ignore-health-check -x edge-runtime,vector,logflare,studio,postgres-meta,imgproxy,supavisor,realtime,mailpit; then
-            echo "::error::supabase start failed inside Colima on the macOS runner before the containers were up. The Android job starts the same stack on Linux; compare its log before suspecting a migration."
-            exit 1
-          fi
-          deadline=$((SECONDS + 360))
-          while docker ps --filter name=supabase_ --format '{{.Status}}' | grep -q 'health: starting\|unhealthy'; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              for name in $(docker ps --filter name=supabase_ --filter health=unhealthy --filter health=starting --format '{{.Names}}'); do
-                echo "::group::$name"
-                docker inspect --format '{{json .State.Health}}' "$name" | jq .
-                docker logs --tail 200 "$name" 2>&1
-                echo "::endgroup::"
-              done
-              echo "::error::The local Supabase stack inside Colima was not healthy after 6 minutes; the groups above hold each unhealthy container's health probe and log."
+          work="$RUNNER_TEMP/link"
+          code=0
+          bash "$LINK/wait_for_artifact.sh" "store-backend-endpoint-$GITHUB_RUN_ATTEMPT" "$work/endpoint" 1800 "$BACKEND_JOB" || code=$?
+          case "$code" in
+            0) ;;
+            3)
+              echo "::error::The job '$BACKEND_JOB' ended without publishing a backend, so the capture has no Supabase stack. Its log says why: most likely this job queued so long for a macOS runner that the wait for it ran out, or the stack did not start. Use 'Re-run all jobs'. If this is a re-run of the failed jobs only, that job was not started again. Nothing here is about the app."
+              exit 1
+              ;;
+            5)
+              echo "::error::GitHub's API kept refusing this job's requests for the backend's endpoint (the last answer is above; it was not a rate limit, which is waited out). A 401 or 403 is this job's token or its actions: read permission; a 5xx is GitHub. Nothing here is about the app or the stack."
+              exit 1
+              ;;
+            *)
+              echo "::error::The job '$BACKEND_JOB' did not publish a backend (artifact store-backend-endpoint-$GITHUB_RUN_ATTEMPT) within 30 minutes of being asked. The line above says if GitHub's API was limiting requests; otherwise its log shows how far the stack or the tunnel got. Nothing here is about the app."
+              exit 1
+              ;;
+          esac
+          ANON_KEY="$(jq -r '.anon_key // empty' "$work/endpoint/endpoint.json")"
+          nohup node "$LINK/link.mjs" forward "$work/private.pem" "$work/endpoint/endpoint.json" 24321 > "$work/forward.log" 2>&1 &
+          echo $! > "$work/forward.pid"
+          deadline=$((SECONDS + 120))
+          until [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -H "apikey: $ANON_KEY" http://localhost:24321/auth/v1/health || true)" = 200 ]; do
+            if [ "$SECONDS" -ge "$deadline" ] || ! kill -0 "$(cat "$work/forward.pid")" 2>/dev/null; then
+              cat "$work/forward.log"
+              echo "::error::The Linux job's stack did not answer its auth health check on http://localhost:24321 within 2 minutes (the forwarder's log is above: a 403 is a token the gate refused, a 502 is the tunnel). The Linux job proved the same URL before it handed it over, so compare its 'Describe the stack and the link' step."
               exit 1
             fi
-            sleep 10
+            sleep 5
           done
-          docker ps --filter name=supabase_ --format '{{.Names}}: {{.Status}}'
-      - name: Load the store demo account
-        id: demo
-        working-directory: apps/backend
-        run: |
-          DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
-          ANON_KEY=$(supabase status -o env | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')
-          if ! psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f ../../assets/store/demo/store_demo_seed.sql; then
-            echo "::error::assets/store/demo/store_demo_seed.sql did not load into the local stack. A migration has most likely changed a table it writes; the Android job loads the same file."
-            exit 1
-          fi
+          echo "backend reachable on http://localhost:24321"
           echo "anon_key=$ANON_KEY" >> "$GITHUB_OUTPUT"
-      # The two apps the simulator runs, built here, after the stack is up
-      # (they carry its anon key) and driven as prebuilt apps. In run
+      # The two apps the simulator runs, built here, after the backend is
+      # reachable (they carry its anon key) and driven as prebuilt apps. In run
       # 50125650687 flutter drive's own build timed out asking xcodebuild for the booted device's build settings, and its
       # retry launched the plain app built above, which has no test in it:
       # the driver waited 2 h 10 min until the job limit. build-ios-apps.sh
@@ -523,9 +728,9 @@ jobs:
           MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         # Runs 44352426866 (both attempts) lost this step to "The operation
-        # was canceled" with nothing printed, at the job's heaviest point:
-        # the Colima VM, the simulator and flutter drive's Xcode build at
-        # once. The sampler writes memory, swap and disk to the log every
+        # was canceled" with nothing printed, at the job's heaviest point
+        # (then a Colima VM, the simulator and flutter drive's Xcode build
+        # at once). The sampler writes memory, swap and disk to the log every
         # 20 s, so if the runner is killed again its last lines say why.
         run: |
           ( while true; do
@@ -547,8 +752,17 @@ jobs:
       - name: Record the preview footage
         id: preview
         if: ${{ !cancelled() }}
-        timeout-minutes: 20
+        # The scripts' own bounds have to fit inside this, or the step is
+        # killed before the drive starts: at 20 minutes, the same as the
+        # settling wait's default, runs 50742851052 and 50995904909 ended
+        # still waiting. 10 to settle, 10 to connect, about 7 for the suite,
+        # 3 to stop. The wait is shorter than the capture's because the
+        # simulator is past its first boot by now: in both runs the load
+        # stopped falling after about 5 minutes and stayed over the limit to
+        # the end, and drives have connected at loads of 34 to 48.
+        timeout-minutes: 35
         env:
+          STORE_QUIET_MAX_S: "600"
           STORE_APP: mobile_ios
           STORE_APP_BINARY: ${{ runner.temp }}/store-apps/preview/Runner.app
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
@@ -556,28 +770,40 @@ jobs:
           SIM_UDID: ${{ steps.sim.outputs.udid }}
         run: bash assets/store/record-preview.sh "$SIM_UDID" build/store-preview/ios
       # Run 50439139258's capture failed on a backend that timed out
-      # (statement timeouts, auth 504s) while the same queries take
-      # milliseconds on a workstation and on the Linux job. What the Colima VM,
-      # its containers and Postgres were doing at that point, and any crash
-      # the simulator app left, are printed here so the next failure says why.
-      - name: Describe the stack and the simulator after a failure
+      # (statement timeouts, auth 504s). The stack's own state is printed by
+      # capture-ios-backend ("Describe the stack and the link"); this side
+      # prints what the app saw of it: every request the forwarder sent, with
+      # its status and time, and any crash the simulator app left.
+      - name: Describe the link and the simulator after a failure
         if: ${{ !cancelled() && (steps.screens.outcome == 'failure' || steps.preview.outcome == 'failure') }}
-        working-directory: apps/backend
         run: |
+          work="$RUNNER_TEMP/link"
           echo "load $(sysctl -n vm.loadavg)"
           echo "flutter and simctl processes still running:"
           ps -axo pid,ppid,pgid,etime,command | awk '/[f]lutter_tools|[s]imctl/' || true
-          docker stats --no-stream --format '{{.Name}} cpu {{.CPUPerc}} mem {{.MemUsage}}' || true
-          colima ssh -- sh -c 'uptime; top -bn1 | head -25' || true
-          DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
-          psql "$DB_URL" -c "select pid, state, wait_event_type, wait_event, now() - query_start as running, left(query, 120) as query from pg_stat_activity where state <> 'idle' order by query_start" || true
-          psql "$DB_URL" -c "select calls, round(mean_exec_time) as mean_ms, round(total_exec_time) as total_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query from pg_stat_statements order by total_exec_time desc limit 20" || true
+          if [ -f "$work/forward.log" ]; then
+            echo "forwarder: $(grep -c ' ms$' "$work/forward.log" || true) requests answered, $(grep -c '\] 502 ' "$work/forward.log" || true) failed, $(grep -c ' broke off after ' "$work/forward.log" || true) broke off"
+            echo "slowest requests:"
+            grep ' ms$' "$work/forward.log" | awk '{print $(NF-1), $0}' | sort -rn | head -20 | cut -d' ' -f2- || true
+            echo "::group::forwarder log (last 300 lines)"
+            tail -300 "$work/forward.log"
+            echo "::endgroup::"
+          fi
+          echo "auth health now: $(curl -s -o /dev/null -w '%{http_code} in %{time_total} s' --max-time 30 http://localhost:24321/auth/v1/health || true)"
           for report in "$HOME"/Library/Logs/DiagnosticReports/Runner*; do
             [ -e "$report" ] || continue
             echo "::group::$report"
             head -120 "$report"
             echo "::endgroup::"
           done
+      - name: Stop the forwarder
+        if: ${{ always() }}
+        run: |
+          work="$RUNNER_TEMP/link"
+          if [ -f "$work/forward.pid" ]; then
+            kill "$(cat "$work/forward.pid")" 2>/dev/null || true
+          fi
+          rm -f "$work/private.pem"
       - name: Upload the preview footage
         if: ${{ !cancelled() && steps.preview.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

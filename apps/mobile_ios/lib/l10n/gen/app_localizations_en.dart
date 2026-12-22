@@ -26683,7 +26683,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsDescription =>
-      'Apps you have allowed into your training, such as Claude. Removing one stops it straight away.';
+      'Apps you have allowed into your training, such as an AI assistant. Removing one stops it straight away.';
 
   @override
   String get connectedAppsLoading => 'Loading connected apps';
@@ -26696,7 +26696,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      'No apps are connected. When you connect one, such as Claude, it shows here.';
+      'No apps are connected. When you connect one, such as an AI assistant, it shows here.';
 
   @override
   String connectedAppsGrantedOn(String date) {

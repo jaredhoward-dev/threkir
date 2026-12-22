@@ -141,10 +141,10 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
     ['MCPV1', 'block 1, item 3: rest needs duration_s', 'The plan was not saved: block 1, item 3: rest needs duration_s'],
     ['MCPC1', 'The plan changed since you read it.', 'Call get_session_plan'],
     ['MCPN1', 'No session plan of yours has that id.', 'club plans cannot'],
-    ['MCPF1', 'Changing session plans from Claude is not switched on.', 'not switched on'],
-    ['MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.', 'shared publicly'],
+    ['MCPF1', 'Changing session plans from a connected app is not switched on.', 'not switched on'],
+    ['MCPP1', 'This plan is shared publicly; make it private in Threkir before a connected app can change it.', 'shared publicly'],
     ['MCPP1', 'A club class follows this plan, so changing or deleting it would change what the class follows; change it in Threkir, or detach it from the class first.', 'A club class follows this plan'],
-    ['MCPL1', 'Claude can create at most 50 session plans a day; try again in 3 hour(s).', 'at most 50 session plans a day'],
+    ['MCPL1', 'Connected apps can create at most 50 session plans a day; try again in 3 hour(s).', 'at most 50 session plans a day'],
   ];
   for (const [code, message, expected] of cases) {
     const { handler } = setup({ fail: new PlanWriteError(code, message) });
@@ -155,8 +155,8 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
 });
 
 Deno.test('a public or class plan refusal is not dressed as "not yours"', () => {
-  const text = planWriteErrorText(new PlanWriteError('MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.'));
-  assertEquals(text, 'This plan is shared publicly; make it private in Threkir before Claude can change it.');
+  const text = planWriteErrorText(new PlanWriteError('MCPP1', 'This plan is shared publicly; make it private in Threkir before a connected app can change it.'));
+  assertEquals(text, 'This plan is shared publicly; make it private in Threkir before a connected app can change it.');
   assert(planWriteFailure({ code: 'MCPL1', message: 'limit' }, 'x') instanceof PlanWriteError);
 });
 

@@ -29,7 +29,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Lo que Claude puede ver',
+			heading: 'Lo que una app conectada puede ver',
 			blocks: [
 				{
 					type: 'list',
@@ -38,23 +38,23 @@ export const translation: GuideTranslation = {
 						'Tus totales semanales, tus objetivos, tus pruebas y tus marcas personales.',
 						'Tu plan de entrenamiento, pasado y futuro, con los pasos y las notas de cada entrenamiento. Una nota que menciona la frecuencia cardíaca no se envía.',
 						'Tus sesiones guiadas, tus entrenamientos de gimnasio (ejercicios, series, repeticiones y cargas) y tus rutinas de gimnasio.',
-						'Solo si has dado tu consentimiento para datos de salud: tu registro de comidas, el agua que registraste cada día, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada.',
+						'Solo si has dado tu consentimiento de datos de salud: tu registro de comidas, el agua que registraste cada día, tus objetivos de nutrición diarios y la puntuación de estado que diste antes de una sesión guiada.',
 					],
 				},
 			],
 		},
 		{
-			heading: 'Lo que Claude puede cambiar',
+			heading: 'Lo que una app conectada puede cambiar',
 			blocks: [
 				{
 					type: 'p',
-					text: 'Claude solo puede hacer cambios donde Threkir los ha activado. La pantalla de consentimiento los enumera, así que lo aceptas todo una sola vez.',
+					text: 'Una app conectada solo puede hacer cambios donde Threkir los ha activado. La pantalla de consentimiento los enumera, así que lo aceptas todo una sola vez.',
 				},
 				{
 					type: 'list',
 					items: [
 						'Tus propios planes de sesión: crearlos, editarlos y eliminarlos.',
-						'Tu registro de comidas, si has dado tu consentimiento para datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.',
+						'Tu registro de comidas, si has dado tu consentimiento de datos de salud: añadir comidas, y cambiar o eliminar las comidas que añadió en los últimos 30 días.',
 						'Tu entrenamiento: registrar una carrera que le cuentes, y mover, editar, añadir u omitir entrenamientos planificados. Un cambio se puede deshacer hasta que el entrenamiento esté hecho o se vuelva a cambiar, y un cambio en un plan de tu entrenador le llega primero a tu entrenador, salvo que elijas otra cosa. También puede preparar un plan nuevo completo, que solo empieza cuando tú lo inicias en la app.',
 						'Tu objetivo de distancia semanal y tus otros objetivos de carrera, solo después de que digas que sí: fijarlos, cambiarlos o eliminarlos. Cada cambio se puede deshacer.',
 						'Tus rutinas de gimnasio: crear nuevas y eliminar las que haya creado. Las rutinas que hiciste tú quedan como están.',
@@ -63,37 +63,37 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Lo que Claude no puede ver',
+			heading: 'Lo que una app conectada no puede ver',
 			blocks: [
 				{
 					type: 'list',
 					items: [
 						'Tus recorridos GPS ni por dónde corriste.',
 						'Tu frecuencia cardíaca.',
-						'Nada de cuatro fuentes: Apple Health, Health Connect, Strava y Garmin. Claude solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.',
+						'Nada de cuatro fuentes: Salud de Apple, Salud conectada, Strava y Garmin. Una app conectada solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.',
 						'Tu peso, tu altura, tu edad y tu sexo.',
 					],
 				},
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Como esas cuatro fuentes quedan fuera, los totales semanales de Claude pueden ser menores que los de la app. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]] para saber cómo trata Threkir tus datos.',
+					text: 'Como esas cuatro fuentes quedan fuera, los totales semanales de una app conectada pueden ser menores que los de Threkir. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]] para saber cómo trata Threkir tus datos.',
 				},
 			],
 		},
 		{
-			heading: 'Desconectar Claude',
+			heading: 'Desconectar una app',
 			blocks: [
 				{
 					type: 'steps',
 					items: [
 						'En la web, abre [[route:/settings/integrations|Integraciones]] en Ajustes.',
-						'En **Apps conectadas**, busca Claude, selecciona **Quitar acceso** y confirma.',
+						'En **Apps conectadas**, busca la app, selecciona **Quitar acceso** y confirma.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Claude pierde el acceso al instante. Para volver a usarlo, conéctalo de nuevo desde Claude.',
+					text: 'La app pierde el acceso al instante. Para volver a usarla, conéctala de nuevo desde esa app.',
 				},
 			],
 		},
@@ -108,28 +108,28 @@ export const translation: GuideTranslation = {
 		's0.b0.i3': '567f0bfda9b46a03',
 		's0.b1': '955f6395e9720d9f',
 		's0.b2': 'd6d42c3a6d02baee',
-		's1.heading': '9de94b078fc1b438',
+		's1.heading': '2e1291aa439efb1c',
 		's1.b0.i0': '7be3a2824944a98b',
 		's1.b0.i1': 'a3f85f8691a60cab',
 		's1.b0.i2': 'f4027332b856dfed',
 		's1.b0.i3': 'a39e0cf3717de8bb',
 		's1.b0.i4': '9efded42bad3aa5a',
-		's2.heading': '8f5a043812a2a1a5',
-		's2.b0': '7f95f67b77f9b049',
+		's2.heading': 'c6c431deae8bd02c',
+		's2.b0': '1a32910f82221e70',
 		's2.b1.i0': '516994425ad515d4',
 		's2.b1.i1': 'fad78ac9ccfa371b',
 		's2.b1.i2': 'f6086a82db2c864f',
 		's2.b1.i3': '44fab601485f352c',
 		's2.b1.i4': 'a5b3df8957d8fb59',
-		's3.heading': '1c45695d70e34218',
+		's3.heading': '67feff885012246b',
 		's3.b0.i0': 'e097a8ee8903e42b',
 		's3.b0.i1': 'b2e0a2eaaeb3ecb2',
-		's3.b0.i2': 'a5e7b9b14129cf11',
+		's3.b0.i2': '05edcff2de08ddfa',
 		's3.b0.i3': '2b6cd5c37e365cc3',
-		's3.b1': 'cd50f859cfb2e2fb',
-		's4.heading': 'e5b80a9287804799',
+		's3.b1': 'ef16fc85624d833a',
+		's4.heading': '74deb654c313954d',
 		's4.b0.i0': '444fa84698007fb7',
-		's4.b0.i1': 'd31515448c9ae7f8',
-		's4.b1': '0c59a7140cb62c0c',
+		's4.b0.i1': 'fc8d53f95c0e7fa5',
+		's4.b1': '9a70ab5e7b789189',
 	},
 };

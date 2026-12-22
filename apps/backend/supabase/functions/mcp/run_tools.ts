@@ -147,7 +147,7 @@ export function registerRunTools(
       const row = await deps.getRun(token, userId, args.run_id);
       if (!row) {
         return refusal(
-          `No run of yours that Claude can read has run_id ${args.run_id}. Apple Health, Health Connect, Strava and Garmin activities are left out.`,
+          `No run of yours that a connected app can read has run_id ${args.run_id}. Apple Health, Health Connect, Strava and Garmin activities are left out.`,
         );
       }
       const [prefs, laps, byHand, motions] = await Promise.all([

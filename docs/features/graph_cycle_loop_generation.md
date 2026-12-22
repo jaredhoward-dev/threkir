@@ -428,7 +428,7 @@ and the scoring:
   cells × 20,000 sets = 800,000, including the exact-`delta` ties the old rule's
   tolerance branch existed for.
 - **Wire.** `POST /cycle` takes an optional `"preference"` of
-  `quiet | scenic | cul_de_sac`. Absent, empty or unrecognised means none and
+  `quiet | scenic | cul_de_sac` (and, since 2026-12-22, `quiet_strict`, below). Absent, empty or unrecognised means none and
   behaves byte-identically to before, so a stale knob on an older client cannot
   deny route generation — that holds for any *string*; a non-string (`123`, `[]`,
   `{}`) is a decode type error and still 400s. The response adds
@@ -457,6 +457,185 @@ and the scoring:
   log line is the signal it has not.
 - **Out of scope** — mobile (route generation is web-canonical, no mobile route
   builder).
+
+### Strict quiet mode, graph and search half — BUILT (2026-12-22, sidecar)
+
+The "Graph: hard arterial exclusion" line of [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646),
+[decisions § 3150](../architecture/decisions.md). The soft `quiet` above still
+runs along a busy road when that is shorter; strict mode never does. It is
+additive: `quiet`, `scenic`, `cul_de_sac` and the unpreferenced search are
+unchanged, and `dijkstra` is untouched.
+
+- **Three tiers per edge, read by strict mode only** (`attributes.go`):
+
+  | Tier | Edges | Strict mode |
+  |---|---|---|
+  | busy | the arterial class (tertiary and up, a `foot=yes` trunk), plus a residential-bucket road whose `maxspeed` is above 50 km/h | never travelled; every node it touches is a crossing point |
+  | barred | `highway=service` other than `service=alley`; `highway=road`; `access=private`, `no`, `customers` or `delivery` | never travelled; not a busy road, so passing its mouth is not a crossing |
+  | quiet | everything else: `residential`, `living_street`, `unclassified`, alleys, and the whole foot-first class | travelled |
+
+- **Per-class choices.** `service` is barred except alleys: the rest are car
+  parks, driveways and yard roads. `unclassified` stays quiet, as it was in the
+  hand-built routes the issue describes, unless its `maxspeed` demotes it.
+  `highway=road` is barred because its class is unknown. An explicit `foot=yes`
+  or `foot=designated` lifts the service and access bars (the precedence
+  `footAllowed` already gives the tag), not the `road` one.
+- **`access=private`.** A way tagged only `access=private` or `access=no` was
+  already dropped at build time for every mode. What strict mode adds is the
+  ways a `foot=permissive` or `foot=destination` tag lets back in, and
+  `access=customers` / `delivery`, which the build keeps. `access=destination`
+  is not barred: on a street it means no through traffic, not no runners.
+- **`maxspeed`.** Above 50 km/h demotes a residential-bucket road to busy. 50
+  km/h is the default urban limit across most of Europe and 30 mph (48 km/h) the
+  UK's, so a street tagged with its default is never demoted; the first common
+  limit above the line is 35 mph (56 km/h). `mph`, `knots` and bare or `km/h`
+  numbers are read, `none` is fast, and anything else (`walk`, `signals`, a
+  zone code, a `;` list) is no data, which never reads as slow or as fast. The
+  tag is on about a tenth of residential ways, so this catches the tagged fast
+  road and proves nothing about an untagged one.
+- **Storage: no bytes.** The two flags take bits 3 and 4 of the attribution
+  byte each directed edge already has (bits 0-1 class, bit 2 green), so the
+  graph is the same size. During the build a kept way carries one more byte,
+  inside its struct's existing padding. `access`, `maxspeed` and `service` are
+  read in the way pass that already streams every tag; nothing else is kept.
+- **Crossings** (`strict.go`). A busy road's edges are unusable but its nodes
+  stay, so a quiet street reaches the far side through one. A step from a quiet
+  edge to a *different* quiet edge through a node a busy edge touches is one
+  crossing; turning back at the kerb is none; starting or ending at such a node
+  is none. A closed loop also counts the step through its own start when it
+  comes home by a different street than it left on: a runner who sets off on
+  one side of the road and returns on the other still has that road to cross.
+  The return search spends that crossing on its last edge, so a way home that
+  cannot afford it loses to one that can. It over-counts where the map cannot say (two quiet streets meeting a busy road
+  from the same side, a quiet street passing the node where a busy road ends):
+  a crossing reported that was not one costs a candidate, one missed would
+  break the promise.
+- **The cap is in the search state.** `strictDijkstra` searches over (node,
+  crossings spent), default cap 2, because the cheapest way to a node can spend
+  the whole budget while a dearer one that spends none is the only way over the
+  next road; one label per node reports that far side unreachable. A state is
+  dropped only when another reaches the same node at no more cost with no more
+  crossings.
+- **Where it runs today.** `quiet_strict` on `/cycle` runs the existing
+  far-point search over quiet edges: the outbound tree, then each return leg
+  with whatever budget the outbound leg left, then a recount of the closed loop.
+  It applies no soft multiplier. `preferenceApplied: "quiet_strict"` is
+  reported only for a loop wholly on quiet edges, inside the cap and within
+  `distanceBand` (±15%) of the length asked for, with `preferenceShare` 1.
+- **An off-length strict loop is not served.** Barring the busy roads leaves far
+  fewer loops, so the nearest one to a 4 km ask may be 800 m. When the best
+  strict loop is outside the band, the search repeats with no preference, as it
+  does when there is no strict loop at all; `preferenceApplied` is omitted and
+  `strictFallbackReason` says why (next section).
+  That holds even where the plain search is off length too. The soft modes
+  still serve and report an off-length loop: they bar nothing.
+- **A divided arterial costs two crossings.** Its carriageways are two ways, so
+  a street over it passes two busy nodes. Over and back is four, so with a cap
+  of 2 a loop never spans one. The map does not say the two are one road;
+  merging them is not built.
+- **Still open on the issue**: the via-point search, spur padding, the
+  reachable quiet-network length, a caller-set cap, an allow-this-street
+  exception, the web page's control and wording, and the phone. The far-point generator picks one
+  outbound label per far point (the cheapest), so from that far point it can
+  miss a strict loop a different split of the budget would allow. Another far
+  point on the same loop usually finds it, and the via-point generator replaces
+  this one for the mode. A separately mapped sidewalk beside a busy road is a
+  footway and so is quiet.
+
+### Strict quiet mode, crossings and the fallback reason — BUILT (2026-12-22, sidecar + server route)
+
+The "Node-tag pass" and "Wire" lines of issue #1646,
+[decisions § 3155](../architecture/decisions.md). No page or phone shows any of
+it yet.
+
+**Response fields.** All are absent unless the request asked for
+`quiet_strict`, so every other request gets the response it always got.
+
+| Field | When | Meaning |
+|---|---|---|
+| `crossings[]` | strict loop served | one entry per busy-road crossing, in running order: `point` `[lng, lat]`, `roadName`, `roadClass`, `control`. `[]` means none. A junction crossed twice is listed twice; the step through a start on a busy road comes last. |
+| `runOnceShare` | strict loop served | 0..1, share of the loop's length on map segments it runs once |
+| `turnArounds` | strict loop served | times the runner doubles back on the spot. Coming home by the street the loop left on is not one. |
+| `strictFallbackReason` | strict asked for, not served | `start_not_quiet`, `crossing_cap`, `distance` or `undetermined`. Sent with `found: false` too. |
+
+**Which control.** `signal`, `stop`, `marked` or `none_mapped`. The last is no
+data and must be worded so ("no crossing control mapped"): most crossings carry
+no tag.
+
+- Tags read: `highway=traffic_signals` (not ramp meters, blinkers or
+  fire-station signals), `highway=stop` with `stop=`, and `highway=crossing` in
+  both schemes. The old `crossing=traffic_signals` is a signal, and `marked`,
+  `zebra` and `uncontrolled` are marked. The newer `crossing:signals` and
+  `crossing:markings` each win over it when present, including when they say
+  `no`.
+- **Claiming a control that is not there is the unsafe mistake**, so whatever the
+  map leaves open is `none_mapped`.
+- A control is often mapped at the stop line or the painted crosswalk rather
+  than the shared node, so at a street junction each approach is searched for up
+  to 30 m. What is found there may be the next junction's. One that carries a
+  direction (`traffic_signals:direction`, or `direction`) counts when it faces
+  traffic heading for the crossing and the crossing is the nearer junction. One
+  that carries none counts only when the next junction is more than 30 m beyond
+  it; otherwise it could be either's and goes to neither.
+- "Next junction" includes one made by a road the foot graph leaves out, such as
+  a motorway ramp or a private street. The way pass notes those nodes.
+- A signal on any approach counts. A crosswalk counts only when it is over the
+  busy road. A stop sign is mapped on the road it stops, so one on the quiet
+  street says nothing about the traffic being crossed: `stop` needs an all-way
+  stop (`stop=all`) or a sign on every busy approach. A bare `highway=stop` on
+  the junction node does not say which road stops, and does not count.
+- A path crossing mid-block uses its own node only. A pedestrian signal or
+  markings count. A road signal counts only with no direction and no junction
+  within 30 m, since otherwise it stops one side of the road. A stop sign never
+  counts.
+- **Can still miss a real control:** one on the other carriageway of a divided
+  road, one past a driveway mouth (which reads as a junction), and an undirected
+  one between two close junctions.
+- **Can still claim one wrongly:** a mid-block signal or crosswalk within 30 m of
+  the crossing with no other junction near it, a direction tagged the wrong way,
+  and a signal at a private driveway or a road missing from the map, neither of
+  which the matching can see as a junction.
+
+**Road names.** From the busy way's `name`, or its `ref` ("VA 7") when it has no
+name; omitted when it has neither. Where several busy roads meet, the busiest
+names the crossing. `roadClass` is the `highway=` value without `_link`, and is
+a street class for a road that is busy only because of its `maxspeed`.
+
+**Memory.** Node tags come from the blocks the node pass already decodes, so
+there is no third pass and nothing is stored per node or per edge. The graph
+keeps one 10-byte row for each node where a strict loop can cross a busy road (a
+busy edge and two quiet ones), so about 1 MB per 100,000 such nodes, plus each
+distinct busy-road name once. During the build only, tagged foot nodes and
+the directions of directional ones sit in maps, the nodes of left-out roads in a
+list, and a kept way carries five more bytes inside its existing padding. **Not
+measured on a real extract.**
+
+**Fallback reasons.** `start_not_quiet`: no quiet street or path touches the
+node the start snaps to. `crossing_cap`: a second strict search with crossings
+free finds a clean loop within 15% of the length. `distance`: it does not, which
+includes a start with no quiet loop at all. `undetermined`: there was no time to
+tell those two apart. The second search runs only when the cap turned the first
+one back, after the plain loop is in hand, and stops 5 s into the request: the
+server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
+0.8 times as long as the plain search before it (0.4 s against 0.5 s at
+21 km), so a fallback costs a little under two plain searches.
+
+**Left out.** `quietNetworkM`: the search's tree stops at a radius set by the
+target and at the crossing cap, so summing it would report how far this search
+looked, not how much quiet street there is. It needs its own flood fill, which
+belongs to the "reachable quiet-network length" line. `runOnceShare` works on
+map segments, so a street and its separately mapped sidewalk count as two.
+
+**Server route.** `POST /api/routes/generate` accepts `quiet_strict`
+(`GENERATE_PREFERENCES`) and passes the fields through. The page's own list
+(`ROUTE_PREFERENCES`) is unchanged until the page has a control for it. An
+unreadable crossing (a coordinate out of range included), or more than 50 of
+them, drops the whole list, since a list one short understates the busy roads. A
+road name or class over 255 characters, OSM's own limit, is left out. GraphHopper has no model for strict, so a `round_trip` fallback runs
+plain and is never called strict. Every 200 to an unserved strict ask carries
+`strictFallbackReason`: the sidecar's, or `unavailable` when the sidecar was not
+configured, not reachable, did not answer within 8 s, or was too old to give
+one.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`

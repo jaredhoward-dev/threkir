@@ -5,15 +5,18 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart'
     show DirectMessageRow, KeysetPage, UserProfileRow;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
+import 'package:ui_kit/ui_kit.dart' show AppMenuButton, AppTheme;
 
+import '../lib/group_messages.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/group_create_screen.dart';
 import '../lib/screens/group_thread_screen.dart';
 import '../lib/widgets/dm_bubble.dart';
 import '../lib/screens/messages_screen.dart';
 import '../lib/widgets/group_members_sheet.dart';
+import 'app_font.dart';
 import 'editor_layout.dart';
 import 'pump_until.dart';
 import 'three_button_nav_bar.dart';
@@ -1096,11 +1099,15 @@ void main() {
   });
 
   group('thread layout', () {
+    const longName = 'Tuesday tempo and the long Sunday hill-repeat crew';
+
     Future<void> pumpWorst(WidgetTester tester, _FakeApi api,
         {double keyboard = 0,
         bool left = false,
         Size phone = const Size(320, 640),
-        bool pushed = false}) async {
+        bool pushed = false,
+        Locale? locale,
+        ThemeData? theme}) async {
       tester.view.physicalSize = phone;
       tester.view.devicePixelRatio = 1;
       tester.view.padding = FakeViewPadding(
@@ -1112,11 +1119,13 @@ void main() {
       final thread = GroupThreadScreen(
         api: api,
         conversationId: _group,
-        title: 'Tuesday tempo and the long Sunday hill-repeat crew',
+        title: longName,
         initialLeft: left,
         pollInterval: _quiet,
       );
       await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
@@ -1176,59 +1185,130 @@ void main() {
     });
 
     // Issue #1594 TO-8: does the two-line title overflow the top bar at the
-    // largest text size?
+    // largest text size? A full group, so the count is at its longest, in
+    // every locale. The bar draws its title at 1.34x at most (Flutter's
+    // AppBar clamps it), and a name or count it still shortens is whole on a
+    // long press.
     for (final phone in const [Size(360, 800), Size(320, 640)]) {
-      testWidgets(
-          'the name and the member count sit whole inside the top bar at 2x '
-          'on ${phone.width.toInt()} dp', (tester) async {
-        final api = _FakeApi()..messages = [_msg('m1')];
-        await pumpWorst(tester, api, phone: phone, pushed: true);
-        expect(tester.takeException(), isNull);
-        expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+      for (final locale in AppLocalizations.supportedLocales) {
+        testWidgets(
+            'the name and a full group\'s count sit inside the top bar at 2x '
+            'on ${phone.width.toInt()} dp [${locale.toLanguageTag()}]',
+            (tester) async {
+          final api = _FakeApi()
+            ..messages = [_msg('m1')]
+            ..members = [
+              _member(_me, 'owner', name: 'Me'),
+              for (var i = 1; i < kGroupMaxMembers; i++)
+                _member('p-$i', 'member', name: 'Runner $i'),
+            ];
+          await pumpWorst(tester, api,
+              phone: phone, pushed: true, locale: locale);
+          expect(tester.takeException(), isNull);
+          expect(find.byType(BackButton).hitTestable(), findsOneWidget);
 
-        final bar = tester.getRect(find.byType(AppBar));
-        expect(bar.right, phone.width);
-        final name = tester.getRect(find.byKey(const ValueKey('group-title')));
-        final count =
-            tester.getRect(find.byKey(const ValueKey('group-member-count')));
-        final actions =
-            tester.getRect(find.byKey(const ValueKey('group-members-button')));
-        for (final (what, r) in [('the name', name), ('the count', count)]) {
-          expect(r.width, greaterThan(0), reason: '$what has no width');
-          expect(r.height, greaterThan(0), reason: '$what has no height');
-          expect(r.top, greaterThanOrEqualTo(bar.top),
-              reason: '$what rises out of the bar');
-          expect(r.bottom, lessThanOrEqualTo(bar.bottom),
-              reason: '$what is clipped by the bar');
-          expect(r.left,
-              greaterThanOrEqualTo(tester.getRect(find.byType(BackButton)).right),
-              reason: '$what runs under Back');
-          expect(r.right, lessThanOrEqualTo(actions.left),
-              reason: '$what runs under the bar actions');
-        }
-        expect(name.bottom, lessThanOrEqualTo(count.top),
-            reason: 'the name and the count overlap');
-        expect(find.byKey(const ValueKey('group-title')).hitTestable(),
-            findsOneWidget);
-        expect(find.byKey(const ValueKey('group-member-count')).hitTestable(),
-            findsOneWidget);
-        expect(find.byTooltip('Tuesday tempo and the long Sunday hill-repeat crew'),
-            findsOneWidget,
-            reason: 'a name the bar shortens is whole on a long press');
-        for (final k in const [
-          'group-members-button',
-          'group-menu',
-        ]) {
-          final f = find.byKey(ValueKey(k));
-          expect(f.hitTestable(), findsOneWidget,
-              reason: '$k is cut from the bar');
-          final r = tester.getRect(f);
-          expect(r.width, greaterThanOrEqualTo(48), reason: k);
-          expect(r.height, greaterThanOrEqualTo(48), reason: k);
-          expect(r.right, lessThanOrEqualTo(phone.width), reason: k);
-          expect(r.bottom, lessThanOrEqualTo(bar.bottom), reason: k);
-        }
-      });
+          final l10n = lookupAppLocalizations(locale);
+          final countText = l10n.groupsMemberCount(kGroupMaxMembers);
+          final nameFinder = find.byKey(const ValueKey('group-title'));
+          final countFinder = find.byKey(const ValueKey('group-member-count'));
+          expect(tester.widget<Text>(nameFinder).data, longName);
+          expect(tester.widget<Text>(countFinder).data, countText);
+
+          final bar = tester.getRect(find.byType(AppBar));
+          expect(bar.right, phone.width);
+          final name = tester.getRect(nameFinder);
+          final count = tester.getRect(countFinder);
+          final actions = tester
+              .getRect(find.byKey(const ValueKey('group-members-button')));
+          for (final (what, r) in [('the name', name), ('the count', count)]) {
+            expect(r.width, greaterThan(0), reason: '$what has no width');
+            expect(r.height, greaterThan(0), reason: '$what has no height');
+            expect(r.top, greaterThanOrEqualTo(bar.top),
+                reason: '$what rises out of the bar');
+            expect(r.bottom, lessThanOrEqualTo(bar.bottom),
+                reason: '$what is clipped by the bar');
+            expect(
+                r.left,
+                greaterThanOrEqualTo(
+                    tester.getRect(find.byType(BackButton)).right),
+                reason: '$what runs under Back');
+            expect(r.right, lessThanOrEqualTo(actions.left),
+                reason: '$what runs under the bar actions');
+          }
+          expect(name.bottom, lessThanOrEqualTo(count.top),
+              reason: 'the name and the count overlap');
+          expect(nameFinder.hitTestable(), findsOneWidget);
+          expect(countFinder.hitTestable(), findsOneWidget);
+          for (final (finder, whole) in [
+            (nameFinder, longName),
+            (countFinder, countText),
+          ]) {
+            if (tester.renderObject<RenderParagraph>(finder).didExceedMaxLines) {
+              expect(find.byTooltip(whole), findsOneWidget,
+                  reason: '"$whole" is shortened with no long-press to read '
+                      'it whole');
+            }
+          }
+          for (final k in const [
+            'group-members-button',
+            'group-menu',
+          ]) {
+            final f = find.byKey(ValueKey(k));
+            expect(f.hitTestable(), findsOneWidget,
+                reason: '$k is cut from the bar');
+            final r = tester.getRect(f);
+            expect(r.width, greaterThanOrEqualTo(48), reason: k);
+            expect(r.height, greaterThanOrEqualTo(48), reason: k);
+            expect(r.right, lessThanOrEqualTo(phone.width), reason: k);
+            expect(r.bottom, lessThanOrEqualTo(bar.bottom), reason: k);
+          }
+        });
+      }
+    }
+
+    // The test font draws every glyph a full em wide, so it cannot say
+    // whether the bar's one-line name and count are cut on a phone. In the
+    // app's own font and theme: the count is whole in every locale, and the
+    // name keeps its first letters (6 of them on 320 dp, 9 on 360 dp, when
+    // this was written) before the ellipsis.
+    for (final phone in const [Size(360, 800), Size(320, 640)]) {
+      for (final locale in AppLocalizations.supportedLocales) {
+        testWidgets(
+            'in the app font a full group\'s count is whole and the name '
+            'starts readably at 2x on ${phone.width.toInt()} dp '
+            '[${locale.toLanguageTag()}]', (tester) async {
+          await tester.runAsync(loadAppFont);
+          final api = _FakeApi()
+            ..messages = [_msg('m1')]
+            ..members = [
+              _member(_me, 'owner', name: 'Me'),
+              for (var i = 1; i < kGroupMaxMembers; i++)
+                _member('p-$i', 'member', name: 'Runner $i'),
+            ];
+          await pumpWorst(tester, api,
+              phone: phone,
+              pushed: true,
+              locale: locale,
+              theme: AppTheme.light);
+          expect(tester.takeException(), isNull);
+
+          final count = tester.renderObject<RenderParagraph>(
+              find.byKey(const ValueKey('group-member-count')));
+          expect(count.text.toPlainText(),
+              lookupAppLocalizations(locale).groupsMemberCount(kGroupMaxMembers));
+          expect(count.didExceedMaxLines, isFalse,
+              reason: 'the member count is cut short');
+
+          final name = tester.renderObject<RenderParagraph>(
+              find.byKey(const ValueKey('group-title')));
+          final shown = name
+              .getPositionForOffset(
+                  Offset(name.size.width - 1, name.size.height / 2))
+              .offset;
+          expect(shown, greaterThanOrEqualTo(5),
+              reason: 'the bar leaves the name $shown characters');
+        });
+      }
     }
 
     testWidgets('the composer rises above the keyboard', (tester) async {

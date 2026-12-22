@@ -210,7 +210,7 @@ test('the Coach takes weekly totals and workout state the way the connector does
 	for (const source of ['healthkit', 'healthconnect', 'strava', 'garmin']) {
 		assert.ok(COACH_SYSTEM_PROMPT.includes(source), source);
 	}
-	assert.match(COACH_SYSTEM_PROMPT, /Only when the runner asks why your numbers differ from Claude's/);
+	assert.match(COACH_SYSTEM_PROMPT, /Only when the runner asks why your numbers differ from a connected assistant's/);
 });
 
 test('the system prompt says a connected app made the changes in plan_app_changes (issue #1672 J4)', () => {

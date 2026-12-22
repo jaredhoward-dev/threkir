@@ -15401,7 +15401,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String gymSessionStep(int set, int sets, int position, int total) {
-    return 'Satz $set von $sets · $position von $total im Training';
+    return 'Satz $set von $sets · $position von $total in der Einheit';
   }
 
   @override
@@ -26989,7 +26989,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsDescription =>
-      'Apps, denen du Zugriff auf dein Training erlaubt hast, zum Beispiel Claude. Wenn du eine entfernst, endet ihr Zugriff sofort.';
+      'Apps, denen du Zugriff auf dein Training erlaubt hast, zum Beispiel einem KI-Assistenten. Wenn du eine entfernst, endet ihr Zugriff sofort.';
 
   @override
   String get connectedAppsLoading => 'Verbundene Apps werden geladen';
@@ -27003,7 +27003,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      'Keine Apps verbunden. Wenn du eine verbindest, zum Beispiel Claude, erscheint sie hier.';
+      'Keine Apps verbunden. Wenn du eine verbindest, zum Beispiel einen KI-Assistenten, erscheint sie hier.';
 
   @override
   String connectedAppsGrantedOn(String date) {

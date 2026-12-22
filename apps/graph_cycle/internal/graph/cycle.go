@@ -36,9 +36,10 @@ type Loop struct {
 	DistanceM      float64
 	AreaEfficiency float64
 
-	path  []int32
-	share float64 // fraction of DistanceM on the active preference's edges
-	stubM float64 // credited cul-de-sac stub length, 0 outside that mode
+	path      []int32
+	share     float64 // fraction of DistanceM on the active preference's edges
+	stubM     float64 // credited cul-de-sac stub length, 0 outside that mode
+	crossings int     // busy-road crossings, counted in strict mode only
 }
 
 // CycleResult is what SearchCycle returns. Best is the chosen loop under the
@@ -57,6 +58,11 @@ type CycleResult struct {
 	// meaningful only alongside a set Applied.
 	Applied        Preference
 	PreferredShare float64
+
+	// Strict describes a served strict loop, and is nil for any other.
+	// StrictFallback is why a strict ask was not served.
+	Strict         *StrictReport
+	StrictFallback StrictFallback
 }
 
 // ShortestPath returns the foot-routing geometry and length between two
@@ -97,10 +103,16 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 //     under the web contract.
 //
 // A preference biases steps 1-3 through soft per-edge multipliers and step 4
-// through a ranking term. It can never deny a route: if the weighted search
-// clears no candidate over the spur floor, the whole search is repeated
-// unweighted and that loop is served with Applied left at PrefNone.
+// through a ranking term. PrefQuietStrict instead runs steps 1-3 over quiet
+// edges only, inside a busy-road crossing cap (strict.go). Neither can deny a
+// route: if the preferred search clears no candidate over the spur floor, the
+// whole search is repeated with no preference and that loop is served with
+// Applied left at PrefNone. Strict mode also says which of its rules that loop
+// relaxes (searchStrict).
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
+	if pref == PrefQuietStrict {
+		return g.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget)
+	}
 	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {
 		return res
@@ -108,12 +120,8 @@ func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM flo
 	return g.searchCycle(ctx, startLat, startLng, targetM, PrefNone)
 }
 
-func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
-	src, ok := g.NearestNode(startLat, startLng)
-	if !ok {
-		return CycleResult{}
-	}
-
+// searchRadii bounds the outbound and return searches, in true metres.
+func searchRadii(targetM float64) (outRadius, returnRadius float64) {
 	maxFar := farFractions[0]
 	for _, f := range farFractions {
 		if f > maxFar {
@@ -121,19 +129,51 @@ func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM flo
 		}
 	}
 	// Outbound tree: reach far-points up to maxFar·target, with slack.
-	outRadius := maxFar*targetM*1.25 + 200
+	outRadius = maxFar*targetM*1.25 + 200
+	// The return leg may legitimately detour well past the outbound length; cap
+	// generously (in TRUE metres — dijkstra bounds by real distance, not penalised
+	// cost) so a real but circuitous loop isn't pruned.
+	returnRadius = targetM * 2.0
+	return outRadius, returnRadius
+}
+
+func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
+	src, ok := g.NearestNode(startLat, startLng)
+	if !ok {
+		return CycleResult{}
+	}
+	outRadius, returnRadius := searchRadii(targetM)
+	candidates := g.softCandidates(ctx, src, targetM, outRadius, returnRadius, pref)
+	for _, c := range candidates {
+		if pref == PrefCulDeSac {
+			g.augmentCulDeSac(c, targetM)
+		}
+		c.share = g.preferredShare(c, pref)
+	}
+
+	res := selectLoops(candidates, targetM, pref)
+	// A cul-de-sac ask is binary and observable, so a loop carrying no spur did
+	// not honour it however the search was weighted. quiet and scenic are
+	// gradients — the search genuinely was biased and the share reports what it
+	// achieved — so any loop they returned honours the ask.
+	if res.Best != nil && (pref != PrefCulDeSac || res.Best.stubM > 0) {
+		res.Applied = pref
+		res.PreferredShare = res.Best.share
+	}
+	return res
+}
+
+// softCandidates is the far-point search over the whole foot graph, weighted by
+// a soft preference or by none.
+func (g *Graph) softCandidates(ctx context.Context, src int32, targetM, outRadius, returnRadius float64, pref Preference) []*Loop {
 	_, outReal, outPrev := g.dijkstra(ctx, src, -1, outRadius, nil, pref)
 
 	if ctx.Err() != nil {
-		return CycleResult{}
+		return nil
 	}
 	fars := g.pickFarPoints(src, targetM, outReal)
 
 	var candidates []*Loop
-	// The return leg may legitimately detour well past the outbound length; cap
-	// generously (in TRUE metres — dijkstra bounds by real distance, not penalised
-	// cost) so a real but circuitous loop isn't pruned.
-	returnRadius := targetM * 2.0
 	for _, f := range fars {
 		// The 61 return searches are where the wall-clock actually goes, and the
 		// per-pop check inside dijkstra is scoped to ONE search — at realistic
@@ -158,24 +198,7 @@ func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM flo
 			candidates = append(candidates, loop)
 		}
 	}
-
-	for _, c := range candidates {
-		if pref == PrefCulDeSac {
-			g.augmentCulDeSac(c, targetM)
-		}
-		c.share = g.preferredShare(c, pref)
-	}
-
-	res := selectLoops(candidates, targetM, pref)
-	// A cul-de-sac ask is binary and observable, so a loop carrying no spur did
-	// not honour it however the search was weighted. quiet and scenic are
-	// gradients — the search genuinely was biased and the share reports what it
-	// achieved — so any loop they returned honours the ask.
-	if res.Best != nil && (pref != PrefCulDeSac || res.Best.stubM > 0) {
-		res.Applied = pref
-		res.PreferredShare = res.Best.share
-	}
-	return res
+	return candidates
 }
 
 // pickFarPoints buckets reached nodes into compass sectors and, for each
@@ -315,9 +338,8 @@ const (
 // deltas still yield an identical quotient.
 func scoreLoop(c *Loop, targetM float64, pref Preference) float64 {
 	delta := math.Abs(c.DistanceM - targetM)
-	band := distanceBand * targetM
-	if delta <= band {
-		s := snapToQuantum(c.AreaEfficiency) - scoreTieWeight*(delta/band)
+	if inDistanceBand(c.DistanceM, targetM) {
+		s := snapToQuantum(c.AreaEfficiency) - scoreTieWeight*(delta/(distanceBand*targetM))
 		if pref != PrefNone {
 			s += shareWeightFor(pref) * c.share
 		}
@@ -328,6 +350,12 @@ func scoreLoop(c *Loop, targetM float64, pref Preference) float64 {
 		s += scoreShareDistance * c.share
 	}
 	return s
+}
+
+// inDistanceBand is whether a loop is close enough to the length asked for that
+// it is judged on shape rather than on distance.
+func inDistanceBand(distanceM, targetM float64) bool {
+	return math.Abs(distanceM-targetM) <= distanceBand*targetM
 }
 
 // shareWeightFor is what a fully preferred loop may buy while the field is
