@@ -1,7 +1,7 @@
 package graph
 
 // Per-directed-edge attribution, packed into a single byte: bits 0-1 hold the
-// road-class bucket, bit 2 the green flag. A byte per edge rather than a struct
+// road-class bucket, bit 2 the green flag, bits 3-4 the strict-mode flags. A byte per edge rather than a struct
 // per edge — a country extract carries tens of millions of directed edges, and
 // an annotation the search consults must not cost more than the geometry it
 // annotates (the same reasoning that drops the OSM node id, see the package

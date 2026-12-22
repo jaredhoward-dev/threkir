@@ -30,25 +30,26 @@ loop-poor (the web client turns `found:false` into a round_trip fallback).
 
 ### Route-design preferences
 
-`preference` is optional and takes exactly `"quiet"`, `"scenic"` or
-`"cul_de_sac"`. Absent, `null`, empty or unrecognised means **no preference** and
+`preference` is optional and takes exactly `"quiet"`, `"scenic"`,
+`"cul_de_sac"` or `"quiet_strict"`. Absent, `null`, empty or unrecognised means **no preference** and
 behaves byte-identically to a request without the field, so a stale knob on an
 older client cannot deny route generation. That covers every *string* the field
 can carry; a non-string (`123`, `[]`, `{}`) is a JSON type error like any other
 malformed body, and is a 400.
 
-A preference is a **soft** per-edge weight (never 0, never infinite, never an
-edge removal — a hard filter can disconnect a buildable neighbourhood) plus a
-term in the candidate ranking. It can never deny a route: when the weighted
-search clears no candidate over the spur floor, the search repeats unweighted
-and that loop is served instead.
+`quiet`, `scenic` and `cul_de_sac` are **soft** per-edge weights (never 0, never
+infinite, never an edge removal — a hard filter can disconnect a buildable
+neighbourhood) plus a term in the candidate ranking. `quiet_strict` is the one
+hard mode, described below. No preference can deny a route: when the preferred
+search clears no candidate over the spur floor, the search repeats with no
+preference and that loop is served instead.
 
 When — and only when — a preference was actually honoured, the response adds:
 
 | Field | Meaning |
 |---|---|
-| `preferenceApplied` | the preference the served loop honours (`quiet` / `scenic` / `cul_de_sac`). **Omitted** when none was applied, including when one was asked for and the unweighted retry served the loop. |
-| `preferenceShare` | 0..1, the share of the served loop's LENGTH on preferred edges — non-arterial for `quiet`, park/water/forest-adjacent for `scenic`, credited dead-end stubs for `cul_de_sac`. Omitted alongside an omitted `preferenceApplied`. |
+| `preferenceApplied` | the preference the served loop honours (`quiet` / `scenic` / `cul_de_sac` / `quiet_strict`). **Omitted** when none was applied, including when one was asked for and the unweighted retry served the loop. |
+| `preferenceShare` | 0..1, the share of the served loop's LENGTH on preferred edges — non-arterial for `quiet`, park/water/forest-adjacent for `scenic`, credited dead-end stubs for `cul_de_sac`, always 1 for `quiet_strict`. Omitted alongside an omitted `preferenceApplied`. |
 
 `cul_de_sac` is the opt-in exception: it splices short quiet dead-end
 out-and-backs into a loop running short of target (at most 4, 250 m one way, a
@@ -109,6 +110,24 @@ The web dev server reaches the sidecar via `GRAPH_CYCLE_URL=http://127.0.0.1:899
 `apps/web/.env.development` for the opt-in note). Without `GRAPH_CYCLE_URL` the
 generate handler skips graph-cycle and uses round_trip.
 
+`quiet_strict` never runs along a busy road. It travels quiet edges only and may
+cross a busy road at a shared node, at most twice per loop:
+
+| Edge | Strict mode |
+|---|---|
+| busy: tertiary and up, or a residential-bucket road with `maxspeed` above 50 km/h | never travelled; each step through one of its nodes onto a different quiet edge is a crossing |
+| barred: `highway=service` except `service=alley`, `highway=road`, `access=private` / `no` / `customers` / `delivery` (unless `foot=yes` or `designated`) | never travelled, not a crossing |
+| quiet: `residential`, `living_street`, `unclassified`, alleys, footways, paths, tracks, cycleways | travelled |
+
+The two flags behind this sit in spare bits of the per-edge attribution byte, so
+the graph is no larger. It reports itself applied only for a loop wholly on
+quiet edges inside the cap. When there is none it falls back like every other
+preference and reports nothing; saying which rule was relaxed, the crossing
+list and the search built for small quiet networks are later work on
+[issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646). The
+wording for runners is "quiet streets", never "safe": the map has sidewalk data
+on about 3% of residential ways.
+
 ## Tests
 
 ```bash
@@ -116,7 +135,7 @@ go test ./...   # pure unit tests, no PBF, no network
 ```
 
 The graph build, Dijkstra, penalty rerouting, cycle search, the preference
-layer, the guard, and the HTTP handlers are all covered. Synthetic graphs stand
+layer, the strict quiet search, the guard, and the HTTP handlers are all covered. Synthetic graphs stand
 in for a PBF: `graph.BuildTestGrid` / `BuildTestLine` for the loop-rich and
 loop-poor cases, `BuildTestSplitGrid` for an attributed map with a preferred
 half (mirrorable, so a test can watch the chosen loop follow it), and
