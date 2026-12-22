@@ -27010,7 +27010,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsDescription =>
-      'Les applications que vous avez autorisées à accéder à votre entraînement, comme Claude. En retirer une coupe son accès immédiatement.';
+      'Les applications que vous avez autorisées à accéder à votre entraînement, comme un assistant IA. En retirer une coupe son accès immédiatement.';
 
   @override
   String get connectedAppsLoading => 'Chargement des applications connectées';
@@ -27024,7 +27024,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      'Aucune application connectée. Quand vous en connectez une, comme Claude, elle apparaît ici.';
+      'Aucune application connectée. Quand vous en connectez une, comme un assistant IA, elle apparaît ici.';
 
   @override
   String connectedAppsGrantedOn(String date) {

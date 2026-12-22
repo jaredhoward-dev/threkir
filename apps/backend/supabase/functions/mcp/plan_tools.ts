@@ -191,7 +191,7 @@ export function planDraftResult(r: WholePlanDraftReply, generated: { plan: PlanP
   const weeks = r.weeks.map((w) => `- Week ${w.week} from ${w.starts} (${w.phase}): ${Math.round(w.planned_m / 100) / 10} km`);
   const warned = warnings.length > 0 ? `\nWarnings:\n${warnings.map((w) => `- ${w}`).join('\n')}` : '';
   const hidden = r.hidden_activities > 0
-    ? ` The check counted ${r.hidden_activities} recent ${r.hidden_activities === 1 ? 'activity' : 'activities'} that Claude cannot see.`
+    ? ` The check counted ${r.hidden_activities} recent ${r.hidden_activities === 1 ? 'activity' : 'activities'} that connected apps cannot see.`
     : '';
   let next: string;
   if (r.verdict === 'refused' || r.draft_id === null) {

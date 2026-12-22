@@ -26955,7 +26955,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsDescription =>
-      'As apps a que deu acesso ao seu treino, como o Claude. Ao remover uma, o acesso termina de imediato.';
+      'As apps a que deu acesso ao seu treino, como um assistente de IA. Ao remover uma, o acesso termina de imediato.';
 
   @override
   String get connectedAppsLoading => 'A carregar as apps ligadas';
@@ -26969,7 +26969,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      'Não há apps ligadas. Quando ligar uma, como o Claude, aparece aqui.';
+      'Não há apps ligadas. Quando ligar uma, como um assistente de IA, aparece aqui.';
 
   @override
   String connectedAppsGrantedOn(String date) {
@@ -54252,7 +54252,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsDescription =>
-      'Os apps que você autorizou a acessar seu treino, como o Claude. Ao remover um, o acesso termina na hora.';
+      'Os apps que você autorizou a acessar seu treino, como um assistente de IA. Ao remover um, o acesso termina na hora.';
 
   @override
   String get connectedAppsLoading => 'Carregando apps conectados';
@@ -54266,7 +54266,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsEmpty =>
-      'Nenhum app conectado. Quando você conectar um, como o Claude, ele aparece aqui.';
+      'Nenhum app conectado. Quando você conectar um, como um assistente de IA, ele aparece aqui.';
 
   @override
   String connectedAppsGrantedOn(String date) {

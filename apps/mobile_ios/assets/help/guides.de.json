@@ -41,7 +41,7 @@
         ]
       },
       {
-        "heading": "Was Claude sehen kann",
+        "heading": "Was eine verbundene App sehen kann",
         "blocks": [
           {
             "type": "list",
@@ -56,18 +56,18 @@
         ]
       },
       {
-        "heading": "Was Claude ändern kann",
+        "heading": "Was eine verbundene App ändern kann",
         "blocks": [
           {
             "type": "p",
-            "text": "Claude kann nur dort etwas ändern, wo Threkir es eingeschaltet hat. Der Zustimmungsbildschirm listet alles auf, sodass du allem einmal zustimmst."
+            "text": "Eine verbundene App kann nur dort etwas ändern, wo Threkir es eingeschaltet hat. Der Zustimmungsbildschirm listet alles auf, sodass du allem einmal zustimmst."
           },
           {
             "type": "list",
             "items": [
               "Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.",
-              "Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat.",
-              "Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Es kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
+              "Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.",
+              "Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.",
               "Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.",
               "Deine Gym-Routinen: neue anlegen und die selbst angelegten wieder löschen. Routinen, die du erstellt hast, bleiben unverändert."
             ]
@@ -75,37 +75,37 @@
         ]
       },
       {
-        "heading": "Was Claude nicht sehen kann",
+        "heading": "Was eine verbundene App nicht sehen kann",
         "blocks": [
           {
             "type": "list",
             "items": [
               "Deine GPS-Tracks oder wo du gelaufen bist.",
               "Deine Herzfrequenz.",
-              "Alles aus vier Quellen: Apple Health, Health Connect, Strava und Garmin. Claude erfährt nur wenige Fakten darüber, etwa wie viele in einer Woche ausgelassen wurden, damit es dir sagen kann, wenn welche fehlen.",
+              "Alles aus vier Quellen: Apple Health, Health Connect, Strava und Garmin. Eine verbundene App erfährt nur wenige Fakten darüber, etwa wie viele in einer Woche ausgelassen wurden, damit sie dir sagen kann, wenn welche fehlen.",
               "Dein Gewicht, deine Größe, dein Alter und dein Geschlecht."
             ]
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Weil diese vier Quellen ausgelassen werden, können Claudes Wochensummen niedriger sein als die in der App. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht."
+            "text": "Weil diese vier Quellen ausgelassen werden, können die Wochensummen einer verbundenen App niedriger sein als die in der App. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht."
           }
         ]
       },
       {
-        "heading": "Claude trennen",
+        "heading": "Eine App trennen",
         "blocks": [
           {
             "type": "steps",
             "items": [
               "Öffne im Web [[route:/settings/integrations|Integrationen]] in den Einstellungen.",
-              "Suche unter **Verbundene Apps** Claude, wähle **Zugriff entfernen** und bestätige."
+              "Suche unter **Verbundene Apps** die App, wähle **Zugriff entfernen** und bestätige."
             ]
           },
           {
             "type": "p",
-            "text": "Claude verliert den Zugriff sofort. Um es wieder zu nutzen, verbinde es erneut aus Claude heraus."
+            "text": "Die App verliert den Zugriff sofort. Um sie wieder zu nutzen, verbinde sie erneut aus der App heraus."
           }
         ]
       }

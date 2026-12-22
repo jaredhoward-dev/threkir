@@ -41,7 +41,7 @@
         ]
       },
       {
-        "heading": "What Claude can see",
+        "heading": "What a connected app can see",
         "blocks": [
           {
             "type": "list",
@@ -56,11 +56,11 @@
         ]
       },
       {
-        "heading": "What Claude can change",
+        "heading": "What a connected app can change",
         "blocks": [
           {
             "type": "p",
-            "text": "Claude can make changes only where Threkir has switched them on. The consent screen lists them, so you agree to all of it once."
+            "text": "A connected app can make changes only where Threkir has switched them on. The consent screen lists them, so you agree to all of it once."
           },
           {
             "type": "list",
@@ -75,37 +75,37 @@
         ]
       },
       {
-        "heading": "What Claude cannot see",
+        "heading": "What a connected app cannot see",
         "blocks": [
           {
             "type": "list",
             "items": [
               "Your GPS tracks or where you ran.",
               "Your heart rate.",
-              "Anything from four sources: Apple Health, Health Connect, Strava and Garmin. Claude only learns small facts about them, such as how many were left out of a week, so it can tell you when some are missing.",
+              "Anything from four sources: Apple Health, Health Connect, Strava and Garmin. A connected app only learns small facts about them, such as how many were left out of a week, so it can tell you when some are missing.",
               "Your weight, height, age and sex."
             ]
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Because those four sources are left out, Claude's weekly totals can be lower than the ones in the app. See [[guide:your-data-and-privacy|Your data and privacy]] for how Threkir handles your data."
+            "text": "Because those four sources are left out, a connected app's weekly totals can be lower than the ones in the app. See [[guide:your-data-and-privacy|Your data and privacy]] for how Threkir handles your data."
           }
         ]
       },
       {
-        "heading": "Disconnect Claude",
+        "heading": "Disconnect an app",
         "blocks": [
           {
             "type": "steps",
             "items": [
               "On the web, open [[route:/settings/integrations|Integrations]] in Settings.",
-              "Under **Connected apps**, find Claude and select **Remove access**, then confirm."
+              "Under **Connected apps**, find the app and select **Remove access**, then confirm."
             ]
           },
           {
             "type": "p",
-            "text": "Claude loses access straight away. To use it again, connect it again from Claude."
+            "text": "The app loses access straight away. To use it again, connect it again from that app."
           }
         ]
       }

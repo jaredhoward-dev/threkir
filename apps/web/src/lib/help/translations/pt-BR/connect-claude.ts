@@ -29,7 +29,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'O que o Claude pode ver',
+			heading: 'O que um app conectado pode ver',
 			blocks: [
 				{
 					type: 'list',
@@ -44,11 +44,11 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'O que o Claude pode alterar',
+			heading: 'O que um app conectado pode alterar',
 			blocks: [
 				{
 					type: 'p',
-					text: 'O Claude só pode fazer alterações onde o Threkir as ativou. A tela de consentimento lista todas, então você aceita tudo uma única vez.',
+					text: 'Um app conectado só pode fazer alterações onde o Threkir as ativou. A tela de consentimento lista todas, então você aceita tudo uma única vez.',
 				},
 				{
 					type: 'list',
@@ -63,37 +63,37 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'O que o Claude não pode ver',
+			heading: 'O que um app conectado não pode ver',
 			blocks: [
 				{
 					type: 'list',
 					items: [
 						'Seus trajetos de GPS ou por onde você correu.',
 						'Sua frequência cardíaca.',
-						'Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. O Claude só fica sabendo de alguns fatos sobre elas, como quantas atividades ficaram de fora em uma semana, para poder avisar quando faltam algumas.',
+						'Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. Um app conectado só fica sabendo de alguns fatos sobre elas, como quantas atividades ficaram de fora em uma semana, para poder avisar quando faltam algumas.',
 						'Seu peso, altura, idade e sexo.',
 					],
 				},
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Como essas quatro fontes ficam de fora, os totais semanais do Claude podem ser menores que os do app. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]] para saber como o Threkir trata seus dados.',
+					text: 'Como essas quatro fontes ficam de fora, os totais semanais de um app conectado podem ser menores que os do app. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]] para saber como o Threkir trata seus dados.',
 				},
 			],
 		},
 		{
-			heading: 'Desconectar o Claude',
+			heading: 'Desconectar um app',
 			blocks: [
 				{
 					type: 'steps',
 					items: [
 						'Na web, abra [[route:/settings/integrations|Integrações]] em Configurações.',
-						'Em **Apps conectados**, encontre o Claude, selecione **Remover acesso** e confirme.',
+						'Em **Apps conectados**, encontre o app, selecione **Remover acesso** e confirme.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'O Claude perde o acesso na hora. Para usar de novo, conecte-o outra vez pelo Claude.',
+					text: 'O app perde o acesso na hora. Para usar de novo, conecte-o outra vez pelo próprio app.',
 				},
 			],
 		},
@@ -108,28 +108,28 @@ export const translation: GuideTranslation = {
 		's0.b0.i3': '567f0bfda9b46a03',
 		's0.b1': '955f6395e9720d9f',
 		's0.b2': 'd6d42c3a6d02baee',
-		's1.heading': '9de94b078fc1b438',
+		's1.heading': '2e1291aa439efb1c',
 		's1.b0.i0': '7be3a2824944a98b',
 		's1.b0.i1': 'a3f85f8691a60cab',
 		's1.b0.i2': 'f4027332b856dfed',
 		's1.b0.i3': 'a39e0cf3717de8bb',
 		's1.b0.i4': '9efded42bad3aa5a',
-		's2.heading': '8f5a043812a2a1a5',
-		's2.b0': '7f95f67b77f9b049',
+		's2.heading': 'c6c431deae8bd02c',
+		's2.b0': '1a32910f82221e70',
 		's2.b1.i0': '516994425ad515d4',
 		's2.b1.i1': 'fad78ac9ccfa371b',
 		's2.b1.i2': 'f6086a82db2c864f',
 		's2.b1.i3': '44fab601485f352c',
 		's2.b1.i4': 'a5b3df8957d8fb59',
-		's3.heading': '1c45695d70e34218',
+		's3.heading': '67feff885012246b',
 		's3.b0.i0': 'e097a8ee8903e42b',
 		's3.b0.i1': 'b2e0a2eaaeb3ecb2',
-		's3.b0.i2': 'a5e7b9b14129cf11',
+		's3.b0.i2': '05edcff2de08ddfa',
 		's3.b0.i3': '2b6cd5c37e365cc3',
-		's3.b1': 'cd50f859cfb2e2fb',
-		's4.heading': 'e5b80a9287804799',
+		's3.b1': '32f6b94b0a79c6fe',
+		's4.heading': '74deb654c313954d',
 		's4.b0.i0': '444fa84698007fb7',
-		's4.b0.i1': 'd31515448c9ae7f8',
-		's4.b1': '0c59a7140cb62c0c',
+		's4.b0.i1': 'fc8d53f95c0e7fa5',
+		's4.b1': '9a70ab5e7b789189',
 	},
 };

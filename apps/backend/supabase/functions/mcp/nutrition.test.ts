@@ -234,7 +234,7 @@ Deno.test('list_food_log reads as the token\'s user over the whole days asked fo
     carbs_g: 90,
     fat_g: null,
     is_estimate: false,
-    logged_by_claude: false,
+    logged_by_connected_app: false,
   });
 });
 
@@ -247,7 +247,7 @@ Deno.test('a day whose entries all carry every macro has exact macro totals; a n
   assertEquals(day.totals.sugar_g, undefined);
   const whole = await call(setup({ rows: [row({})] }).handler, {});
   assertEquals(whole.structuredContent.note, undefined, 'nothing is missing, so there is no note');
-  assertEquals([day.estimated_entries, day.entries[0].is_estimate, day.entries[0].logged_by_claude], [1, true, true]);
+  assertEquals([day.estimated_entries, day.entries[0].is_estimate, day.entries[0].logged_by_connected_app], [1, true, true]);
 });
 
 Deno.test('a meal dated tomorrow comes back under dated_ahead by default, and not when "to" is given', async () => {
