@@ -1183,7 +1183,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     // server — a phantom server update while the local copy stays stale would
     // leave mobile and server disagreeing.
     try {
-      await widget.runStore.update(updated);
+      await _saveEdit(updated);
     } catch (e) {
       debugPrint('run update failed for ${run.id}: $e');
       if (!mounted) return;
@@ -1202,6 +1202,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api != null) {
       await pushPendingRunEdit(api, widget.runStore, updated.id);
+    }
+  }
+
+  /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
+  /// happens when this page stayed open while the run was deleted elsewhere. The
+  /// runner is told the edit was not saved rather than shown it as if it was.
+  Future<void> _saveEdit(Run updated) async {
+    await widget.runStore.update(updated);
+    if (!widget.runStore.hasRun(updated.id)) {
+      throw StateError('the run is no longer on this phone');
     }
   }
 
@@ -1225,7 +1235,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       createdAt: run.createdAt,
     );
     try {
-      await widget.runStore.update(updated);
+      await _saveEdit(updated);
     } catch (e) {
       debugPrint('activity type change failed for ${run.id}: $e');
       return false;

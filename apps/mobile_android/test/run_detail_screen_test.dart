@@ -2426,6 +2426,25 @@ void main() {
       await pumpUntilStoreWritesSettle(tester);
     });
 
+    testWidgets('an edit to a run deleted elsewhere while the page was open says '
+        'it was not saved', (tester) async {
+      final run = _run(title: 'Morning Tempo');
+      final api = _EditOkApi();
+      final runStore = await pumpForEdit(tester, run, api);
+      await tester.runAsync(() => runStore.applyDeletedElsewhere([run.id]));
+      expect(runStore.hasRun(run.id), isFalse, reason: 'precondition');
+
+      final notSaved =
+          find.text("Couldn't save your changes. Please try again.");
+      await saveViaEditDialog(tester,
+          until: () => notSaved.evaluate().isNotEmpty,
+          describe: 'the page to say the edit was not saved');
+
+      expect(api.attempts, 0);
+      // The banner's own timer.
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('a failed edit push leaves the edit pending for the next sync',
         (tester) async {
       final run = _run(title: 'Morning Tempo', withTrack: true);

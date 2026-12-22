@@ -192,6 +192,7 @@ A run deleted on web, on another phone or by the server leaves this phone too ([
 - **What goes:** the run file with its trace, the index row and every sidecar entry. History, Today and the totals are computed from the store and follow; the plan is read again (`landed`), and the home-screen widget and both watches follow the plan. The watches hold no copy of a phone run.
 - **Limits.** The record goes back a year and starts with migration `20280329100000`: a run deleted before that, or while a phone was away longer, stays on the phone until it is deleted there. The WorkManager task does not do this: it keeps its own copy of the store beside the open app's.
 - **Failures** are logged and change nothing; the next refresh asks again from the same cursor.
+- **An open run page.** A page left open on a run that is then dropped cannot save an edit to it, and says the changes were not saved.
 
 ### Coming back to the app: `ServerRefresh`
 

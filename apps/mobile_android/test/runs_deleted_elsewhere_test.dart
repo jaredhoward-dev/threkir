@@ -281,6 +281,13 @@ void main() {
       expect(heldBy(store), contains('late'));
     });
 
+    test('an edit whose sidecar write was lost counts', () async {
+      File('${dir.path}/pending_edits.json').deleteSync();
+      final out = await dropRunsDeletedElsewhere(
+          _Server(deleted: {'edited': _at}), store, prefs);
+      expect(out.parked, {'edited'});
+    });
+
     test('an edit queued by the other isolate counts', () async {
       await store.saveManyFromRemote([_run('bg')]);
       final other = await open();
