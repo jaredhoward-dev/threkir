@@ -866,6 +866,8 @@
 		font-size: 1.2rem;
 	}
 	.messages {
+		/* Holds the panel's hidden text: unpositioned, it lengthens the page. */
+		position: relative;
 		flex: 1 1 auto;
 		overflow-y: auto;
 		padding: var(--space-lg);
