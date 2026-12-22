@@ -18,7 +18,7 @@ import '../preferences.dart';
 import '../social_service.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
-import '../widgets/surface_peer_strip.dart';
+import '../widgets/tab_view_bar.dart';
 import '../widgets/top_banner.dart';
 import 'gym_detail_screen.dart';
 import 'gym_records_screen.dart';
@@ -118,17 +118,19 @@ List<String> gymExerciseSuggestions(List<StoredGymWorkout> workouts) {
   return [for (final k in keys) display[k]!];
 }
 
+/// The Gym tab's views, in chip and stack order.
+enum GymShow { log, routines, sessions, records }
+
 /// Phase 4 multi-modal Gym (decisions §63). Workout list + PR badges + a
 /// log-workout composer, mirroring web `/gym`. Reads + writes route through
 /// [LocalGymStore] so logging a lift works offline; a best-effort server
 /// fetch overlays the latest workouts on mount and pending writes drain on
 /// the next online refresh.
 ///
-/// A labelled peer strip `Log · Gym routines · Session plans · Records` sits
-/// above the list, mirroring web `/gym`'s destination links — the gym's
-/// planning surfaces are named destinations rather than tooltip-only AppBar
-/// glyphs (decisions § 488), and the two planning names say which is the
-/// strength template and which the timed yoga / pilates sequence.
+/// Chips `Log · Gym routines · Session plans · Records` switch the tab's view
+/// in place, as Races & courses' do (decisions § 3162); the two planning
+/// names say which is the strength template and which the timed yoga /
+/// pilates sequence (§ 488).
 class GymScreen extends StatefulWidget {
   /// Optional. When null (no Supabase env vars OR signed-out) the screen
   /// reads + writes exclusively to [LocalGymStore]; the pending queue
@@ -198,6 +200,11 @@ class _GymScreenState extends State<GymScreen>
   late final LocalRoutineStore _routineStore =
       widget.routineStore ?? LocalRoutineStore();
   bool _routineStoreReady = false;
+
+  GymShow _show = GymShow.log;
+
+  /// Views are built the first time they are shown and kept from then on.
+  final Set<GymShow> _opened = {GymShow.log};
 
   @override
   void initState() {
@@ -304,55 +311,46 @@ class _GymScreenState extends State<GymScreen>
     if (saved == true) await _maybeSync();
   }
 
-  void _openRoutines() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: ScreenName.routineLibrary.settings,
-        builder: (_) => RoutineLibraryScreen(
-          api: widget.api,
-          store: _routineStore,
-          gymStore: widget.store,
-          social: widget.social,
-        ),
-      ),
-    );
-  }
-
-  void _openSessions(ApiClient api) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: ScreenName.sessions.settings,
-        builder: (_) => SessionsScreen(api: api, gymStore: widget.store),
-      ),
-    );
-  }
-
-  void _openRecords() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: ScreenName.gymRecords.settings,
-        builder: (_) => GymRecordsScreen(api: widget.api, store: widget.store),
-      ),
-    );
-  }
-
   /// `Log · Gym routines · Session plans · Records`. Routines waits on the
   /// routine store's disk hydration; session plans read the server, so they
   /// need a signed-in client; Records is data-gated exactly as web's link is.
-  List<SurfacePeer> _peers(
-      AppLocalizations l10n, List<StoredGymWorkout> workouts) {
-    final api = widget.api;
-    return [
-      SurfacePeer(label: l10n.gymTabLog),
-      if (_routineStoreReady)
-        SurfacePeer(label: l10n.gymPeerRoutines, onTap: _openRoutines),
-      if (api != null && api.userId != null)
-        SurfacePeer(
-            label: l10n.gymPeerSessions, onTap: () => _openSessions(api)),
-      if (exerciseRecords(gymSetHistory(workouts)).isNotEmpty)
-        SurfacePeer(label: l10n.gymTabRecords, onTap: _openRecords),
-    ];
-  }
+  List<GymShow> _views(List<StoredGymWorkout> workouts) => [
+        GymShow.log,
+        if (_routineStoreReady) GymShow.routines,
+        if (widget.api?.userId != null) GymShow.sessions,
+        if (exerciseRecords(gymSetHistory(workouts)).isNotEmpty)
+          GymShow.records,
+      ];
+
+  void _select(GymShow view) => setState(() {
+        _show = view;
+        _opened.add(view);
+      });
+
+  /// Null while there is one view: a switch between one view is no switch.
+  FilterBar? _viewBar(AppLocalizations l10n, List<GymShow> views,
+          GymShow selected) =>
+      views.length < 2
+          ? null
+          : tabViewBar<GymShow>(
+              context: context,
+              key: const ValueKey('gym-view-bar'),
+              label: l10n.gymSurfaceLabel,
+              options: [
+                for (final v in views)
+                  ChoiceChipOption(
+                    value: v,
+                    label: switch (v) {
+                      GymShow.log => l10n.gymTabLog,
+                      GymShow.routines => l10n.gymPeerRoutines,
+                      GymShow.sessions => l10n.gymPeerSessions,
+                      GymShow.records => l10n.gymTabRecords,
+                    },
+                  ),
+              ],
+              selected: selected,
+              onSelected: _select,
+            );
 
   Future<void> _open(StoredGymWorkout w) async {
     await Navigator.of(context).push(
@@ -461,25 +459,65 @@ class _GymScreenState extends State<GymScreen>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final workouts = widget.store.workouts;
+    final views = _views(workouts);
+    // A view can go while it shows (signing out, deleting the last record).
+    final show = views.contains(_show) ? _show : GymShow.log;
+    final bar = _viewBar(l10n, views, show);
+    final api = widget.api;
+    Widget view(GymShow v, Widget Function() build) =>
+        views.contains(v) && _opened.contains(v)
+            ? build()
+            : const SizedBox.shrink();
+    return IndexedStack(
+      index: show.index,
+      sizing: StackFit.expand,
+      children: [
+        _buildLog(l10n, theme, workouts, bar, showing: show == GymShow.log),
+        view(
+          GymShow.routines,
+          () => RoutineLibraryScreen(
+            api: api,
+            store: _routineStore,
+            gymStore: widget.store,
+            social: widget.social,
+            views: bar,
+            showing: show == GymShow.routines,
+          ),
+        ),
+        view(
+          GymShow.sessions,
+          () => SessionsScreen(api: api!, gymStore: widget.store, views: bar),
+        ),
+        view(
+          GymShow.records,
+          () => GymRecordsScreen(api: api, store: widget.store, views: bar),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLog(AppLocalizations l10n, ThemeData theme,
+      List<StoredGymWorkout> workouts, FilterBar? bar,
+      {required bool showing}) {
     final pending = widget.store.hasPending || _routineStore.hasPending;
     return HubTabBody(
       title: l10n.fitnessTabGym,
-      // The Fitness hub's tabs all put their add in the same place, the hub's
-      // FAB, so switching tabs doesn't move the one control the surface
-      // exists for. Never gated on the arrival refresh: logging a lift is an
-      // offline-first write, and the one thing that refresh feeds the
-      // composer — the exercise catalogue — reaches an already-open sheet
-      // through its own listenable (§ 1571).
-      primary: PrimaryAction(
-        label: l10n.gymLog,
-        icon: Icons.add,
-        tooltip: l10n.gymLog,
-        onPressed: _create,
-      ),
-      filters: SurfacePeerStrip(
-        label: l10n.gymSurfaceLabel,
-        peers: _peers(l10n, workouts),
-      ),
+      // Every Fitness tab keeps its actions in the hub's ⋮. Never gated on
+      // the arrival refresh: logging a lift is an offline-first write, and
+      // the one thing that refresh feeds the composer — the exercise
+      // catalogue — reaches an already-open sheet through its own listenable
+      // (§ 1571).
+      menu: [
+        if (showing)
+          HubMenuItem(
+            itemKey: const Key('gymMenuLog'),
+            label: l10n.gymLog,
+            description: l10n.gymLogDescription,
+            icon: Icons.add,
+            onSelected: _create,
+          ),
+      ],
+      filters: bar,
       banner: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -518,6 +556,9 @@ class _GymScreenState extends State<GymScreen>
                 icon: Icons.fitness_center,
                 title: l10n.gymEmptyTitle,
                 body: l10n.gymEmptyBody,
+                ctaLabel: l10n.gymLog,
+                ctaIcon: Icons.add,
+                onCta: _create,
               )
             : _list(workouts, theme, l10n),
       ),
@@ -529,7 +570,7 @@ class _GymScreenState extends State<GymScreen>
     final prIds = gymPrWorkoutIds(workouts);
     final tag = localeToTag(Localizations.localeOf(context));
     return ListView.separated(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, fabScrollClearance(context)),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, listEndClearance(context)),
       itemCount: workouts.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (_, i) {

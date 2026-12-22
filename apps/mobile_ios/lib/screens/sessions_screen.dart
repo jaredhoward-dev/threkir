@@ -3,6 +3,8 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../adaptive_width.dart';
+import '../fab_clearance.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
 import '../widgets/error_state.dart';
@@ -15,10 +17,18 @@ import '../screen_names.dart';
 /// row opens the expanded read view. Building/editing lives on web first; the
 /// detail screen's follow-along runner logs a gym_workout into [gymStore].
 class SessionsScreen extends StatefulWidget {
-  const SessionsScreen({super.key, required this.api, required this.gymStore});
+  const SessionsScreen({
+    super.key,
+    required this.api,
+    required this.gymStore,
+    this.views,
+  });
 
   final ApiClient api;
   final LocalGymStore gymStore;
+
+  /// The Gym tab's view chips. Null on its own.
+  final FilterBar? views;
 
   @override
   State<SessionsScreen> createState() => _SessionsScreenState();
@@ -61,29 +71,32 @@ class _SessionsScreenState extends State<SessionsScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return PushedPage(
+    return HubTabBody(
       title: l10n.gymPeerSessions,
-      body: _loading
-          ? PageState(title: l10n.gymPeerSessions, child: ListSkeleton(label: l10n.commonLoading, hasLeading: false))
-          : _error
-              ? PageState(title: l10n.gymPeerSessions, child: AppErrorState(message: l10n.sessionLoadError, onRetry: _load))
-              : _plans.isEmpty
-                  ? PageState(title: l10n.gymPeerSessions, child: EmptyState(
-                      icon: Icons.self_improvement,
-                      title: l10n.sessionEmpty,
-                      body: l10n.sessionEmptyHint,
-                    ))
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.builder(
+      filters: widget.views,
+      onRefresh: _load,
+      body: contentColumn(
+        context,
+        _loading
+            ? ListSkeleton(label: l10n.commonLoading, hasLeading: false)
+            : _error
+                ? AppErrorState(message: l10n.sessionLoadError, onRetry: _load)
+                : _plans.isEmpty
+                    ? EmptyState(
+                        icon: Icons.self_improvement,
+                        title: l10n.sessionEmpty,
+                        body: l10n.sessionEmptyHint,
+                      )
+                    : ListView.builder(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: AppSpace.xl),
-                        itemCount: _plans.length + 1,
-                        itemBuilder: (context, index) => index == 0
-                            ? PageHeader(title: l10n.gymPeerSessions)
-                            : _card(l10n, _plans[index - 1]),
+                        padding: EdgeInsets.only(
+                            top: AppInsets.pageTop,
+                            bottom: listEndClearance(context)),
+                        itemCount: _plans.length,
+                        itemBuilder: (context, index) =>
+                            _card(l10n, _plans[index]),
                       ),
-                    ),
+      ),
     );
   }
 

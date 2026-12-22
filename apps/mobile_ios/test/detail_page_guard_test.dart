@@ -86,7 +86,6 @@ const _titledInBody = <String>{
   'lib/screens/gear_screen.dart',
   'lib/screens/gear_rotations_screen.dart',
   'lib/screens/guided_runs_screen.dart',
-  'lib/screens/gym_records_screen.dart',
   'lib/screens/import_screen.dart',
   'lib/screens/nearby_area_screen.dart',
   'lib/screens/nutrition_targets_screen.dart',

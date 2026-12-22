@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppSearchField,
         AppSemanticColors,
         AppSpace,
+        ChoiceChipOption,
         EmptyState,
         FilterBar,
         FilterToggle,
@@ -20,7 +21,6 @@ import 'package:ui_kit/ui_kit.dart'
         HubTabBody,
         ListSkeleton,
         ListSummary,
-        PrimaryAction,
         SelectionHint,
         showFilterSheet;
 
@@ -49,6 +49,7 @@ import 'explore_screen.dart';
 import 'global_segments_screen.dart';
 import 'route_builder_screen.dart';
 import 'route_detail_screen.dart';
+import '../widgets/tab_view_bar.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 
@@ -136,7 +137,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   /// route or the file picker. Both disable: a second tap during the push
   /// transition stacked a duplicate builder, so saving in the top one popped
   /// onto an empty second one and read as a discarded save.
-  bool _fabBusy = false;
+  bool _actionBusy = false;
   // Set when the initial remote fetch fails or times out. Only surfaced as a
   // full ErrorState when there are no cached routes to fall back on — a stale
   // cache still renders, with the failure shown as a banner instead.
@@ -698,19 +699,19 @@ class RoutesScreenState extends State<RoutesScreen> {
   }
 
   Future<void> _importFile() async {
-    if (_fabBusy) return;
-    setState(() => _fabBusy = true);
+    if (_actionBusy) return;
+    setState(() => _actionBusy = true);
     try {
       await pickAndImportRouteFile(context, widget.routeStore);
     } finally {
-      if (mounted) setState(() => _fabBusy = false);
+      if (mounted) setState(() => _actionBusy = false);
     }
   }
 
   Future<void> _openBuilder() async {
     final api = widget.apiClient;
-    if (api == null || _fabBusy) return;
-    setState(() => _fabBusy = true);
+    if (api == null || _actionBusy) return;
+    setState(() => _actionBusy = true);
     try {
       final created = await Navigator.of(context).push<cm.Route>(
         MaterialPageRoute(
@@ -727,7 +728,7 @@ class RoutesScreenState extends State<RoutesScreen> {
             context, AppLocalizations.of(context).routesSaved(created.name));
       }
     } finally {
-      if (mounted) setState(() => _fabBusy = false);
+      if (mounted) setState(() => _actionBusy = false);
     }
   }
 
@@ -735,7 +736,10 @@ class RoutesScreenState extends State<RoutesScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final show = _show.value;
-    final chrome = _chrome(l10n);
+    RoutesExploreChrome chrome(RoutesShow view) => RoutesExploreChrome(
+          views: ({required last}) => _viewBar(l10n, last: last),
+          showing: show == view,
+        );
     return IndexedStack(
       index: show.index,
       sizing: StackFit.expand,
@@ -746,7 +750,7 @@ class RoutesScreenState extends State<RoutesScreen> {
             key: const PageStorageKey('routes-explore-routes'),
             apiClient: widget.apiClient,
             preferences: widget.preferences,
-            chrome: chrome,
+            chrome: chrome(RoutesShow.routes),
             runStore: widget.runStore,
             initialLayers: const [MapLayerId.routes],
             onBuildRoute: widget.apiClient == null ? null : _openBuilder,
@@ -759,12 +763,7 @@ class RoutesScreenState extends State<RoutesScreen> {
             key: const PageStorageKey('routes-explore-segments'),
             api: widget.apiClient,
             preferences: widget.preferences,
-            chrome: RoutesExploreChrome(
-              menu: RoutesViewMenu(
-                show: show,
-                onSelected: (v) => _show.value = v,
-              ),
-            ),
+            chrome: chrome(RoutesShow.segments),
           )
         else
           const SizedBox.shrink(),
@@ -772,29 +771,23 @@ class RoutesScreenState extends State<RoutesScreen> {
     );
   }
 
-  RoutesExploreChrome _chrome(AppLocalizations l10n) => RoutesExploreChrome(
-        menu: RoutesViewMenu(
-          show: _show.value,
-          onSelected: (v) => _show.value = v,
-          floating: true,
-        ),
-      );
-
-  /// My routes · Explore routes · Explore segments, as one menu naming the
-  /// view on screen (decisions § 2611), on Mine's own row above its search.
-  /// [last] is whether no bar follows it.
-  FilterBar _viewBar({required bool last}) =>
-      FilterBar(
+  /// My routes · Explore · Segments, the chips Races & courses has, at the
+  /// top of every view (decisions § 3162).
+  FilterBar _viewBar(AppLocalizations l10n, {required bool last}) =>
+      tabViewBar<RoutesShow>(
+        context: context,
         key: const ValueKey('routes-view-bar'),
-        padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
-            AppInsets.gutter, last ? AppSpace.xs : 0),
-        views: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: RoutesViewMenu(
-            show: _show.value,
-            onSelected: (v) => _show.value = v,
-          ),
-        ),
+        label: l10n.racesShowGroup,
+        options: [
+          ChoiceChipOption(
+              value: RoutesShow.mine, label: l10n.exploreMapViewMine),
+          ChoiceChipOption(value: RoutesShow.routes, label: l10n.exploreTitle),
+          ChoiceChipOption(
+              value: RoutesShow.segments, label: l10n.runSurfaceTabSegments),
+        ],
+        selected: _show.value,
+        onSelected: (v) => _show.value = v,
+        last: last,
       );
 
   Widget _buildMine(BuildContext context) {
@@ -833,14 +826,11 @@ class RoutesScreenState extends State<RoutesScreen> {
         : mergedRoutes.isEmpty && _syncing
         ? ListSkeleton(label: l10n.commonLoading)
         : mergedRoutes.isEmpty
-          // Names the ways in that are on screen, so the state has no
-          // button of its own; a second Build here showed the one action
-          // twice (issue #1509, decisions § 2662). With an api client the
-          // body says Build and Import: the hub's FAB and the ⋮'s
-          // Import. Without one the FAB is Import and there is no Build
-          // ([_primaryAction]), so the body names Import alone. Public routes
-          // opens Explore, where a runner with no routes of their own goes
-          // next.
+          // Build and Import are behind the ⋮, so the state carries the one
+          // a new runner wants as its button. Without an api client there is
+          // nothing to build against, so that is Import, and the body names
+          // Import alone. Public routes opens Explore, where a runner with no
+          // routes of their own goes next.
           ? EmptyState(
               icon: Icons.route,
               illustration: grisnirWaitingOrNull(),
@@ -848,6 +838,13 @@ class RoutesScreenState extends State<RoutesScreen> {
               body: widget.apiClient == null
                   ? l10n.routesEmptyBodyImportOnly
                   : l10n.routesEmptyBody,
+              ctaLabel: widget.apiClient == null
+                  ? l10n.routesImport
+                  : l10n.routesBuild,
+              ctaIcon: widget.apiClient == null
+                  ? Icons.upload_file
+                  : Icons.add_location_alt,
+              onCta: widget.apiClient == null ? _importFile : _openBuilder,
               footer: TextButton.icon(
                 key: const ValueKey('routes-empty-explore'),
                 icon: const Icon(Icons.explore),
@@ -859,7 +856,7 @@ class RoutesScreenState extends State<RoutesScreen> {
               // Clears the Build FAB and the navigation bar, so the last
               // route's star button can scroll out from under both.
               padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
-                  AppInsets.gutter, fabScrollClearance(context)),
+                  AppInsets.gutter, listEndClearance(context)),
               itemCount: 1 +
                   (emptyAfterFilter ? 1 : routes.length) +
                   (showLoadMore && !emptyAfterFilter ? 1 : 0),
@@ -1046,18 +1043,16 @@ class RoutesScreenState extends State<RoutesScreen> {
             );
 
     // The view row stays over the empty and error states too: it is the way
-    // to Explore. Search and
-    // filters follow only once there is a library to search. Build is the
-    // primary action only while Mine is showing.
+    // to Explore. Search and filters follow only once there is a library to
+    // search.
     return HubTabBody(
       title: l10n.fitnessRunsRoutes,
-      primary: _show.value == RoutesShow.mine ? _primaryAction(l10n) : null,
       menu: _routeMenu(l10n),
       filters: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _viewBar(last: mergedRoutes.isEmpty),
+          _viewBar(l10n, last: mergedRoutes.isEmpty),
           if (mergedRoutes.isNotEmpty) _filterBar(theme, l10n),
         ],
       ),
@@ -1237,10 +1232,19 @@ class RoutesScreenState extends State<RoutesScreen> {
             : null,
       );
 
-  /// Import, while Build is the primary action: taken now and then, so it is
-  /// behind the hub's ⋮ as on Runs and Races. A pull syncs the list.
+  /// Build and Import, behind the hub's ⋮ as every Fitness tab's actions
+  /// are. Without an api client there is nothing to build against. A pull
+  /// syncs the list.
   List<HubMenuItem> _routeMenu(AppLocalizations l10n) => [
-        if (widget.apiClient != null && _show.value == RoutesShow.mine)
+        if (_show.value == RoutesShow.mine) ...[
+          if (widget.apiClient != null)
+            HubMenuItem(
+              itemKey: const ValueKey('routes-build-action'),
+              label: l10n.routesBuild,
+              description: l10n.routesBuildDescription,
+              icon: Icons.add_location_alt,
+              onSelected: _openBuilder,
+            ),
           HubMenuItem(
             itemKey: const ValueKey('routes-import-action'),
             label: l10n.routesImport,
@@ -1248,22 +1252,8 @@ class RoutesScreenState extends State<RoutesScreen> {
             icon: Icons.upload_file,
             onSelected: _importFile,
           ),
+        ],
       ];
-
-  /// Build, with Import in the menu. Without an api client there is
-  /// nothing to build against, so Import is the primary action.
-  PrimaryAction _primaryAction(AppLocalizations l10n) => widget.apiClient ==
-          null
-      ? PrimaryAction(
-          label: l10n.routesImport,
-          icon: Icons.upload_file,
-          onPressed: _fabBusy ? null : _importFile,
-        )
-      : PrimaryAction(
-          label: l10n.routesBuild,
-          icon: Icons.add_location_alt,
-          onPressed: _fabBusy ? null : _openBuilder,
-        );
 }
 
 double _shownM(cm.Route r) =>

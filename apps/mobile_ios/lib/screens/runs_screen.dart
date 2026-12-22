@@ -18,13 +18,11 @@ import 'package:ui_kit/ui_kit.dart'
         HubSelection,
         HubTabBody,
         ListSummary,
-        PrimaryAction,
         SelectionHint,
         SheetScaffold,
         buildChoiceChip,
         showFilterSheet;
 
-import '../health_consent_gate.dart';
 import '../widgets/grisnir_moments.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
@@ -50,9 +48,6 @@ import '../social_service.dart';
 import '../settings_sync.dart';
 import '../widgets/activity_timeline_list.dart';
 import '../widgets/error_state.dart';
-import '../widgets/gym_compose_sheet.dart';
-import '../widgets/log_sheet.dart';
-import '../widgets/nutrition_log_sheet.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/single_flight.dart';
 import 'add_run_screen.dart';
@@ -108,20 +103,9 @@ class RunsScreen extends StatefulWidget {
   /// clutters and overflows the Runs AppBar.
   final bool showSyncActions;
 
-
-  /// When false the screen renders no add FAB of its own. The Fitness hub's
-  /// History tab passes false: its add is the cross-modal run / lift / meal
-  /// picker, which is exactly what the shell's centre Log button one row below
-  /// already opens — two "+" buttons on screen at once for one action. Every
-  /// other mount's add is modality-specific, so it keeps its FAB.
-  final bool showAddFab;
-
-  /// Whether the shell's centre button is the run's: one tap opens the
-  /// recorder, and it is captioned for the default activity ("Run", "Ride",
-  /// ...) rather than "Log", so the empty state has to name it that way. The
-  /// host knows, because it is the one that can see whether lifts or meals
-  /// exist; this screen's Runs-only mount cannot.
-  final bool centreOpensRecorder;
+  /// When false the screen offers nothing in the hub's ⋮. The Fitness hub's
+  /// History tab passes false: each modality's own tab holds its add.
+  final bool showMenu;
 
   const RunsScreen({
     super.key,
@@ -135,8 +119,7 @@ class RunsScreen extends StatefulWidget {
     this.foodStore,
     this.showKindChips = true,
     this.showSyncActions = true,
-    this.showAddFab = true,
-    this.centreOpensRecorder = false,
+    this.showMenu = true,
   });
 
   @override
@@ -1036,8 +1019,7 @@ class _RunsScreenState extends State<RunsScreen>
       title: _timelineMode ? l10n.navHistory : l10n.fitnessTabRuns,
       filters: _timelineMode || totalCount == 0 ? null : _searchBar(l10n),
       actions: _runActions(l10n),
-      primary: widget.showAddFab ? _addAction(l10n) : null,
-      menu: widget.showAddFab && _addKind == _HistoryKind.run
+      menu: widget.showMenu && (!_timelineMode || _kind == _HistoryKind.run)
           ? _runMenu(l10n)
           : const [],
       selection: _selecting ? _selection(l10n) : null,
@@ -1196,10 +1178,6 @@ class _RunsScreenState extends State<RunsScreen>
         },
       );
 
-  /// What the add affordance adds into: the active timeline chip, or a run
-  /// on the plain run list (a run-only mount has no chips).
-  _HistoryKind get _addKind => _timelineMode ? _kind : _HistoryKind.run;
-
   /// Adding a run after the fact and importing history are occasional jobs,
   /// and the shell's centre button one row below already records a run, so
   /// on a run list they are behind the hub's ⋮ rather than a FAB over
@@ -1220,92 +1198,6 @@ class _RunsScreenState extends State<RunsScreen>
           onSelected: _openImport,
         ),
       ];
-
-  /// The add affordance follows the active timeline chip, mirroring web
-  /// `/history`: the cross-modal All view opens a run / lift / meal picker; a
-  /// lift or meal tab adds straight into that modality beside its "View all"
-  /// link. Those add into a modality the shell's centre button does not
-  /// cover, so they keep the FAB; a run has none, and goes to [_runMenu].
-  PrimaryAction? _addAction(AppLocalizations l10n) {
-    final (String, String, VoidCallback)? add = switch (_addKind) {
-      _HistoryKind.all => (l10n.logSheetTitle, l10n.historyLogTooltip, _openLogPicker),
-      _HistoryKind.run => null,
-      _HistoryKind.lift => (l10n.logLift, l10n.historyLogTooltip, _openAddLift),
-      _HistoryKind.meal => (l10n.logFood, l10n.historyLogTooltip, _openAddMeal),
-    };
-    if (add == null) return null;
-    final (label, tooltip, onPressed) = add;
-    return PrimaryAction(
-      label: label,
-      icon: Icons.add,
-      tooltip: tooltip,
-      onPressed: onPressed,
-    );
-  }
-
-  /// All-view add: a run / lift / meal picker (the same sheet the home Log FAB
-  /// uses), then route into that modality's one-shot composer. Reuses the
-  /// most-recently-logged ordering and records the pick so the MRU stays
-  /// honest across both entry points.
-  Future<void> _openLogPicker() async {
-    final action = await showLogSheet(
-      context: context,
-      recent: logActionFromWire(widget.preferences.lastLogType),
-      hidden: hiddenLogActions(
-        gymShown: widget.preferences.gymShown(hasData: _hasLift),
-        nutritionShown: widget.preferences.nutritionShown(hasData: _hasMeal),
-      ),
-    );
-    if (action == null || !mounted) return;
-    await widget.preferences.setLastLogType(action.wire);
-    switch (action) {
-      case LogAction.run:
-        _openAddRun();
-      case LogAction.lift:
-        await _openAddLift();
-      case LogAction.food:
-        await _openAddMeal();
-    }
-  }
-
-  Future<void> _openAddLift() async {
-    final store = widget.gymStore;
-    if (store == null) return;
-    final saved = await showGymComposeSheet(
-      context: context,
-      store: store,
-      suggestions: gymExerciseSuggestions(store.workouts),
-    );
-    if (saved == true) await _drainModalitySync(store.syncWithServer);
-  }
-
-  Future<void> _openAddMeal() async {
-    final store = widget.foodStore;
-    if (store == null) return;
-    // A food log is health data, kept only with consent (decisions § 2514).
-    if (!await ensureFoodLogConsent(context,
-            api: widget.apiClient,
-            settingsSync: widget.settingsSync,
-            preferences: widget.preferences) ||
-        !mounted) {
-      return;
-    }
-    final saved = await showNutritionLogSheet(context: context, store: store);
-    if (saved == true) await _drainModalitySync(store.syncWithServer);
-  }
-
-  /// Best-effort drain of a just-logged lift / meal to the server (the local
-  /// store already notified, so the timeline updated regardless). Layered
-  /// resilience: a failure leaves the row pending for the next sync trigger.
-  Future<void> _drainModalitySync(Future<void> Function(ApiClient) sync) async {
-    final api = widget.apiClient;
-    if (api == null || api.userId == null) return;
-    try {
-      await sync(api);
-    } catch (e) {
-      debugPrint('History log sync failed: $e');
-    }
-  }
 
   void _openAddRun() {
     Navigator.push(
@@ -1523,12 +1415,10 @@ class _RunsScreenState extends State<RunsScreen>
         icon: Icons.directions_run,
         illustration: grisnirWaitingOrNull(),
         title: l10n.historyEmptyTitle,
-        body: widget.centreOpensRecorder
-            ? l10n.historyEmptyBodyRunPrimary(activityTypeLabel(
-                l10n,
-                ActivityType.fromName(widget.preferences.defaultActivityType),
-              ))
-            : l10n.historyEmptyBody,
+        body: l10n.historyEmptyBodyRunPrimary(activityTypeLabel(
+          l10n,
+          ActivityType.fromName(widget.preferences.defaultActivityType),
+        )),
         ctaLabel: l10n.historyAddPastRun,
         onCta: _openAddRun,
       );
@@ -1546,9 +1436,7 @@ class _RunsScreenState extends State<RunsScreen>
         onTapRun: _openActivityRun,
         onTapLift: _openActivityLift,
         onRefresh: () => pullToRefresh(_refreshAll),
-        endPadding: widget.showAddFab && _addKind != _HistoryKind.run
-            ? fabScrollClearance(context)
-            : listEndClearance(context),
+        endPadding: listEndClearance(context),
       );
       content = contentColumn(context, content);
     } else {
@@ -1645,7 +1533,6 @@ class _RunsScreenState extends State<RunsScreen>
               preferences: widget.preferences,
               settingsSync: widget.settingsSync,
               social: widget.social,
-              centreOpensRecorder: widget.centreOpensRecorder,
             ),
           ),
         );

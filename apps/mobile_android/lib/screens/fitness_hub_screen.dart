@@ -5,7 +5,6 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../crash_context.dart';
-import '../fab_clearance.dart';
 import '../shell_back.dart';
 import '../fitness_surface_requests.dart' show FitnessHubViews;
 import '../l10n/gen/app_localizations.dart';
@@ -47,14 +46,12 @@ import 'runs_screen.dart';
 /// The hub is a ui_kit `RootPage.tabbed`, as the Social hub is: the hub's
 /// name ([fitnessHubTitle], the label the bottom nav shows) in a large title
 /// over the strip, which collapses into a compact bar as a tab scrolls (or
-/// as soon as Explore's map shows, which never scrolls it), and the one
-/// FAB: every tab body is a ui_kit `HubTabBody`, which inside the hub's
+/// as soon as Explore's map shows, which never scrolls it): every tab body is a ui_kit `HubTabBody`, which inside the hub's
 /// [HubTabScope] draws no app bar or title of its own, puts its
-/// secondary actions in its control row and hands its primary action to the
-/// hub, which shows the active tab's as its FAB (issue #1374). A tab's
-/// occasional actions go to the hub's ⋮ at the end of the title row, one
-/// (Races' Add a race) or several (Runs' Add past run and Import), so every
-/// tab offers them in the same place (decisions § 2959). One strip in
+/// filters in its control row and hands its actions to the hub's ⋮ at the end
+/// of the title row. No tab has a FAB: Log workout, Log food, New plan and
+/// Build are menu rows like Runs' Add past run, so every tab offers what it
+/// can do in the same place (decisions § 2959, § 3162). One strip in
 /// every configuration: gym and food join the same row rather than stacking a
 /// second strip inside Runs.
 ///
@@ -179,7 +176,6 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
   late final TabSetController<FitnessTab> _tabSet;
   TabController get _controller => _tabSet.controller;
   List<FitnessTab> get _tabs => _tabSet.tabs;
-  late bool _centreOpensRecorder;
   late final RaceService _raceService = RaceService();
   final _actions = HubPrimaryActions();
 
@@ -220,7 +216,6 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
   @override
   void initState() {
     super.initState();
-    _centreOpensRecorder = _resolveCentreOpensRecorder();
     _tabSet = TabSetController(
       vsync: this,
       tabs: _visibleTabs(),
@@ -248,12 +243,6 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
   List<FitnessTab> _visibleTabs() =>
       fitnessHubTabs(gymShown: _gymShown, nutritionShown: _nutritionShown);
 
-  bool _resolveCentreOpensRecorder() => runIsPrimaryLogAction(
-        keepRunPrimary: widget.preferences.keepRunPrimary,
-        gymShown: _gymShown,
-        nutritionShown: _nutritionShown,
-      );
-
   /// The notifier follows the controller once the set has changed: a hidden
   /// tab falls back to the first, and a tap still animating keeps the tab it
   /// was moving to, which the notifier had not been told yet.
@@ -264,12 +253,8 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
   /// would reset the strip's animation for nothing.
   void _onVisibilityInputs() {
     final next = _visibleTabs();
-    final opensRecorder = _resolveCentreOpensRecorder();
-    final tabsChanged = !listEquals(next, _tabs);
-    if (!tabsChanged && opensRecorder == _centreOpensRecorder) return;
+    if (listEquals(next, _tabs)) return;
     setState(() {
-      _centreOpensRecorder = opensRecorder;
-      if (!tabsChanged) return;
       _tabSet.update(next, fallback: next.first);
       _settleSelection();
     });
@@ -346,11 +331,6 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
         for (final t in _tabs)
           HubTabScope(tab: t, actions: _actions, child: _body(t, l10n)),
       ],
-      floatingActionButtonLocation: pageFabLocation(context),
-      floatingActionButton: ValueListenableBuilder<FitnessTab>(
-        valueListenable: _tab,
-        builder: (_, tab, _) => HubFab(actions: _actions, tab: tab),
-      ),
     );
   }
 
@@ -374,12 +354,8 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
             foodStore: widget.foodStore,
             showKindChips: false,
             showSyncActions: _ownsSyncActions(tab),
-            centreOpensRecorder: _centreOpensRecorder,
-            // The shell's centre Log button, one row below this tab, already
-            // opens the cross-modal run / lift / meal picker this tab's own
-            // FAB opened. The modality tabs keep theirs — those add into one
-            // modality, which the shell's picker does not.
-            showAddFab: false,
+            // Each modality's own tab, and Today's ⋮, hold its add.
+            showMenu: false,
           ),
         FitnessTab.runs => RunsScreen(
             key: const PageStorageKey('fitness-runs'),
@@ -390,7 +366,6 @@ class _FitnessHubScreenState extends State<FitnessHubScreen>
             settingsSync: widget.settingsSync,
             social: widget.social,
             showSyncActions: _ownsSyncActions(tab),
-            centreOpensRecorder: _centreOpensRecorder,
           ),
         // These three keep no state alive of their own, and a TabBarView page
         // is disposed once it scrolls out of view: without the wrapper a tab

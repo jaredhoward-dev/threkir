@@ -1,9 +1,8 @@
-// The centre button's lift and food journeys, driven through the real shell
-// with the real Gym and Nutrition screens and their real composers inside it.
+// The lift and food journeys, driven through the real shell with the real Gym
+// and Nutrition screens and their real composers inside it.
 //
-// home_screen_test.dart pins where each Log action lands, and the composer
-// suites mount each sheet alone, so nothing walked a lift or a meal from the
-// centre button to the saved row on screen. These tests own that seam: they
+// The composer suites mount each sheet alone, so nothing else walks a lift or
+// a meal from the tab's ⋮ to the saved row on screen. These tests own that seam: they
 // only tap what a person taps, and assert what they see and what the store
 // now holds.
 import 'dart:async';
@@ -224,20 +223,7 @@ void main() {
         : controller.initialPage.toDouble();
   }
 
-  /// The shell's centre button. Gym's own add is a FloatingActionButton too,
-  /// so the type alone matches two on that tab; the centre one is the only
-  /// FAB under the shell's manually triggered tooltip.
-  Finder centreButton() => find.descendant(
-      of: find.byWidgetPredicate((w) =>
-          w is Tooltip && w.triggerMode == TooltipTriggerMode.manual),
-      matching: find.byType(FloatingActionButton));
-
-  /// An item on the open fan. Nutrition's own add carries the same "Log
-  /// food" tooltip, so the item is read off the fan alone.
-  Finder fanItem(String label) => find.descendant(
-      of: find.byWidgetPredicate(
-          (w) => w.runtimeType.toString() == '_LogSpeedDial'),
-      matching: find.byTooltip(label));
+  Finder centreButton() => find.byType(FloatingActionButton);
 
   Future<void> settle(WidgetTester tester) async {
     await tester.pump();
@@ -245,19 +231,25 @@ void main() {
     tester.takeException(); // LiveRunMap tile-fetch noise on the Run page
   }
 
-  Future<void> openFan(WidgetTester tester) async {
-    await tester.tap(centreButton());
+  Future<void> openHubTab(WidgetTester tester, String label) async {
+    await tester.tap(find.descendant(
+        of: find.byType(NavigationBar), matching: find.text('Fitness')));
     await settle(tester);
-    expect(fanItem('Log run'), findsOneWidget,
-        reason: 'with a second modality shown the centre tap fans the menu');
+    final tab =
+        find.descendant(of: find.byType(TabBar), matching: find.text(label));
+    await tester.ensureVisible(tab);
+    await tester.tap(tab);
+    await settle(tester);
+    // The tab change animates after the page settles.
+    await tester.pump(const Duration(milliseconds: 400));
   }
 
-  Future<void> pick(WidgetTester tester, String label) async {
-    await openFan(tester);
-    await tester.tap(fanItem(label));
+  /// Opens the hub's ⋮ and picks [label].
+  Future<void> pickAction(WidgetTester tester, String label) async {
+    await tester.tap(find.byKey(const Key('hub-menu')));
     await settle(tester);
-    // A tab change inside the hub animates after the page settles.
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text(label).last);
+    await settle(tester);
   }
 
   /// The composer pops once its save returns, which is real-loop work behind
@@ -275,14 +267,10 @@ void main() {
     expect(sheet, findsNothing, reason: 'the composer closes after its save');
   }
 
-  /// Gym's own add, the composer it opens, one exercise with one set, Save.
+  /// The Gym tab's Log workout, the composer it opens, one exercise with one set, Save.
   /// Returns once the store has written the workout and the composer is gone.
   Future<void> logALift(WidgetTester tester, LocalGymStore gymStore) async {
-    // The Gym tab's add is the hub's FAB (issue #1374), not drawn inside it.
-    final add = find.widgetWithText(FloatingActionButton, 'Log workout');
-    expect(add, findsOneWidget);
-    await tester.tap(add);
-    await settle(tester);
+    await pickAction(tester, 'Log workout');
     expect(find.byType(GymComposeSheet), findsOneWidget);
 
     // Title, exercise name, reps, weight — the composer's field order.
@@ -303,13 +291,10 @@ void main() {
     await waitForSheetToClose(tester, find.byType(GymComposeSheet));
   }
 
-  /// Nutrition's own add, the manual entry, Add. Returns once the store has
+  /// The Nutrition tab's Log food, the manual entry, Add. Returns once the store has
   /// written the entry and the composer is gone.
   Future<void> logAMeal(WidgetTester tester, LocalFoodStore foodStore) async {
-    final add = find.widgetWithText(FloatingActionButton, 'Log food');
-    expect(add, findsOneWidget);
-    await tester.tap(add);
-    await settle(tester);
+    await pickAction(tester, 'Log food');
     expect(find.byType(NutritionLogSheet), findsOneWidget);
 
     await tester.tap(find.text('Enter manually'));
@@ -339,12 +324,12 @@ void main() {
     tester.takeException();
   }
 
-  group('logging a lift from the centre button', () {
-    testWidgets('Log lift, the Gym tab, its composer, and the saved workout',
+  group('logging a lift', () {
+    testWidgets('the Gym tab, its composer, and the saved workout',
         (tester) async {
       final s = await pumpShell(tester, showGym: true);
 
-      await pick(tester, 'Log lift');
+      await openHubTab(tester, 'Gym');
       expect(shellPage(tester), 1, reason: 'Gym is a tab of the Fitness hub');
       expect(find.byType(GymScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget,
@@ -369,13 +354,14 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('after a lift, Log run lands on the start screen',
+    testWidgets('after a lift, the centre button lands on the start screen',
         (tester) async {
       final s = await pumpShell(tester, showGym: true);
-      await pick(tester, 'Log lift');
+      await openHubTab(tester, 'Gym');
       await logALift(tester, s.gymStore);
 
-      await pick(tester, 'Log run');
+      await tester.tap(centreButton());
+      await settle(tester);
       expect(shellPage(tester), 2);
       expect(
           find.descendant(
@@ -389,13 +375,13 @@ void main() {
     });
   });
 
-  group('logging a meal from the centre button', () {
-    testWidgets('Log food, the Nutrition tab, its composer, and the saved meal',
+  group('logging a meal', () {
+    testWidgets('the Nutrition tab, its composer, and the saved meal',
         (tester) async {
       final s =
           await pumpShell(tester, showNutrition: true, api: _ConsentedApi());
 
-      await pick(tester, 'Log food');
+      await openHubTab(tester, 'Nutrition');
       expect(shellPage(tester), 1);
       expect(find.byType(NutritionScreen), findsOneWidget);
       expect(find.byType(NavigationBar), findsOneWidget);
@@ -424,26 +410,11 @@ void main() {
       await unmount(tester);
     });
 
-    testWidgets('from Gym, Log food moves the hub to Nutrition',
-        (tester) async {
-      await pumpShell(tester, showGym: true, showNutrition: true);
-      await pick(tester, 'Log lift');
-      expect(find.byType(GymScreen), findsOneWidget);
-
-      await pick(tester, 'Log food');
-      expect(shellPage(tester), 1, reason: 'the same hub, another tab');
-      expect(find.byType(NutritionScreen), findsOneWidget);
-      // The hub's tab label only: the tab draws no title bar of its own.
-      expect(find.text('Nutrition'), findsOneWidget);
-      expect(find.textContaining('already on'), findsNothing);
-
-      await unmount(tester);
-    });
   });
 
   group('the first lift of a runner whose Gym is hidden', () {
-    testWidgets('the welcome link, a logged lift, and the centre button now '
-        'offers it', (tester) async {
+    testWidgets('the welcome link, a logged lift, and the centre button still '
+        'only starts a run', (tester) async {
       final s = await pumpShell(tester);
       expect(s.prefs.showGym, isNull);
 
@@ -464,59 +435,9 @@ void main() {
       expect(s.gymStore.workouts, hasLength(1));
       expect(s.gymStore.workouts.single.syncState, SyncState.pendingCreate);
 
-      // The centre button no longer goes straight to the recorder: there is
-      // a lift to log as well, so it fans the menu with Log lift on it.
-      expect(
-          find.descendant(
-              of: find.byType(NavigationBar), matching: find.text('Run')),
-          findsNothing);
-      await openFan(tester);
-      expect(fanItem('Log lift'), findsOneWidget);
-
-      await unmount(tester);
-    });
-  });
-
-  group('closing the fan', () {
-    testWidgets('back on Home closes the fan and stays in the app',
-        (tester) async {
-      final exits = <String>[];
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          if (call.method == 'SystemNavigator.pop') exits.add(call.method);
-          return null;
-        },
-      );
-      addTearDown(() => tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, null));
-      await pumpShell(tester, showGym: true);
-
-      await openFan(tester);
-      await tester.binding.handlePopRoute();
+      await tester.tap(centreButton());
       await settle(tester);
-
-      expect(fanItem('Log run'), findsNothing);
-      expect(exits, isEmpty, reason: 'back closed the fan, not the app');
-      expect(shellPage(tester), 0);
-
-      await unmount(tester);
-    });
-
-    testWidgets('back on Gym closes the fan and leaves Gym showing',
-        (tester) async {
-      await pumpShell(tester, showGym: true);
-      await pick(tester, 'Log lift');
-      expect(shellPage(tester), 1);
-
-      await openFan(tester);
-      await tester.binding.handlePopRoute();
-      await settle(tester);
-
-      expect(fanItem('Log run'), findsNothing);
-      expect(shellPage(tester), 1,
-          reason: 'one back closes the fan; it does not also walk Home');
-      expect(find.byType(GymScreen), findsOneWidget);
+      expect(shellPage(tester), 2);
 
       await unmount(tester);
     });

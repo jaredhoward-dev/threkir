@@ -1239,12 +1239,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navSettings => '設定';
 
   @override
-  String get navLog => '記録';
-
-  @override
-  String get logA11yLabel => 'アクティビティを記録';
-
-  @override
   String get navStartRun => 'ラン開始';
 
   @override
@@ -1276,9 +1270,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'ジムを表示しました';
-
-  @override
-  String get logModalityShownNutrition => '栄養を表示しました';
 
   @override
   String get navRecording => '記録中';
@@ -1434,36 +1425,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get editProfileSaveFailed => 'プロフィールを保存できませんでした。もう一度お試しください。';
 
   @override
-  String get logSheetTitle => '記録';
-
-  @override
-  String get logRun => 'ランを記録';
-
-  @override
-  String get logLift => '筋トレを記録';
-
-  @override
-  String get logFood => '食事を記録';
-
-  @override
-  String get prefsKeepRunPrimary => 'ランを主要操作にする';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      '中央のボタンをタップしてランを開始します。ジムと栄養が非表示の間はもともと有効です。長押しすると常に記録メニューが開きます';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'ジムと栄養が非表示の間はオンです。どちらかを表示すると選べます';
-
-  @override
   String get prefsSectionModalities => 'ジムと栄養';
 
   @override
   String get prefsShowGym => 'ジムを表示';
 
   @override
-  String get prefsShowGymSubtitle => 'ジムタブ、「筋トレを記録」、ホームの筋トレ記録を表示します';
+  String get prefsShowGymSubtitle => 'ジムタブ、「ワークアウトを記録」、ホームの筋トレ記録を表示します';
 
   @override
   String get prefsShowNutrition => '栄養を表示';
@@ -3102,9 +3070,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'ラン・筋トレ・食事を記録';
-
-  @override
   String historyLoadMore(int count) {
     return 'さらに$count件読み込む';
   }
@@ -3154,9 +3119,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'まだランがありません';
-
-  @override
-  String get historyEmptyBody => '「記録」をタップしてランを記録するか、すでに走ったランを追加しましょう';
 
   @override
   String get historyFilterAll => 'すべて';
@@ -4106,6 +4068,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routesBuild => '作成';
+
+  @override
+  String get routesBuildDescription => '地図上でルートを描きます';
 
   @override
   String get routesImport => 'インポート';
@@ -6808,6 +6773,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get plansNewPlan => '新しいプラン';
+
+  @override
+  String get plansNewPlanDescription => 'レースや目標に向けたトレーニング';
 
   @override
   String plansDeleteTitle(String name) {
@@ -12867,6 +12835,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymLog => 'ワークアウトを記録';
 
   @override
+  String get gymLogDescription => '種目、セット、重量を記録します';
+
+  @override
   String get gymUntitled => '無題のワークアウト';
 
   @override
@@ -13217,6 +13188,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymRoutineNew => '新しいルーティン';
 
   @override
+  String get gymRoutineNewDescription => '繰り返し使えるワークアウト';
+
+  @override
   String get gymRoutineBack => 'ルーティンに戻る';
 
   @override
@@ -13306,6 +13280,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymLibraryLink => 'ライブラリ';
+
+  @override
+  String get gymLibraryLinkDescription => 'ほかの人が共有したルーティン';
 
   @override
   String get gymLibraryTitle => '公開ルーティンライブラリ';
@@ -13571,6 +13548,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nutritionLogFood => '食事を記録';
+
+  @override
+  String get nutritionLogFoodDescription => '食べたものや飲んだものを追加します';
 
   @override
   String get nutritionLogFromPhoto => '写真から記録';
@@ -17869,6 +17849,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get segmentCatalogueMap => '地図';
 
   @override
+  String get segmentCatalogueMapDescription => 'セグメントを地図で見ます';
+
+  @override
   String get segmentCatalogueBrowseAll => 'すべて見る';
 
   @override
@@ -22147,6 +22130,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksBrowseLink => '公園コース';
 
   @override
+  String get parksBrowseLinkDescription => 'いつでも走れるコース';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n周');
     return '$_temp0';
@@ -23939,18 +23925,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreWhichPark => 'どの公園ですか？';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view、表示を切り替え';
-  }
-
-  @override
   String get exploreMapViewMine => 'マイルート';
 
   @override
   String get exploreMapViewRoutes => 'ルートを探す';
-
-  @override
-  String get exploreMapViewSegments => 'セグメントを探す';
 
   @override
   String get exploreMapBackToMap => '地図に戻る';

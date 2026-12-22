@@ -2,6 +2,8 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../adaptive_width.dart';
+import '../fab_clearance.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -9,7 +11,6 @@ import '../local_gym_store.dart';
 import '../local_routine_store.dart';
 import '../social_service.dart';
 import '../widgets/pending_sync_banner.dart';
-import '../widgets/surface_peer_strip.dart';
 import '../widgets/routine_builder_sheet.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions;
 import 'routine_detail_screen.dart';
@@ -18,9 +19,7 @@ import '../screen_names.dart';
 
 /// The routine library — mirrors web `/gym/routines`. Authored routines,
 /// most-recently-modified first; tap → detail. The `New routine` action opens
-/// the builder. Self-hiding empty state matches web (no library row in the gym
-/// screen until a routine exists; the screen itself is reached from the gym
-/// AppBar's Routines action only once one is created OR via the builder).
+/// the builder. The Gym tab's Gym routines view.
 ///
 /// Reads + writes route through [LocalRoutineStore] (offline-first); a
 /// best-effort server fetch overlays the latest routines on mount and pending
@@ -37,12 +36,21 @@ class RoutineLibraryScreen extends StatefulWidget {
   /// offer the publish-as-club-template control. Omitting it hides publishing.
   final SocialService? social;
 
+  /// The Gym tab's view chips. Null on its own.
+  final FilterBar? views;
+
+  /// Whether this is the Gym tab's showing view; only then does its menu go
+  /// to the hub's ⋮.
+  final bool showing;
+
   const RoutineLibraryScreen({
     super.key,
     required this.api,
     required this.store,
     required this.gymStore,
     this.social,
+    this.views,
+    this.showing = true,
   });
 
   @override
@@ -50,7 +58,6 @@ class RoutineLibraryScreen extends StatefulWidget {
 }
 
 class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
-  bool _refreshing = false;
   bool _isOnline = true;
 
   @override
@@ -76,7 +83,6 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
       if (mounted) setState(() => _isOnline = false);
       return;
     }
-    setState(() => _refreshing = true);
     try {
       final fresh = await api.fetchGymRoutines(limit: 100);
       final hydrated =
@@ -127,7 +133,7 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
       _isOnline = false;
       debugPrint('routine_library_screen: refresh failed, using cache: $e');
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted) setState(() {});
     }
   }
 
@@ -184,65 +190,44 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final routines = widget.store.routines;
-    return PushedPage(
+    return HubTabBody(
       title: l10n.gymRoutineTitle,
-      actions: [
-        AppBarAction(
-          label: l10n.gymRoutineNew,
-          icon: const Icon(Icons.add),
-          onPressed: _refreshing ? null : _create,
-        ),
+      filters: widget.views,
+      menu: [
+        if (widget.showing) ...[
+          HubMenuItem(
+            itemKey: const Key('routinesMenuNew'),
+            label: l10n.gymRoutineNew,
+            description: l10n.gymRoutineNewDescription,
+            icon: Icons.add,
+            onSelected: _create,
+          ),
+          HubMenuItem(
+            itemKey: const Key('routinesMenuLibrary'),
+            label: l10n.gymLibraryLink,
+            description: l10n.gymLibraryLinkDescription,
+            icon: Icons.public,
+            onSelected: _openPublicLibrary,
+          ),
+        ],
       ],
-      // The heading, the peer strip and the sync banner scroll away with
-      // the routines, so at large text they never leave the list no room.
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  PageHeader(title: l10n.gymRoutineTitle),
-                  // The public routine library was an icon-only
-                  // `Icons.public` glyph whose name lived in a tooltip; web
-                  // renders it as a labelled link in the routines header
-                  // (#666 I8).
-                  SurfacePeerStrip(
-                    label: l10n.gymRoutineTitle,
-                    peers: [
-                      SurfacePeer(label: l10n.gymRoutineTitle),
-                      SurfacePeer(
-                        label: l10n.gymLibraryLink,
-                        onTap: _openPublicLibrary,
-                      ),
-                    ],
-                  ),
-                  PendingSyncBanner(
-                    api: widget.api,
-                    isOnline: _isOnline,
-                    stores: [widget.store],
-                  ),
-                ],
-              ),
-            ),
-            if (routines.isEmpty)
-              // EmptyState scrolls itself, so it fills what the heading
-              // leaves rather than being measured.
-              SliverFillRemaining(
-                child: EmptyState(
-                  icon: Icons.list_alt,
-                  title: l10n.gymRoutineEmptyTitle,
-                  body: l10n.gymRoutineEmptyBody,
-                  ctaLabel: l10n.gymRoutineNew,
-                  onCta: _create,
-                ),
+      banner: PendingSyncBanner(
+        api: widget.api,
+        isOnline: _isOnline,
+        stores: [widget.store],
+      ),
+      onRefresh: _refresh,
+      body: contentColumn(
+        context,
+        routines.isEmpty
+            ? EmptyState(
+                icon: Icons.list_alt,
+                title: l10n.gymRoutineEmptyTitle,
+                body: l10n.gymRoutineEmptyBody,
+                ctaLabel: l10n.gymRoutineNew,
+                onCta: _create,
               )
-            else
-              _list(routines, theme, l10n),
-          ],
-        ),
+            : _list(routines, theme, l10n),
       ),
     );
   }
@@ -250,9 +235,9 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
   Widget _list(
       List<StoredRoutine> routines, ThemeData theme, AppLocalizations l10n) {
     final tag = localeToTag(Localizations.localeOf(context));
-    return SliverPadding(
-      padding: const EdgeInsets.all(16),
-      sliver: SliverList.separated(
+    return ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, listEndClearance(context)),
         itemCount: routines.length,
         separatorBuilder: (_, _) => const SizedBox(height: 8),
         itemBuilder: (_, i) {
@@ -271,7 +256,6 @@ class _RoutineLibraryScreenState extends State<RoutineLibraryScreen> {
             ),
           );
         },
-      ),
     );
   }
 }

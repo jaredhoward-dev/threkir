@@ -91,25 +91,6 @@ class SplitPaceMode {
   static String coerce(String? raw) => all.contains(raw) ? raw! : split;
 }
 
-/// Whether the centre Log button's tap starts a run outright rather than
-/// fanning the three capture actions.
-///
-/// Derived from data presence, like every other §63 self-hiding rule: until
-/// a lift or a meal has been logged the fan has nothing to choose between,
-/// so it costs a pure runner a tap and an animation on every single run —
-/// which is the downgrade `multi_modal.md § Protect the core runner` says
-/// that runner must never take. [keepRunPrimary] is the explicit override,
-/// for someone who logs other modalities and still wants the one-tap start.
-///
-/// The fan stays reachable either way: the Log button's long-press always
-/// opens it, and Fitness → Gym / Nutrition are always-present destinations.
-bool runIsPrimaryLogAction({
-  required bool keepRunPrimary,
-  required bool gymShown,
-  required bool nutritionShown,
-}) =>
-    keepRunPrimary || (!gymShown && !nutritionShown);
-
 /// Whether a non-running modality (Gym, Nutrition) is surfaced on mobile —
 /// its Fitness hub tab, its Log action, its Home cards.
 ///
@@ -236,18 +217,6 @@ class Preferences extends ChangeNotifier {
   // 'kg' (default) | 'lbs'. Storage stays canonical kg — this only
   // changes how the number is shown and parsed.
   static const _kWeightUnit = 'weight_unit';
-  // Phase 4 multi-modal nav (multi_modal.md § "Protect the core runner").
-  // When true, the centre Log button starts a run on a single tap (the
-  // one-tap primary action a pure runner relies on) and long-press opens
-  // the full Log sheet; when false (default) tap opens the sheet and
-  // long-press repeats the last logged modality. Per-device, never synced —
-  // a nav-shape choice, not a roaming account preference.
-  static const _kKeepRunPrimary = 'keep_run_primary';
-  // The capture type the user last logged via the Log button —
-  // 'run' | 'lift' | 'meal' | 'snack'. Drives both the long-press
-  // repeat-last gesture and the Log sheet's most-recent-floats-to-top
-  // ordering. Per-device.
-  static const _kLastLogType = 'last_log_type';
   // Mirror the universal `show_gym` / `show_nutrition` settings-bag keys.
   // Absent = no explicit choice, resolved by [modalityShown].
   static const _kShowGym = 'show_gym';
@@ -326,8 +295,6 @@ class Preferences extends ChangeNotifier {
   bool _mapHeadingUp = true;
   bool _glanceCourseMarkers = true;
   WeightUnit _weightUnit = WeightUnit.kg;
-  bool _keepRunPrimary = false;
-  String? _lastLogType;
   bool? _showGym;
   bool? _showNutrition;
   bool _showRawTrack = false;
@@ -529,18 +496,6 @@ class Preferences extends ChangeNotifier {
   /// kg — see [WeightFormat]. Defaults to kg.
   WeightUnit get weightUnit => _weightUnit;
 
-  /// Phase 4 multi-modal nav: pins the centre Log button's tap to "start a
-  /// run", for someone who logs other modalities too. Off by default, at
-  /// which point [runIsPrimaryLogAction] derives the same behaviour from
-  /// data presence for as long as the user has logged no lift and no meal.
-  bool get keepRunPrimary => _keepRunPrimary;
-
-  Future<void> setKeepRunPrimary(bool v) async {
-    _keepRunPrimary = v;
-    await _prefs.setBool(_kKeepRunPrimary, v);
-    notifyListeners();
-  }
-
   /// The runner's explicit Gym visibility choice, or null when they have
   /// never made one. Resolve through [gymShown], not this.
   bool? get showGym => _showGym;
@@ -575,18 +530,6 @@ class Preferences extends ChangeNotifier {
     } else {
       await _prefs.setBool(key, v);
     }
-  }
-
-  /// The capture type last logged via the Log button — `run` / `lift` /
-  /// `meal` / `snack`, or null when nothing has been logged yet. Floats that
-  /// action to the top of the Log fan.
-  String? get lastLogType => _lastLogType;
-
-  Future<void> setLastLogType(String type) async {
-    if (type == _lastLogType) return;
-    _lastLogType = type;
-    await _prefs.setString(_kLastLogType, type);
-    notifyListeners();
   }
 
   /// Stable per-install device identifier. Minted on first launch.
@@ -679,7 +622,7 @@ class Preferences extends ChangeNotifier {
   /// `privacyDefault` (A choosing public-by-default must not make B's
   /// runs save public) and `bodyWeightKg` (A's weight driving B's calorie
   /// estimates). Genuinely device-scoped state (theme, locale, onboarded,
-  /// keepRunPrimary, sentryOptOut, one-time hints) stays.
+  /// sentryOptOut, one-time hints) stays.
   Future<void> resetAccountScopedPrefs() async {
     await setUseMiles(false);
     await setDefaultActivityType('run');
@@ -817,8 +760,6 @@ class Preferences extends ChangeNotifier {
     _mapHeadingUp = _prefs.getBool(_kMapHeadingUp) ?? true;
     _glanceCourseMarkers = _prefs.getBool(_kGlanceCourseMarkers) ?? true;
     _weightUnit = WeightFormat.unitFromWire(_prefs.getString(_kWeightUnit));
-    _keepRunPrimary = _prefs.getBool(_kKeepRunPrimary) ?? false;
-    _lastLogType = _prefs.getString(_kLastLogType);
     _showGym = _prefs.getBool(_kShowGym);
     _showNutrition = _prefs.getBool(_kShowNutrition);
     _showRawTrack = _prefs.getBool(_kShowRawTrack) ?? false;

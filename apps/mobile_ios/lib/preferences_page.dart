@@ -34,7 +34,6 @@ enum PreferencesRow {
   showGym(PreferencesPage.display),
   showNutrition(PreferencesPage.display),
   defaultActivity(PreferencesPage.recording),
-  keepRunPrimary(PreferencesPage.recording),
   keepScreenOn(PreferencesPage.recording),
   dimScreenWhileRecording(PreferencesPage.recording),
   advancedGps(PreferencesPage.recording),

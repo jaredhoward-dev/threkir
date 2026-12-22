@@ -101,11 +101,9 @@ void main() {
 
   Future<void> openExplore(WidgetTester tester) async {
     await openTab(tester, 3);
-    final menu = find.byKey(const ValueKey('routes-view-menu')).hitTestable();
-    await tester.ensureVisible(menu.first);
-    await tester.tap(menu.first);
-    await settle(tester);
-    await tester.tap(find.byKey(const ValueKey('routes-view-menu-routes')));
+    final chip = find.byKey(const ValueKey('tab-view-routes'));
+    await tester.ensureVisible(chip.first);
+    await tester.tap(chip.first);
     await settle(tester);
   }
 
@@ -174,19 +172,26 @@ void main() {
 
     // decisions § 2611: Explore's view row, chip line and search held 116 dp
     // above a map strip; the map is the page now, its controls float on it.
-    testWidgets('Explore is all map under the strip, its view menu, Search and '
-        'Filters floating on its top edge', (tester) async {
+    // The view chips are a solid row over the map's top (§ 3162).
+    testWidgets('Explore is all map under the strip, the view chips over its '
+        'top edge, then Search and Filters', (tester) async {
       await pumpPhone(tester);
       await openExplore(tester);
       expect(find.byType(TextField), findsNothing);
       expect(exploreMap(tester).top, strip(tester).bottom,
           reason: 'no control row between the strip and the map');
       final map = exploreMap(tester);
-      for (final key in ['routes-view-menu', 'explore-search', 'explore-filters']) {
+      final chips = tester.getRect(
+          find.byKey(const ValueKey('routes-view-bar')).hitTestable().first);
+      expect(chips.top, map.top);
+      expect(chips.height, lessThan(72), reason: 'one row of chips');
+      for (final key in ['explore-search', 'explore-filters']) {
         final r = tester.getRect(
             find.byKey(ValueKey(key)).hitTestable().first);
         expect(map.contains(r.center), isTrue, reason: key);
-        expect(r.top - map.top, lessThan(64), reason: '$key on the top edge');
+        expect(r.top, greaterThanOrEqualTo(chips.bottom), reason: key);
+        expect(r.top - chips.bottom, lessThan(64),
+            reason: '$key right under the chips');
       }
     });
 
@@ -237,8 +242,8 @@ void main() {
         reason: 'the map got the title row\'s room');
     expectNoOverflow(tester, 'Explore, title collapsed');
     expect(exploreMap(tester).top, strip(tester).bottom);
-    // The menu, Search and Filters share the map's top edge at 2x on 320 dp.
-    for (final key in ['routes-view-menu', 'explore-search', 'explore-filters']) {
+    // Search and Filters fit side by side at 2x on 320 dp.
+    for (final key in ['explore-search', 'explore-filters']) {
       final r = tester.getRect(find.byKey(ValueKey(key)).hitTestable().first);
       expect(r.right, lessThanOrEqualTo(kWorstCasePhone.width), reason: key);
       expect(r.left, greaterThanOrEqualTo(0), reason: key);

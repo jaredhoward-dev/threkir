@@ -61,9 +61,7 @@ import '../help_destination.dart';
 import '../help_guides.dart';
 import '../widgets/billing_issue_banner.dart';
 import '../widgets/confirm_destructive.dart';
-import '../widgets/log_sheet.dart';
 import '../widgets/route_picker_sheet.dart';
-import '../widgets/log_speed_dial.dart';
 import '../widgets/runner_menu.dart';
 import '../widgets/top_banner.dart';
 import 'add_run_screen.dart';
@@ -202,17 +200,16 @@ class _HomeScreenState extends State<HomeScreen>
   static const _pageHome = 0;
   static const _pageFitness = 1;
   // Run has no bottom-nav destination — it is the dwell-in capture surface the
-  // centre Log action reaches, a keep-alive page so a live recording survives
+  // centre button reaches, a keep-alive page so a live recording survives
   // swiping to Home and back. It can't be anything else: a foreground-service
   // GPS session can't collapse into a modal, and it is a screen of its own
   // (`RunScreen`, the recorder) rather than a second copy of the run list.
   //
   // Gym and Nutrition have no page here, because they have no screen of their
-  // own: `Log lift` and `Log food` open the Fitness hub's Gym and Nutrition
-  // tabs, which are the same dwell-in workspaces with the composer one tap
-  // away. They used to be mounted BOTH here and in the hub, which meant two
+  // own: they are the Fitness hub's tabs, and each logs from its own ⋮
+  // (decisions § 3163). They used to be mounted BOTH here and in the hub, which meant two
   // keep-alive copies of one surface with independent state — and a runner who
-  // stepped the diary back to yesterday in the hub and then tapped Log → Food
+  // stepped the diary back to yesterday in the hub and then logged food here
   // landed on an identical-looking screen showing today (decisions § 1654).
   static const _pageRun = 2;
   static const _pageSocial = 3;
@@ -1103,7 +1100,7 @@ class _HomeScreenState extends State<HomeScreen>
           preferences: widget.preferences,
           settingsSync: widget.settingsSync,
           onStartRun: _startRunNow,
-          onLogLift: () => _performLogAction(LogAction.lift),
+          onLogLift: _openGymTab,
           onStartWorkout: _startTodaysWorkout,
           social: widget.social,
           onSyncRuns: widget.syncService == null
@@ -1305,7 +1302,7 @@ class _HomeScreenState extends State<HomeScreen>
         child: shell,
       );
 
-  // --- Centre Log button (multi_modal.md § Bottom nav) ---
+  // --- Centre button (multi_modal.md § Bottom nav) ---
 
   bool get _gymShown => widget.preferences
       .gymShown(hasData: widget.gymStore.workouts.isNotEmpty);
@@ -1313,22 +1310,12 @@ class _HomeScreenState extends State<HomeScreen>
   bool get _nutritionShown => widget.preferences
       .nutritionShown(hasData: widget.foodStore.rows.isNotEmpty);
 
-  /// Whether a tap on the centre Log button starts a run outright. Read at
-  /// gesture time from the live stores rather than cached at build time, so
-  /// the day's first logged lift flips it without a rebuild.
-  bool get _runIsPrimary => runIsPrimaryLogAction(
-        keepRunPrimary: widget.preferences.keepRunPrimary,
-        gymShown: _gymShown,
-        nutritionShown: _nutritionShown,
-      );
-
   /// Home's Start: one tap starts the run, behind the recorder's own
   /// permission checks and its cancellable 3-2-1 (issue #1374). It used to
   /// open the recorder, where the runner pressed Start a second time. A run
   /// already recording is returned to instead, and a finished run's summary
   /// is closed first, as the centre button closes it.
   void _startRunNow() {
-    widget.preferences.setLastLogType(LogAction.run.wire);
     if (!runRecordingActive.value) {
       if (runSummaryShowing.value) runSummaryDismissRequests.request();
       runStartRequests.request(RunStartRequest.start);
@@ -1336,10 +1323,10 @@ class _HomeScreenState extends State<HomeScreen>
     _goToPage(_pageRun);
   }
 
-  /// Tap on the centre Log button: the primary capture action for this user.
-  /// While a run records it is the way back to it instead. Docked over the
+  /// Tap on the centre button: the Run page, whatever else the runner logs
+  /// (decisions § 3163). While a run records it is the way back to it. Over the
   /// Run page it is that page's Start, or the countdown's Cancel.
-  void _onLogTap(Offset anchor, LogDialFan fan) {
+  void _onCentreTap() {
     if (_centreIsStarting) return;
     if (_centreIsStart) {
       runStartRequests.request(RunStartRequest.start);
@@ -1349,28 +1336,22 @@ class _HomeScreenState extends State<HomeScreen>
       runStartRequests.request(RunStartRequest.cancel);
       return;
     }
-    if (runRecordingActive.value || _runIsPrimary) {
-      _performLogAction(LogAction.run);
-    } else {
-      _openLogMenu(anchor, fan);
-    }
+    _openRunPage();
   }
 
-  /// Long-press on the centre Log button opens the runner's menu: what the
-  /// tap does not already do (decisions § R10MENU-1). One gesture, one
-  /// meaning — it used to open the same fan as the tap, and with Gym and
-  /// Nutrition hidden that fan had one item, so the long-press was the tap.
+  /// Long-press on the centre button opens the runner's menu: the other ways
+  /// into a run (decisions § R10MENU-1, § 3163).
   ///
   /// Except mid-run: the button is then "return to your run" for both
   /// gestures, so a press held half a beat too long at a traffic light does
   /// not open a picker over the run.
-  void _onLogLongPress() {
+  void _onCentreLongPress() {
     // The countdown is a second away from a run; a picker over it would
     // outlive the start it was opened from. So is a start still in its
     // checks.
     if (_centreIsCancel || _centreIsStarting) return;
     if (runRecordingActive.value) {
-      _performLogAction(LogAction.run);
+      _openRunPage();
     } else {
       _openRunnerMenu();
     }
@@ -1416,11 +1397,8 @@ class _HomeScreenState extends State<HomeScreen>
     final picked = await showRunnerMenu(
       context: context,
       actions: runnerMenuActions(
-        tapFans: !_runIsPrimary,
         hasTodaysWorkout: workout != null,
         hasRoutes: routes.isNotEmpty,
-        gymShown: _gymShown,
-        nutritionShown: _nutritionShown,
       ),
       unit: widget.preferences.unit,
       todaysWorkout: workout,
@@ -1439,10 +1417,6 @@ class _HomeScreenState extends State<HomeScreen>
             await _pickRouteToFollow();
           case RunnerMenuAction.pastRun:
             _openAddPastRun();
-          case RunnerMenuAction.lift:
-            await _performLogAction(LogAction.lift);
-          case RunnerMenuAction.food:
-            await _performLogAction(LogAction.food);
         }
     }
   }
@@ -1495,38 +1469,28 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Set<LogAction> get _hiddenLogActions => hiddenLogActions(
-        gymShown: _gymShown,
-        nutritionShown: _nutritionShown,
-      );
-
-  // The centre Log button fans the three capture actions up above itself
-  // (speed-dial) rather than opening a bottom sheet; the History Log FAB keeps
-  // the sheet.
-  Future<void> _openLogMenu(Offset anchor, LogDialFan fan) async {
-    final picked = await showLogSpeedDial(
-      context: context,
-      anchor: anchor,
-      fan: fan,
-      recent: logActionFromWire(widget.preferences.lastLogType),
-      hidden: _hiddenLogActions,
-    );
-    if (picked != null) _performLogAction(picked);
+  /// The Run page. A finished run's summary is not the start screen, so
+  /// asking for a run closes it first.
+  void _openRunPage() {
+    if (runSummaryShowing.value) {
+      runSummaryDismissRequests.request();
+    } else if (_currentIndex.value == _pageRun) {
+      // A tap that changes nothing reads as dropped, so say where it went.
+      final l10n = AppLocalizations.of(context);
+      showTopBanner(context, l10n.logAlreadyOnPage(l10n.navRun));
+      return;
+    }
+    _goToPage(_pageRun);
   }
 
-  Future<void> _performLogAction(LogAction action) async {
+  /// The first-run "Lifting instead?" link: the Fitness hub's Gym tab. It is
+  /// shown to exactly the account whose Gym starts hidden, so it switches Gym
+  /// on first, awaited so the hub's strip has the tab when it is selected,
+  /// and announced with an Undo because a tab appeared.
+  Future<void> _openGymTab() async {
     final l10n = AppLocalizations.of(context);
-    widget.preferences.setLastLogType(action.wire);
-    // Asking to log a lift or a meal is asking for that modality, and a
-    // hidden one has no hub tab to land on — the first-run "Lifting instead?"
-    // link reaches here for exactly the account whose Gym starts hidden.
-    // Awaited so the hub's strip already has the tab when it is selected.
-    //
-    // It changes what the centre button's tap does from then on, so it is
-    // announced, with an Undo: one stray tap on the first-run gym link used
-    // to re-modalise the app silently, recoverable only from Settings.
     ({String message, Future<void> Function() undo})? switchedOn;
-    if (action == LogAction.lift && !_gymShown) {
+    if (!_gymShown) {
       final prior = widget.preferences.showGym;
       await widget.preferences.setShowGym(true);
       _roamModalityVisibility();
@@ -1534,49 +1498,10 @@ class _HomeScreenState extends State<HomeScreen>
         message: l10n.logModalityShownGym,
         undo: () => widget.preferences.setShowGym(prior),
       );
-    } else if (action == LogAction.food && !_nutritionShown) {
-      final prior = widget.preferences.showNutrition;
-      await widget.preferences.setShowNutrition(true);
-      _roamModalityVisibility();
-      switchedOn = (
-        message: l10n.logModalityShownNutrition,
-        undo: () => widget.preferences.setShowNutrition(prior),
-      );
     }
     if (!mounted) return;
-    // Each Log action lands on that modality's dwell-in workspace (decisions
-    // §63) — the keep-alive Run page for a recording, the Fitness hub's own Gym
-    // and Nutrition tabs for the other two. All three behave identically: you
-    // arrive on a surface you can operate in for as long as the session lasts
-    // (record the run, build the workout over several sets, log the day's
-    // meals) rather than a one-shot modal that closes after a single entry, and
-    // each surfaces its composer one tap away.
-    //
-    // Gym and Nutrition are the hub's tabs rather than pages of their own so
-    // that this button and the Fitness tab strip reach the SAME screen, still
-    // showing the day, filters and half-typed entry it was left on (§ 1654).
-    final tab = switch (action) {
-      LogAction.run => null,
-      LogAction.lift => FitnessTab.gym,
-      LogAction.food => FitnessTab.nutrition,
-    };
-    final page = tab == null ? _pageRun : _pageFitness;
-    // The Run page showing a finished run's summary is not the start screen,
-    // wherever the tap came from: asking for a run closes the summary first.
-    final leavingSummary =
-        action == LogAction.run && runSummaryShowing.value;
-    if (leavingSummary) runSummaryDismissRequests.request();
-    if (!leavingSummary &&
-        page == _currentIndex.value &&
-        (tab == null || tab == _fitnessTab.value)) {
-      // Picking the page you are already on is a no-op navigation, and the
-      // fan closing onto an unchanged screen reads as a dropped tap. Say
-      // where the tap went instead.
-      showTopBanner(context, l10n.logAlreadyOnPage(_logPageName(l10n, action)));
-      return;
-    }
-    if (tab != null) _fitnessTab.value = tab;
-    _goToPage(page);
+    _fitnessTab.value = FitnessTab.gym;
+    _goToPage(_pageFitness);
     if (switchedOn != null) _announceSwitchedOn(switchedOn);
   }
 
@@ -1707,19 +1632,12 @@ class _HomeScreenState extends State<HomeScreen>
     final activity =
         cm.ActivityType.fromName(widget.preferences.defaultActivityType);
     final page = activityTypeLabel(l10n, activity);
-    return _runIsPrimary
-        ? (
-            icon: activity.icon,
-            label: page,
-            semantics: l10n.navOpenRecorderA11yLabel(page),
-            recording: false,
-          )
-        : (
-            icon: Icons.add,
-            label: l10n.navLog,
-            semantics: l10n.logA11yLabel,
-            recording: false,
-          );
+    return (
+      icon: activity.icon,
+      label: page,
+      semantics: l10n.navOpenRecorderA11yLabel(page),
+      recording: false,
+    );
   }
 
   /// The Fitness hub's nav icon and label. "Fitness" under a dumbbell was
@@ -1746,13 +1664,6 @@ class _HomeScreenState extends State<HomeScreen>
             label: label,
           );
   }
-
-  String _logPageName(AppLocalizations l10n, LogAction action) =>
-      switch (action) {
-        LogAction.run => l10n.navRun,
-        LogAction.lift => l10n.gymTitle,
-        LogAction.food => l10n.nutritionTitle,
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -1831,7 +1742,7 @@ class _HomeScreenState extends State<HomeScreen>
                   scrollable: true,
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 24),
-                    child: _logFab(anchored: true),
+                    child: _centreFab(anchored: true),
                   ),
                   // The same outlined / filled pairs and themed pill as the
                   // phone's bar, so selection reads the same on both.
@@ -1888,7 +1799,7 @@ class _HomeScreenState extends State<HomeScreen>
           ),
         ],
       ),
-      floatingActionButton: expanded || keyboardUp ? null : _logFab(),
+      floatingActionButton: expanded || keyboardUp ? null : _centreFab(),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       bottomNavigationBar: expanded ? null : _bottomBar(),
     ));
@@ -1972,20 +1883,18 @@ class _HomeScreenState extends State<HomeScreen>
     return i == -1 ? null : i;
   }
 
-  // The raised "+" is the Log action (multi_modal.md § Bottom nav) — the
-  // docked centre FAB on phones, the NavigationRail leading button on
-  // expanded layouts. FloatingActionButton has no long-press, so the
-  // GestureDetector wrapper claims that gesture while the button keeps the
-  // tap; the Semantics label makes the action explicit for screen readers,
-  // and the 56 dp FAB clears the >=48 dp target. The speed-dial fans from the
-  // button's own measured centre: up from the dock, or right of the rail when
-  // [anchored].
+  // The centre button (multi_modal.md § Bottom nav): the docked centre FAB on
+  // phones, the NavigationRail leading button on expanded layouts.
+  // FloatingActionButton has no long-press, so the GestureDetector wrapper
+  // claims that gesture while the button keeps the tap; the Semantics label
+  // makes the action explicit for screen readers, and the 56 dp FAB clears
+  // the >=48 dp target.
   //
   // Docked over the Run page mid-recording it is the recorder's Stop instead
   // (the panel leaves its own out, `RunStopDock`): the same 800 ms
   // `HoldToStopButton`, so one gate guards every way a run ends. It has no
   // long-press wrapper, which would fire at 500 ms into the hold.
-  Widget _logFab({bool anchored = false}) {
+  Widget _centreFab({bool anchored = false}) {
     return ListenableBuilder(
       listenable: _navInputs,
       builder: (fabContext, _) {
@@ -1999,25 +1908,11 @@ class _HomeScreenState extends State<HomeScreen>
             onHoldComplete: runStopRequests.request,
           );
         }
-        Offset anchorOf() {
-          final box = fabContext.findRenderObject() as RenderBox?;
-          if (box != null && box.hasSize) {
-            return box.localToGlobal(box.size.center(Offset.zero));
-          }
-          final mq = MediaQuery.of(fabContext);
-          return Offset(
-            mq.size.width / 2,
-            mq.size.height -
-                mq.padding.bottom -
-                bottomNavMetrics(mq.textScaler.scale(1)).height,
-          );
-        }
-
         final look = _centreLook(l10n, docked: !anchored);
         final starting = !anchored && _centreIsStarting;
         final scheme = Theme.of(fabContext).colorScheme;
         return GestureDetector(
-          onLongPress: starting ? null : _onLogLongPress,
+          onLongPress: starting ? null : _onCentreLongPress,
           // semantics-children: the FAB inside draws an icon only; its tap and the long-press menu ride on this node
           child: Semantics(
             button: true,
@@ -2028,7 +1923,7 @@ class _HomeScreenState extends State<HomeScreen>
             // options"); VoiceOver has no long-press, so the menu is also a
             // custom action in its actions rotor. Mid-run both gestures
             // return to the run, so there is no menu to announce.
-            onLongPress: look.recording || starting ? null : _onLogLongPress,
+            onLongPress: look.recording || starting ? null : _onCentreLongPress,
             onLongPressHint: look.recording || starting
                 ? null
                 : l10n.logMoreLongPressHint,
@@ -2036,7 +1931,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ? null
                 : {
                     CustomSemanticsAction(label: l10n.logMoreTitle):
-                        _onLogLongPress,
+                        _onCentreLongPress,
                   },
             // The tooltip is OURS and manually triggered, never the
             // FloatingActionButton's own: a `tooltip:` builds a Tooltip
@@ -2053,10 +1948,7 @@ class _HomeScreenState extends State<HomeScreen>
                 foregroundColor: look.recording ? scheme.onError : null,
                 onPressed: starting
                     ? null
-                    : () => _onLogTap(
-                          anchorOf(),
-                          anchored ? LogDialFan.right : LogDialFan.up,
-                        ),
+                    : _onCentreTap,
                 child: Icon(look.icon),
               ),
             ),

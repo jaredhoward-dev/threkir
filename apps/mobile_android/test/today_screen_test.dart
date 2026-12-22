@@ -24,6 +24,7 @@ import '../lib/screens/plan_detail_screen.dart';
 import '../lib/screens/run_detail_screen.dart';
 import 'pump_until.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/gym_compose_sheet.dart';
 import '../lib/widgets/mileage_trend_card.dart';
 import '../lib/widgets/activity_heatmap.dart';
 import '../lib/widgets/run_list_tile.dart';
@@ -479,6 +480,34 @@ void main() {
                   matching: find.byType(AnimatedOpacity)))
               .opacity,
           0);
+    });
+
+    testWidgets('the ⋮ offers Log workout and Log food only while each is on, '
+        'and opens the form over Today', (tester) async {
+      final s = await _makeStores();
+      Future<void> openMenu() async {
+        await tester.tap(find.byKey(const Key('dashboardMoreMenu')));
+        await tester.pumpAndSettle();
+      }
+
+      await _pump(tester,
+          runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
+      await openMenu();
+      expect(find.text('Add past run'), findsOneWidget);
+      expect(find.text('Log workout'), findsNothing);
+      expect(find.text('Log food'), findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await s.prefs.setShowGym(true);
+      await s.prefs.setShowNutrition(true);
+      await _pump(tester,
+          runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
+      await openMenu();
+      expect(find.text('Log food'), findsOneWidget);
+      await tester.tap(find.text('Log workout'));
+      await tester.pumpAndSettle();
+      expect(find.byType(GymComposeSheet), findsOneWidget);
     });
 
     testWidgets('shows welcome empty state when runs and goals are both empty',

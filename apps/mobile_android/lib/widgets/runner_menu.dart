@@ -13,14 +13,13 @@ import '../training.dart'
 import '../training_labels.dart' show workoutKindLabel;
 
 /// What a long-press on the centre button can offer (decisions § R10MENU-1).
-/// The tap already does one thing — start a run, or fan Run / Lift / Food —
-/// so the long-press holds the rest: shortcuts into the recorder that would
-/// otherwise cost a trip to its idle page, the manual entry web's Log run is,
-/// and the modalities the tap leaves out.
+/// The tap opens the Run page, so the long-press holds the other ways into a
+/// run: shortcuts that would otherwise cost a trip to its idle page, and the
+/// manual entry web's Log run is.
 ///
 /// [followRoute] is the whole route section: the recent routes inline, and
 /// "All routes…" when there are more than fit.
-enum RunnerMenuAction { todaysWorkout, followRoute, pastRun, lift, food }
+enum RunnerMenuAction { todaysWorkout, followRoute, pastRun }
 
 /// How many saved routes the sheet shows inline before "All routes…".
 const int kRunnerMenuInlineRoutes = 3;
@@ -28,25 +27,16 @@ const int kRunnerMenuInlineRoutes = 3;
 /// The menu's items, in order. Pure so the per-state rules are tested without
 /// pumping the shell.
 ///
-/// [tapFans] is whether a tap on the button opens the capture fan, in which
-/// case Lift and Food are already a tap away and are not repeated here. When
-/// the tap starts a run instead, a shown modality is reachable from this
-/// button only through the long-press, so it is listed. Every conditional item
-/// is left out when it would land on nothing: no workout today, no saved
-/// route.
+/// Every conditional item is left out when it would land on nothing: no
+/// workout today, no saved route.
 List<RunnerMenuAction> runnerMenuActions({
-  required bool tapFans,
   required bool hasTodaysWorkout,
   required bool hasRoutes,
-  required bool gymShown,
-  required bool nutritionShown,
 }) =>
     [
       if (hasTodaysWorkout) RunnerMenuAction.todaysWorkout,
       if (hasRoutes) RunnerMenuAction.followRoute,
       RunnerMenuAction.pastRun,
-      if (!tapFans && gymShown) RunnerMenuAction.lift,
-      if (!tapFans && nutritionShown) RunnerMenuAction.food,
     ];
 
 /// The plan workout a "Start today's workout" item would load, or null when
@@ -202,17 +192,9 @@ class _RunnerMenu extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final workout = todaysWorkout;
-    final secondary = [
-      for (final a in actions)
-        if (a == RunnerMenuAction.pastRun ||
-            a == RunnerMenuAction.lift ||
-            a == RunnerMenuAction.food)
-          a,
-    ];
     return SheetScaffold(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      // One focus group so a screen reader presents the sheet as one menu,
-      // as the Log fan does.
+      // One focus group so a screen reader presents the sheet as one menu.
       body: Semantics(
         container: true,
         explicitChildNodes: true,
@@ -271,21 +253,15 @@ class _RunnerMenu extends StatelessWidget {
                 ],
               ),
             ],
-            if (secondary.isNotEmpty) const SizedBox(height: 12),
-            for (final a in secondary)
+            if (actions.contains(RunnerMenuAction.pastRun)) ...[
+              const SizedBox(height: 12),
               _SecondaryRow(
-                icon: switch (a) {
-                  RunnerMenuAction.lift => Icons.fitness_center,
-                  RunnerMenuAction.food => Icons.restaurant,
-                  _ => Icons.history,
-                },
-                label: switch (a) {
-                  RunnerMenuAction.lift => l10n.logLift,
-                  RunnerMenuAction.food => l10n.logFood,
-                  _ => l10n.historyAddPastRun,
-                },
-                onTap: () => _pick(context, RunnerMenuActionChoice(a)),
+                icon: Icons.history,
+                label: l10n.historyAddPastRun,
+                onTap: () => _pick(context,
+                    const RunnerMenuActionChoice(RunnerMenuAction.pastRun)),
               ),
+            ],
           ],
         ),
       ),

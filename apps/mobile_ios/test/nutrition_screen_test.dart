@@ -11,7 +11,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show AppTheme, ListCard, StatusPill;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, EmptyState, ListCard, StatusPill;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/diary_day.dart';
@@ -130,6 +130,13 @@ Future<void> _pickFromMenu(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+Future<void> _openLogFood(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('hub-menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('nutritionMenuLogFood')));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   // Pushed on its own, the tab says its title above its controls, which takes
   // the default 800 x 600 surface's last rows below the fold. These tests read
@@ -207,7 +214,7 @@ void main() {
         // In the tree is not on screen: the list builds a card below the
         // fold. Dragged there from the page's left edge: the heading scrolls
         // with the list, so a jump on the list alone is undone on the next
-        // frame, and at 2x the Log food button covers the list's middle.
+        // frame.
         Future<void> bringOnScreen() async {
           await tester.pump();
           for (var i = 0; i < 80; i++) {
@@ -319,6 +326,10 @@ void main() {
       await tester.pumpWidget(_app(f.store));
       await tester.pump();
       expect(find.text('No food logged today'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(EmptyState), matching: find.text('Log food')),
+          findsOneWidget);
       // Rings + water cards still render with zeros.
       expect(find.text('Water'), findsOneWidget);
     } finally {
@@ -369,8 +380,10 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      expect(find.byKey(const Key('hub-menu')), findsNothing);
-      expect(find.byTooltip('Log food'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('nutritionMenuLogFood')), findsOneWidget);
+      expect(find.byType(PopupMenuItem<int>), findsOneWidget);
     } finally {
       await pumpUntilStoreWritesSettle(tester);
       f.dir.deleteSync(recursive: true);
@@ -1033,8 +1046,7 @@ void _diaryDayTests() {
       await tester.pump();
       await tester.tap(find.byTooltip('Previous day'));
       await tester.pump();
-      await tester.tap(find.byTooltip('Log food'));
-      await tester.pumpAndSettle();
+      await _openLogFood(tester);
       expect(find.byType(NutritionLogSheet), findsOneWidget);
       // Not the plain "Log food" title the today path uses.
       expect(
@@ -1742,8 +1754,7 @@ void _livenessTests() {
         home: NutritionScreen(api: _NoConsentApi(), store: f.store),
       ));
       await tester.pump();
-      await tester.tap(find.byTooltip('Log food'));
-      await tester.pumpAndSettle();
+      await _openLogFood(tester);
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.healthConsentFoodTitle), findsOneWidget);
       await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
@@ -1772,13 +1783,7 @@ void _livenessTests() {
       await tester.pump();
       expect(api.pulls, 1, reason: 'the refresh is still hanging');
 
-      final add = tester.widget<FloatingActionButton>(
-          find.widgetWithText(FloatingActionButton, 'Log food'));
-      expect(add.onPressed, isNotNull,
-          reason: 'the add control is not gated on a read');
-
-      await tester.tap(find.byTooltip('Log food'));
-      await tester.pumpAndSettle();
+      await _openLogFood(tester);
       expect(find.byType(NutritionLogSheet), findsOneWidget);
     } finally {
       api.gate.complete();
