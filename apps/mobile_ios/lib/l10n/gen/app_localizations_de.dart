@@ -27288,6 +27288,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Laufübersichten: Datum, Aktivitätsart, Distanz, Zeit, Tempo, Bewegungszeit und Bewegungstempo, Höhenmeter, Splits pro Kilometer und Meile, Runden, ob du den Lauf von Hand eingetragen hast und ob du ins Ziel gekommen bist';
 
   @override
+  String get connectedAppsCanRunNotes =>
+      'Erst wenn Threkir es freischaltet: die Titel und Notizen deiner Läufe. Ein Titel oder eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten';
+
+  @override
   String get connectedAppsCanWeekly => 'Deine Wochensummen';
 
   @override
@@ -27324,15 +27328,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Erst wenn Threkir es freischaltet: deine eigenen Session-Pläne, die sie anlegen, bearbeiten und löschen kann. Club-Pläne und alles andere bleiben unverändert.';
+      'Erst wenn Threkir es freischaltet: deine eigenen Session-Pläne, die sie anlegen, bearbeiten und löschen kann. Club-Pläne bleiben unverändert.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Erst wenn Threkir es freischaltet: Gym-Routinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die selbst angelegten wieder löschen. Deine eigenen Routinen bleiben unverändert.';
+      'Erst wenn Threkir es freischaltet: Gym-Routinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die selbst angelegten wieder löschen.';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Erst wenn Threkir es freischaltet: ein Krafttraining eintragen, von dem du ihr erzählst, mit Übungen, Sätzen, Wiederholungen, Gewichten, Anstrengung und Zeit, oder eine Mitmach-Einheit, die du abgeschlossen hast. Einen selbst angelegten Eintrag kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Was sie einträgt, ist privat, solange du es nicht teilst.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Einträge zu deinem Ernährungstagebuch hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien und Nährstoffe) und Einträge ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat. Einträge, die du selbst erfasst hast, kann sie nicht ändern.';
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Einträge zu deinem Ernährungstagebuch hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien und Nährstoffe) und Einträge ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: ein Körpergewicht speichern, das du ihr nennst. Die Gewichte, die schon in deinem Konto stehen, werden nicht übermittelt.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -27355,6 +27367,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get connectedAppsCannotHealth =>
       'Aus Strava oder Garmin importierte Läufe sowie Daten aus Apple Health oder Health Connect, außer wie viele davon in einer Woche, an einem Tag oder bei einer Planprüfung nicht mitgezählt wurden, ob einer davon schneller ist als eine angezeigte Bestzeit, welche geplanten Workouts einer davon erledigt hat und ob einer sich mit einem Lauf überschneidet, den sie eintragen will';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Läufe, Krafttrainings, Routinen, Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast. Erst wenn Threkir es freischaltet, kannst du das in den Einstellungen für jede App einzeln erlauben; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 30 Tage lang wiederherstellen.';
 
   @override
   String get connectedAppsCannotChange =>

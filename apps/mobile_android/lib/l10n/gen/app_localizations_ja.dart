@@ -25363,6 +25363,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'ランの概要（日付、種目、距離、タイム、ペース、移動時間と移動ペース、獲得標高、1 kmごと・1マイルごとのスプリット、ラップ、手入力かどうか、完走したかどうか）';
 
   @override
+  String get connectedAppsCanRunNotes =>
+      'Threkirが有効にした場合のみ：ランのタイトルとメモ。心拍数に触れているタイトルやメモは送信されません';
+
+  @override
   String get connectedAppsCanWeekly => '週ごとの合計';
 
   @override
@@ -25398,15 +25402,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランやその他のデータは変更されません。';
+      'Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランは変更されません。';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、自分が作成したルーティンの削除。あなたが作成したルーティンは変更されません。';
+      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、自分が作成したルーティンの削除。';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Threkirが有効にした場合のみ：あなたが伝えたジムのワークアウト（種目、セット、レップ数、重量、きつさ、時間）や、完了したフォローアロングのセッションの記録。このアプリが記録したものは、その後あなたが変更していなければ削除できます。記録した内容は、あなたが共有しない限り非公開です。';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。ご自身で記録した項目は変更できません。';
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが伝えた体重の保存。すでにアカウントにある体重は送信されません。';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -25428,6 +25440,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get connectedAppsCannotHealth =>
       'StravaやGarminから取り込んだラン、ヘルスケアやヘルスコネクトのデータ（1週間・1日・プランの確認で除外した件数、表示中の自己ベストより速い記録があるかどうか、どの予定ワークアウトをそれで完了したか、記録しようとしたランと時間が重なるかどうかだけは伝わります）';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、フォローアロングのセッション、食事の編集や削除。Threkirが有効にした場合のみ、設定でアプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
 
   @override
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';

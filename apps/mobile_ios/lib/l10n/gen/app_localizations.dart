@@ -42053,6 +42053,12 @@ abstract class AppLocalizations {
   /// **'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished'**
   String get connectedAppsCanRuns;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back'**
+  String get connectedAppsCanRunNotes;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly
   ///
   /// In en, this message translates to:
@@ -42116,20 +42122,32 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSessionPlans
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.'**
+  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans stay as they are.'**
   String get connectedAppsChangeSessionPlans;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.'**
+  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created.'**
   String get connectedAppsChangeGymRoutines;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymWorkouts
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven\'t changed it since. What it logs is private unless you share it.'**
+  String get connectedAppsChangeGymWorkouts;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.'**
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.'**
   String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.'**
+  String get connectedAppsChangeBodyWeight;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
   ///
@@ -42166,6 +42184,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log'**
   String get connectedAppsCannotHealth;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself. Only once Threkir switches it on, you can choose to allow this in Settings, for one app at a time; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.'**
+  String get connectedAppsCannotEditOwn;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange
   ///

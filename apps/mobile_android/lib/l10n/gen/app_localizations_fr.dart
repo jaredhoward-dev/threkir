@@ -27366,6 +27366,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le résumé de vos courses : date, type d\'activité, distance, temps, allure, temps en mouvement et allure en mouvement, dénivelé, temps intermédiaires par kilomètre et par mile, tours, si vous avez saisi la course à la main et si vous avez terminé';
 
   @override
+  String get connectedAppsCanRunNotes =>
+      'Uniquement quand Threkir l\'active : les titres et les notes de vos courses. Un titre ou une note qui mentionne la fréquence cardiaque n\'est pas transmis';
+
+  @override
   String get connectedAppsCanWeekly => 'Vos totaux hebdomadaires';
 
   @override
@@ -27402,15 +27406,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Uniquement quand Threkir l\'active : vos propres plans de séance, qu\'elle peut créer, modifier et supprimer. Les plans de club et tout le reste restent inchangés.';
+      'Uniquement quand Threkir l\'active : vos propres plans de séance, qu\'elle peut créer, modifier et supprimer. Les plans de club restent inchangés.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Uniquement quand Threkir l\'active : créer des routines de musculation avec leurs exercices, séries, répétitions et charges, et supprimer celles qu\'elle a créées. Les routines que vous avez faites restent inchangées.';
+      'Uniquement quand Threkir l\'active : créer des routines de musculation avec leurs exercices, séries, répétitions et charges, et supprimer celles qu\'elle a créées.';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Uniquement quand Threkir l\'active : enregistrer une séance de musculation que vous lui dites avoir faite, avec ses exercices, séries, répétitions, charges, effort et temps, ou une séance guidée que vous avez terminée. Elle peut retirer une séance qu\'elle a enregistrée si vous ne l\'avez pas modifiée depuis. Ce qu\'elle enregistre reste privé tant que vous ne le partagez pas.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter des entrées à votre journal alimentaire (aliment, repas, heure, calories et nutriments), et modifier ou supprimer celles qu\'elle a ajoutées au cours des 30 derniers jours. Elle ne peut pas modifier les entrées que vous avez saisies vous-même.';
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter des entrées à votre journal alimentaire (aliment, repas, heure, calories et nutriments), et modifier ou supprimer celles qu\'elle a ajoutées au cours des 30 derniers jours.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : enregistrer un poids que vous lui indiquez. Les poids déjà présents dans votre compte ne sont pas transmis.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -27433,6 +27445,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get connectedAppsCannotHealth =>
       'Les courses importées de Strava ou de Garmin, ou toute donnée d\'Apple Santé ou de Santé Connect, sauf combien ont été écartées d\'une semaine, d\'une journée ou d\'une vérification du plan, si l\'une d\'elles est plus rapide qu\'un record affiché, quelles séances prévues l\'une d\'elles a accomplies et si l\'une d\'elles chevauche une course qu\'elle tente d\'enregistrer';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser dans les Réglages, une app à la fois ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 30 jours.';
 
   @override
   String get connectedAppsCannotChange =>
