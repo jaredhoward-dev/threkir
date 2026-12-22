@@ -675,6 +675,7 @@
 	<h2>7. How long we keep it</h2>
 	<ul>
 		<li><strong>Account, runs, routes, gym workouts, food logs, body metrics</strong>: until you delete the item or the account.</li>
+		<li data-testid="deleted-run-ids"><strong>That you deleted a run</strong>: 1 year, or until you delete the account. We keep only the run's ID and when it was deleted, nothing about the run itself, so that your other devices remove their copy too.</li>
 		<li><strong>How you found us</strong> (where you first arrived from when you signed up): until you delete the account.</li>
 		<li><strong>Live spectator pings</strong>: 48 hours (both our database and, when enabled, the Upstash cache).</li>
 		<li><strong>Race spectator pings</strong> (organised-event live results): 48 hours.</li>
