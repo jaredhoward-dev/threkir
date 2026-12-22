@@ -195,13 +195,10 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
       children: [
         SizedBox(
           height: detailMapHeight(viewportHeight),
-          child: MapChromeInsets(
-            insets: EdgeInsets.zero,
-            child: LiveRunMap(
-              track: _track,
-              plannedRoute: const [],
-              followRunner: false,
-            ),
+          child: LiveRunMap(
+            track: _track,
+            plannedRoute: const [],
+            followRunner: false,
           ),
         ),
         // A run still being broadcast is a 0 km / 0:00 stub here, and

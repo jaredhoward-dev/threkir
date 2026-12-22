@@ -119,8 +119,7 @@ enum _On {
   /// insets and the seat.
   template,
 
-  /// A `LiveRunMap` framed in a scrolling page, which takes the seat through
-  /// `MapChromeInsets`.
+  /// A `LiveRunMap` framed in a scrolling page, which seats its own stack.
   framed,
 
   /// A map that takes no gestures, with its opener (`_maps`' still entries).
@@ -254,11 +253,9 @@ const _owed = <_Owed>[
   (
     file: 'lib/screens/run_screen.dart',
     rule: 7,
-    needle: 'LiveRunMap(track: track, followRunner: false)',
-    what: "the finished run's map is given no map-page insets, so its stack "
-        'sits 12 dp in, not MapControlSeat.end; the recording page also '
-        'places six bottom controls by hand '
-        '(map_first_page_guard_test.dart, _handPlaced)',
+    needle: 'controlStackLift: stackLift',
+    what: 'the recording page places six bottom controls by hand, and lifts '
+        'the stack over them (map_first_page_guard_test.dart, _handPlaced)',
   ),
   (
     file: 'lib/widgets/course_lines_map.dart',
@@ -494,8 +491,8 @@ void main() {
       final ok = switch (page.on) {
         _On.template =>
           RegExp(r'\b(?:MapFirstPage|MapBrowsePage)\(').hasMatch(code),
-        _On.framed => code.contains('MapChromeInsets(') &&
-            code.contains('followRunner: false'),
+        _On.framed => code.contains('followRunner: false') &&
+            !code.contains('MapChromeInsets('),
         _On.glance => !code.contains('MapFirstPage('),
         _On.recording => code.contains('controlStack: !isCountdown'),
       };

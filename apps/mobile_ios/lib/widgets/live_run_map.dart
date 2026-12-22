@@ -1847,16 +1847,11 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    // On a map-first page the stack takes the page's one control seat, clear
-    // of the bars the map is drawn under. A page that asks for the control
-    // stack is a map page wherever it is hosted, so it takes the same seat.
-    final onMapPage = MapChromeInsets.maybeOf(context);
-    final chrome = (onMapPage ?? EdgeInsets.zero) +
+    // The stack takes the one control seat wherever the map is hosted, clear
+    // of the bars a map-first page draws it under.
+    final chrome = MapChromeInsets.of(context) +
         EdgeInsets.only(right: widget.endPadding);
-    final seatEnd = chrome.right +
-        (onMapPage == null && !widget.controlStack
-            ? 12.0
-            : MapControlSeat.end);
+    final seatEnd = chrome.right + MapControlSeat.end;
     // The stack stands above the credit on every map: beside it the zoom row
     // reached the credit at large text.
     double seatGap(double mapWidth) => LiveRunMap.controlStackBase(

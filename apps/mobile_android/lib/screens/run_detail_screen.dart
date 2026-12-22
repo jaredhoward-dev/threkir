@@ -23,7 +23,6 @@ import 'package:ui_kit/ui_kit.dart'
         FieldColumn,
         KeepAliveChild,
         ListCard,
-        MapChromeInsets,
         MapOverlayChip,
         StatGrid,
         StatTile,
@@ -1483,10 +1482,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Widget _buildMapStack(AppLocalizations l10n) {
     if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
-    return MapChromeInsets(
-      insets: EdgeInsets.zero,
-      child: _buildMapLayers(l10n),
-    );
+    return _buildMapLayers(l10n);
   }
 
   /// The pace-colours chip with its legend, in the map's top end corner.

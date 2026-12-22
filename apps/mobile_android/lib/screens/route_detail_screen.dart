@@ -15,7 +15,6 @@ import 'package:ui_kit/ui_kit.dart'
         DetailPage,
         KeepAliveChild,
         ListCard,
-        MapChromeInsets,
         SectionHeader,
         SheetScaffold,
         StatGrid,
@@ -1298,9 +1297,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 height: detailMapHeight(viewport.maxHeight),
                 child: _displayWaypoints.length < 2
                     ? _lineUnavailable(theme, l10n)
-                    : MapChromeInsets(
-                      insets: EdgeInsets.zero,
-                      child: LiveRunMap(
+                    : LiveRunMap(
                       track: const [],
                       plannedRoute: _shownLine,
                       showRouteEnds: true,
@@ -1324,7 +1321,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                               _scrubFraction,
                             )
                           : null,
-                    ),
                     ),
               ),
             ),
