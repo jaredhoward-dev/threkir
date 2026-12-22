@@ -1407,7 +1407,7 @@ class _RunsScreenState extends State<RunsScreen>
         );
       }
       // This is where a brand-new account lands, so it owes an action rather
-      // than only a sentence: the body names the shell's Log button (the Run
+      // than only a sentence: the body names the shell's centre button (the Run
       // tab it used to name was deleted by decisions § 139) and the CTA logs
       // a run the user has already finished, which is the one add this screen
       // can perform on its own.

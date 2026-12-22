@@ -401,7 +401,7 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 - **Sort** — newest, oldest, longest distance, fastest pace
 - **Activity icons** — list items show the activity type icon
 - **Edit run** — add a custom title and notes. For manual-entry runs (no GPS track), the edit dialog also lets you correct distance and duration; recorded runs keep those derived from the track to avoid desyncing splits / map / PBs from the headline stats.
-- **Add run manually** — the FAB on the History tab opens a form to log a run you did without the recorder. Date/time, activity type, duration, distance, optional saved route (searchable picker that pre-fills the distance), and optional title/notes. The run is saved with `metadata.manual_entry = true` and an empty GPS track.
+- **Add past run** — Fitness → Runs → ⋮, or long-press the centre button, opens a form to log a run you did without the recorder. Date/time, activity type, duration, distance, optional saved route (searchable picker that pre-fills the distance), and optional title/notes. The run is saved with `metadata.manual_entry = true` and an empty GPS track.
 - **Share run** — exports as GPX and opens the system share sheet
 - **Delete runs** from the detail screen
 - **Multi-select & bulk delete** — long-press to enter selection mode, tap to add more, delete from the app bar

@@ -709,10 +709,69 @@ void main() {
       expect(_viewBar,
           findsOneWidget,
           reason: 'the chips stay on every view');
+      final log = find.byKey(const Key('gymMenuLog'));
+      final newRoutine = find.byKey(const Key('routinesMenuNew'));
+      final library = find.byKey(const Key('routinesMenuLibrary'));
+      Future<void> openMenu() async {
+        await tester.tap(find.byKey(const Key('hub-menu')).hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      await openMenu();
+      expect(newRoutine, findsOneWidget);
+      expect(library, findsOneWidget);
+      expect(log, findsNothing);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('tab-view-log')).hitTestable());
       await tester.pumpAndSettle();
       expect(find.byType(RoutineLibraryScreen), findsNothing);
+      await openMenu();
+      expect(log, findsOneWidget);
+      expect(newRoutine, findsNothing);
+      expect(library, findsNothing);
+    });
+
+    testWidgets('Records falls back to Log when its last record is deleted',
+        (tester) async {
+      final s = await seed(tester, withRecord: true);
+      await tester.pumpWidget(_gymScreen(s.store, s.routines));
+      await tester.pumpAndSettle();
+      final records =
+          find.descendant(of: _viewBar, matching: find.text('Records'));
+      await tester.tap(records);
+      await tester.pumpAndSettle();
+      expect(find.byType(GymRecordsScreen), findsOneWidget);
+
+      await tester.runAsync(
+          () => s.store.deleteLocal(s.store.workouts.single.id));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(GymRecordsScreen), findsNothing);
+      expect(records, findsNothing);
+      expect(find.byKey(const Key('hub-menu')).hitTestable(), findsOneWidget,
+          reason: 'the Log view, with its ⋮');
+
+      await tester.runAsync(() => s.store.createLocal(
+            title: 'Pull day',
+            startedAt: DateTime.utc(2026, 2, 2),
+            sets: const [
+              (
+                exerciseName: 'Row',
+                reps: 5,
+                weightKg: 60.0,
+                rpe: null,
+                setType: null,
+                durationS: null,
+                exerciseId: null
+              ),
+            ],
+          ));
+      await tester.pumpAndSettle();
+      expect(records, findsOneWidget);
+      expect(find.byType(GymRecordsScreen), findsNothing,
+          reason: 'a new record does not pull the runner off the log');
     });
 
     testWidgets('a signed-in gym reaches its own session plans',

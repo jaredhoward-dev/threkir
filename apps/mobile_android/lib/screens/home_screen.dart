@@ -191,7 +191,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>
     with AuthChangeAware<HomeScreen> {
   // PageView page indices. The bottom nav exposes four destinations
-  // (Home / Fitness / Social / You) plus a centre Log action; the Run page
+  // (Home / Fitness / Social / You) plus a centre button; the Run page
   // has no nav destination but stays a keep-alive PageView page so an
   // in-progress recording survives navigating away (multi_modal.md §
   // Bottom nav). Fitness is the modality hub (All/Runs/Gym/Nutrition); the
@@ -217,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen>
   static const _initialIndex = _pageHome;
 
   /// Which Fitness sub-tab the hub is showing. Owned here rather than inside
-  /// the hub because the centre Log action selects one, and the hub is a lazy
+  /// the hub because a link from another page selects one, and the hub is a lazy
   /// page that may not be built yet when it does. Starts on the hub's first
   /// tab, which is Runs rather than History when neither Gym nor Nutrition is
   /// shown, because History is not in the hub then.

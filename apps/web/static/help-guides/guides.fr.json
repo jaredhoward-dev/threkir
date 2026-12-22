@@ -984,7 +984,7 @@
           },
           {
             "type": "p",
-            "text": "Dans l'app mobile, ouvrez l'écran de muscu et touchez **Routines**, puis **Nouvelle routine**."
+            "text": "Dans l'app mobile, ouvrez **Fitness**, choisissez l'onglet **Muscu**, touchez **Routines de gym**, puis choisissez **Nouvelle routine** dans le menu ⋮."
           }
         ]
       },
@@ -3939,7 +3939,7 @@
           {
             "type": "steps",
             "items": [
-              "Ouvrez **Fitness**, choisissez l'onglet **Nutrition** et touchez le bouton appareil photo, **Saisir depuis une photo**.",
+              "Ouvrez **Fitness**, choisissez l'onglet **Nutrition**, ouvrez le menu ⋮ et touchez **Saisir depuis une photo**.",
               "Touchez **Prendre une photo** ou **Choisir une photo**.",
               "Ajoutez une **Note (facultatif)** si c'est utile, puis touchez **Estimer**."
             ]
@@ -4362,7 +4362,7 @@
           {
             "type": "steps",
             "items": [
-              "Touchez le grand bouton au milieu de la barre du bas. Il indique **Courir**, ou **Ajouter** si vous avez activé la muscu ou la nutrition, auquel cas choisissez **Enregistrer une course**.",
+              "Touchez le grand bouton au milieu de la barre du bas. Il porte le nom de votre activité par défaut, par exemple **Course**, et ouvre la page de course.",
               "Touchez **DÉMARRER**. La première fois, votre téléphone demande l'accès à la localisation : autorisez-le, sinon la course n'enregistre que le temps, sans distance ni carte.",
               "Un compte à rebours de trois secondes s'écoule pendant que le GPS se prépare, puis le chrono démarre."
             ]

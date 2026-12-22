@@ -49,7 +49,7 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Open **Fitness**, choose the **Nutrition** tab and tap the camera button, **Log from a photo**.',
+						'Open **Fitness**, choose the **Nutrition** tab, open the ⋮ menu and tap **Log from a photo**.',
 						'Tap **Take a photo** or **Choose a photo**.',
 						'Add a **Note (optional)** if it helps, then tap **Estimate**.',
 					],

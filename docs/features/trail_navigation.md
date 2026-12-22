@@ -82,7 +82,7 @@ mirror to mobile). Offline tile packs + turn-by-turn voice are device-led
 ## Mobile implementation (Android + iOS twin)
 All `lib/`+`test/` edits mirrored byte-identical to `apps/mobile_ios/` per commit
 (decisions §39). No new nav destination (the bottom nav's four tabs — Home /
-Fitness / Social / You, plus the docked Log FAB — stay untouched; everything
+Fitness / Social / You, plus the docked centre button — stay untouched; everything
 hangs off route-detail and the run screen).
 
 ### A. Condition reports (mirror web)
