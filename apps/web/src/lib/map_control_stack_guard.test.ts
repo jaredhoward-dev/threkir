@@ -14,13 +14,19 @@
 // map's top (rule 7); and the way back to the framed view is the stack's round
 // Whole course, not a labelled or square button in a MapLibre corner (rule 3).
 //
+// And the sweep's inventory (issue #1631's last line, decisions § 3138): every
+// page that reaches a MapLibre map is in MAP_PAGES with the maps it hosts and
+// the e2e spec measuring its stack's seat, or the reason it has none, so a new
+// map page fails until it is placed. What a page still owes the rules is in
+// OWED, which may only shrink.
+//
 // Invocation:
-//   npx tsx --test src/lib/map_control_stack_guard.test.ts
+//   pnpm exec tsx --test src/lib/map_control_stack_guard.test.ts
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
 
 const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
 const STACK = 'lib/components/MapControlStack.svelte';
@@ -84,6 +90,165 @@ const WHOLE_VIEW_OFF_STACK: Record<string, string> = {};
 /// Pages still reading the browser's inset themselves rather than through
 /// `--safe-area-bottom` (rule 1: one owner). May only shrink.
 const READS_THE_INSET_ITSELF: Record<string, string> = {};
+
+const RECORDED_TRACK =
+	"a recorded track drawn by RunMap, which keeps MapLibre's group and has no stack to seat (KEEPS_NAVIGATION_CONTROL)";
+const EVENT_EDITOR =
+	'the course lines editor inside EventEditor; the same component is measured on /clubs/[slug]/events/[id] (clubs/event-course-lines.spec.ts)';
+const PREVIEW_DIALOG =
+	'the 3D preview dialog opened from this page; the same dialog is measured on /routes/[id] and /share/route/[id] (routes/course-preview-3d.spec.ts)';
+
+type MapPage = {
+	/// The files constructing a MapLibre map this page reaches, read from its imports.
+	hosts: string[];
+	/// The spec under tests-e2e measuring this page's stack, and the stack's test id.
+	seat?: { spec: string; stack: string };
+	/// Why a map on this page has no seat measurement of its own.
+	unmeasured?: string;
+};
+
+/// Every page that shows a map (docs/features/explore_map.md § Web map pages).
+const MAP_PAGES: Record<string, MapPage> = {
+	'routes/explore/+page.svelte': {
+		hosts: ['lib/components/parks/ParksMap.svelte'],
+		seat: { spec: 'explore/map-first.spec.ts', stack: 'explore-controls' },
+	},
+	'routes/parks/[region]/[park]/+page.svelte': {
+		hosts: ['lib/components/parks/ParkCoursesMap.svelte'],
+		seat: { spec: 'parks/parks-map-first.spec.ts', stack: 'park-overview-map-controls' },
+	},
+	'routes/parks/[region]/[park]/[course]/+page.svelte': {
+		hosts: ['lib/components/RunMap.svelte'],
+		seat: { spec: 'parks/park-course-where-i-am.spec.ts', stack: 'run-map-controls' },
+	},
+	'routes/routes/new/+page.svelte': {
+		hosts: ['lib/components/RouteBuilder.svelte'],
+		seat: { spec: 'routes/builder.spec.ts', stack: 'route-builder-controls' },
+	},
+	'routes/live/[id]/+page.svelte': {
+		hosts: ['routes/live/[id]/+page.svelte'],
+		seat: { spec: 'live/recenter.spec.ts', stack: 'live-controls' },
+	},
+	'routes/live/event/[id]/[instance]/+page.svelte': {
+		hosts: ['routes/live/event/[id]/[instance]/+page.svelte'],
+		seat: { spec: 'live/event-zoom.spec.ts', stack: 'live-event-controls' },
+	},
+	'routes/settings/privacy/+page.svelte': {
+		hosts: ['lib/components/MapPointPicker.svelte'],
+		seat: { spec: 'settings/privacy-zones-picker.spec.ts', stack: 'privacy-zone-controls' },
+	},
+	'routes/group-runs/new/+page.svelte': {
+		hosts: ['lib/components/MapPointPicker.svelte'],
+		seat: { spec: 'social/group-runs.spec.ts', stack: 'group-run-pin-controls' },
+	},
+	'routes/events/[id]/+page.svelte': {
+		hosts: ['lib/components/MapPointPicker.svelte'],
+		unmeasured:
+			"a group run's edit form, the GroupRunForm measured on /group-runs/new (social/group-runs.spec.ts); no spec opens the edit form's map",
+	},
+	'routes/clubs/[slug]/events/[id]/+page.svelte': {
+		hosts: ['lib/components/CourseLinesMap.svelte'],
+		seat: { spec: 'clubs/event-course-lines.spec.ts', stack: 'course-gate-map-controls' },
+	},
+	'routes/clubs/[slug]/events/new/+page.svelte': { hosts: ['lib/components/CourseLinesMap.svelte'], unmeasured: EVENT_EDITOR },
+	'routes/clubs/[slug]/+page.svelte': { hosts: ['lib/components/CourseLinesMap.svelte'], unmeasured: EVENT_EDITOR },
+	'routes/routes/[id]/+page.svelte': {
+		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
+		seat: { spec: 'routes/course-preview-3d.spec.ts', stack: 'course-preview-controls' },
+		unmeasured: RECORDED_TRACK,
+	},
+	'routes/share/route/[id]/+page.svelte': {
+		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
+		seat: { spec: 'routes/course-preview-3d.spec.ts', stack: 'course-preview-controls' },
+		unmeasured: RECORDED_TRACK,
+	},
+	'routes/runs/[id]/+page.svelte': {
+		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
+		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
+	},
+	'routes/races/[id]/+page.svelte': { hosts: ['lib/components/CoursePreview3D.svelte'], unmeasured: PREVIEW_DIALOG },
+	'routes/segments/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/share/course/[region]/[park]/[course]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/share/run/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/u/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+};
+
+/// RunMap pages that give it `courseJump`, which puts it on the stack.
+const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte'];
+
+type Owed = { rule: number; still: RegExp; why: string };
+
+/// What the 2026-12-21 sweep left against the seven rules, each with the
+/// source that shows it is still there. May only shrink: a fix drops its
+/// entry, nothing joins.
+const OWED: Record<string, Owed[]> = {
+	'routes/live/[id]/+page.svelte': [
+		{
+			rule: 3,
+			still: /new maplibregl\.GeolocateControl\(/,
+			why: "MapLibre's own locate button in the map's top corner, beside the stack whose locate seat is Re-centre; where the viewer's own place goes is a product choice",
+		},
+	],
+	'lib/components/RunMap.svelte': [
+		{
+			rule: 3,
+			still: /\.replay-btn\s*\{\s*position:\s*absolute/,
+			why: 'a labelled Replay button over a recorded track; the track pages have no sheet or stack to move it to yet',
+		},
+		{
+			rule: 3,
+			still: /\.pace-control\s*\{\s*position:\s*absolute/,
+			why: 'the labelled Pace colours chip and its legend over a recorded track',
+		},
+	],
+	'routes/runs/[id]/+page.svelte': [
+		{
+			rule: 4,
+			still: /\.match-pill\s*\{\s*position:\s*absolute;\s*top:\s*12px;\s*inset-inline-start:\s*12px/,
+			why: "the map-match status and Re-match float in the map's top start corner, the corner RunMap's Pace colours chip takes",
+		},
+		{
+			rule: 4,
+			still: /\.segment-card\s*\{\s*position:\s*absolute;\s*inset-inline-start:\s*12px;\s*bottom:\s*12px/,
+			why: "the picked stretch's stats card floats in the map's bottom start corner, the corner RunMap's Replay button takes",
+		},
+	],
+	'lib/components/RouteBuilder.svelte': [
+		{
+			rule: 3,
+			still: /\.draw-hint\s*\{\s*position:\s*absolute/,
+			why: 'the freehand status note and the routing note float over the canvas, as the phone builder keeps its status pill: what the reader draws with',
+		},
+	],
+	'routes/routes/new/+page.svelte': [
+		{
+			rule: 4,
+			still: /\.canvas-empty\s*\{\s*position:\s*absolute/,
+			why: 'the "click anywhere to start" card and the routing error float over the canvas rather than standing in the form column',
+		},
+	],
+	'routes/share/course/[region]/[park]/[course]/+page.svelte': [
+		{
+			rule: 6,
+			still: /class="btn btn-primary" href=\{appHref\}[\s\S]*class="btn btn-primary"\s+href="\/login\?signup=1/,
+			why: 'a signed-out reader sees two filled buttons, See the boards and the sign-up card; which one leads is a conversion choice',
+		},
+	],
+	'routes/share/route/[id]/+page.svelte': [
+		{
+			rule: 6,
+			still: /class="btn btn-primary btn-sm" href="\/login\?signup=1"[\s\S]*class="btn btn-primary" href="\/login\?signup=1"/,
+			why: 'a signed-out reader sees two filled sign-up buttons, the ask under the stats and the card at the foot',
+		},
+	],
+	'lib/components/CoursePreview3D.svelte': [
+		{
+			rule: 6,
+			still: /class="btn btn-primary preview-play"[\s\S]*class="btn btn-primary btn-sm preview-video"/,
+			why: 'Play and Save video are both filled once a video is ready',
+		},
+	],
+};
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
 
@@ -168,7 +333,7 @@ test('the floating search bar and the sheet frame are MapSearchBar and MapSheet 
 	}
 });
 
-test("a park course's RunMap is on the stack: the stack inside the map, no NavigationControl, north-up", () => {
+test("a park course's RunMap is on the stack: the stack inside the map with its Whole course, no NavigationControl, north-up", () => {
 	const source = byPath.get('lib/components/RunMap.svelte');
 	assert.ok(source);
 	assert.match(
@@ -178,6 +343,12 @@ test("a park course's RunMap is on the stack: the stack inside the map, no Navig
 	);
 	assert.match(source, /if \(jumpControl\) lockNorthUp\(map\);\s*else map\.addControl\(new maplibregl\.NavigationControl\(\)/);
 	assert.doesNotMatch(source, /iconControl\('map-where-i-am'/, 'locate is the stack\'s round button, not a MapLibre one');
+	assert.match(
+		source,
+		/<MapControlStack\s+idPrefix="run-map"[\s\S]{0,300}?onwhole=\{[\s\S]{0,200}?wholeShown=\{awayFromCourse\}/,
+		'Whole course is the stack\'s round button, shown once the camera has left the whole course (rule 3)',
+	);
+	assert.match(source, /if \(!jumpControl\) \{\s*const wholeView = wholeViewControl\(/, 'a course map adds no whole-view button in a MapLibre corner');
 });
 
 test('a map on the sheet renders MapSheet and lifts the stack and the credit by what it covers', () => {
@@ -327,5 +498,114 @@ test('a stack map goes back to its frame through the stack\'s round button (rule
 		const source = byPath.get(path);
 		assert.ok(source && ON_THE_STACK.includes(path), `${path} is listed but not a stack map; drop it`);
 		assert.match(source, offStackWholeView, `${path} uses the stack's Whole course now; drop it from WHOLE_VIEW_OFF_STACK`);
+	}
+});
+
+function mapsReached(page: string): string[] {
+	const seen = new Set<string>();
+	const queue = [page];
+	while (queue.length > 0) {
+		const path = queue.pop()!;
+		if (seen.has(path)) continue;
+		seen.add(path);
+		const source = byPath.get(path)!;
+		for (const [, spec] of source.matchAll(/(?:from|import\()\s*['"]([^'"]+\.svelte)['"]/g)) {
+			const target = spec.startsWith('#lib/')
+				? `lib/${spec.slice(5)}`
+				: spec.startsWith('.')
+					? normalize(join(dirname(path), spec))
+					: null;
+			if (target && byPath.has(target)) queue.push(target);
+		}
+	}
+	return [...seen].filter((path) => /maplibregl\.Map\(/.test(byPath.get(path)!)).sort();
+}
+
+test('every page that reaches a map is in MAP_PAGES with the maps it hosts, and every entry is live (issue #1631)', () => {
+	const reached = new Map<string, string[]>();
+	for (const [path] of files) {
+		if (!/(^|\/)\+page\.svelte$/.test(path)) continue;
+		const hosts = mapsReached(path);
+		if (hosts.length > 0) reached.set(path, hosts);
+	}
+	for (const [path, hosts] of reached) {
+		assert.ok(
+			MAP_PAGES[path],
+			`${path} shows a map (${hosts.join(', ')}) and is not in MAP_PAGES: add it with the spec measuring its stack's seat, and a row to docs/features/explore_map.md § Web map pages`,
+		);
+		assert.deepEqual([...MAP_PAGES[path].hosts].sort(), hosts, `${path} reaches other maps than MAP_PAGES lists`);
+	}
+	for (const path of Object.keys(MAP_PAGES)) {
+		assert.ok(reached.has(path), `${path} reaches no map any more; drop it from MAP_PAGES`);
+	}
+});
+
+test('every map a page hosts is on the stack or keeps MapLibre\'s group for a listed reason', () => {
+	for (const [path, page] of Object.entries(MAP_PAGES)) {
+		for (const host of page.hosts) {
+			assert.ok(
+				ON_THE_STACK.includes(host) || KEEPS_NAVIGATION_CONTROL[host],
+				`${path} hosts ${host}, which is neither in ON_THE_STACK nor in KEEPS_NAVIGATION_CONTROL`,
+			);
+		}
+	}
+	for (const path of COURSE_MAP_PAGES) {
+		assert.match(byPath.get(path) ?? '', /<RunMap\b[^>]*\{courseJump\}/, `${path} no longer gives RunMap courseJump; drop it from COURSE_MAP_PAGES`);
+	}
+});
+
+test("a map page's stack has its seat measured by an e2e spec, or says why not", () => {
+	const E2E = resolve(SRC, '..', 'tests-e2e');
+	for (const [path, page] of Object.entries(MAP_PAGES)) {
+		const onStack =
+			page.hosts.some((host) => ON_THE_STACK.includes(host)) ||
+			COURSE_MAP_PAGES.includes(path) ||
+			/<MapBrowsePage\b/.test(byPath.get(path)!);
+		const recorded = page.hosts.includes('lib/components/RunMap.svelte') && !COURSE_MAP_PAGES.includes(path);
+		assert.ok(page.seat || page.unmeasured, `${path} names neither a seat spec nor a reason`);
+		if (onStack && !page.seat) assert.ok((page.unmeasured ?? '').length > 40, `${path} has a stack no spec measures and gives no reason`);
+		if (recorded) assert.ok(page.unmeasured, `${path} hosts a recorded track's RunMap and does not say so`);
+		if (!onStack) assert.equal(page.seat, undefined, `${path} has no stack to measure; drop its seat`);
+		if (!page.seat) continue;
+		const spec = join(E2E, page.seat.spec);
+		assert.ok(existsSync(spec), `${path}: tests-e2e/${page.seat.spec} is gone`);
+		const text = readFileSync(spec, 'utf8');
+		assert.ok(text.includes(`'${page.seat.stack}'`), `${page.seat.spec} no longer finds ${page.seat.stack}`);
+		assert.match(text, /expectStackSeat\(|getBoundingClientRect\(\)\.bottom/, `${page.seat.spec} no longer measures the stack's seat`);
+	}
+});
+
+test('what the sweep left against the rules is still there, and MapLibre\'s locate button is nowhere else', () => {
+	for (const [path, owed] of Object.entries(OWED)) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is in OWED but missing; drop it`);
+		assert.ok(
+			MAP_PAGES[path] || Object.values(MAP_PAGES).some((page) => page.hosts.includes(path)),
+			`${path} is in OWED but is no map page or map; drop it`,
+		);
+		for (const item of owed) {
+			assert.ok(item.rule >= 1 && item.rule <= 7 && item.why.length > 40, `${path}: an OWED entry needs a rule and a reason`);
+			assert.match(source, item.still, `${path} no longer breaks rule ${item.rule} this way (${item.why}); drop the entry`);
+		}
+	}
+	for (const [path, source] of files) {
+		if (!/GeolocateControl\(/.test(source)) continue;
+		assert.ok(
+			OWED[path]?.some((item) => item.still.test('new maplibregl.GeolocateControl(')),
+			`${path} adds MapLibre's GeolocateControl; the reader's place is the stack's round locate button (rule 3)`,
+		);
+	}
+});
+
+test('no keyboard hint or other block is pinned to a tool map\'s bottom end corner, the credit\'s and the stack\'s (rules 1 and 7)', () => {
+	const corner = /\{[^{}]*position:\s*absolute;[^{}]*\}/g;
+	for (const path of ON_THE_STACK) {
+		const source = byPath.get(path)!;
+		const style = source.slice(source.lastIndexOf('<style'));
+		for (const block of style.match(corner) ?? []) {
+			const foot = /(?<![-\w])(bottom|inset-block-end):\s*[\d.]+(px|rem)/.test(block);
+			const end = /(?<![-\w])(right|inset-inline-end):\s*[\d.]+(px|rem)/.test(block);
+			assert.ok(!(foot && end), `${path} pins a block to the map's bottom end corner:\n${block}`);
+		}
 	}
 });

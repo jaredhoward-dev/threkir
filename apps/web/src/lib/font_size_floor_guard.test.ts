@@ -178,12 +178,11 @@ const AT_OR_UNDER_TOKEN = <Record<string, number>>{
 	// `.y-label` / `.x-label` axis ticks at 11 px that only the widened predicate
 	// reaches.
 	'lib/components/ElevationProfile.svelte': 3,
-	// Three, and two are graphics: `.km-marker` is the 8 px numeral inside a
-	// 20 px km pin and `.waypoint-marker-label` the 11 px one inside a 26 px
-	// waypoint pin, both drawn over basemap tiles (mobile exempts
-	// `route_builder_screen.dart` for exactly this). `.shortcuts-hint kbd` is a
-	// keyboard-shortcut hint in flowing layout and is plain debt.
-	'lib/components/RouteBuilder.svelte': 3,
+	// Two, both graphics: `.km-marker` is the 8 px numeral inside a 20 px km
+	// pin and `.waypoint-marker-label` the 11 px one inside a 26 px waypoint
+	// pin, both drawn over basemap tiles (mobile exempts
+	// `route_builder_screen.dart` for exactly this).
+	'lib/components/RouteBuilder.svelte': 2,
 	// One: the `9:41` clock in the landing product shot's phone frame. The
 	// frame is a scale MODEL of a device -- Dynamic Island, side buttons,
 	// status bar, home indicator -- inside an aria-hidden figure, so the
@@ -258,12 +257,12 @@ test(`no font-size literal spells the ${TOKEN_PX} px token's own value`, () => {
 // a population so the assertion cannot pass over an empty set, and separately from
 // the per-file list because the two counts differ per file (`ElevationProfile`
 // carries three at or under the token but only one under the floor).
-test(`exactly ten font-size declarations sit below the ${FLOOR_PX} px floor § 482 pins`, () => {
+test(`exactly nine font-size declarations sit below the ${FLOOR_PX} px floor § 482 pins`, () => {
 	const under = scanFontSizes().sized.filter((d) => d.px < FLOOR_PX);
 	assert.equal(
 		under.length,
-		10,
-		`${under.length} declarations sit under the ${FLOOR_PX} px floor, expected 10. Each is listed ` +
+		9,
+		`${under.length} declarations sit under the ${FLOOR_PX} px floor, expected 9. Each is listed ` +
 			`in AT_OR_UNDER_TOKEN with a reason; raising one means lowering this number too:\n` +
 			under.map((d) => `  ${d.px.toFixed(2)}px  ${d.file}:${d.line}  ${d.raw}`).join('\n'),
 	);

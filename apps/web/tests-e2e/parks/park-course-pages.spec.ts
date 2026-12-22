@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 
 import { originOf } from '../fixtures/base-url';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { deleteRun, insertRun } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
@@ -488,16 +489,23 @@ test.describe('park course pages', () => {
 		const startTag = map.getByRole('button', { name: 'Show the start on the map' });
 		await expect(startTag).toHaveText('Start', { timeout: 15_000 });
 		await expect(map.getByRole('button', { name: 'Show the finish on the map' })).toHaveText('Finish');
-		const whole = map.getByRole('button', { name: 'Show the whole course' });
-		await expect(whole).toHaveAttribute('title', 'Show the whole course');
+		// Whole course is the stack's round button, there only while the camera
+		// is away from the whole course (issue #1631 rule 3).
+		const whole = map.getByTestId('run-map-whole');
+		await expect(whole).toHaveCount(0);
+		await expect(map.locator('.maplibregl-ctrl-top-right button')).toHaveCount(0);
 		await expect(page.getByText('Show on the map')).toHaveCount(0);
 
 		await startTag.click();
 		await expect(map).toHaveAttribute('data-map-target', 'start', { timeout: 10_000 });
 		const close = Number(await map.getAttribute('data-map-zoom'));
+		await expect(whole).toHaveAccessibleName('Show the whole course');
+		await expect(whole).toHaveAttribute('title', 'Show the whole course');
+		await expectStackSeat(map.getByTestId('run-map-controls'));
 		await whole.click();
 		await expect(map).toHaveAttribute('data-map-target', 'course', { timeout: 10_000 });
 		expect(Number(await map.getAttribute('data-map-zoom'))).toBeLessThan(close);
+		await expect(whole).toHaveCount(0);
 
 		// The key's entries jump the same way, from the keyboard too, and still
 		// read as the key's words.

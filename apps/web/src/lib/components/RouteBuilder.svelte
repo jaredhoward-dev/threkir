@@ -2664,11 +2664,6 @@
 		</div>
 	{/if}
 
-	<div class="shortcuts-hint">
-		<span><kbd>Ctrl</kbd>+<kbd>Z</kbd> {t('routeBuilder.shortcutUndo')}</span>
-		<span><kbd>Esc</kbd> {t('routeBuilder.shortcutClear')}</span>
-		<span>{t('routeBuilder.shortcutRightClickDelete')}</span>
-	</div>
 	{/if}
 
 	{#if mapConsented}
@@ -2904,34 +2899,6 @@
 
 	@keyframes spin {
 		to { transform: rotate(360deg); }
-	}
-
-	/* Keyboard shortcuts hint. Pinned bottom-RIGHT, not bottom-left:
-	   the parent page's "Click anywhere to start" empty-state card
-	   (.canvas-empty) owns the bottom-left corner, and the two used to
-	   stack — this hint (z-index 10) covered the onboarding card
-	   (z-index 5). Bottom-right is otherwise free (MapLibre's nav
-	   control is top-right). */
-	.shortcuts-hint {
-		position: absolute;
-		bottom: 12px;
-		inset-inline-end: 12px;
-		z-index: 10;
-		display: flex;
-		gap: 12px;
-		padding: 6px 12px;
-		background: rgba(0, 0, 0, 0.6);
-		border-radius: 6px;
-		font-size: var(--font-size-section-label);
-		color: rgba(255, 255, 255, 0.8);
-	}
-
-	.shortcuts-hint kbd {
-		background: rgba(255, 255, 255, 0.15);
-		padding: 1px 4px;
-		border-radius: 3px;
-		font-family: inherit;
-		font-size: 0.65rem;
 	}
 
 	/* Km markers */
