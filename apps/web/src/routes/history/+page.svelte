@@ -479,7 +479,7 @@
 	narrow
 	onclose={() => (showFoodModal = false)}
 >
-	<LogFoodPanel oncreated={onFoodLogged} />
+	<LogFoodPanel oncreated={onFoodLogged} onadded={() => void reloadActivities()} />
 </Modal>
 
 <style>

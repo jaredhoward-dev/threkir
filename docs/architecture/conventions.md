@@ -1070,7 +1070,7 @@ One rule per platform (issue #1561, [decisions § 2879](decisions.md), [§ 2910]
 
 **Mobile:** every overflow is ui_kit's `AppMenuButton` over `AppBarAction`s (give each a `description:`), reached directly for a row menu, through `ToolbarActions` / `PushedPage.actions` for a toolbar, or through `HubTabBody.menu` (`HubMenuItem.description`) for a hub tab. `apps/mobile_android/test/app_menu_guard_test.dart` fails a hand-built `PopupMenuButton`, `MenuAnchor` or `showMenu` outside four menus that pick one value from a set (a checked range, role, view or sort, and the share card's file format); those keep their check marks and need no description.
 
-**Web:** every action menu is `ActionMenu.svelte` with `ActionMenuItem`s (`description` per item), which keeps `MenuButton`'s keyboard and focus contract and names each row by its label with the description as its accessible description. A filter or view picker that selects a value (`ChipDropdown`, `RoutesViewMenu`) and the account popover are not action menus.
+**Web:** every action menu is `ActionMenu.svelte` with `ActionMenuItem`s (`description` per item), which keeps `MenuButton`'s keyboard and focus contract and names each row by its label with the description as its accessible description. A menu that repeats down a page (one per meal on `/nutrition`) passes `iconOnly`: the trigger is the icon, named by `label`, and it is a menu however few items it holds. A filter or view picker that selects a value (`ChipDropdown`, `RoutesViewMenu`) and the account popover are not action menus.
 
 ## Every screen — page actions in the overflow, one filled primary (issue #1631)
 

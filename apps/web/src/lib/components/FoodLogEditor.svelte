@@ -1,9 +1,13 @@
 <script lang="ts">
+	import { onMount, untrack } from 'svelte';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { searchFoodSources, scalePortion, type FoodSearchResult } from '#lib/nutrition/food_search.ts';
-	import { entryTimestampFor } from '#lib/nutrition/diary_day.ts';
-	import { createFoodEntry } from '#lib/core/data.ts';
+	import { diaryWindow, entryTimestampFor, isoDateOf } from '#lib/nutrition/diary_day.ts';
+	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import { recentFoods } from '#lib/nutrition/food_memory.ts';
+	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
+	import { createFoodEntry, fetchFoodHistory, type FoodEntry } from '#lib/core/data.ts';
 	import { MEAL_SLOTS, type MealSlot } from '#lib/nutrition/nutrition_totals.ts';
 	import { m, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -24,8 +28,12 @@
 		/// the current instant; a host showing an earlier diary day passes that
 		/// day so the entry lands on it instead of on today.
 		diaryDate?: string;
+		/// The meal the composer opens on; breakfast when the host names none.
+		initialSlot?: MealSlot;
+		/// A recent food was logged and the composer stays open for the next.
+		onadded?: () => void;
 	}
-	let { oncreated, diaryDate }: Props = $props();
+	let { oncreated, diaryDate, initialSlot, onadded }: Props = $props();
 
 	/// Resolved at save time, not at open time: a composer left open across
 	/// midnight would otherwise stamp the entry onto the day it was opened,
@@ -45,7 +53,7 @@
 	// the editor renders identically whether the host is a modal or a page.
 	let picked = $state<FoodSearchResult | null>(null);
 	let portionG = $state<number>(100);
-	let mealSlot = $state<MealSlot>('breakfast');
+	let mealSlot = $state<MealSlot>(untrack(() => initialSlot) ?? 'breakfast');
 	let saving = $state(false);
 
 	// Manual fallback (no DB match). The macro fields bind to <input
@@ -145,6 +153,38 @@
 		} catch (e) {
 			showToast(m('nutrition.addFailed', { error: errorCopy(e, m, 'nutrition.addFailed') }), 'error');
 			saving = false;
+		}
+	}
+
+	const HISTORY_DAYS = 28;
+	let history = $state<FoodEntry[]>([]);
+	const recent = $derived(recentFoods(history, { slot: mealSlot }));
+	let addingRecent = $state(false);
+	let addedCount = $state(0);
+
+	// A shortcut beside the search, so a failed read leaves it out.
+	onMount(() => {
+		const since = diaryWindow(isoDateOf(new Date()), HISTORY_DAYS);
+		if (!since) return;
+		fetchFoodHistory(since.startIso).then(
+			(rows) => (history = rows),
+			(e) => console.warn('recent foods not read', e),
+		);
+	});
+
+	async function addRecent(entry: FoodEntry) {
+		if (addingRecent) return;
+		addingRecent = true;
+		try {
+			await createFoodEntry({ ...repeatEntry(entry, mealSlot), started_at: startedAt() });
+			noteModalityData('nutrition');
+			addedCount++;
+			showToast(m('nutrition.foodAdded', { item: entry.item_name }), 'success');
+			onadded?.();
+		} catch (e) {
+			showToast(m('nutrition.addFailed', { error: errorCopy(e, m, 'nutrition.addFailed') }), 'error');
+		} finally {
+			addingRecent = false;
 		}
 	}
 
@@ -261,7 +301,32 @@
 			</div>
 		</div>
 
-		{#if searching}
+		{#if !query.trim()}
+			{#if recent.length > 0}
+				<div class="recent">
+					<SectionHeader level={3} flush id="recent-foods-heading" label={m('nutrition.recentHeading')} />
+					<ul class="results" aria-labelledby="recent-foods-heading" data-testid="recent-foods">
+						{#each recent as r (r.id)}
+							<li>
+								<button
+									type="button"
+									class="result"
+									aria-label={m('nutrition.addUsual', { item: r.item_name, meal: m(`nutrition.slot_${mealSlot}`) })}
+									aria-describedby={r.calories === null ? undefined : `recent-kcal-${r.id}`}
+									onclick={() => void addRecent(r)}
+								>
+									<span class="result-main"><span class="result-name">{r.item_name}</span></span>
+									{#if r.calories !== null}
+										<span class="result-kcal" id={`recent-kcal-${r.id}`}>{r.calories}<span class="result-kcal-unit"> kcal</span></span>
+									{/if}
+									<span class="material-symbols recent-add" aria-hidden="true">add</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+		{:else if searching}
 			<div class="results-state" data-testid="searching">
 				{#each Array(4) as _, i (i)}
 					<SkeletonBlock height="3.5rem" radius="var(--radius-md)" />
@@ -400,6 +465,13 @@
 				</section>
 			{/if}
 		</div>
+
+		{#if addedCount > 0}
+			<div class="added-bar">
+				<span data-testid="added-count">{m('nutrition.addedCount', { n: addedCount })}</span>
+				<button class="btn btn-primary" type="button" onclick={oncreated} data-testid="add-done">{m('nutrition.addDone')}</button>
+			</div>
+		{/if}
 	{/if}
 </div>
 
@@ -472,6 +544,31 @@
 	}
 	.result-kcal-unit { font-size: 0.75rem; font-weight: 500; color: var(--color-text-tertiary); margin-inline-start: 3px; }
 	.result-chevron { color: var(--color-text-tertiary); flex-shrink: 0; }
+
+	.recent {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+	}
+	.recent .result {
+		min-height: var(--tap-target-min);
+		padding-block: var(--space-sm);
+	}
+	.recent .result-name {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.recent-add { color: var(--color-primary); flex-shrink: 0; }
+	.added-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm) var(--space-md);
+		padding-top: var(--space-md);
+		border-top: 1px solid var(--color-border);
+		color: var(--color-text-secondary);
+	}
 
 	.results-state {
 		display: flex;
