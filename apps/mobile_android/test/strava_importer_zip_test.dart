@@ -24,6 +24,60 @@ const _gpxTwoPoint = '''<?xml version="1.0"?>
 const _gpxNoPoints = '''<?xml version="1.0"?>
 <gpx version="1.1" creator="test"><metadata><name>Empty</name></metadata></gpx>''';
 
+const _tcxTreadmill = '''<?xml version="1.0"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Running">
+  <Id>2026-04-09T07:30:00Z</Id>
+  <Lap StartTime="2026-04-09T07:30:00Z"><TotalTimeSeconds>900</TotalTimeSeconds><DistanceMeters>2500</DistanceMeters>
+    <Track><Trackpoint><Time>2026-04-09T07:45:00Z</Time><DistanceMeters>2400</DistanceMeters></Trackpoint></Track></Lap>
+  <Lap StartTime="2026-04-09T07:45:00Z"><TotalTimeSeconds>900</TotalTimeSeconds>
+    <Track><Trackpoint><DistanceMeters>1200</DistanceMeters></Trackpoint><Trackpoint><DistanceMeters>2400</DistanceMeters></Trackpoint></Track></Lap>
+</Activity></Activities></TrainingCenterDatabase>''';
+
+const _tcxOutdoor = '''<?xml version="1.0"?>
+<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="Running">
+  <Id>2026-04-09T07:30:00Z</Id>
+  <Lap StartTime="2026-04-09T07:30:00Z"><TotalTimeSeconds>900</TotalTimeSeconds><DistanceMeters>9999</DistanceMeters>
+    <Track>
+      <Trackpoint><Time>2026-04-09T07:30:00Z</Time><Position><LatitudeDegrees>47.37</LatitudeDegrees><LongitudeDegrees>8.54</LongitudeDegrees></Position><DistanceMeters>0</DistanceMeters></Trackpoint>
+      <Trackpoint><Time>2026-04-09T07:45:00Z</Time><Position><LatitudeDegrees>47.371</LatitudeDegrees><LongitudeDegrees>8.541</LongitudeDegrees></Position><DistanceMeters>140</DistanceMeters></Trackpoint>
+    </Track></Lap>
+</Activity></Activities></TrainingCenterDatabase>''';
+
+/// A FIT recorded on a treadmill: three heart-rate records with no position,
+/// and a session of 1800 s over 5000 m whose sub_sport is treadmill (1) unless
+/// another is given. The same bytes as `treadmillFit` in
+/// apps/web/src/lib/integrations/strava_archive_import.test.ts.
+Uint8List treadmillFit([int subSport = 1]) {
+  List<int> u32(int v) =>
+      [v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF];
+  final body = <int>[];
+  void define(int local, int global, List<List<int>> fields) => body.addAll([
+        0x40 | local, 0, 0, global & 0xFF, global >> 8, fields.length,
+        for (final f in fields) ...f,
+      ]);
+  const t0 = 1000000000;
+  define(0, 20, [
+    [253, 4, 0x86],
+    [3, 1, 0x02],
+  ]);
+  for (final (dt, bpm) in [(0, 140), (1, 150), (2, 160)]) {
+    body.addAll([0, ...u32(t0 + dt), bpm]);
+  }
+  define(1, 18, [
+    [2, 4, 0x86],
+    [5, 1, 0x00],
+    [6, 1, 0x00],
+    [7, 4, 0x86],
+    [9, 4, 0x86],
+  ]);
+  body.addAll(
+      [1, ...u32(t0), 1, subSport, ...u32(1800 * 1000), ...u32(5000 * 100)]);
+  return Uint8List.fromList([
+    12, 0x10, 2140 & 0xFF, 2140 >> 8, ...u32(body.length), ...'.FIT'.codeUnits,
+    ...body, 0, 0,
+  ]);
+}
+
 String csv(List<List<String>> rows) {
   final buf = StringBuffer();
   for (final row in rows) {
@@ -52,6 +106,7 @@ Future<File> writeZip(
   Directory tmpDir, {
   required String csvContent,
   Map<String, String>? gpxFiles,
+  Map<String, Uint8List>? binaryFiles,
 }) async {
   final archive = Archive()
     ..addFile(ArchiveFile(
@@ -67,6 +122,9 @@ Future<File> writeZip(
         utf8.encode(entry.value),
       ));
     }
+  }
+  for (final entry in (binaryFiles ?? const <String, Uint8List>{}).entries) {
+    archive.addFile(ArchiveFile(entry.key, entry.value.length, entry.value));
   }
   final bytes = ZipEncoder().encode(archive);
   final zip = File('${tmpDir.path}/strava.zip');
@@ -216,6 +274,83 @@ void main() {
       expect(r.runs.first.distanceMetres, 5000);
       expect(r.runs.first.duration, const Duration(seconds: 1500));
       expect(r.failures.items, isEmpty);
+    });
+
+    Future<Run> onlyRun({
+      required String distanceKm,
+      required String file,
+      String? text,
+      Uint8List? bytes,
+    }) async {
+      final zip = await writeZip(
+        tmpDir,
+        csvContent: csv([
+          _stravaHeader,
+          ['1', 'Apr 9, 2026, 7:30:00 AM', 'X', 'Run', distanceKm, '1800', file],
+        ]),
+        gpxFiles: text == null ? null : {file: text},
+        binaryFiles: bytes == null ? null : {file: bytes},
+      );
+      final r = await readWholeArchive(zip);
+      expect(r.failures.items, isEmpty);
+      return r.runs.single;
+    }
+
+    test('a treadmill FIT gives its session distance when the csv has none',
+        () async {
+      final run = await onlyRun(
+          distanceKm: '0', file: 'activities/1.fit', bytes: treadmillFit());
+      expect(run.track, isEmpty);
+      expect(run.distanceMetres, 5000);
+    });
+
+    test('a treadmill TCX gives its lap totals when the csv has none',
+        () async {
+      final run = await onlyRun(
+          distanceKm: '0', file: 'activities/1.tcx', text: _tcxTreadmill);
+      expect(run.track, isEmpty);
+      expect(run.distanceMetres, 4900);
+    });
+
+    test('the csv distance still wins over a treadmill file', () async {
+      final fit = await onlyRun(
+          distanceKm: '4.8', file: 'activities/1.fit', bytes: treadmillFit());
+      expect(fit.distanceMetres, 4800);
+      final tcx = await onlyRun(
+          distanceKm: '4.8', file: 'activities/1.tcx', text: _tcxTreadmill);
+      expect(tcx.distanceMetres, 4800);
+    });
+
+    test('a file with a track is measured as before, not by its lap total',
+        () async {
+      final run = await onlyRun(
+          distanceKm: '0', file: 'activities/1.tcx', text: _tcxOutdoor);
+      expect(run.track, hasLength(2));
+      expect(run.distanceMetres, 140);
+    });
+
+    test('a FIT whose session says treadmill, indoor or virtual is an indoor run',
+        () async {
+      for (final subSport in [1, 45, 58]) {
+        final run = await onlyRun(
+            distanceKm: '4.8',
+            file: 'activities/1.fit',
+            bytes: treadmillFit(subSport));
+        expect(run.metadata!['indoor'], true, reason: 'sub_sport $subSport');
+      }
+    });
+
+    test('a file with no positions and no indoor sub_sport is not marked indoor',
+        () async {
+      final generic = await onlyRun(
+          distanceKm: '4.8', file: 'activities/1.fit', bytes: treadmillFit(0));
+      expect(generic.metadata!.containsKey('indoor'), isFalse);
+      final tcx = await onlyRun(
+          distanceKm: '4.8', file: 'activities/1.tcx', text: _tcxTreadmill);
+      expect(tcx.metadata!.containsKey('indoor'), isFalse);
+      final outdoor = await onlyRun(
+          distanceKm: '0', file: 'activities/1.tcx', text: _tcxOutdoor);
+      expect(outdoor.metadata!.containsKey('indoor'), isFalse);
     });
 
     test('"distance (km)" header variant is recognised', () async {

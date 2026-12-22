@@ -18,6 +18,7 @@
 --   20280131110000_public_runs_strip_course_timing.sql — course_timing
 --   20280217113000_public_runs_strip_battery.sql — battery
 --   20280308100000_public_runs_strip_plan_workout_date.sql — plan_workout_date
+--   20280325100000_public_runs_strip_strava_audience.sql — strava_audience
 -- Each addition closed a real audit finding (race-source PII, perceived
 -- effort leaking through seed rows, parkrun attendance counter). Every
 -- one is a "you only catch the leak if someone tests for it" — the
@@ -104,6 +105,8 @@ insert into runs (
     'battery', '{"start_pct": 90, "end_pct": 84, "wall_s": 3600, "sparse_s": 0, "foreground_s": 3600, "charged": false}'::jsonb,
     -- Planned-workout date at the start (20280308100000)
     'plan_workout_date', '2031-01-20',
+    -- Strava audience last read (20280325100000)
+    'strava_audience', 'followers',
     -- parkrun attendance counter (20260724_001)
     'run_number', 100,
     -- Public-safe bag keys included to confirm they DO survive the view
@@ -148,7 +151,9 @@ declare
     -- Recording battery summary (20280217113000)
     'battery',
     -- Planned-workout date at the start (20280308100000)
-    'plan_workout_date'
+    'plan_workout_date',
+    -- Strava audience last read (20280325100000)
+    'strava_audience'
   ];
 begin
   select metadata into meta from public_runs

@@ -88,9 +88,9 @@ func (c *StravaClient) Refresh(ctx context.Context, refreshToken string) (*Strav
 }
 
 // FetchActivity GETs a single Strava activity by id. Mirrors the EF
-// helper `fetchStravaActivity` — the 429 / 503 branch surfaces as
-// StravaFetchRateLimited so the caller can defer + retry; any other
-// non-2xx surfaces as StravaFetchNotFound so the caller can finish
+// helper `fetchStravaActivity` — a 429 surfaces as
+// StravaFetchRateLimited and a 5xx as StravaFetchTransient so the caller can
+// defer + retry; any other non-2xx surfaces as StravaFetchNotFound so the caller can finish
 // the job cleanly (Strava retries up to 3× on non-200; once we ack
 // 200-with-skip the event is dropped).
 func (c *StravaClient) FetchActivity(ctx context.Context, accessToken string, activityID int64) (StravaActivityResult, error) {
@@ -126,10 +126,11 @@ func (c *StravaClient) FetchActivity(ctx context.Context, accessToken string, ac
 		// activity. audit/strava H5.
 		return StravaActivityResult{Status: StravaFetchTransient}, nil
 	}
-	if resp.StatusCode == 429 || resp.StatusCode == 503 {
+	if resp.StatusCode == 429 {
 		return StravaActivityResult{Status: StravaFetchRateLimited}, nil
 	}
-	// Other 5xx (500/502/504): transient. Multi-hour 5xx incidents
+	// Any 5xx: transient, retried at the ordinary delay rather than the
+	// rate limit's window. Multi-hour 5xx incidents
 	// from Strava are common — silent drop on a genuine outage is
 	// worse than a retry-with-backoff outcome. audit/strava H5.
 	if resp.StatusCode >= 500 && resp.StatusCode < 600 {

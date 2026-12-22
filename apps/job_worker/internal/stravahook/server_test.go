@@ -262,7 +262,7 @@ func TestServer_PostSkipsNonActivity(t *testing.T) {
 	}
 }
 
-func TestServer_PostSkipsNonCreate(t *testing.T) {
+func TestServer_PostSkipsDelete(t *testing.T) {
 	enqueuer := &fakeEnqueuer{}
 	events := newFakeWebhookEvents()
 	srv := &Server{
@@ -272,7 +272,7 @@ func TestServer_PostSkipsNonCreate(t *testing.T) {
 	base, teardown := newTestServer(t, srv)
 	defer teardown()
 
-	body := `{"object_type":"activity","object_id":12345,"aspect_type":"update","owner_id":67890,"event_time":` +
+	body := `{"object_type":"activity","object_id":12345,"aspect_type":"delete","owner_id":67890,"event_time":` +
 		jsonInt(time.Now().Unix()) + `}`
 	resp, err := http.Post(base+"/v1/strava/webhook?secret=url-secret-32-chars-long-deadbeef", "application/json", strings.NewReader(body))
 	if err != nil {
@@ -283,10 +283,10 @@ func TestServer_PostSkipsNonCreate(t *testing.T) {
 		t.Fatalf("status=%d, want 200", resp.StatusCode)
 	}
 	if len(enqueuer.calls) != 0 {
-		t.Errorf("non-create must not enqueue; got %d", len(enqueuer.calls))
+		t.Errorf("a delete must not enqueue; got %d", len(enqueuer.calls))
 	}
 	if len(events.seen) != 0 {
-		t.Errorf("non-create must not burn a dedupe row")
+		t.Errorf("a delete must not burn a dedupe row")
 	}
 }
 
@@ -698,24 +698,23 @@ func TestServer_PostAthleteUpdateOtherThanDeauthorizationIsSkipped(t *testing.T)
 	}
 }
 
-// Only an update that says the privacy changed is acted on: the test above
-// pins that any other update enqueues nothing.
-func TestHandler_PrivacyUpdateEnqueuesWithItsUpdates(t *testing.T) {
-	events := newFakeWebhookEvents()
-	enqueuer := &fakeEnqueuer{}
-	srv := &Server{
-		WebhookSecret: "url-secret-32-chars-long-deadbeef", VerifyToken: "verify-tok",
-		Enqueuer: enqueuer, WebhookEvents: events,
-	}
-	base, teardown := newTestServer(t, srv)
-	defer teardown()
-	body := `{"aspect_type":"update","event_time":` + jsonInt(time.Now().Unix()) +
-		`,"object_id":12345,"object_type":"activity","owner_id":67890,"subscription_id":1,"updates":{"private":"true"}}`
-	status, _ := postStrava(t, base, body)
-	if status != 200 || len(enqueuer.calls) != 1 {
-		t.Fatalf("status=%d, enqueued=%d; want 200 and 1", status, len(enqueuer.calls))
-	}
-	if enqueuer.calls[0].Updates["private"] != "true" {
-		t.Errorf("updates = %v", enqueuer.calls[0].Updates)
+// Any activity update is queued, with or without `updates.private`: Strava
+// sends that key only for a move to or from Only You (decisions § 3130).
+func TestHandler_ActivityUpdateEnqueuesWhateverItCarries(t *testing.T) {
+	for _, updates := range []string{`{"private":"true"}`, `{"private":"false"}`, `{"title":"Morning run"}`, `{}`} {
+		events := newFakeWebhookEvents()
+		enqueuer := &fakeEnqueuer{}
+		srv := &Server{
+			WebhookSecret: "url-secret-32-chars-long-deadbeef", VerifyToken: "verify-tok",
+			Enqueuer: enqueuer, WebhookEvents: events,
+		}
+		base, teardown := newTestServer(t, srv)
+		body := `{"aspect_type":"update","event_time":` + jsonInt(time.Now().Unix()) +
+			`,"object_id":12345,"object_type":"activity","owner_id":67890,"subscription_id":1,"updates":` + updates + `}`
+		status, _ := postStrava(t, base, body)
+		teardown()
+		if status != 200 || len(enqueuer.calls) != 1 {
+			t.Fatalf("updates=%s: status=%d, enqueued=%d; want 200 and 1", updates, status, len(enqueuer.calls))
+		}
 	}
 }

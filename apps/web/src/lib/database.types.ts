@@ -3152,6 +3152,7 @@ export type Database = {
           locked_at: string | null
           locked_by: string | null
           max_attempts: number
+          owner: string | null
           payload: Json
           scheduled_at: string
           status: string
@@ -3168,6 +3169,7 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
+          owner?: string | null
           payload?: Json
           scheduled_at?: string
           status?: string
@@ -3184,6 +3186,7 @@ export type Database = {
           locked_at?: string | null
           locked_by?: string | null
           max_attempts?: number
+          owner?: string | null
           payload?: Json
           scheduled_at?: string
           status?: string
