@@ -260,6 +260,50 @@ Deno.test('a browser Origin not on the allowlist is refused before the token is 
   assertEquals(calls.session.length, 0);
 });
 
+/// The origins index.ts allows when MCP_ALLOWED_ORIGINS is unset.
+async function defaultOrigins(): Promise<string[]> {
+  const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
+  const list = index.match(/^const DEFAULT_ALLOWED_ORIGINS = \[(.*)\];$/m);
+  assert(list, 'index.ts declares DEFAULT_ALLOWED_ORIGINS on one line');
+  return [...list[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+}
+
+Deno.test('a server-to-server call sends no Origin and gets from the 401 to a tool result', async () => {
+  const { handler, calls } = setup({ allowedOrigins: await defaultOrigins() });
+  const listTools = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  assertEquals((await handler(rpc(listTools))).status, 401);
+  assertEquals((await handler(rpc(listTools, bearer(CONNECTOR_TOKEN)))).status, 200);
+  const call = { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_recent_runs', arguments: {} } };
+  const { result } = await message(await handler(rpc(call, bearer(CONNECTOR_TOKEN))));
+  assertEquals(result.structuredContent.runs.length, 1);
+  assertEquals(calls.runs.length, 1);
+});
+
+Deno.test('an allowed Origin is not a credential: it still needs a connector token', async () => {
+  const origins = await defaultOrigins();
+  assert(origins.length > 0);
+  const { handler, calls } = setup({ allowedOrigins: origins });
+  const listTools = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  for (const Origin of origins) {
+    assertEquals((await handler(rpc(listTools, { Origin }))).status, 401, `${Origin}, no token`);
+    assertEquals((await handler(rpc(listTools, { Origin, ...bearer(APP_SESSION_TOKEN) }))).status, 401, `${Origin}, app session`);
+    assertEquals(calls.session.length, 0);
+    assertEquals((await handler(rpc(listTools, { Origin, ...bearer(CONNECTOR_TOKEN) }))).status, 200, `${Origin}, connector token`);
+    calls.session.length = 0;
+  }
+});
+
+Deno.test('by default a browser page elsewhere is refused, an opaque origin and a lookalike included', async () => {
+  const { handler, calls } = setup({ allowedOrigins: await defaultOrigins() });
+  // ChatGPT and Grok call from their servers, so their sites are pages like
+  // any other here (decisions § 3156).
+  for (const Origin of ['null', 'https://chatgpt.com', 'https://grok.com', 'https://claude.ai.evil.example', 'http://claude.ai']) {
+    const res = await handler(rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, { ...bearer(CONNECTOR_TOKEN), Origin }));
+    assertEquals(res.status, 403, Origin);
+  }
+  assertEquals(calls.session.length, 0);
+});
+
 Deno.test('tools/list: every tool is titled, read-only and non-destructive', async () => {
   const { handler } = setup();
   const res = await handler(rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, bearer(CONNECTOR_TOKEN)));

@@ -4,6 +4,7 @@ import {
   EXCLUDED_RUN_SOURCES,
   isProtectedResourceMetadataPath,
   originAllowed,
+  parseAllowedOrigins,
   protectedResourceMetadata,
   protectedResourceMetadataUrl,
   resourceUrl,
@@ -83,6 +84,13 @@ Deno.test('connectorClaims refuses anon / service roles, missing sub or exp, and
   assertEquals(connectorClaims(jwt({ ...OAUTH, exp: '2000000000' })), null);
   assertEquals(connectorClaims('not-a-jwt'), null);
   assertEquals(connectorClaims('a.%%%.c'), null);
+});
+
+Deno.test('parseAllowedOrigins: unset keeps the defaults, set replaces them, empty allows none', () => {
+  const defaults = ['https://claude.ai'];
+  assertEquals(parseAllowedOrigins(undefined, defaults), defaults);
+  assertEquals(parseAllowedOrigins(' https://a.example , https://b.example,', defaults), ['https://a.example', 'https://b.example']);
+  assertEquals(parseAllowedOrigins('', defaults), []);
 });
 
 Deno.test('originAllowed: no Origin passes, a listed one passes, any other fails', () => {
