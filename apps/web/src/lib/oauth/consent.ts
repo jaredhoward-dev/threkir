@@ -61,21 +61,21 @@ export function redirectHost(uri: string): string | null {
 
 export const isFollowableRedirect = (uri: string): boolean => redirectHost(uri) !== null;
 
-/// Letters that pass for a Latin one, folded to it; i, l, 1 and | fold
-/// together, so OpenAl reads as OpenAI. The common Cyrillic, Greek and
+/// Letters that pass for a Latin one, folded to it. The common Cyrillic, Greek and
 /// stroked or hooked Latin lookalikes, not every one Unicode holds.
 const LOOKALIKES: Readonly<Record<string, string>> = {
 	а: 'a', α: 'a', ɑ: 'a', с: 'c', ϲ: 'c', ҫ: 'c', ƈ: 'c', ԁ: 'd', đ: 'd', ð: 'd', ɗ: 'd', е: 'e', ε: 'e', ɛ: 'e',
 	ɡ: 'g', ԍ: 'g', ǥ: 'g', ɠ: 'g', һ: 'h', н: 'h', ħ: 'h', к: 'k', κ: 'k', қ: 'k', ƙ: 'k', п: 'n', ո: 'n', η: 'n',
 	о: 'o', ο: 'o', ø: 'o', ө: 'o', ɵ: 'o', р: 'p', ρ: 'p', ƥ: 'p', г: 'r', т: 't', τ: 't', ŧ: 't', ƭ: 't',
 	υ: 'u', х: 'x', χ: 'x', ҳ: 'x',
-	i: 'l', '|': 'l', ı: 'l', ɨ: 'l', ł: 'l', ƚ: 'l', і: 'l', ӏ: 'l', ι: 'l',
+	'|': 'l', ı: 'i', ɨ: 'i', ł: 'l', ƚ: 'l', і: 'i', ӏ: 'l', ι: 'i',
 };
 
 /// A name as the eye reads it: characters that draw nothing dropped, styled
 /// letters, accents, case and lookalikes folded, and everything between words
-/// a single space.
-function skeleton(text: string): string {
+/// a single space. i and l fold together, so OpenAl reads as OpenAI, unless
+/// `keepI`.
+function skeleton(text: string, keepI = false): string {
 	const plain = text
 		.normalize('NFKD')
 		.replace(/[\p{M}\p{Default_Ignorable_Code_Point}]/gu, '')
@@ -87,23 +87,45 @@ function skeleton(text: string): string {
 	return [...plain]
 		.map((c) => LOOKALIKES[c] ?? c)
 		.join('')
+		.replace(/i/g, keepI ? 'i' : 'l')
 		.replace(/[^\p{L}\p{N}]+/gu, ' ')
 		.trim();
 }
 
 /// A digit is either a letter in disguise ("C1aude") or a version ("Claude1"),
 /// so a name is read both ways.
-const readings = (name: string): string[] => [
-	skeleton(name.replace(/0/g, 'o').replace(/1/g, 'l')),
-	skeleton(name.replace(/\d/g, ' ')),
+const readings = (name: string, keepI = false): string[] => [
+	skeleton(name.replace(/0/g, 'o').replace(/1/g, keepI ? 'i' : 'l'), keepI),
+	skeleton(name.replace(/\d/g, ' '), keepI),
 ];
 
 /// The brand word in a skeleton, however its letters are spaced ("Chat GPT").
 const spaced = (word: string): string => [...skeleton(word)].join(' ?');
 
+const anyOf = (words: readonly string[]): string => `(?:${words.map((w) => skeleton(w)).join('|')})`;
+
 const START = '(?<!\\p{L})';
-/// The end of a brand word: no letter follows, or a word apps add to a name.
-const END = `(?:(?!\\p{L})|(?=(?:${['bot', 'app', 'agent', 'assistant', 'chat', 'code', 'connector', 'ai'].map(skeleton).join('|')})))`;
+const WORD_END = '(?!\\p{L})';
+
+/// The end of a brand word too short to match inside others: no letter
+/// follows, or a word apps add to a name.
+const END = `(?:${WORD_END}|(?=${anyOf([
+	'agent', 'ai', 'api', 'app', 'assistant', 'bot', 'chat', 'cloud', 'code', 'connector', 'desktop', 'grok', 'help',
+	'login', 'max', 'mcp', 'mobile', 'official', 'plugin', 'plus', 'pro', 'server', 'support', 'team', 'web',
+])}))`;
+
+/// Claude matches inside any word but these: Claudette, Claudet, Claudel and
+/// their like are people's names.
+const CLAUDE = `${spaced('claude')}(?!${anyOf(['tte', 'ttes', 't', 'l', 'lle', 'au'])}${WORD_END})`;
+/// Jean-Claude, Marie-Claude and Saint-Claude are a person or a town, until
+/// the word goes on or a word for an assistant follows.
+const CLAUDE_NAMES = `${START}${anyOf(['jean', 'marie', 'saint'])} ?`;
+const ASSISTANT_WORD = `${START}${anyOf([
+	'agent', 'ai', 'assistant', 'bot', 'chat', 'chatbot', 'code', 'connector', 'desktop', 'gpt', 'llm', 'mcp',
+	'haiku', 'opus', 'sonnet',
+])}${WORD_END}`;
+/// Philanthropic, misanthropic and lycanthropic end in the other brand word.
+const ANTHROPIC = `(?<!${anyOf(['phil', 'mis', 'lyc'])})${spaced('anthropic')}`;
 
 /// Dynamic client registration is open, so a client's name is whatever its
 /// registrant typed. A name claiming a brand we know, sent to a host that brand
@@ -112,12 +134,12 @@ const END = `(?:(?!\\p{L})|(?=(?:${['bot', 'app', 'agent', 'assistant', 'chat', 
 /// the screen say another host is not the brand's; without it the screen says
 /// only that it cannot confirm the host. Sources: docs/features/web_app_auth.md
 /// § Which apps can sign in.
-const BRANDS: ReadonlyArray<{ name: RegExp; hosts: readonly string[]; complete: boolean }> = [
+/// `literal` is matched with i and l kept apart.
+const BRANDS: ReadonlyArray<{ name: RegExp; literal?: RegExp; hosts: readonly string[]; complete: boolean }> = [
 	{ name: new RegExp(spaced('threkir'), 'u'), hosts: ['threkir.com'], complete: true },
 	{
-		// Claudette and Jean-Claude are people, and Philanthropic is a word.
 		name: new RegExp(
-			`(?<!${START}(?:${['jean', 'marie', 'saint'].map(skeleton).join('|')}) ?)${spaced('claude')}${END}|${START}${spaced('anthropic')}`,
+			`(?<!${CLAUDE_NAMES})${CLAUDE}|${CLAUDE}(?=\\p{L}|.*${ASSISTANT_WORD})|${ANTHROPIC}`,
 			'u',
 		),
 		hosts: ['claude.ai', 'claude.com', 'anthropic.com'],
@@ -125,8 +147,10 @@ const BRANDS: ReadonlyArray<{ name: RegExp; hosts: readonly string[]; complete: 
 	},
 	{ name: new RegExp(spaced('chatgpt'), 'u'), hosts: ['chatgpt.com'], complete: true },
 	{
-		// Bounded, so an "Open Air" club is not OpenAI.
+		// Bounded, so an "Open Air" or "Open Alps" club is not OpenAI. Spelt out
+		// in full it matches inside any word but OpenAir, OpenAid and OpenAim.
 		name: new RegExp(`${START}${spaced('openai')}${END}`, 'u'),
+		literal: /openai(?!r(?!esearch)|[dm]s?(?!\p{L}))/u,
 		hosts: ['chatgpt.com'],
 		complete: false,
 	},
@@ -149,7 +173,10 @@ export function checkNameHost(clientName: string, host: string): NameHostCheck {
 	const hostname = host.replace(/:\d+$/, '').toLowerCase();
 	if (LOOPBACK.has(hostname)) return 'ok';
 	const names = readings(clientName);
-	const claimed = BRANDS.filter((b) => names.some((n) => b.name.test(n)));
+	const literalNames = readings(clientName, true);
+	const claimed = BRANDS.filter(
+		(b) => names.some((n) => b.name.test(n)) || literalNames.some((n) => b.literal?.test(n)),
+	);
 	if (claimed.length === 0) return 'ok';
 	if (claimed.some((b) => b.hosts.some((h) => hostname === h || hostname.endsWith(`.${h}`)))) return 'ok';
 	return claimed.some((b) => b.complete) ? 'mismatch' : 'unconfirmed';
@@ -230,20 +257,39 @@ export async function connectorAge(
 
 export type ConsentRequest =
 	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
-	| { kind: 'confirm'; url: string; clientName: string | null; host: string };
+	| { kind: 'confirm'; url: string; clientName: string | null; host: string; grants: string | null };
 
 const unsafeRedirect = () => Object.assign(new Error('unsafe redirect'), { consentFailure: 'unsafeRedirect' as const });
 
-/// The name of the runner's one connected app, or null when there are several
-/// or the list cannot be read. Auth answers a request itself only for an app
-/// on that list, so a single name is the asking app's.
-async function onlyConnectedAppName(client: OAuthServerClient): Promise<string | null> {
+/// The runner's grants as one comparable value, and the name of the app when
+/// there is only one. Auth answers a request itself only for an app on that
+/// list, so a single name is the asking app's.
+async function readGrants(client: OAuthServerClient): Promise<{ grants: string; onlyApp: string | null }> {
+	const list = await listConnectedApps(client);
+	const apps = groupConnectedApps(list);
+	return {
+		grants: JSON.stringify(list.map((g) => [g.client.id, g.granted_at]).sort()),
+		onlyApp: apps.length === 1 ? apps[0].name : null,
+	};
+}
+
+export type ConfirmCheck = 'leave' | 'changed' | 'unread';
+
+/// Asked when the runner allows an app approved before: it may have been
+/// removed in another tab since the page opened, and Auth's answer does not
+/// say which app it is, so any change to the list refuses. A list that could
+/// not be read when the page opened leaves nothing to compare with and refuses
+/// too; one that cannot be read now is `unread`, and the runner can try again.
+export async function checkBeforeLeaving(
+	client: OAuthServerClient,
+	request: Extract<ConsentRequest, { kind: 'confirm' }>,
+): Promise<ConfirmCheck> {
+	if (request.grants === null) return 'changed';
 	try {
-		const apps = groupConnectedApps(await listConnectedApps(client));
-		return apps.length === 1 ? apps[0].name : null;
+		return (await readGrants(client)).grants === request.grants ? 'leave' : 'changed';
 	} catch (e) {
 		console.error('oauth consent: connected apps not read', e);
-		return null;
+		return 'unread';
 	}
 }
 
@@ -258,7 +304,11 @@ export async function loadConsentRequest(client: OAuthServerClient, authorizatio
 	if ('redirect_url' in data) {
 		const host = redirectHost(data.redirect_url);
 		if (!host) throw unsafeRedirect();
-		return { kind: 'confirm', url: data.redirect_url, clientName: await onlyConnectedAppName(client), host };
+		const read = await readGrants(client).catch((e) => {
+			console.error('oauth consent: connected apps not read', e);
+			return null;
+		});
+		return { kind: 'confirm', url: data.redirect_url, clientName: read?.onlyApp ?? null, host, grants: read?.grants ?? null };
 	}
 	const host = redirectHost(data.redirect_uri);
 	if (!host) throw unsafeRedirect();

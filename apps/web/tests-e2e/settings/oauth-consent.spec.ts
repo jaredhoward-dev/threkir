@@ -208,6 +208,7 @@ test.describe('OAuth consent and connected apps', () => {
 		for (const [redirectUri, host] of [[second, 'second.example'], [CALLBACK, 'connector.example']] as const) {
 			await open(redirectUri);
 			await expect(page.getByTestId('oauth-consent-host')).toContainText(host);
+			await expect(page.getByTestId('oauth-consent-host')).toContainText('If you allow this');
 			await expect(page.getByTestId('oauth-consent-mismatch')).toContainText(host);
 			await page.getByTestId('oauth-consent-deny').click();
 			await expect(page.getByTestId('oauth-consent-stopped')).toContainText(host);
@@ -223,6 +224,50 @@ test.describe('OAuth consent and connected apps', () => {
 		await page.getByTestId('connected-app-revoke').click();
 		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
 		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await ctx.close();
+	});
+
+	test('with several connected apps a repeat request names none, survives no reload, and stops once an app is removed', async ({
+		browser,
+	}) => {
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		const visits: string[] = [];
+		await page.route(`${CALLBACK}**`, async (route) => {
+			visits.push(route.request().url());
+			await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
+		});
+		const [first, other] = [await registerClient('First tool'), await registerClient('Other tool')];
+		const open = async (client: string) =>
+			page.goto(`/oauth/consent?authorization_id=${await startAuthorization(client)}`);
+		for (const client of [first, other]) {
+			await open(client);
+			await page.getByTestId('oauth-consent-approve').click();
+			await page.waitForURL(`${CALLBACK}**`);
+		}
+		expect(visits).toHaveLength(2);
+
+		await open(first);
+		await expect(page.getByTestId('oauth-consent-unknown-app')).toContainText('connector.example');
+		await expect(page.getByRole('heading', { level: 1 })).not.toContainText('tool');
+		await page.reload();
+		await expect(page.getByTestId('oauth-consent-error')).toHaveAttribute('data-failure', 'answered');
+		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
+
+		await open(first);
+		await expect(page.getByTestId('oauth-consent-unknown-app')).toBeVisible();
+		const settings = await ctx.newPage();
+		await settings.goto('/settings/integrations');
+		const rows = settings.getByTestId('connected-app-row');
+		for (const left of [1, 0]) {
+			await rows.first().getByTestId('connected-app-revoke').click();
+			await settings.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+			await expect(rows).toHaveCount(left);
+		}
+		await page.getByTestId('oauth-consent-approve').click();
+		await expect(page.getByTestId('oauth-consent-error')).toHaveAttribute('data-failure', 'answered');
+		expect(visits, 'the page went nowhere').toHaveLength(2);
 		await ctx.close();
 	});
 

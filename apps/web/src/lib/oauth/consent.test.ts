@@ -7,6 +7,7 @@ import {
 	CONSENT_FAILURE_COPY,
 	TRAINING_READ,
 	answerConsentRequest,
+	checkBeforeLeaving,
 	checkNameHost,
 	classifyConsentError,
 	connectorAge,
@@ -176,6 +177,32 @@ test('a word an app adds to a brand name does not hide the brand', () => {
 		['ClaudeAI', E, 'mismatch'],
 		['MyClaude', E, 'mismatch'],
 		['MyAnthropic', E, 'mismatch'],
+		['claudedesktop', E, 'mismatch'],
+		['CLAUDEDESKTOP', E, 'mismatch'],
+		['claudepro', E, 'mismatch'],
+		['claudeofficial', E, 'mismatch'],
+		['claudemcp', E, 'mismatch'],
+		['theanthropic', E, 'mismatch'],
+		['chatgptdesktop', E, 'mismatch'],
+		['mythrekirapp', E, 'mismatch'],
+		['openaimcp', E, 'unconfirmed'],
+		['openaidesktop', E, 'unconfirmed'],
+		['getopenai', E, 'unconfirmed'],
+		['openairesearch', E, 'unconfirmed'],
+		['xaidesktop', E, 'unconfirmed'],
+		['xaimcp', E, 'unconfirmed'],
+		['grokdesktop', E, 'unconfirmed'],
+	]);
+});
+
+test('a given name before Claude stops excusing it once an assistant word follows', () => {
+	const E = 'evil.example';
+	checkAll([
+		['Jean-Claude AI', E, 'mismatch'],
+		['Saint Claude AI', E, 'mismatch'],
+		['Marie-Claude Running Assistant', E, 'mismatch'],
+		['jeanclaudedesktop', E, 'mismatch'],
+		['Jean-Claude Trail Team', E, 'ok'],
 	]);
 });
 
@@ -205,9 +232,39 @@ test('an ordinary name that only contains a brand by accident is not judged', ()
 		['Marie Claude', 'club.example', 'ok'],
 		['Saint-Claude Trail', 'club.example', 'ok'],
 		['Xalapa Runners', 'club.example', 'ok'],
+		['Claudet Trail', 'club.example', 'ok'],
+		['Camille Claudel Run', 'club.example', 'ok'],
+		['Lycanthropic Night Run', 'club.example', 'ok'],
+		['Open Alps', 'club.example', 'ok'],
+		['openairkino', 'club.example', 'ok'],
+		['OpenAid', 'club.example', 'ok'],
+		['Xaime', 'club.example', 'ok'],
 		// The words together still claim the brand.
 		['Jean-Claude and Claude', 'club.example', 'mismatch'],
 	]);
+});
+
+// The check this one replaced matched the two words anywhere in a name.
+test('every name holding "claude" or "anthropic" is still judged, but for the ordinary names', () => {
+	const affixes = [
+		'', 'a', 'ai', 'app', 'bot', 'by', 'code', 'desktop', 'e', 'for', 'get', 'hq', 'inc', 'io', 'mcp', 'my', 'new', 'of',
+		'official', 'pro', 's', 'support', 'team', 'the', 'x', 'z', '1', '365',
+	];
+	const missed: string[] = [];
+	let names = 0;
+	for (const brand of ['claude', 'Claude', 'CLAUDE', 'anthropic', 'Anthropic', 'ANTHROPIC']) {
+		for (const before of affixes) {
+			for (const after of affixes) {
+				for (const gap of ['', ' ', '-', '_', '.']) {
+					names++;
+					const name = `${before}${gap}${brand}${gap}${after}`;
+					if (checkNameHost(name, 'evil.example') !== 'mismatch') missed.push(name);
+				}
+			}
+		}
+	}
+	assert.ok(names > 20_000);
+	assert.deepEqual(missed, []);
 });
 
 test('a name claiming two brands is trusted at either and flagged anywhere else', () => {
@@ -253,6 +310,8 @@ test('the line under the host: a warning, a caution, or the usual advice', () =>
 	for (const host of ['claude.ai', 'other.example', 'localhost:8787']) assert.equal(hostNotice(null, host), 'unknownApp');
 });
 
+type ConfirmRequest = Extract<Awaited<ReturnType<typeof loadConsentRequest>>, { kind: 'confirm' }>;
+
 const answeredClient = (redirectUrl: string, names: string[] | null) =>
 	fakeClient({
 		getAuthorizationDetails: async () => ({ data: { redirect_url: redirectUrl }, error: null }),
@@ -272,9 +331,25 @@ const answeredClient = (redirectUrl: string, names: string[] | null) =>
 test('an app approved before is confirmed again, at the address it returns to now', async () => {
 	const url = 'https://other.example/cb?code=x';
 	const load = (names: string[] | null) => loadConsentRequest(answeredClient(url, names), 'a1');
-	const confirm = (clientName: string | null) => ({ kind: 'confirm', url, host: 'other.example', clientName });
-	assert.deepEqual(await load(['Claude']), confirm('Claude'));
-	assert.deepEqual(await load(['Claude', 'claude ']), confirm('Claude'), 'one app connected twice is one name');
+	for (const names of [['Claude'], ['Claude', 'claude ']]) {
+		const { grants, ...rest } = (await load(names)) as ConfirmRequest;
+		assert.deepEqual(rest, { kind: 'confirm', url, host: 'other.example', clientName: 'Claude' }, String(names));
+		assert.ok(grants);
+	}
+});
+
+test('an approved app is let go only while the list of connected apps is as it was', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	const url = 'https://other.example/cb?code=x';
+	const open = async (names: string[] | null) => (await loadConsentRequest(answeredClient(url, names), 'a1')) as ConfirmRequest;
+	const now = (names: string[] | null) => answeredClient(url, names);
+	const request = await open(['Claude', 'My bot']);
+	assert.equal(await checkBeforeLeaving(now(['Claude', 'My bot']), request), 'leave');
+	assert.equal(await checkBeforeLeaving(now(['Claude']), request), 'changed', 'one removed');
+	assert.equal(await checkBeforeLeaving(now([]), request), 'changed', 'all removed');
+	assert.equal(await checkBeforeLeaving(now(['Claude', 'My bot', 'Third']), request), 'changed', 'one added');
+	assert.equal(await checkBeforeLeaving(now(null), request), 'unread');
+	assert.equal(await checkBeforeLeaving(now(['Claude']), await open(null)), 'changed', 'nothing to compare with');
 });
 
 test('an app approved before is not named when the runner has several, or the list cannot be read', async (t) => {
@@ -296,10 +371,12 @@ test('an approved request whose redirect the page will not follow is refused', a
 test('the page leaves only from the answer the runner gives', () => {
 	const page = readFileSync(new URL('../../routes/oauth/consent/+page.svelte', import.meta.url), 'utf-8');
 	const load = page.slice(page.indexOf('async function load()'), page.indexOf('$effect('));
-	const answer = page.slice(page.indexOf('async function answer('), page.indexOf('</script>'));
+	const answer = page.slice(page.indexOf('async function answerAgain('), page.indexOf('</script>'));
 	assert.ok(load.length > 0 && answer.length > 0);
 	assert.doesNotMatch(load, /leave\(|location/);
-	assert.match(answer, /if \(approve\) leave\(view\.request\.url\);/);
+	assert.match(answer, /if \(check === 'leave'\) leave\(request\.url\);/);
+	assert.equal(answer.match(/leave\(/g)?.length, 2, 'the repeat answer and the first one');
+	assert.match(load, /await connectorAge\([\s\S]*age === 'ok' \? \{ kind: 'ask', request \}/, 'no question before the age check');
 	assert.equal(page.match(/window\.location\.assign/g)?.length, 1);
 });
 
