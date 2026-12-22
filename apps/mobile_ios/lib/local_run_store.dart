@@ -1276,7 +1276,7 @@ class LocalRunStore extends ChangeNotifier {
     // the widget, both watches) read again as they do for a run that landed.
     if (dropped.isNotEmpty) landed.fire();
     if (left.isNotEmpty) {
-      throw FileSystemException('run copies not removed', left.join(', '));
+      throw FileSystemException('run copies not removed: $left');
     }
     return (dropped: dropped, parked: parked);
   }

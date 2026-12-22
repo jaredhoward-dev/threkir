@@ -2146,6 +2146,7 @@ void main() {
       await tester.runAsync(() => tester.tap(keep));
       await pumpUntil(tester, () => until(store),
           describe: 'Keep to settle');
+      await pumpUntilStoreWritesSettle(tester);
       return store;
     }
 
