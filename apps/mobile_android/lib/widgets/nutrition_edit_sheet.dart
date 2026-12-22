@@ -75,14 +75,13 @@ class _Figure {
     if (v != null) controller.text = formatTrimmed(v, localeTag);
   }
 
-  bool get _empty => controller.text.trim().isEmpty;
+  /// The runner emptied a figure the entry had: it becomes unknown, not 0.
+  bool get cleared => original != null && _base == null;
 
   String? error(AppLocalizations l10n, String localeTag, double amount) {
     final v = at(amount);
-    // The store reads null as "leave as it was", so a figure the entry has
-    // cannot be taken away, only replaced.
     if (v == null) {
-      return _empty && original == null ? null : l10n.devicesEnterNumber;
+      return controller.text.trim().isEmpty ? null : l10n.devicesEnterNumber;
     }
     if (v < 0 || v > max) {
       return l10n.prefsValueOutOfRange('0', formatInteger(max, localeTag));
@@ -211,9 +210,13 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         itemName: name == entry.itemName ? null : name,
         mealSlot: _slot == _initialSlot ? null : _slot,
         calories: changed(_calories),
+        clearCalories: _calories.cleared,
         proteinG: changed(_protein),
+        clearProteinG: _protein.cleared,
         carbsG: changed(_carbs),
+        clearCarbsG: _carbs.cleared,
         fatG: changed(_fat),
+        clearFatG: _fat.cleared,
         fiberG: scaled(entry.fiberG, _maxSmall),
         sugarG: scaled(entry.sugarG, _maxSmall),
         sodiumMg: scaled(entry.sodiumMg, _maxLarge),

@@ -171,10 +171,24 @@ void main() {
     expect(_textOf(tester, l10n.nutritionCalories), '585');
   });
 
-  testWidgets('emptying a figure the entry has says why Save is off',
+  testWidgets('emptying a figure makes it unknown, not 0', (tester) async {
+    var closed = false;
+    final store = await _open(tester, onResult: (_) => closed = true);
+    await _type(tester, 'Fat (g)', '');
+    await tester.tap(find.byTooltip('Amount 1.5'));
+    await tester.pump();
+    expect(_textOf(tester, 'Fat (g)'), '');
+    await tester.tap(find.text('Save'));
+    await pumpUntil(tester, () => closed, describe: 'the form to close');
+    expect(store.rows.single['fat_g'], isNull);
+    expect(store.rows.single['calories'], 585);
+    expect(store.rowsById['a']!.cleared, {'fat_g'});
+  });
+
+  testWidgets('a figure that is not a number says why Save is off',
       (tester) async {
     await _open(tester);
-    await _type(tester, 'Fat (g)', '');
+    await _type(tester, 'Fat (g)', ',');
     expect(find.textContaining('Enter a number'), findsOneWidget);
     expect(_saveButton(tester).onPressed, isNull);
     await _type(tester, 'Fat (g)', '0');
@@ -283,7 +297,7 @@ void main() {
         row: _row(estimate: true), locale: locale, worstCase: true);
     final l10n = l10nFor(locale);
     await _type(tester, l10n.nutritionEditAmount, '');
-    await _type(tester, '${l10n.nutritionFat} (g)', '');
+    await _type(tester, '${l10n.nutritionFat} (g)', ',');
     await walkScrollable(tester,
         find.descendant(
             of: find.byType(NutritionEditSheet),
