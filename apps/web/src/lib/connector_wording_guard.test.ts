@@ -73,6 +73,7 @@ const HELP_LINES: Record<string, Ability> = {
 	's2.b1.i7': 'planUpkeep',
 	's2.b1.i8': 'nutrition',
 	's3.b0': 'editOwn',
+	's3.b1.i0': 'levels',
 };
 
 const PRIVACY_BLOCKS: Record<string, Ability> = {
