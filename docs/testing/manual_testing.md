@@ -721,7 +721,7 @@ Use a ≥840dp-logical-width device: a 10" tablet AVD (e.g. Pixel Tablet) in lan
 
 | Surface | What to test |
 |---|---|
-| Nav shell | The NavigationBar + docked Log FAB are replaced by a left `NavigationRail` (Home / Fitness / Social / You) with the Log button in the rail's leading slot. Tapping Log fans the speed-dial to the right of the button; rail destinations switch pages; a live recording survives switching. |
+| Nav shell | The NavigationBar + docked centre button are replaced by a left `NavigationRail` (Home / Fitness / Social / You) with the centre button in the rail's leading slot. Tapping it opens the Run page; rail destinations switch pages; a live recording survives switching. |
 | Today | One reading column capped at 720dp and centred; no two-column grid. |
 | Progress | Open it from Today's progress summary card: the column caps at 1100dp and centres; the week lead, goals and period totals lead, then the streak and the trend groups alternate between two columns. Rotate to portrait (<840dp) → the single stacked column returns. |
 | Run detail | For a run with a track: map renders as a full-height left pane (~55% width) with the stats/sections scrolling beside it; replay and a segment tap still work inside the map pane; a tap's stats card opens at the top of Preview in the stats pane (Close clears it), and a pending, skipped or failed map match is a line under the key stats there, with Re-match for the owner. |

@@ -226,50 +226,27 @@ becomes an **action button**, not a tab.
   `Nutrition` tab is 7 slots. Collapsing the three *capture* entry points
   into one action button keeps the nav at five and groups them by the
   verb the user actually has in mind ("I want to log something").
-- **Tap `Log` →** a modality picker (on mobile the centre nav FAB fans these as a **speed-dial of icon-only buttons in a shallow arc around the button** — one top-centre, one down-left, one down-right — `widgets/log_speed_dial.dart`; the History Log FAB keeps a bottom sheet, and stands down entirely inside the Fitness hub where the centre button is already visible — [decisions § 1644](../architecture/decisions.md)):
-
-```
-        ┌─────────────────────────────────┐
-        │            Log                  ✕ │
-        ├─────────────────────────────────┤
-        │  ▷  Log run                       │
-        │  ☰  Log lift                      │
-        │  🍴 Log food                      │
-        └─────────────────────────────────┘
-              ↑ last-used floats to top
-```
-
-- **Picking a modality navigates to its dwell-in capture surface**, not a
-  one-shot modal. All three behave the same way: `Log run` → the recorder
-  page, `Log lift` → the Fitness hub's **Gym** tab, `Log food` → its
-  **Nutrition** tab — each an in-shell keep-alive surface (bottom nav stays
-  visible) you operate in for as long as the session lasts (record the run,
-  build a workout over several sets, log the day's meals), with its own
-  composer one tap away. The keep-alive guarantee means an in-progress
-  recording, a half-built workout, or the day's food log survives swiping to
-  Home and back. (A run is *necessarily* a page of its own — a
-  foreground-service GPS session can't collapse into a modal, and `RunScreen`
-  the recorder is a different screen from `RunsScreen` the list.)
-
-  Gym and Nutrition are the hub's tabs rather than pages of their own because
-  they have no separate capture screen: the verb-vs-modality split that makes
-  the recorder distinct from the run list has nothing to divide there. They
-  shipped as pages anyway, which meant **two keep-alive copies of one surface
-  with independent state** — a runner who stepped the diary back to yesterday
-  in the hub and then tapped `Log → Food` landed on an identical-looking
-  screen showing today, and filed the backfill into the wrong day. One
-  instance each now, selected through a shared `ValueNotifier<FitnessTab>`
-  ([decisions § 1654](../architecture/decisions.md)).
-- **Tap `Log` = the primary capture action, derived from data presence**
-  (decisions § 1644). Until the user has logged a lift or a meal, the tap
-  starts a run outright — the fan has nothing to choose between, so it
-  would cost a pure runner a tap and an animation on every run. Once
-  either modality has data, the tap fans. `keep_run_primary` stays as the
-  explicit override for someone who logs other modalities and still wants
-  the one-tap start.
-- **Long-press `Log` = the runner's menu: what the tap does not do**
-  (decisions § 1892, replacing § 1644's "long-press opens the fan").
-  A bottom sheet of list rows, at most five:
+- **The centre button starts a run and does nothing else** (owner decision
+  2026-12-22, [decisions § 3163](../architecture/decisions.md)). A tap opens
+  the Run page whatever else the runner logs. It no longer fans Run / Lift /
+  Food, and the `keep_run_primary` switch that chose between the two went
+  with the fan.
+- **Log workout and Log food are menu rows.** Each is in its own tab's ⋮
+  (Fitness → Gym, Fitness → Nutrition) and, while that modality is shown, in
+  Today's ⋮, which opens the form over Today (`lib/modality_log.dart`; the
+  food form asks for health-data consent first, decisions § 2514). The
+  Run / Lift / Food bottom sheet is gone too: only a History page that no
+  route opened still used it.
+- **Gym and Nutrition are the hub's tabs, one instance each.** They once
+  shipped as shell pages too, which meant two keep-alive copies of one surface
+  with independent state: a runner who stepped the diary back to yesterday in
+  one landed on today in the other and filed the backfill into the wrong day
+  ([decisions § 1654](../architecture/decisions.md)). The recorder is a page
+  of its own because a foreground-service GPS session cannot collapse into a
+  modal, and it survives swiping to Home and back.
+- **Long-press on the centre button = the runner's menu: the other ways into a
+  run** (decisions § 1892, § 3163).
+  A bottom sheet of list rows, at most three:
   - **Start today's workout**, captioned with the session's kind, only when
     the active plan has a workout today that is not a rest day, not done,
     not skipped, and has a structure or a target distance to follow. It
@@ -279,9 +256,6 @@ becomes an **action button**, not a tab.
     to clear here), then the recorder with that route selected.
   - **Add past run**, always: the manual entry, which is what web's Log run
     is from its History Log menu.
-  - **Log lift / Log food**, only when that modality is shown **and the tap
-    starts a run** (`keep_run_primary`). When the tap fans Run / Lift / Food
-    they are already one tap away and are not repeated.
 
   A rest day, a finished workout or an empty route list would each open onto
   a dead end, so those rows are left out rather than disabled. The recorder's
@@ -289,8 +263,7 @@ becomes an **action button**, not a tab.
   plan): the menu is a shortcut set, and a long-press cannot be the only way
   to anything. While a run records both gestures still return to the
   recorder.
-- **The centre button says what a tap does.** When the tap opens the
-  recorder it wears the runner's default activity's own glyph and names it,
+- **The centre button says what a tap does.** It wears the runner's default activity's own glyph and names it,
   which is what the recorder will capture: the glyph `ActivityType.icon`
   (runner, walker, bike, terrain, stroller; the recorder's activity chips use
   the same mapping), the caption "Run" / "Walk" / "Cycle" /
@@ -307,8 +280,7 @@ becomes an **action button**, not a tab.
   page itself the phone's docked button is the run's **Stop** instead: the
   recorder's 800 ms `HoldToStopButton` with its progress ring, captioned
   "Stop" and announced "Stop and save run" / "Hold to stop the run", and
-  the recorder panel drops its own Stop (decisions § 1750). This holds in
-  both Log-button modes. The rail layout docks nothing, so there the
+  the recorder panel drops its own Stop (decisions § 1750). The rail layout docks nothing, so there the
   leading button stays the way back and the panel keeps its Stop. When the
   run finishes the button reverts. Before the run, while the Run page shows
   its idle start screen, the docked button is the run's **Start** (issue
@@ -335,15 +307,12 @@ becomes an **action button**, not a tab.
   Nutrition both hidden the Fitness item is "Training" under a plan icon
   (`event_note`; decisions § 139 amendment, § 2608: not the runner the centre
   button beside it wears); otherwise it is "Fitness" under a dumbbell.
-- **Switching a modality on is announced.** A Log action for a hidden Gym or
-  Nutrition switches it on (§ 1739) and now shows a banner with an Undo that
+- **Switching a modality on is announced.** The first-run "Lifting instead?"
+  link switches Gym on (§ 1739) and shows a banner with an Undo that
   restores the prior value, null included.
 - **System back walks toward Home** and only leaves the app from Home; a
   live recording raises a confirm first (decisions § 1644).
-- The sheet's **order adapts**: the most recently used capture type
-  floats to the top, so a daily lifter sees "Log lift" first.
-- **Accessibility:** the `Log` button has an explicit `Semantics` label
-  ("Log an activity"); the sheet items are a single focus group; the
+- **Accessibility:** the centre button is labelled with its caption, and the
   raised button keeps a ≥48 dp touch target.
   The long-press is announced: TalkBack reads "double-tap and hold to show
   more options", and since VoiceOver has no long-press the menu is also a
@@ -838,13 +807,9 @@ redaction-boundary guarantees are pinned by
 > `gymStore` = the offline-first run list with range / sort / source filters,
 > pagination, bulk-delete; Lifts → `GymScreen`; Meals → `NutritionScreen`). Run
 > rows open run-detail (looked up locally, else `fetchRunById`), lift rows open
-> `GymDetailScreen`, meals are read-only. The History add FAB mirrors web's
-> per-tab Log action: in the cross-modal **All** view it opens the run / lift /
-> meal picker (the same `showLogSheet` the home Log FAB uses) and routes the
-> pick to that modality's one-shot composer (`AddRunScreen` /
-> `showGymComposeSheet` / `showNutritionLogSheet`); a single-modality tab adds
-> straight into that modality (Add run / Log lift / Log food). A run-only mount
-> (no chips) keeps the plain Add-run FAB. Neither platform gates this behind
+> `GymDetailScreen`, meals are read-only. Mobile's timeline has no add
+> of its own (decisions § 3163): each modality's tab holds it, and a run list
+> has Add past run in the ⋮. Neither platform gates this behind
 > `multi_modal_nav` (retired, §63 amendment) — the "second modality has data"
 > gate carries the anti-clutter contract on both.
 >
@@ -1378,13 +1343,10 @@ one drag the launch. Corrected order, with explicit gates:
 
 **Protect the core runner.** Moving Run from a tab to a `Log` action is a
 downgrade for the 100%-runner (one tap → two; long-press mitigates but is
-discoverable-only). The protection that shipped was the **`keep_run_primary`
-Settings toggle** (mobile) that lets a pure runner keep Run as the primary
-one-tap action — *not* the `multi_modal_nav` flag. **A default-off toggle was
-not enough** (decisions § 1644): a runner who never opened Settings still paid
-the extra tap on every run, so the one-tap start is now **derived from data
-presence** — on until a lift or a meal is logged — with the toggle kept as the
-explicit override. (The original plan here
+discoverable-only). The protection that shipped was
+first a `keep_run_primary` switch, then a one-tap start derived from data
+presence (decisions § 1644). Since § 3163 there is nothing to protect against:
+the centre button only ever opens the recorder. (The original plan here
 proposed keeping the flag default-off as the protection; that was superseded
 by the 2026-06-04 §63 amendment, which **retired the flag** and ungated web
 to match mobile. The cards/chips self-hide on data presence, so a runner who
@@ -1393,7 +1355,7 @@ never logs a lift/meal must never be worse off.
 
 **Gym and Nutrition are off until switched on, on mobile and web alike**
 ([decisions § 1739](../architecture/decisions.md)), the mobile half first. The always-present Gym and
-Nutrition hub tabs, and the Log fan's Lift/Food actions, were the remaining
+Nutrition hub tabs were the remaining
 clutter a pure runner paid for. On mobile they now appear only when
 `modalityShown` says so: the runner's explicit choice from Settings →
 Preferences → "Gym & nutrition" (`show_gym` / `show_nutrition`, see
@@ -1515,14 +1477,14 @@ reading the **stored** `set_count` + `volume_kg` columns on
       pushed peers inside one tab (decisions § 2437).
 - [ ] A hub owns the only app bar (a ui_kit `RootPage.tabbed`: its large
       title and actions on one row, collapsing into a compact bar, over its
-      strip) and the one FAB; a tab body is ui_kit's `HubTabBody` and hands the hub its one
-      primary action (decisions § 2486). Mobile only; web's run-surface strip
+      strip); a tab body is ui_kit's `HubTabBody` and hands the hub its actions
+      for the ⋮ (decisions § 2486, § 3162). Mobile only; web's run-surface strip
       has no per-tab toolbar to remove.
 - [ ] A list's search and filters are one `FilterBar`: one search with clear,
       one line of chips that filter and never wrap, the rest behind a counted
       Filters sheet (decisions § 2487).
-- [ ] The runner-only experience is within one card of today's app, and a
-      pure runner can keep Run as the one-tap primary action.
+- [ ] The runner-only experience is within one card of today's app, and Run
+      is always one tap on the centre button.
 - [ ] Lift-load contributions carry a `source` and never corrupt run-only
       readiness; the "hard lift ≈ easy run" calibration test passes.
 - [ ] New personal-data tables are in the data-export path before real use.
@@ -1537,7 +1499,7 @@ tier where mobile leads). Byte-identical iOS twin per [decisions.md § 39](../ar
 
 | Concern | Mobile files |
 |---|---|
-| Nav + Log sheet | `home_screen.dart` (bottom-nav reshape), `widgets/log_sheet.dart` — **shipped (G5)** |
+| Nav | `home_screen.dart` (bottom-nav reshape) — **shipped (G5)**; its Log sheet was removed 2026-12-22 (decisions § 3163) |
 | Home cards | `widgets/nutrition_rings_card.dart`, `widgets/gym_summary_card.dart` — **shipped (G5)** (run summary already lived on the dashboard) |
 | History | `screens/runs_screen.dart` (the History tab — hosts the kind chips + unified timeline) + `widgets/activity_timeline_list.dart` + the pure `activity_timeline.dart` day-grouper, assembled from the local stores via `lib/local_activities.dart` (offline-first, not `fetchActivities`) — **shipped** |
 | Gym | `screens/gym_screen.dart`, `widgets/gym_compose_sheet.dart`, `screens/gym_detail_screen.dart`, `gym_prs.dart` (pure, parity-paired) |
@@ -1545,7 +1507,7 @@ tier where mobile leads). Byte-identical iOS twin per [decisions.md § 39](../ar
 | Body metrics | `body_metrics` table (migration `20261216_001`) + Settings height/weight entry (**mobile shipped (G5)** — `settings_body_metrics_screen.dart`, Art 9 consent-gated height/weight + activity/goal; api_client `grantHealthDataConsent`/`withdrawHealthDataConsent`/`setMyHeightCm`/`recordBodyWeightKg`/`clearBodyWeightHistory`) |
 | Lift load | `training_load.ts` / `.dart` gain `liftStress` + `source`-tagged daily contributions (**shipped** — `computeLiftStress` + `aggregateDailyLiftStress` + the `lifts` arg to `computeTrainingLoadSeries`). **Consumers wired on both platforms**: web `web/src/lib/gym/lift_load.ts` and mobile `mobile_android/lib/lift_load.dart` (`liftsFromSetHistory`, pure + tested parity pair) feed each dashboard's load curve; `TrainingLoadChart` (web + mobile) shows the "gym sessions included" hint when `liftStress > 0` |
 | Cross-modality | `coach/context.ts` (**web shipped** — bounded `recent_lifts` + 7-day `nutrition_7d` summary, pure `summarizeRecentLifts`/`summarizeNutrition` + tests); web Home gym cards (`/dashboard`); web History timeline (`/history` + `fetchActivities`). **Mobile Home card composition shipped (G5)** — `today_screen.dart` + `widgets/gym_summary_card.dart` + `widgets/nutrition_rings_card.dart` + the recent-lifts trend card (`widgets/recent_lifts_card.dart`); the **unified mobile History timeline is now shipped** (`runs_screen.dart` + `widgets/activity_timeline_list.dart`, assembled from the LOCAL stores via `lib/local_activities.dart` — offline-first, all modalities, not `fetchActivities`) |
-| Runner protection | The centre button opens the recorder as its primary action, **derived from data presence** — on until a lift or a meal is logged (`runIsPrimaryLogAction` in `preferences.dart`, decisions § 1644); `Preferences.keepRunPrimary` + the `settings_preferences_screen.dart` switch remain as the explicit override. Long-press opens the fan, except that it is the tap when only one action is offered and returns to the recorder mid-run. The centre button wears the run state it is in (Start run / Recording) — see § Bottom nav |
+| Runner protection | The centre button opens the recorder and nothing else (decisions § 3163); long-press opens the runner's menu (`widgets/runner_menu.dart`), except mid-run, when it returns to the recorder. It wears the run state it is in (Start run / Recording), see § Bottom nav |
 | Local stores | `local_gym_store.dart`, `local_food_store.dart` (shipped — mirror `LocalGearStore`, §73 / §122; gym stores sets inline). **Now wired into nav/Home (G5):** the gym/nutrition screens + the dashboard hydrate + drain them; still outside the global `main.dart`/`sync_service` sweep |
 | Data access | `packages/api_client` typed gym + food + `fetchLatestBodyWeightKg` + the unified-timeline `fetchActivities` (→ `activities` view) + `fetchRunById` (timeline run-row open) methods (shipped); web gym queries in `core/data.ts` (**shipped** — `fetchGymWorkouts` / `fetchGymWorkoutWithSets` / `fetchGymSetHistory` / `createGymWorkout` / `updateGymWorkout` / `deleteGymWorkout`); **web food + body-metrics queries shipped** (`fetchFoodLog` / `createFoodEntry` / `updateFoodEntry` / `deleteFoodEntry` / `fetchLatestWeightKg` / `recordWeightKg` / `clearWeightHistory`) |
 
@@ -1593,10 +1555,10 @@ Bottom nav becomes `Home · Train · [+] Log · Social · You` (still five slots
   - **Nutrition** = `NutritionScreen` (day/week) + targets.
 - **`Log` (+)** is unchanged — the capture sheet (Log run / lift / food → keep-alive capture page), long-press = open the fan. Capture stays separate from the Train *review/plan* surfaces (the verb-vs-modality split §63 established).
 - **`Social`** is unchanged (Feed / People / Clubs). **Routes leaves Social** — the mobile Social screen drops any routes entry.
-- **`You`** = profile + Settings + subscription + (future) payout account. `Settings` vacates its own slot; the `keepRunPrimary` toggle and all prefs live under `You → Settings`.
+- **`You`** = profile + Settings + subscription + (future) payout account. `Settings` vacates its own slot; all prefs live under `You → Settings`.
 - **`Coach` is made the face of Home, not a buried card.** The thesis of this doc is that *cross-modal intelligence is the product* — so the nav must not hide it. Rather than spend a scarce sixth slot (and rather than the demoted "scrollable card" the first draft proposed), **Home gains a persistent, pinned `Ask your coach…` entry at the top** (always visible above the card stack, one tap to the Coach; since [decisions § 2280](../architecture/decisions.md) it closes the Today block instead, under today's workout and what was logged today, and since [§ 2387](../architecture/decisions.md) it is a compact row on web and mobile; the trigger below is measured at `/admin/home-metrics`, see § Home) so the intelligence layer is the first thing on the default landing surface. Web keeps its dedicated `/coach` sidebar item (it has room). Coach stays cross-modal advisory, not a modality, so it is not a Train sub-tab. *Considered and rejected:* a dedicated `Coach` bottom-nav slot displacing `Social` — Social now also hosts paid club classes ([club_events.md](club_events.md)), so it earns its slot; the pinned-Home-entry reconciles the thesis without that trade. This is the one reversible call in the redesign — revisit if Coach engagement warrants a full slot.
 - **Home** is unchanged — the prioritised, self-hiding card stack ("what's my day").
-- **Expanded widths (≥840dp — tablets / landscape foldables) swap the chrome, not the IA:** the same four destinations + the Log action render as a `NavigationRail` (Log rides the rail's leading slot and fans its speed-dial from the button's own anchor) instead of the Material 3 `NavigationBar` + docked centre FAB (the rail and the bar share their selection look: the outlined / filled glyph pairs and the app theme's pill, issue #1374). Destinations, keep-alive pages, and the Log contract are identical — only the shell changes (`widthClassOf` gate, see [conventions.md § Mobile adaptive width](../architecture/conventions.md#mobile-adaptive-width--widthclass)).
+- **Expanded widths (≥840dp — tablets / landscape foldables) swap the chrome, not the IA:** the same four destinations + the Log action render as a `NavigationRail` (the centre button rides the rail's leading slot) instead of the Material 3 `NavigationBar` + docked centre FAB (the rail and the bar share their selection look: the outlined / filled glyph pairs and the app theme's pill, issue #1374). Destinations, keep-alive pages, and the Log contract are identical — only the shell changes (`widthClassOf` gate, see [conventions.md § Mobile adaptive width](../architecture/conventions.md#mobile-adaptive-width--widthclass)).
 
 The **self-hiding contract holds**: a pure runner opening `Train` sees the Runs sub-tab content and an `All` timeline of only runs; the Gym/Nutrition sub-tabs render their empty-onboarding state but are never forced on them (since [decisions § 1739](../architecture/decisions.md) the mobile hub leaves those two tabs out entirely until the runner switches them on or logs one; see [§ Sequencing, validation gates & risk controls](#sequencing-validation-gates--risk-controls)) (mirroring today's data-gated cards). The Train hub being always-present is the analogue of today's always-present `Log` sheet — it's the entry point, so it can't itself be data-gated (the §63-amendment chicken-and-egg rule).
 
