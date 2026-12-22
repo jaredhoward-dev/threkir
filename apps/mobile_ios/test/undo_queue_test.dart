@@ -122,6 +122,20 @@ void main() {
     expect(h.armedTimers, 0);
   });
 
+  test('the bar is told what to say once undone, when the caller says', () {
+    final h = _Harness().init();
+    h.queue.defer(DeferredDestruction(
+      message: 'Added',
+      undoneMessage: 'Removed',
+      commit: () async {},
+      restore: () {},
+    ));
+    final last = h.published.last!;
+    expect(last.message, 'Added');
+    expect(last.undoneMessage, 'Removed');
+    expect(last.windowMs, 8000);
+  });
+
   test('the window elapsing commits, and does NOT restore', () async {
     final h = _Harness().init();
     final commit = _Spy();

@@ -2926,7 +2926,7 @@
   "prefsMaxHr": "Frequência cardíaca máxima",
   "prefsMaxHrNotSet": "Não definido — usa 208 − 0,7 × idade",
   "prefsHrBpm": "{bpm} bpm",
-  "prefsSectionFueling": "Reabastecimento na prova",
+  "prefsSectionFueling": "Abastecimento na prova",
   "prefsCarbsPerHour": "Carboidratos por hora",
   "prefsCarbsPerHourValue": "{grams} g/h",
   "prefsFluidPerHour": "Líquido por hora",
@@ -3867,14 +3867,17 @@
   "gymRoutineNextTargetDeload": "Deload — reduzir a carga",
   "gymRoutineNextTargetRepClimb": "subida de reps {from}→{to}",
   "nutritionTitle": "Nutrição",
-  "nutritionDayNavLabel": "Dia do diário",
-  "nutritionDayPrevious": "Dia anterior",
-  "nutritionDayNext": "Próximo dia",
   "nutritionDayToday": "Hoje",
-  "nutritionDayYesterday": "Ontem",
   "nutritionDayBackfillHint": "Tudo o que você registrar aqui é adicionado a este dia.",
-  "nutritionDayEmptyPast": "Nada registrado neste dia.",
   "nutritionDayLoadFailed": "Não foi possível carregar a comida deste dia.",
+  "nutritionMealNotLoaded": "Não carregado",
+  "nutritionAmountHint": "1 é o que você registrou. 2 é o dobro.",
+  "nutritionAmountLess": "Menos",
+  "nutritionAmountMore": "Mais",
+  "nutritionItemNameRequired": "Digite o nome do alimento.",
+  "nutritionRecentMoreHeading": "Mais alimentos recentes",
+  "nutritionSearchFound": "{n, plural, one{{n} alimento encontrado} other{{n} alimentos encontrados}}",
+  "nutritionDayTodayDate": "Hoje, {date}",
   "nutritionTotalsPartial": "Os totais contam só a comida salva neste celular.",
   "nutritionWorkoutsLoadFailed": "Não foi possível carregar os treinos deste dia. Suas metas de calorias e água não os incluem.",
   "nutritionDayGoalBreakdown": "Meta {base} + {exercise} kcal queimadas nesse dia",
@@ -3980,6 +3983,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal consumidas",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "Na meta",
   "nutritionMacroOver": "{n} acima da meta",
   "@nutritionMacroOver": {
@@ -4004,15 +4016,6 @@
     }
   },
   "nutritionWaterGoalReached": "Meta atingida",
-  "nutritionWaterRemaining": "{n} L restantes",
-  "@nutritionWaterRemaining": {
-    "description": "Water budget chip: litres still to drink",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
   "nutritionWeekOnGoal": "Na meta",
   "nutritionWeekUnderGoal": "{n} abaixo da meta/dia",
   "@nutritionWeekUnderGoal": {
@@ -4024,7 +4027,7 @@
     }
   },
   "nutritionWeekOverGoal": "{n} acima da meta/dia",
-  "nutritionWeekProtein": "Proteína {met}/{total, plural, one{{total} dia} other{{total} dias}}",
+  "nutritionWeekProtein": "Proteínas {met}/{total, plural, one{{total} dia} other{{total} dias}}",
   "@nutritionWeekOverGoal": {
     "description": "Weekly trend chip: avg kcal over the daily goal",
     "placeholders": {
@@ -4054,15 +4057,35 @@
       }
     }
   },
-  "nutritionEmptyTitle": "Nada registrado hoje",
-  "nutritionEmptyBody": "Registre uma refeição para acompanhar suas calorias e macros.",
+  "nutritionCalendarOpen": "Mostrar o mês",
+  "nutritionCalendarClose": "Mostrar a semana",
+  "nutritionCalendarKey": "A barra abaixo de cada dia mostra quanto você comeu em relação à sua meta.",
+  "nutritionCalendarDayLogged": "{date}, {n} kcal",
+  "nutritionCalendarDayEmpty": "{date}, nada registrado",
+  "nutritionMacrosToggle": "Macros",
+  "nutritionAddToMeal": "Adicionar comida ao {meal}",
+  "nutritionAddUsual": "Adicionar {item} ao {meal}",
+  "nutritionFoodAdded": "Adicionado: {item}",
+  "nutritionRecentHeading": "Alimentos recentes",
+  "nutritionSavedHeading": "Refeições e receitas salvas",
+  "nutritionAddDone": "Pronto",
+  "nutritionAddedCount": "{n, plural, =0{{n} alimentos adicionados} one{{n} alimento adicionado} other{{n} alimentos adicionados}}",
+  "nutritionEditTitle": "Editar alimento",
+  "nutritionEditSave": "Salvar",
+  "nutritionEditFailed": "Não foi possível salvar a alteração. Tente novamente.",
+  "nutritionEditAmount": "Quantidade",
+  "nutritionMealMenu": "Mais ações do {meal}",
+  "nutritionMealSeeDetail": "Ver detalhes",
+  "nutritionMealSaveAsMeal": "Salvar como refeição",
+  "nutritionMealSaveAsRecipe": "Salvar como receita",
+  "nutritionMoreHeading": "Nutrientes e tendências",
   "nutritionSlotBreakfast": "Café da manhã",
   "nutritionSlotLunch": "Almoço",
   "nutritionSlotDinner": "Jantar",
   "nutritionSlotSnack": "Lanche",
-  "nutritionMealProtein": "Proteína",
+  "nutritionMealProtein": "Proteínas",
   "nutritionMealCarbs": "Carboidratos",
-  "nutritionMealFat": "Gordura",
+  "nutritionMealFat": "Gorduras",
   "nutritionMealItemsHeading": "Itens",
   "nutritionMealNoItems": "Nada registrado para esta refeição.",
   "nutritionMealTrendHeading": "Últimos 7 dias",
@@ -4094,26 +4117,17 @@
   "nutritionPortionGrams": "Porção (g)",
   "nutritionAdd": "Adicionar",
   "nutritionCancel": "Cancelar",
-  "nutritionTemplates": "Modelos de refeição",
-  "nutritionSaveAsMeal": "Salvar como refeição",
-  "nutritionSaveAsMealDescription": "Registre de novo a comida deste dia com um toque",
   "nutritionSaveAsMealTitle": "Salvar como modelo de refeição",
   "nutritionTemplateName": "Nome do modelo",
   "nutritionTemplateNamePlaceholder": "ex.: Café da manhã antes da corrida",
   "nutritionSaveTemplate": "Salvar refeição",
   "nutritionTemplateSaved": "Modelo de refeição salvo.",
   "nutritionTemplateSaveFailed": "Não foi possível salvar o modelo: {error}",
-  "nutritionLogTemplate": "Registrar",
-  "nutritionTemplateLogged": "{n, plural, one{{n} item registrado} other{{n} itens registrados}} de {name}.",
-  "nutritionTemplateLogFailed": "Não foi possível registrar o modelo: {error}",
   "nutritionTemplateDeleteFailed": "Não foi possível excluir o modelo: {error}",
   "nutritionTemplateItems": "{n, plural, =0{{n} itens} one{{n} item} other{{n} itens}}",
   "nutritionDeleteTemplate": "Excluir",
   "nutritionDeleteTemplateTitle": "Excluir este modelo de refeição?",
   "nutritionDeleteTemplateMessage": "{name} será removido. As refeições já registradas a partir dele permanecem no seu diário.",
-  "nutritionRecipes": "Receitas",
-  "nutritionSaveAsRecipe": "Salvar como receita",
-  "nutritionSaveAsRecipeDescription": "Transforme a comida deste dia em um prato com porções",
   "nutritionSaveAsRecipeTitle": "Salvar como receita",
   "nutritionRecipeName": "Nome da receita",
   "nutritionRecipeNamePlaceholder": "ex. Tigela de frango com arroz",
@@ -4122,9 +4136,6 @@
   "nutritionSaveRecipe": "Salvar receita",
   "nutritionRecipeSaved": "Receita salva.",
   "nutritionRecipeSaveFailed": "Não foi possível salvar a receita: {error}",
-  "nutritionLogRecipe": "Registrar",
-  "nutritionRecipeLogged": "{name} registrada ({n} porção).",
-  "nutritionRecipeLogFailed": "Não foi possível registrar a receita: {error}",
   "nutritionRecipeDeleteFailed": "Não foi possível excluir a receita: {error}",
   "nutritionRecipeMeta": "{n, plural, =0{{n} ingredientes} one{{n} ingrediente} other{{n} ingredientes}} · {servings, plural, one{{servings} porção} other{{servings} porções}}",
   "nutritionDeleteRecipe": "Excluir",
@@ -5149,7 +5160,7 @@
   "undoDismissed": "{count, plural, =1{Notificação descartada} other{{count} notificações descartadas}}",
   "routeConditionsRemoved": "Relato de condição removido",
   "gearWearLogRemoved": "Observação removida",
-  "nutritionEntryRemoved": "{item} removido",
+  "nutritionEntryRemoved": "Removido: {item}",
   "runSocialCommentRemoved": "Comentário removido",
   "routeDetailReviewRemoved": "Avaliação removida",
   "routeMarkerRemoved": "Marcador removido",

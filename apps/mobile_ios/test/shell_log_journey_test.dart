@@ -9,6 +9,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -252,19 +253,21 @@ void main() {
     await settle(tester);
   }
 
-  /// The composer pops once its save returns, which is real-loop work behind
-  /// the store's notify (the write chain settles there), and then animates
-  /// out on the fake clock. Wait on the pop itself — its route stops being
-  /// current the moment it is popped — then advance the fake clock, which
-  /// pumpUntil never does, by the route's own exit duration: it is a
-  /// full-screen page route whose platform transition outlasts [settle].
+  /// The workout composer pops once its save returns, which is real-loop work
+  /// behind the store's notify (the write chain settles there); the food one
+  /// pops on Done. Wait on the pop itself — its route stops being current the
+  /// moment it is popped — then advance the fake clock, which pumpUntil never
+  /// does, by the route's own exit duration: it is a full-screen page route
+  /// whose platform transition outlasts [settle].
   Future<void> waitForSheetToClose(WidgetTester tester, Finder sheet) async {
     final route = ModalRoute.of(tester.element(sheet))!;
     await pumpUntil(tester, () => !route.isCurrent,
-        describe: 'the composer to pop after its save');
+        describe: 'the composer to pop');
+    // The exit animation counts from the first frame after the pop.
+    await tester.pump();
     await tester.pump(route.reverseTransitionDuration);
     await settle(tester);
-    expect(sheet, findsNothing, reason: 'the composer closes after its save');
+    expect(sheet, findsNothing, reason: 'the composer closes');
   }
 
   /// The Gym tab's Log workout, the composer it opens, one exercise with one set, Save.
@@ -291,8 +294,8 @@ void main() {
     await waitForSheetToClose(tester, find.byType(GymComposeSheet));
   }
 
-  /// The Nutrition tab's Log food, the manual entry, Add. Returns once the store has
-  /// written the entry and the composer is gone.
+  /// The Nutrition tab's Log food, the manual entry, Add, Done. Returns
+  /// once the store has written the entry and the composer is gone.
   Future<void> logAMeal(WidgetTester tester, LocalFoodStore foodStore) async {
     await pickAction(tester, 'Log food');
     expect(find.byType(NutritionLogSheet), findsOneWidget);
@@ -312,6 +315,10 @@ void main() {
     await tester.tap(addButton);
     await pumpUntil(tester, () => written,
         describe: "the meal's row and index to land on disk");
+    await pumpUntil(tester, () => tester.any(find.text('Banana added')),
+        describe: 'the form to say the meal was added');
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 1));
+    await tester.tap(find.widgetWithText(FilledButton, 'Done'));
     await waitForSheetToClose(tester, find.byType(NutritionLogSheet));
   }
 

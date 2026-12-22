@@ -414,12 +414,12 @@ void main() {
     });
   });
 
-  group('the Nutrition rings card reaches Targets', () {
+  group('the Nutrition summary reaches Targets', () {
     testWidgets('with targets on file — not only from the empty state',
         (tester) async {
-      // The regression this pins: the only route off the rings card used to be
+      // The regression this pins: the only route off the summary used to be
       // the untargeted state's "Add body metrics" CTA, so the runner whose
-      // targets existed had no way to the number the rings measure against.
+      // targets existed had no way to the number the day is measured against.
       final f = await _foodStore('reachable_');
       try {
         await tester.pumpWidget(_app(NutritionScreen(
@@ -427,6 +427,8 @@ void main() {
           store: f.store,
         )));
         await _settle(tester);
+        await tester.tap(find.byKey(const Key('nutritionSummaryToggle')));
+        await tester.pump();
         expect(find.text('Add body metrics'), findsNothing);
 
         await tester.tap(find.text('Targets'));
@@ -447,6 +449,8 @@ void main() {
           store: f.store,
         )));
         await _settle(tester);
+        await tester.tap(find.byKey(const Key('nutritionSummaryToggle')));
+        await tester.pump();
         expect(find.text('Targets'), findsOneWidget);
       } finally {
         f.dir.deleteSync(recursive: true);
@@ -459,16 +463,21 @@ void main() {
         .readAsStringSync();
     final day = File('lib/screens/nutrition_screen.dart').readAsStringSync();
 
-    test('the rings card links the peer with no data gate around it', () {
-      final block = day.substring(day.indexOf('onPressed: _openTargets'));
-      expect(block.contains('nutritionTargetsLink'), isTrue);
+    test('the summary links the peer with no data gate around it', () {
+      expect(day, contains('onOpenTargets: _openTargets,'));
+      final card = File('lib/widgets/nutrition_summary_card.dart')
+          .readAsStringSync();
+      final link = card.indexOf('onPressed: onOpenTargets');
+      expect(link, isNonNegative);
+      expect(card.substring(link), contains('nutritionTargetsLink'));
       // A gate here would hide the peer from exactly the runner with no
       // targets yet — the one who needs it.
-      final entry = day.substring(
-        day.indexOf('Align(', day.indexOf('nutritionAddBodyMetrics')),
-        day.indexOf('onPressed: _openTargets'),
-      );
-      expect(entry.contains('if ('), isFalse);
+      final align = card.lastIndexOf('Align(', link);
+      expect(align, isNonNegative);
+      final before = card.substring(0, align).trimRight();
+      expect(before, endsWith('),'),
+          reason: 'the link follows a widget, not a condition');
+      expect(card.substring(align, link), isNot(contains('if (')));
     });
 
     test('the peer is not a second Art 9 entry point', () {

@@ -14455,29 +14455,48 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionTitle => 'Nutrition';
 
   @override
-  String get nutritionDayNavLabel => 'Diary day';
-
-  @override
-  String get nutritionDayPrevious => 'Previous day';
-
-  @override
-  String get nutritionDayNext => 'Next day';
-
-  @override
   String get nutritionDayToday => 'Today';
-
-  @override
-  String get nutritionDayYesterday => 'Yesterday';
 
   @override
   String get nutritionDayBackfillHint =>
       'Anything you log here is added to this day.';
 
   @override
-  String get nutritionDayEmptyPast => 'Nothing logged on this day.';
+  String get nutritionDayLoadFailed => 'Couldn\'t load this day\'s food.';
 
   @override
-  String get nutritionDayLoadFailed => 'Couldn\'t load this day\'s food.';
+  String get nutritionMealNotLoaded => 'Not loaded';
+
+  @override
+  String get nutritionAmountHint => '1 is what you logged. 2 is twice as much.';
+
+  @override
+  String get nutritionAmountLess => 'Less';
+
+  @override
+  String get nutritionAmountMore => 'More';
+
+  @override
+  String get nutritionItemNameRequired => 'Enter a name for the food.';
+
+  @override
+  String get nutritionRecentMoreHeading => 'More foods eaten recently';
+
+  @override
+  String nutritionSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n foods found',
+      one: '$n food found',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nutritionDayTodayDate(String date) {
+    return 'Today, $date';
+  }
 
   @override
   String get nutritionTotalsPartial =>
@@ -14799,6 +14818,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal eaten';
+  }
+
+  @override
   String get nutritionOnTarget => 'On target';
 
   @override
@@ -14816,11 +14840,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutritionWaterGoalReached => 'Goal reached';
-
-  @override
-  String nutritionWaterRemaining(String n) {
-    return '$n L left';
-  }
 
   @override
   String get nutritionWeekOnGoal => 'On goal';
@@ -14887,11 +14906,91 @@ class AppLocalizationsEn extends AppLocalizations {
       'Set a measured max heart rate, from a hard effort or a test, so your zones fit you.';
 
   @override
-  String get nutritionEmptyTitle => 'No food logged today';
+  String get nutritionCalendarOpen => 'Show the month';
 
   @override
-  String get nutritionEmptyBody =>
-      'Log a meal to track your calories and macros.';
+  String get nutritionCalendarClose => 'Show the week';
+
+  @override
+  String get nutritionCalendarKey =>
+      'The bar under a day shows how much of your goal you ate.';
+
+  @override
+  String nutritionCalendarDayLogged(String date, String n) {
+    return '$date, $n kcal';
+  }
+
+  @override
+  String nutritionCalendarDayEmpty(String date) {
+    return '$date, nothing logged';
+  }
+
+  @override
+  String get nutritionMacrosToggle => 'Macros';
+
+  @override
+  String nutritionAddToMeal(String meal) {
+    return 'Add food to $meal';
+  }
+
+  @override
+  String nutritionAddUsual(String item, String meal) {
+    return 'Add $item to $meal';
+  }
+
+  @override
+  String nutritionFoodAdded(String item) {
+    return '$item added';
+  }
+
+  @override
+  String get nutritionRecentHeading => 'Eaten recently';
+
+  @override
+  String get nutritionSavedHeading => 'Saved meals and recipes';
+
+  @override
+  String get nutritionAddDone => 'Done';
+
+  @override
+  String nutritionAddedCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n foods added',
+      one: '$n food added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionEditTitle => 'Edit food';
+
+  @override
+  String get nutritionEditSave => 'Save';
+
+  @override
+  String get nutritionEditFailed => 'Couldn\'t save the change. Try again.';
+
+  @override
+  String get nutritionEditAmount => 'Amount';
+
+  @override
+  String nutritionMealMenu(String meal) {
+    return 'More for $meal';
+  }
+
+  @override
+  String get nutritionMealSeeDetail => 'See details';
+
+  @override
+  String get nutritionMealSaveAsMeal => 'Save as a meal';
+
+  @override
+  String get nutritionMealSaveAsRecipe => 'Save as a recipe';
+
+  @override
+  String get nutritionMoreHeading => 'Nutrients and trends';
 
   @override
   String get nutritionSlotBreakfast => 'Breakfast';
@@ -15018,16 +15117,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionCancel => 'Cancel';
 
   @override
-  String get nutritionTemplates => 'Meal templates';
-
-  @override
-  String get nutritionSaveAsMeal => 'Save as meal';
-
-  @override
-  String get nutritionSaveAsMealDescription =>
-      'Log this day\'s food again in one tap';
-
-  @override
   String get nutritionSaveAsMealTitle => 'Save as a meal template';
 
   @override
@@ -15045,25 +15134,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String nutritionTemplateSaveFailed(String error) {
     return 'Couldn’t save the template: $error';
-  }
-
-  @override
-  String get nutritionLogTemplate => 'Log';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n items',
-      one: '$n item',
-    );
-    return 'Logged $_temp0 from $name.';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
-    return 'Couldn’t log the template: $error';
   }
 
   @override
@@ -15094,16 +15164,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get nutritionRecipes => 'Recipes';
-
-  @override
-  String get nutritionSaveAsRecipe => 'Save as recipe';
-
-  @override
-  String get nutritionSaveAsRecipeDescription =>
-      'Turn this day\'s food into a dish with servings';
-
-  @override
   String get nutritionSaveAsRecipeTitle => 'Save as a recipe';
 
   @override
@@ -15128,19 +15188,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String nutritionRecipeSaveFailed(String error) {
     return 'Couldn’t save the recipe: $error';
-  }
-
-  @override
-  String get nutritionLogRecipe => 'Log';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return 'Logged $name ($n serving).';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
-    return 'Couldn’t log the recipe: $error';
   }
 
   @override

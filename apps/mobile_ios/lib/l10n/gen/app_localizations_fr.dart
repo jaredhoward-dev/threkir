@@ -14648,30 +14648,50 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionTitle => 'Nutrition';
 
   @override
-  String get nutritionDayNavLabel => 'Jour du journal';
-
-  @override
-  String get nutritionDayPrevious => 'Jour précédent';
-
-  @override
-  String get nutritionDayNext => 'Jour suivant';
-
-  @override
   String get nutritionDayToday => 'Aujourd\'hui';
-
-  @override
-  String get nutritionDayYesterday => 'Hier';
 
   @override
   String get nutritionDayBackfillHint =>
       'Tout ce que vous enregistrez ici est ajouté à ce jour.';
 
   @override
-  String get nutritionDayEmptyPast => 'Rien d\'enregistré ce jour-là.';
-
-  @override
   String get nutritionDayLoadFailed =>
       'Impossible de charger les repas de ce jour.';
+
+  @override
+  String get nutritionMealNotLoaded => 'Non chargé';
+
+  @override
+  String get nutritionAmountHint =>
+      '1 correspond à la quantité enregistrée. 2 correspond au double.';
+
+  @override
+  String get nutritionAmountLess => 'Moins';
+
+  @override
+  String get nutritionAmountMore => 'Plus';
+
+  @override
+  String get nutritionItemNameRequired => 'Saisissez le nom de l\'aliment.';
+
+  @override
+  String get nutritionRecentMoreHeading => 'Autres aliments récents';
+
+  @override
+  String nutritionSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n aliments trouvés',
+      one: '$n aliment trouvé',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nutritionDayTodayDate(String date) {
+    return 'Aujourd\'hui, $date';
+  }
 
   @override
   String get nutritionTotalsPartial =>
@@ -14943,7 +14963,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le niveau d\'activité correspond à votre journée type hors entraînements — les courses et séances de muscu enregistrées sont ajoutées séparément. Les deux sont enregistrés dès que vous les modifiez.';
 
   @override
-  String get nutritionTargetsMetricsHeading => 'Mesures corporelles';
+  String get nutritionTargetsMetricsHeading => 'Données corporelles';
 
   @override
   String get nutritionTargetsMetricsHint =>
@@ -14998,6 +15018,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String nutritionCaloriesEaten(int n) {
+    return '$n kcal consommées';
+  }
+
+  @override
   String get nutritionOnTarget => 'Objectif atteint';
 
   @override
@@ -15015,11 +15040,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nutritionWaterGoalReached => 'Objectif atteint';
-
-  @override
-  String nutritionWaterRemaining(String n) {
-    return '$n L restants';
-  }
 
   @override
   String get nutritionWeekOnGoal => 'Objectif atteint';
@@ -15086,11 +15106,92 @@ class AppLocalizationsFr extends AppLocalizations {
       'Indiquez une fréquence cardiaque max mesurée, lors d\'un effort intense ou d\'un test, pour que vos zones vous correspondent.';
 
   @override
-  String get nutritionEmptyTitle => 'Rien d\'enregistré aujourd\'hui';
+  String get nutritionCalendarOpen => 'Afficher le mois';
 
   @override
-  String get nutritionEmptyBody =>
-      'Enregistrez un repas pour suivre vos calories et vos macros.';
+  String get nutritionCalendarClose => 'Afficher la semaine';
+
+  @override
+  String get nutritionCalendarKey =>
+      'La barre sous un jour indique la part de votre objectif que vous avez consommée.';
+
+  @override
+  String nutritionCalendarDayLogged(String date, String n) {
+    return '$date, $n kcal';
+  }
+
+  @override
+  String nutritionCalendarDayEmpty(String date) {
+    return '$date, rien d\'enregistré';
+  }
+
+  @override
+  String get nutritionMacrosToggle => 'Macros';
+
+  @override
+  String nutritionAddToMeal(String meal) {
+    return '$meal : ajouter un aliment';
+  }
+
+  @override
+  String nutritionAddUsual(String item, String meal) {
+    return '$meal : ajouter $item';
+  }
+
+  @override
+  String nutritionFoodAdded(String item) {
+    return 'Ajouté : $item';
+  }
+
+  @override
+  String get nutritionRecentHeading => 'Aliments récents';
+
+  @override
+  String get nutritionSavedHeading => 'Repas et recettes enregistrés';
+
+  @override
+  String get nutritionAddDone => 'Terminé';
+
+  @override
+  String nutritionAddedCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n aliments ajoutés',
+      one: '$n aliment ajouté',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionEditTitle => 'Modifier l\'aliment';
+
+  @override
+  String get nutritionEditSave => 'Enregistrer';
+
+  @override
+  String get nutritionEditFailed =>
+      'Impossible d\'enregistrer la modification. Réessayez.';
+
+  @override
+  String get nutritionEditAmount => 'Quantité';
+
+  @override
+  String nutritionMealMenu(String meal) {
+    return '$meal : plus d\'options';
+  }
+
+  @override
+  String get nutritionMealSeeDetail => 'Voir les détails';
+
+  @override
+  String get nutritionMealSaveAsMeal => 'Enregistrer comme repas';
+
+  @override
+  String get nutritionMealSaveAsRecipe => 'Enregistrer comme recette';
+
+  @override
+  String get nutritionMoreHeading => 'Nutriments et tendances';
 
   @override
   String get nutritionSlotBreakfast => 'Petit-déjeuner';
@@ -15117,7 +15218,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionMealItemsHeading => 'Aliments';
 
   @override
-  String get nutritionMealNoItems => 'Rien enregistré pour ce repas.';
+  String get nutritionMealNoItems => 'Rien d\'enregistré pour ce repas.';
 
   @override
   String get nutritionMealTrendHeading => '7 derniers jours';
@@ -15220,16 +15321,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionCancel => 'Annuler';
 
   @override
-  String get nutritionTemplates => 'Modèles de repas';
-
-  @override
-  String get nutritionSaveAsMeal => 'Enregistrer comme repas';
-
-  @override
-  String get nutritionSaveAsMealDescription =>
-      'Ressaisissez les aliments de ce jour en un geste';
-
-  @override
   String get nutritionSaveAsMealTitle => 'Enregistrer comme modèle de repas';
 
   @override
@@ -15247,25 +15338,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String nutritionTemplateSaveFailed(String error) {
-    return 'Impossible d\'enregistrer le modèle : $error';
-  }
-
-  @override
-  String get nutritionLogTemplate => 'Enregistrer';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n éléments enregistrés',
-      one: '$n élément enregistré',
-    );
-    return '$_temp0 depuis $name.';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
     return 'Impossible d\'enregistrer le modèle : $error';
   }
 
@@ -15297,16 +15369,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get nutritionRecipes => 'Recettes';
-
-  @override
-  String get nutritionSaveAsRecipe => 'Enregistrer comme recette';
-
-  @override
-  String get nutritionSaveAsRecipeDescription =>
-      'Faites des aliments de ce jour un plat avec des portions';
-
-  @override
   String get nutritionSaveAsRecipeTitle => 'Enregistrer comme recette';
 
   @override
@@ -15330,19 +15392,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String nutritionRecipeSaveFailed(String error) {
-    return 'Impossible d\'enregistrer la recette : $error';
-  }
-
-  @override
-  String get nutritionLogRecipe => 'Enregistrer';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return '$name enregistrée ($n portion).';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
     return 'Impossible d\'enregistrer la recette : $error';
   }
 
@@ -19139,7 +19188,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item supprimé';
+    return 'Supprimé : $item';
   }
 
   @override

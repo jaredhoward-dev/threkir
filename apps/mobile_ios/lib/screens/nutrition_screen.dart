@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show FoodEntry;
@@ -11,37 +10,34 @@ import '../adaptive_width.dart';
 import '../auth_change_aware.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
-import '../column_limits.dart';
 import '../diary_day.dart';
+import '../disclosure_state.dart';
 import '../exercise_day.dart';
-import '../extended_nutrients.dart';
-import '../food_search.dart' show FoodMacros;
+import '../food_memory.dart';
 import '../health_consent.dart';
 import '../hydration.dart';
-import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
-import '../l10n/locale_support.dart';
-import '../l10n/number_format.dart';
 import '../local_food_store.dart';
 import '../local_meal_template_store.dart';
 import '../local_recipe_store.dart';
-import '../meal_template.dart';
-import '../nutrition_budget.dart';
+import '../nutrition_day_range.dart';
+import '../nutrition_saved_foods.dart';
 import '../nutrition_targets.dart';
 import '../offline_sync_store.dart';
 import '../preferences.dart';
-import '../typed_decimal.dart';
 import '../water_days.dart';
 import '../undo_queue.dart';
-import '../recipe.dart';
 import '../nutrition_totals.dart';
-import '../nutrition_week.dart';
 import '../settings_sync.dart';
+import '../widgets/nutrition_day_picker.dart';
+import '../widgets/nutrition_edit_sheet.dart';
 import '../widgets/nutrition_log_sheet.dart';
+import '../widgets/nutrition_meal_card.dart';
+import '../widgets/nutrition_summary_card.dart';
+import '../widgets/nutrition_trends_section.dart';
+import '../widgets/nutrition_water_card.dart';
 import '../widgets/error_state.dart';
-import '../widgets/food_estimate_badge.dart';
 import '../widgets/pending_sync_banner.dart';
-import '../widgets/text_measure.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import '../pro_sellable.dart';
@@ -131,6 +127,13 @@ class NutritionScreen extends StatefulWidget {
 
 const _waterUnitMl = 250;
 
+/// How long a food push may run before its rows are shown as unsent and a
+/// refresh goes on without it. Well inside [_kRefreshTimeout].
+const _kPushQuiet = Duration(seconds: 10);
+
+const _kDisclosureScope = 'nutrition';
+const _kMacrosKey = 'macros';
+
 /// Deadline for the whole arrival refresh. Generous — it is a ceiling on a
 /// stall, not a latency budget.
 const _kRefreshTimeout = Duration(seconds: 25);
@@ -164,13 +167,20 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// metrics the runner may have given already would be wrong.
   bool get _targetsKnown => _dayTargets?.day == _viewDate;
 
-  /// Days whose food the account has answered for since this tab opened. Only
-  /// these can be called empty; any other day with no rows is one the phone
-  /// does not know about.
-  final Set<String> _answeredDays = {};
+  /// The days the account has answered for, and each one's goal. Only an
+  /// answered day can be called empty; any other day with no rows is one the
+  /// phone does not know about.
+  late final NutritionDayRange _days;
 
-  /// The day the refresh in flight is for, or null when none is.
-  String? _loadingDay;
+  /// Food pushes under way, so a change just made is not shown as unsent.
+  int _pushing = 0;
+
+  /// The latest food push. The store ignores one asked for while another runs,
+  /// which would leave a food tapped, or undone, meanwhile unsent.
+  Future<int> _lastPush = Future.value(0);
+
+  /// Whether the summary shows the macros, remembered per account.
+  bool _macrosOpen = false;
 
   /// Only the newest refresh may write what the page shows, or a slow answer
   /// repaints the day with one the runner has left.
@@ -183,16 +193,10 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// `gym_detail_screen` owns a `LocalRoutineStore`). Hydrated best-effort
   /// from `api` on mount; create/delete/log all route through it.
   final LocalMealTemplateStore _templateStore = LocalMealTemplateStore();
-  bool _loggingTemplateId = false;
-  String? _loggingId;
-  bool _savingMeal = false;
 
   /// Owned offline-first cache for saved recipes (sibling of `_templateStore`).
   /// Where a template logs each item, a recipe logs ONE summed entry.
   final LocalRecipeStore _recipeStore = LocalRecipeStore();
-  bool _loggingRecipe = false;
-  String? _loggingRecipeId;
-  bool _savingRecipe = false;
 
   // Whether the deploy has the plate-photo logger live (decisions § 1972).
   // Unknown reads as off, so the action only appears once the capability
@@ -217,13 +221,35 @@ class _NutritionScreenState extends State<NutritionScreen>
     WidgetsBinding.instance.addObserver(this);
     _armMidnightRoll();
     widget.store.addListener(_onStoreChange);
+    widget.settingsSync?.addListener(_onSettingsChange);
     _templateStore.addListener(_onStoreChange);
     _recipeStore.addListener(_onStoreChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
+    _days = NutritionDayRange(
+      api: () => widget.api,
+      store: widget.store,
+      readActivities: (api, {required from, required to}) =>
+          api.fetchActivitiesBetween(from: from, to: to),
+    )..addListener(_onDaysChange);
     _loadWater();
     _initOwnedStores();
     _refresh();
+    _loadMacrosOpen();
     _loadPlatePhotoAvailability();
+  }
+
+  Future<void> _loadMacrosOpen() async {
+    final account = widget.api?.userId;
+    final stored = await readDisclosureState(
+        _kDisclosureScope, account, const {_kMacrosKey: false});
+    if (!mounted || widget.api?.userId != account) return;
+    setState(() => _macrosOpen = stored[_kMacrosKey]!);
+  }
+
+  void _setMacrosOpen(bool open) {
+    setState(() => _macrosOpen = open);
+    unawaited(writeDisclosureState(
+        _kDisclosureScope, widget.api?.userId, {_kMacrosKey: open}));
   }
 
   Future<void> _loadPlatePhotoAvailability() async {
@@ -285,7 +311,11 @@ class _NutritionScreenState extends State<NutritionScreen>
     _midnightRoll?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _water.removeListener(_onWaterChange);
+    _days
+      ..removeListener(_onDaysChange)
+      ..dispose();
     widget.store.removeListener(_onStoreChange);
+    widget.settingsSync?.removeListener(_onSettingsChange);
     _templateStore.removeListener(_onStoreChange);
     _recipeStore.removeListener(_onStoreChange);
     super.dispose();
@@ -294,6 +324,10 @@ class _NutritionScreenState extends State<NutritionScreen>
   @override
   void didUpdateWidget(NutritionScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.settingsSync, widget.settingsSync)) {
+      oldWidget.settingsSync?.removeListener(_onSettingsChange);
+      widget.settingsSync?.addListener(_onSettingsChange);
+    }
     if (identical(oldWidget.api, widget.api)) return;
     _water.removeListener(_onWaterChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
@@ -327,16 +361,30 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   void _reloadForAccount() {
     setState(() {
-      _answeredDays.clear();
       _dayTargets = null;
       _dayExercise = null;
       _weightKg = null;
+      _macrosOpen = false;
+      _pinnedDate = null;
     });
+    unawaited(_days.reset());
     _loadWater();
     _refresh();
+    _loadMacrosOpen();
   }
 
   void _onStoreChange() {
+    _entriesCache = null;
+    if (mounted) setState(() {});
+  }
+
+  void _onDaysChange() {
+    if (mounted) setState(() {});
+  }
+
+  /// The bag holds the day the picker's week starts on, and can load after
+  /// this page has.
+  void _onSettingsChange() {
     if (mounted) setState(() {});
   }
 
@@ -418,7 +466,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (!mounted) return;
     _armMidnightRoll();
     setState(() {});
-    if (_pinnedDate != null) return;
+    if (_pinnedDate != null) {
+      unawaited(_days.refresh());
+      return;
+    }
     _loadWater();
     _refresh();
   }
@@ -450,43 +501,37 @@ class _NutritionScreenState extends State<NutritionScreen>
     setState(() =>
         _pinnedDate = isDiaryToday(iso, DateTime.now()) ? null : iso);
     _loadWater();
-    _refresh();
+    _refresh(again: false);
   }
 
-  Future<void> _refresh() async {
+  /// [again] false reads only the food the phone lacks for the viewed day.
+  Future<void> _refresh({bool again = true}) async {
     final api = widget.api;
     final gen = ++_refreshGen;
     final account = api?.userId;
     bool leftAccount() => api?.userId != account;
     bool superseded() => gen != _refreshGen || leftAccount();
     if (api == null || api.userId == null) {
-      _loadingDay = null;
+      unawaited(_days.view((from: _viewDate, to: _viewDate)));
       if (mounted) setState(() => _isOnline = false);
       return;
     }
     final day = _viewDate;
-    _loadingDay = day;
-    if (mounted) setState(() {});
     try {
       // Seven sequential round trips against a deadline. Without one a stalled
       // socket left the spinner up for the OS connect timeout (minutes on a
       // flaky cell link) and the screen claiming to be online the whole time.
       await Future<void>.sync(() async {
-        // Pull the 7 days ending on the viewed day so both its list and the
-        // trend derive from the one cache. A row outside that window is
-        // preserved rather than pruned, so stepping back does not evict today.
-        final trend = diaryWindow(day, 7) ?? _dayWindow;
-        final fresh = await api.fetchFoodLog(from: trend.start, to: trend.end);
+        // The 7 days ending on the viewed day feed both its meals and the
+        // trend.
+        final week = trailingDates(day, 7);
+        final reading =
+            _days.view((from: week.first, to: week.last), again: again);
+        unawaited(_days.loadUsualFoodDays(endingOn: day));
+        final read = await reading;
         if (superseded()) return;
-        await widget.store.replaceFromServer(
-          [for (final r in fresh) r.toJson()],
-          windowStart: trend.start,
-          windowEnd: trend.end,
-        );
-        if (leftAccount()) return;
-        _answeredDays.addAll(trailingDates(day, 7));
-        if (mounted) setState(() {});
-        if (widget.store.hasPending) await widget.store.syncWithServer(api);
+        if (!read) throw StateError('food log read failed');
+        if (widget.store.hasPending) await _pushFood(api);
         if (superseded()) return;
         final weightKg = await api.fetchLatestBodyWeightKg();
         if (superseded()) return;
@@ -507,6 +552,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             targets: targets,
             workoutsRead: exercise != null,
           );
+          _days.setTargets(targets, weightKg: weightKg);
         } catch (e) {
           debugPrint('nutrition_screen: targets read failed: $e');
         }
@@ -523,7 +569,6 @@ class _NutritionScreenState extends State<NutritionScreen>
       if (superseded()) return;
       _isOnline = false;
     } finally {
-      if (!superseded()) _loadingDay = null;
       if (mounted) setState(() {});
     }
   }
@@ -560,11 +605,37 @@ class _NutritionScreenState extends State<NutritionScreen>
     await _refresh();
   }
 
+  /// Sends what the food store holds, after any push already under way. Waits
+  /// no longer than [_kPushQuiet]: a stuck push must not hold up the page.
+  Future<void> _pushFood(ApiClient api) async {
+    final store = widget.store;
+    final push = _lastPush = _lastPush
+        .catchError((Object _) => 0)
+        .then((_) => store.syncWithServer(api));
+    try {
+      await push.timeout(_kPushQuiet);
+    } on TimeoutException {
+      debugPrint('nutrition_screen: food sync still running');
+    }
+  }
+
   Future<void> _maybeSync() async {
     final api = widget.api;
     if (api == null || !_isOnline) return;
-    await widget.store.syncWithServer(api);
-    if (mounted && widget.store.hasPending) setState(() {});
+    _pushing++;
+    try {
+      await _pushFood(api);
+    } finally {
+      _pushing--;
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// Today's Log food form deletes saved foods through stores of its own over
+  /// the same files. Without this, one still waiting to be sent came back with
+  /// the account's copy, and its delete was lost.
+  Future<void> _reread(OfflineSyncStore store) async {
+    if (store.dir != null) await store.loadAll();
   }
 
   /// Best-effort: pull saved meal templates (with their items) and overlay the
@@ -597,6 +668,8 @@ class _NutritionScreenState extends State<NutritionScreen>
         ));
       }
       if (leftAccount()) return;
+      await _reread(_templateStore);
+      if (leftAccount()) return;
       await _templateStore.replaceFromServer(detailed);
       if (_templateStore.hasPending) await _templateStore.syncWithServer(api);
     } catch (e) {
@@ -604,96 +677,120 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
   }
 
-  Future<void> _logFood() async {
-    if (!await _foodConsent() || !mounted) return;
-    final saved = await showNutritionLogSheet(
-        context: context, store: widget.store, diaryDate: _viewDate);
-    if (saved == true) await _maybeSync();
+  /// Whether the account signed in now is still the one here at this call.
+  /// The store's wipe count catches a sign-out and back in between.
+  bool Function() _accountCheck() {
+    final api = widget.api;
+    final store = widget.store;
+    final account = api?.userId;
+    final wipes = store.wipes;
+    return () => api?.userId == account && store.wipes == wipes;
   }
 
-  /// Promote the viewed day's logged entries into a named meal template via the
-  /// pure `templateFromEntries` parity helper (default slot derived when the day's
-  /// entries agree). The name is collected in an AlertDialog.
-  Future<void> _saveAsMeal() async {
-    if (_savingMeal) return;
-    final l10n = AppLocalizations.of(context);
-    final today = _dayEntries;
-    if (today.isEmpty) return;
-    final controller = TextEditingController();
-    final name = await showDialog<String>(
+  Future<void> _logFood() => _openLogSheet(null);
+
+  Future<void> _openLogSheet(String? slot) async {
+    final day = _viewDate;
+    final sameAccount = _accountCheck();
+    if (!await _foodConsent() || !mounted || !sameAccount()) return;
+    final saved = await showNutritionLogSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.nutritionSaveAsMealTitle),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: l10n.nutritionTemplateName,
-            hintText: l10n.nutritionTemplateNamePlaceholder,
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l10n.nutritionCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(l10n.nutritionSaveTemplate),
-          ),
-        ],
+      store: widget.store,
+      diaryDate: day,
+      initialSlot: slot,
+      recentFor: (slot) => recentFoods(_entries, slot: slot),
+      saved: savedFoodOptions(
+        foods: widget.store,
+        templates: _templateStore,
+        recipes: _recipeStore,
+        l10n: AppLocalizations.of(context),
       ),
     );
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (name == null) return;
-    if (_savingMeal) return;
-    if (!mounted) return;
-    setState(() => _savingMeal = true);
-    final draft = templateFromEntries(
-      name,
-      [
-        for (final e in today)
-          TemplateSourceEntry(
-            itemName: e.itemName,
-            mealSlot: e.mealSlot,
-            calories: e.calories,
-            proteinG: e.proteinG,
-            carbsG: e.carbsG,
-            fatG: e.fatG,
-            productRef: e.productRef,
-          ),
-      ],
-    );
+    if (saved == true) await _maybeSync();
+    // A saved food can be deleted there without anything being logged.
+    if (_templateStore.hasPending) await _maybeSyncTemplates();
+    if (_recipeStore.hasPending) await _maybeSyncRecipes();
+  }
+
+  /// One tap logs [food] again at [slot] on the viewed day. The undo offer
+  /// removes only that entry, and only for the account that logged it.
+  Future<void> _addUsual(FoodEntry food, String slot) async {
+    final day = _viewDate;
+    final sameAccount = _accountCheck();
+    if (!await _foodConsent() || !mounted || !sameAccount()) return;
+    final l10n = AppLocalizations.of(context);
+    final store = widget.store;
+    final api = widget.api;
+    final String id;
+    _pushing++;
     try {
-      await _templateStore.createLocal(
-        name: draft.name,
-        mealSlot: draft.mealSlot,
-        items: [
-          for (final it in draft.items)
-            StoredMealTemplateItem(
-              itemName: it.itemName,
-              mealSlot: it.mealSlot,
-              calories: it.calories,
-              proteinG: it.proteinG,
-              carbsG: it.carbsG,
-              fatG: it.fatG,
-              externalId: it.externalId,
-            ),
-        ],
+      final added = await store.logAgain(
+        food,
+        startedAt: entryTimestampFor(day, DateTime.now()),
+        mealSlot: slot,
       );
-      await _maybeSyncTemplates();
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionTemplateSaved);
-      }
+      id = added.id;
+      unawaited(_maybeSync());
     } catch (e) {
-      debugPrint('nutrition template save failed: $e');
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionTemplateSaveFailed(friendlyError(l10n, e)));
-      }
+      debugPrint('nutrition_screen: usual food failed: ${safeErrorLabel(e)}');
+      if (mounted) showTopBanner(context, l10n.nutritionSaveFailed);
+      return;
     } finally {
-      if (mounted) setState(() => _savingMeal = false);
+      _pushing--;
     }
+    if (!mounted || !sameAccount()) return;
+    deferDestructive(
+      context,
+      DeferredDestruction(
+        message: l10n.nutritionFoodAdded(food.itemName),
+        undoneMessage: l10n.nutritionEntryRemoved(food.itemName),
+        // Already logged and sent: letting the offer lapse changes nothing.
+        commit: () async {},
+        restore: () {
+          if (!sameAccount()) return;
+          unawaited(store.deleteLocal(id).then((_) async {
+            if (mounted) return _maybeSync();
+            // The offer outlives the page.
+            if (api != null) await store.syncWithServer(api);
+          }).catchError((Object e) => debugPrint(
+              'nutrition_screen: undo failed: ${safeErrorLabel(e)}')));
+        },
+      ),
+    );
+  }
+
+  Future<void> _editEntry(FoodEntry entry) async {
+    final result = await showNutritionEditSheet(context,
+        store: widget.store, entry: entry);
+    if (!mounted) return;
+    switch (result) {
+      case NutritionEditResult.saved:
+        await _maybeSync();
+      case NutritionEditResult.deleteRequested:
+        _delete(entry);
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _saveMeal(List<FoodEntry> entries) async {
+    if (!await saveEntriesAsMeal(context,
+            templates: _templateStore, entries: entries) ||
+        !mounted) {
+      return;
+    }
+    showTopBanner(context, AppLocalizations.of(context).nutritionTemplateSaved);
+    await _maybeSyncTemplates();
+  }
+
+  Future<void> _saveRecipe(List<FoodEntry> entries) async {
+    if (!await saveEntriesAsRecipe(context,
+            recipes: _recipeStore, entries: entries) ||
+        !mounted) {
+      return;
+    }
+    showTopBanner(context, AppLocalizations.of(context).nutritionRecipeSaved);
+    await _maybeSyncRecipes();
   }
 
   Future<void> _maybeSyncTemplates() async {
@@ -701,103 +798,6 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (api == null || !_isOnline) return;
     await _templateStore.syncWithServer(api);
     if (mounted && _templateStore.hasPending) setState(() {});
-  }
-
-  /// Log every item of [t] as a food_log entry inside the VIEWED day, via the
-  /// pure `entriesFromTemplate` parity helper (slot resolves item → template-default)
-  /// + an offline-first batch write to the food store.
-  Future<void> _logTemplate(StoredMealTemplate t) async {
-    if (_loggingTemplateId) return;
-    if (!await _foodConsent() || !mounted) return;
-    setState(() {
-      _loggingTemplateId = true;
-      _loggingId = t.id;
-    });
-    final l10n = AppLocalizations.of(context);
-    try {
-      final inputs = entriesFromTemplate(PlannedTemplate(
-        name: t.name,
-        mealSlot: t.mealSlot,
-        items: [
-          for (var i = 0; i < t.items.length; i++)
-            PlannedTemplateItem(
-              position: i,
-              itemName: t.items[i].itemName,
-              mealSlot: t.items[i].mealSlot,
-              calories: t.items[i].calories,
-              proteinG: t.items[i].proteinG,
-              carbsG: t.items[i].carbsG,
-              fatG: t.items[i].fatG,
-              externalId: t.items[i].externalId,
-            ),
-        ],
-      ));
-      for (final it in inputs) {
-        await widget.store.createLocal(
-          startedAt: entryTimestampFor(_viewDate, DateTime.now()),
-          itemName: it.itemName,
-          mealSlot: it.mealSlot,
-          calories: it.calories,
-          proteinG: it.proteinG,
-          carbsG: it.carbsG,
-          fatG: it.fatG,
-          productRef: it.productRef,
-        );
-      }
-      await _maybeSync();
-      if (mounted) {
-        showTopBanner(
-          context,
-          l10n.nutritionTemplateLogged(inputs.length, t.name),
-        );
-      }
-    } catch (e) {
-      debugPrint('nutrition template log failed: $e');
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionTemplateLogFailed(friendlyError(l10n, e)));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loggingTemplateId = false;
-          _loggingId = null;
-        });
-      }
-    }
-  }
-
-  Future<void> _deleteTemplate(StoredMealTemplate t) async {
-    final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.nutritionDeleteTemplateTitle),
-            content: Text(l10n.nutritionDeleteTemplateMessage(t.name)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.nutritionCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.nutritionDeleteTemplate),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok) return;
-    try {
-      await _templateStore.deleteLocal(t.id);
-      await _maybeSyncTemplates();
-    } catch (e) {
-      debugPrint('nutrition template delete failed: $e');
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionTemplateDeleteFailed(friendlyError(l10n, e)));
-      }
-    }
   }
 
   /// Best-effort: pull saved recipes (with their ingredients) and overlay the
@@ -830,6 +830,8 @@ class _NutritionScreenState extends State<NutritionScreen>
         ));
       }
       if (leftAccount()) return;
+      await _reread(_recipeStore);
+      if (leftAccount()) return;
       await _recipeStore.replaceFromServer(detailed);
       if (_recipeStore.hasPending) await _recipeStore.syncWithServer(api);
     } catch (e) {
@@ -844,249 +846,6 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (mounted && _recipeStore.hasPending) setState(() {});
   }
 
-  /// Promote the viewed day's logged entries into a named recipe. The name + servings
-  /// are collected in an AlertDialog; the ingredients come from `recipeFromEntries`.
-  Future<void> _saveAsRecipe() async {
-    if (_savingRecipe) return;
-    final l10n = AppLocalizations.of(context);
-    final today = _dayEntries;
-    if (today.isEmpty) return;
-    final nameController = TextEditingController();
-    // `recipes.servings` has a floor of 1 in the column and no ceiling there,
-    // but `numeric(5,1)` has one — so an unbounded field turned a mistyped 9
-    // into a raw 22003 and a typed 0 into a 23514 (decisions § 792). The
-    // dialog refuses rather than clamping: silently rewriting a typed number
-    // is the same swallow one layer down.
-    const servingsKey = 'recipes.servings';
-    final servingsController =
-        TextEditingController(text: '${columnMin(servingsKey).toInt()}');
-    String boundText(num v) =>
-        formatFixed(v.toDouble(), v == v.roundToDouble() ? 0 : 1, activeLocaleTag);
-    final result = await showDialog<({String name, double servings})>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final typed = parseTypedDecimal(servingsController.text);
-          final outOfRange =
-              typed != null && !withinColumnLimit(servingsKey, typed);
-          return AlertDialog(
-            title: Text(l10n.nutritionSaveAsRecipeTitle),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FieldColumn(children: [
-                  TextField(
-                    controller: nameController,
-                    autofocus: true,
-                    decoration: InputDecoration(
-                      labelText: l10n.nutritionRecipeName,
-                      hintText: l10n.nutritionRecipeNamePlaceholder,
-                    ),
-                  ),
-                  TextField(
-                    controller: servingsController,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (_) => setDialogState(() {}),
-                    decoration: InputDecoration(
-                      labelText: l10n.nutritionRecipeServings,
-                      errorText: outOfRange
-                          ? l10n.limitsServingsOutOfRange(
-                              boundText(columnMin(servingsKey)),
-                              boundText(columnMax(servingsKey)))
-                          : null,
-                    ),
-                  ),
-                ]),
-                const SizedBox(height: 8),
-                Text(l10n.nutritionRecipeServingsHint,
-                    style: Theme.of(ctx).textTheme.bodySmall),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: Text(l10n.nutritionCancel),
-              ),
-              TextButton(
-                onPressed: outOfRange
-                    ? null
-                    : () => Navigator.pop(
-                          ctx,
-                          (
-                            name: nameController.text,
-                            servings: typed ?? columnMin(servingsKey).toDouble(),
-                          ),
-                        ),
-                child: Text(l10n.nutritionSaveRecipe),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    FocusManager.instance.primaryFocus?.unfocus();
-    if (result == null) return;
-    if (_savingRecipe) return;
-    if (!mounted) return;
-    setState(() => _savingRecipe = true);
-    final draft = recipeFromEntries(
-      result.name,
-      [
-        for (final e in today)
-          RecipeSourceEntry(
-            itemName: e.itemName,
-            calories: e.calories,
-            proteinG: e.proteinG,
-            carbsG: e.carbsG,
-            fatG: e.fatG,
-            productRef: e.productRef,
-          ),
-      ],
-    );
-    try {
-      await _recipeStore.createLocal(
-        name: draft.name,
-        servings: result.servings >= 1 ? result.servings : 1,
-        mealSlot: _commonSlot(today),
-        ingredients: [
-          for (final it in draft.ingredients)
-            StoredRecipeIngredient(
-              itemName: it.itemName,
-              quantity: it.quantity,
-              calories: it.calories,
-              proteinG: it.proteinG,
-              carbsG: it.carbsG,
-              fatG: it.fatG,
-              externalId: it.externalId,
-            ),
-        ],
-      );
-      await _maybeSyncRecipes();
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionRecipeSaved);
-      }
-    } catch (e) {
-      debugPrint('nutrition recipe save failed: $e');
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionRecipeSaveFailed(friendlyError(l10n, e)));
-      }
-    } finally {
-      if (mounted) setState(() => _savingRecipe = false);
-    }
-  }
-
-  /// The common meal slot across the viewed day's entries when they all agree, else
-  /// null — used as the recipe's default slot (mirrors web, which derives it
-  /// the same way via templateFromEntries).
-  static String? _commonSlot(List<FoodEntry> entries) {
-    String? found;
-    for (final e in entries) {
-      final s = e.mealSlot;
-      if (s == null) continue;
-      if (found == null) {
-        found = s;
-      } else if (found != s) {
-        return null;
-      }
-    }
-    return found;
-  }
-
-  /// Log ONE serving of [r] as a single food_log entry carrying the summed
-  /// per-serving macros, via the pure `logInputFromRecipe` parity helper +
-  /// an offline-first write to the food store.
-  Future<void> _logRecipe(StoredRecipe r) async {
-    if (_loggingRecipe) return;
-    if (!await _foodConsent() || !mounted) return;
-    setState(() {
-      _loggingRecipe = true;
-      _loggingRecipeId = r.id;
-    });
-    final l10n = AppLocalizations.of(context);
-    try {
-      final input = logInputFromRecipe(PlannedRecipe(
-        name: r.name,
-        servings: r.servings,
-        mealSlot: r.mealSlot,
-        ingredients: [
-          for (var i = 0; i < r.ingredients.length; i++)
-            PlannedRecipeIngredient(
-              position: i,
-              itemName: r.ingredients[i].itemName,
-              quantity: r.ingredients[i].quantity,
-              calories: r.ingredients[i].calories,
-              proteinG: r.ingredients[i].proteinG,
-              carbsG: r.ingredients[i].carbsG,
-              fatG: r.ingredients[i].fatG,
-              externalId: r.ingredients[i].externalId,
-            ),
-        ],
-      ));
-      if (input != null) {
-        await widget.store.createLocal(
-          startedAt: entryTimestampFor(_viewDate, DateTime.now()),
-          itemName: input.itemName,
-          mealSlot: input.mealSlot,
-          calories: input.calories,
-          proteinG: input.proteinG,
-          carbsG: input.carbsG,
-          fatG: input.fatG,
-        );
-        await _maybeSync();
-        if (mounted) {
-          showTopBanner(context, l10n.nutritionRecipeLogged(1, r.name));
-        }
-      }
-    } catch (e) {
-      debugPrint('nutrition recipe log failed: $e');
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionRecipeLogFailed(friendlyError(l10n, e)));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _loggingRecipe = false;
-          _loggingRecipeId = null;
-        });
-      }
-    }
-  }
-
-  Future<void> _deleteRecipe(StoredRecipe r) async {
-    final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.nutritionDeleteRecipeTitle),
-            content: Text(l10n.nutritionDeleteRecipeMessage(r.name)),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.nutritionCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
-                child: Text(l10n.nutritionDeleteRecipe),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-    if (!ok) return;
-    try {
-      await _recipeStore.deleteLocal(r.id);
-      await _maybeSyncRecipes();
-    } catch (e) {
-      debugPrint('nutrition recipe delete failed: $e');
-      if (mounted) {
-        showTopBanner(context, l10n.nutritionRecipeDeleteFailed(friendlyError(l10n, e)));
-      }
-    }
-  }
-
   /// The app's most frequently deleted row, and one re-typed in seconds — so
   /// it drops its confirm for undo (decisions § 514).
   ///
@@ -1098,7 +857,10 @@ class _NutritionScreenState extends State<NutritionScreen>
   void _delete(FoodEntry e) {
     final l10n = AppLocalizations.of(context);
     final store = widget.store;
-    setState(() => _deferredDeleteIds = {..._deferredDeleteIds, e.id});
+    setState(() {
+      _entriesCache = null;
+      _deferredDeleteIds = {..._deferredDeleteIds, e.id};
+    });
     deferDestructive(
       context,
       DeferredDestruction(
@@ -1109,8 +871,10 @@ class _NutritionScreenState extends State<NutritionScreen>
         },
         restore: () {
           if (!mounted) return;
-          setState(() =>
-              _deferredDeleteIds = _deferredDeleteIds.difference({e.id}));
+          setState(() {
+            _entriesCache = null;
+            _deferredDeleteIds = _deferredDeleteIds.difference({e.id});
+          });
         },
         onCommitError: (err) {
           debugPrint('nutrition delete failed: $err');
@@ -1127,6 +891,14 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// itself is untouched until the window closes.
   Set<String> _deferredDeleteIds = {};
 
+  /// Every entry the phone holds, parsed once per change of the store.
+  List<FoodEntry>? _entriesCache;
+
+  List<FoodEntry> get _entries => _entriesCache ??= [
+        for (final r in widget.store.rows)
+          if (!_deferredDeleteIds.contains(r['id'])) FoodEntry.fromRow(r),
+      ];
+
   List<FoodEntry> get _dayEntries => [
         for (final r
             in widget.store.entriesForRange(_dayWindow.start, _dayWindow.end))
@@ -1136,10 +908,10 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// What the page may say about the viewed day's food. Signed out there
   /// is nothing to ask, so what the phone holds is the whole answer.
   _DayRead get _dayRead {
-    if (_answeredDays.contains(_viewDate) || widget.api?.userId == null) {
+    if (_days.knownDays.contains(_viewDate) || widget.api?.userId == null) {
       return _DayRead.answered;
     }
-    return _loadingDay == _viewDate ? _DayRead.loading : _DayRead.failed;
+    return _days.isLoading(_viewDate) ? _DayRead.loading : _DayRead.failed;
   }
 
   /// Whether the totals add up only what the phone holds of a day the account
@@ -1157,8 +929,6 @@ class _NutritionScreenState extends State<NutritionScreen>
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final today = _dayEntries;
-    final groups = groupByMealSlot(today);
-    final dayRead = _dayRead;
     return HubTabBody(
       title: l10n.fitnessTabNutrition,
       // None of these is gated on `_refreshing`: every one of them writes
@@ -1181,20 +951,6 @@ class _NutritionScreenState extends State<NutritionScreen>
             icon: Icons.photo_camera,
             onSelected: _logFromPhoto,
           ),
-        if (today.isNotEmpty) ...[
-          HubMenuItem(
-            label: l10n.nutritionSaveAsMeal,
-            description: l10n.nutritionSaveAsMealDescription,
-            icon: Icons.bookmark_add_outlined,
-            onSelected: _saveAsMeal,
-          ),
-          HubMenuItem(
-            label: l10n.nutritionSaveAsRecipe,
-            description: l10n.nutritionSaveAsRecipeDescription,
-            icon: Icons.menu_book_outlined,
-            onSelected: _saveAsRecipe,
-          ),
-        ],
       ],
       banner: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1221,7 +977,13 @@ class _NutritionScreenState extends State<NutritionScreen>
           PendingSyncBanner(
             api: widget.api,
             isOnline: _isOnline,
-            stores: [widget.store, _templateStore, _recipeStore],
+            // A push under way is not a failed one, and the banner coming and
+            // going would move the meal buttons under the finger.
+            stores: [
+              if (_pushing == 0) widget.store,
+              _templateStore,
+              _recipeStore,
+            ],
           ),
         ],
       ),
@@ -1232,66 +994,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppInsets.pageTop,
               AppInsets.gutter, listEndClearance(context)),
-          children: [
-            _dayBar(theme, l10n),
-            const SizedBox(height: 12),
-            _ringsCard(theme, l10n,
-                today.isEmpty && _totalsPartial ? null : sumMacros(today)),
-            const SizedBox(height: 12),
-            _waterCard(theme, l10n),
-            const SizedBox(height: 12),
-            ...(() {
-              final nutrients = _nutrientBudgets(today);
-              return nutrients.isEmpty
-                  ? const <Widget>[]
-                  : <Widget>[
-                      _nutrientsCard(theme, l10n, nutrients),
-                      const SizedBox(height: 12),
-                    ];
-            })(),
-            if (_templateStore.templates.isNotEmpty) ...[
-              _templatesCard(theme, l10n),
-              const SizedBox(height: 12),
-            ],
-            if (_recipeStore.recipes.isNotEmpty) ...[
-              _recipesCard(theme, l10n),
-              const SizedBox(height: 12),
-            ],
-            if (dayRead == _DayRead.failed)
-              AppErrorState.inline(
-                message: l10n.nutritionDayLoadFailed,
-                onRetry: _refresh,
-              ),
-            if (groups.isNotEmpty)
-              ...groups.map((g) => _mealGroup(theme, l10n, g))
-            else if (dayRead == _DayRead.loading)
-              ListSkeleton.section(label: l10n.commonLoading, hasLeading: false)
-            else if (dayRead == _DayRead.failed)
-              // Logging needs no server, so a day that cannot be read keeps
-              // the button an empty one has.
-              Center(
-                child: FilledButton.icon(
-                  onPressed: _logFood,
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.nutritionLogFood),
-                ),
-              )
-            else
-              EmptyState(
-                icon: Icons.restaurant,
-                title: _viewingToday
-                    ? l10n.nutritionEmptyTitle
-                    : l10n.nutritionDayEmptyPast,
-                body: l10n.nutritionEmptyBody,
-                ctaLabel: l10n.nutritionLogFood,
-                ctaIcon: Icons.add,
-                onCta: _logFood,
-              ),
-            if (today.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              _trendCard(theme, l10n),
-            ],
-          ],
+          children: _content(theme, l10n, today),
         ),
       ),
     );
@@ -1299,922 +1002,137 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   bool get _viewingToday => isDiaryToday(_viewDate, DateTime.now());
 
-  String _dayLabel(AppLocalizations l10n, String tag) {
-    final now = DateTime.now();
-    if (isDiaryToday(_viewDate, now)) return l10n.nutritionDayToday;
-    if (_viewDate == stepDiaryDate(isoDateOf(now), -1, now)) {
-      return l10n.nutritionDayYesterday;
-    }
-    return formatDateMed(_dayWindow.start, tag);
-  }
-
-  /// The day stepper above the rings, mirroring web `/nutrition`'s day bar:
-  /// back a day, the day's label, forward a day (disabled on today), a Today
-  /// reset, and — off today — the hint that a log lands on the viewed day.
-  Widget _dayBar(ThemeData theme, AppLocalizations l10n) {
-    final tag = localeToTag(Localizations.localeOf(context));
-    final now = DateTime.now();
-    // semantics-children: a group name, read once before the controls inside it
-    return Semantics(
-      container: true,
-      label: l10n.nutritionDayNavLabel,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.chevron_left),
-                tooltip: l10n.nutritionDayPrevious,
-                onPressed: () =>
-                    _goToDay(stepDiaryDate(_viewDate, -1, DateTime.now())),
-              ),
-              Expanded(
-                child: Text(
-                  _dayLabel(l10n, tag),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleSmall,
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.chevron_right),
-                tooltip: l10n.nutritionDayNext,
-                onPressed: canStepForward(_viewDate, now, _latestDate)
-                    ? () => _goToDay(stepDiaryDate(
-                        _viewDate, 1, DateTime.now(), _latestDate))
-                    : null,
-              ),
-              if (!_viewingToday)
-                TextButton(
-                  onPressed: () => _goToDay(isoDateOf(DateTime.now())),
-                  child: Text(l10n.nutritionDayToday),
-                ),
-            ],
-          ),
-          if (!_viewingToday)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              child: Row(
-                children: [
-                  Icon(Icons.history,
-                      size: 14, color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.nutritionDayBackfillHint,
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// Saved meal templates — a self-hiding section above the day's meals,
-  /// mirroring web `/nutrition`. Each row logs the whole meal with one tap or
-  /// deletes behind an AlertDialog.
-  Widget _templatesCard(ThemeData theme, AppLocalizations l10n) {
-    final templates = _templateStore.templates;
-    // Flush: each row is a ListTile with its own inset and tap.
-    return ListCard.flush(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                l10n.nutritionTemplates,
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-            for (final t in templates)
-              ListTile(
-                title: Text(t.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(l10n.nutritionTemplateItems(t.itemCount)),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_loggingTemplateId && _loggingId == t.id)
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      TextButton(
-                        onPressed: _loggingTemplateId ? null : () => _logTemplate(t),
-                        child: Text(l10n.nutritionLogTemplate),
-                      ),
-                    IconButton(
-                      tooltip: l10n.nutritionDeleteTemplate,
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _deleteTemplate(t),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Saved recipes — a self-hiding section, sibling of the templates card.
-  /// Each row logs ONE summed serving with one tap or deletes behind a dialog.
-  Widget _recipesCard(ThemeData theme, AppLocalizations l10n) {
-    final recipes = _recipeStore.recipes;
-    // Flush: each row is a ListTile with its own inset and tap.
-    return ListCard.flush(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(
-                l10n.nutritionRecipes,
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-            for (final r in recipes)
-              ListTile(
-                title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                    l10n.nutritionRecipeMeta(r.ingredientCount, r.servings)),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_loggingRecipe && _loggingRecipeId == r.id)
-                      const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      TextButton(
-                        onPressed: _loggingRecipe ? null : () => _logRecipe(r),
-                        child: Text(l10n.nutritionLogRecipe),
-                      ),
-                    IconButton(
-                      tooltip: l10n.nutritionDeleteRecipe,
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => _deleteRecipe(r),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// [c] is null when the day's food is not known, which is not a 0.
-  Widget _ringsCard(ThemeData theme, AppLocalizations l10n, MacroTotals? c) {
-    final budget = c == null
-        ? null
-        : computeDayBudget(
-            FoodMacros(
-              calories: c.calories,
-              proteinG: c.proteinG,
-              carbsG: c.carbsG,
-              fatG: c.fatG,
-            ),
-            _targets,
-          );
-    final rings = <_Ring>[
-      _Ring(l10n.nutritionCalories, c?.calories, _targets?.calories, 'kcal',
-          budget?.calories),
-      _Ring(l10n.nutritionProtein, c?.proteinG, _targets?.proteinG, 'g',
-          budget?.protein),
-      _Ring(
-          l10n.nutritionCarbs, c?.carbsG, _targets?.carbsG, 'g', budget?.carbs),
-      _Ring(l10n.nutritionFat, c?.fatG, _targets?.fatG, 'g', budget?.fat),
-    ];
-    return ListCard(
-      margin: EdgeInsets.zero,
-      child: Column(
-        children: [
-          if (c != null && _totalsPartial) ...[
-            Text(
-              l10n.nutritionTotalsPartial,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-          ],
-          if (budget != null &&
-              (!_totalsPartial || budget.calories.exceeded)) ...[
-            _calorieChip(theme, l10n, budget.calories),
-            const SizedBox(height: 12),
-          ],
-          // A Wrap, so the four rings take two lines at 2x text on a 320 dp
-          // phone rather than overflowing it by 305 dp.
-          // Even cells, so the four never break into three and one.
-          StatGrid(
-            // StatGrid scales this by the text size the width already has.
-            minCellWidth: math.max(
-                64,
-                4 +
-                    widestLabel(context, [for (final r in rings) r.label],
-                            theme.textTheme.bodySmall) /
-                        MediaQuery.textScalerOf(context).scale(1)),
-            cells: [for (final r in rings) _ringWidget(theme, r)],
-          ),
-          if (_targets != null && _targets!.exerciseKcal > 0) ...[
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.local_fire_department,
-                    size: 14, color: theme.colorScheme.outline),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    _viewingToday
-                        ? l10n.nutritionGoalBreakdown(
-                            _targets!.baseCalories,
-                            _targets!.exerciseKcal,
-                          )
-                        : l10n.nutritionDayGoalBreakdown(
-                            _targets!.baseCalories,
-                            _targets!.exerciseKcal,
-                          ),
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (_workoutsMissing) ...[
-            const SizedBox(height: 10),
-            AppErrorState.inline(
-              message: l10n.nutritionWorkoutsLoadFailed,
-              onRetry: _refresh,
-            ),
-          ],
-          if (_targets == null &&
-              (_targetsKnown || widget.api?.userId == null)) ...[
-            const SizedBox(height: 12),
-            Text(
-              l10n.nutritionNoTargets,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              textAlign: TextAlign.center,
-            ),
-            if (activePreferences != null) ...[
-              const SizedBox(height: 8),
-              FilledButton.tonalIcon(
-                onPressed: _openBodyMetrics,
-                icon: const Icon(Icons.straighten),
-                label: Text(l10n.nutritionAddBodyMetrics),
-              ),
-            ],
-          ],
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton.icon(
-              onPressed: _openTargets,
-              icon: const Icon(Icons.tune, size: 18),
-              label: Text(l10n.nutritionTargetsLink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// "X kcal left" / "X kcal over" / "On target" headline chip. The ring arc
-  /// clamps at full, so an over day is invisible without this.
-  Widget _calorieChip(ThemeData theme, AppLocalizations l10n, MacroBudget b) {
-    final String text;
-    final Color bg;
-    final Color fg;
-    if (b.exceeded) {
-      text = l10n.nutritionCaloriesOver(b.over);
-      bg = theme.colorScheme.errorContainer;
-      fg = theme.colorScheme.onErrorContainer;
-    } else if (b.remaining == 0) {
-      text = l10n.nutritionOnTarget;
-      bg = theme.colorScheme.secondaryContainer;
-      fg = theme.colorScheme.onSecondaryContainer;
-    } else {
-      text = l10n.nutritionCaloriesLeft(b.remaining ?? 0);
-      bg = theme.colorScheme.surfaceContainerHighest;
-      fg = theme.colorScheme.onSurfaceVariant;
-    }
-    return StatusPill(label: text, foreground: fg, fill: bg);
-  }
-
-  Widget _ringWidget(ThemeData theme, _Ring r) {
-    final frac = ringFraction(r.consumed ?? 0, r.target);
-    final consumed = r.consumed?.toString() ?? '—';
-    // Ceiling rings (calories/fat) gone over recolour to the danger tone, so an
-    // over day reads at a glance even though the arc clamps full.
-    final over = r.budget?.exceeded ?? false;
-    final reached = r.budget?.reached ?? false;
-    final ringColor = over ? theme.colorScheme.error : theme.colorScheme.primary;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          width: 56,
-          height: 56,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              SizedBox(
-                width: 56,
-                height: 56,
-                child: CircularProgressIndicator(
-                  value: frac ?? 0,
-                  strokeWidth: 6,
-                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  color: ringColor,
-                ),
-              ),
-              // The value lives inside the arc, so the ring bounds it: a
-              // four-digit calorie count already fills 50 of the 56 px at
-              // 1.0x, and at 2x it was being wrapped and cropped.
-              if (over)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('+${r.budget!.over}',
-                      style: theme.textTheme.labelMedium
-                          ?.copyWith(color: theme.colorScheme.error)),
-                )
-              else if (reached)
-                Icon(Icons.check,
-                    size: 18, color: theme.colorScheme.primary)
-              else
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(consumed,
-                      style: theme.textTheme.labelMedium),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          r.label,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        // The amount stays here when the ring swaps it for a tick or the
-        // overshoot.
-        if (r.target != null)
-          Text(
-            '$consumed / ${r.target} ${r.unit}',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
-  }
-
-  List<NutrientBudget> _nutrientBudgets(List<FoodEntry> today) =>
-      extendedNutrientBudgets(
-        [
-          for (final e in today)
-            ExtendedNutrientRow(
-              fiberG: e.fiberG,
-              sugarG: e.sugarG,
-              sodiumMg: e.sodiumMg,
-              saturatedFatG: e.saturatedFatG,
-              cholesterolMg: e.cholesterolMg,
-            ),
-        ],
-        extendedNutrientTargets(_targets, _exerciseMinutes),
-      );
-
-  Widget _nutrientsCard(
-      ThemeData theme, AppLocalizations l10n, List<NutrientBudget> budgets) {
-    final tag = localeToTag(Localizations.localeOf(context));
-    return ListCard(
-      margin: EdgeInsets.zero,
-      dense: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(l10n.nutritionNutrients, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          for (final n in budgets)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: _nutrientRow(theme, l10n, tag, n),
-            ),
-          const SizedBox(height: 4),
-          Text(l10n.nutritionNutrientsHint,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        ],
-      ),
-    );
-  }
-
-  Widget _nutrientRow(ThemeData theme, AppLocalizations l10n, String tag,
-      NutrientBudget n) {
-    final label = _nutrientLabel(l10n, n.labelKey);
-    final amount = StringBuffer();
-    if (n.partial || _totalsPartial) amount.write('${l10n.nutritionNutrientAtLeast} ');
-    amount.write(_nutrientAmount(n.consumed, n.unit, tag));
-    if (n.target != null) {
-      amount.write(' / ${_nutrientAmount(n.target!.toDouble(), n.unit, tag)}');
-    }
-    amount.write(' ${n.unit}');
-    // The coverage sentence rides as a semantics label rather than only as a
-    // tooltip: it is the one thing qualifying the number beside it, and a
-    // long-press tooltip is unreachable to a screen reader.
-    final coverage = n.partial
-        ? l10n.nutritionNutrientPartial(n.reportedEntries, n.totalEntries, label)
-        : null;
-    // The name and amount on one line while they fit, the pill with them or
-    // under them, so large text reflows instead of running off the card.
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 2,
-        children: [
-          Text(label, style: theme.textTheme.bodyMedium),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 2,
-            children: [
-              // semantics-children: the coverage sentence qualifies the number beside it; the number still reads
-              Semantics(
-                label: coverage,
-                child: Text(amount.toString(), style: theme.textTheme.bodyMedium),
-              ),
-              _nutrientChip(theme, l10n, tag, n),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _nutrientChip(ThemeData theme, AppLocalizations l10n, String tag,
-      NutrientBudget n) {
-    String text;
-    Color bg;
-    Color fg;
-    if (n.exceeded) {
-      text = l10n.nutritionNutrientOver(
-          _nutrientAmount(n.consumed - n.target!, n.unit, tag), n.unit);
-      bg = theme.colorScheme.errorContainer;
-      fg = theme.colorScheme.onErrorContainer;
-    } else if (n.reached) {
-      text = l10n.nutritionNutrientReached;
-      bg = theme.colorScheme.secondaryContainer;
-      fg = theme.colorScheme.onSecondaryContainer;
-    } else if (_totalsPartial) {
-      return const SizedBox.shrink();
-    } else if (n.remaining != null) {
-      text = l10n.nutritionNutrientLeft(
-          _nutrientAmount(n.remaining!, n.unit, tag), n.unit);
-      bg = theme.colorScheme.surfaceContainerHighest;
-      fg = theme.colorScheme.onSurfaceVariant;
-    } else if (n.target == null) {
-      text = l10n.nutritionNutrientUntargeted;
-      bg = theme.colorScheme.surfaceContainerHighest;
-      fg = theme.colorScheme.onSurfaceVariant;
-    } else {
-      // Targeted but partially covered: the helper withheld `remaining`
-      // because the unreported entries could have consumed all of it, and
-      // "No daily target" would be a different — and false — claim.
-      return const SizedBox.shrink();
-    }
-    return StatusPill(
-        label: text, foreground: fg, fill: bg, size: StatusPillSize.compact);
-  }
-
-  /// Grams carry one decimal, milligrams none — mirroring the helper's own
-  /// rounding — with a trailing `.0` trimmed so a whole number reads as one.
-  String _nutrientAmount(double value, String unit, String tag) {
-    if (unit != 'g') return formatFixed(value, 0, tag);
-    return formatFixed(value, 1, tag).replaceAll(RegExp(r'[.,]0$'), '');
-  }
-
-  String _nutrientLabel(AppLocalizations l10n, String labelKey) {
-    switch (labelKey) {
-      case 'nutritionSodium':
-        return l10n.nutritionSodium;
-      case 'nutritionFiber':
-        return l10n.nutritionFiber;
-      case 'nutritionSaturatedFat':
-        return l10n.nutritionSaturatedFat;
-      case 'nutritionSugar':
-        return l10n.nutritionSugar;
-      case 'nutritionCholesterol':
-        return l10n.nutritionCholesterol;
-    }
-    return labelKey;
-  }
-
-  Widget _waterCard(ThemeData theme, AppLocalizations l10n) {
-    final tag = localeToTag(Localizations.localeOf(context));
+  List<Widget> _content(
+      ThemeData theme, AppLocalizations l10n, List<FoodEntry> today) {
     final day = _viewDate;
-    final knownMl = _water.mlOf(day);
-    final failed = _water.failedOf(day);
-    final waterMl = knownMl ?? 0;
-    final targetMl = hydrationTargetMl(_weightKg, _exerciseMinutes);
-    final budget = hydrationBudget(waterMl, targetMl);
-    final drunkPips = (waterMl / _waterUnitMl).round();
-    // Goal-relative: enough pips to span the goal, but never fewer than the
-    // amount already drunk (or a sensible floor of 8).
-    final pipCount = [
-      8,
-      (targetMl / _waterUnitMl).round(),
-      drunkPips,
-    ].reduce(math.max);
-    return ListCard(
-      margin: EdgeInsets.zero,
-      dense: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // The label, then the amount and the remaining pill at the end of
-          // the line while they fit; at large text they drop under the
-          // label instead of squeezing it to a letter per line and running
-          // off the card (#1374 TO-10).
-          Wrap(
-            key: const Key('nutritionWaterHeader'),
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(l10n.nutritionWater, style: theme.textTheme.titleSmall),
-              if (knownMl != null)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      l10n.nutritionWaterAmount(
-                        _litres(waterMl, tag),
-                        _litres(targetMl, tag),
-                      ),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    _waterChip(theme, l10n, budget, tag),
-                    // Here rather than between the pips and +, where at 2x
-                    // it left the pips no room beside two 48 dp buttons.
-                    Text('$drunkPips × 250 ml', style: theme.textTheme.bodySmall),
-                  ],
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (failed)
-            Wrap(
-              key: const Key('nutritionWaterLoadFailed'),
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                Text(l10n.nutritionWaterLoadFailed),
-                TextButton(
-                  onPressed: _loadWater,
-                  child: Text(l10n.errorStateRetry),
-                ),
-                // A glass drunk on a new day with no signal is kept, though
-                // the day's count is not known yet.
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  tooltip: l10n.nutritionWaterAdd,
-                  onPressed: () => _changeWater(_waterUnitMl),
-                ),
-              ],
-            )
-          else
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.remove),
-                  tooltip: l10n.nutritionWaterRemove,
-                  onPressed: waterMl <= 0
-                      ? null
-                      : () => _changeWater(-_waterUnitMl),
-                ),
-                Expanded(
-                  child: Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
-                    children: [
-                      for (var i = 0; i < pipCount; i++)
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: i < drunkPips
-                                ? (budget.reached
-                                    ? theme.colorScheme.secondary
-                                    : theme.colorScheme.primary)
-                                : theme.colorScheme.surfaceContainerHighest,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add),
-                  tooltip: l10n.nutritionWaterAdd,
-                  onPressed: () => _changeWater(_waterUnitMl),
-                ),
-              ],
-            ),
-          if (_water.waitingOf(day))
-            Text(
-              l10n.commonSavedOnPhone,
-              key: const Key('nutritionWaterWaiting'),
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _waterChip(
-      ThemeData theme, AppLocalizations l10n, HydrationBudget b, String tag) {
-    final reached = b.reached;
-    final text = reached
-        ? l10n.nutritionWaterGoalReached
-        : l10n.nutritionWaterRemaining(_litres(b.remainingMl, tag));
-    final bg = reached
-        ? theme.colorScheme.secondaryContainer
-        : theme.colorScheme.surfaceContainerHighest;
-    final fg = reached
-        ? theme.colorScheme.onSecondaryContainer
-        : theme.colorScheme.onSurfaceVariant;
-    return StatusPill(
-        label: text, foreground: fg, fill: bg, size: StatusPillSize.compact);
-  }
-
-  /// Litres for a millilitre amount, trimmed of trailing zeros (mirrors web
-  /// `litres()`): 2450 -> "2.45", 2000 -> "2".
-  String _litres(int ml, String tag) {
-    final raw = formatFixed(ml / 1000, 2, tag);
-    // Trim trailing zeros + a dangling separator (locale-aware: '.' or ',').
-    return raw.replaceAll(RegExp(r'[.,]?0+$'), '');
-  }
-
-  Widget _mealGroup(ThemeData theme, AppLocalizations l10n, MealSlotGroup g) {
-    return ListCard(
-      margin: const EdgeInsets.only(bottom: AppInsets.itemGap),
-      dense: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () => _openMealDetail(g.slot),
-            child: ConstrainedBox(
-              constraints:
-                  const BoxConstraints(minHeight: kMinInteractiveDimension),
-              child: Row(
-                children: [
-                  Expanded(
-                      child: Text(_slotLabel(l10n, g.slot),
-                          style: theme.textTheme.titleSmall)),
-                  Text('${g.calories} kcal',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          )),
-                  Icon(Icons.chevron_right,
-                      size: 18, color: theme.colorScheme.outline),
-                ],
-              ),
-            ),
-          ),
-          for (final e in g.entries)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(e.itemName, style: theme.textTheme.bodyMedium),
-                        if (e.isEstimate) const FoodEstimateBadge(),
-                        Text(
-                          _macroLine(e),
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Text('${(e.calories ?? 0).round()}',
-                      style: theme.textTheme.bodyMedium),
-                  IconButton(
-                    icon: const Icon(Icons.close, size: 18),
-                    tooltip: l10n.nutritionDelete,
-                    onPressed: () => _delete(e),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _macroLine(FoodEntry e) {
-    final parts = <String>[];
-    if ((e.proteinG ?? 0) > 0) parts.add('${e.proteinG!.round()}g P');
-    if ((e.carbsG ?? 0) > 0) parts.add('${e.carbsG!.round()}g C');
-    if ((e.fatG ?? 0) > 0) parts.add('${e.fatG!.round()}g F');
-    return parts.join(' · ');
-  }
-
-  Widget _trendCard(ThemeData theme, AppLocalizations l10n) {
-    final tag = localeToTag(Localizations.localeOf(context));
-    final calByDay = <String, double>{};
-    final proByDay = <String, double>{};
-    for (final r in widget.store.rows) {
-      final v = r['started_at'];
-      final at = v is String ? DateTime.tryParse(v) : null;
-      if (at == null) continue;
-      final key = isoDateOf(at);
-      calByDay[key] = (calByDay[key] ?? 0) + ((r['calories'] as num?)?.toDouble() ?? 0);
-      proByDay[key] = (proByDay[key] ?? 0) + ((r['protein_g'] as num?)?.toDouble() ?? 0);
+    final dayRead = _dayRead;
+    final signedOut = widget.api?.userId == null;
+    final byDay = <String, List<FoodEntry>>{};
+    for (final e in _entries) {
+      final at = e.startedAt;
+      if (at != null) (byDay[isoDateOf(at)] ??= []).add(e);
     }
-    final days = <({String label, double calories, double protein})>[];
-    for (final iso in trailingDates(_viewDate, 7)) {
-      final base = diaryWindow(iso);
-      if (base == null) continue;
-      days.add((
-        label: formatDowNarrow(base.start, tag),
-        calories: calByDay[iso] ?? 0,
-        protein: proByDay[iso] ?? 0,
-      ));
-    }
-    final goal = _targets?.calories;
-    final summary = weeklyIntakeSummary(
-      [for (final d in days) d.calories],
-      goal,
+    final totals = today.isEmpty && _totalsPartial ? null : sumMacros(today);
+    // A floor may show a goal passed, never what is left of it.
+    final goal = _targets;
+    final showGoal = goal != null &&
+        (!_totalsPartial ||
+            (totals != null && totals.calories > goal.calories));
+    // The buttons keep their order while the day's own food changes.
+    final dayStart = _dayWindow.start;
+    final earlier = [
+      for (final e in _entries)
+        if (e.startedAt?.isBefore(dayStart) ?? false) e,
+    ];
+    final trends = NutritionTrendsSection(
+      selected: day,
+      isToday: _viewingToday,
+      entriesByDay: byDay,
+      knownDays: signedOut ? trailingDates(day, 7).toSet() : _days.knownDays,
+      goals: _days.goals,
+      targets: goal,
+      exerciseMinutes: _exerciseMinutes,
     );
-    final protein = weeklyProteinSummary(
-      [for (final d in days) d.protein],
-      _targets?.proteinG,
-    );
-    // Bars + the goal reference line share one scale; include the goal so its
-    // line stays on-chart even when no logged day reaches it.
-    const barArea = 72.0;
-    // The lane under the bars holds a bodySmall day label, so it is a
-    // text-derived dimension and has to track the OS text scale: a fixed 24
-    // overflowed the chart by 12 px per column at 2x.
-    final labelLane = MediaQuery.textScalerOf(context).scale(24.0);
-    final maxCal = [
-      1.0,
-      days.map((d) => d.calories).fold(0.0, math.max),
-      (goal ?? 0).toDouble(),
-    ].reduce(math.max);
-    return ListCard(
-      margin: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-              _viewingToday
-                  ? l10n.nutritionWeeklyTrend
-                  : l10n.nutritionDayTrendEnding(
-                      formatDateMed(_dayWindow.start, tag)),
-              style: theme.textTheme.titleSmall),
-          // Under the title: beside it the two pills left a French reader
-          // 66 dp for the words.
-          if (!_totalsPartial &&
-              (summary.deltaPerDay != null ||
-                  protein.daysMetGoal != null)) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                if (summary.deltaPerDay != null)
-                  _weekDeltaChip(theme, l10n, summary.deltaPerDay!),
-                if (protein.daysMetGoal != null)
-                  _weekProteinChip(theme, l10n, protein),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          SizedBox(
-            height: barArea + labelLane,
-            child: Stack(
-              children: [
-                if (goal != null)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: (labelLane - 4) + (goal / maxCal) * barArea,
-                    child: Tooltip(
-                      message: l10n.commonLabelValue(
-                          l10n.nutritionGoalLine, '$goal kcal'),
-                      child: Container(
-                        height: 1.5,
-                        color: theme.colorScheme.outline,
-                      ),
-                    ),
-                  ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    for (final d in days)
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Container(
-                              height: math.max(2, (d.calories / maxCal) * barArea),
-                              margin: const EdgeInsets.symmetric(horizontal: 4),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primary,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              d.label,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+    return [
+      NutritionDayPicker(
+        selected: day,
+        now: DateTime.now(),
+        latest: _latestDate,
+        weekStartDay: activeWeekStartDay(),
+        caloriesByDay: caloriesByDay(_entries),
+        goals: _days.goals,
+        knownDays: _days.knownDays,
+        onSelect: _goToDay,
+        onRangeShown: _days.show,
       ),
-    );
-  }
-
-  Widget _weekDeltaChip(ThemeData theme, AppLocalizations l10n, int delta) {
-    final String text;
-    final Color bg;
-    final Color fg;
-    if (delta == 0) {
-      text = l10n.nutritionWeekOnGoal;
-      bg = theme.colorScheme.secondaryContainer;
-      fg = theme.colorScheme.onSecondaryContainer;
-    } else if (delta < 0) {
-      text = l10n.nutritionWeekUnderGoal(-delta);
-      bg = theme.colorScheme.surfaceContainerHighest;
-      fg = theme.colorScheme.onSurfaceVariant;
-    } else {
-      text = l10n.nutritionWeekOverGoal(delta);
-      bg = theme.colorScheme.surfaceContainerHighest;
-      fg = theme.colorScheme.onSurfaceVariant;
-    }
-    return StatusPill(
-        label: text, foreground: fg, fill: bg, size: StatusPillSize.compact);
-  }
-
-  Widget _weekProteinChip(
-      ThemeData theme, AppLocalizations l10n, WeeklyProteinSummary p) {
-    final allMet = p.daysMetGoal == p.loggedDays;
-    final bg = allMet
-        ? theme.colorScheme.secondaryContainer
-        : theme.colorScheme.surfaceContainerHighest;
-    final fg = allMet
-        ? theme.colorScheme.onSecondaryContainer
-        : theme.colorScheme.onSurfaceVariant;
-    return StatusPill(
-        label: l10n.nutritionWeekProtein(p.daysMetGoal!, p.loggedDays),
-        foreground: fg,
-        fill: bg,
-        size: StatusPillSize.compact);
+      if (!_viewingToday)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpace.smPlus, AppSpace.xs, AppSpace.smPlus, 0),
+          child: Text(
+            l10n.nutritionDayBackfillHint,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      const SizedBox(height: AppInsets.itemGap),
+      NutritionSummaryCard(
+        consumed: totals,
+        unknownMessage: dayRead == _DayRead.loading
+            ? l10n.commonLoading
+            : l10n.nutritionDayLoadFailed,
+        targets: showGoal ? goal : null,
+        targetsKnown: !_totalsPartial && (_targetsKnown || signedOut),
+        isToday: _viewingToday,
+        expanded: _macrosOpen,
+        onExpandedChanged: _setMacrosOpen,
+        onOpenTargets: _openTargets,
+        onAddBodyMetrics: activePreferences == null ? null : _openBodyMetrics,
+      ),
+      if (totals != null && _totalsPartial)
+        Padding(
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.smPlus, vertical: AppSpace.xs),
+          child: Text(
+            l10n.nutritionTotalsPartial,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      if (dayRead == _DayRead.failed)
+        totals == null
+            ? Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh, size: AppIconSize.standard),
+                  label: Text(l10n.errorStateRetry),
+                ),
+              )
+            : AppErrorState.inline(
+                message: l10n.nutritionDayLoadFailed, onRetry: _refresh),
+      if (_workoutsMissing)
+        AppErrorState.inline(
+            message: l10n.nutritionWorkoutsLoadFailed, onRetry: _refresh),
+      const SizedBox(height: AppInsets.itemGap),
+      for (final slot in mealSlots)
+        () {
+          final foods = [
+            for (final e in today)
+              if ((e.mealSlot ?? 'snack') == slot) e,
+          ];
+          return NutritionMealCard(
+            key: ValueKey('nutrition-$day-$slot'),
+            slot: slot,
+            entries: foods,
+            usual: usualFoods(earlier, slot, dayStart,
+                limit: NutritionMealCard.maxUsual),
+            notLoadedMessage: switch (dayRead) {
+              _DayRead.loading => l10n.commonLoading,
+              _DayRead.failed => l10n.nutritionMealNotLoaded,
+              _DayRead.answered => null,
+            },
+            onAdd: () => _openLogSheet(slot),
+            onAddUsual: (food) => _addUsual(food, slot),
+            onOpenEntry: _editEntry,
+            onSeeDetail: () => _openMealDetail(slot),
+            onSaveAsMeal: () => _saveMeal(foods),
+            onSaveAsRecipe: () => _saveRecipe(foods),
+          );
+        }(),
+      NutritionWaterCard(
+        day: day,
+        consumedMl: _water.mlOf(day),
+        targetMl: hydrationTargetMl(_weightKg, _exerciseMinutes),
+        loadFailed: _water.failedOf(day),
+        savedOnPhone: _water.waitingOf(day),
+        onAdd: () => _changeWater(_waterUnitMl),
+        onRemove: () => _changeWater(-_waterUnitMl),
+        onRetry: _loadWater,
+      ),
+      const SizedBox(height: AppInsets.itemGap),
+      trends,
+    ];
   }
 
   void _openMealDetail(String slot) {
@@ -2230,21 +1148,6 @@ class _NutritionScreenState extends State<NutritionScreen>
     );
   }
 
-  String _slotLabel(AppLocalizations l10n, String slot) => switch (slot) {
-        'breakfast' => l10n.nutritionSlotBreakfast,
-        'lunch' => l10n.nutritionSlotLunch,
-        'dinner' => l10n.nutritionSlotDinner,
-        _ => l10n.nutritionSlotSnack,
-      };
 }
 
 enum _DayRead { loading, failed, answered }
-
-class _Ring {
-  final String label;
-  final int? consumed;
-  final int? target;
-  final String unit;
-  final MacroBudget? budget;
-  const _Ring(this.label, this.consumed, this.target, this.unit, this.budget);
-}
