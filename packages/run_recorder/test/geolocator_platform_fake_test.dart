@@ -172,6 +172,29 @@ void main() {
       r.dispose();
     });
 
+    test('a resumed indoor session stays indoor: a fix does not replace '
+        'its distance', () async {
+      final r = RunRecorder();
+      await r.resumeSession(
+        track: const [],
+        distanceMetres: 0,
+        elapsed: const Duration(minutes: 12),
+        startedAt: DateTime.utc(2026, 12, 21, 7),
+        indoor: true,
+      );
+      expect(r.indoor, isTrue);
+      expect(fake.subscriptionsOpened, 1);
+      for (var i = 0; i < 4; i++) {
+        fake.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(r.debugCurrentWaypoint, isNull);
+      expect(r.debugTrack, isEmpty);
+      expect(r.debugDistanceMetres, 0);
+      await r.stop();
+      r.dispose();
+    });
+
     test('asks for no permission and reports no error with location denied',
         () async {
       fake.permissionState = LocationPermission.denied;

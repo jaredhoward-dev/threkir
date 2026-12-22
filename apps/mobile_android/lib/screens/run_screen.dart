@@ -4081,6 +4081,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       WakelockPlus.enable();
     }
 
+    final indoorChosen =
+        partial.metadata?[cm.MetadataKeys.indoorSource] == 'chosen';
+    _indoorArmed = indoorChosen;
+    _timeOnlyChosen = indoorChosen;
     final adv = widget.preferences.advancedGps;
     try {
       await _recorder!.resumeSession(
@@ -4096,6 +4100,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         initialStrideM: _persistedStrideM(),
         trackComplete:
             partial.metadata?[cm.MetadataKeys.trackComplete] == true,
+        indoor: indoorChosen && !_treadmillPaired,
       );
     } catch (e) {
       _notifyGpsUnavailable(e);
@@ -5030,6 +5035,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       if (indoorEstimate) cm.MetadataKeys.indoor: true,
       if (indoorEstimate) cm.MetadataKeys.indoorEstimated: true,
       if (indoorEstimate) cm.MetadataKeys.distanceSource: 'pedometer',
+      // So a resume of this checkpoint is still the indoor run that was
+      // chosen, and a fix after it cannot replace the step distance.
+      if (_indoorArmed) cm.MetadataKeys.indoorSource: 'chosen',
       // No estimator tag: this distance is the live forward filter's, not
       // the smoother's RunRecorder.stop() saves, so a crash-finalized run
       // stays on offer for the server recompute, which smooths the track.
@@ -5478,6 +5486,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // No GPS ever measured this run, so it stays out of the VDOT ceiling the
     // same way the pedometer and belt sources do.
     if (timeOnly) metadata[cm.MetadataKeys.indoor] = true;
+    if (_indoorArmed) {
+      metadata.putIfAbsent(cm.MetadataKeys.indoorSource, () => 'chosen');
+    }
 
     // The line finish the runner undid, so a re-time from this track does
     // not find it again (decisions § 2450).

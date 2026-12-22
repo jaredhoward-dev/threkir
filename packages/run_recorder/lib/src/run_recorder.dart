@@ -1213,6 +1213,7 @@ class RunRecorder {
     double accuracyGateMetres = kDefaultAccuracyGateMetres,
     double? initialStrideM,
     bool trackComplete = false,
+    bool indoor = false,
   }) async {
     Object? prepareError;
     try {
@@ -1224,6 +1225,7 @@ class RunRecorder {
         accuracy: accuracy,
         accuracyGateMetres: accuracyGateMetres,
         initialStrideM: initialStrideM,
+        indoor: indoor,
       );
     } catch (e) {
       // prepare() reset state, flipped _prepared true, and started the retry

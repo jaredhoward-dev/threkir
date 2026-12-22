@@ -2191,6 +2191,10 @@ void main() {
         gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));
         await tester.pump(const Duration(seconds: 1));
       }
+      // Past the ten-second checkpoint.
+      for (var i = 0; i < 9; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
       tester.takeException();
 
       await holdFinish(tester);
@@ -2204,6 +2208,14 @@ void main() {
           reason: 'a fix through a window is not this run\'s distance');
       expect(saved.distanceMetres, 0);
       expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      expect(runStore.capturedInProgress, isNotEmpty);
+      for (final checkpoint in runStore.capturedInProgress) {
+        expect(
+            (checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoorSource],
+            'chosen',
+            reason: 'a resume of this checkpoint has to stay indoor');
+      }
 
       await unmountScreen(tester);
       await gps.dispose();
@@ -3073,6 +3085,49 @@ void main() {
       tester.takeException();
       return tester.widget<LiveRunMap>(find.byType(LiveRunMap)).plannedRoute;
     }
+
+    recordingWidgetTest('a killed indoor run resumes indoor: a fix after the '
+        'resume does not become its position', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpResume(tester,
+          partial: cm.Run(
+            id: 'resume-indoor-1',
+            startedAt: DateTime(2026, 4, 10, 9, 0, 0),
+            duration: const Duration(minutes: 20),
+            distanceMetres: 2400,
+            track: const [],
+            source: cm.RunSource.app,
+            metadata: {
+              'activity_type': 'run',
+              'in_progress_saved_at':
+                  DateTime(2026, 4, 10, 9, 40, 0).toIso8601String(),
+              cm.MetadataKeys.indoor: true,
+              cm.MetadataKeys.indoorEstimated: true,
+              cm.MetadataKeys.indoorSource: 'chosen',
+            },
+          ));
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      final map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      expect(map.indoor, isTrue);
+      expect(map.currentPosition, isNull);
+      expect(map.track, isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      await gps.dispose();
+    });
 
     cm.Route line(String name, double lat) => cm.Route(
           id: 'route-x',
