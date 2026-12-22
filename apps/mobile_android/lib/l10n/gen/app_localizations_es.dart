@@ -26457,6 +26457,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Toca el mapa donde se reúne el grupo para colocar el marcador y arrástralo para ajustarlo.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Cualquiera puede ver este punto de encuentro, con sesión iniciada o sin ella.';
+
+  @override
   String get groupRunPublicPlaceAck => 'Es un lugar público, no una vivienda';
 
   @override

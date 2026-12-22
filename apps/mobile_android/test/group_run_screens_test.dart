@@ -236,6 +236,12 @@ void main() {
       await _fill(tester);
       expect(find.text('Pin dropped on the map'), findsOneWidget);
       expect(_submit(tester).onPressed, isNull);
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey('group-run-meet-public-hint')))
+              .data,
+          'Anyone can see this meeting point, signed in or not.');
 
       await tester.ensureVisible(find.byKey(const ValueKey('group-run-ack')));
       await tester.tap(find.byKey(const ValueKey('group-run-ack')));
@@ -344,6 +350,9 @@ void main() {
         ),
       );
       expect(find.byKey(const ValueKey('group-run-ack')), findsNothing);
+      expect(
+          find.text('Anyone can see this meeting point, signed in or not.'),
+          findsOneWidget);
       expect(_submit(tester).onPressed, isNotNull);
       await tester.enterText(
           find.byKey(const ValueKey('group-run-title')), 'Tuesday 10k');

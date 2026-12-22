@@ -26480,6 +26480,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Toque no mapa onde o grupo se encontra para colocar o marcador e arraste-o para o ajustar.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Qualquer pessoa pode ver este ponto de encontro, com ou sem sessão iniciada.';
+
+  @override
   String get groupRunPublicPlaceAck => 'É um local público, não uma casa';
 
   @override
@@ -53833,6 +53837,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get groupRunPinHint =>
       'Toque no mapa onde o grupo se encontra para colocar o marcador e arraste para ajustar.';
+
+  @override
+  String get groupRunMeetPublicHint =>
+      'Qualquer pessoa pode ver este ponto de encontro, com ou sem login.';
 
   @override
   String get groupRunPublicPlaceAck => 'É um lugar público, não uma casa';

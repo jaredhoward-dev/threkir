@@ -33916,6 +33916,10 @@
   "@groupRunPinHint": {
     "description": "Group run posted without a club (#1623): web groupRun.pinHint"
   },
+  "groupRunMeetPublicHint": "Anyone can see this meeting point, signed in or not.",
+  "@groupRunMeetPublicHint": {
+    "description": "Group run posted without a club (#1623): web groupRun.meetPublicHint"
+  },
   "groupRunPublicPlaceAck": "This is a public place, not a home",
   "@groupRunPublicPlaceAck": {
     "description": "Group run posted without a club (#1623): web groupRun.publicPlaceAck"

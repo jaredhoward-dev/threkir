@@ -7043,6 +7043,7 @@
   "groupRunPlaceFind": "Buscar en el mapa",
   "groupRunPlaceNotFound": "No se encontró ese lugar. Toca el mapa para colocar el marcador.",
   "groupRunPinHint": "Toca el mapa donde se reúne el grupo para colocar el marcador y arrástralo para ajustarlo.",
+  "groupRunMeetPublicHint": "Cualquiera puede ver este punto de encuentro, con sesión iniciada o sin ella.",
   "groupRunPublicPlaceAck": "Es un lugar público, no una vivienda",
   "groupRunPublicNote": "Tu quedada aparece como «Sin verificar», con tu nombre como organizador, y cualquiera puede denunciarla. Puedes tener {n, plural, one{{n} quedada publicada} other{{n} quedadas publicadas}} a la vez.",
   "groupRunPost": "Publicar",
