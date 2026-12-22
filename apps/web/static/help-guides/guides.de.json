@@ -984,7 +984,7 @@
           },
           {
             "type": "p",
-            "text": "Öffne in der Handy-App den Gym-Bildschirm und tippe auf **Routinen**, dann auf **Neue Routine**."
+            "text": "Öffne in der Handy-App **Fitness**, wähle den Tab **Gym**, tippe auf **Gym-Routinen** und wähle dann im ⋮-Menü **Neue Routine**."
           }
         ]
       },
@@ -3939,7 +3939,7 @@
           {
             "type": "steps",
             "items": [
-              "Öffne **Fitness**, wähle den Tab **Ernährung** und tippe auf die Kamera-Schaltfläche **Aus einem Foto eintragen**.",
+              "Öffne **Fitness**, wähle den Tab **Ernährung**, öffne das ⋮-Menü und tippe auf **Aus einem Foto eintragen**.",
               "Tippe auf **Foto aufnehmen** oder **Foto auswählen**.",
               "Füge bei Bedarf eine **Notiz (optional)** hinzu und tippe dann auf **Schätzen**."
             ]
@@ -4362,7 +4362,7 @@
           {
             "type": "steps",
             "items": [
-              "Tippe auf die große Schaltfläche in der Mitte der unteren Leiste. Sie zeigt **Laufen** oder, wenn du Gym oder Ernährung eingeschaltet hast, **Erfassen** – wähle in dem Fall **Lauf erfassen**.",
+              "Tippe auf die große Schaltfläche in der Mitte der unteren Leiste. Sie ist nach deiner Standardaktivität benannt, zum Beispiel **Laufen**, und öffnet die Laufseite.",
               "Tippe auf **START**. Beim ersten Mal fragt dein Handy nach Zugriff auf deinen Standort: Erlaube ihn, sonst zeichnet der Lauf nur die Zeit auf, ohne Distanz und Karte.",
               "Ein Countdown von drei Sekunden läuft, während sich das GPS einpendelt, dann startet die Uhr."
             ]
