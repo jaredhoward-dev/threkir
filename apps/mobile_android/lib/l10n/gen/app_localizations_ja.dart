@@ -14207,9 +14207,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionVisibilityError => '公開設定を変更できませんでした。';
 
   @override
-  String get sessionSteps => 'シーケンス';
-
-  @override
   String sessionStepHold(Object name, Object seconds) {
     return '$name・キープ$seconds秒';
   }
@@ -14397,11 +14394,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunFinish => 'セッションを完了';
 
   @override
-  String sessionRunRemaining(Object seconds) {
-    return '$seconds秒';
-  }
-
-  @override
   String get sessionRunComplete => 'セッション完了';
 
   @override
@@ -14452,7 +14444,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunEndTitle => 'セッションを終了しますか？';
 
   @override
-  String get sessionRunEndBody => 'ここまでの内容を途中までのワークアウトとして保存するか、続けるか、破棄してください。';
+  String sessionRunEndBody(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total個',
+    );
+    return '$_temp0中$done個の動作を、全部または一部終えました。タイマーは止まっています。';
+  }
 
   @override
   String get sessionRunDiscardTitle => 'セッションを破棄しますか？';
@@ -14473,11 +14472,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunVerdictAbandoned => '中止';
 
   @override
-  String sessionRunStepCount(int index, int total) {
-    return 'ステップ $index / $total';
-  }
-
-  @override
   String get sessionRunSwitchSides => '反対側に切り替え';
 
   @override
@@ -14487,10 +14481,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunGetReady => '準備して';
 
   @override
-  String get sessionRunBack => '戻る';
+  String get sessionRunBack => '前の動作に戻る';
 
   @override
-  String get sessionRunRestart => 'ステップをやり直す';
+  String get sessionRunRestart => 'この動作をやり直す';
 
   @override
   String get sessionRunGo => 'はじめ';
@@ -25499,4 +25493,200 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'ここから始まるコース';
+
+  @override
+  String get sessionWaitsForStart => 'スタートを待つ';
+
+  @override
+  String get sessionRunsOn => '自動で進む';
+
+  @override
+  String get sessionCheckinFirst => '最初にチェックイン';
+
+  @override
+  String sessionRoundCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nラウンド',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionMetaRest(int seconds) {
+    return '動作間に$seconds秒休憩';
+  }
+
+  @override
+  String sessionMetaRoundRest(int seconds) {
+    return 'ラウンド間に$seconds秒';
+  }
+
+  @override
+  String sessionBlockNumber(int n) {
+    return 'ブロック$n';
+  }
+
+  @override
+  String sessionAmountSeconds(int seconds) {
+    return '$seconds秒';
+  }
+
+  @override
+  String sessionAmountReps(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n回');
+    return '$_temp0';
+  }
+
+  @override
+  String sessionAmountEachSide(String amount) {
+    return '左右各$amount';
+  }
+
+  @override
+  String sessionRepeatBlock(int rounds, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds回繰り返す',
+    );
+    return '$_temp0（間に$seconds秒休憩）';
+  }
+
+  @override
+  String sessionRepeatBlockNoRest(int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds回繰り返す',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionBlockMinutes(int minutes) {
+    return '$minutes分';
+  }
+
+  @override
+  String get sessionPublic => '公開';
+
+  @override
+  String get sessionPrivate => '非公開';
+
+  @override
+  String sessionRunMovementCount(int index, int total) {
+    return '動作 $index / $total';
+  }
+
+  @override
+  String sessionRunProgressSemantics(
+    int index,
+    int total,
+    int done,
+    int skipped,
+  ) {
+    return '動作 $index / $total。完了$done、スキップ$skipped。';
+  }
+
+  @override
+  String sessionRunPartialSemantics(int n) {
+    return '一部完了$n。';
+  }
+
+  @override
+  String sessionRunSummarySemantics(int done, int skipped, int left) {
+    return '完了$done、スキップ$skipped、未実施$left。';
+  }
+
+  @override
+  String get sessionRunReady => '準備ができたらスタート';
+
+  @override
+  String get sessionRunPaused => '一時停止中';
+
+  @override
+  String get sessionRunHold => 'キープ';
+
+  @override
+  String get sessionRunLeftSide => '左側';
+
+  @override
+  String get sessionRunRightSide => '右側';
+
+  @override
+  String sessionRunThen(String step) {
+    return '次は$step';
+  }
+
+  @override
+  String get sessionRunNextLabel => '次';
+
+  @override
+  String get sessionRunSummary => 'セッションのまとめ';
+
+  @override
+  String sessionRunSecondsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '秒');
+    return '$_temp0';
+  }
+
+  @override
+  String sessionRunRepsUnit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '回');
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionRunRestartHint => 'カウントダウンからやり直します。';
+
+  @override
+  String get sessionRunBackHint => '前のステップをもう一度行います。';
+
+  @override
+  String get sessionRunEndHint => 'ここまでの内容を保存するか破棄します。';
+
+  @override
+  String get sessionRunReviewAndSave => '確認して保存';
+
+  @override
+  String get sessionRunKeepGoing => '続ける';
+
+  @override
+  String get sessionRunNothingDone => 'まだ何も完了していないので、保存するものはありません。';
+
+  @override
+  String get sessionRunStatusDone => '完了';
+
+  @override
+  String get sessionRunStatusPartial => '一部完了';
+
+  @override
+  String get sessionRunStatusEarly => '途中で終了';
+
+  @override
+  String get sessionRunStatusSkipped => 'スキップ';
+
+  @override
+  String get sessionRunStatusLeft => '未実施';
+
+  @override
+  String get sessionRunActiveTime => '運動時間';
+
+  @override
+  String sessionRunOfPlanned(String actual, String planned) {
+    return '$actual（予定$planned）';
+  }
+
+  @override
+  String get sessionRunCheckinBefore => '開始前のチェックイン';
+
+  @override
+  String sessionRunSecondsOf(int actual, int planned) {
+    return '$actual / $planned秒';
+  }
+
+  @override
+  String get sessionRunSave => 'セッションを保存';
 }

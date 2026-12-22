@@ -39,6 +39,12 @@ const _exempt = <String, ({int count, String why})>{
     count: 1,
     why: 'Rate opens the review dialog from a detail page',
   ),
+  'lib/screens/session_detail_screen.dart': (
+    count: 1,
+    why: 'Save session closes the end summary, a review with no fields; it is '
+        'pinned in PinnedActionBar beside Discard, which EditorPage has no '
+        'place for',
+  ),
   'lib/screens/settings_body_metrics_screen.dart': (
     count: 1,
     why: 'Save covers one section of a page whose other rows save on pick; '

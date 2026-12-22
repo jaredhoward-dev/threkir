@@ -1,4 +1,5 @@
 import 'l10n/gen/app_localizations.dart';
+import 'session_outline.dart';
 import 'session_steps.dart';
 
 /// The display line for one expanded session step, web's `sessionStepLabel`:
@@ -21,3 +22,32 @@ String sessionStepLabel(AppLocalizations l10n, SessionStep s) {
     SessionItemKind.rest => l10n.sessionStepRest(name, s.durationS ?? 0),
   };
 }
+
+/// A movement's amount beside its name on the plan page, web's
+/// `sessionAmount`: "30 s", "8 reps", "30 s each side"; empty while it has
+/// none.
+String sessionAmount(
+  AppLocalizations l10n, {
+  required SessionItemKind kind,
+  required int? durationS,
+  required int? reps,
+  required bool perSide,
+}) {
+  final n = (kind == SessionItemKind.reps ? reps : durationS) ?? 0;
+  if (n <= 0) return '';
+  final amount = kind == SessionItemKind.reps
+      ? l10n.sessionAmountReps(n)
+      : l10n.sessionAmountSeconds(n);
+  return perSide && kind != SessionItemKind.rest
+      ? l10n.sessionAmountEachSide(amount)
+      : amount;
+}
+
+/// A block's line under its name, web's `sessionBlockMeta`: its rounds and
+/// whichever rests it has.
+String sessionBlockMeta(AppLocalizations l10n, SessionOutlineBlock block) => [
+      l10n.sessionRoundCount(block.rounds),
+      if (block.restBetweenS > 0) l10n.sessionMetaRest(block.restBetweenS),
+      if (block.rounds > 1 && block.restBetweenRoundsS > 0)
+        l10n.sessionMetaRoundRest(block.restBetweenRoundsS),
+    ].join(' · ');
