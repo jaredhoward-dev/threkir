@@ -471,7 +471,7 @@ function walkModules(dir: string, out: string[] = []): string[] {
 
 const modules = new Map(walkModules(SRC).map((f) => [relative(SRC, f), readFileSync(f, 'utf8')] as const));
 
-/// The module a specifier names, among the paths `graph` holds: `#lib/x`, or
+/// The module a specifier names, among the paths `graph` holds: a `#lib` alias path, or
 /// a relative path, with or without its `.ts` / `.svelte.ts` ending.
 function resolveImport(graph: ReadonlyMap<string, string>, from: string, spec: string): string | null {
 	const base = spec.startsWith('#lib/')
@@ -513,18 +513,18 @@ test('mapsReached follows layouts, .ts helpers, dynamic and extensionless import
 	const MAP = 'new maplibregl.Map({ container });';
 	const graph = new Map([
 		['routes/a/+page.svelte', "<script>import Card from '#lib/components/Card.svelte';</script>"],
-		['lib/components/Card.svelte', "<script>import { build } from '#lib/maps/build.ts';</script>"],
-		['lib/maps/build.ts', `import './side.ts';\nexport const build = () => ${MAP}`],
-		['lib/maps/side.ts', 'export {};'],
+		['lib/components/Card.svelte', "<script>import { build } from '#lib/geo/build.ts';</script>"],
+		['lib/geo/build.ts', `import './side.ts';\nexport const build = () => ${MAP}`],
+		['lib/geo/side.ts', 'export {};'],
 		['routes/b/+layout.svelte', "<script>import { mount } from './mount';</script>"],
 		['routes/b/mount.svelte.ts', `export const mount = () => ${MAP}`],
 		['routes/b/+page.svelte', '<p>no map of its own</p>'],
 		['routes/c/+page.svelte', "<script>const load = () => import('../../lib/components/Lazy.svelte');</script>"],
 		['lib/components/Lazy.svelte', `<script>${MAP}</script>`],
-		['routes/d/+page.svelte', "<script lang=\"ts\">import type { Built } from '#lib/maps/build.ts';</script>"],
+		['routes/d/+page.svelte', "<script lang=\"ts\">import type { Built } from '#lib/geo/build.ts';</script>"],
 		['routes/e/+page.svelte', "<script>import maplibregl from 'maplibre-gl';</script>"],
 	]);
-	assert.deepEqual(mapsReached(graph, 'routes/a/+page.svelte'), ['lib/maps/build.ts'], 'a map built by a .ts helper a component imports');
+	assert.deepEqual(mapsReached(graph, 'routes/a/+page.svelte'), ['lib/geo/build.ts'], 'a map built by a .ts helper a component imports');
 	assert.deepEqual(mapsReached(graph, 'routes/b/+layout.svelte'), ['routes/b/mount.svelte.ts'], 'a layout, through an extensionless .svelte.ts import');
 	assert.deepEqual(mapsReached(graph, 'routes/c/+page.svelte'), ['lib/components/Lazy.svelte'], 'a dynamic import by relative path');
 	assert.deepEqual(mapsReached(graph, 'routes/d/+page.svelte'), [], 'a type-only import loads no map');
