@@ -38,7 +38,13 @@
 		loading = true;
 		loadError = null;
 		try {
-			detail = await fetchGymRoutineDetail(routineId);
+			const routine = await fetchGymRoutineDetail(routineId);
+			// Read before the form opens: the warning has to come before the edit.
+			unfinished =
+				routine && routine.routine.author_id === auth.user?.id
+					? await fetchGymSessionDraft(routineId)
+					: null;
+			detail = routine;
 		} catch (e) {
 			loadError = errorCopy(e, t, 'gym/routines/[id]/edit: loadError');
 			detail = null;
@@ -72,7 +78,6 @@
 		await auth.ready();
 		if (!auth.user) return;
 		await load();
-		if (isOwner) unfinished = await fetchGymSessionDraft(routineId);
 		// The names only feed autocomplete, so the form does not wait for them.
 		suggestions = await fetchGymExerciseNames().catch(() => []);
 	});

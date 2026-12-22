@@ -360,6 +360,42 @@ test.describe('/gym/routines/[id]/edit', () => {
 		expect((await workoutAsStored(workoutId)).workout.metadata).toEqual({ routine_id: r.id });
 	});
 
+	test('when the unfinished workout cannot be read, both pages say so and offer Retry', async ({
+		page,
+		mockRoute,
+	}) => {
+		const r = await seed();
+		const workoutId = await logged(r, { gym_session_draft: oldDraft });
+		let failing = true;
+		await mockRoute(page, /\/rest\/v1\/gym_workouts\?.*gym_session_draft/, (route) =>
+			failing
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.fallback()
+		);
+
+		await page.goto(`/gym/routines/${r.id}/edit`);
+		const editError = page.getByTestId('routine-edit-load-error');
+		await expect(editError).toBeVisible();
+		await expect(page.getByTestId('routine-save')).toHaveCount(0);
+		failing = false;
+		await editError.getByRole('button').click();
+		await expect(page.getByTestId('routine-edit-unfinished')).toBeVisible();
+
+		failing = true;
+		await page.goto(`/gym/session/${r.id}`);
+		const sessionError = page.getByTestId('session-load-error');
+		await expect(sessionError).toBeVisible();
+		await expect(page.getByTestId('gym-session-runner')).toHaveCount(0);
+		failing = false;
+		await sessionError.getByRole('button').click();
+		await expect(page.getByTestId('gym-exec-band').or(page.getByTestId('gym-session-finish'))).toBeVisible();
+		const rows = await readRows(
+			'workouts of this routine',
+			getAdminClient().from('gym_workouts').select('id').eq('title', r.title)
+		);
+		expect(rows.map((w) => w.id)).toEqual([workoutId]);
+	});
+
 	for (const fate of ['edited', 'deleted'] as const) {
 		test(`a session that carries its steps resumes on them after the routine was ${fate}`, async ({
 			page,
