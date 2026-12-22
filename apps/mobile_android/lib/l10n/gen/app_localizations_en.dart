@@ -3014,6 +3014,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Indoor run: time only until Physical activity access is allowed';
 
   @override
+  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: GPS off, time only';
+
+  @override
   String get runPreRunIndoorsUndo => 'Undo';
 
   @override

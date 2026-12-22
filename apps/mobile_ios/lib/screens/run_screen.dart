@@ -6775,6 +6775,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       onLimitDismissed: _setPreRunLimitDismissed,
                       indoorArmed: _indoorArmed && _plainRun,
                       indoorFromBelt: _treadmillPaired,
+                      indoorCountsSteps: _activityType.strideMetres > 0,
                       onIndoorChanged: _plainRun
                           ? (on) => setState(() => _indoorArmed = on)
                           : null,

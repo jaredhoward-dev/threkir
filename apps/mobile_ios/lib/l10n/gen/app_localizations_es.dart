@@ -3049,6 +3049,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Carrera en interiores: solo tiempo hasta que permitas el acceso a «Actividad física»';
 
   @override
+  String get runPreRunIndoorsArmedTimeOnly =>
+      'En interiores: GPS apagado, solo tiempo';
+
+  @override
   String get runPreRunIndoorsUndo => 'Deshacer';
 
   @override

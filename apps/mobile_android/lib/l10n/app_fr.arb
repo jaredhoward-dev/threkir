@@ -794,6 +794,7 @@
   "runPreRunIndoorsArmed": "Course en intérieur : GPS coupé, distance d'après vos pas",
   "runPreRunIndoorsArmedBelt": "Course en intérieur : distance d'après le tapis de course",
   "runPreRunIndoorsArmedNoSteps": "Course en intérieur : temps seul tant que l'accès « Activité physique » n'est pas autorisé",
+  "runPreRunIndoorsArmedTimeOnly": "En intérieur : GPS coupé, temps seul",
   "runPreRunIndoorsUndo": "Annuler",
   "runPreRunGpsWeak": "GPS faible · ±{accuracy}",
   "runPreRunGpsWeakA11y": "GPS faible, précis à {accuracy} près",

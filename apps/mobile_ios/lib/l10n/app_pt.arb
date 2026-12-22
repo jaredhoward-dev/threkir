@@ -794,6 +794,7 @@
   "runPreRunIndoorsArmed": "Corrida em interiores: GPS desligado, distância a partir dos seus passos",
   "runPreRunIndoorsArmedBelt": "Corrida em interiores: distância a partir da passadeira",
   "runPreRunIndoorsArmedNoSteps": "Corrida em interiores: só o tempo até permitir o acesso a “Atividade física”",
+  "runPreRunIndoorsArmedTimeOnly": "Em interiores: GPS desligado, só o tempo",
   "runPreRunIndoorsUndo": "Desfazer",
   "runPreRunGpsWeak": "GPS fraco · ±{accuracy}",
   "runPreRunGpsWeakA11y": "GPS fraco, com precisão de {accuracy}",

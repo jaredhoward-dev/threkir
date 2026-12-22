@@ -3061,6 +3061,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Course en intérieur : temps seul tant que l\'accès « Activité physique » n\'est pas autorisé';
 
   @override
+  String get runPreRunIndoorsArmedTimeOnly =>
+      'En intérieur : GPS coupé, temps seul';
+
+  @override
   String get runPreRunIndoorsUndo => 'Annuler';
 
   @override

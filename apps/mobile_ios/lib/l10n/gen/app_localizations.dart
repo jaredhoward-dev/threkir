@@ -4799,6 +4799,12 @@ abstract class AppLocalizations {
   /// **'Indoor run: time only until Physical activity access is allowed'**
   String get runPreRunIndoorsArmedNoSteps;
 
+  /// Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; GPS is not used and only time is recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor: GPS off, time only'**
+  String get runPreRunIndoorsArmedTimeOnly;
+
   /// Idle Run page: button that takes back the indoor run choice before Start
   ///
   /// In en, this message translates to:

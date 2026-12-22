@@ -81,6 +81,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.onLimitDismissed,
     this.indoorArmed = false,
     this.indoorFromBelt = false,
+    this.indoorCountsSteps = true,
     this.onIndoorChanged,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
@@ -135,6 +136,10 @@ class PreRunStatusSliver extends StatefulWidget {
   /// An armed indoor run takes its distance from a paired treadmill belt
   /// instead of the step counter.
   final bool indoorFromBelt;
+
+  /// False for an activity with no stride (cycling): its indoor run is time
+  /// only, so no step distance is promised and no permission is asked for.
+  final bool indoorCountsSteps;
 
   /// Arms or undoes the indoor run; null offers neither.
   final ValueChanged<bool>? onIndoorChanged;
@@ -425,7 +430,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   /// The choice is made first and stands whatever the prompt answers.
   Future<void> _armIndoor(ValueChanged<bool> setIndoor) async {
     setIndoor(true);
-    if (widget.indoorFromBelt) return;
+    if (widget.indoorFromBelt || !widget.indoorCountsSteps) return;
     await requestActivityForStepDistance(widget.probe);
     if (mounted && _running) await _refresh();
   }
@@ -661,7 +666,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         if (_limitRemedy(extra, gps) case final remedy?)
           (extra: extra, remedy: remedy),
     ];
-    final stepsRemedy = widget.indoorFromBelt
+    final stepsRemedy = widget.indoorFromBelt || !widget.indoorCountsSteps
         ? null
         : preRunRemedy(PreRunExtra.activityRecognition,
             _extras[PreRunExtra.activityRecognition]);
@@ -700,9 +705,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               leading: const Icon(Icons.roofing),
               title: widget.indoorFromBelt
                   ? l10n.runPreRunIndoorsArmedBelt
-                  : stepsRemedy != null
-                      ? l10n.runPreRunIndoorsArmedNoSteps
-                      : l10n.runPreRunIndoorsArmed,
+                  : !widget.indoorCountsSteps
+                      ? l10n.runPreRunIndoorsArmedTimeOnly
+                      : stepsRemedy != null
+                          ? l10n.runPreRunIndoorsArmedNoSteps
+                          : l10n.runPreRunIndoorsArmed,
               titleMaxLines: 6,
               actions: [
                 if (stepsRemedy != null)
