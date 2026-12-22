@@ -691,7 +691,7 @@ Deno.test({
       const list = async () => ok(await morganMcp.call('list_gym_routines', {}), 'list_gym_routines').routines;
       // deno-lint-ignore no-explicit-any
       const mine = (await list()).find((r: any) => r.routine_id === made.routine_id);
-      assertEquals([mine?.made_by_claude, mine?.exercises[0].sets[0].weight_kg], [true, 60]);
+      assertEquals([mine?.made_by_connected_app, mine?.exercises[0].sets[0].weight_kg], [true, 60]);
       refused(await alexMcp.call('delete_gym_routine', { routine_id: made.routine_id }), "delete_gym_routine on another user's routine");
       ok(await morganMcp.call('delete_gym_routine', { routine_id: made.routine_id }), 'delete_gym_routine');
       // deno-lint-ignore no-explicit-any

@@ -197,7 +197,7 @@ export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () =
     {
       title: 'Gym routines',
       description:
-        `Lists your own gym routines, most recently changed first, each with its exercises and planned sets: set type, reps (reps_min to reps_max), load in kg or a percent of one-rep max, RPE, rest, and duration or distance for timed or distance exercises. Loads are always in kilograms; convert them if the runner uses pounds. "made_by_claude" is true for a routine Claude created, which delete_gym_routine can remove. Club routines are not listed. Check this before creating a routine, and reuse one that already fits. ${ROUTINE_TEXT_NOTICE} "truncated" is true when you have more than ${ROUTINE_LIST_LIMIT}.`,
+        `Lists your own gym routines, most recently changed first, each with its exercises and planned sets: set type, reps (reps_min to reps_max), load in kg or a percent of one-rep max, RPE, rest, and duration or distance for timed or distance exercises. Loads are always in kilograms; convert them if the runner uses pounds. "made_by_connected_app" is true for a routine a connected app created, which delete_gym_routine can remove. Club routines are not listed. Check this before creating a routine, and reuse one that already fits. ${ROUTINE_TEXT_NOTICE} "truncated" is true when you have more than ${ROUTINE_LIST_LIMIT}.`,
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: READ_ONLY,
     },
@@ -212,7 +212,7 @@ export function registerGymTools(server: McpServer, deps: GymReadDeps, now: () =
         notes: r.notes,
         ...(r.notes_withheld ? { notes_withheld: true } : {}),
         exercise_count: r.exercise_count,
-        made_by_claude: r.made_by_claude,
+        made_by_connected_app: r.made_by_claude,
         shared_publicly: r.is_public_template,
         updated_at: r.updated_at,
         exercises: r.exercises,
@@ -245,7 +245,7 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
     {
       title: 'Create a gym routine',
       description:
-        `Saves a new gym routine to the runner's Threkir gym log: exercises in order, each with its sets (reps, load, rest). The runner can start it in the app, which logs each set against these targets. Before calling, show the runner the routine (every exercise with its sets, reps and loads, and the unit) and save it only after they say yes in this conversation. Call list_gym_routines first and reuse one that already fits. Put each load in its set's "load" field in the routine's "unit" ("kg" or "lb", the unit the runner uses; it is stored in kg), or as "percent_1rm"; never write a load or a date into an exercise name, title or note: a name such as "Squat 60 kg" is refused, because the runner could not log against it. Use modality bodyweight_reps for unloaded moves, time for holds (duration_s) and distance for carries or sleds (distance_m). For yoga, pilates or mobility to follow along, use create_session_plan instead. Send a fresh request_id with every routine, so that retrying a call whose reply was lost returns the first routine instead of making a second; the same request_id with other content is refused. If the runner changes their mind, delete_gym_routine removes a routine Claude made. Claude can create at most ${ROUTINES_A_DAY} routines a day, and none once the runner has 200.`,
+        `Saves a new gym routine to the runner's Threkir gym log: exercises in order, each with its sets (reps, load, rest). The runner can start it in the app, which logs each set against these targets. Before calling, show the runner the routine (every exercise with its sets, reps and loads, and the unit) and save it only after they say yes in this conversation. Call list_gym_routines first and reuse one that already fits. Put each load in its set's "load" field in the routine's "unit" ("kg" or "lb", the unit the runner uses; it is stored in kg), or as "percent_1rm"; never write a load or a date into an exercise name, title or note: a name such as "Squat 60 kg" is refused, because the runner could not log against it. Use modality bodyweight_reps for unloaded moves, time for holds (duration_s) and distance for carries or sleds (distance_m). For yoga, pilates or mobility to follow along, use create_session_plan instead. Send a fresh request_id with every routine, so that retrying a call whose reply was lost returns the first routine instead of making a second; the same request_id with other content is refused. If the runner changes their mind, delete_gym_routine removes a routine a connected app made. Connected apps can create at most ${ROUTINES_A_DAY} routines a day, and none once the runner has 200.`,
       inputSchema: fromJsonSchema<GymRoutinePayload>({
         type: 'object',
         properties: {
@@ -296,9 +296,9 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
   server.registerTool(
     'delete_gym_routine',
     {
-      title: 'Delete a gym routine Claude made',
+      title: 'Delete a gym routine a connected app made',
       description:
-        'Deletes a gym routine Claude created (made_by_claude in list_gym_routines), when the runner asks to undo it or no longer wants it. Workouts already logged from it keep their sets. Routines the runner made or has edited since, ones shared in the public library and ones a club class follows cannot be deleted here.',
+        'Deletes a gym routine a connected app created (made_by_connected_app in list_gym_routines), when the runner asks to undo it or no longer wants it. Workouts already logged from it keep their sets. Routines the runner made or has edited since, ones shared in the public library and ones a club class follows cannot be deleted here.',
       inputSchema: fromJsonSchema<{ routine_id: string }>({
         type: 'object',
         properties: { routine_id: { type: 'string', pattern: UUID_PATTERN, description: 'From list_gym_routines or create_gym_routine.' } },

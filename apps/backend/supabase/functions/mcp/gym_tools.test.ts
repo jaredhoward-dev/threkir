@@ -157,7 +157,7 @@ Deno.test('list_gym_routines marks Claude\'s routines and carries the data notic
   const body = res.result.structuredContent;
   assertEquals(body.about_text, ROUTINE_TEXT_NOTICE);
   assertEquals(body.routines[0].routine_id, ROUTINE_ID);
-  assertEquals(body.routines[0].made_by_claude, true);
+  assertEquals(body.routines[0].made_by_connected_app, true);
   assertEquals(body.routines[0].shared_publicly, false);
 });
 
