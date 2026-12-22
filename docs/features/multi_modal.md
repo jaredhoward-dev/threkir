@@ -1164,16 +1164,26 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > **Status (meals first — web, 2026-12-22, #1694):** `/nutrition` shows the
 > rings, then all four meals whether or not they hold anything, then saved
 > meals and recipes, water, nutrients and the 7-day trend. Each meal has an
-> add button that opens the log panel on it. An empty meal offers up to two
-> **usual** foods (logged at that meal at least twice in 28 days) that add in
-> one tap to the viewed day. While its search is empty the panel lists foods
-> **eaten recently**, the chosen meal's first; one tap adds and the panel
-> stays open, with a count and Done. A repeat copies the last entry's figures,
-> its product and its "Estimate" mark (`repeatEntry`). Selecting a logged food
-> edits its name, meal and **amount**, a multiple of what was logged that
-> scales calories, macros and nutrients together (`foodEntryPatch`); deleting
-> keeps its undo. Both shortcuts read 28 days of the log and are left out when
-> that read fails.
+> add button that opens the log panel on it. Under a meal's name sit up to four
+> **usual** foods, logged at that meal at least twice in the 28 days before the
+> viewed one, so adding a food never reorders them. One tap logs a usual food
+> on the viewed day; it stays in place, ticked and marked "Added", and does
+> nothing more. While its search is empty the panel lists foods **eaten
+> recently**, the chosen meal's first; one tap adds and the panel stays open,
+> with a count and Done, which asks first when a food is half typed. A repeat
+> copies the last entry's figures, its product and its "Estimate" mark
+> (`repeatEntry`). Selecting a logged food edits its name, meal, **amount**
+> (1 is what was logged; 0.01 to 100) and each of calories, protein, carbs and
+> fat, which can be corrected or emptied. The amount scales those and the
+> nutrients the form does not show (`foodEntryPatch`). The form asks before
+> dropping a change and stays open while it saves; deleting keeps its undo. An
+> amount nobody recorded is left out of the row and the meal total; a recorded
+> 0 shows. A failed history read only drops the shortcuts.
+>
+> **Saved meals and recipes stay on the page on web.** Mobile moved them into
+> its add-food form, where the diary's length on a phone is the constraint. On
+> web they come after the four meals, so they push nothing the day needs out
+> of reach, and that section is where they are logged and deleted.
 
 > **Status (meal templates — shipped web + mobile, 2026-06-20, migration
 > `20270219_001`, [decisions § 173](../architecture/decisions.md)):** the Nutrition mid-tier "saved meals
