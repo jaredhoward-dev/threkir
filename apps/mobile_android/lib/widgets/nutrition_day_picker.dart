@@ -1,6 +1,9 @@
+import 'package:flutter/gestures.dart' show Drag;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:ui_kit/ui_kit.dart';
 
+import '../a11y_announce.dart';
 import '../diary_day.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -9,10 +12,12 @@ import '../l10n/number_format.dart';
 import '../nutrition_totals.dart' show ringFraction;
 import 'text_measure.dart';
 
-/// The Nutrition tab's day picker: a week that slides, opening into a month.
+/// The Nutrition tab's day picker: a week that slides, opening into a month
+/// that slides too.
 ///
 /// A day in [caloriesByDay] is a day with food on it, 0 kcal included; a day
-/// that is absent has nothing logged. The bar stops at the goal: how far over
+/// that is absent has nothing logged, once it is one of [knownDays]. The bar
+/// is measured against that day's own goal and stops there: how far over
 /// a day went is the summary's to say.
 class NutritionDayPicker extends StatefulWidget {
   /// The `YYYY-MM-DD` day the diary shows.
@@ -21,8 +26,18 @@ class NutritionDayPicker extends StatefulWidget {
 
   /// The furthest day that can be picked, today when null.
   final String? latest;
+
+  /// The runner's `week_start_day`: 'monday' or 'sunday'.
+  final String weekStartDay;
   final Map<String, int> caloriesByDay;
-  final int? goal;
+
+  /// Each day's own goal, which its exercise raises. A day without one shows
+  /// that food was logged and claims no share of a goal.
+  final Map<String, int> goals;
+
+  /// The days whose food has loaded. A past day outside them is unknown, not
+  /// empty.
+  final Set<String> knownDays;
   final ValueChanged<String> onSelect;
 
   /// Called after the frame with the days a week or month shows, when it
@@ -34,8 +49,10 @@ class NutritionDayPicker extends StatefulWidget {
     required this.selected,
     required this.now,
     this.latest,
+    required this.weekStartDay,
     required this.caloriesByDay,
-    required this.goal,
+    required this.goals,
+    required this.knownDays,
     required this.onSelect,
     this.onRangeShown,
   });
@@ -45,15 +62,18 @@ class NutritionDayPicker extends StatefulWidget {
 }
 
 class _NutritionDayPickerState extends State<NutritionDayPicker> {
-  int? _firstDow;
+  bool _monthOpen = false;
 
-  /// The week holding the furthest day: page 0, with older weeks after it.
-  late DateTime _lastWeek;
-  late DateTime _shownWeek;
+  /// The first day of the week, or month, holding the furthest day: page 0,
+  /// with older ones after it.
+  late DateTime _last;
+
+  /// The first day of the week, or month, on screen.
+  late DateTime _shown;
   PageController? _pages;
-
-  /// The first of the open month, null while the week shows.
-  DateTime? _month;
+  Drag? _drag;
+  final _titleKey = GlobalKey();
+  final _titleFocus = FocusNode();
 
   String get _todayIso => isoDateOf(widget.now);
   String get _latestIso => widget.latest ?? _todayIso;
@@ -63,95 +83,107 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
 
   DateTime _weekOf(String iso) {
     final day = _dayOf(iso);
-    final back = (day.weekday - _firstDow!) % 7;
-    return DateTime(day.year, day.month, day.day - back);
+    final first = widget.weekStartDay == 'sunday'
+        ? DateTime.sunday
+        : DateTime.monday;
+    return DateTime(day.year, day.month, day.day - (day.weekday - first) % 7);
   }
 
-  DateTime _monthOf(String iso) {
+  DateTime _startOf(String iso) {
+    if (!_monthOpen) return _weekOf(iso);
     final day = _dayOf(iso);
     return DateTime(day.year, day.month);
   }
 
-  /// UTC midnights, so a clock change inside the span cannot lose a week.
-  int _pageOf(DateTime week) {
-    final days = DateTime.utc(_lastWeek.year, _lastWeek.month, _lastWeek.day)
-        .difference(DateTime.utc(week.year, week.month, week.day))
-        .inDays;
+  int _pageOf(DateTime start) {
+    if (_monthOpen) {
+      final months = (_last.year - start.year) * 12 + _last.month - start.month;
+      return months < 0 ? 0 : months;
+    }
+    // UTC midnights, so a clock change inside the span cannot lose a week.
+    final days = DateTime.utc(
+      _last.year,
+      _last.month,
+      _last.day,
+    ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
     return days < 0 ? 0 : days ~/ 7;
   }
 
-  DateTime _weekAt(int page) =>
-      DateTime(_lastWeek.year, _lastWeek.month, _lastWeek.day - 7 * page);
+  DateTime _startAt(int page) => _monthOpen
+      ? DateTime(_last.year, _last.month - page)
+      : DateTime(_last.year, _last.month, _last.day - 7 * page);
 
   List<String> _weekDays(DateTime week) => trailingDates(
-      isoDateOf(DateTime(week.year, week.month, week.day + 6)), 7);
+    isoDateOf(DateTime(week.year, week.month, week.day + 6)),
+    7,
+  );
 
-  List<String> _monthDays(DateTime month) {
-    final last = DateTime(month.year, month.month + 1, 0);
+  List<String> _daysFrom(DateTime start) {
+    if (!_monthOpen) return _weekDays(start);
+    final last = DateTime(start.year, start.month + 1, 0);
     return trailingDates(isoDateOf(last), last.day);
   }
 
-  List<String> get _shownDays =>
-      _month == null ? _weekDays(_shownWeek) : _monthDays(_month!);
+  /// The day that stands for what is on screen: the selected one when it is
+  /// there, else one from the middle.
+  String get _shownDay {
+    final days = _daysFrom(_shown);
+    return days.contains(widget.selected)
+        ? widget.selected
+        : days[days.length ~/ 2];
+  }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final firstDow = MaterialLocalizations.of(context).firstDayOfWeekIndex;
-    if (firstDow == _firstDow) return;
-    _firstDow = firstDow;
-    _openAt(_weekOf(widget.selected));
+  void initState() {
+    super.initState();
+    _openAt(widget.selected);
   }
 
   @override
   void didUpdateWidget(NutritionDayPicker old) {
     super.didUpdateWidget(old);
-    final moved = widget.selected != old.selected;
-    final target = moved ? _weekOf(widget.selected) : _shownWeek;
-    if (_month != null) {
-      if (moved && _month != _monthOf(widget.selected)) {
-        _month = _monthOf(widget.selected);
-        _report();
-      }
-      if (moved || _weekOf(_latestIso) != _lastWeek) {
-        _openAt(target, report: false);
-      }
-    } else if (_weekOf(_latestIso) != _lastWeek) {
-      _openAt(target);
-    } else if (target != _shownWeek) {
-      _slideTo(_pageOf(target));
+    final day = widget.selected != old.selected ? widget.selected : _shownDay;
+    if (_startOf(_latestIso) != _last) {
+      _openAt(day);
+    } else if (_startOf(day) != _shown) {
+      _slideTo(_startOf(day));
     }
   }
 
   @override
   void dispose() {
     _pages?.dispose();
+    _titleFocus.dispose();
     super.dispose();
   }
 
-  void _openAt(DateTime week, {bool report = true}) {
-    _lastWeek = _weekOf(_latestIso);
-    final page = _pageOf(week);
-    _shownWeek = _weekAt(page);
+  void _openAt(String iso) {
+    _last = _startOf(_latestIso);
+    final page = _pageOf(_startOf(iso));
+    _shown = _startAt(page);
     final old = _pages;
     _pages = PageController(initialPage: page);
     if (old != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     }
-    if (report) _report();
+    _report();
   }
 
-  void _slideTo(int page) {
+  void _slideTo(DateTime start) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final pages = _pages;
       if (!mounted || pages == null || !pages.hasClients) return;
+      final page = _pageOf(start);
       // A long way back jumps: sliding there would show, and have the host
-      // load, every week in between.
-      if (reduceMotion(context) || (page - _pageOf(_shownWeek)).abs() > 1) {
+      // load, every page in between.
+      if (reduceMotion(context) || (page - _pageOf(_shown)).abs() > 1) {
         pages.jumpToPage(page);
       } else {
-        pages.animateToPage(page,
-            duration: AppMotion.standard, curve: AppMotion.curveStandard);
+        pages.animateToPage(
+          page,
+          duration: AppMotion.standard,
+          curve: AppMotion.curveStandard,
+        );
       }
     });
   }
@@ -159,32 +191,79 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
   void _report() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final days = _shownDays;
+      final days = _daysFrom(_shown);
       widget.onRangeShown?.call((from: days.first, to: days.last));
     });
   }
 
-  void _showMonth(DateTime? month) {
-    setState(() => _month = month);
-    if (month == null) {
-      _openAt(_weekOf(widget.selected));
-    } else {
-      _report();
-    }
+  /// Opening keeps to the days on screen; closing goes back to the selected
+  /// day.
+  void _toggleMonth() {
+    final day = _monthOpen ? widget.selected : _shownDay;
+    setState(() => _monthOpen = !_monthOpen);
+    _openAt(day);
   }
 
   void _pick(String iso) {
-    if (_month != null) {
-      setState(() => _month = null);
-      _openAt(_weekOf(iso));
+    if (_monthOpen) {
+      setState(() => _monthOpen = false);
+      _openAt(iso);
+      _returnToTitle(iso);
     }
     if (iso != widget.selected) widget.onSelect(iso);
   }
 
   void _goToday() {
     final week = _weekOf(_todayIso);
-    if (_month == null && week != _shownWeek) _slideTo(_pageOf(week));
+    if (!_monthOpen) {
+      if (week != _shown) _slideTo(week);
+      _returnToTitle(_todayIso);
+    }
     _pick(_todayIso);
+  }
+
+  /// The control just used is about to leave the screen, so its focus goes to
+  /// the title, which stays and names the day.
+  void _returnToTitle(String iso) {
+    final tag = localeToTag(Localizations.localeOf(context));
+    announceForAccessibility(
+      context,
+      _dayName(iso, AppLocalizations.of(context), tag),
+    );
+    _titleFocus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _titleKey.currentContext?.findRenderObject()?.sendSemanticsEvent(
+        const FocusSemanticEvent(),
+      );
+    });
+  }
+
+  void _stepMonth(int page) {
+    _pages!.jumpToPage(page);
+    final tag = localeToTag(Localizations.localeOf(context));
+    announceForAccessibility(context, formatMonthYear(_startAt(page), tag));
+  }
+
+  void _startDrag(DragStartDetails details) {
+    final pages = _pages!;
+    if (!pages.hasClients) return;
+    _drag = pages.position.drag(details, () => _drag = null);
+  }
+
+  /// The days on screen, named while the selected day is not one of them. The
+  /// month names itself.
+  String? _browsing(String tag) {
+    final days = _daysFrom(_shown);
+    if (_monthOpen || days.contains(widget.selected)) return null;
+    final from = _dayOf(days.first);
+    final to = _dayOf(days.last);
+    final year = _dayOf(_todayIso).year;
+    return formatDateRange(
+      from,
+      to,
+      tag,
+      withYear: from.year != year || to.year != year,
+    );
   }
 
   String _dayName(String iso, AppLocalizations l10n, String tag) {
@@ -202,115 +281,174 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
-    final month = _month;
-    final awayFromToday = !isDiaryToday(widget.selected, widget.now) ||
-        !_shownDays.contains(_todayIso);
+    final browsing = _browsing(tag);
+    final awayFromToday =
+        !isDiaryToday(widget.selected, widget.now) ||
+        !_daysFrom(_shown).contains(_todayIso);
 
     return ListCard.flush(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpace.xs, AppSpace.xs, AppSpace.xs, AppSpace.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Tooltip(
-                  message: month == null
-                      ? l10n.nutritionCalendarOpen
-                      : l10n.nutritionCalendarClose,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurface,
-                      minimumSize: const Size(48, 48),
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                    ),
-                    onPressed: () => _showMonth(
-                        month == null ? _monthOf(widget.selected) : null),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _dayName(widget.selected, l10n, tag),
-                            style: theme.textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
+      // A sideways drag anywhere on the card moves its pages, never the tab
+      // view the card sits in.
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onHorizontalDragStart: _startDrag,
+        onHorizontalDragUpdate: (details) => _drag?.update(details),
+        onHorizontalDragEnd: (details) => _drag?.end(details),
+        onHorizontalDragCancel: () => _drag?.cancel(),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.xs,
+            AppSpace.xs,
+            AppSpace.xs,
+            AppSpace.sm,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  MergeSemantics(
+                    key: _titleKey,
+                    child: Semantics(
+                      expanded: _monthOpen,
+                      child: Tooltip(
+                        message: _monthOpen
+                            ? l10n.nutritionCalendarClose
+                            : l10n.nutritionCalendarOpen,
+                        child: TextButton(
+                          focusNode: _titleFocus,
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.colorScheme.onSurface,
+                            minimumSize: const Size(48, 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.sm,
+                            ),
+                          ),
+                          onPressed: _toggleMonth,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _dayName(widget.selected, l10n, tag),
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    if (browsing != null)
+                                      Text(
+                                        browsing,
+                                        style: theme.textTheme.labelLarge
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: AppSpace.xs),
+                              Icon(
+                                _monthOpen
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                                size: AppIconSize.leading,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: AppSpace.xs),
-                        Icon(
-                          month == null ? Icons.expand_more : Icons.expand_less,
-                          size: AppIconSize.leading,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                if (awayFromToday)
-                  TextButton(
-                    style:
-                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                    onPressed: _goToday,
-                    child: Text(l10n.nutritionDayToday),
-                  ),
-              ],
-            ),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final type = _DayType.fit(
-                    context, constraints.maxWidth / 7, _shownWeek, tag);
-                return month == null
-                    ? _week(type, l10n, tag)
-                    : _monthGrid(month, type, theme, l10n, tag);
-              },
-            ),
-          ],
+                  if (awayFromToday)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _goToday,
+                      child: Text(l10n.nutritionDayToday),
+                    ),
+                ],
+              ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final type = _DayType.fit(
+                    context,
+                    constraints.maxWidth / 7,
+                    _weekOf(_todayIso),
+                    tag,
+                  );
+                  return _monthOpen
+                      ? _month(type, theme, l10n, tag)
+                      : _pager(
+                          _DayFace.blank(type: type, weekday: true),
+                          (week) => _dayRow(_weekDays(week), type, l10n, tag),
+                        );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _week(_DayType type, AppLocalizations l10n, String tag) {
+  /// A page view takes its height from outside, so [blank], a page with no
+  /// days in the same type, gives it one that grows with the reader's text.
+  Widget _pager(Widget blank, Widget Function(DateTime start) page) {
     return Stack(
       children: [
-        // A page view takes its height from outside, so a blank day in the
-        // same type gives the row one that grows with the reader's text.
-        ExcludeSemantics(child: _DayFace.blank(type: type)),
+        ExcludeSemantics(child: blank),
         Positioned.fill(
           child: PageView.builder(
             key: ObjectKey(_pages),
             controller: _pages,
             reverse: true,
-            onPageChanged: (page) {
-              setState(() => _shownWeek = _weekAt(page));
+            onPageChanged: (index) {
+              setState(() => _shown = _startAt(index));
               _report();
             },
-            itemBuilder: (context, page) => Row(
-              children: [
-                for (final iso in _weekDays(_weekAt(page)))
-                  Expanded(child: _day(iso, type, l10n, tag, weekday: true)),
-              ],
-            ),
+            itemBuilder: (context, index) => page(_startAt(index)),
           ),
         ),
       ],
     );
   }
 
-  Widget _monthGrid(DateTime month, _DayType type, ThemeData theme,
-      AppLocalizations l10n, String tag) {
-    final days = _monthDays(month);
-    final lead = (month.weekday - _firstDow!) % 7;
-    final cells = <String?>[
-      for (var i = 0; i < lead; i++) null,
-      ...days,
-      for (var i = lead + days.length; i % 7 != 0; i++) null,
-    ];
+  Widget _dayRow(
+    List<String?> days,
+    _DayType type,
+    AppLocalizations l10n,
+    String tag,
+  ) => Row(
+    children: [
+      for (final iso in days)
+        Expanded(
+          child: iso == null
+              ? const SizedBox.shrink()
+              : _day(iso, type, l10n, tag),
+        ),
+    ],
+  );
+
+  Widget _month(
+    _DayType type,
+    ThemeData theme,
+    AppLocalizations l10n,
+    String tag,
+  ) {
+    final page = _pageOf(_shown);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -319,29 +457,29 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
             IconButton(
               icon: const Icon(Icons.chevron_left),
               tooltip: l10n.planCalendarPrevMonth,
-              onPressed: () =>
-                  _showMonth(DateTime(month.year, month.month - 1)),
+              onPressed: () => _stepMonth(page + 1),
             ),
             Expanded(
-              child: Text(
-                formatMonthYear(month, tag),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall,
+              child: Semantics(
+                container: true,
+                child: Text(
+                  formatMonthYear(_shown, tag),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall,
+                ),
               ),
             ),
             IconButton(
               icon: const Icon(Icons.chevron_right),
               tooltip: l10n.planCalendarNextMonth,
-              onPressed: canStepForward(days.last, widget.now, widget.latest)
-                  ? () => _showMonth(DateTime(month.year, month.month + 1))
-                  : null,
+              onPressed: page > 0 ? () => _stepMonth(page - 1) : null,
             ),
           ],
         ),
         ExcludeSemantics(
           child: Row(
             children: [
-              for (final iso in _weekDays(_shownWeek))
+              for (final iso in _weekDays(_weekOf(_todayIso)))
                 Expanded(
                   child: Text(
                     type.weekdayOf(_dayOf(iso), tag),
@@ -354,34 +492,64 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
             ],
           ),
         ),
-        for (var row = 0; row < cells.length; row += 7)
-          Row(
+        // Six rows, the most a month needs, so nothing below moves while
+        // months slide.
+        _pager(
+          Column(
             children: [
-              for (final iso in cells.sublist(row, row + 7))
-                Expanded(
-                  child: iso == null
-                      ? const SizedBox.shrink()
-                      : _day(iso, type, l10n, tag, weekday: false),
-                ),
+              for (var row = 0; row < 6; row++) _DayFace.blank(type: type),
             ],
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpace.sm, AppSpace.sm, AppSpace.sm, 0),
-          child: Text(
-            l10n.nutritionCalendarKey,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
+          (month) => _monthDays(month, type, l10n, tag),
         ),
+        if (_daysFrom(_shown).any((iso) => (widget.goals[iso] ?? 0) > 0))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.sm,
+              AppSpace.sm,
+              AppSpace.sm,
+              0,
+            ),
+            child: Semantics(
+              container: true,
+              child: Text(
+                l10n.nutritionCalendarKey,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
 
-  Widget _day(String iso, _DayType type, AppLocalizations l10n, String tag,
-      {required bool weekday}) {
+  Widget _monthDays(
+    DateTime month,
+    _DayType type,
+    AppLocalizations l10n,
+    String tag,
+  ) {
+    final days = _daysFrom(month);
+    final lead = _weekDays(_weekOf(days.first)).indexOf(days.first);
+    final cells = <String?>[
+      for (var i = 0; i < lead; i++) null,
+      ...days,
+      for (var i = lead + days.length; i % 7 != 0; i++) null,
+    ];
+    return Column(
+      children: [
+        for (var row = 0; row < cells.length; row += 7)
+          _dayRow(cells.sublist(row, row + 7), type, l10n, tag),
+      ],
+    );
+  }
+
+  Widget _day(String iso, _DayType type, AppLocalizations l10n, String tag) {
     final day = _dayOf(iso);
-    final calories = widget.caloriesByDay[iso];
+    final known =
+        iso.compareTo(_todayIso) > 0 || widget.knownDays.contains(iso);
+    final calories = known ? widget.caloriesByDay[iso] : null;
     final name = _dayName(iso, l10n, tag);
     final enabled = iso.compareTo(_latestIso) <= 0;
     final selected = iso == widget.selected;
@@ -391,10 +559,14 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
       button: true,
       enabled: enabled,
       selected: selected,
-      label: calories == null
+      label: !known
+          ? name
+          : calories == null
           ? l10n.nutritionCalendarDayEmpty(name)
           : l10n.nutritionCalendarDayLogged(
-              name, formatInteger(calories.toDouble(), tag)),
+              name,
+              formatInteger(calories.toDouble(), tag),
+            ),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
@@ -407,11 +579,10 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
           onTap: onTap,
           child: _DayFace(
             type: type,
-            weekday: weekday ? type.weekdayOf(day, tag) : null,
+            weekday: _monthOpen ? null : type.weekdayOf(day, tag),
             number: '${day.day}',
-            fill: calories == null
-                ? null
-                : ringFraction(calories, widget.goal) ?? 1,
+            logged: calories != null,
+            fill: ringFraction(calories ?? 0, widget.goals[iso]),
             selected: selected,
             enabled: enabled,
           ),
@@ -431,20 +602,22 @@ class _DayType {
   const _DayType._(this.narrowWeekday, this.weekday, this.number);
 
   factory _DayType.fit(
-      BuildContext context, double column, DateTime week, String tag) {
+    BuildContext context,
+    double column,
+    DateTime week,
+    String tag,
+  ) {
     final text = Theme.of(context).textTheme;
     final lane = column - AppSpace.xs;
     final weekday = text.labelMedium!;
     final number = text.titleMedium!.copyWith(fontWeight: FontWeight.w700);
-    final short = widestLabel(
-        context,
-        [
-          for (var i = 0; i < 7; i++)
-            formatDow(DateTime(week.year, week.month, week.day + i), tag),
-        ],
-        weekday);
-    final digits =
-        widestLabel(context, [for (var d = 20; d < 30; d++) '$d'], number);
+    final short = widestLabel(context, [
+      for (var i = 0; i < 7; i++)
+        formatDow(DateTime(week.year, week.month, week.day + i), tag),
+    ], weekday);
+    final digits = widestLabel(context, [
+      for (var d = 20; d < 30; d++) '$d',
+    ], number);
     return _DayType._(
       short > lane,
       weekday,
@@ -465,7 +638,9 @@ class _DayFace extends StatelessWidget {
   final String? weekday;
   final String number;
 
-  /// How much of the goal the day reached, null with nothing logged.
+  final bool logged;
+
+  /// How much of its goal the day reached, null when it has none.
   final double? fill;
   final bool selected;
   final bool enabled;
@@ -474,31 +649,55 @@ class _DayFace extends StatelessWidget {
     required this.type,
     required this.weekday,
     required this.number,
+    required this.logged,
     required this.fill,
     required this.selected,
     required this.enabled,
   });
 
-  const _DayFace.blank({required this.type})
-      : weekday = _blank,
-        number = _blank,
-        fill = null,
-        selected = false,
-        enabled = true;
+  const _DayFace.blank({required this.type, bool weekday = false})
+    : weekday = weekday ? _blank : null,
+      number = _blank,
+      logged = false,
+      fill = null,
+      selected = false,
+      enabled = true;
 
   static const _blank = '\u00a0';
+
+  /// A bar against the day's goal, or a dot when there is none to measure by.
+  Widget _mark(ThemeData theme) {
+    final scheme = theme.colorScheme;
+    if (fill == null) {
+      return SizedBox.square(
+        dimension: ProgressBar.height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+      child: selected
+          ? _onSelected(theme, ProgressBar(value: fill, fill: scheme.onPrimary))
+          : ProgressBar(value: fill, fill: scheme.secondary),
+    );
+  }
 
   /// The bar's own track and fill are close to the selected day's colour, so
   /// there it is drawn in the ink the day's text uses.
   Widget _onSelected(ThemeData theme, Widget bar) => Theme(
-        data: theme.copyWith(
-          colorScheme: theme.colorScheme.copyWith(
-            surfaceContainerHighest: theme.colorScheme.primary,
-            outlineVariant: theme.colorScheme.onPrimary,
-          ),
-        ),
-        child: bar,
-      );
+    data: theme.copyWith(
+      colorScheme: theme.colorScheme.copyWith(
+        surfaceContainerHighest: theme.colorScheme.primary,
+        outlineVariant: theme.colorScheme.onPrimary,
+      ),
+    ),
+    child: bar,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -507,18 +706,18 @@ class _DayFace extends StatelessWidget {
     final ink = selected
         ? scheme.onPrimary
         : enabled
-            ? scheme.onSurface
-            : scheme.onSurfaceVariant;
+        ? scheme.onSurface
+        : scheme.onSurfaceVariant;
 
     // The strut makes every script's line one height, the blank day's too.
     Widget line(String text, TextStyle style) => Text(
-          text,
-          maxLines: 1,
-          softWrap: false,
-          textAlign: TextAlign.center,
-          style: style.copyWith(color: ink),
-          strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-        );
+      text,
+      maxLines: 1,
+      softWrap: false,
+      textAlign: TextAlign.center,
+      style: style.copyWith(color: ink),
+      strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    );
 
     final face = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
@@ -538,18 +737,7 @@ class _DayFace extends StatelessWidget {
             const SizedBox(height: AppSpace.xxs),
             SizedBox(
               height: ProgressBar.height,
-              child: fill == null
-                  ? null
-                  : Padding(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: AppSpace.sm),
-                      child: selected
-                          ? _onSelected(
-                              theme,
-                              ProgressBar(
-                                  value: fill, fill: scheme.onPrimary))
-                          : ProgressBar(value: fill, fill: scheme.secondary),
-                    ),
+              child: logged ? _mark(theme) : null,
             ),
           ],
         ),
