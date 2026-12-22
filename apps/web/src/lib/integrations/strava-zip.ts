@@ -254,6 +254,10 @@ interface ActivityTrack {
 	deviceDistance: number[] | null;
 	fileDistanceM: number | null;
 	hrSeries: { bpm: number; ts?: string }[];
+	/// The file itself says it was a treadmill, indoor or virtual session (a
+	/// FIT session's `sub_sport`). A file that merely has no positions does
+	/// not: it may be an outdoor run recorded with GPS off (decisions § 3128).
+	indoor: boolean;
 	/// The file is there but cannot be unpacked. The csv row is still a whole
 	/// run, so it is kept and reported as missing its map.
 	unreadable: boolean;
@@ -264,6 +268,7 @@ const NO_TRACK: ActivityTrack = {
 	deviceDistance: null,
 	fileDistanceM: null,
 	hrSeries: [],
+	indoor: false,
 	unreadable: false,
 };
 
@@ -288,14 +293,16 @@ async function readTrack({ zip, root }: Archive, { filename }: StravaExportRow):
 		if (!parsed) return NO_TRACK;
 		return {
 			...NO_TRACK,
-			...(parsed.track.length >= 2
-				? { track: parsed.track, deviceDistance: parsed.distance_stream, fileDistanceM: parsed.distance_m }
-				: {}),
+			...(parsed.track.length >= 2 ? { track: parsed.track, deviceDistance: parsed.distance_stream } : {}),
+			fileDistanceM: parsed.distance_m,
 			hrSeries: parsed.hr_series,
+			indoor: parsed.indoor,
 		};
 	}
-	const { route, hrSeries } = await parseActivityFile(new File([blob], innerName));
-	if (route === null || route.waypoints.length < 2) return { ...NO_TRACK, hrSeries };
+	const { route, hrSeries, indoor } = await parseActivityFile(new File([blob], innerName));
+	if (route === null || route.waypoints.length < 2) {
+		return { ...NO_TRACK, fileDistanceM: indoor?.distanceM ?? null, hrSeries };
+	}
 	return {
 		...NO_TRACK,
 		// A TCX carries the device's own distance per point; stamped as `distM`
@@ -316,7 +323,7 @@ async function importOne(
 	shoes: readonly ShoeLike[],
 	progress: StravaZipProgress,
 ): Promise<void> {
-	const { track, deviceDistance, fileDistanceM, hrSeries, unreadable } = await readTrack(archive, row);
+	const { track, deviceDistance, fileDistanceM, hrSeries, indoor, unreadable } = await readTrack(archive, row);
 	const photos = photoPaths(archive, row);
 	const entry = { name: row.name || row.id, startedAt };
 
@@ -331,6 +338,7 @@ async function importOne(
 	if (row.averageCadence !== null) metadata[METADATA_KEYS.cadence_spm] = Math.round(row.averageCadence * 2);
 	if (row.type) metadata[METADATA_KEYS.strava_activity_type] = row.type;
 	if (row.description) metadata[METADATA_KEYS.notes] = row.description;
+	if (indoor) metadata[METADATA_KEYS.indoor] = true;
 	// Written with the run and cleared once they are all up, so a tab closed in
 	// between leaves the run saying which photos it is owed.
 	if (photos.kept.length > 0) metadata[METADATA_KEYS.import_pending_photos] = photos.kept;

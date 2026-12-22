@@ -245,7 +245,13 @@ terraform apply -var "state_bucket_name=threkir-tfstate"
 
 Creates the S3 bucket every other stack uses for remote state. **Local state only** — never migrate this stack into the bucket it creates.
 
-That state file is gitignored and sits in the checkout that ran the first apply. Before running `bin/deploy-prod.sh` or `bin/deploy-preview.sh` from a fresh worktree, copy `infra/bootstrap/terraform.tfstate` into it. Without it, stack 1 plans `5 to add`, which is the existing state bucket: do not apply that plan.
+That state file is gitignored and sits in the checkout that ran the first apply. Before running `bin/deploy-prod.sh` or `bin/deploy-preview.sh` from a fresh worktree, copy it in:
+
+```bash
+cp <checkout that ran the first bootstrap apply>/infra/bootstrap/terraform.tfstate infra/bootstrap/terraform.tfstate
+```
+
+Without it, stack 1 plans `5 to add`, which is the existing state bucket. `bin/deploy-env.sh` (behind both wrappers) refuses to get that far: when the file is missing it asks S3 for the bucket under `$AWS_PROFILE`, and stops before any stack, printing the copy command with both paths filled in, if the bucket exists. It also stops when the bucket cannot be read (expired SSO session, a 403, no network), because then it cannot tell a first bootstrap from a checkout without the file. Only a 404 lets the run continue, which is the first-ever bootstrap. A bare `terraform plan` in `infra/bootstrap` has no such check: do not apply a `5 to add` plan there.
 
 ### 2. DNS
 

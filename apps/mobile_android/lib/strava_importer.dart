@@ -15,6 +15,18 @@ import 'import_failures.dart';
 import 'import_refusal.dart';
 import 'imported_run_id.dart';
 
+/// One activity's own file: its track, the device's distance at each point,
+/// and the total the file itself states (a FIT session's, a trackless TCX's
+/// laps), which is the run's distance only when there is no track, and
+/// whether the file itself says the session was indoors (a FIT session's
+/// `sub_sport`; a file that merely has no positions does not).
+typedef _ActivityFile = ({
+  Route route,
+  List<double?>? distancesMetres,
+  double? totalMetres,
+  bool indoor,
+});
+
 /// Start and distance of a run already here, for the duplicate check.
 typedef RunEffort = ({DateTime startedAt, double distanceMetres});
 
@@ -419,12 +431,15 @@ class StravaArchiveReader {
         ),
     ];
     // Strava's own figure, as web and the Strava link store it; the file's
-    // only when the row has none.
+    // only when the row has none. A file with no track has no positions to
+    // measure, so its own total stands in (web: `readTrack` in strava-zip.ts).
     final distance = importedDistanceMetres(
       totalMetres: row.distanceM,
       stream: stream,
       pointCount: points.length,
-      fallbackMetres: file?.route.distanceMetres,
+      fallbackMetres: points.length < 2
+          ? file?.totalMetres ?? file?.route.distanceMetres
+          : file?.route.distanceMetres,
     );
     final first = track.firstOrNull?.timestamp;
     final last = track.lastOrNull?.timestamp;
@@ -454,6 +469,7 @@ class StravaArchiveReader {
           MetadataKeys.importedFrom: 'strava',
           MetadataKeys.stravaActivityType: row.type,
           MetadataKeys.importedAt: DateTime.now().toUtc().toIso8601String(),
+          if (file?.indoor == true) MetadataKeys.indoor: true,
           if (climb != null && climb > 0) MetadataKeys.elevationM: climb.round(),
           // Strava's cadence is of one foot.
           if (cadence != null)
@@ -470,7 +486,7 @@ class StravaArchiveReader {
   /// The track a row names, or null when it names none: a manual entry or an
   /// indoor run is the row alone. A named file that is missing or unreadable
   /// throws, because the archive promised something it does not hold.
-  ({Route route, List<double?>? distancesMetres})? _parseTrack(String path) {
+  _ActivityFile? _parseTrack(String path) {
     if (path.isEmpty) return null;
     final member = _members['$_prefix$path'];
     if (member == null) {
@@ -493,11 +509,28 @@ class StravaArchiveReader {
           return (
             route: RouteParser.fromGpx(utf8.decode(bytes)),
             distancesMetres: null,
+            totalMetres: null,
+            indoor: false,
           );
         case 'tcx':
-          return RouteParser.tcxWithDistances(utf8.decode(bytes));
+          final xml = utf8.decode(bytes);
+          final tcx = RouteParser.tcxWithDistances(xml);
+          return (
+            route: tcx.route,
+            distancesMetres: tcx.distancesMetres,
+            totalMetres: tcx.route.waypoints.length < 2
+                ? RouteParser.tcxLapDistanceMetres(xml)
+                : null,
+            indoor: false,
+          );
         default:
-          return FitParser.parseWithDistances(bytes);
+          final fit = FitParser.parseActivity(bytes);
+          return (
+            route: fit.route,
+            distancesMetres: fit.distancesMetres,
+            totalMetres: fit.sessionDistanceMetres,
+            indoor: fit.indoor,
+          );
       }
     } catch (e) {
       throw FormatException('Could not parse $path: $e');

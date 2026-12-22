@@ -84,8 +84,8 @@ Deno.test('only an end-of-window exit may report the backfill as complete', () =
 			`cap path re-opens the bug: a truncated import reported as a finished one.`,
 	);
 	assert(
-		/const complete = windowDone && !rateLimited && owed\.remaining === 0;/.test(WALK),
-		'a throttled sync, or one that leaves a track owed, must not report itself complete',
+		/const complete = windowDone && !rateLimited && !owed\.unread && owed\.remaining === 0;/.test(WALK),
+		'a throttled sync, or one that leaves a track owed or could not count them, must not report itself complete',
 	);
 	assert(
 		/resumable: !complete &&/.test(WALK),

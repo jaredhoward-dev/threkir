@@ -230,6 +230,23 @@ Deno.test('handler drains user jobs pre-cascade (audit/account-deletion-complete
 	assert(drain < del, 'drainUserJobs must run before admin.deleteUser');
 });
 
+Deno.test('the jobs drain also removes the queued bulk jobs that name the user in owner', () => {
+	// A bulk job's payload names a run, not a user; the runner is in
+	// jobs.owner until the claim clears it. One delete covers both
+	// columns so deletedCounts.jobs stays one exact count.
+	const start = SRC.indexOf('async function drainUserJobs(');
+	const body = SRC.slice(start, SRC.indexOf('\n}\n', start));
+	assert(start !== -1, 'drainUserJobs must exist');
+	assert(
+		body.includes('.or(`payload->>user_id.eq.${userId},owner.eq.${userId}`)'),
+		'drainUserJobs must match payload->>user_id OR owner',
+	);
+	assert(
+		(body.match(/\.delete\(\{ count: 'exact' \}\)/g) ?? []).length === 1,
+		'one delete, so the count is not split across two calls',
+	);
+});
+
 Deno.test('handler anonymises authored segments pre-cascade (audit/account-deletion-completeness Medium)', () => {
 	// segments.author_id FK is `on delete set null`. Without an
 	// explicit anonymise, the deleted user's contributed segments

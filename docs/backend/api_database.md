@@ -1959,6 +1959,7 @@ create table jobs (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   lane smallint not null default 1,
+  owner uuid,
   constraint jobs_status_check
     check (status in ('queued', 'running', 'done', 'failed', 'cancelled')),
   constraint jobs_attempts_nonneg check (attempts >= 0),
@@ -1979,6 +1980,12 @@ create index jobs_queued_lane
   on jobs (lane, scheduled_at, id)
   where status = 'queued';
 
+-- Bulk rows by runner since 20280324100100: the claim lists the runners with
+-- queued bulk work and reads one runner's oldest row.
+create index jobs_queued_bulk_owner
+  on jobs (owner, scheduled_at, id)
+  where status = 'queued' and lane = 2;
+
 create index jobs_running
   on jobs (locked_at)
   where status = 'running';
@@ -1992,7 +1999,8 @@ create unique index jobs_dedupe_map_match
 
 - **RLS**: deny everything — no policies, anon/authenticated cannot touch the table. Service role bypasses RLS for direct queries; the SECURITY DEFINER functions below are the typed surface for everything else.
 - **Worker API**: `claim_next_job(worker_id, kind_filter)`, `finish_job(job_id, result_status, err)`, `defer_job(job_id, delay_seconds, err)`. `service_role` only. None of the three carries an in-body auth check, and until `20270626000001` each was revoked `from public` alone — which removes nothing on an image that grants `anon` by name at create time (Cloud and CI, see § Who may EXECUTE one at the head of [Database functions (RPCs)](#database-functions-rpcs)), so both `anon` **and** `authenticated` could drain the queue there: claim a job's payload and burn an attempt, mark it succeeded, or defer it. Both are now revoked; `anon_execute_contract_test.sql` pins it. See [decisions.md § 799](../architecture/decisions.md).
-- **Lanes** (migration `20280217100000`, [decisions § 3018](../architecture/decisions.md)): `jobs.lane` is 0 urgent (`safety_email`, `safety_sms`, `security_email`, `web_push`, `native_push`), 1 normal, 2 bulk (`map_match`, `segment_match` and `photo_process` for an imported run that started over 24 hours ago). The `jobs_set_lane` BEFORE INSERT trigger sets it from `private.job_lane`, so an enqueuer names nothing, and a requeue keeps it. `claim_next_job` takes the lowest lane first, except that one claim in ten tries bulk first and one in ten tries normal first, so neither starves. `kind_filter => 'lane:urgent'` claims urgent jobs only; the worker's second loop uses it so a safety message never waits for a running job.
+- **Lanes** (migration `20280217100000`, [decisions § 3018](../architecture/decisions.md)): `jobs.lane` is 0 urgent (`safety_email`, `safety_sms`, `security_email`, `web_push`, `native_push`), 1 normal, 2 bulk (`map_match`, `segment_match`, `photo_process`, `run_climb` and `run_motion` for an imported run that started over 24 hours ago; the last two since `20280323100000`, [§ 3126](../architecture/decisions.md)). A kind a trigger queues for every run with a track must be added to `private.job_lane`, or an import queues it as normal work. The `jobs_set_lane` BEFORE INSERT trigger sets it from `private.job_lane`, so an enqueuer names nothing, and a requeue keeps it. `claim_next_job` takes the lowest lane first, except that one claim in ten tries bulk first and one in ten tries normal first, so neither starves. `kind_filter => 'lane:urgent'` claims urgent jobs only; the worker's second loop uses it so a safety message never waits for a running job.
+- **Turns inside the bulk lane** (migrations `20280324100000`-`20280324100200`, [decisions § 3129](../architecture/decisions.md)): `jobs.owner` is the `user_id` of the run a bulk job names (`private.job_owner(payload)`, set by the same `jobs_set_lane` trigger; null in lanes 0 and 1; no foreign key, it only orders claims). Only a queued row carries it: every claim sets `owner` to null, so the 30 days a finished row is kept hold no runner's id, and `delete-account`'s jobs drain deletes the erased account's rows by `owner` as well as by `payload->>user_id`. A bulk row put back in the queue for a retry therefore has no owner. When `claim_next_job` reaches lane 2 it lists up to 64 runners with queued bulk rows from `jobs_queued_bulk_owner` (a loose index scan, no row lock), keeps those with a row due now (`scheduled_at <= now()`, one more descent of the same index per runner, so a runner whose rows are all deferred takes no turn; the same holds for the rows without an owner), picks one by the `private.job_bulk_turn` sequence and claims that runner's oldest claimable row, so a second runner's import is claimed every other bulk turn while the first's is still draining. Bulk rows without an owner share one extra turn of their own: that turn claims the oldest claimable row among them (`owner is null`), whatever older rows a runner has queued. If the turn claims nothing (every row of the picked runner, or every row without an owner, locked by another worker, scheduled later, out of attempts or of another kind than the filter; the list does not look at the kind filter or at attempts, so a runner with rows due but none of the kind asked for still takes a turn that falls through), the claim falls through to the lane's oldest-first query, so it returns a row whenever one is claimable. Lanes 0 and 1 are claimed exactly as before. A bulk kind whose payload names its run by a key other than `run_id`, `coverage_run_id` or `photo_id` gets a null owner until `private.job_owner` learns it. pgtap: `jobs_bulk_rotation_test.sql`.
 - **Concurrency**: `claim_next_job` uses `for update skip locked` so multiple workers can drain in parallel without thrashing each other on the same row.
 - **Partial indexes**: the `jobs_queued_v2` and `jobs_running` indexes are partial so queue size scales with the *active* set, not the cumulative job count. The `jobs_dedupe_map_match` index is also partial — once a job finishes, its row is no longer in the unique constraint, so a re-match becomes possible.
 
@@ -2758,10 +2766,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 375 migrations write a function-level `from public, anon` revoke
-today (351 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 378 migrations write a function-level `from public, anon` revoke
+today (354 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 999 migrations in version order and fails the PR on
+keeps it — it replays all 1004 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts

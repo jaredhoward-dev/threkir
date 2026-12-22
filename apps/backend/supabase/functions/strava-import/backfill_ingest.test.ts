@@ -590,6 +590,16 @@ Deno.test('a track that fails for another reason keeps the sync incomplete', asy
   });
 });
 
+Deno.test('an owed-track list that cannot be read is never reported as none owed', async () => {
+  const stub = dbStub({
+    rpc: (name) => (name === 'strava_tracks_owed' ? { data: null, error: { message: 'unavailable' } } : undefined),
+  });
+  await walk(stub, [], (r) => {
+    assertEquals([r.complete, r.resumable, r.tracks_owed], [false, true, 0]);
+  });
+  assertEquals(stub.integrationPatches, [{ sync_cursor: null }], 'the sync is not stamped as finished');
+});
+
 Deno.test('a sync out of time stops asking Strava and leaves a resume point', async () => {
   const stub = dbStub();
   let t = Date.now();

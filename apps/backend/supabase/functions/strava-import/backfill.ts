@@ -347,7 +347,7 @@ export async function backfill(
 		stop: () => throttled || rateLimited || outOfTime(),
 	});
 	rateLimited ||= throttled || owed.rateLimited;
-	const complete = windowDone && !rateLimited && owed.remaining === 0;
+	const complete = windowDone && !rateLimited && !owed.unread && owed.remaining === 0;
 
 	// `last_sync_at` is the moment the whole window was last walked, and both
 	// tiles render it as "Last synced <ago>". Stamping it after a truncated
@@ -381,7 +381,7 @@ export async function backfill(
 		rate_limited: rateLimited,
 		complete,
 		resumable: !complete &&
-			(nextCursor !== null || (resumedFrom !== null && !windowDone) || owed.remaining > 0),
+			(nextCursor !== null || (resumedFrom !== null && !windowDone) || owed.unread || owed.remaining > 0),
 		tracks_owed: owed.remaining,
 		tracks_filled: owed.filled,
 		wider_than_strava: widerThanStrava,
@@ -392,23 +392,24 @@ export async function backfill(
 /// first, then older Strava runs without a track that nobody marked. Stops at
 /// the first throttle. `remaining` counts marked runs only, so an old run
 /// Strava may have nothing for never holds a sync open; one that fails now is
-/// tried again next time.
+/// tried again next time. `unread` is a failed read of the owed list: the
+/// count is unknown, which is not the same as none.
 async function fillOwedTracks(
 	client: DbClient,
 	userId: string,
 	accessToken: string,
 	opts: { stop: () => boolean },
-): Promise<{ filled: number; remaining: number; rateLimited: boolean }> {
+): Promise<{ filled: number; remaining: number; rateLimited: boolean; unread: boolean }> {
 	const { data, error } = await client.rpc('strava_tracks_owed', { p_user_id: userId, p_limit: 1000 });
 	if (error) {
 		console.warn('strava backfill: owed tracks not read');
-		return { filled: 0, remaining: 0, rateLimited: false };
+		return { filled: 0, remaining: 0, rateLimited: false, unread: true };
 	}
 	const runs = data ?? [];
 	let remaining = runs.filter((r) => r.marked).length;
 	let filled = 0;
 	let rateLimited = false;
-	if (runs.length === 0 || opts.stop()) return { filled, remaining, rateLimited };
+	if (runs.length === 0 || opts.stop()) return { filled, remaining, rateLimited, unread: false };
 	const { data: consented } = await client.rpc('health_data_consented', { p_user_id: userId });
 	for (const run of runs) {
 		if (rateLimited || opts.stop()) break;
@@ -424,7 +425,7 @@ async function fillOwedTracks(
 		if (run.marked && (outcome === 'stored' || outcome === 'none')) remaining--;
 		rateLimited = outcome === 'rate_limited';
 	}
-	return { filled, remaining, rateLimited };
+	return { filled, remaining, rateLimited, unread: false };
 }
 
 function extendWalkedSpan(

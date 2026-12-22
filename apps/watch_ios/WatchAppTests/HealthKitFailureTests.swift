@@ -13,12 +13,25 @@ import CoreLocation
 /// host; the delegate method is a one-line call into it.
 final class HealthKitFailureTests: XCTestCase {
 
-    /// Run the one main-queue hop `handleSessionFailure` / `reset` post. The
-    /// queue is FIFO, so this block cannot run before theirs.
-    private func drainMainQueue() {
-        let drained = expectation(description: "main queue drained")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 1)
+    /// A manager whose `reset` / `handleSessionFailure` publish inline, so the
+    /// state they post is readable on the next line. Waiting for the real
+    /// main queue instead made the result depend on the machine: a one-second
+    /// wait for it expired on a loaded CI runner.
+    private func inlineManager() -> HealthKitManager {
+        let hk = HealthKitManager()
+        hk.publishOnMain = { $0() }
+        return hk
+    }
+
+    func testProductionPublishesOnTheMainQueueNotInline() {
+        let hk = HealthKitManager()
+        hk.currentBPM = 142
+        var ran = false
+        hk.publishOnMain { ran = true }
+        XCTAssertFalse(ran, "the default hop must stay asynchronous: HealthKit calls back off the main thread")
+
+        hk.handleSessionFailure()
+        XCTAssertEqual(hk.currentBPM, 142, "published state changes only on the main queue's next turn")
     }
 
     private let base = Date()
@@ -49,12 +62,11 @@ final class HealthKitFailureTests: XCTestCase {
     // MARK: - The live reading
 
     func testFailureClearsTheFrozenReadingAndSaysSo() {
-        let hk = HealthKitManager()
+        let hk = inlineManager()
         hk.currentBPM = 142
         hk.averageBPM = 138
 
         hk.handleSessionFailure()
-        drainMainQueue()
 
         XCTAssertNil(hk.currentBPM, "a frozen plausible number is worse than no number")
         XCTAssertNil(hk.averageBPM)
@@ -76,7 +88,7 @@ final class HealthKitFailureTests: XCTestCase {
 
         hk.handleSessionFailure()
 
-        // Deliberately no drain: HealthKit calls back on its own queue while
+        // Deliberately the real hop, left unrun: HealthKit calls back on its own queue while
         // stop() reads the summary synchronously, so a guard that only takes
         // effect after the hop can land after the run has been stamped.
         XCTAssertNil(hk.summaryAverageBPM)
@@ -90,13 +102,12 @@ final class HealthKitFailureTests: XCTestCase {
     }
 
     func testResetClearsTheFailureForTheNextRun() {
-        let hk = HealthKitManager()
+        let hk = inlineManager()
         hk.averageBPM = 138
         hk.handleSessionFailure()
-        drainMainQueue()
+        XCTAssertTrue(hk.heartRateUnavailable)
 
         hk.reset()
-        drainMainQueue()
 
         XCTAssertFalse(hk.sessionDidFail)
         XCTAssertFalse(hk.heartRateUnavailable)
