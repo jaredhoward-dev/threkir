@@ -831,7 +831,8 @@ to `ok` when the run has chosen the course by then.
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
-It is one line under the chips, "You also ran {course} in {time}", with an
+It is one line under the chips, "You also ran {course} in {time}", the course
+by its short name when it has one, with an
 **Add to board** button and "Only you can see this time." beneath. Pressing
 the button calls `claim_park_course_effort` (a POST: the function writes, so
 it never takes `{ get: true }`), takes the time off the line at once with the
@@ -887,8 +888,9 @@ readers share one rule with the public ones.
 state stays a chip, and an `unclaimed` time is a line under the chips, "You
 also ran <course> in <time>", with "Not on the board" beneath it and an
 outlined **Add to board** button. The line uses the course's short name when
-it has one (issue #1661 § 5), as the chips do; web's line still uses the full
-name. The
+it has one (issue #1661 § 5), as the chips do, and so does web's
+(`courseTimeLabel` in `course_claim.ts`, which names the chip, the line and
+the button's label alike). The
 button calls `ApiClient.claimParkCourseEffort`
 (`claim_park_course_effort`) and is disabled, with a spinner in its place,
 while a call for any line of that run is in flight, so a second tap sends

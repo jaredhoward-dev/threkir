@@ -638,12 +638,10 @@ const REGISTER: Record<string, Record<string, [number, LiteralRole]>> = {
 		'1A1A1A': [1, 'brand-mark'],
 	},
 	// The 1080x1080 share card: rasterised to a PNG, so no device theme
-	// reaches it. Ramp + ink measured by gradient_foreground_guard; the
-	// match pill is a fixed near-black scrim over the basemap whose ink
-	// (8.022:1) and hairline (4.111:1) are fixed with it.
+	// reaches it. Ramp + ink measured by gradient_foreground_guard.
 	'routes/runs/[id]/+page.svelte': {
 		C24E24: [1, 'gradient-stop'], A8426A: [1, 'gradient-stop'], '5B4B8A': [1, 'gradient-stop'],
-		FFFFFF: [1, 'fixed-canvas'], F3F1F7: [1, 'fixed-canvas'], A9A4B6: [1, 'fixed-canvas'],
+		FFFFFF: [1, 'fixed-canvas'],
 	},
 	// The @media print sheet: white paper, where a theme token resolves to
 	// the SCREEN theme and prints dark-on-dark. The amber was deepened from
@@ -1015,9 +1013,8 @@ test('the register is keyed on the hue, never on the CSS property', () => {
 	// would need a 12-entry allowlist duplicating the one above. This is the
 	// decision it deferred: because the register keys on (file, hue) and the
 	// scan reads every line whatever it declares, a border literal is an
-	// entry like any other. Both of the surviving border literals are
-	// registered, so there is one register and not two.
-	assert.equal(REGISTER['routes/runs/[id]/+page.svelte']?.A9A4B6?.[0], 1);
+	// entry like any other. The surviving border literal is registered, so
+	// there is one register and not two.
 	assert.equal(REGISTER['routes/login/+page.svelte']?.['334155']?.[0], 1);
 	// And the matcher itself has no property in it.
 	assert.deepEqual(literalsOn('\tborder: 1px solid #B5ADC3;'), ['B5ADC3']);

@@ -201,18 +201,6 @@ const OWED: Record<string, Owed[]> = {
 			why: 'the labelled Pace colours chip and its legend over a recorded track',
 		},
 	],
-	'routes/runs/[id]/+page.svelte': [
-		{
-			rule: 4,
-			still: /\.match-pill\s*\{\s*position:\s*absolute;\s*top:\s*12px;\s*inset-inline-start:\s*12px/,
-			why: "the map-match status and Re-match float in the map's top start corner, the corner RunMap's Pace colours chip takes",
-		},
-		{
-			rule: 4,
-			still: /\.segment-card\s*\{\s*position:\s*absolute;\s*inset-inline-start:\s*12px;\s*bottom:\s*12px/,
-			why: "the picked stretch's stats card floats in the map's bottom start corner, the corner RunMap's Replay button takes",
-		},
-	],
 	'lib/components/RouteBuilder.svelte': [
 		{
 			rule: 3,
@@ -595,6 +583,20 @@ test('what the sweep left against the rules is still there, and MapLibre\'s loca
 			`${path} adds MapLibre's GeolocateControl; the reader's place is the stack's round locate button (rule 3)`,
 		);
 	}
+});
+
+test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
+	const source = byPath.get('routes/runs/[id]/+page.svelte');
+	assert.ok(source);
+	const pane = source.indexOf('<aside class="stats-panel">');
+	const map = source.slice(source.indexOf('<main class="map-panel">'), source.indexOf('</main>'));
+	assert.ok(pane > 0 && map.includes('<RunMap'), 'the run page no longer has the map panel and info pane this test reads');
+	assert.doesNotMatch(map, /<(aside|section|button)\b/, 'the map panel holds the map and its empty state, nothing floating over them');
+	for (const id of ['run-match-status', 'run-segment-card']) {
+		assert.ok(source.indexOf(`data-testid="${id}"`) > pane, `${id} stands in the info pane`);
+	}
+	const style = source.slice(source.lastIndexOf('<style'));
+	assert.doesNotMatch(style, /\.(match-status|segment-card)\s*\{[^{}]*position:\s*(absolute|fixed)/, 'neither is positioned over the page');
 });
 
 test('no keyboard hint or other block is pinned to a tool map\'s bottom end corner, the credit\'s and the stack\'s (rules 1 and 7)', () => {

@@ -164,7 +164,7 @@ that rule, so nothing is claimed.
 | `/clubs/[slug]/events/new`, `/clubs/[slug]` | `CourseLinesMap` through `EventEditor` | as above | not measured on these pages: the same editor is measured on the event page | n/a | not read |
 | `/routes/[id]` | `RunMap` (recorded track) and the `CoursePreview3D` dialog | the track map keeps MapLibre's group and `wholeViewControl` (a recorded track is not a tool map); no Replay, no chip | 3D dialog met (e2e): `routes/course-preview-3d.spec.ts`; the track map has no stack | n/a | owed (rule 6) in the 3D dialog: Play and Save video are both filled once a video is ready |
 | `/share/route/[id]` | the same two | as `/routes/[id]` | 3D dialog met (e2e), same spec | n/a | owed (rule 6): a signed-out reader sees two filled sign-up buttons (the ask under the stats and the card at the foot) |
-| `/runs/[id]` | `RunMap` (recorded track, `animatable`, pace colours) and the 3D dialog | owed: the labelled Replay button and the Pace colours chip float over the track | 3D dialog not measured on this page (measured on `/routes/[id]`); the track map has no stack | n/a | owed (rule 4), the worst left: the map-match pill with Re-match is pinned to the map's top start corner, where the Pace colours chip also sits, and the picked stretch's stats card to the bottom start corner, where Replay also sits, so each pair overlaps when both show (read from the CSS, not seen in a browser) |
+| `/runs/[id]` | `RunMap` (recorded track, `animatable`, pace colours) and the 3D dialog | owed: the labelled Replay button and the Pace colours chip float over the track | 3D dialog not measured on this page (measured on `/routes/[id]`); the track map has no stack | n/a | met (rule 4, 2026-12-21): the map-match status with Re-match is a line under the key stats in the info pane, and the picked stretch's stats card opens at the top of the pane's Preview section, scrolled into view on a pick, with its Close button; nothing but `RunMap`'s own Replay and Pace colours stands over the track (`map_control_stack_guard.test.ts`; not seen in a browser) |
 | `/races/[id]` | the `CoursePreview3D` dialog (the page's own course is a still `RouteTrackPreview`) | met (guard) in the dialog | not measured on this page (measured on `/routes/[id]`) | n/a | rule 6 as the dialog above; the page not read |
 | `/segments/[id]` | `RunMap` (recorded track) | MapLibre's group and `wholeViewControl`, kept; no Replay, no chip | no stack | n/a | not read |
 | `/share/course/[region]/[park]/[course]` | `RunMap` (recorded track; no `courseJump`) | as `/segments/[id]` | no stack | n/a | owed (rule 6): a signed-out reader sees See the boards and the sign-up card, both filled |
@@ -174,10 +174,7 @@ Not map pages: the thumbnails on `/routes`, `/runs`, `/segments`, `/races`,
 the feed, a profile and a club are `TrackPreview` drawings or
 `StaticMapImage` stills, with no MapLibre map behind them.
 
-Left for the next round, worst first: `/runs/[id]`'s two corner overlaps
-(`routes/runs/[id]/+page.svelte`, `.match-pill` and `.segment-card`, against
-`RunMap.svelte`'s `.pace-control` and `.replay-btn`), which want the status
-and the stretch card in the info pane beside the map; the route builder's
+Left for the next round, worst first: the route builder's
 empty-state card and routing error over the canvas; the live tracker's
 `GeolocateControl` (a product choice: the stack's one locate seat is
 Re-centre, so the viewer's own place needs a seat or goes); and the three
