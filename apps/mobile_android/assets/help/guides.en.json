@@ -3751,7 +3751,11 @@
           },
           {
             "type": "p",
-            "text": "You are asked during setup: tapping **Next** on the **Location access** page opens your phone's own prompt. If you decline, the app tells you so and offers **Open settings**. If you still haven't allowed it when you tap **START**, your phone may ask again."
+            "text": "You are asked during setup: tapping **Next** on the **Location access** page opens your phone's own prompt. If you decline, the app tells you so and offers **Open settings**. If you still haven't answered when you tap **START**, your phone asks again."
+          },
+          {
+            "type": "p",
+            "text": "If location is off or blocked when you tap **START**, the app shows **Start without GPS?** with three choices: **Record time only** starts a run with no map, distance or pace, **Open settings** lets you fix it first, and **Cancel** goes back. While GPS is still searching you can start straight away, or tap **Running indoors?** on the run screen to record an indoor run with GPS off."
           }
         ]
       },
@@ -3766,23 +3770,23 @@
             "type": "steps",
             "items": [
               "In the prompt, leave **Precise** selected and tap **While using the app**.",
-              "Before your first run the app shows **Allow location all the time**. Tap **Open settings**.",
+              "On the run screen, tap the warning line, which reads something like **1 thing limits this run**. Under **Allow location all the time**, tap **Open settings**.",
               "Under **Permissions**, tap **Location** and choose **Allow all the time**, then go back to the app."
             ]
           },
           {
             "type": "p",
-            "text": "If you tap **Start anyway**, the run records normally while the app is on screen. With the screen off or another app open, Android may stop sending your location: the clock keeps running and nothing already recorded is lost, but distance covered while you were away is not counted. When that happens, a message starting **Tracking paused while you were away** appears as you come back, with a **Settings** button."
+            "text": "If you skip this, the run records normally while the app is on screen. With the screen off or another app open, Android may stop sending your location: the clock keeps running and nothing already recorded is lost, but distance covered while you were away is not counted. When that happens, a message starting **Tracking paused while you were away** appears as you come back, with a **Settings** button."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "The reminder before a run appears once. It comes back only if you allowed all the time and that access was later removed, for example by Android resetting the permissions of apps you haven't opened in a while."
+            "text": "Each item on that list has **Don't remind me**, which hides it. The all-the-time item comes back only if you allowed all the time and that access was later removed, for example by Android resetting the permissions of apps you haven't opened in a while."
           },
           {
             "type": "list",
             "items": [
-              "**Approximate** location is too rough to measure a run: you will see **Approximate location — distance paused** for the whole run.",
+              "**Approximate** location is too rough to measure a run: you will see **Approximate location — distance paused** for the whole run. Before you start, the run screen warns you that precise location is off, with **Allow** or **Open settings** to fix it.",
               "**Only this time** works for the run you are about to start, and you are asked again next time.",
               "**Don't allow** leaves runs with time and steps only."
             ]
@@ -3815,7 +3819,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Some Android phones (Samsung, Xiaomi, OnePlus and others) put apps to sleep to save battery, which can stop a long run recording with the screen off, even with **Allow all the time**. Before your first run the app shows **Keep recording alive in the background** once: tap **Open settings** and exclude Threkir from battery optimisation. If you tapped **Not now**, open the app's page in your phone's Settings, tap **Battery** and choose **Unrestricted**. The names differ a little from one phone maker to another."
+            "text": "Some Android phones (Samsung, Xiaomi, OnePlus and others) put apps to sleep to save battery, which can stop a long run recording with the screen off, even with **Allow all the time**. The same list on the run screen shows **Keep recording alive in the background**: tap **Open settings** and exclude Threkir from battery optimisation. If you tapped **Don't remind me**, open the app's page in your phone's Settings, tap **Battery** and choose **Unrestricted**. The names differ a little from one phone maker to another."
           }
         ]
       },

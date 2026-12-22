@@ -3751,7 +3751,11 @@
           },
           {
             "type": "p",
-            "text": "Du wirst bei der Einrichtung gefragt: Auf der Seite **Standortzugriff** öffnet ein Tippen auf **Weiter** die Abfrage deines Handys. Lehnst du ab, sagt dir die App das und bietet **Einstellungen öffnen** an. Hast du den Zugriff noch nicht erlaubt, wenn du auf **START** tippst, fragt dein Handy möglicherweise erneut."
+            "text": "Du wirst bei der Einrichtung gefragt: Auf der Seite **Standortzugriff** öffnet ein Tippen auf **Weiter** die Abfrage deines Handys. Lehnst du ab, sagt dir die App das und bietet **Einstellungen öffnen** an. Hast du noch nicht geantwortet, wenn du auf **START** tippst, fragt dein Handy noch einmal."
+          },
+          {
+            "type": "p",
+            "text": "Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Pace, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne GPS aufzuzeichnen."
           }
         ]
       },
@@ -3766,23 +3770,23 @@
             "type": "steps",
             "items": [
               "Lass in der Abfrage **Genau** ausgewählt und tippe auf **Während der Nutzung der App**.",
-              "Vor deinem ersten Lauf zeigt die App **Standort immer zulassen**. Tippe auf **Einstellungen öffnen**.",
+              "Tippe auf dem Laufbildschirm auf die Warnzeile, die zum Beispiel **1 Einschränkung für diesen Lauf** lautet. Tippe unter **Standort immer zulassen** auf **Einstellungen öffnen**.",
               "Tippe unter **Berechtigungen** auf **Standort**, wähle **Immer zulassen** und kehre dann zur App zurück."
             ]
           },
           {
             "type": "p",
-            "text": "Tippst du auf **Trotzdem starten**, zeichnet der Lauf ganz normal auf, solange die App im Vordergrund ist. Bei ausgeschaltetem Bildschirm oder in einer anderen App sendet Android deinen Standort möglicherweise nicht mehr: Die Uhr läuft weiter und nichts bereits Aufgezeichnetes geht verloren, aber die Distanz, die du in der Zeit zurücklegst, wird nicht gezählt. In dem Fall erscheint bei deiner Rückkehr eine Meldung, die mit **Die Aufzeichnung pausierte, während du weg warst** beginnt, mit einer Schaltfläche **Einstellungen**."
+            "text": "Überspringst du das, zeichnet der Lauf ganz normal auf, solange die App im Vordergrund ist. Bei ausgeschaltetem Bildschirm oder in einer anderen App sendet Android deinen Standort möglicherweise nicht mehr: Die Uhr läuft weiter und nichts bereits Aufgezeichnetes geht verloren, aber die Distanz, die du in der Zeit zurücklegst, wird nicht gezählt. In dem Fall erscheint bei deiner Rückkehr eine Meldung, die mit **Die Aufzeichnung pausierte, während du weg warst** beginnt, mit einer Schaltfläche **Einstellungen**."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Der Hinweis vor einem Lauf erscheint einmal. Er kommt nur zurück, wenn du den Zugriff immer erlaubt hattest und dieser später entfernt wurde, zum Beispiel weil Android die Berechtigungen von Apps zurücksetzt, die du länger nicht geöffnet hast."
+            "text": "Jeder Eintrag in dieser Liste hat **Nicht mehr erinnern**; damit blendest du ihn aus. Der Eintrag zum Standort kommt nur zurück, wenn du den Zugriff immer erlaubt hattest und dieser später entfernt wurde, zum Beispiel weil Android die Berechtigungen von Apps zurücksetzt, die du länger nicht geöffnet hast."
           },
           {
             "type": "list",
             "items": [
-              "Mit **Ungefähr** ist der Standort zu grob, um einen Lauf zu messen: Du siehst den ganzen Lauf über **Ungefährer Standort — Distanz pausiert**.",
+              "Mit **Ungefähr** ist der Standort zu grob, um einen Lauf zu messen: Du siehst den ganzen Lauf über **Ungefährer Standort — Distanz pausiert**. Vor dem Start warnt dich der Laufbildschirm, dass der genaue Standort aus ist, und bietet **Erlauben** oder **Einstellungen öffnen** an.",
               "**Nur dieses Mal** gilt für den Lauf, den du gleich startest, und beim nächsten Mal wirst du erneut gefragt.",
               "Mit **Nicht zulassen** zeichnen Läufe nur Zeit und Schritte auf."
             ]
@@ -3815,7 +3819,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Manche Android-Handys (Samsung, Xiaomi, OnePlus und andere) versetzen Apps in den Ruhezustand, um Akku zu sparen. Das kann die Aufzeichnung eines langen Laufs bei ausgeschaltetem Bildschirm stoppen, selbst mit **Immer zulassen**. Vor deinem ersten Lauf zeigt die App einmal **Aufzeichnung im Hintergrund aktiv halten**: Tippe auf **Einstellungen öffnen** und nimm Threkir von der Akkuoptimierung aus. Hast du auf **Nicht jetzt** getippt, öffne die Seite der App in den Einstellungen deines Handys, tippe auf **Akku** und wähle **Nicht eingeschränkt**. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas."
+            "text": "Manche Android-Handys (Samsung, Xiaomi, OnePlus und andere) versetzen Apps in den Ruhezustand, um Akku zu sparen. Das kann die Aufzeichnung eines langen Laufs bei ausgeschaltetem Bildschirm stoppen, selbst mit **Immer zulassen**. Dieselbe Liste auf dem Laufbildschirm zeigt **Aufzeichnung im Hintergrund aktiv halten**: Tippe auf **Einstellungen öffnen** und nimm Threkir von der Akkuoptimierung aus. Hast du auf **Nicht mehr erinnern** getippt, öffne die Seite der App in den Einstellungen deines Handys, tippe auf **Akku** und wähle **Nicht eingeschränkt**. Die Bezeichnungen unterscheiden sich je nach Hersteller etwas."
           }
         ]
       },
