@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../health_consent_gate.dart';
 import '../adaptive_width.dart';
+import '../auth_change_aware.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
 import '../column_limits.dart';
@@ -27,6 +28,7 @@ import '../local_recipe_store.dart';
 import '../meal_template.dart';
 import '../nutrition_budget.dart';
 import '../nutrition_targets.dart';
+import '../offline_sync_store.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../water_days.dart';
@@ -134,7 +136,10 @@ const _waterUnitMl = 250;
 const _kRefreshTimeout = Duration(seconds: 25);
 
 class _NutritionScreenState extends State<NutritionScreen>
-    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
+    with
+        AutomaticKeepAliveClientMixin,
+        WidgetsBindingObserver,
+        AuthChangeAware<NutritionScreen> {
   /// This screen is a tab body of `fitness_hub_screen`'s `TabBarView`,
   /// which disposes the tabs either side of the visible one. Without this
   /// the whole arrival refresh — seven round trips — reran on every return
@@ -208,6 +213,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   @override
   void initState() {
     super.initState();
+    _accountId = widget.api?.userId;
     WidgetsBinding.instance.addObserver(this);
     _armMidnightRoll();
     widget.store.addListener(_onStoreChange);
@@ -291,10 +297,42 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (identical(oldWidget.api, widget.api)) return;
     _water.removeListener(_onWaterChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
+    _accountId = widget.api?.userId;
+    _reloadForAccount();
+  }
+
+  @override
+  ApiClient? get authApi => widget.api;
+
+  /// The account the saved meals and recipes on screen belong to.
+  String? _accountId;
+
+  /// The client is one object for every account, and this tab outlives a
+  /// sign-out, so what one account answered must not stand for the next.
+  @override
+  void onAuthUserChanged(String? userId) {
+    final departing = _accountId;
+    _accountId = userId;
+    // Sign-out wipes their files through other instances; these hold copies in
+    // memory. Rows made signed out are kept for the account that signs in.
+    if (departing != null) {
+      for (final store in <OfflineSyncStore>[_templateStore, _recipeStore]) {
+        unawaited(store.clear().catchError((Object e) {
+          debugPrint('nutrition_screen: ${store.debugLabel} clear failed: $e');
+        }));
+      }
+    }
+    _reloadForAccount();
+  }
+
+  void _reloadForAccount() {
+    setState(() {
+      _answeredDays.clear();
+      _dayTargets = null;
+      _dayExercise = null;
+      _weightKg = null;
+    });
     _loadWater();
-    _answeredDays.clear();
-    _dayTargets = null;
-    _dayExercise = null;
     _refresh();
   }
 
@@ -418,7 +456,9 @@ class _NutritionScreenState extends State<NutritionScreen>
   Future<void> _refresh() async {
     final api = widget.api;
     final gen = ++_refreshGen;
-    bool superseded() => gen != _refreshGen;
+    final account = api?.userId;
+    bool leftAccount() => api?.userId != account;
+    bool superseded() => gen != _refreshGen || leftAccount();
     if (api == null || api.userId == null) {
       _loadingDay = null;
       if (mounted) setState(() => _isOnline = false);
@@ -443,13 +483,16 @@ class _NutritionScreenState extends State<NutritionScreen>
           windowStart: trend.start,
           windowEnd: trend.end,
         );
+        if (leftAccount()) return;
         _answeredDays.addAll(trailingDates(day, 7));
         if (mounted) setState(() {});
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
         if (superseded()) return;
-        _weightKg = await api.fetchLatestBodyWeightKg();
+        final weightKg = await api.fetchLatestBodyWeightKg();
+        if (superseded()) return;
+        _weightKg = weightKg;
         final exercise = await readDayExercise(
-            api, diaryWindow(day) ?? _dayWindow, _weightKg);
+            api, diaryWindow(day) ?? _dayWindow, weightKg);
         if (superseded()) return;
         _dayExercise = (day: day, exercise: exercise);
         try {
@@ -469,8 +512,8 @@ class _NutritionScreenState extends State<NutritionScreen>
         }
         // The rings are what the page opens on, so the saved meals wait.
         if (mounted) setState(() {});
-        await _hydrateTemplates(api);
-        await _hydrateRecipes(api);
+        await _hydrateTemplates(api, leftAccount);
+        await _hydrateRecipes(api, leftAccount);
       }).timeout(_kRefreshTimeout);
       if (superseded()) return;
       _loadedDay = day;
@@ -526,7 +569,8 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// Best-effort: pull saved meal templates (with their items) and overlay the
   /// offline cache. A failure leaves the cache as-is (offline-first).
-  Future<void> _hydrateTemplates(ApiClient api) async {
+  Future<void> _hydrateTemplates(
+      ApiClient api, bool Function() leftAccount) async {
     try {
       final summaries = await api.fetchMealTemplates();
       final detailed = <({
@@ -552,6 +596,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
         ));
       }
+      if (leftAccount()) return;
       await _templateStore.replaceFromServer(detailed);
       if (_templateStore.hasPending) await _templateStore.syncWithServer(api);
     } catch (e) {
@@ -757,7 +802,8 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// Best-effort: pull saved recipes (with their ingredients) and overlay the
   /// offline cache. A failure leaves the cache as-is (offline-first).
-  Future<void> _hydrateRecipes(ApiClient api) async {
+  Future<void> _hydrateRecipes(
+      ApiClient api, bool Function() leftAccount) async {
     try {
       final summaries = await api.fetchRecipes();
       final detailed = <({
@@ -783,6 +829,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
         ));
       }
+      if (leftAccount()) return;
       await _recipeStore.replaceFromServer(detailed);
       if (_recipeStore.hasPending) await _recipeStore.syncWithServer(api);
     } catch (e) {

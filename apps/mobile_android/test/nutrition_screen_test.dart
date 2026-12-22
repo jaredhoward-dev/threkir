@@ -17,6 +17,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/diary_day.dart';
 import '../lib/local_food_store.dart';
+import '../lib/local_meal_template_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/nutrition_screen.dart';
 import '../lib/screens/settings_body_metrics_screen.dart';
@@ -1326,6 +1327,94 @@ void _diaryDayTests() {
     }
   });
 
+  testWidgets("one account's goal and read days do not stand for the next's",
+      (tester) async {
+    final f = await _store('account_switch_');
+    final api = _DiaryApi(runDaysAgo: 0);
+    try {
+      await tester.pumpWidget(_signedIn(api, f.store));
+      await _pumpUntil(
+          tester, () => tester.any(find.textContaining('/ 3285 kcal')),
+          describe: "the first account's goal");
+      expect(find.text(empty), findsNothing);
+
+      api.failFood = true;
+      api.switchTo(null);
+      await tester.pump();
+      api.switchTo('u2');
+      await _pumpUntil(tester, () => api.failedFoodReads > 0,
+          describe: "the second account's own read");
+      await _pumpUntil(tester, () => tester.any(find.text(loadFailed)),
+          describe: 'its failure to show');
+      expect(find.textContaining('/ 3285 kcal'), findsNothing);
+      expect(find.text('No food logged today'), findsNothing);
+      expect(find.text('0'), findsNothing);
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a read the last account left in flight answers nothing here',
+      (tester) async {
+    final f = await _store('account_late_');
+    final api = _DiaryApi(runDaysAgo: 0);
+    final today = _DiaryApi.isoAgo(0);
+    final late = api.heldFood[today] = Completer<void>();
+    try {
+      await tester.pumpWidget(_signedIn(api, f.store));
+      await tester.pump();
+      final next = api.heldFood[today] = Completer<void>();
+      api.switchTo('u2');
+      await tester.pump();
+      late.complete();
+      await tester.pump();
+      await pumpUntilStoreWritesSettle(tester);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      expect(find.text('No food logged today'), findsNothing);
+      expect(find.byType(ListSkeleton), findsOneWidget);
+      expect(api.activityReads, isEmpty);
+
+      next.complete();
+      await _pumpUntil(
+          tester, () => tester.any(find.textContaining('/ 3285 kcal')),
+          describe: "the new account's own goal");
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets("one account's saved meals leave with it", (tester) async {
+    final f = await _store('account_meals_');
+    final pp = Directory.systemTemp.createTempSync('nutrition_account_pp_');
+    PathProviderPlatform.instance = _FakePathProvider(pp);
+    await tester.runAsync(() async {
+      final saved = LocalMealTemplateStore();
+      await saved.init();
+      await saved.createLocal(name: 'Race morning', items: const []);
+      await saved.debugWritesSettled();
+    });
+    final api = _DiaryApi(runDaysAgo: 0)..failFood = true;
+    try {
+      await tester.pumpWidget(_signedIn(api, f.store));
+      await _pumpUntil(tester, () => tester.any(find.text('Race morning')),
+          describe: "the first account's saved meal");
+      api.switchTo(null);
+      await _pumpUntil(tester, () => !tester.any(find.text('Race morning')),
+          describe: 'the saved meal to go');
+      api.switchTo('u2');
+      await tester.pump();
+      expect(find.text('Race morning'), findsNothing);
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+      pp.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('the water count is per viewed day, not one shared counter',
       (tester) async {
     final f = await _store('day_water_');
@@ -1596,6 +1685,18 @@ class _DiaryApi extends ApiClient {
   final Set<String> failActivities = {};
   bool failFood = false;
   bool failProfile = false;
+
+  /// The signed-in account, changed on the one client as the app does it.
+  String? uid = 'u1';
+  final _authUsers = StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get authUserChanges => _authUsers.stream;
+
+  void switchTo(String? user) {
+    uid = user;
+    _authUsers.add(user);
+  }
   int failedFoodReads = 0;
 
   static String isoAgo(int daysAgo) => isoDateOf(noon(daysAgo));
@@ -1625,7 +1726,7 @@ class _DiaryApi extends ApiClient {
   ];
 
   @override
-  String? get userId => 'u1';
+  String? get userId => uid;
 
   @override
   Future<bool> fetchHealthDataConsented() async => true;
