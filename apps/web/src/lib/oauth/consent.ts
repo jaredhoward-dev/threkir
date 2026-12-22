@@ -4,6 +4,7 @@
 // request, the runner approves or denies it, and Auth redirects back to the
 // client. Every call goes through supabase-js with the runner's own session.
 
+import { DEFAULT_SITE_URL } from '#lib/core/site_url.ts';
 import type { AuthOAuthServerApi, OAuthGrant } from '@supabase/supabase-js';
 import type { MessageKey } from '../i18n/messages';
 import { dbError } from '../core/supabase_error';
@@ -102,30 +103,30 @@ const readings = (name: string, keepI = false): string[] => [
 /// The brand word in a skeleton, however its letters are spaced ("Chat GPT").
 const spaced = (word: string): string => [...skeleton(word)].join(' ?');
 
-const anyOf = (words: readonly string[]): string => `(?:${words.map((w) => skeleton(w)).join('|')})`;
+/// Any of the words in a space-separated list. One string, not an array: a
+/// quoted single word that is also an icon name pulls that icon into the font.
+const anyOf = (words: string): string => `(?:${words.split(' ').map((w) => skeleton(w)).join('|')})`;
 
 const START = '(?<!\\p{L})';
 const WORD_END = '(?!\\p{L})';
 
 /// The end of a brand word too short to match inside others: no letter
 /// follows, or a word apps add to a name.
-const END = `(?:${WORD_END}|(?=${anyOf([
-	'agent', 'ai', 'api', 'app', 'assistant', 'bot', 'chat', 'cloud', 'code', 'connector', 'desktop', 'grok', 'help',
-	'login', 'max', 'mcp', 'mobile', 'official', 'plugin', 'plus', 'pro', 'server', 'support', 'team', 'web',
-])}))`;
+const END = `(?:${WORD_END}|(?=${anyOf(
+	'agent ai api app assistant bot chat cloud code connector desktop grok help login max mcp mobile official plugin plus pro server support team web',
+)}))`;
 
 /// Claude matches inside any word but these: Claudette, Claudet, Claudel and
 /// their like are people's names.
-const CLAUDE = `${spaced('claude')}(?!${anyOf(['tte', 'ttes', 't', 'l', 'lle', 'au'])}${WORD_END})`;
+const CLAUDE = `${spaced('claude')}(?!${anyOf('tte ttes t l lle au')}${WORD_END})`;
 /// Jean-Claude, Marie-Claude and Saint-Claude are a person or a town, until
 /// the word goes on or a word for an assistant follows.
-const CLAUDE_NAMES = `${START}${anyOf(['jean', 'marie', 'saint'])} ?`;
-const ASSISTANT_WORD = `${START}${anyOf([
-	'agent', 'ai', 'assistant', 'bot', 'chat', 'chatbot', 'code', 'connector', 'desktop', 'gpt', 'llm', 'mcp',
-	'haiku', 'opus', 'sonnet',
-])}${WORD_END}`;
+const CLAUDE_NAMES = `${START}${anyOf('jean marie saint')} ?`;
+const ASSISTANT_WORD = `${START}${anyOf(
+	'agent ai assistant bot chat chatbot code connector desktop gpt llm mcp haiku opus sonnet',
+)}${WORD_END}`;
 /// Philanthropic, misanthropic and lycanthropic end in the other brand word.
-const ANTHROPIC = `(?<!${anyOf(['phil', 'mis', 'lyc'])})${spaced('anthropic')}`;
+const ANTHROPIC = `(?<!${anyOf('phil mis lyc')})${spaced('anthropic')}`;
 
 /// Dynamic client registration is open, so a client's name is whatever its
 /// registrant typed. A name claiming a brand we know, sent to a host that brand
@@ -136,7 +137,7 @@ const ANTHROPIC = `(?<!${anyOf(['phil', 'mis', 'lyc'])})${spaced('anthropic')}`;
 /// § Which apps can sign in.
 /// `literal` is matched with i and l kept apart.
 const BRANDS: ReadonlyArray<{ name: RegExp; literal?: RegExp; hosts: readonly string[]; complete: boolean }> = [
-	{ name: new RegExp(spaced('threkir'), 'u'), hosts: ['threkir.com'], complete: true },
+	{ name: new RegExp(spaced('threkir'), 'u'), hosts: [new URL(DEFAULT_SITE_URL).hostname], complete: true },
 	{
 		name: new RegExp(
 			`(?<!${CLAUDE_NAMES})${CLAUDE}|${CLAUDE}(?=\\p{L}|.*${ASSISTANT_WORD})|${ANTHROPIC}`,

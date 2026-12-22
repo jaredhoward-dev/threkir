@@ -184,7 +184,7 @@ test.describe('OAuth consent and connected apps', () => {
 		await ctx.close();
 	});
 
-	test('an app must be confirmed each time it returns to an address', async ({ browser }) => {
+	test('an app must be confirmed each time it returns to an address', async ({ browser, mockRoute }) => {
 		const second = 'https://second.example/callback';
 		const app = await registerClient('ChatGPT', [CALLBACK, second]);
 		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
@@ -192,7 +192,7 @@ test.describe('OAuth consent and connected apps', () => {
 		const page = await ctx.newPage();
 		const visits: URL[] = [];
 		for (const callback of [CALLBACK, second]) {
-			await page.route(`${callback}**`, async (route) => {
+			await mockRoute(page, `${callback}**`, async (route) => {
 				visits.push(new URL(route.request().url()));
 				await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
 			});
@@ -229,12 +229,13 @@ test.describe('OAuth consent and connected apps', () => {
 
 	test('with several connected apps a repeat request names none, survives no reload, and stops once an app is removed', async ({
 		browser,
+		mockRoute,
 	}) => {
 		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
 		await acceptCookieConsent(ctx);
 		const page = await ctx.newPage();
 		const visits: string[] = [];
-		await page.route(`${CALLBACK}**`, async (route) => {
+		await mockRoute(page, `${CALLBACK}**`, async (route) => {
 			visits.push(route.request().url());
 			await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
 		});
