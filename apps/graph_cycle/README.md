@@ -41,8 +41,9 @@ malformed body, and is a 400.
 infinite, never an edge removal — a hard filter can disconnect a buildable
 neighbourhood) plus a term in the candidate ranking. `quiet_strict` is the one
 hard mode, described below. No preference can deny a route: when the preferred
-search clears no candidate over the spur floor, the search repeats with no
-preference and that loop is served instead.
+search clears no candidate over the spur floor, or `quiet_strict` finds none
+within 15% of the length asked for, the search repeats with no preference and
+that loop is served instead.
 
 When — and only when — a preference was actually honoured, the response adds:
 
@@ -120,9 +121,13 @@ cross a busy road at a shared node, at most twice per loop:
 | quiet: `residential`, `living_street`, `unclassified`, alleys, footways, paths, tracks, cycleways | travelled |
 
 The two flags behind this sit in spare bits of the per-edge attribution byte, so
-the graph is no larger. It reports itself applied only for a loop wholly on
-quiet edges inside the cap. When there is none it falls back like every other
-preference and reports nothing; saying which rule was relaxed, the crossing
+the graph is no larger. Leaving a start on a busy road by one street and coming
+home by another counts as a crossing. A divided arterial is two busy nodes, so
+over and back is four crossings and no loop spans one under the cap of two.
+
+It reports itself applied only for a loop wholly on quiet edges, inside the cap
+and within 15% of the length asked for. When there is none it falls back to the
+unpreferenced search and reports nothing; saying which rule was relaxed, the crossing
 list and the search built for small quiet networks are later work on
 [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646). The
 wording for runners is "quiet streets", never "safe": the map has sidewalk data
