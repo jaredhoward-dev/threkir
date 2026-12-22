@@ -676,49 +676,26 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		expect(cursor).toBe('pointer');
 	});
 
-	test('keyboard shortcuts hint is visible on initial load', async ({ page }) => {
-		// The .shortcuts-hint affordance is the discoverability hook
-		// for power users. A regression that hid it removes the
-		// keyboard-power-user signal.
-		await page.goto('/routes/new');
-		await expect(page.locator('.shortcuts-hint')).toBeVisible({ timeout: 10_000 });
-	});
-
-	test('shortcuts hint does NOT overlap the "Click anywhere to start" card', async ({
+	test('the keyboard shortcuts are in the panel, and nothing but the stack stands in the canvas\'s end corner (issue #1631 rules 1, 3, 7)', async ({
 		page,
 	}) => {
-		// Field report: "the click anywhere to start modal is underneath
-		// another info modal in the bottom left." Both the empty-state
-		// onboarding card (.canvas-empty, z-index 5) and the keyboard
-		// shortcuts hint (.shortcuts-hint, z-index 10) used to live in the
-		// bottom-left corner, so the hint covered the onboarding card. The
-		// fix moves the hint to bottom-right. Assert the two boxes don't
-		// intersect so the regression can't silently come back.
 		await page.goto('/routes/new');
 		await waitForRouteBuilder(page);
+		await expect(page.locator('.shortcuts-hint')).toHaveCount(0);
 
-		const card = page.locator('.canvas-empty');
-		const hint = page.locator('.shortcuts-hint');
-		await expect(card).toBeVisible({ timeout: 10_000 });
-		await expect(hint).toBeVisible({ timeout: 10_000 });
+		const help = page.locator('details.help');
+		await help.locator('summary').click();
+		await expect(help.locator('li')).toHaveCount(9);
 
-		const cardBox = await card.boundingBox();
-		const hintBox = await hint.boundingBox();
-		expect(cardBox).not.toBeNull();
-		expect(hintBox).not.toBeNull();
-
-		const a = cardBox!;
-		const b = hintBox!;
-		const disjoint =
-			a.x + a.width <= b.x ||
-			b.x + b.width <= a.x ||
-			a.y + a.height <= b.y ||
-			b.y + b.height <= a.y;
-		expect(
-			disjoint,
-			`shortcuts hint ${JSON.stringify(b)} overlaps the empty-state ` +
-				`card ${JSON.stringify(a)} — they must not share the corner`,
-		).toBe(true);
+		const controls = page.getByTestId('route-builder-controls');
+		await expectStackSeat(controls);
+		const corner = await controls.evaluate((el) => {
+			const host = (el as HTMLElement).offsetParent as HTMLElement;
+			const frame = host.getBoundingClientRect();
+			const top = document.elementFromPoint(frame.right - 8, frame.bottom - 8);
+			return { inCredit: !!top?.closest('.maplibregl-ctrl-bottom-right'), onCanvas: top?.tagName === 'CANVAS' };
+		});
+		expect(corner.inCredit || corner.onCanvas, "the canvas's end corner holds the credit or the map, nothing over them").toBe(true);
 	});
 
 	test('builder.flyTo pans the map to the given point', async ({ page }) => {
