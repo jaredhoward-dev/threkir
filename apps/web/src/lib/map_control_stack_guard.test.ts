@@ -200,27 +200,6 @@ const OWED: Record<string, Owed[]> = {
 			why: 'the labelled Pace colours chip and its legend over a recorded track',
 		},
 	],
-	'routes/share/course/[region]/[park]/[course]/+page.svelte': [
-		{
-			rule: 6,
-			still: /class="btn btn-primary" href=\{appHref\}[\s\S]*class="btn btn-primary"\s+href="\/login\?signup=1/,
-			why: 'a signed-out reader sees two filled buttons, See the boards and the sign-up card; which one leads is a conversion choice',
-		},
-	],
-	'routes/share/route/[id]/+page.svelte': [
-		{
-			rule: 6,
-			still: /class="btn btn-primary btn-sm" href="\/login\?signup=1"[\s\S]*class="btn btn-primary" href="\/login\?signup=1"/,
-			why: 'a signed-out reader sees two filled sign-up buttons, the ask under the stats and the card at the foot',
-		},
-	],
-	'lib/components/CoursePreview3D.svelte': [
-		{
-			rule: 6,
-			still: /class="btn btn-primary preview-play"[\s\S]*class="btn btn-primary btn-sm preview-video"/,
-			why: 'Play and Save video are both filled once a video is ready',
-		},
-	],
 };
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
@@ -754,6 +733,24 @@ test("the route builder's notes stand in the form column, and nothing but the bu
 		for (const block of blocks) assert.doesNotMatch(block, /position:\s*(absolute|fixed)/, `.${rule} floats again`);
 	}
 	assert.doesNotMatch(builder, /draw-hint|routing-indicator|calculatingRoute|routeBuilder\.drawHint/, 'RouteBuilder draws a status pill over the canvas again');
+});
+
+test('a share page and the 3D preview each show one filled button (rule 6)', () => {
+	for (const path of ['routes/share/course/[region]/[park]/[course]/+page.svelte', 'routes/share/route/[id]/+page.svelte']) {
+		const source = byPath.get(path);
+		assert.ok(source);
+		const card = source.match(/<section class="signup-cta"[\s\S]*?<\/section>/);
+		assert.ok(card, `${path} has no sign-up card to read`);
+		assert.match(card[0], /class="btn btn-outline"/, `${path}: the sign-up card at the foot repeats the offer, outlined`);
+		assert.doesNotMatch(card[0], /btn-primary/, `${path}: the sign-up card is filled beside the filled action under the title`);
+	}
+	assert.match(byPath.get('routes/share/course/[region]/[park]/[course]/+page.svelte') ?? '', /class="btn btn-primary" href=\{appHref\}/);
+	assert.match(byPath.get('routes/share/route/[id]/+page.svelte') ?? '', /class="btn btn-primary btn-sm" href="\/login\?signup=1"/);
+	const preview = byPath.get('lib/components/CoursePreview3D.svelte');
+	assert.ok(preview);
+	const controls = preview.slice(preview.indexOf('<div class="preview-controls">'), preview.indexOf('<style'));
+	assert.equal(controls.match(/btn-primary/g)?.length, 1, 'the preview controls fill Play alone');
+	assert.match(controls, /class="btn btn-primary preview-play"/);
 });
 
 test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
