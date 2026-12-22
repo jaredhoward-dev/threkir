@@ -4,8 +4,8 @@
 ///
 /// Three readings, none needing a database: every string tools/list serves
 /// with every tool flag on; every line of code in this folder's sources, where
-/// the refusals and notices are written; and the messages the connector's
-/// migrations raise, which reach the assistant word for word.
+/// the refusals and notices are written; and every string in the SQL functions
+/// the connector reaches, whose refusals reach the assistant word for word.
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
@@ -19,7 +19,18 @@ const COMMERCE: ReadonlyArray<[string, RegExp]> = [
   ['subscription', /\bsubscri/i],
   ['paywall', /\bpaywall/i],
   ['price', /\bpric(e|es|ed|ing)\b/i],
-  ['paid plan', /\b(paid|free) (plan|tier|trial|version|account)s?\b/i],
+  ['paying', /\b(pay|pays|paying|paid)\b/i],
+  ['a free plan', /\bfree (plan|version|account)s?\b/i],
+  ['a tier', /\btiers?\b/i],
+  // A time trial is a run.
+  ['a trial', /(?<!\btime[ -])\btrials?\b/i],
+  ['membership', /\bmemberships?\b/i],
+  // Capitalised, as a plan's name: "distance plus moving time" is ordinary text.
+  ['Plus', /\bPlus\b/],
+  ['unlocking', /\bunlock/i],
+  ['buying', /\b(buy|buys|buying|bought)\b/i],
+  ['a cost', /\bcosts?\b/i],
+  ['a fee', /\bfees?\b/i],
   ['billing', /\b(billing|purchase|checkout)\b/i],
   ['an amount of money', /[$€£]\s?\d|\b\d+(\.\d+)?\s?(usd|eur|gbp|dollars?|euros?)\b/i],
 ];
@@ -166,27 +177,181 @@ Deno.test('no line of connector code names an assistant outside the allowlist, o
   assertEquals(problems, []);
 });
 
-Deno.test('no message a connector migration raises sells anything', async () => {
-  const dir = new URL('../../migrations/', import.meta.url);
-  const problems: string[] = [];
-  let messages = 0;
-  for await (const entry of Deno.readDir(dir)) {
-    if (!entry.isFile || !/_mcp_.*\.sql$/.test(entry.name)) continue;
-    const sql = await Deno.readTextFile(new URL(entry.name, dir));
-    for (const m of sql.matchAll(/raise exception\s+'((?:[^']|'')*)'/gi)) {
-      messages++;
-      for (const term of commerceIn(m[1])) problems.push(`${entry.name} mentions ${term}: ${m[1].slice(0, 80)}`);
+const SQL_TOKEN =
+  /(?<comment>--[^\n]*|\/\*[\s\S]*?\*\/)|(?<string>'(?:[^']|'')*')|(?<dollar>\$(?<tag>\w*)\$[\s\S]*?\$\k<tag>\$)|"[^"]*"|\w+|\s+|[\s\S]/g;
+
+/// Each `;`-ended statement of a migration without its comments. A function
+/// body is one dollar-quoted token, so a `;` inside it ends nothing.
+function statements(sql: string): string[] {
+  const out: string[] = [];
+  let current = '';
+  for (const m of sql.matchAll(SQL_TOKEN)) {
+    if (m[0] === ';') {
+      out.push(current.trim());
+      current = '';
+    } else current += m.groups!.comment ? ' ' : m[0];
+  }
+  out.push(current.trim());
+  return out;
+}
+
+/// The number of arguments in the parenthesised list `text` opens with, which
+/// tells overloads apart.
+function arity(text: string): number {
+  let depth = 0;
+  let commas = 0;
+  let any = false;
+  for (const m of text.matchAll(SQL_TOKEN)) {
+    if (m[0] === '(') depth++;
+    else if (m[0] === ')') {
+      if (--depth === 0) break;
+    } else if (m[0] === ',' && depth === 1) commas++;
+    else if (depth > 0 && m[0].trim() !== '') any = true;
+  }
+  return any ? commas + 1 : 0;
+}
+
+type SqlFunction = { file: string; text: string };
+
+/// Every function the migrations leave in the database, by name and then by
+/// argument count: a later create replaces an earlier one and a drop removes
+/// it, so text a newer migration has replaced is never read.
+function liveFunctions(files: Array<{ name: string; sql: string }>): Map<string, Map<number, SqlFunction>> {
+  const live = new Map<string, Map<number, SqlFunction>>();
+  const qualified = (name: string) => (name.includes('.') ? name : `public.${name}`).toLowerCase();
+  for (const { name: file, sql } of files) {
+    for (const text of statements(sql)) {
+      const created = text.match(/^create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*(?=\()/i);
+      if (created) {
+        const name = qualified(created[1]);
+        if (!live.has(name)) live.set(name, new Map());
+        live.get(name)!.set(arity(text.slice(created[0].length)), { file, text });
+        continue;
+      }
+      if (!/^drop\s+function\b/i.test(text)) continue;
+      for (const m of text.replace(/^drop\s+function\s+(if\s+exists\s+)?/i, '').matchAll(/([\w.]+)\s*(\([^)]*\))/g)) {
+        live.get(qualified(m[1]))?.delete(arity(m[2]));
+      }
     }
   }
-  assert(messages > 20, `read only ${messages} raised messages`);
-  assertEquals(problems, []);
+  return live;
+}
+
+/// The connector's functions wherever they are defined: each one the Edge
+/// Function calls or that carries the mcp_ prefix, and every function those
+/// call in turn, since a helper's refusal reaches the assistant the same way.
+function connectorFunctions(
+  live: Map<string, Map<number, SqlFunction>>,
+  called: Iterable<string>,
+): Map<string, SqlFunction[]> {
+  const reached = new Map<string, SqlFunction[]>();
+  const queue = [...called].map((n) => `public.${n}`);
+  for (const name of live.keys()) if (/\.mcp_/.test(name)) queue.push(name);
+  while (queue.length > 0) {
+    const name = queue.pop()!;
+    const defs = [...(live.get(name)?.values() ?? [])];
+    if (reached.has(name) || defs.length === 0) continue;
+    reached.set(name, defs);
+    for (const { text } of defs) {
+      for (const m of text.matchAll(/\b((?:public|private)\.\w+)\s*\(/gi)) queue.push(m[1].toLowerCase());
+    }
+  }
+  return reached;
+}
+
+/// Every string literal in a function, its body's comments left out. A refusal
+/// is a literal however it is raised: `raise exception '…'`, `using message =`,
+/// or a text column the Edge Function raises itself (mcp_log_manual_run).
+function sqlStrings(text: string): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(SQL_TOKEN)) {
+    const { string, dollar, tag } = m.groups!;
+    if (string) out.push(string.slice(1, -1).replaceAll("''", "'"));
+    else if (dollar) out.push(...sqlStrings(dollar.slice(tag.length + 2, -(tag.length + 2))));
+  }
+  return out;
+}
+
+function sqlProblems(functions: Map<string, SqlFunction[]>): string[] {
+  const problems: string[] = [];
+  for (const [name, defs] of functions) {
+    for (const { file, text } of defs) {
+      for (const s of sqlStrings(text)) {
+        const named = s.match(ASSISTANT);
+        if (named) problems.push(`${name} (${file}) names "${named[0]}": ${s.slice(0, 80)}`);
+        for (const term of commerceIn(s)) problems.push(`${name} (${file}) mentions ${term}: ${s.slice(0, 80)}`);
+      }
+    }
+  }
+  return problems;
+}
+
+Deno.test('no text in a connector SQL function, as last defined, names an assistant or sells anything', async () => {
+  const dir = new URL('../../migrations/', import.meta.url);
+  const names: string[] = [];
+  for await (const entry of Deno.readDir(dir)) if (entry.isFile && entry.name.endsWith('.sql')) names.push(entry.name);
+  const files = [];
+  for (const name of names.sort()) files.push({ name, sql: await Deno.readTextFile(new URL(name, dir)) });
+  const live = liveFunctions(files);
+
+  const index = await Deno.readTextFile(new URL('index.ts', HERE));
+  const called = new Set([...index.matchAll(/\.rpc\(\s*'(\w+)'/g)].map((m) => m[1]));
+  assert(called.size > 30, `found only ${called.size} functions the connector calls`);
+  for (const name of called) assert(live.get(`public.${name}`)?.size, `${name} is called but no migration defines it`);
+
+  const functions = connectorFunctions(live, called);
+  // A helper with no mcp_ prefix, in a migration whose name has none either.
+  assert(functions.has('private.plan_change_fields'), 'the functions a connector function calls went unread');
+  assertEquals(sqlProblems(functions), []);
+});
+
+Deno.test('the SQL reading follows calls, replacements and every way of raising', () => {
+  const problems = (...sqls: string[]) =>
+    sqlProblems(connectorFunctions(liveFunctions(sqls.map((sql, i) => ({ name: `${i}.sql`, sql }))), ['connector_entry']));
+  const fn = (name: string, body: string) =>
+    `create or replace function ${name}(p text default 'a, b') returns void language plpgsql as $$ begin ${body} end; $$;`;
+  const named = fn('public.mcp_a', "raise exception 'Ask Claude; it''s off.' using errcode = 'MCPF1';");
+  const clean = fn('public.mcp_a', "raise exception 'Ask a connected app.';");
+
+  assertEquals(problems(named).length, 1);
+  assertEquals(problems(named, clean), [], 'a replaced definition is not read');
+  assertEquals(problems(clean, named).length, 1, 'the latest definition is');
+  assertEquals(problems(named, 'drop function if exists public.mcp_a(text);'), [], 'nor a dropped one');
+  assertEquals(problems(named, 'drop function public.mcp_a(text, uuid);').length, 1, 'dropping another overload leaves it');
+  assertEquals(problems(fn('public.mcp_a', "raise exception using errcode = 'MCPF1', message = 'Upgrade first.';")).length, 1);
+  assertEquals(problems(fn('public.mcp_a', "return query select 'In ChatGPT'::text;")).length, 1);
+  assertEquals(problems(fn('public.mcp_a', "-- Claude's own\n null; /* Pro */")), [], 'comments are not text');
+  assertEquals(problems(fn('private.helper', "raise exception 'Claude';")), [], 'nothing of the connector calls it');
+  assertEquals(
+    problems(fn('private.helper', "raise exception 'Claude';"), fn('connector_entry', 'perform private.helper(p);')).length,
+    1,
+  );
 });
 
 Deno.test('the guard catches what it is for', () => {
-  for (const text of ['Needs Threkir Pro.', 'Upgrade to log more.', 'Only $5 a month', 'a paid plan', 'your subscription']) {
-    assert(commerceIn(text).length > 0, text);
-  }
-  for (const text of ['Protein in grams', 'a process', 'the free text', 'at most 50 plans a day', 'progress']) {
+  const sells: Record<string, string> = {
+    'Needs Threkir Pro.': 'Pro',
+    'A premium tool': 'premium',
+    'Upgrade to log more.': 'upgrade',
+    'your subscription': 'subscription',
+    'behind the paywall': 'paywall',
+    'the price of a plan': 'price',
+    'for paid accounts': 'paying',
+    'on the free plan': 'a free plan',
+    'on a higher tier': 'a tier',
+    'Start a trial': 'a trial',
+    'with a membership': 'membership',
+    'Needs Threkir Plus.': 'Plus',
+    'to unlock this tool': 'unlocking',
+    'Buy more calls': 'buying',
+    'at no extra cost': 'a cost',
+    'for a small fee': 'a fee',
+    'the billing page': 'billing',
+    'Only $5 a month': 'an amount of money',
+  };
+  for (const [text, term] of Object.entries(sells)) assertEquals(commerceIn(text), [term], text);
+  assertEquals(new Set(Object.values(sells)), new Set(COMMERCE.map(([name]) => name)), 'a word with no example');
+  for (const text of ['Protein in grams', 'a process', 'the free text', 'at most 50 plans a day', 'progress', 'a 5K time trial', 'distance plus moving time', 'feed', 'a frontier']) {
     assertEquals(commerceIn(text), [], text);
   }
   for (const text of ['Claude cannot see', 'in ChatGPT', 'made_by_claude']) assert(ASSISTANT.test(text), text);

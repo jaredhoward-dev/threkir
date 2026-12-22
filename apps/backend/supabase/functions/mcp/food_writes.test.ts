@@ -284,9 +284,9 @@ Deno.test('an unreadable time zone stops a food write before it happens, rather 
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
   const cases: Array<[string, string, string]> = [
     ['MCPV1', 'entry 2: calories must be from 0 to 10000', 'Nothing was logged: entry 2: calories must be from 0 to 10000'],
-    ['MCPF1', 'Logging food from Claude is not switched on.', 'not switched on'],
-    ['MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'health data consent'],
-    ['MCPL1', 'Claude can log at most 100 food entries a day; nothing was logged. Try again in 3 hour(s), or log it in Threkir.', 'at most 100 food entries a day'],
+    ['MCPF1', 'Logging food from a connected app is not switched on.', 'not switched on'],
+    ['MCPF1', 'Turn on health data consent in Threkir to log food from a connected app.', 'health data consent'],
+    ['MCPL1', 'Connected apps can log at most 100 food entries a day; nothing was logged. Try again in 3 hour(s), or log it in Threkir.', 'at most 100 food entries a day'],
   ];
   for (const [code, message, expected] of cases) {
     const { handler, calls } = setup({ fail: new FoodWriteError(code, message) });

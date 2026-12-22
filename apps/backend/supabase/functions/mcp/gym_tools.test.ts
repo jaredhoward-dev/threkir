@@ -204,7 +204,7 @@ Deno.test('a refusal is worded for Claude; an infrastructure failure is rethrown
   );
   assertEquals(refused.result.isError, true);
   assertStringIncludes(refused.result.content[0].text, 'The routine was not saved: exercise 1');
-  assertEquals(gymWriteErrorText(new GymWriteError('MCPN1', 'No gym routine Claude made.')), 'No gym routine Claude made.');
+  assertEquals(gymWriteErrorText(new GymWriteError('MCPN1', 'No gym routine a connected app made.')), 'No gym routine a connected app made.');
   assertEquals(gymWriteErrorText(new Error('42501')), null);
   assert(gymWriteFailure({ code: 'MCPP1', message: 'Public.' }, 'x') instanceof GymWriteError);
   assertEquals(gymWriteFailure({ code: '42501', message: 'secret detail' }, 'x').message, '42501');

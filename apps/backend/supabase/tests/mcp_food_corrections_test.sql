@@ -242,7 +242,7 @@ set local role mcp_connector;
 -- The inputs are health data behind the flag
 select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null with the food log flag off');
 select throws_ok($$ select mcp_delete_food_entry('3f000000-0000-4000-8000-00000000f001') $$,
-  'MCPF1', 'Logging food from Claude is not switched on.', 'no delete with the flag off');
+  'MCPF1', 'Logging food from a connected app is not switched on.', 'no delete with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_food_log';
 insert into private.mcp_food_deletions (entry_id, user_id, entry)
@@ -259,7 +259,7 @@ set local role mcp_connector;
 -- The inputs are health data behind the runner's consent
 select is(mcp_nutrition_targets((now() at time zone 'UTC')::date), null, 'null without health-data consent');
 select throws_ok($$ select mcp_update_food_entry('3f000000-0000-4000-8000-00000000f001', '{"calories":1}'::jsonb) $$,
-  'MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'no update without consent');
+  'MCPF1', 'Turn on health data consent in Threkir to log food from a connected app.', 'no update without consent');
 reset role;
 delete from auth.sessions where id = '3f000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;

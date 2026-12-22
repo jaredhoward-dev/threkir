@@ -93,7 +93,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Die App verliert den Zugriff sofort. Um sie wieder zu nutzen, verbinde sie erneut aus der App heraus.',
+					text: 'Die verbundene App verliert den Zugriff sofort. Um sie wieder zu nutzen, stelle die Verbindung in dieser App neu her, nicht in Threkir.',
 				},
 			],
 		},
