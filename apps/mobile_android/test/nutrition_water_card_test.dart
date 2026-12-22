@@ -111,6 +111,16 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the amount is read in words, not with its slash',
+      (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, _card(consumedMl: 750));
+    expect(_traversal(tester).first, 'Water\n0.75 L of 2.65 L');
+    await _pump(tester, _card(consumedMl: 750, targetMl: 0));
+    expect(_traversal(tester).first, 'Water\n0.75 L');
+    handle.dispose();
+  });
+
   testWidgets('a reached goal is said in words', (tester) async {
     await _pump(tester, _card(consumedMl: 2650));
     expect(find.text('Goal reached'), findsOneWidget);
@@ -168,7 +178,7 @@ void main() {
     }
     expect(_spoken(tester), isEmpty);
     await tester.pump(const Duration(seconds: 1));
-    expect(_spoken(tester), ['Water 2.75 / 2.65 L. Goal reached']);
+    expect(_spoken(tester), ['Water 2.75 L of 2.65 L. Goal reached']);
 
     await _pump(tester, _card(consumedMl: 2750, savedOnPhone: true));
     await tester.pump(const Duration(seconds: 1));
@@ -188,7 +198,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await _pump(tester, _card(consumedMl: 500));
     await tester.pump(const Duration(seconds: 1));
-    expect(_spoken(tester), ['Water 0.5 / 2.65 L']);
+    expect(_spoken(tester), ['Water 0.5 L of 2.65 L']);
   });
 
   testWidgets('loading a count or stepping to another day is not read out',
