@@ -91,7 +91,7 @@ import '../pre_run_status.dart'
         PlatformPreRunProbe,
         PreRunExtra,
         PreRunProbe,
-        ensureActivityRecognitionForIndoorRun;
+        requestActivityForStepDistance;
 import '../privacy.dart';
 import '../off_route_alert.dart';
 import '../orphaned_recording.dart';
@@ -2616,7 +2616,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     switch (choice) {
       case _NoGpsStartChoice.timeOnly:
         _timeOnlyChosen = true;
-        await ensureActivityRecognitionForIndoorRun();
+        await requestActivityForStepDistance(widget.preRunProbe);
         return true;
       case _NoGpsStartChoice.openSettings:
         try {

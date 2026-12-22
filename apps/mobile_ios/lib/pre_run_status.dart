@@ -97,9 +97,11 @@ PreRunRemedy? preRunRemedy(PreRunExtra extra, ph.PermissionStatus? status) {
 }
 
 /// Asks for Physical activity at the moment the runner chooses a run whose
-/// distance depends on it (an indoor run counts steps), while Android will
-/// still show the prompt. Returns the status afterwards, null when it could
-/// not be read. Fails soft: the choice stands whatever this returns.
+/// distance leans on the step counter (indoors, or time only), while Android
+/// will still show the prompt. Asked then rather than at every Start, because
+/// a GPS run records without it. Returns the status afterwards, null where it
+/// is not read (iOS asks for motion on first use) or the read failed. Never
+/// throws: the choice stands whatever this returns.
 Future<ph.PermissionStatus?> requestActivityForStepDistance(
     PreRunProbe probe) async {
   try {
@@ -112,20 +114,6 @@ Future<ph.PermissionStatus?> requestActivityForStepDistance(
   } catch (e) {
     debugPrint('Physical activity request for step distance failed: $e');
     return null;
-  }
-}
-
-/// Asks for Physical activity when the runner chooses a run that leans on the
-/// step counter for its distance: time only, or indoors. Asked then rather
-/// than at every Start, because a GPS run records without it. Android only,
-/// and it never throws: the run starts whatever the answer.
-Future<void> ensureActivityRecognitionForIndoorRun() async {
-  if (defaultTargetPlatform != TargetPlatform.android) return;
-  try {
-    if (await ph.Permission.activityRecognition.isGranted) return;
-    await ph.Permission.activityRecognition.request();
-  } catch (e) {
-    debugPrint('Physical activity request for an indoor run failed: $e');
   }
 }
 

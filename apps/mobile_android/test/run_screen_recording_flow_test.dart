@@ -9,8 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart'
-    show Permission;
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show MapControlSeat, StatTile;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
@@ -22,6 +21,8 @@ import '../lib/course_gates.dart' show CourseGate, GateSource;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/pre_run_status.dart'
+    show PlatformPreRunProbe, PreRunExtra, PreRunProbe;
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/race_finish.dart';
@@ -203,6 +204,26 @@ class _DeniedGeolocatorPlatform extends _FakeGeolocatorPlatform {
 }
 
 /// Geolocator fake whose grant can be taken away mid-test.
+/// The real probe with the extras faked: Physical activity not yet granted,
+/// and every request recorded.
+class _ExtrasProbe extends PlatformPreRunProbe {
+  final requested = <PreRunExtra>[];
+  bool requestThrows = false;
+
+  @override
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) async =>
+      extra == PreRunExtra.activityRecognition
+          ? ph.PermissionStatus.denied
+          : ph.PermissionStatus.granted;
+
+  @override
+  Future<ph.PermissionStatus> requestExtra(PreRunExtra extra) async {
+    requested.add(extra);
+    if (requestThrows) throw PlatformException(code: 'boom');
+    return ph.PermissionStatus.denied;
+  }
+}
+
 class _RevocableGeolocatorPlatform extends _FakeGeolocatorPlatform {
   bool revoked = false;
   int requests = 0;
@@ -1837,7 +1858,8 @@ void main() {
       await off.dispose();
     });
 
-    Future<_CapturingRunStore> pumpCapturing(WidgetTester tester) async {
+    Future<_CapturingRunStore> pumpCapturing(WidgetTester tester,
+        {PreRunProbe probe = const PlatformPreRunProbe()}) async {
       final runStore = _CapturingRunStore();
       await runStore.init(overrideDirectory: runsDir);
       final s = await makeStores();
@@ -1856,6 +1878,7 @@ void main() {
             training: s.training,
             heartRate: s.heartRate,
             treadmill: s.treadmill,
+            preRunProbe: probe,
           ),
         ),
       );
@@ -1886,21 +1909,15 @@ void main() {
     void mockAndroidPermissions({
       List<bool> rationale = const [],
       List<int>? requested,
-      bool activityGranted = true,
-      bool requestThrows = false,
     }) {
       final answers = [...rationale];
       mockMethodChannel('flutter.baseflow.com/permissions/methods',
           (call) async {
         switch (call.method) {
           case 'checkPermissionStatus':
-            return call.arguments == Permission.activityRecognition.value &&
-                    !activityGranted
-                ? 0
-                : 1;
+            return 1;
           case 'requestPermissions':
             requested?.addAll((call.arguments as List).cast<int>());
-            if (requestThrows) throw PlatformException(code: 'boom');
             return {for (final p in (call.arguments as List)) p: 0};
           case 'shouldShowRequestPermissionRationale':
             return answers.isEmpty ? false : answers.removeAt(0);
@@ -1980,13 +1997,15 @@ void main() {
         'a GPS Start requests neither notifications nor Physical activity',
         (tester) async {
       final requested = <int>[];
-      mockAndroidPermissions(requested: requested, activityGranted: false);
-      await pumpCapturing(tester);
+      mockAndroidPermissions(requested: requested);
+      final probe = _ExtrasProbe();
+      await pumpCapturing(tester, probe: probe);
 
       await tester.tap(find.text('START'));
       await tester.pump();
       await countIntoRecording(tester);
       expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(probe.requested, isEmpty);
       expect(requested, isEmpty,
           reason: 'Start asks one question at most, and with location '
               'granted it has none');
@@ -1997,23 +2016,22 @@ void main() {
     recordingWidgetTest(
         'Record time only asks for Physical activity, which measures that '
         'run, and starts whatever the answer', (tester) async {
-      final requested = <int>[];
-      mockAndroidPermissions(
-          requested: requested, activityGranted: false, requestThrows: true);
+      mockAndroidPermissions();
+      final probe = _ExtrasProbe()..requestThrows = true;
       final denied = _DeniedGeolocatorPlatform()
         ..answer = LocationPermission.deniedForever;
       GeolocatorPlatform.instance = denied;
-      await pumpCapturing(tester);
+      await pumpCapturing(tester, probe: probe);
 
       await tester.tap(find.text('START'));
       await tester.pump();
       // The location request and Android's rationale reads each take a turn.
       await tester.pump();
       await tester.pump();
-      expect(requested, isEmpty);
+      expect(probe.requested, isEmpty);
       await tester.tap(find.text('Record time only'));
       await tester.pump();
-      expect(requested, [Permission.activityRecognition.value]);
+      expect(probe.requested, [PreRunExtra.activityRecognition]);
       await countIntoRecording(tester);
       expect(find.byType(LiveRunMap), findsOneWidget);
 

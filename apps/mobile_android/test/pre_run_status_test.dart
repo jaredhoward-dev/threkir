@@ -1194,6 +1194,20 @@ void main() {
     test('a request that throws is caught, and reads as unknown', () async {
       expect(await requestActivityForStepDistance(_ThrowingProbe()), isNull);
     });
+
+    test('nothing is asked once Android will not prompt, or where the '
+        'status is not read', () async {
+      for (final status in [
+        ph.PermissionStatus.granted,
+        ph.PermissionStatus.permanentlyDenied,
+        null,
+      ]) {
+        final probe = _FakeProbe()
+          ..extras[PreRunExtra.activityRecognition] = status;
+        expect(await requestActivityForStepDistance(probe), status);
+        expect(probe.calls, isEmpty);
+      }
+    });
   });
 
   for (final state in ['link', 'armed', 'armed, no steps']) {
