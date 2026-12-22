@@ -119,29 +119,29 @@ void main() {
     });
   });
 
-  group('Preferences.backgroundLocationNudgeDismissed (#266)', () {
+  group("Preferences.preRunLimitDismissed('backgroundLocation') (#266)", () {
     test('defaults to false', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = Preferences();
       await prefs.init();
-      expect(prefs.backgroundLocationNudgeDismissed, isFalse);
+      expect(prefs.preRunLimitDismissed('backgroundLocation'), isFalse);
     });
 
     test('a dismissal persists across a fresh Preferences instance', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = Preferences();
       await prefs.init();
-      await prefs.setBackgroundLocationNudgeDismissed(true);
+      await prefs.setPreRunLimitDismissed('backgroundLocation', true);
 
       final reloaded = Preferences();
       await reloaded.init();
-      expect(reloaded.backgroundLocationNudgeDismissed, isTrue);
+      expect(reloaded.preRunLimitDismissed('backgroundLocation'), isTrue);
       expect(
         shouldNudgeBackgroundLocation(
           isAndroid: true,
           foregroundGranted: true,
           alwaysGranted: false,
-          alreadyDismissed: reloaded.backgroundLocationNudgeDismissed,
+          alreadyDismissed: reloaded.preRunLimitDismissed('backgroundLocation'),
         ),
         isFalse,
       );
@@ -152,9 +152,9 @@ void main() {
           {'background_location_nudge_dismissed': true});
       final prefs = Preferences();
       await prefs.init();
-      expect(prefs.backgroundLocationNudgeDismissed, isTrue);
-      await prefs.setBackgroundLocationNudgeDismissed(false);
-      expect(prefs.backgroundLocationNudgeDismissed, isFalse);
+      expect(prefs.preRunLimitDismissed('backgroundLocation'), isTrue);
+      await prefs.setPreRunLimitDismissed('backgroundLocation', false);
+      expect(prefs.preRunLimitDismissed('backgroundLocation'), isFalse);
     });
   });
 }

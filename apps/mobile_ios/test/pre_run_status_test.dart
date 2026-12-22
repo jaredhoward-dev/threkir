@@ -111,6 +111,9 @@ class _FakeProbe implements PreRunProbe {
 
   @override
   Future<void> openAppSettings() async => calls.add('openAppSettings');
+
+  @override
+  Future<void> openBatterySettings() async => calls.add('openBatterySettings');
 }
 
 /// A tile provider whose every tile fails to decode, as a dead tile server's
@@ -139,6 +142,8 @@ Future<void> _pump(
   List<Waypoint>? plannedRoute,
   NearbyCourseRead? nearbyCourses,
   Future<void> Function(ParkCourseListing course)? onRunCourse,
+  Set<PreRunExtra> dismissedLimits = const {},
+  Future<void> Function(PreRunExtra extra, bool dismissed)? onLimitDismissed,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -152,7 +157,9 @@ Future<void> _pump(
             courseWalkIn: courseWalkIn,
             plannedRoute: plannedRoute,
             nearbyCourses: nearbyCourses,
-            onRunCourse: onRunCourse)),
+            onRunCourse: onRunCourse,
+            dismissedLimits: dismissedLimits,
+            onLimitDismissed: onLimitDismissed)),
   ));
   await _settleChecks(tester);
 }
@@ -165,7 +172,10 @@ Widget _host(_FakeProbe probe,
         List<({double lat, double lng})>? courseWalkIn,
         List<Waypoint>? plannedRoute,
         NearbyCourseRead? nearbyCourses,
-        Future<void> Function(ParkCourseListing course)? onRunCourse}) =>
+        Future<void> Function(ParkCourseListing course)? onRunCourse,
+        Set<PreRunExtra> dismissedLimits = const {},
+        Future<void> Function(PreRunExtra extra, bool dismissed)?
+            onLimitDismissed}) =>
     CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -181,6 +191,8 @@ Widget _host(_FakeProbe probe,
             plannedRoute: plannedRoute,
             nearbyCourses: nearbyCourses,
             onRunCourse: onRunCourse,
+            dismissedLimits: dismissedLimits,
+            onLimitDismissed: onLimitDismissed,
             clock: (clock ?? _Clock()).call,
           ),
         ),
@@ -299,21 +311,40 @@ void main() {
 
   group('preRunRemedy', () {
     test('asks while Android will still prompt, then sends to settings', () {
-      expect(preRunRemedy(ph.PermissionStatus.denied), PreRunRemedy.request);
-      expect(preRunRemedy(ph.PermissionStatus.permanentlyDenied),
-          PreRunRemedy.openSettings);
-      expect(preRunRemedy(ph.PermissionStatus.restricted),
-          PreRunRemedy.openSettings);
+      for (final extra in [
+        PreRunExtra.activityRecognition,
+        PreRunExtra.notifications,
+      ]) {
+        expect(preRunRemedy(extra, ph.PermissionStatus.denied),
+            PreRunRemedy.request);
+        expect(preRunRemedy(extra, ph.PermissionStatus.permanentlyDenied),
+            PreRunRemedy.openSettings);
+        expect(preRunRemedy(extra, ph.PermissionStatus.restricted),
+            PreRunRemedy.openSettings);
+      }
+    });
+
+    test('"Allow all the time" and the battery exemption are settings only',
+        () {
+      for (final extra in [
+        PreRunExtra.backgroundLocation,
+        PreRunExtra.batteryOptimisation,
+      ]) {
+        expect(preRunRemedy(extra, ph.PermissionStatus.denied),
+            PreRunRemedy.openSettings);
+      }
     });
 
     test('says nothing for a grant or an unread status', () {
-      for (final s in [
-        ph.PermissionStatus.granted,
-        ph.PermissionStatus.limited,
-        ph.PermissionStatus.provisional,
-        null,
-      ]) {
-        expect(preRunRemedy(s), isNull, reason: '$s');
+      for (final extra in PreRunExtra.values) {
+        for (final s in [
+          ph.PermissionStatus.granted,
+          ph.PermissionStatus.limited,
+          ph.PermissionStatus.provisional,
+          null,
+        ]) {
+          expect(preRunRemedy(extra, s), isNull, reason: '$extra $s');
+        }
       }
     });
   });
@@ -963,6 +994,31 @@ void main() {
         findsOneWidget);
   });
 
+  worstCaseTestWidgets('The idle warning line and its sheet',
+      (tester, locale) async {
+    final probe = _FakeProbe()
+      ..precise = false
+      ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+      ..extras[PreRunExtra.notifications] = ph.PermissionStatus.permanentlyDenied
+      ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.denied
+      ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(body: _host(probe)),
+    ));
+    await _settleChecks(tester);
+    final line = find.byKey(const ValueKey('pre-run-limits'));
+    expect(line, findsOneWidget);
+    expect(find.byKey(const ValueKey('pre-run-approximate')), findsOneWidget);
+    await tester.ensureVisible(line);
+    await tester.pump();
+    await tester.tap(line);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('pre-run-limit-batteryOptimisation')),
+        findsOneWidget);
+  });
+
   group('losses the run can start with', () {
     testWidgets('approximate location only offers settings', (tester) async {
       final probe = _FakeProbe()..precise = false;
@@ -971,19 +1027,86 @@ void main() {
       expect(find.text(_l10n.runPreciseLocationOff), findsOneWidget);
     });
 
-    testWidgets('Physical activity off says what is lost and asks',
-        (tester) async {
-      final probe = _FakeProbe()
-        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
-      await _pump(tester, probe);
-      final row = find.byKey(const ValueKey('pre-run-activityRecognition'));
-      expect(row, findsOneWidget);
-      expect(find.text(_l10n.runPreRunActivityOff), findsOneWidget);
-      await tester.tap(
-          find.descendant(of: row, matching: find.text(_l10n.runPreRunAllow)));
+    final line = find.byKey(const ValueKey('pre-run-limits'));
+
+    Future<void> openSheet(WidgetTester tester) async {
+      await tester.tap(line);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> tapInRow(
+        WidgetTester tester, PreRunExtra extra, String label) async {
+      final button = find.descendant(
+          of: find.byKey(ValueKey('pre-run-limit-${extra.name}')),
+          matching: find.text(label));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       await _settleChecks(tester);
+    }
+
+    testWidgets('approximate location stays its own line with no dismiss',
+        (tester) async {
+      final probe = _FakeProbe()..precise = false;
+      await _pump(tester, probe);
+      expect(line, findsNothing);
+      expect(find.text(_l10n.runPreRunDontRemind), findsNothing);
+    });
+
+    testWidgets('one line counts what limits the run and is a 48 dp button',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      expect(line, findsOneWidget);
+      expect(find.text(_l10n.runPreRunLimits(3)), findsOneWidget);
+      expect(find.text(_l10n.runPreRunActivityOff), findsNothing,
+          reason: 'the cards are gone: one line, then the sheet');
+      expect(tester.getSize(line).height, greaterThanOrEqualTo(48));
+      expect(
+          tester.getSemantics(find.text(_l10n.runPreRunLimits(3))),
+          matchesSemantics(
+            label: '3 things limit this run',
+            isButton: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            isFocusable: true,
+          ));
+      handle.dispose();
+    });
+
+    testWidgets('one thing reads in the singular', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      expect(find.text('1 thing limits this run'), findsOneWidget);
+    });
+
+    testWidgets('the sheet lists each limit with its fix', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      await openSheet(tester);
+      expect(find.text(_l10n.runPreRunActivityOff), findsOneWidget);
+      expect(find.text(_l10n.runBatteryOptHintBody), findsOneWidget);
+      expect(find.text(_l10n.runPreRunDontRemind), findsNWidgets(2));
+      await tapInRow(
+          tester, PreRunExtra.activityRecognition, _l10n.runPreRunAllow);
       expect(probe.calls, ['request:activityRecognition']);
-      expect(row, findsNothing);
+      expect(find.text(_l10n.runPreRunLimits(1)), findsOneWidget);
+
+      await openSheet(tester);
+      await tapInRow(
+          tester, PreRunExtra.batteryOptimisation, _l10n.runOpenSettings);
+      expect(probe.calls, ['request:activityRecognition', 'openBatterySettings']);
     });
 
     testWidgets('a final refusal turns Allow into Open settings',
@@ -992,17 +1115,81 @@ void main() {
         ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
         ..extraAfterRequest = ph.PermissionStatus.permanentlyDenied;
       await _pump(tester, probe);
-      final row = find.byKey(const ValueKey('pre-run-notifications'));
+      await openSheet(tester);
       expect(find.text(_l10n.runNotificationsOffHint), findsOneWidget);
-      await tester.tap(
-          find.descendant(of: row, matching: find.text(_l10n.runPreRunAllow)));
-      await _settleChecks(tester);
-      final settings =
-          find.descendant(of: row, matching: find.text(_l10n.runOpenSettings));
-      expect(settings, findsOneWidget);
-      await tester.tap(settings);
-      await _settleChecks(tester);
+      await tapInRow(tester, PreRunExtra.notifications, _l10n.runPreRunAllow);
+      await openSheet(tester);
+      await tapInRow(tester, PreRunExtra.notifications, _l10n.runOpenSettings);
       expect(probe.calls, ['request:notifications', 'openAppSettings']);
+    });
+
+    testWidgets('"Allow all the time" is listed only once location is granted',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..permission = LocationPermission.denied
+        ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.denied;
+      await _pump(tester, probe);
+      expect(line, findsNothing);
+      probe.permission = LocationPermission.whileInUse;
+      await tester.pump(kPreRunRecheckInterval);
+      await _settleChecks(tester);
+      expect(line, findsOneWidget);
+      await openSheet(tester);
+      expect(find.text(_l10n.runBackgroundLocationNudgeBody), findsOneWidget);
+      await tapInRow(
+          tester, PreRunExtra.backgroundLocation, _l10n.runOpenSettings);
+      expect(probe.calls, ['openAppSettings']);
+    });
+
+    testWidgets("Don't remind me stores the choice and drops the item",
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied
+        ..extras[PreRunExtra.batteryOptimisation] = ph.PermissionStatus.denied;
+      final stored = <(PreRunExtra, bool)>[];
+      await _pump(tester, probe,
+          onLimitDismissed: (extra, dismissed) async =>
+              stored.add((extra, dismissed)));
+      await openSheet(tester);
+      await tapInRow(
+          tester, PreRunExtra.notifications, _l10n.runPreRunDontRemind);
+      expect(stored, [(PreRunExtra.notifications, true)]);
+      expect(probe.calls, isEmpty);
+
+      await _pump(tester, probe,
+          dismissedLimits: const {PreRunExtra.notifications});
+      expect(find.text(_l10n.runPreRunLimits(1)), findsOneWidget);
+      await _pump(tester, probe, dismissedLimits: const {
+        PreRunExtra.notifications,
+        PreRunExtra.batteryOptimisation,
+      });
+      expect(line, findsNothing);
+    });
+
+    testWidgets('a preference that cannot be written leaves the page standing',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.notifications] = ph.PermissionStatus.denied;
+      await _pump(tester, probe,
+          onLimitDismissed: (_, __) async => throw StateError('disk full'));
+      await openSheet(tester);
+      await tapInRow(
+          tester, PreRunExtra.notifications, _l10n.runPreRunDontRemind);
+      expect(tester.takeException(), isNull);
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets(
+        'a dismissed "Allow all the time" is re-armed once it is seen granted',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.backgroundLocation] = ph.PermissionStatus.granted;
+      final stored = <(PreRunExtra, bool)>[];
+      await _pump(tester, probe,
+          dismissedLimits: const {PreRunExtra.backgroundLocation},
+          onLimitDismissed: (extra, dismissed) async =>
+              stored.add((extra, dismissed)));
+      expect(stored, [(PreRunExtra.backgroundLocation, false)]);
     });
 
     testWidgets('an unread permission is not reported', (tester) async {

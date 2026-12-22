@@ -4823,6 +4823,30 @@ abstract class AppLocalizations {
   /// **'Allow'**
   String get runPreRunAllow;
 
+  /// Idle Run page: the one warning line, a button, counting the things that cost this run something without stopping it (a permission that is off, battery optimisation). It opens a sheet listing each with its fix. Also the sheet's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} thing limits this run} other{{count} things limit this run}}'**
+  String runPreRunLimits(int count);
+
+  /// Idle Run page, warnings sheet: button that stops the app listing this item on this device until it is fixed
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t remind me'**
+  String get runPreRunDontRemind;
+
+  /// Idle Run page, warnings sheet (Android): title of the row for the Physical activity permission being off. Quote the permission's name as Android shows it in this language
+  ///
+  /// In en, this message translates to:
+  /// **'Physical activity is off'**
+  String get runPreRunActivityTitle;
+
+  /// Idle Run page, warnings sheet (Android): title of the row for notifications being off
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off'**
+  String get runPreRunNotificationsTitle;
+
   /// Title of the dialog shown at Stop when the run has no GPS fix and no step distance
   ///
   /// In en, this message translates to:

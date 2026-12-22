@@ -5825,8 +5825,6 @@ void main() {
       // Either action finishes onboarding; nothing is discarded by it.
       'screens/onboarding_screen.dart::l10n.onboardingLocationDeniedTitle': 1,
       // Recording nudges and prompts; none of them discards a run.
-      'screens/run_screen.dart::_l10n.runBackgroundLocationNudgeTitle': 1,
-      'screens/run_screen.dart::_l10n.runBatteryOptHintTitle': 1,
       'screens/run_screen.dart::_l10n.runLiveShareEndedTitle': 1,
       'screens/run_screen.dart::_l10n.runResumeDialogTitle': 1,
       // Asked before a no-GPS run starts; every choice leaves nothing to lose.

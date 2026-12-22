@@ -9,7 +9,9 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:ui_kit/ui_kit.dart';
 
+import '../background_location_nudge.dart';
 import '../backend_timeout.dart';
+import '../battery_optimisation_hint.dart';
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../live_course_timing.dart'
@@ -34,8 +36,11 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 ///
 /// A sliver, because the area it fills is "whatever the page has left": the
 /// map preview takes the rest of the viewport, and a blocked state centres
-/// its message there. Above it sit the warnings that cost the run something
-/// without stopping it (approximate location, Physical activity, notifications).
+/// its message there. Above it sits what costs the run something without
+/// stopping it: approximate location on a line of its own, because it costs
+/// the track, and one line counting the rest (Physical activity,
+/// notifications, "Allow all the time", battery optimisation), which opens a
+/// sheet with each one's fix and "Don't remind me".
 ///
 /// Layering (run_recording.md § Layering): this is L2 and L4 around an L1
 /// question. Every platform call is caught on its own, an unreadable answer is
@@ -69,6 +74,8 @@ class PreRunStatusSliver extends StatefulWidget {
     this.glanceCourses,
     this.nearbyCourses,
     this.onRunCourse,
+    this.dismissedLimits = const {},
+    this.onLimitDismissed,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
     this.clock = DateTime.now,
@@ -106,6 +113,14 @@ class PreRunStatusSliver extends StatefulWidget {
 
   /// Run this course: attaches the course the chip or its picker named.
   final Future<void> Function(ParkCourseListing course)? onRunCourse;
+
+  /// The limits the runner asked not to be reminded of on this device.
+  final Set<PreRunExtra> dismissedLimits;
+
+  /// Stores "Don't remind me" for a limit, and clears it once the limit is
+  /// seen fixed, so a later regression is said again.
+  final Future<void> Function(PreRunExtra extra, bool dismissed)?
+      onLimitDismissed;
 
   /// Space under the stage for whatever floats over the bottom of the page.
   final double bottomPadding;
@@ -280,7 +295,137 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     } else {
       _closePositions();
     }
+    if (shouldRearmBackgroundLocationNudge(
+      alwaysGranted: extras[PreRunExtra.backgroundLocation] ==
+          ph.PermissionStatus.granted,
+      alreadyDismissed:
+          widget.dismissedLimits.contains(PreRunExtra.backgroundLocation),
+    )) {
+      await _setDismissed(PreRunExtra.backgroundLocation, false);
+    }
   }
+
+  /// L4: a preference that cannot be written leaves the line as it was.
+  Future<void> _setDismissed(PreRunExtra extra, bool dismissed) async {
+    try {
+      await widget.onLimitDismissed?.call(extra, dismissed);
+    } catch (e) {
+      debugPrint('pre-run ${extra.name} reminder preference failed: $e');
+    }
+  }
+
+  /// What [extra] needs before it stops limiting the run, or null when it
+  /// limits nothing or the runner asked not to be reminded.
+  PreRunRemedy? _limitRemedy(PreRunExtra extra, PreRunGps gps) {
+    final status = _extras[extra];
+    final remedy = preRunRemedy(extra, status);
+    final dismissed = widget.dismissedLimits.contains(extra);
+    final shown = switch (extra) {
+      PreRunExtra.activityRecognition ||
+      PreRunExtra.notifications =>
+        !dismissed,
+      PreRunExtra.backgroundLocation => shouldNudgeBackgroundLocation(
+          isAndroid: status != null,
+          foregroundGranted: preRunWantsFixes(gps) && _permission != null,
+          alwaysGranted: remedy == null,
+          alreadyDismissed: dismissed,
+        ),
+      PreRunExtra.batteryOptimisation => shouldShowBatteryOptHint(
+          isAndroid: status != null,
+          alreadyShown: dismissed,
+        ),
+    };
+    return shown ? remedy : null;
+  }
+
+  Future<void> _openLimits(
+      List<({PreRunExtra extra, PreRunRemedy remedy})> limits) async {
+    try {
+      final l10n = AppLocalizations.of(context);
+      final choice =
+          await showModalBottomSheet<({PreRunExtra extra, PreRunRemedy? fix})>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (ctx) => SheetScaffold(
+          title: Text(l10n.runPreRunLimits(limits.length)),
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final limit in limits)
+                Padding(
+                  key: ValueKey('pre-run-limit-${limit.extra.name}'),
+                  padding: const EdgeInsets.only(top: AppSpace.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppMenuRow(
+                        icon: Icon(_limitIcon(limit.extra)),
+                        label: _limitTitle(l10n, limit.extra),
+                        description: _limitBody(l10n, limit.extra),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Wrap(
+                          alignment: WrapAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx)
+                                  .pop((extra: limit.extra, fix: null)),
+                              child: Text(l10n.runPreRunDontRemind),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(
+                                  (extra: limit.extra, fix: limit.remedy)),
+                              child: Text(limit.remedy == PreRunRemedy.request
+                                  ? l10n.runPreRunAllow
+                                  : l10n.runOpenSettings),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      final fix = choice.fix;
+      if (fix == null) {
+        await _setDismissed(choice.extra, true);
+      } else {
+        await _fixExtra(choice.extra, fix);
+      }
+    } catch (e) {
+      debugPrint('pre-run limits sheet failed: $e');
+    }
+  }
+
+  IconData _limitIcon(PreRunExtra extra) => switch (extra) {
+        PreRunExtra.activityRecognition => Icons.directions_walk,
+        PreRunExtra.notifications => Icons.notifications_off_outlined,
+        PreRunExtra.backgroundLocation => Icons.share_location,
+        PreRunExtra.batteryOptimisation => Icons.battery_saver,
+      };
+
+  String _limitTitle(AppLocalizations l10n, PreRunExtra extra) =>
+      switch (extra) {
+        PreRunExtra.activityRecognition => l10n.runPreRunActivityTitle,
+        PreRunExtra.notifications => l10n.runPreRunNotificationsTitle,
+        PreRunExtra.backgroundLocation => l10n.runBackgroundLocationNudgeTitle,
+        PreRunExtra.batteryOptimisation => l10n.runBatteryOptHintTitle,
+      };
+
+  String _limitBody(AppLocalizations l10n, PreRunExtra extra) =>
+      switch (extra) {
+        PreRunExtra.activityRecognition => l10n.runPreRunActivityOff,
+        PreRunExtra.notifications => l10n.runNotificationsOffHint,
+        PreRunExtra.backgroundLocation => l10n.runBackgroundLocationNudgeBody,
+        PreRunExtra.batteryOptimisation => l10n.runBatteryOptHintBody,
+      };
 
   void _openPositions() {
     if (_positions != null) return;
@@ -457,6 +602,8 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           // Android stops showing the prompt after a second refusal; the
           // next tap has to go to the app's settings instead.
           if (status.isPermanentlyDenied) return;
+        } else if (extra == PreRunExtra.batteryOptimisation) {
+          await widget.probe.openBatterySettings();
         } else {
           await widget.probe.openAppSettings();
         }
@@ -476,6 +623,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final gps = _gps;
+    final limits = [
+      for (final extra in PreRunExtra.values)
+        if (_limitRemedy(extra, gps) case final remedy?)
+          (extra: extra, remedy: remedy),
+    ];
     final warnings = <Widget>[
       if (preRunWantsFixes(gps) && _precise == false)
         _Warning(
@@ -485,23 +637,17 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           action: l10n.runOpenSettings,
           onAction: () => _act('app settings', widget.probe.openAppSettings),
         ),
-      for (final extra in PreRunExtra.values)
-        if (preRunRemedy(_extras[extra]) case final remedy?)
-          _Warning(
-            key: ValueKey('pre-run-${extra.name}'),
-            icon: switch (extra) {
-              PreRunExtra.activityRecognition => Icons.directions_walk,
-              PreRunExtra.notifications => Icons.notifications_off_outlined,
-            },
-            text: switch (extra) {
-              PreRunExtra.activityRecognition => l10n.runPreRunActivityOff,
-              PreRunExtra.notifications => l10n.runNotificationsOffHint,
-            },
-            action: remedy == PreRunRemedy.request
-                ? l10n.runPreRunAllow
-                : l10n.runOpenSettings,
-            onAction: () => _fixExtra(extra, remedy),
-          ),
+      if (limits.isNotEmpty)
+        ListCard.row(
+          key: const ValueKey('pre-run-limits'),
+          margin: const EdgeInsets.only(bottom: AppSpace.sm),
+          dense: true,
+          leading: const Icon(Icons.warning_amber_rounded),
+          title: l10n.runPreRunLimits(limits.length),
+          titleMaxLines: 4,
+          chevron: true,
+          onTap: () => _openLimits(limits),
+        ),
     ];
     return SliverMainAxisGroup(
       slivers: [

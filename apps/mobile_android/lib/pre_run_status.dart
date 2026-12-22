@@ -5,6 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:run_recorder/run_recorder.dart' show kDefaultAccuracyGateMetres;
 
+import 'battery_optimisation_hint.dart';
+
 /// What the idle Run page can say about GPS before a run starts.
 ///
 /// The three blocked states are the ones START would otherwise discover in a
@@ -58,24 +60,41 @@ bool preRunWantsFixes(PreRunGps gps) => switch (gps) {
       _ => true,
     };
 
-/// A permission the recording leans on beyond location, and what its absence
-/// costs. Android only: iOS asks for motion on first use and routes the run's
-/// lock-screen surface through a Live Activity rather than a notification.
-enum PreRunExtra { activityRecognition, notifications }
+/// Something the recording leans on beyond foreground location, and what its
+/// absence costs. Android only: iOS asks for motion on first use, routes the
+/// run's lock-screen surface through a Live Activity rather than a
+/// notification, and has no OEM app-killers.
+enum PreRunExtra {
+  activityRecognition,
+  notifications,
+  backgroundLocation,
+  batteryOptimisation,
+}
 
 /// What to offer for a missing [PreRunExtra]: the system prompt while Android
-/// will still show one, the app's settings page once it will not.
+/// will still show one, a settings page once it will not.
 enum PreRunRemedy { request, openSettings }
 
-/// The remedy for [status], or null when nothing is missing. An unread status
-/// (null) is not reported: the page only says what it knows.
-PreRunRemedy? preRunRemedy(ph.PermissionStatus? status) => switch (status) {
-      ph.PermissionStatus.denied => PreRunRemedy.request,
-      ph.PermissionStatus.permanentlyDenied ||
-      ph.PermissionStatus.restricted =>
-        PreRunRemedy.openSettings,
-      _ => null,
-    };
+/// The remedy for [extra] at [status], or null when nothing is missing. An
+/// unread status (null) is not reported: the page only says what it knows.
+/// "Allow all the time" and the battery exemption are only ever granted on a
+/// settings page.
+PreRunRemedy? preRunRemedy(PreRunExtra extra, ph.PermissionStatus? status) {
+  final remedy = switch (status) {
+    ph.PermissionStatus.denied => PreRunRemedy.request,
+    ph.PermissionStatus.permanentlyDenied ||
+    ph.PermissionStatus.restricted =>
+      PreRunRemedy.openSettings,
+    _ => null,
+  };
+  if (remedy == null) return null;
+  return switch (extra) {
+    PreRunExtra.backgroundLocation ||
+    PreRunExtra.batteryOptimisation =>
+      PreRunRemedy.openSettings,
+    PreRunExtra.activityRecognition || PreRunExtra.notifications => remedy,
+  };
+}
 
 /// The platform calls the idle Run page makes. Tests pass a fake.
 abstract class PreRunProbe {
@@ -95,6 +114,7 @@ abstract class PreRunProbe {
 
   Future<void> openLocationSettings();
   Future<void> openAppSettings();
+  Future<void> openBatterySettings();
 }
 
 /// The real probe.
@@ -147,11 +167,23 @@ class PlatformPreRunProbe implements PreRunProbe {
   ph.Permission _permission(PreRunExtra extra) => switch (extra) {
         PreRunExtra.activityRecognition => ph.Permission.activityRecognition,
         PreRunExtra.notifications => ph.Permission.notification,
+        PreRunExtra.backgroundLocation => ph.Permission.locationAlways,
+        PreRunExtra.batteryOptimisation =>
+          ph.Permission.ignoreBatteryOptimizations,
       };
 
+  /// The battery exemption cannot be read without declaring
+  /// `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, which Play restricts and the app
+  /// does not hold, so it reads as missing until the runner says not to be
+  /// reminded.
   @override
-  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) async =>
-      _android ? await _permission(extra).status : null;
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) async {
+    if (!_android) return null;
+    if (extra == PreRunExtra.batteryOptimisation) {
+      return ph.PermissionStatus.denied;
+    }
+    return _permission(extra).status;
+  }
 
   @override
   Future<ph.PermissionStatus> requestExtra(PreRunExtra extra) =>
@@ -166,4 +198,10 @@ class PlatformPreRunProbe implements PreRunProbe {
   Future<void> openAppSettings() async {
     await ph.openAppSettings();
   }
+
+  @override
+  Future<void> openBatterySettings() => openBatteryOptimisationExemption(
+        isAndroid: _android,
+        openAppSettingsFallback: openAppSettings,
+      );
 }

@@ -12,7 +12,7 @@ import 'package:core_models/core_models.dart'
         PlanWorkoutRow,
         RunElevationGainAccumulator;
 import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
+    show ValueListenable, kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
@@ -81,7 +81,8 @@ import '../cutoff_plan.dart';
 import '../live_cutoff_eta.dart';
 import '../off_route_flag.dart';
 import '../preferences.dart';
-import '../pre_run_status.dart' show PlatformPreRunProbe, PreRunProbe;
+import '../pre_run_status.dart'
+    show PlatformPreRunProbe, PreRunExtra, PreRunProbe;
 import '../privacy.dart';
 import '../off_route_alert.dart';
 import '../orphaned_recording.dart';
@@ -127,8 +128,6 @@ import '../nearby_courses.dart' show NearbyCourseRead, readNearbyCourses;
 import '../walk_in.dart' show DirectionsEnd;
 import '../long_course_rate.dart';
 import '../widgets/route_picker_sheet.dart';
-import '../background_location_nudge.dart';
-import '../battery_optimisation_hint.dart';
 import '../live_activity_bridge.dart';
 import '../lock_screen_route.dart';
 import '../lock_screen_step.dart';
@@ -158,7 +157,6 @@ import '../widgets/safety_nudge_banner.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/workout_execution_band.dart';
 import 'explore_screen.dart';
-import 'help_screen.dart';
 import '../widgets/activity_chips.dart';
 
 /// Whether the recording view should darken the live map's tiles to save
@@ -199,8 +197,8 @@ final ValueNotifier<bool> runIdleShowing = ValueNotifier<bool>(true);
 final ValueNotifier<bool> runCountdownShowing = ValueNotifier<bool>(false);
 
 /// Whether a start is under way but its countdown has not begun: the
-/// permission, GPS, background-location and battery checks (and a planned
-/// workout still loading) sit between the tap and the 3-2-1. The Run page
+/// location question (and a planned workout still loading) sits between
+/// the tap and the 3-2-1. The Run page
 /// still shows its start screen then, so the shell's docked Start reads this
 /// to say the start is pending rather than offering a second one.
 final ValueNotifier<bool> runStartPending = ValueNotifier<bool>(false);
@@ -468,7 +466,7 @@ enum _ScreenState { idle, countdown, recording, paused, finished }
 /// partial: continue the same run, finalize it as-is, or drop it.
 enum _ResumeChoice { resume, finish, discard }
 
-enum _GpsStartBlock { servicesOff, permissionDenied }
+enum _GpsStartBlock { servicesOff, permissionNeeded, permissionDenied }
 
 enum _NoGpsStartChoice { openSettings, timeOnly }
 
@@ -833,6 +831,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   bool _everHadGpsFix = false;
 
   bool _timeOnlyChosen = false;
+
+  /// The system's location prompt has been raised by a Start on this page.
+  bool _locationAsked = false;
 
   // Running elevation gain, updated incrementally as new waypoints arrive
   // in _onSnapshot. The naive O(n) rescan of the full track on every
@@ -2505,50 +2506,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  /// Ask for location + notification permissions; [_confirmStartWithoutGps]
-  /// judges the location result. Denying notifications only disables the
-  /// live lock-screen stats via [RunNotificationBridge].
-  Future<void> _maybeRequestPermission() async {
-    await Permission.location.request();
-    // POST_NOTIFICATIONS on Android 13+ — without this,
-    // NotificationManager.notify silently no-ops and the lock-screen stats
-    // never appear. Idempotent; skipped by the OS on older versions.
-    final notif = await Permission.notification.request();
-    // ACTIVITY_RECOGNITION is a runtime grant on Android 10+, and the step
-    // counter delivers nothing without it: steps, cadence and the indoor
-    // pedometer distance (L1a) were silently absent because nothing asked.
-    // The idle page says what is lost while it is off.
-    if (Platform.isAndroid) {
-      try {
-        await Permission.activityRecognition.request();
-      } catch (e) {
-        debugPrint('activity recognition request failed: $e');
-      }
-    }
-    // A denied notification permission used to be swallowed: the run still
-    // recorded but the live lock-screen notification never showed, with no
-    // explanation. Surface a one-time hint so the runner knows why (and that
-    // recording is unaffected). Android-only — iOS routes notifications
-    // differently and the live-notification bridge is a no-op there.
-    if (Platform.isAndroid &&
-        !notif.isGranted &&
-        !widget.preferences.notifDeniedHintShown) {
-      try {
-        await widget.preferences.setNotifDeniedHintShown();
-      } catch (e) {
-        debugPrint('setNotifDeniedHintShown failed: $e');
-      }
-      if (mounted) {
-        _showTopBanner(
-          _l10n.runNotificationsOffHint,
-          duration: const Duration(seconds: 6),
-          actionLabel: _l10n.runSettings,
-          onAction: () => openAppSettings(),
-        );
-      }
-    }
-  }
-
   /// A failed check does not block: the recorder's own error path still
   /// reports it.
   Future<_GpsStartBlock?> _gpsStartBlock() async {
@@ -2558,8 +2515,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         return _GpsStartBlock.servicesOff;
       }
       final p = await Geolocator.checkPermission();
-      if (p == LocationPermission.denied ||
-          p == LocationPermission.deniedForever) {
+      if (p == LocationPermission.denied) {
+        return _GpsStartBlock.permissionNeeded;
+      }
+      if (p == LocationPermission.deniedForever) {
         return _GpsStartBlock.permissionDenied;
       }
     } catch (e) {
@@ -2568,11 +2527,30 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return null;
   }
 
-  /// Only an explicit "Record time only" starts a run that can get no fix.
+  /// The one question a Start may ask. Location not yet answered gets the
+  /// system prompt, once per visit to the page; refusing it holds the start.
+  /// Location off or blocked gets this dialog, and only its "Record time
+  /// only" starts a run that can get no fix. Everything else that costs a run
+  /// something is said on the idle page's warning line, never here.
   Future<bool> _confirmStartWithoutGps() async {
     _timeOnlyChosen = false;
     final block = await _gpsStartBlock();
     if (block == null) return true;
+    if (block == _GpsStartBlock.permissionNeeded && !_locationAsked) {
+      _locationAsked = true;
+      try {
+        final answer = await Geolocator.requestPermission();
+        if (answer == LocationPermission.whileInUse ||
+            answer == LocationPermission.always) {
+          return true;
+        }
+        // Android answers "denied forever" without a prompt once it has
+        // stopped showing one, and a press that asked nothing has to.
+        if (answer != LocationPermission.deniedForever) return false;
+      } catch (e) {
+        debugPrint('Location request at Start failed: $e');
+      }
+    }
     if (!mounted) return false;
     // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
     final choice = await showDialog<_NoGpsStartChoice>(
@@ -2653,140 +2631,23 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return discard != true;
   }
 
-  /// Android 11+ only grants "while in use" from the initial dialog;
-  /// background recording needs "Allow all the time", which the OS
-  /// routes through app settings. If foreground location is granted but
-  /// background isn't, surface a one-tap deep-link to settings before the
-  /// run starts (persona #57). Non-blocking — the run proceeds either
-  /// way; recording still works while the app is on screen. Shows once:
-  /// a dismissal persists (issue #266) and only re-arms if always-on is
-  /// later granted then revoked. Returns false when the runner left for the
-  /// location guide or for Settings, so the start is abandoned rather than
-  /// the countdown and recording running out behind them; they tap START
-  /// again on their return.
-  Future<bool> _maybeNudgeBackgroundLocation() async {
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    if (!isAndroid) return true;
-    final foreground = await Permission.location.isGranted;
-    final always = await Permission.locationAlways.isGranted;
-    if (shouldRearmBackgroundLocationNudge(
-      alwaysGranted: always,
-      alreadyDismissed: widget.preferences.backgroundLocationNudgeDismissed,
-    )) {
-      try {
-        await widget.preferences.setBackgroundLocationNudgeDismissed(false);
-      } catch (e) {
-        debugPrint('clearBackgroundLocationNudgeDismissed failed: $e');
-      }
-    }
-    if (!shouldNudgeBackgroundLocation(
-      isAndroid: isAndroid,
-      foregroundGranted: foreground,
-      alwaysGranted: always,
-      alreadyDismissed: widget.preferences.backgroundLocationNudgeDismissed,
-    )) {
-      return true;
-    }
-    // Mark dismissed up front so a crash / early-dismiss can't re-trigger
-    // it on the next run — either dialog action is an informed choice, and
-    // the re-arm above restores the nudge if the permission later regresses.
+  /// L4: an unreadable preference reminds the runner of everything.
+  Set<PreRunExtra> _dismissedPreRunLimits() {
     try {
-      await widget.preferences.setBackgroundLocationNudgeDismissed(true);
+      return {
+        for (final extra in PreRunExtra.values)
+          if (widget.preferences.preRunLimitDismissed(extra.name)) extra,
+      };
     } catch (e) {
-      debugPrint('setBackgroundLocationNudgeDismissed failed: $e');
-    }
-    if (!mounted) return false;
-    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
-    final choice = await showDialog<_BackgroundLocationChoice>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.runBackgroundLocationNudgeTitle),
-        content: Text(_l10n.runBackgroundLocationNudgeBody),
-        actions: [
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(ctx, _BackgroundLocationChoice.readGuide),
-            child: Text(_l10n.infoTipReadGuide),
-          ),
-          TextButton(
-            onPressed: () =>
-                Navigator.pop(ctx, _BackgroundLocationChoice.startAnyway),
-            child: Text(_l10n.runStartAnyway),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(ctx, _BackgroundLocationChoice.openSettings),
-            child: Text(_l10n.runOpenSettings),
-          ),
-        ],
-      ),
-    );
-    switch (choice) {
-      case _BackgroundLocationChoice.readGuide:
-        if (mounted) await openGuide(context, 'location-permission');
-        return false;
-      case _BackgroundLocationChoice.openSettings:
-        try {
-          await openAppSettings();
-        } catch (e) {
-          debugPrint('openAppSettings (background location) failed: $e');
-        }
-        return false;
-      case _BackgroundLocationChoice.startAnyway:
-      case null:
-        return true;
+      debugPrint('pre-run reminder preferences failed: $e');
+      return const {};
     }
   }
 
-  /// One-time OEM battery-optimisation disclosure. Aggressive OEM app-killers
-  /// (Samsung Stamina, Xiaomi, OnePlus) freeze the recording foreground
-  /// service mid-run unless the app is exempted from battery optimisation,
-  /// silently truncating the run. Shown once, on the first START, with no
-  /// run-length gate. Surface a single dismissible hint
-  /// deep-linking to the battery-optimisation settings (App Info as the
-  /// fallback). Android-only and never a gate on the run itself. Returns
-  /// false when the runner went to Settings, so the start is abandoned
-  /// rather than recording behind the settings screen.
-  Future<bool> _maybeShowBatteryOptHint() async {
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    if (!shouldShowBatteryOptHint(
-      isAndroid: isAndroid,
-      alreadyShown: widget.preferences.batteryOptHintShown,
-    )) {
-      return true;
-    }
-    // Mark shown up front so a crash / early-dismiss can't re-trigger it on
-    // the next run — the hint is informational, once is enough.
-    try {
-      await widget.preferences.setBatteryOptHintShown();
-    } catch (e) {
-      debugPrint('setBatteryOptHintShown failed: $e');
-    }
-    if (!mounted) return false;
-    // single-flight: a start check; _beginCountdown's _startRequested drops a second Start.
-    final openSettings = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(_l10n.runBatteryOptHintTitle),
-        content: Text(_l10n.runBatteryOptHintBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(_l10n.runNotNow),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(_l10n.runOpenSettings),
-          ),
-        ],
-      ),
-    );
-    if (openSettings != true) return true;
-    await openBatteryOptimisationExemption(
-      isAndroid: isAndroid,
-      openAppSettingsFallback: openAppSettings,
-    );
-    return false;
+  Future<void> _setPreRunLimitDismissed(
+      PreRunExtra extra, bool dismissed) async {
+    await widget.preferences.setPreRunLimitDismissed(extra.name, dismissed);
+    if (mounted) setState(() {});
   }
 
   /// Where a runner with no route finds one. An extra over Start: a failure to
@@ -2986,23 +2847,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         return;
       }
     }
-    await _maybeRequestPermission();
-    if (!mounted) {
-      _startRequested = false;
-      return;
-    }
     final proceedWithoutGps = await _confirmStartWithoutGps();
     if (!mounted || !proceedWithoutGps) {
-      _startRequested = false;
-      return;
-    }
-    final proceed = await _maybeNudgeBackgroundLocation();
-    if (!mounted || !proceed) {
-      _startRequested = false;
-      return;
-    }
-    final proceedAfterBatteryHint = await _maybeShowBatteryOptHint();
-    if (!mounted || !proceedAfterBatteryHint) {
       _startRequested = false;
       return;
     }
@@ -5287,8 +5133,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// approximate only), so the map and GPS distance will be missing or far
   /// off while the clock still records. The in-app remedy has already been
   /// offered by the time this shows — the recorder asked iOS for temporary
-  /// full accuracy, and [_maybeRequestPermission]'s FINE + COARSE request is
-  /// Android 12+'s upgrade-to-precise prompt — so Settings is what is left.
+  /// full accuracy, and the FINE + COARSE location request is Android 12+'s
+  /// upgrade-to-precise prompt — so Settings is what is left.
   void _notifyPreciseLocationOff() {
     if (!mounted) return;
     _showTopBanner(
@@ -6855,6 +6701,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       glanceCourses: _glanceCourses,
                       nearbyCourses: _preRunCourseRead,
                       onRunCourse: _runNearbyCourse,
+                      dismissedLimits: _dismissedPreRunLimits(),
+                      onLimitDismissed: _setPreRunLimitDismissed,
                       bottomPadding: 8 + startArea,
                     ),
                   ),
@@ -9501,4 +9349,3 @@ PostLiveVisibilityAction postLiveVisibilityActionOnStop({
 
 enum _IdleOption { workout, guided, clearGuided, strategy, clearStrategy, live }
 
-enum _BackgroundLocationChoice { readGuide, startAnyway, openSettings }
