@@ -98,9 +98,11 @@ List<GymRunnerStep>? gymDraftSteps(Object? metadata) {
 ///
 /// The draft row's own sets say which exercise each completed step was: the
 /// runner writes them in step order, leaving out a step with no value a set
-/// row can hold. A completed step with no such row says nothing, so it fits
-/// only while the routine is untouched since the session started. Sets past
-/// the ones the snapshot covers (web's rewind leaves them) are ignored.
+/// row can hold. A distance alone leaves no row, so that step fits only while
+/// the routine is untouched since the session started. A step that should have
+/// a row and has none does not fit: web writes the snapshot before the sets,
+/// so a failed second write leaves a result nothing vouches for. Sets past the
+/// ones the snapshot covers (web's rewind leaves them) are ignored.
 ///
 /// Twin of `draftFitsSteps` in apps/web/src/lib/gym/gym_session_draft.ts.
 bool gymDraftFitsSteps(
@@ -120,13 +122,12 @@ bool gymDraftFitsSteps(
     final hasRow = _num(r['reps']) != null ||
         _num(r['weight_kg']) != null ||
         _num(r['duration_s']) != null;
-    final set = hasRow && logged < loggedSets.length ? loggedSets[logged] : null;
-    if (hasRow) logged++;
-    if (set == null) {
+    if (!hasRow) {
       if (changedSinceStart) return false;
       continue;
     }
-    final name = set['exercise_name'];
+    if (logged >= loggedSets.length) return false;
+    final name = loggedSets[logged++]['exercise_name'];
     if (normaliseExerciseName(name is String ? name : '') != stepKeys[i]) {
       return false;
     }

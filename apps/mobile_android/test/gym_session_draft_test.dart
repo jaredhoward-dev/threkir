@@ -107,10 +107,10 @@ void main() {
               ['squat', 'squat', 'row', 'curl']),
           isTrue,
           reason: 'a set left by a rewind is past the snapshot');
-      expect(fits([], ['squat', 'squat', 'row']), isFalse,
-          reason: 'no rows to check, and it changed');
-      expect(fits([], ['squat', 'squat', 'row'], changed: false), isTrue,
-          reason: 'no rows to check, unchanged');
+      expect(fits([sets.first], ['squat', 'squat', 'row']), isFalse,
+          reason: 'a result with no set');
+      expect(fits([], ['squat', 'squat', 'row'], changed: false), isFalse,
+          reason: 'nor when unchanged');
       final distance = draft([done(distance: 400)]);
       expect(fits([], ['carry'], metadata: distance), isFalse,
           reason: 'a distance set has no row');

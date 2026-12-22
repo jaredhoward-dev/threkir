@@ -255,9 +255,11 @@ export function draftSteps(metadata: unknown): RoutineStep[] | null {
 ///
 /// The draft row's own sets say which exercise each completed step was: the
 /// runner writes them in step order, leaving out a step with no value a set
-/// row can hold. A completed step with no such row says nothing, so it fits
-/// only while the routine is untouched since the session started. Sets past
-/// the ones the snapshot covers (a rewind leaves them) are ignored.
+/// row can hold. A distance alone leaves no row, so that step fits only while
+/// the routine is untouched since the session started. A step that should have
+/// a row and has none does not fit: a durable save writes the snapshot before
+/// the sets, so a failed second write leaves a result nothing vouches for. Sets
+/// past the ones the snapshot covers (a rewind leaves them) are ignored.
 ///
 /// Twin of `draftFitsSteps` in apps/mobile_android/lib/gym_session_draft.dart.
 export function draftFitsSteps(
@@ -275,12 +277,12 @@ export function draftFitsSteps(
 		if (r.status !== 'completed') continue;
 		if (i >= steps.length) return false;
 		const hasRow = num(r.reps) != null || num(r.weight_kg) != null || num(r.duration_s) != null;
-		const set = hasRow ? loggedSets[logged++] : undefined;
-		if (!set) {
+		if (!hasRow) {
 			if (changedSinceStart) return false;
 			continue;
 		}
-		if (normaliseExerciseName(set.exercise_name) !== steps[i].exerciseKey) return false;
+		const set = loggedSets[logged++];
+		if (!set || normaliseExerciseName(set.exercise_name) !== steps[i].exerciseKey) return false;
 	}
 	return true;
 }

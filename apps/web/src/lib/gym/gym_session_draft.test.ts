@@ -300,8 +300,8 @@ test('an older draft resumes only while its logged sets still line up with the s
 		true,
 		'a set left by a rewind is past the snapshot',
 	);
-	assert.equal(fits([], ['squat', 'squat', 'row']), false, 'no rows to check, and it changed');
-	assert.equal(fits([], ['squat', 'squat', 'row'], false), true, 'no rows to check, unchanged');
+	assert.equal(fits([sets[0]], ['squat', 'squat', 'row']), false, 'a result with no set');
+	assert.equal(fits([], ['squat', 'squat', 'row'], false), false, 'nor when unchanged');
 	const carry: StepOutcome = {
 		kind: 'logged',
 		entered: { reps: null, weightKg: null, rpe: null, durationS: null, distanceM: 400 },
