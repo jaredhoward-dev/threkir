@@ -1461,8 +1461,6 @@
 	}
 
 	.sidebar {
-		/* Holds the panel's hidden text: unpositioned, it lengthens the page. */
-		position: relative;
 		/* Width comes from SplitPane (resizable). The sidebar fills
 		 * the left pane and scrolls internally when content
 		 * overflows. Border-right is the visual edge between panel
