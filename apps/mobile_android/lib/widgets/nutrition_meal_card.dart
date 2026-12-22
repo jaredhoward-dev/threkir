@@ -86,6 +86,13 @@ class _NutritionMealCardState extends State<NutritionMealCard> {
     }
   }
 
+  String _slotLabel(AppLocalizations l10n, String slot) => switch (slot) {
+        'breakfast' => l10n.nutritionSlotBreakfast,
+        'lunch' => l10n.nutritionSlotLunch,
+        'dinner' => l10n.nutritionSlotDinner,
+        _ => l10n.nutritionSlotSnack,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -96,12 +103,7 @@ class _NutritionMealCardState extends State<NutritionMealCard> {
     final notLoaded = widget.notLoadedMessage;
     final loaded = notLoaded == null;
     final eaten = {for (final e in entries) foodKey(e.itemName)};
-    final meal = switch (widget.slot) {
-      'breakfast' => l10n.nutritionSlotBreakfast,
-      'lunch' => l10n.nutritionSlotLunch,
-      'dinner' => l10n.nutritionSlotDinner,
-      _ => l10n.nutritionSlotSnack,
-    };
+    final meal = _slotLabel(l10n, widget.slot);
     final totals = sumMacros(entries);
     final showKcal = loaded && entries.any((e) => e.calories != null);
     final macros = [
