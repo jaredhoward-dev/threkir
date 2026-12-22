@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { gymRoutineEditEnabled } from '#lib/gym/routine_edit_flag.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -206,7 +207,7 @@
 					<span class="material-symbols" aria-hidden="true">play_arrow</span>
 					{t('gym.routine.start')}
 				</button>
-				{#if isOwner}
+				{#if isOwner && gymRoutineEditEnabled()}
 					<a
 						class="btn btn-secondary"
 						href={`/gym/routines/${routineId}/edit`}

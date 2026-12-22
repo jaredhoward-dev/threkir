@@ -15,6 +15,7 @@
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { draftLoggedCount, stripSessionDraft } from '#lib/gym/gym_session_draft.ts';
+	import { gymRoutineEditEnabled } from '#lib/gym/routine_edit_flag.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -64,6 +65,10 @@
 	}
 
 	onMount(async () => {
+		if (!gymRoutineEditEnabled()) {
+			await goto(detailHref, { replaceState: true });
+			return;
+		}
 		await auth.ready();
 		if (!auth.user) return;
 		await load();
