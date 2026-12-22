@@ -19,7 +19,7 @@ export const guide: Guide = {
 				{
 					type: 'steps',
 					items: [
-						'Tap the big button in the middle of the bottom bar. It reads **Start run**, or **Log** if you have switched on gym or nutrition, in which case choose **Log run**.',
+						'Tap the big button in the middle of the bottom bar. It is named after your default activity, for example **Run**, and opens the Run page.',
 						'Tap **START**. The first time, your phone asks for location access: allow it, or the run records time only, with no distance or map.',
 						'A three-second countdown runs while the GPS warms up, then the clock starts.',
 					],

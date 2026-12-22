@@ -356,6 +356,12 @@ class _PlansScreenState extends State<PlansScreen> {
               ),
               const SizedBox(height: AppSpace.sm),
               TextButton.icon(
+                key: const ValueKey('plans-empty-new-plan'),
+                onPressed: _openNewPlan,
+                icon: const Icon(Icons.add),
+                label: Text(l10n.plansNewPlan),
+              ),
+              TextButton.icon(
                 key: const ValueKey('plans-empty-browse-library'),
                 onPressed: _openLibrary,
                 icon: const Icon(Icons.public),

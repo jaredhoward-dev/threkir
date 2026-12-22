@@ -11,6 +11,7 @@ import '../lib/plan_app_change_api.dart';
 import '../lib/plan_draft_start.dart';
 import '../lib/plan_labels.dart' show starterStartDate;
 import '../lib/screens/plan_library_screen.dart';
+import '../lib/screens/plan_new_screen.dart';
 import '../lib/screens/plans_screen.dart';
 import '../lib/training.dart';
 import '../lib/plan_calibration.dart';
@@ -471,7 +472,6 @@ void main() {
     testWidgets('with no plans, Browse library is labelled under the starters',
         (tester) async {
       await _pumpSignedIn(tester, _FakeTraining([]));
-      expect(find.byKey(const Key('hub-menu')), findsNothing);
       final browse = find.byKey(const ValueKey('plans-empty-browse-library'));
       expect(find.descendant(of: browse, matching: find.text('Browse library')),
           findsOneWidget);
@@ -480,6 +480,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(PlanLibraryScreen), findsOneWidget);
     });
+
+    testWidgets('with no plans, New plan is also a button on the page',
+        (tester) async {
+      await _pumpSignedIn(tester, _FakeTraining([]));
+      final button = find.byKey(const ValueKey('plans-empty-new-plan'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PlanNewScreen), findsOneWidget);
+    });
+
+    for (final (label, plans) in [
+      ('over a list', [_activePlan()]),
+      ('with no plans', <TrainingPlanRow>[]),
+    ]) {
+      testWidgets('$label, New plan is in the menu and opens the form',
+          (tester) async {
+        await _pumpSignedIn(tester, _FakeTraining(plans));
+        await tester.tap(find.byKey(const Key('hub-menu')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('plans-browse-library')),
+            plans.isEmpty ? findsNothing : findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('plans-new-plan')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(PlanNewScreen), findsOneWidget);
+      });
+    }
 
     for (final scale in [1.0, 2.0]) {
       testWidgets('at 320 dp and ${scale}x the control row is one line: the '
@@ -502,7 +531,7 @@ void main() {
 
     testWidgets('deleting a finished plan confirms, deletes and reloads',
         (tester) async {
-      // Tall, so the New plan FAB floats clear of the second card's Delete.
+      // Tall, so the second card's Delete is on screen.
       _tallView(tester);
       final training = _FakeTraining([
         _plan('p4', 'Old marathon', 'completed', _days(-200), _days(-90)),

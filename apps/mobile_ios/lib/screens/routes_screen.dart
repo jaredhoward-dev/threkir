@@ -853,7 +853,7 @@ class RoutesScreenState extends State<RoutesScreen> {
               ),
             )
           : ListView.builder(
-              // Clears the Build FAB and the navigation bar, so the last
+              // Clears the centre button and the navigation bar, so the last
               // route's star button can scroll out from under both.
               padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
                   AppInsets.gutter, listEndClearance(context)),

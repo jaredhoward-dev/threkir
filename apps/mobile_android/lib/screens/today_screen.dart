@@ -112,7 +112,7 @@ class TodayScreen extends StatefulWidget {
   final SettingsSyncService? settingsSync;
 
   /// Starts a run from the zero-runs welcome empty state, wired by the host
-  /// (`home_screen`) to the same page jump the centre Log FAB performs
+  /// (`home_screen`) to the same page jump the centre button performs
   /// (`_pageRun`). Null when there's no host able to reach the recorder, in
   /// which case the "Start a run" affordance is hidden rather than dead.
   final VoidCallback? onStartRun;
