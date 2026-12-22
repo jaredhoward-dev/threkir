@@ -890,7 +890,7 @@ void main() {
       r'Future<void> saveManyFromRemote\(Iterable<Run> runs\)',
       r'Future<void> update\(Run updated\)',
       r'Future<void> delete\(String runId\)',
-      r'Future<Set<String>> deleteMany\(Iterable<String> runIds\)',
+      r'Future<void> deleteMany\(Iterable<String> runIds\)',
       r'Future<void> markSynced\(String runId\)',
       r'Future<void> markManySynced\(Iterable<Run> pushed\)',
       r'Future<void> clearPendingRemoteDelete\(String runId\)',

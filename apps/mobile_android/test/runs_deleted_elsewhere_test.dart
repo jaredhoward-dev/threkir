@@ -43,7 +43,7 @@ class _Server extends ApiClient {
   Future<void> Function()? onDelete;
 
   @override
-  Future<void> deleteRunById(String runId) async => onDelete?.call();
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async => onDelete?.call();
 
   @override
   String? get userId => session;
@@ -245,27 +245,25 @@ void main() {
     expect(prefs.runDeletionsCursor, isNull);
   });
 
-  test('a copy whose file cannot be removed stays known, and goes next time',
-      () async {
+  test('a copy whose file cannot be removed is gone, and stays gone', () async {
     await store.saveManyFromRemote([_run('stuck'), _run('gone')]);
-    final remove = store.removeRunFile;
-    store.removeRunFile = (f) => f.path.contains('stuck')
-        ? throw const FileSystemException('busy')
-        : remove(f);
-    final api = _Server(deleted: {'stuck': _at, 'gone': _at});
-
-    await expectLater(dropRunsDeletedElsewhere(api, store, prefs),
-        throwsA(isA<FileSystemException>()));
-    expect(prefs.runDeletionsCursor, isNull);
-    expect(heldBy(store), {'stuck'});
-    final restarted = await open();
-    expect(restarted.unsyncedRuns, isEmpty,
-        reason: 'read back as never sent, it would be pushed again');
-
-    store.removeRunFile = remove;
-    await dropRunsDeletedElsewhere(api, store, prefs);
+    store.removeRunFile = (f) => throw const FileSystemException('busy');
+    await dropRunsDeletedElsewhere(
+        _Server(deleted: {'stuck': _at, 'gone': _at}), store, prefs);
     expect(heldBy(store), isEmpty);
-    expect(heldBy(await open()), isEmpty);
+    expect(prefs.runDeletionsCursor, _at);
+    expect(File('${dir.path}/stuck.json').existsSync(), isTrue,
+        reason: 'precondition');
+
+    final restarted = await open();
+    expect(heldBy(restarted), isEmpty);
+    expect(restarted.unsyncedRuns, isEmpty,
+        reason: 'read back as never sent, it would be uploaded again');
+    expect(File('${dir.path}/stuck.json').existsSync(), isFalse);
+
+    await restarted.saveManyFromRemote([_run('stuck')]);
+    expect(heldBy(await open()), {'stuck'},
+        reason: 'restored to the account since');
   });
 
   test('a sign-out forgets the cursor with the runs cursor', () async {

@@ -3,75 +3,99 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'backend_timeout.dart';
 import 'local_run_store.dart';
+import 'run_delete_log.dart';
+
+/// Send one queued delete ([LocalRunStore.sendDelete]). The screens and the
+/// sync's drain both go through here.
+Future<bool> sendRunDelete(
+  ApiClient api,
+  LocalRunStore store,
+  String id, {
+  bool Function()? dropNow,
+}) =>
+    store.sendDelete(
+      id,
+      (stillWanted) => api.deleteRunById(id, stillWanted: stillWanted),
+      answered: (e) => e is PostgrestException,
+      dropNow: dropNow,
+    );
+
+/// What [deleteRunsEverywhere] did with each run: gone, waiting for the server,
+/// or kept by the runner meanwhile.
+typedef RunDeletionOutcome = ({
+  Set<String> deleted,
+  Set<String> queued,
+  Set<String> kept,
+});
 
 /// Delete [ids] from the account and from this phone: the one path run detail
 /// and History's bulk delete share.
 ///
-/// The server is asked for as long as [timeout] allows, and the runner can do
-/// other things meanwhile. So what happens on the phone is decided afterwards,
-/// inside the store ([LocalRunStore.finishDelete]): a run the runner has since
-/// chosen to keep is left alone, one the server could not be asked about is
-/// queued, the rest go. After one request times out the others are queued
-/// without a wait each.
+/// All of them are written down as asked for before anything is sent, so none
+/// is uploaded again meanwhile and none is forgotten when the app is killed or
+/// the runner signs out part way: what is not done stays queued. Each request
+/// is given [timeout] of the caller's patience. After one runs out the rest are
+/// left to the sync, which is told, and the slow one settles itself
+/// ([LocalRunStore.sendDelete]).
 ///
 /// A run deleted elsewhere is only on this phone, unless it was restored or
 /// kept on another device since; the server is asked which. Back there, it is
 /// deleted like any other. Not there, or no answer, only the copy here goes.
-///
-/// [shown] is the run a screen already holds, for one the store does not.
 Future<RunDeletionOutcome> deleteRunsEverywhere(
   ApiClient? api,
   LocalRunStore store,
   Iterable<String> ids, {
-  Run? shown,
   Duration timeout = kBackendLoadTimeout,
 }) async {
   final wanted = ids.toSet();
-  final since = store.keepMark;
   final owner = api?.userId;
-  final failed = <String>{};
-  var back = const <String>{};
-  if (api != null && owner != null) {
+  await store.markManyPendingRemoteDelete(wanted, ownerUserId: owner);
+  var over = false;
+  if (api == null || owner == null) {
+    store.settleDeletes(wanted);
+  } else {
     final parked = {
       for (final id in wanted)
         if (store.blockedReason(id) == RunPushBlockReason.deletedElsewhere) id,
     };
     if (parked.isNotEmpty) {
+      var owners = const <String, String>{};
       try {
-        final owners = await api.fetchRunOwners(parked).timeout(timeout);
-        back = {
-          for (final id in parked)
-            if (owners[id] == owner) id,
-        };
+        owners = await api.fetchRunOwners(parked).timeout(timeout);
       } catch (e) {
         debugPrint('delete: could not ask for runs deleted elsewhere: $e');
       }
+      store.settleDeletes(parked.where((id) => owners[id] != owner));
     }
-    var answering = true;
     for (final id in wanted) {
-      if (parked.contains(id) && !back.contains(id)) continue;
-      if (store.keptSince(id, since)) continue;
-      if (!answering) {
-        failed.add(id);
-        continue;
-      }
-      final run =
-          await store.runById(id) ?? (shown?.id == id ? shown : null);
-      if (run == null) continue;
+      if (api.userId != owner) break;
       try {
-        await store
-            .trackRemoteDelete(id, api.deleteRun(run))
+        await sendRunDelete(api, store, id, dropNow: () => over)
             .timeout(timeout);
+      } on TimeoutException {
+        debugPrint('delete: no answer for $id, leaving the rest to the sync');
+        store.deletesWaiting.fire();
+        break;
       } catch (e) {
         debugPrint('delete: $id not deleted from the account: $e');
-        failed.add(id);
-        if (e is TimeoutException) answering = false;
       }
     }
   }
-  return store.finishDelete(wanted,
-      since: since, failed: failed, onServer: back, ownerUserId: owner);
+  over = true;
+  final states = store.deleteStates(wanted);
+  await store.syncDeletes();
+  Set<String> having(bool Function(RunDeleteState? s) test) => {
+        for (final e in states.entries)
+          if (test(e.value)) e.key,
+      };
+  return (
+    deleted: having((s) => s == RunDeleteState.done),
+    queued: having(
+        (s) => s == RunDeleteState.asked || s == RunDeleteState.sent),
+    kept: having((s) => s == null || s == RunDeleteState.kept),
+  );
 }

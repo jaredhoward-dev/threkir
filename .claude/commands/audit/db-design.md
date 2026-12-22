@@ -53,7 +53,7 @@ the agent (`data-architecture-auditor`); the headline checks:
   is highest-stakes); a directory walk that `jsonDecode`s with no per-file
   corruption isolation; newer-wins applied inconsistently or with an ambiguous
   clock source; fields dropped on deserialize (no server-schema parity);
-  unbounded `synced_ids.json` / `pending_remote_deletes.json`; plaintext GPS/HR
+  unbounded `synced_ids.json` / `pending_remote_route_deletes.json`; plaintext GPS/HR
   at rest; durability divergence across the five `Local*Store`s.
 - **watch (L-DEV):** hot-path writes to a growing DataStore value (full-file
   rewrite amplification); checkpoint cadence vs data-loss window on a 10-hour

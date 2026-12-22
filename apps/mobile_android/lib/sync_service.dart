@@ -12,6 +12,7 @@ import 'foreign_row_cleanup.dart';
 import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
+import 'run_deletion.dart' show sendRunDelete;
 import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
@@ -121,6 +122,7 @@ class SyncService with WidgetsBindingObserver {
     );
     _localQueue = _localQueueSize();
     runStore.addListener(_onRunStoreChanged);
+    runStore.deletesWaiting.addListener(_onDeletesWaiting);
     _routeLinks.listen();
     _fireSync('startup');
   }
@@ -137,6 +139,8 @@ class SyncService with WidgetsBindingObserver {
     _localQueue = size;
     if (grew) _fireSync('local-save');
   }
+
+  void _onDeletesWaiting() => _fireSync('local-save');
 
   /// The cycle a fire-and-forget trigger started, until it finishes.
   ///
@@ -176,6 +180,7 @@ class SyncService with WidgetsBindingObserver {
   void stop() {
     WidgetsBinding.instance.removeObserver(this);
     runStore.removeListener(_onRunStoreChanged);
+    runStore.deletesWaiting.removeListener(_onDeletesWaiting);
     _connectivitySub?.cancel();
     _routeLinks.stop();
   }
@@ -339,6 +344,14 @@ class SyncService with WidgetsBindingObserver {
       } finally {
         _syncing = false;
       }
+    }
+    // Before the queue is read: a run the background task deleted while the
+    // app was asleep must not go up from the copy still in memory.
+    _syncing = true;
+    try {
+      await runStore.syncDeletes();
+    } finally {
+      _syncing = false;
     }
     // Asking for a sync by hand tries a refused run too; a cycle waits.
     final allUnsynced =
@@ -508,10 +521,7 @@ Future<bool> drainPendingDeletes(
   var failed = 0;
   for (final id in ids) {
     try {
-      if (!await runStore.remoteDeleteStands(id)) continue;
-      await runStore.trackRemoteDelete(id, api.deleteRunById(id));
-      await runStore.settleRemoteDelete(id);
-      ok++;
+      if (await sendRunDelete(api, runStore, id)) ok++;
     } catch (e) {
       debugPrint('Sync: retry delete failed for $id: $e');
       failed++;

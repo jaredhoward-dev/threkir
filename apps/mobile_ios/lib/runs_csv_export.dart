@@ -34,6 +34,8 @@ Future<List<Map<String, dynamic>>> runRowsForCsv({
   }
   final local = {
     for (final r in store.unsyncedRuns) r.id: r,
+    for (final r in store.runsHeldByDelete)
+      if (store.keptFromDelete(r.id)) r.id: r,
     for (final r in store.summaryRuns)
       if (store.blockedRuns.containsKey(r.id) || store.isQueuedImport(r.id))
         r.id: r,
