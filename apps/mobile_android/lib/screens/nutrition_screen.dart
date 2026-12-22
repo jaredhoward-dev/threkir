@@ -127,7 +127,8 @@ class NutritionScreen extends StatefulWidget {
 
 const _waterUnitMl = 250;
 
-/// How long a food push may run before its rows are shown as unsent.
+/// How long a food push may run before its rows are shown as unsent and a
+/// refresh goes on without it. Well inside [_kRefreshTimeout].
 const _kPushQuiet = Duration(seconds: 10);
 
 const _kDisclosureScope = 'nutrition';
@@ -174,6 +175,10 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// Food pushes under way, so a change just made is not shown as unsent.
   int _pushing = 0;
 
+  /// The latest food push. The store ignores one asked for while another runs,
+  /// which would leave a food tapped, or undone, meanwhile unsent.
+  Future<int> _lastPush = Future.value(0);
+
   /// Whether the summary shows the macros, remembered per account.
   bool _macrosOpen = false;
 
@@ -216,6 +221,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     WidgetsBinding.instance.addObserver(this);
     _armMidnightRoll();
     widget.store.addListener(_onStoreChange);
+    widget.settingsSync?.addListener(_onSettingsChange);
     _templateStore.addListener(_onStoreChange);
     _recipeStore.addListener(_onStoreChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
@@ -309,6 +315,7 @@ class _NutritionScreenState extends State<NutritionScreen>
       ..removeListener(_onDaysChange)
       ..dispose();
     widget.store.removeListener(_onStoreChange);
+    widget.settingsSync?.removeListener(_onSettingsChange);
     _templateStore.removeListener(_onStoreChange);
     _recipeStore.removeListener(_onStoreChange);
     super.dispose();
@@ -317,6 +324,10 @@ class _NutritionScreenState extends State<NutritionScreen>
   @override
   void didUpdateWidget(NutritionScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.settingsSync, widget.settingsSync)) {
+      oldWidget.settingsSync?.removeListener(_onSettingsChange);
+      widget.settingsSync?.addListener(_onSettingsChange);
+    }
     if (identical(oldWidget.api, widget.api)) return;
     _water.removeListener(_onWaterChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
@@ -368,6 +379,12 @@ class _NutritionScreenState extends State<NutritionScreen>
   }
 
   void _onDaysChange() {
+    if (mounted) setState(() {});
+  }
+
+  /// The bag holds the day the picker's week starts on, and can load after
+  /// this page has.
+  void _onSettingsChange() {
     if (mounted) setState(() {});
   }
 
@@ -514,7 +531,7 @@ class _NutritionScreenState extends State<NutritionScreen>
         final read = await reading;
         if (superseded()) return;
         if (!read) throw StateError('food log read failed');
-        if (widget.store.hasPending) await widget.store.syncWithServer(api);
+        if (widget.store.hasPending) await _pushFood(api);
         if (superseded()) return;
         final weightKg = await api.fetchLatestBodyWeightKg();
         if (superseded()) return;
@@ -588,18 +605,37 @@ class _NutritionScreenState extends State<NutritionScreen>
     await _refresh();
   }
 
+  /// Sends what the food store holds, after any push already under way. Waits
+  /// no longer than [_kPushQuiet]: a stuck push must not hold up the page.
+  Future<void> _pushFood(ApiClient api) async {
+    final store = widget.store;
+    final push = _lastPush = _lastPush
+        .catchError((Object _) => 0)
+        .then((_) => store.syncWithServer(api));
+    try {
+      await push.timeout(_kPushQuiet);
+    } on TimeoutException {
+      debugPrint('nutrition_screen: food sync still running');
+    }
+  }
+
   Future<void> _maybeSync() async {
     final api = widget.api;
     if (api == null || !_isOnline) return;
     _pushing++;
     try {
-      await widget.store.syncWithServer(api).timeout(_kPushQuiet);
-    } on TimeoutException {
-      debugPrint('nutrition_screen: food sync still running');
+      await _pushFood(api);
     } finally {
       _pushing--;
       if (mounted) setState(() {});
     }
+  }
+
+  /// Today's Log food form deletes saved foods through stores of its own over
+  /// the same files. Without this, one still waiting to be sent came back with
+  /// the account's copy, and its delete was lost.
+  Future<void> _reread(OfflineSyncStore store) async {
+    if (store.dir != null) await store.loadAll();
   }
 
   /// Best-effort: pull saved meal templates (with their items) and overlay the
@@ -631,6 +667,8 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
         ));
       }
+      if (leftAccount()) return;
+      await _reread(_templateStore);
       if (leftAccount()) return;
       await _templateStore.replaceFromServer(detailed);
       if (_templateStore.hasPending) await _templateStore.syncWithServer(api);
@@ -682,6 +720,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (!await _foodConsent() || !mounted || !sameAccount()) return;
     final l10n = AppLocalizations.of(context);
     final store = widget.store;
+    final api = widget.api;
     final String id;
     _pushing++;
     try {
@@ -709,9 +748,12 @@ class _NutritionScreenState extends State<NutritionScreen>
         commit: () async {},
         restore: () {
           if (!sameAccount()) return;
-          unawaited(store.deleteLocal(id).then((_) => _maybeSync()).catchError(
-              (Object e) => debugPrint(
-                  'nutrition_screen: undo failed: ${safeErrorLabel(e)}')));
+          unawaited(store.deleteLocal(id).then((_) async {
+            if (mounted) return _maybeSync();
+            // The offer outlives the page.
+            if (api != null) await store.syncWithServer(api);
+          }).catchError((Object e) => debugPrint(
+              'nutrition_screen: undo failed: ${safeErrorLabel(e)}')));
         },
       ),
     );
@@ -787,6 +829,8 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
         ));
       }
+      if (leftAccount()) return;
+      await _reread(_recipeStore);
       if (leftAccount()) return;
       await _recipeStore.replaceFromServer(detailed);
       if (_recipeStore.hasPending) await _recipeStore.syncWithServer(api);
