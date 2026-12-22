@@ -216,6 +216,7 @@ type wayScan struct {
 	greenRefs map[int64]struct{}
 	kept      []footWay
 	green     [][]int64
+	hidden    []int64  // nodes of roads the foot graph leaves out
 	names     []string // busy-road names, indexed by footWay.name
 }
 
@@ -233,6 +234,12 @@ func Build(path string) (*Graph, Stats, error) {
 	if err != nil {
 		return nil, Stats{}, err
 	}
+	for _, id := range ws.hidden {
+		if _, onFoot := ws.refs[id]; onFoot {
+			controls[id] |= ctlHiddenRoad
+		}
+	}
+	ws.hidden = nil
 	// The two id sets have done their whole job — the coordinates are keyed by
 	// id now — but ws stays live to the end for ws.kept, and liveness is per
 	// variable, not per field, so nothing else releases them before the builder
@@ -315,6 +322,11 @@ func scanWays(path string) (wayScan, error) {
 		}
 		role := roleForWay(w.Tags)
 		if !role.green && !role.kept {
+			if hiddenRoad(w.Tags) {
+				for _, wn := range w.Nodes {
+					out.hidden = append(out.hidden, int64(wn.ID))
+				}
+			}
 			continue
 		}
 		refs := out.refs
@@ -351,7 +363,7 @@ func scanWays(path string) (wayScan, error) {
 // scanNodes reads only nodes, keeping coordinates for the two referenced sets
 // and, for the few foot-network nodes that have them, crossing-control bits. The
 // tags are in the blocks this pass already decodes, so they cost no third pass.
-func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCoords map[int64]Coord, controls map[int64]uint8, err error) {
+func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCoords map[int64]Coord, controls map[int64]ctlBits, err error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("open pbf: %w", err)
@@ -365,7 +377,7 @@ func scanNodes(path string, refs, greenRefs map[int64]struct{}) (coords, greenCo
 
 	coords = make(map[int64]Coord, len(refs))
 	greenCoords = make(map[int64]Coord, len(greenRefs))
-	controls = make(map[int64]uint8)
+	controls = make(map[int64]ctlBits)
 	for scanner.Scan() {
 		n, ok := scanner.Object().(*osm.Node)
 		if !ok {

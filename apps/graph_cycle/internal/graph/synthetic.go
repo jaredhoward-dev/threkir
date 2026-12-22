@@ -134,7 +134,7 @@ func BuildTestStubGrid(rows, cols int, spacingM, originLat, originLng, stubFrac 
 func BuildTestArterialGrid(rows, cols, busyCol int, spacingM, originLat, originLng float64) (*Graph, Stats) {
 	id := func(r, c int) int64 { return int64(r*cols + c) }
 	coords := make(map[int64]Coord, rows*cols)
-	notes := crossingNotes{controls: map[int64]uint8{}, names: []string{"", "Mill Road"}}
+	notes := crossingNotes{controls: map[int64]ctlBits{}, names: []string{"", "Mill Road"}}
 	var ways []footWay
 	for r := 0; r < rows; r++ {
 		street := footWay{class: classResidential}

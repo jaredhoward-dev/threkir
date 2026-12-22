@@ -111,7 +111,7 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 // relaxes (searchStrict).
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
 	if pref == PrefQuietStrict {
-		return g.searchStrict(ctx, startLat, startLng, targetM)
+		return g.searchStrict(ctx, startLat, startLng, targetM, strictDiagnosisBudget)
 	}
 	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {

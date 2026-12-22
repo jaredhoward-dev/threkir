@@ -5,6 +5,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"time"
 )
 
 // strictMaxCrossings is the default cap on busy-road crossings in one strict
@@ -32,7 +33,15 @@ const (
 	// StrictDistance: no quiet loop near the asked length, however many
 	// crossings are allowed.
 	StrictDistance
+	// StrictUndetermined: no loop fits every rule, and there was no time to find
+	// out which one was in the way.
+	StrictUndetermined
 )
+
+// strictDiagnosisBudget is how far into a request the search for the reason may
+// run. The web route gives up on the sidecar at 8 s and would then lose the loop
+// already found, so the reason is what gives way.
+const strictDiagnosisBudget = 5 * time.Second
 
 // String is the wire token.
 func (f StrictFallback) String() string {
@@ -43,6 +52,8 @@ func (f StrictFallback) String() string {
 		return "crossing_cap"
 	case StrictDistance:
 		return "distance"
+	case StrictUndetermined:
+		return "undetermined"
 	}
 	return ""
 }
@@ -304,8 +315,15 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 // A strict loop outside distanceBand is not served. A hard mode has far fewer
 // loops to choose from than a soft one, so its nearest can be a fraction of the
 // length asked for, and a loop that misses the length has not honoured the ask.
-func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64) CycleResult {
+//
+// The reason is worked out last, and only until diagnosisBudget has passed since
+// the request began, so it can never cost the runner the loop.
+func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64, diagnosisBudget time.Duration) CycleResult {
+	diagnosis, cancel := context.WithTimeout(ctx, diagnosisBudget)
+	defer cancel()
+
 	why := StrictStartNotQuiet
+	diagnose := func() StrictFallback { return why }
 	if src, ok := g.NearestNode(startLat, startLng); ok && g.touchesQuiet(src) {
 		outRadius, returnRadius := searchRadii(targetM)
 		candidates, capped := g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
@@ -320,15 +338,25 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 			return res
 		}
 		why = StrictDistance
-		if capped && g.loopsWithoutCap(ctx, src, targetM, outRadius, returnRadius) {
-			why = StrictCrossingCap
+		if capped {
+			diagnose = func() StrictFallback {
+				switch {
+				case g.loopsWithoutCap(diagnosis, src, targetM, outRadius, returnRadius):
+					return StrictCrossingCap
+				case diagnosis.Err() != nil:
+					return StrictUndetermined
+				}
+				return StrictDistance
+			}
 		}
 	}
 	if ctx.Err() != nil {
 		return CycleResult{}
 	}
 	res := g.searchCycle(ctx, startLat, startLng, targetM, PrefNone)
-	res.StrictFallback = why
+	if ctx.Err() == nil {
+		res.StrictFallback = diagnose()
+	}
 	return res
 }
 
