@@ -4,7 +4,6 @@ import type { Page } from '@playwright/test';
 import { resetRateLimit } from '../fixtures/local-supabase';
 import { deleteRoute } from '../fixtures/simulate';
 import { expectStackSeat } from '../fixtures/map-seat';
-import { settleTransitions } from '../fixtures/transitions';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -376,32 +375,17 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(nameInput).not.toBeVisible();
 	});
 
-	test('empty-state overlay renders + fades when the cursor enters the map area', async ({
-		page
-	}) => {
-		// The "Click anywhere to start" card sits centered over the map
-		// when no waypoints exist. It has pointer-events: none so clicks
-		// pass through, but it visually obscures where the cursor is —
-		// the .map-area:hover rule drops its opacity so the user can
-		// see what they're about to click. Regressing the fade puts us
-		// back at the "I can't see my map" complaint.
+	test('the empty-state card stands in the form column, never over the map', async ({ page }) => {
+		// Issue #1631 rule 4: content belongs in the panel. The card used to
+		// float in the canvas's bottom corner and fade under the cursor.
 		await page.goto('/routes/new');
 
-		const card = page.locator('.canvas-empty');
+		const card = page.getByTestId('route-builder-empty');
 		await expect(card).toBeVisible({ timeout: 10_000 });
 		await expect(card).toContainText('Click anywhere to start');
-
-		// Baseline: cursor outside the map area, opacity = 1.
-		await page.locator('aside.sidebar').hover();
-		await settleTransitions(card, { subtree: false });
-		const baseline = await card.evaluate((el) => getComputedStyle(el).opacity);
-		expect(parseFloat(baseline)).toBeGreaterThan(0.9);
-
-		// Hover the map area — the card fades toward 0.15.
-		await page.locator('.map-area').hover();
-		await settleTransitions(card, { subtree: false });
-		const hovered = await card.evaluate((el) => getComputedStyle(el).opacity);
-		expect(parseFloat(hovered)).toBeLessThan(0.5);
+		await expect(page.locator('aside.sidebar').getByTestId('route-builder-empty')).toBeVisible();
+		await expect(page.locator('.map-area .canvas-empty')).toHaveCount(0);
+		await expect(card).toHaveCSS('position', 'static');
 	});
 
 	test('OSRM total failure → amber warning, straight lines, Save still enabled', async ({
@@ -443,6 +427,9 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		const banner = page.locator('.routing-error');
 		await expect(banner).toBeVisible({ timeout: 30_000 });
 		await expect(banner).toHaveClass(/routing-warning/);
+		await expect(page.locator('aside.sidebar').getByTestId('route-builder-routing-notice')).toBeVisible();
+		await expect(page.locator('.map-area .routing-error')).toHaveCount(0);
+		await expect(banner).toBeInViewport();
 
 		// The three actions that depend on `routed` all stay usable.
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled();

@@ -200,20 +200,6 @@ const OWED: Record<string, Owed[]> = {
 			why: 'the labelled Pace colours chip and its legend over a recorded track',
 		},
 	],
-	'lib/components/RouteBuilder.svelte': [
-		{
-			rule: 3,
-			still: /\.draw-hint\s*\{\s*position:\s*absolute/,
-			why: 'the freehand status note and the routing note float over the canvas, as the phone builder keeps its status pill: what the reader draws with',
-		},
-	],
-	'routes/routes/new/+page.svelte': [
-		{
-			rule: 4,
-			still: /\.canvas-empty\s*\{\s*position:\s*absolute/,
-			why: 'the "click anywhere to start" card and the routing error float over the canvas rather than standing in the form column',
-		},
-	],
 	'routes/share/course/[region]/[park]/[course]/+page.svelte': [
 		{
 			rule: 6,
@@ -745,6 +731,29 @@ test('what the sweep left against the rules is still there, and MapLibre\'s loca
 			`${path} adds MapLibre's GeolocateControl; the reader's place is the stack's round locate button (rule 3)`,
 		);
 	}
+});
+
+test("the route builder's notes stand in the form column, and nothing but the builder is in its map pane (rules 3 and 4)", () => {
+	const source = byPath.get('routes/routes/new/+page.svelte');
+	const builder = byPath.get('lib/components/RouteBuilder.svelte');
+	assert.ok(source && builder);
+	const pane = source.slice(source.indexOf('<aside class="sidebar">'), source.indexOf('</aside>'));
+	const map = source.slice(source.indexOf('<main class="map-area">'), source.indexOf('</main>'));
+	assert.ok(pane.length > 0 && map.includes('<RouteBuilder'), 'the builder page no longer has the form column and map pane this test reads');
+	assert.doesNotMatch(map, /<(div|p|aside|section|button)\b/, 'the map pane holds the builder alone, nothing floating over it');
+	for (const id of ['route-builder-status', 'route-builder-empty', 'draw-hint', 'route-builder-routing-notice']) {
+		assert.ok(pane.includes(`data-testid="${id}"`), `${id} stands in the form column`);
+	}
+	const status = pane.match(/<div class="builder-status"[^>]*>/);
+	assert.ok(status && /aria-live="polite"/.test(status[0]), 'the status line is a polite live region that is there before its text');
+	assert.match(pane, /role=\{routingErrorSeverity === 'warning' \? 'status' : 'alert'\}/, 'a routing failure is an alert');
+	const style = source.slice(source.lastIndexOf('<style'));
+	for (const rule of ['canvas-empty', 'routing-error', 'routing-indicator', 'draw-hint', 'builder-notices']) {
+		const blocks = style.match(new RegExp(`[^{}]*\\.${rule}\\b[^{}]*\\{[^}]*\\}`, 'g'));
+		assert.ok(blocks, `.${rule} has no rule to read`);
+		for (const block of blocks) assert.doesNotMatch(block, /position:\s*(absolute|fixed)/, `.${rule} floats again`);
+	}
+	assert.doesNotMatch(builder, /draw-hint|routing-indicator|calculatingRoute|routeBuilder\.drawHint/, 'RouteBuilder draws a status pill over the canvas again');
 });
 
 test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
