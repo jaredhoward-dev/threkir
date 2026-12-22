@@ -12,15 +12,21 @@
  *  - lead_in   the "3, 2, 1, go" countdown before a timed step.
  *  - running   the step's own clock (a reps step runs with no deadline).
  *  - paused    any counting phase frozen; Resume returns to it.
- *  - switching the pause between the left and right steps of a per-side item.
+ *  - switching the pause between the two sides of a per-side item.
  *  - done      past the last step.
  *
  * Rules:
- *  - entering a timed step after a timed step ends on its own: the right side
- *    of a per-side item enters `switching` (skipped when switchS is 0); any
- *    other step enters `waiting` when waitBetweenSteps, else `lead_in`.
- *  - entering a step after a tap (Start, Done, Skip, Back, Restart): a timed
- *    step enters `lead_in` (skipped when leadInS is 0).
+ *  - reaching a timed step, whether the step before ran out or was ended with
+ *    Done or Skip: the other side of the same item enters `switching` (skipped
+ *    when switchS is 0); a repeat of the same item (the next round) runs on
+ *    with no wait, straight from the rest before it when that rest ran out,
+ *    else through `lead_in`; any other step enters `waiting` when
+ *    waitBetweenSteps, else `lead_in`. The waits fall between movements, not
+ *    inside one: nobody holding a position can tap every ten seconds.
+ *  - Back to the previous step enters `waiting` when waitBetweenSteps, else
+ *    `lead_in`.
+ *  - Start, Restart, and a Back that restarts the current step enter `lead_in`
+ *    (skipped when leadInS is 0).
  *  - the first step enters as if a step had just ended.
  *  - a rest step and an untimed step (reps, or no positive duration) always
  *    enter `running` directly.
@@ -108,31 +114,39 @@ function phaseLengthMs(phase: PacingPhase, step: PacingStep, config: PacingConfi
 	return null;
 }
 
-function isSecondSide(steps: PacingStep[], index: number): boolean {
+function isOtherSide(steps: PacingStep[], index: number): boolean {
 	if (index < 1) return false;
 	const prev = steps[index - 1];
 	const step = steps[index];
-	return (
-		step.side === 'right' &&
-		prev.side === 'left' &&
-		prev.itemId === step.itemId &&
-		prev.round === step.round
-	);
+	return prev.itemId === step.itemId && prev.side !== step.side;
 }
+
+/** Whether the movement before the step, past any rest, was the same item. */
+export function isRepeatStep(steps: PacingStep[], index: number): boolean {
+	let i = index - 1;
+	while (i >= 0 && steps[i].kind === 'rest') i--;
+	return i >= 0 && steps[i].itemId === steps[index].itemId;
+}
+
+type EntryCause = 'ended' | 'moved_on' | 'back' | 'begin';
 
 function entryPhase(
 	steps: PacingStep[],
 	index: number,
-	cause: 'ended' | 'tap',
+	cause: EntryCause,
 	config: PacingConfig
 ): PacingPhase {
 	if (index >= steps.length) return 'done';
 	const step = steps[index];
 	if (step.kind === 'rest' || !isTimedStep(step)) return 'running';
-	if (cause === 'ended') {
-		if (isSecondSide(steps, index)) return config.switchS > 0 ? 'switching' : 'running';
-		if (config.waitBetweenSteps) return 'waiting';
+	if (cause === 'ended' || cause === 'moved_on') {
+		if (isOtherSide(steps, index)) return config.switchS > 0 ? 'switching' : 'running';
+		if (isRepeatStep(steps, index)) {
+			const rested = cause === 'ended' && steps[index - 1].kind === 'rest';
+			return rested || config.leadInS <= 0 ? 'running' : 'lead_in';
+		}
 	}
+	if (cause !== 'begin' && config.waitBetweenSteps) return 'waiting';
 	return config.leadInS > 0 ? 'lead_in' : 'running';
 }
 
@@ -140,7 +154,7 @@ function enter(
 	state: PacingState,
 	steps: PacingStep[],
 	index: number,
-	cause: 'ended' | 'tap',
+	cause: EntryCause,
 	atMs: number,
 	config: PacingConfig
 ): PacingState {
@@ -241,7 +255,7 @@ function finishStep(
 		state.phase === 'running' || (state.phase === 'paused' && state.pausedFrom === 'running');
 	const recorded: PacingStatus = timed && !clockRan ? 'skipped' : status;
 	const s = withOutcome(state, state.index, { status: recorded, actualS });
-	return enter(s, steps, state.index + 1, 'tap', nowMs, config);
+	return enter(s, steps, state.index + 1, 'moved_on', nowMs, config);
 }
 
 /**
@@ -270,7 +284,7 @@ export function tapPacing(
 	switch (tap) {
 		case 'start':
 			if (s.phase !== 'waiting') return s;
-			return enter(tapped, steps, s.index, 'tap', nowMs, config);
+			return enter(tapped, steps, s.index, 'begin', nowMs, config);
 		case 'pause':
 			if (s.phase === 'paused') {
 				return {
@@ -294,13 +308,13 @@ export function tapPacing(
 		case 'skip':
 			return finishStep(tapped, steps, 'skipped', nowMs, config);
 		case 'restart':
-			return enter(tapped, steps, s.index, 'tap', nowMs, config);
+			return enter(tapped, steps, s.index, 'begin', nowMs, config);
 		case 'back': {
 			if (s.index === 0 || runElapsedMs(s, nowMs) >= config.backRestartThresholdMs) {
-				return enter(tapped, steps, s.index, 'tap', nowMs, config);
+				return enter(tapped, steps, s.index, 'begin', nowMs, config);
 			}
 			const prev = withOutcome(tapped, s.index - 1, null);
-			return enter(prev, steps, s.index - 1, 'tap', nowMs, config);
+			return enter(prev, steps, s.index - 1, 'back', nowMs, config);
 		}
 	}
 }
