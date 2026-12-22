@@ -2,7 +2,7 @@ import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
-import '../catalogue_browse.dart' show fold;
+import '../food_memory.dart' show foodKey;
 import '../l10n/gen/app_localizations.dart';
 import '../nutrition_totals.dart';
 import 'food_estimate_badge.dart';
@@ -56,11 +56,6 @@ class NutritionMealCard extends StatefulWidget {
   State<NutritionMealCard> createState() => _NutritionMealCardState();
 }
 
-/// Folded as `food_memory.dart` does, so the tick and the list agree on what
-/// is the same food.
-String _foodKey(FoodEntry e) =>
-    fold(e.itemName.trim().replaceAll(RegExp(r'\s+'), ' '));
-
 class _NutritionMealCardState extends State<NutritionMealCard> {
   bool _adding = false;
   final _addingUsual = <String>{};
@@ -78,7 +73,7 @@ class _NutritionMealCardState extends State<NutritionMealCard> {
   }
 
   Future<void> _addUsual(FoodEntry food) async {
-    final key = _foodKey(food);
+    final key = foodKey(food.itemName);
     if (_addingUsual.contains(key)) return;
     setState(() => _addingUsual.add(key));
     try {
@@ -99,7 +94,7 @@ class _NutritionMealCardState extends State<NutritionMealCard> {
     final usual = widget.usual.take(NutritionMealCard.maxUsual).toList();
     final notLoaded = widget.notLoadedMessage;
     final loaded = notLoaded == null;
-    final eaten = {for (final e in entries) _foodKey(e)};
+    final eaten = {for (final e in entries) foodKey(e.itemName)};
     final meal = switch (widget.slot) {
       'breakfast' => l10n.nutritionSlotBreakfast,
       'lunch' => l10n.nutritionSlotLunch,
@@ -189,8 +184,8 @@ class _NutritionMealCardState extends State<NutritionMealCard> {
                     _UsualButton(
                       food: food,
                       meal: meal,
-                      added: eaten.contains(_foodKey(food)),
-                      busy: _addingUsual.contains(_foodKey(food)),
+                      added: eaten.contains(foodKey(food.itemName)),
+                      busy: _addingUsual.contains(foodKey(food.itemName)),
                       onAdd: () => _addUsual(food),
                     ),
                 ],

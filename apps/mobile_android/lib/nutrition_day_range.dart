@@ -52,6 +52,7 @@ class NutritionDayRange extends ChangeNotifier {
   bool _disposed = false;
 
   ({String from, String to})? _shown;
+  ({String from, String to})? _viewed;
   final Set<String> _known = {};
   final Map<String, _DayExerciseInputs> _exercise = {};
   final Set<String> _foodInFlight = {};
@@ -96,11 +97,23 @@ class NutritionDayRange extends ChangeNotifier {
     _changed();
   }
 
+  /// Whether [day]'s food is being read now.
+  bool isLoading(String day) => _foodInFlight.contains(day);
+
   /// Loads what the inclusive [range] of local days still lacks.
   Future<void> show(({String from, String to}) range) {
     _followAccount();
     _shown = range;
     return _loadShown(again: false);
+  }
+
+  /// Loads the days the page itself reads, which need not be the ones the
+  /// picker shows, and keeps them loaded beside those. Whether no read of food
+  /// failed.
+  Future<bool> view(({String from, String to}) range, {bool again = false}) {
+    _followAccount();
+    _viewed = range;
+    return again ? refresh() : _loadShown(again: false);
   }
 
   /// Loads the food of the 28 days ending today, the history `usualFoods`
@@ -112,9 +125,9 @@ class NutritionDayRange extends ChangeNotifier {
 
   /// Reads the shown days again, keeping their answers until new ones land,
   /// and forgets the rest so they are read again when next shown.
-  Future<void> refresh() {
+  Future<bool> refresh() {
     _followAccount();
-    final days = _shownDays.toSet();
+    final days = {for (final span in _spans) ...span};
     _known.retainAll(days);
     _exercise.removeWhere((day, _) => !days.contains(day));
     _changed();
@@ -157,34 +170,37 @@ class NutritionDayRange extends ChangeNotifier {
 
   /// Nothing is dated past tomorrow (`latestDiaryDate`), so later days are not
   /// asked about.
-  List<String> get _shownDays {
-    final shown = _shown;
-    if (shown == null) return const [];
+  List<List<String>> get _spans {
     final now = _now().toLocal();
     final tomorrow = isoDateOf(DateTime(now.year, now.month, now.day + 1));
-    final to = shown.to.compareTo(tomorrow) > 0 ? tomorrow : shown.to;
-    return _daysBetween(shown.from, to);
+    return [
+      for (final range in [_viewed, _shown])
+        if (range != null)
+          _daysBetween(range.from,
+              range.to.compareTo(tomorrow) > 0 ? tomorrow : range.to),
+    ];
   }
 
-  Future<void> _loadShown({required bool again}) async {
-    final days = _shownDays;
-    await Future.wait([
-      _loadFood(days, again: again),
-      _loadExercise(days, again: again),
-    ]);
+  Future<bool> _loadShown({required bool again}) async {
+    final spans = _spans;
+    final food = Future.wait(
+        [for (final days in spans) _loadFood(days, again: again)]);
+    await Future.wait(
+        [for (final days in spans) _loadExercise(days, again: again)]);
+    return (await food).every((ok) => ok);
   }
 
-  Future<void> _loadFood(List<String> days, {required bool again}) async {
-    if (_disposed) return;
+  Future<bool> _loadFood(List<String> days, {required bool again}) async {
+    if (_disposed) return true;
     if (_userId == null) {
       final before = _known.length;
       _known.addAll(days);
       if (_known.length != before) _changed();
-      return;
+      return true;
     }
     // Whether each entry in the window was synced when the read went out.
     var before = const <String, bool>{};
-    await _load<FoodLogRow>(
+    return _load<FoodLogRow>(
       label: 'food',
       days: [
         for (final day in days)
@@ -235,8 +251,9 @@ class NutritionDayRange extends ChangeNotifier {
   }
 
   /// One read over the span of [days] not already being read. A failure is
-  /// logged and leaves its days as they were, to be asked for again.
-  Future<void> _load<T>({
+  /// logged, leaves its days as they were, to be asked for again, and answers
+  /// false.
+  Future<bool> _load<T>({
     required String label,
     required List<String> days,
     required Set<String> inFlight,
@@ -253,17 +270,18 @@ class NutritionDayRange extends ChangeNotifier {
         if (!inFlight.contains(day)) day,
     ];
     final api = _api();
-    if (asked.isEmpty || api == null) return;
+    if (asked.isEmpty || api == null) return true;
     final generation = _generation;
     bool stale() =>
         _disposed || generation != _generation || _userId != _account;
     final from = diaryWindow(asked.first)!.start;
     var to = diaryWindow(asked.last)!.end;
     inFlight.addAll(asked);
+    _changed();
     try {
       while (from.isBefore(to)) {
         var rows = await read(api, from, to).timeout(kBackendLoadTimeout);
-        if (stale()) return;
+        if (stale()) return true;
         var start = from;
         // A full page may be cut short, and its oldest day with it. Only the
         // days after that one are answered; the rest is asked for again.
@@ -280,14 +298,19 @@ class NutritionDayRange extends ChangeNotifier {
           ];
         }
         await apply(rows, DiaryWindow(start, to), stale);
-        if (stale()) return;
+        if (stale()) return true;
         to = start;
       }
+      return true;
     } catch (e) {
       debugPrint(
           'nutrition_day_range: $label read failed: ${safeErrorLabel(e)}');
+      return false;
     } finally {
-      if (generation == _generation) inFlight.removeAll(asked);
+      if (generation == _generation) {
+        inFlight.removeAll(asked);
+        _changed();
+      }
     }
   }
 

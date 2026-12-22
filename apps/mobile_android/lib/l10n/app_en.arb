@@ -18574,16 +18574,44 @@
     }
   },
   "nutritionTitle": "Nutrition",
-  "nutritionDayNavLabel": "Diary day",
-  "nutritionDayPrevious": "Previous day",
-  "nutritionDayNext": "Next day",
   "nutritionDayToday": "Today",
-  "nutritionDayYesterday": "Yesterday",
   "nutritionDayBackfillHint": "Anything you log here is added to this day.",
-  "nutritionDayEmptyPast": "Nothing logged on this day.",
   "nutritionDayLoadFailed": "Couldn't load this day's food.",
   "@nutritionDayLoadFailed": {
     "description": "Nutrition diary: shown with a Retry button in place of the meals when the viewed day's food could not be read"
+  },
+  "nutritionMealNotLoaded": "Not loaded",
+  "@nutritionMealNotLoaded": {
+    "description": "Nutrition diary: shown in a meal's card in place of its foods when the day's food could not be read"
+  },
+  "nutritionAmountHint": "1 is what you logged. 2 is twice as much.",
+  "@nutritionAmountHint": {
+    "description": "Edit food form: help under the amount field, which multiplies what was logged"
+  },
+  "nutritionAmountLess": "Less",
+  "@nutritionAmountLess": {
+    "description": "Edit food form: accessible name of the button that lowers the amount"
+  },
+  "nutritionAmountMore": "More",
+  "@nutritionAmountMore": {
+    "description": "Edit food form: accessible name of the button that raises the amount"
+  },
+  "nutritionItemNameRequired": "Enter a name for the food.",
+  "@nutritionItemNameRequired": {
+    "description": "Food forms: error under an empty food name"
+  },
+  "nutritionRecentMoreHeading": "More foods eaten recently",
+  "@nutritionRecentMoreHeading": {
+    "description": "Add food form: heading of the recent foods listed after the saved meals"
+  },
+  "nutritionSearchFound": "{n, plural, one{{n} food found} other{{n} foods found}}",
+  "@nutritionSearchFound": {
+    "description": "Add food form: screen-reader announcement of how many foods a search found",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
   },
   "nutritionTotalsPartial": "Totals count only the food saved on this phone.",
   "@nutritionTotalsPartial": {
@@ -19008,15 +19036,6 @@
     }
   },
   "nutritionWaterGoalReached": "Goal reached",
-  "nutritionWaterRemaining": "{n} L left",
-  "@nutritionWaterRemaining": {
-    "description": "Water budget chip: litres still to drink",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
   "nutritionWeekOnGoal": "On goal",
   "nutritionWeekUnderGoal": "{n} under goal/day",
   "@nutritionWeekUnderGoal": {
@@ -19210,8 +19229,6 @@
   "@nutritionMoreHeading": {
     "description": "Heading of the part of the page under the meals"
   },
-  "nutritionEmptyTitle": "No food logged today",
-  "nutritionEmptyBody": "Log a meal to track your calories and macros.",
   "nutritionSlotBreakfast": "Breakfast",
   "nutritionSlotLunch": "Lunch",
   "nutritionSlotDinner": "Dinner",
@@ -19317,15 +19334,6 @@
   "nutritionPortionGrams": "Portion (g)",
   "nutritionAdd": "Add",
   "nutritionCancel": "Cancel",
-  "nutritionTemplates": "Meal templates",
-  "nutritionSaveAsMeal": "Save as meal",
-  "@nutritionSaveAsMeal": {
-    "description": "AppBar action: save today’s logged meals as a reusable template"
-  },
-  "nutritionSaveAsMealDescription": "Log this day's food again in one tap",
-  "@nutritionSaveAsMealDescription": {
-    "description": "Menu row description under Save as meal on the Nutrition tab"
-  },
   "nutritionSaveAsMealTitle": "Save as a meal template",
   "nutritionTemplateName": "Template name",
   "nutritionTemplateNamePlaceholder": "e.g. Pre-run breakfast",
@@ -19334,28 +19342,6 @@
   "nutritionTemplateSaveFailed": "Couldn’t save the template: {error}",
   "@nutritionTemplateSaveFailed": {
     "description": "Banner when saving a meal template fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionLogTemplate": "Log",
-  "nutritionTemplateLogged": "Logged {n, plural, one{{n} item} other{{n} items}} from {name}.",
-  "@nutritionTemplateLogged": {
-    "description": "Banner after logging a meal template: n items from the named template",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionTemplateLogFailed": "Couldn’t log the template: {error}",
-  "@nutritionTemplateLogFailed": {
-    "description": "Banner when logging a meal template fails",
     "placeholders": {
       "error": {
         "type": "String"
@@ -19391,15 +19377,6 @@
       }
     }
   },
-  "nutritionRecipes": "Recipes",
-  "nutritionSaveAsRecipe": "Save as recipe",
-  "@nutritionSaveAsRecipe": {
-    "description": "AppBar action: save today’s logged meals as a reusable recipe (summed into one entry)"
-  },
-  "nutritionSaveAsRecipeDescription": "Turn this day's food into a dish with servings",
-  "@nutritionSaveAsRecipeDescription": {
-    "description": "Menu row description under Save as recipe on the Nutrition tab"
-  },
   "nutritionSaveAsRecipeTitle": "Save as a recipe",
   "nutritionRecipeName": "Recipe name",
   "nutritionRecipeNamePlaceholder": "e.g. Chicken & rice bowl",
@@ -19410,28 +19387,6 @@
   "nutritionRecipeSaveFailed": "Couldn’t save the recipe: {error}",
   "@nutritionRecipeSaveFailed": {
     "description": "Banner when saving a recipe fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionLogRecipe": "Log",
-  "nutritionRecipeLogged": "Logged {name} ({n} serving).",
-  "@nutritionRecipeLogged": {
-    "description": "Banner after logging a recipe: n servings of the named recipe",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionRecipeLogFailed": "Couldn’t log the recipe: {error}",
-  "@nutritionRecipeLogFailed": {
-    "description": "Banner when logging a recipe fails",
     "placeholders": {
       "error": {
         "type": "String"

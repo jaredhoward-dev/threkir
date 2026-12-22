@@ -14600,30 +14600,47 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionTitle => 'Ernährung';
 
   @override
-  String get nutritionDayNavLabel => 'Tagebuchtag';
-
-  @override
-  String get nutritionDayPrevious => 'Vorheriger Tag';
-
-  @override
-  String get nutritionDayNext => 'Nächster Tag';
-
-  @override
   String get nutritionDayToday => 'Heute';
-
-  @override
-  String get nutritionDayYesterday => 'Gestern';
 
   @override
   String get nutritionDayBackfillHint =>
       'Alles, was du hier erfasst, wird diesem Tag zugeordnet.';
 
   @override
-  String get nutritionDayEmptyPast => 'An diesem Tag nichts erfasst.';
-
-  @override
   String get nutritionDayLoadFailed =>
       'Das Essen für diesen Tag konnte nicht geladen werden.';
+
+  @override
+  String get nutritionMealNotLoaded => 'Nicht geladen';
+
+  @override
+  String get nutritionAmountHint =>
+      '1 ist die erfasste Menge. 2 ist doppelt so viel.';
+
+  @override
+  String get nutritionAmountLess => 'Weniger';
+
+  @override
+  String get nutritionAmountMore => 'Mehr';
+
+  @override
+  String get nutritionItemNameRequired =>
+      'Gib eine Bezeichnung für das Lebensmittel ein.';
+
+  @override
+  String get nutritionRecentMoreHeading =>
+      'Weitere zuletzt gegessene Lebensmittel';
+
+  @override
+  String nutritionSearchFound(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n Lebensmittel gefunden',
+      one: '$n Lebensmittel gefunden',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get nutritionTotalsPartial =>
@@ -14974,11 +14991,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionWaterGoalReached => 'Ziel erreicht';
 
   @override
-  String nutritionWaterRemaining(String n) {
-    return '$n L übrig';
-  }
-
-  @override
   String get nutritionWeekOnGoal => 'Im Ziel';
 
   @override
@@ -15131,13 +15143,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionMoreHeading => 'Nährstoffe und Trends';
 
   @override
-  String get nutritionEmptyTitle => 'Heute noch nichts erfasst';
-
-  @override
-  String get nutritionEmptyBody =>
-      'Erfasse eine Mahlzeit, um Kalorien und Makros zu verfolgen.';
-
-  @override
   String get nutritionSlotBreakfast => 'Frühstück';
 
   @override
@@ -15264,16 +15269,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionCancel => 'Abbrechen';
 
   @override
-  String get nutritionTemplates => 'Mahlzeitvorlagen';
-
-  @override
-  String get nutritionSaveAsMeal => 'Als Mahlzeit speichern';
-
-  @override
-  String get nutritionSaveAsMealDescription =>
-      'Das Essen dieses Tages mit einem Tipp wieder erfassen';
-
-  @override
   String get nutritionSaveAsMealTitle => 'Als Mahlzeitvorlage speichern';
 
   @override
@@ -15291,25 +15286,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String nutritionTemplateSaveFailed(String error) {
     return 'Vorlage konnte nicht gespeichert werden: $error';
-  }
-
-  @override
-  String get nutritionLogTemplate => 'Erfassen';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n Einträge',
-      one: '$n Eintrag',
-    );
-    return '$_temp0 aus $name erfasst.';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
-    return 'Vorlage konnte nicht erfasst werden: $error';
   }
 
   @override
@@ -15340,16 +15316,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get nutritionRecipes => 'Rezepte';
-
-  @override
-  String get nutritionSaveAsRecipe => 'Als Rezept speichern';
-
-  @override
-  String get nutritionSaveAsRecipeDescription =>
-      'Aus dem Essen dieses Tages ein Gericht mit Portionen machen';
-
-  @override
   String get nutritionSaveAsRecipeTitle => 'Als Rezept speichern';
 
   @override
@@ -15374,19 +15340,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String nutritionRecipeSaveFailed(String error) {
     return 'Rezept konnte nicht gespeichert werden: $error';
-  }
-
-  @override
-  String get nutritionLogRecipe => 'Erfassen';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return '$name erfasst ($n Portion).';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
-    return 'Rezept konnte nicht erfasst werden: $error';
   }
 
   @override

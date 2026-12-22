@@ -13511,28 +13511,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionTitle => '栄養';
 
   @override
-  String get nutritionDayNavLabel => '記録する日';
-
-  @override
-  String get nutritionDayPrevious => '前の日';
-
-  @override
-  String get nutritionDayNext => '次の日';
-
-  @override
   String get nutritionDayToday => '今日';
-
-  @override
-  String get nutritionDayYesterday => '昨日';
 
   @override
   String get nutritionDayBackfillHint => 'ここで記録した内容はこの日に追加されます。';
 
   @override
-  String get nutritionDayEmptyPast => 'この日は何も記録されていません。';
+  String get nutritionDayLoadFailed => 'この日の食事を読み込めませんでした。';
 
   @override
-  String get nutritionDayLoadFailed => 'この日の食事を読み込めませんでした。';
+  String get nutritionMealNotLoaded => '読み込めていません';
+
+  @override
+  String get nutritionAmountHint => '1は記録した量、2はその2倍です。';
+
+  @override
+  String get nutritionAmountLess => '減らす';
+
+  @override
+  String get nutritionAmountMore => '増やす';
+
+  @override
+  String get nutritionItemNameRequired => '食品の名称を入力してください。';
+
+  @override
+  String get nutritionRecentMoreHeading => '最近食べたもの（続き）';
+
+  @override
+  String nutritionSearchFound(int n) {
+    return '$n件の食品が見つかりました';
+  }
 
   @override
   String get nutritionTotalsPartial => '合計には、このスマートフォンに保存された食事だけが含まれています。';
@@ -13861,11 +13869,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionWaterGoalReached => '目標達成';
 
   @override
-  String nutritionWaterRemaining(String n) {
-    return '残り $n L';
-  }
-
-  @override
   String get nutritionWeekOnGoal => '目標どおり';
 
   @override
@@ -14004,12 +14007,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionMoreHeading => '栄養素と推移';
 
   @override
-  String get nutritionEmptyTitle => '今日はまだ何も記録していません';
-
-  @override
-  String get nutritionEmptyBody => '食事を記録してカロリーとマクロを管理しましょう。';
-
-  @override
   String get nutritionSlotBreakfast => '朝食';
 
   @override
@@ -14129,15 +14126,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionCancel => 'キャンセル';
 
   @override
-  String get nutritionTemplates => '食事テンプレート';
-
-  @override
-  String get nutritionSaveAsMeal => '食事として保存';
-
-  @override
-  String get nutritionSaveAsMealDescription => 'この日の食事をワンタップで再び記録';
-
-  @override
   String get nutritionSaveAsMealTitle => '食事テンプレートとして保存';
 
   @override
@@ -14155,19 +14143,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String nutritionTemplateSaveFailed(String error) {
     return 'テンプレートを保存できませんでした：$error';
-  }
-
-  @override
-  String get nutritionLogTemplate => '記録';
-
-  @override
-  String nutritionTemplateLogged(int n, String name) {
-    return '$name から$n件を記録しました。';
-  }
-
-  @override
-  String nutritionTemplateLogFailed(String error) {
-    return 'テンプレートを記録できませんでした：$error';
   }
 
   @override
@@ -14190,15 +14165,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String nutritionDeleteTemplateMessage(String name) {
     return '$name を削除します。すでに記録した食事は食事記録に残ります。';
   }
-
-  @override
-  String get nutritionRecipes => 'レシピ';
-
-  @override
-  String get nutritionSaveAsRecipe => 'レシピとして保存';
-
-  @override
-  String get nutritionSaveAsRecipeDescription => 'この日の食事を何人分かの料理にまとめます';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'レシピとして保存';
@@ -14225,19 +14191,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String nutritionRecipeSaveFailed(String error) {
     return 'レシピを保存できませんでした：$error';
-  }
-
-  @override
-  String get nutritionLogRecipe => '記録';
-
-  @override
-  String nutritionRecipeLogged(int n, String name) {
-    return '$name を記録しました（$n人前）。';
-  }
-
-  @override
-  String nutritionRecipeLogFailed(String error) {
-    return 'レシピを記録できませんでした：$error';
   }
 
   @override

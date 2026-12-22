@@ -22419,35 +22419,11 @@ abstract class AppLocalizations {
   /// **'Nutrition'**
   String get nutritionTitle;
 
-  /// No description provided for @nutritionDayNavLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Diary day'**
-  String get nutritionDayNavLabel;
-
-  /// No description provided for @nutritionDayPrevious.
-  ///
-  /// In en, this message translates to:
-  /// **'Previous day'**
-  String get nutritionDayPrevious;
-
-  /// No description provided for @nutritionDayNext.
-  ///
-  /// In en, this message translates to:
-  /// **'Next day'**
-  String get nutritionDayNext;
-
   /// No description provided for @nutritionDayToday.
   ///
   /// In en, this message translates to:
   /// **'Today'**
   String get nutritionDayToday;
-
-  /// No description provided for @nutritionDayYesterday.
-  ///
-  /// In en, this message translates to:
-  /// **'Yesterday'**
-  String get nutritionDayYesterday;
 
   /// No description provided for @nutritionDayBackfillHint.
   ///
@@ -22455,17 +22431,53 @@ abstract class AppLocalizations {
   /// **'Anything you log here is added to this day.'**
   String get nutritionDayBackfillHint;
 
-  /// No description provided for @nutritionDayEmptyPast.
-  ///
-  /// In en, this message translates to:
-  /// **'Nothing logged on this day.'**
-  String get nutritionDayEmptyPast;
-
   /// Nutrition diary: shown with a Retry button in place of the meals when the viewed day's food could not be read
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load this day\'s food.'**
   String get nutritionDayLoadFailed;
+
+  /// Nutrition diary: shown in a meal's card in place of its foods when the day's food could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Not loaded'**
+  String get nutritionMealNotLoaded;
+
+  /// Edit food form: help under the amount field, which multiplies what was logged
+  ///
+  /// In en, this message translates to:
+  /// **'1 is what you logged. 2 is twice as much.'**
+  String get nutritionAmountHint;
+
+  /// Edit food form: accessible name of the button that lowers the amount
+  ///
+  /// In en, this message translates to:
+  /// **'Less'**
+  String get nutritionAmountLess;
+
+  /// Edit food form: accessible name of the button that raises the amount
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get nutritionAmountMore;
+
+  /// Food forms: error under an empty food name
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name for the food.'**
+  String get nutritionItemNameRequired;
+
+  /// Add food form: heading of the recent foods listed after the saved meals
+  ///
+  /// In en, this message translates to:
+  /// **'More foods eaten recently'**
+  String get nutritionRecentMoreHeading;
+
+  /// Add food form: screen-reader announcement of how many foods a search found
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} food found} other{{n} foods found}}'**
+  String nutritionSearchFound(int n);
 
   /// Nutrition diary: shown above the calorie and macro rings when the viewed day's food could not be read from the account yet, so the totals add up only the entries this phone holds
   ///
@@ -23037,12 +23049,6 @@ abstract class AppLocalizations {
   /// **'Goal reached'**
   String get nutritionWaterGoalReached;
 
-  /// Water budget chip: litres still to drink
-  ///
-  /// In en, this message translates to:
-  /// **'{n} L left'**
-  String nutritionWaterRemaining(String n);
-
   /// No description provided for @nutritionWeekOnGoal.
   ///
   /// In en, this message translates to:
@@ -23258,18 +23264,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nutrients and trends'**
   String get nutritionMoreHeading;
-
-  /// No description provided for @nutritionEmptyTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'No food logged today'**
-  String get nutritionEmptyTitle;
-
-  /// No description provided for @nutritionEmptyBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Log a meal to track your calories and macros.'**
-  String get nutritionEmptyBody;
 
   /// No description provided for @nutritionSlotBreakfast.
   ///
@@ -23499,24 +23493,6 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get nutritionCancel;
 
-  /// No description provided for @nutritionTemplates.
-  ///
-  /// In en, this message translates to:
-  /// **'Meal templates'**
-  String get nutritionTemplates;
-
-  /// AppBar action: save today’s logged meals as a reusable template
-  ///
-  /// In en, this message translates to:
-  /// **'Save as meal'**
-  String get nutritionSaveAsMeal;
-
-  /// Menu row description under Save as meal on the Nutrition tab
-  ///
-  /// In en, this message translates to:
-  /// **'Log this day\'s food again in one tap'**
-  String get nutritionSaveAsMealDescription;
-
   /// No description provided for @nutritionSaveAsMealTitle.
   ///
   /// In en, this message translates to:
@@ -23553,24 +23529,6 @@ abstract class AppLocalizations {
   /// **'Couldn’t save the template: {error}'**
   String nutritionTemplateSaveFailed(String error);
 
-  /// No description provided for @nutritionLogTemplate.
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get nutritionLogTemplate;
-
-  /// Banner after logging a meal template: n items from the named template
-  ///
-  /// In en, this message translates to:
-  /// **'Logged {n, plural, one{{n} item} other{{n} items}} from {name}.'**
-  String nutritionTemplateLogged(int n, String name);
-
-  /// Banner when logging a meal template fails
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t log the template: {error}'**
-  String nutritionTemplateLogFailed(String error);
-
   /// Banner when deleting a meal template fails
   ///
   /// In en, this message translates to:
@@ -23600,24 +23558,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} will be removed. Meals already logged from it stay in your diary.'**
   String nutritionDeleteTemplateMessage(String name);
-
-  /// No description provided for @nutritionRecipes.
-  ///
-  /// In en, this message translates to:
-  /// **'Recipes'**
-  String get nutritionRecipes;
-
-  /// AppBar action: save today’s logged meals as a reusable recipe (summed into one entry)
-  ///
-  /// In en, this message translates to:
-  /// **'Save as recipe'**
-  String get nutritionSaveAsRecipe;
-
-  /// Menu row description under Save as recipe on the Nutrition tab
-  ///
-  /// In en, this message translates to:
-  /// **'Turn this day\'s food into a dish with servings'**
-  String get nutritionSaveAsRecipeDescription;
 
   /// No description provided for @nutritionSaveAsRecipeTitle.
   ///
@@ -23666,24 +23606,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t save the recipe: {error}'**
   String nutritionRecipeSaveFailed(String error);
-
-  /// No description provided for @nutritionLogRecipe.
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get nutritionLogRecipe;
-
-  /// Banner after logging a recipe: n servings of the named recipe
-  ///
-  /// In en, this message translates to:
-  /// **'Logged {name} ({n} serving).'**
-  String nutritionRecipeLogged(int n, String name);
-
-  /// Banner when logging a recipe fails
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t log the recipe: {error}'**
-  String nutritionRecipeLogFailed(String error);
 
   /// Banner when deleting a recipe fails
   ///

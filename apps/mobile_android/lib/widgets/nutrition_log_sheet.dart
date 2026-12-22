@@ -29,7 +29,6 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_food_store.dart';
-import '../nutrition_pending_strings.dart';
 import '../nutrition_totals.dart';
 import '../offline_sync_store.dart' show SyncState;
 import '../typed_decimal.dart';

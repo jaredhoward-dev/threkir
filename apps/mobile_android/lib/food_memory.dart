@@ -16,8 +16,8 @@ import 'diary_day.dart';
 final _spaces = RegExp(r'\s+');
 final _edgeSpace = RegExp(r'^ | $');
 
-/// Not `trim()`, which strips U+0085 in Dart and keeps it in JavaScript.
-String _foodKey(String name) =>
+/// What makes two names the same food. Not `trim()`, which strips U+0085 in Dart and keeps it in JavaScript.
+String foodKey(String name) =>
     fold(name.replaceAll(_spaces, ' ').replaceAll(_edgeSpace, ''));
 
 class _Food {
@@ -38,7 +38,7 @@ List<_Food> _distinctFoods(Iterable<FoodEntry> entries, String? slot) {
   for (final e in entries) {
     final at = e.startedAt?.millisecondsSinceEpoch;
     if (at == null) continue;
-    final key = _foodKey(e.itemName);
+    final key = foodKey(e.itemName);
     if (key.isEmpty) continue;
     final food = foods.putIfAbsent(key, () => _Food(e, at));
     food.count++;
