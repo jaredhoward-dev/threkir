@@ -7,7 +7,7 @@ import { USER_A } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
 
 /**
- * SessionPlanEditor — the "Wait for me between steps" switch (decisions
+ * SessionPlanEditor — the "Wait for me between steps" setting (decisions
  * § 3037) is on for a new plan, saves off when turned off, and a runner over
  * that plan leads every timed step in without a Start.
  *
@@ -120,8 +120,7 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 			await expect(list.getByText('Rest · 20s', { exact: true })).toHaveCount(1);
 		}
 
-		// The header's edit action shares the editor's "Save" label.
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		const editor = page.locator('.modal');
 		await expect(editor).toBeVisible({ timeout: 5_000 });
 		await expect(editor.getByLabel('Block name', { exact: true })).toHaveValue('Circuit');
@@ -147,7 +146,7 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await expect(modal).toBeVisible({ timeout: 5_000 });
 		await modal.getByLabel('Title').fill(title);
 
-		const wait = modal.getByRole('switch', { name: 'Wait for me between steps' });
+		const wait = modal.getByRole('checkbox', { name: 'Wait for me between steps' });
 		await expect(wait).toBeChecked();
 		await wait.uncheck();
 		await expect(wait).not.toBeChecked();
@@ -174,11 +173,11 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 
 		await page.reload();
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		const editor = page.locator('.modal');
 		await expect(editor).toBeVisible({ timeout: 5_000 });
 		await expect(
-			editor.getByRole('switch', { name: 'Wait for me between steps' })
+			editor.getByRole('checkbox', { name: 'Wait for me between steps' })
 		).not.toBeChecked();
 
 		await page.goto(`/sessions/${plan.id}`);

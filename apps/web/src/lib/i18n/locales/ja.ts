@@ -7116,6 +7116,7 @@ export const messages = {
 	"session.noBlock": "ブロックなし",
 	"session.itemGridHint": "タイプは、そのムーブメントを時間で保持するのか回数で数えるのかを決めます。ブロックは、シーケンスのどこに入るかを決めます。",
 	"session.estDuration": "約{minutes}分",
+	"session.edit": "編集",
 	"session.save": "保存",
 	"session.cancel": "キャンセル",
 	"session.delete": "削除",

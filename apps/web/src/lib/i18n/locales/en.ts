@@ -7140,6 +7140,7 @@ export const en = {
 	"session.noBlock": "No block",
 	"session.itemGridHint": "The type decides whether the movement is held for a time or counted in reps, and the block decides where in the sequence it lands.",
 	"session.estDuration": "Est. {minutes} min",
+	"session.edit": "Edit",
 	"session.save": "Save",
 	"session.cancel": "Cancel",
 	"session.delete": "Delete",

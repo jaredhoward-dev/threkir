@@ -635,7 +635,7 @@
 						{t('session.copyShareLink')}
 					</button>
 					<button type="button" class="btn btn-secondary" onclick={() => (showEdit = true)}>
-						{t('session.save')}
+						{t('session.edit')}
 					</button>
 					<button type="button" class="btn btn-danger" onclick={() => (confirmDelete = true)}>
 						{t('session.delete')}
@@ -709,7 +709,7 @@
 {/if}
 
 {#if plan}
-	<Modal open={showEdit} title={t('session.save')} onclose={() => (showEdit = false)}>
+	<Modal open={showEdit} title={t('session.edit')} onclose={() => (showEdit = false)}>
 		<SessionPlanEditor
 			existing={plan}
 			onupdated={onUpdated}

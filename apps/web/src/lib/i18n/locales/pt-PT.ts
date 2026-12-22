@@ -7120,6 +7120,7 @@ export const messages = {
 	"session.noBlock": "Sem bloco",
 	"session.itemGridHint": "O tipo decide se o movimento é mantido durante um tempo ou contado em repetições, e o bloco decide onde cai na sequência.",
 	"session.estDuration": "~ {minutes} min",
+	"session.edit": "Editar",
 	"session.save": "Guardar",
 	"session.cancel": "Cancelar",
 	"session.delete": "Eliminar",
