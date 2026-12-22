@@ -536,6 +536,8 @@ class _TodayScreenState extends State<TodayScreen>
           api: widget.apiClient,
           isUnsynced: widget.runStore.unsyncedRuns.any((r) => r.id == run.id),
           isBlocked: widget.runStore.blockedRuns.containsKey(run.id),
+          isDeletedElsewhere: widget.runStore.blockedReason(run.id) ==
+              RunPushBlockReason.deletedElsewhere,
           onTap: () => _openRun(run),
         ),
       ],

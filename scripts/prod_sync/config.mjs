@@ -14,6 +14,7 @@ import {
 	flagNamesFromMigrations,
 	functionEnvReads,
 	parseProdConfig,
+	testerFlagNamesFromMigrations,
 	webFlagsFrom,
 } from './lib/prod_config.mjs';
 import { appVersionsStage, cronUrlsStage, featureFlagsStage, functionEnvStage, opsTasksStage, retiredStage, webEnvStage } from './lib/config_stages.mjs';
@@ -91,11 +92,13 @@ export function checkProdConfig(root = REPO) {
 		const migrations = fs
 			.readdirSync(p.migrations)
 			.filter((f) => f.endsWith('.sql'))
+			.sort()
 			.map((f) => read(path.join(p.migrations, f)));
 		const fnSources = walk(p.functions, (n) => n.endsWith('.ts') && !n.endsWith('.test.ts')).map(read);
 		const flagModules = walk(p.webLib, (n) => /_flag\.ts$/.test(n) && n !== 'env_flag.ts').map(read);
 		const repo = checkAgainstRepo(parsed.config, {
 			flagNames: flagNamesFromMigrations(migrations),
+			testerFlagNames: testerFlagNamesFromMigrations(migrations),
 			functionEnvRead: functionEnvReads(fnSources),
 			webFlags: webFlagsFrom(flagModules, read(p.releaseWeb)),
 			cronFunctions: cronFunctionsFromMigrations(migrations),

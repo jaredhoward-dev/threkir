@@ -118,6 +118,12 @@ List<String> gymExerciseSuggestions(List<StoredGymWorkout> workouts) {
   return [for (final k in keys) display[k]!];
 }
 
+typedef _DraftOffer = ({
+  StoredGymWorkout draft,
+  StoredRoutine routine,
+  bool outdated,
+});
+
 /// Phase 4 multi-modal Gym (decisions §63). Workout list + PR badges + a
 /// log-workout composer, mirroring web `/gym`. Reads + writes route through
 /// [LocalGymStore] so logging a lift works offline; a best-effort server
@@ -369,20 +375,42 @@ class _GymScreenState extends State<GymScreen>
     // already refreshed the list, so nothing more to do here.
   }
 
-  // The newest in-flight guided-session draft whose routine still exists —
-  // what the resume card offers to restore. L4 auxiliary read: a malformed
-  // row or a broken routine store must degrade to "no card", never break
-  // the gym list.
-  ({StoredGymWorkout draft, StoredRoutine routine})? _resumableDraft() {
+  // The newest in-flight guided-session draft the resume card offers. One that
+  // carries its own steps resumes whatever happened to the routine. One saved
+  // by an older app needs the routine, and is `outdated` when the routine no
+  // longer lines up with the sets already logged. L4 auxiliary read: a
+  // malformed row or a broken routine store must degrade to "no card", never
+  // break the gym list.
+  _DraftOffer? _resumableDraft() {
     try {
-      if (!_routineStoreReady) return null;
       for (final w in widget.store.workouts) {
         final meta = w.row['metadata'];
         if (!hasGymSessionDraft(meta)) continue;
         final rid = (meta as Map)[MetadataKeys.routineId];
-        final routine = rid is String ? _routineStore.byId(rid) : null;
+        if (rid is! String) continue;
+        final routine = _routineStoreReady ? _routineStore.byId(rid) : null;
+        if (gymDraftSteps(meta) != null) {
+          return (
+            draft: w,
+            routine: StoredRoutine(
+              row: {'id': rid, 'title': w.workout.title ?? routine?.title},
+              exercises: routine?.exercises ?? const [],
+              syncState: RoutineSyncState.synced,
+            ),
+            outdated: false,
+          );
+        }
         if (routine == null) continue;
-        return (draft: w, routine: routine);
+        final fits = gymDraftFitsSteps(
+          meta,
+          loggedSets: w.sets,
+          stepKeys: [
+            for (final s in storedRoutineSteps(routine)) s.exerciseKey,
+          ],
+          changedSinceStart: gymRoutineChangedSince(
+              routine.row['last_modified_at'], w.row['started_at']),
+        );
+        return (draft: w, routine: routine, outdated: !fits);
       }
     } catch (e) {
       debugPrint('gym_screen: draft scan failed: $e');
@@ -390,8 +418,7 @@ class _GymScreenState extends State<GymScreen>
     return null;
   }
 
-  Future<void> _resumeDraft(
-      ({StoredGymWorkout draft, StoredRoutine routine}) d) async {
+  Future<void> _resumeDraft(_DraftOffer d) async {
     final saved = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: ScreenName.gymSession.settings,
@@ -572,32 +599,43 @@ class _GymScreenState extends State<GymScreen>
     );
   }
 
-  Widget _draftCard(({StoredGymWorkout draft, StoredRoutine routine}) d,
-      ThemeData theme, AppLocalizations l10n) {
+  Widget _draftCard(_DraftOffer d, ThemeData theme, AppLocalizations l10n) {
     final title = d.routine.title.trim();
+    final summary =
+        '${title.isEmpty ? l10n.gymUntitled : title} · ${l10n.gymDraftSetCount(d.draft.sets.length)}';
     return ListCard.row(
       margin: const EdgeInsets.fromLTRB(
           AppInsets.gutter, AppInsets.pageTop, AppInsets.gutter, 0),
       dense: true,
-      onTap: () => _resumeDraft(d),
-      leading: Icon(Icons.play_circle_outline, color: theme.colorScheme.primary),
-      title: l10n.gymDraftTitle,
-      subtitle:
-          '${title.isEmpty ? l10n.gymUntitled : title} · ${l10n.gymDraftSetCount(d.draft.sets.length)}',
+      onTap: d.outdated ? null : () => _resumeDraft(d),
+      leading: Icon(d.outdated ? Icons.info_outline : Icons.play_circle_outline,
+          color: theme.colorScheme.primary),
+      title: d.outdated ? l10n.gymDraftRoutineChangedTitle : l10n.gymDraftTitle,
+      subtitle: d.outdated
+          ? '$summary\n${l10n.gymDraftRoutineChangedBody}'
+          : summary,
+      subtitleMaxLines: d.outdated ? 12 : 2,
       actions: [
         TextButton(
           onPressed: () => _discardDraft(d.draft),
           style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
           child: Text(l10n.gymSessionDiscardConfirm),
         ),
-        TextButton(
-          onPressed: () => _saveDraftAsIs(d.draft),
-          child: Text(l10n.gymDraftSave),
-        ),
-        FilledButton(
-          onPressed: () => _resumeDraft(d),
-          child: Text(l10n.gymDraftResume),
-        ),
+        if (d.outdated)
+          FilledButton(
+            onPressed: () => _saveDraftAsIs(d.draft),
+            child: Text(l10n.gymDraftSave),
+          )
+        else ...[
+          TextButton(
+            onPressed: () => _saveDraftAsIs(d.draft),
+            child: Text(l10n.gymDraftSave),
+          ),
+          FilledButton(
+            onPressed: () => _resumeDraft(d),
+            child: Text(l10n.gymDraftResume),
+          ),
+        ],
       ],
     );
   }

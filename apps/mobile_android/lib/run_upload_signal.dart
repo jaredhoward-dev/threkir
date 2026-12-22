@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 /// Fires each time one or more runs are known to be on the server, pushed
-/// from this device or pulled down from it.
+/// from this device or pulled down from it, or deleted from it elsewhere.
 ///
 /// Linking a run to a planned workout happens in a trigger on `runs`
 /// (decisions § 2079), so these are the moments a plan workout's completion

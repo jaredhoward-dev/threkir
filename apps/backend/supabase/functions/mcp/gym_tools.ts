@@ -273,7 +273,7 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
         required: ['request_id', 'title', 'unit', 'exercises'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, idempotentHint: true },
     },
     async (args, ctx) => {
       try {
@@ -305,7 +305,7 @@ export function registerGymWriteTools(server: McpServer, deps: GymWriteDeps, aut
         required: ['routine_id'],
         additionalProperties: false,
       }),
-      annotations: { ...WRITE, destructiveHint: true },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       if (!isUuid(args.routine_id)) return refusal('"routine_id" is not a routine id.');

@@ -70,14 +70,20 @@ test('feature flags: each declared flag goes through the definer function as ser
 	const stage = featureFlagsStage({
 		...EMPTY,
 		feature_flags: {
-			signup_source: { enabled: false, signoff: null },
-			live_overlay: { enabled: true, signoff: "https://github.com/jaredhoward-dev/threkir/issues/1#it's" },
+			signup_source: { enabled: false, testers: false, signoff: null },
+			mcp_gym_write: { enabled: false, testers: true, signoff: ISSUE },
+			live_overlay: { enabled: true, testers: false, signoff: "https://github.com/jaredhoward-dev/threkir/issues/1#it's" },
 		},
 	});
 	const sql = stage.sql ?? '';
 	assert.ok(sql.startsWith('set local role service_role;\n'));
-	assert.ok(sql.includes("('live_overlay', true, 'https://github.com/jaredhoward-dev/threkir/issues/1#it''s'),\n  ('signup_source', false, null)"));
-	assert.ok(sql.includes('private.apply_feature_flag(f.name, f.enabled) as action'));
+	assert.ok(
+		sql.includes(
+			`('live_overlay', 'everyone', 'https://github.com/jaredhoward-dev/threkir/issues/1#it''s'),\n  ('mcp_gym_write', 'testers', '${ISSUE}'),\n  ('signup_source', 'off', null)`,
+		),
+	);
+	assert.ok(sql.includes('private.apply_feature_flag_state(f.name, f.state) as action'));
+	assert.ok(sql.includes('select flag, state, action, signoff'), 'the summary names the state, so testers never reads as a bare false');
 	assert.ok(sql.trimEnd().endsWith('order by flag;'));
 });
 

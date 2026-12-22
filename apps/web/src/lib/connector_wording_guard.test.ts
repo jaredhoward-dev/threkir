@@ -1,0 +1,200 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { TRAINING_READ } from './oauth/consent.ts';
+import { guide } from './help/guides/connect-claude.ts';
+import { translatableStrings } from './help/translate.ts';
+import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
+
+/**
+ * Text about a connected app is published before the ability it describes, so
+ * its notice period can run (issue #1684, decisions § 3157). Until the ability
+ * is on for everyone, each surface has to say "only once we switch it on": the
+ * present tense would tell a runner that an app can do what it cannot.
+ *
+ * `null` is an ability with no switch yet. When it gets one, name it here; the
+ * condition may go once `prod_config.json` has that switch on for everyone.
+ */
+const ABILITIES = {
+	sessionPlans: 'mcp_plan_write',
+	gymRoutines: 'mcp_gym_write',
+	food: 'mcp_food_write',
+	training: 'mcp_training_write',
+	goals: 'mcp_goal_write',
+	runNotes: null,
+	gymWorkouts: null,
+	bodyWeight: null,
+	moreReads: null,
+	moreHealthReads: null,
+	nutrition: null,
+	planUpkeep: null,
+	gear: null,
+	levels: null,
+	editOwn: null,
+	trash: null,
+} as const satisfies Record<string, string | null>;
+type Ability = keyof typeof ABILITIES;
+
+const APP_CONDITION: Record<Locale, RegExp> = {
+	en: /once Threkir switches it on/,
+	de: /erst,? wenn Threkir es freischaltet/i,
+	fr: /quand Threkir l'active/,
+	es: /cuando Threkir lo active/,
+	ja: /Threkir ?が有効にした場合/,
+	'pt-PT': /quando o Threkir o ativar/,
+	'pt-BR': /quando o Threkir ativar/,
+};
+const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing and deleting|the levels) on|on (editing and deleting|the scores))/i;
+
+const CONSENT_LINES: Record<string, Ability> = {
+	'oauthConsent.canRunNotes': 'runNotes',
+	'oauthConsent.canMore': 'moreReads',
+	'oauthConsent.canMoreHealth': 'moreHealthReads',
+	'oauthConsent.changeSessionPlans': 'sessionPlans',
+	'oauthConsent.changeGymRoutines': 'gymRoutines',
+	'oauthConsent.changeGymWorkouts': 'gymWorkouts',
+	'oauthConsent.changeFoodLog': 'food',
+	'oauthConsent.changeBodyWeight': 'bodyWeight',
+	'oauthConsent.changeNutrition': 'nutrition',
+	'oauthConsent.changePlanUpkeep': 'planUpkeep',
+	'oauthConsent.changeGear': 'gear',
+	'oauthConsent.changeTraining': 'training',
+	'oauthConsent.changeGoals': 'goals',
+	'oauthConsent.cannotEditOwn': 'editOwn',
+};
+
+const HELP_LINES: Record<string, Ability> = {
+	's1.b0.i5': 'runNotes',
+	's1.b0.i6': 'moreReads',
+	's1.b0.i7': 'moreHealthReads',
+	's2.b1.i5': 'gymWorkouts',
+	's2.b1.i6': 'bodyWeight',
+	's2.b1.i7': 'planUpkeep',
+	's2.b1.i8': 'nutrition',
+	's3.b0': 'editOwn',
+	's3.b1.i0': 'levels',
+};
+
+const PRIVACY_BLOCKS: Record<string, Ability> = {
+	'ai-connector-run-notes': 'runNotes',
+	'ai-connector-writes-gym-workouts': 'gymWorkouts',
+	'ai-connector-more-reads': 'moreReads',
+	'ai-connector-more-health-reads': 'moreHealthReads',
+	'ai-connector-writes-weight': 'bodyWeight',
+	'ai-connector-writes-nutrition': 'nutrition',
+	'ai-connector-writes-plan-upkeep': 'planUpkeep',
+	'ai-connector-writes-gear': 'gear',
+	'ai-connector-levels': 'levels',
+	'ai-connector-earlier': 'levels',
+	'ai-connector-edits': 'editOwn',
+	'ai-connector-approval': 'editOwn',
+	'ai-connector-trash': 'trash',
+	'ai-connector-trash-retention': 'trash',
+};
+
+const NEW_ABILITY_WORDS =
+	/log a gym workout|save a (body )?weight|titles? (and|or) (the )?notes|Recently deleted|editing and deleting|edit or delete (a run|routines you made|entries you|the ones you)|three levels|already connected|readiness|training load score|shoes? (and|or) (a )?bikes?|your saved routes|badges, streaks|saved meals|recipes|nutrition plan\b(?! you follow)|add water|rename or end a plan/i;
+
+const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..');
+const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
+const { feature_flags: flags } = JSON.parse(read('apps/backend/ops/prod_config.json')) as {
+	feature_flags: Record<string, { enabled: boolean }>;
+};
+
+function isOff(ability: Ability): boolean {
+	const flag = ABILITIES[ability];
+	if (flag === null) return true;
+	assert.ok(flags[flag], `prod_config.json has no ${flag}; re-anchor this guard`);
+	return flags[flag].enabled !== true;
+}
+
+type Block = { testid: string | null; text: string };
+
+/** Each `<p>` and `<li>` of a page, whitespace collapsed and tags dropped. */
+function blocksOf(page: string): Block[] {
+	return [...page.matchAll(/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map(([, , attrs, body]) => ({
+		testid: /data-testid="([^"]+)"/.exec(attrs!)?.[1] ?? null,
+		text: body!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+	}));
+}
+
+/** The editing list is one sentence with its lead-in, which carries the condition for every item. */
+function foldEditsList(page: string): string {
+	const folded = page.replace(
+		/(<p data-testid="ai-connector-edits">[\s\S]*?)<\/p>\s*<ul>([\s\S]*?)<\/ul>/,
+		(_, lead: string, list: string) => `${lead} ${list.replace(/<\/?li>/g, ' ')}</p>`,
+	);
+	assert.notEqual(folded, page, '/privacy: no list after the ai-connector-edits lead-in');
+	return folded;
+}
+
+const privacy = blocksOf(foldEditsList(read('apps/web/src/routes/privacy/+page.svelte')));
+const notice = blocksOf(read('apps/web/src/routes/health-data-notice/+page.svelte'));
+
+test('the Privacy Policy and health-data notice put each unreleased ability behind its switch', () => {
+	for (const [testid, ability] of Object.entries(PRIVACY_BLOCKS)) {
+		const block = privacy.find((b) => b.testid === testid);
+		assert.ok(block, `/privacy has no ${testid}`);
+		if (isOff(ability)) assert.match(block.text, LEGAL_CONDITION, testid);
+	}
+	const edits = notice.find((b) => b.testid === 'ai-connector-edits');
+	assert.ok(edits, '/health-data-notice has no editing and deleting paragraph');
+	if (isOff('editOwn')) assert.match(edits.text, LEGAL_CONDITION);
+	const all = notice.map((b) => b.text).join(' ');
+	if (isOff('runNotes') || isOff('moreReads') || isOff('moreHealthReads')) {
+		assert.match(all, /Only once we switch each on, it can also read the titles and notes of your runs[^.]*badges, streaks and challenges[^.]*only with your health-data consent, your readiness and training load scores/);
+	}
+	if (isOff('levels')) assert.match(all, /Once we switch that choice on, anything new we switch on after it/);
+	if (isOff('planUpkeep') || isOff('gear') || isOff('nutrition')) {
+		assert.match(all, /Only once we switch each on, it can also mark a planned workout done[^.]*add shoes and bikes[^.]*only with your health-data consent, add water[^.]*create a nutrition plan/);
+	}
+	if (isOff('gymWorkouts') || isOff('bodyWeight')) {
+		assert.match(all, /the only things it can change are [^.]*gym workouts and follow-along sessions[^.]*your body weight[^.]*, once we switch each on\./);
+	}
+});
+
+test('no legal sentence names an unreleased ability without its condition', () => {
+	if (!Object.keys(ABILITIES).some((a) => ABILITIES[a as Ability] === null)) return;
+	for (const [page, blocks] of [['/privacy', privacy], ['/health-data-notice', notice]] as const) {
+		const named = blocks.filter((b) => NEW_ABILITY_WORDS.test(b.text));
+		assert.ok(named.length > 0, `${page}: found nothing to check`);
+		for (const b of named) {
+			assert.match(b.text, LEGAL_CONDITION, `${page} says this with no "once we switch it on": ${b.text}`);
+		}
+	}
+});
+
+test('every consent line that is not on yet says so, in every language', async () => {
+	for (const key of TRAINING_READ.change) {
+		assert.ok(CONSENT_LINES[key], `${key} is a new write: name its switch in CONSENT_LINES`);
+	}
+	const shown: readonly string[] = [...TRAINING_READ.can, ...TRAINING_READ.change, ...TRAINING_READ.cannot];
+	for (const locale of SUPPORTED_LOCALES) {
+		const catalogue = Object.values(await import(`./i18n/locales/${locale}.ts`))[0] as Record<string, string>;
+		for (const [key, ability] of Object.entries(CONSENT_LINES)) {
+			assert.ok(shown.includes(key), `${key} is not on the consent screen`);
+			if (isOff(ability)) assert.match(catalogue[key] ?? '', APP_CONDITION[locale], `${locale} ${key}`);
+		}
+	}
+});
+
+test('the help guide says the same of each new ability, in every language', async () => {
+	for (const locale of SUPPORTED_LOCALES) {
+		const text = locale === 'en'
+			? guide
+			: (await import(`./help/translations/${locale}/connect-claude.ts`)).translation;
+		const strings = new Map(translatableStrings(text));
+		for (const [path, ability] of Object.entries(HELP_LINES)) {
+			if (isOff(ability)) assert.match(strings.get(path) ?? '', APP_CONDITION[locale], `${locale} ${path}`);
+		}
+	}
+});
+
+test('the consent screen says this connection does not carry editing and deleting what the runner entered', async () => {
+	const { en } = await import('./i18n/locales/en.ts');
+	assert.ok(TRAINING_READ.cannot.includes('oauthConsent.cannotEditOwn'));
+	const line = en['oauthConsent.cannotEditOwn'];
+	assert.match(line, /^Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself/);
+	assert.match(line, /no app gets it by itself/);
+});

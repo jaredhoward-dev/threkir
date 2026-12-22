@@ -174,11 +174,11 @@ Deno.test('with the write flag off, list_food_log stays and a log_food call writ
   assertEquals(calls.filter((c) => c.dep === 'log').length, 0);
 });
 
-Deno.test('annotations: log_food writes, never destroys, and is not idempotent', async () => {
+Deno.test('annotations: log_food only adds, and a repeat adds nothing more', async () => {
   const t = (await tools()).find((x) => x.name === 'log_food');
   assertEquals(t?.annotations?.readOnlyHint, false);
   assertEquals(t?.annotations?.destructiveHint, false);
-  assertEquals(t?.annotations?.idempotentHint, false);
+  assertEquals(t?.annotations?.idempotentHint, true);
   assertEquals(t?.annotations?.openWorldHint, false);
 });
 
@@ -395,7 +395,7 @@ Deno.test('the descriptions ask for confirmation, mark estimates and forbid corr
   assertStringIncludes(get('log_food').description, 'say that you are estimating');
   for (const n of WRITES) assertStringIncludes(get(n).description, '"correction"');
   assertEquals(get('delete_food_entry').annotations.destructiveHint, true);
-  assertEquals(get('update_food_entry').annotations.destructiveHint, false);
+  assertEquals(get('update_food_entry').annotations.destructiveHint, true);
 });
 
 Deno.test('loggedDay bounds the runner\'s calendar day, and gives up on an unreadable time', () => {

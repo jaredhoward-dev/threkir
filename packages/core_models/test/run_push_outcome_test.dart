@@ -38,9 +38,13 @@ void main() {
     // reads as retryable again and resumes the loop the park exists to stop.
     expect(RunPushBlockReason.trackTooLarge.name, 'trackTooLarge');
     expect(RunPushBlockReason.durationOutOfRange.name, 'durationOutOfRange');
-    expect(RunPushBlockReason.values, hasLength(2),
+    // An app version from before this one drops the name it does not know and
+    // sends the run, so a downgrade brings a deleted run back, never loses it.
+    expect(RunPushBlockReason.deletedElsewhere.name, 'deletedElsewhere');
+    expect(RunPushBlockReason.values, hasLength(3),
         reason: 'decisions § 986 refused a taxonomy with no reachable member; '
             'each member is earned by measuring a permanent failure (§ 1009, '
-            '§ 2359), and brings a sidecar-compatibility question with it');
+            '§ 2359) or a run the runner must decide about (§ 3160), and '
+            'brings a sidecar-compatibility question with it');
   });
 }

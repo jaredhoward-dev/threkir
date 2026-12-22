@@ -327,7 +327,7 @@ export function registerPlanTools(
     {
       title: 'Draft a whole training plan',
       description:
-        'Builds a whole training plan for a race and checks it, without starting it. Send `generate` to use Threkir\'s own plan generator: the goal, the race date, days a week, and the runner\'s current fitness as a recent 5K time (leave it out for someone who has not run one; for someone who has never run, use beginner_walk_run). The reply includes the generated plan; to adjust it, or to write your own, send `plan` and `weeks` in that shape instead. Every plan is checked the same way: a week much bigger than the weeks before it, or an impossible workout, is refused. Show the runner the weeks and every warning, then tell them to open the Threkir app and tap "Start plan": you cannot start it, and the app asks them about each warning. If the dates overlap a plan they have, the draft is refused unless overlap is "replace" or "trim" (end the old plan early), and only after the runner said which. A plan from their coach that this would replace goes to the coach when they start it.',
+        'Builds a whole training plan for a race and checks it, without starting it. Send `generate` to use Threkir\'s own plan generator: the goal, the race date, days a week, and the runner\'s current fitness as a recent 5K time (leave it out for someone who has not run one; for someone who has never run, use beginner_walk_run). The reply includes the generated plan; to adjust it, or to write your own, send `plan` and `weeks` in that shape instead. Every plan is checked the same way: a week much bigger than the weeks before it, or an impossible workout, is refused. Show the runner the weeks and every warning, then tell them to open the Threkir app and tap "Start plan": you cannot start it, and the app asks them about each warning. A new draft replaces the one waiting there. If the dates overlap a plan they have, the draft is refused unless overlap is "replace" or "trim" (end the old plan early), and only after the runner said which. A plan from their coach that this would replace goes to the coach when they start it.',
       inputSchema: fromJsonSchema<DraftArgs>({
         type: 'object',
         properties: {
@@ -344,7 +344,7 @@ export function registerPlanTools(
         required: ['request_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {
@@ -389,7 +389,7 @@ export function registerPlanTools(
         required: ['draft_id'],
         additionalProperties: false,
       }),
-      annotations: { ...WRITE, idempotentHint: true },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {

@@ -236,7 +236,7 @@ test('the entry point connects without the password on the command line and summ
 	// still applied, so prod is pinned to the declared state.
 	const committed = JSON.parse(fs.readFileSync(path.join(REPO, 'apps', 'backend', 'ops', 'prod_config.json'), 'utf8'));
 	const flags = Object.keys(committed.feature_flags);
-	assert.equal(r.stdin.includes('private.apply_feature_flag('), flags.length > 0, 'a flag is applied only when one is declared');
+	assert.equal(r.stdin.includes('private.apply_feature_flag_state('), flags.length > 0, 'a flag is applied only when one is declared');
 	for (const flag of flags) assert.ok(r.stdin.includes(`'${flag}'`), `the declared flag ${flag} is sent`);
 	assert.equal(r.stdin.includes('private.arm_cron_url('), committed.cron_urls.length > 0, 'a cron URL is armed only when one is declared');
 	// The committed one-off tasks are not a toggle: each one the stub's ledger

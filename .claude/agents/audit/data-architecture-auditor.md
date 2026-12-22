@@ -20,7 +20,7 @@ lenses and apply the one(s) the scope asks for.
 | Lens | Where | Storage tech | The standard it's judged against |
 |---|---|---|---|
 | **L-REL** Backend relational | `apps/backend/supabase/migrations/*.sql`, `seed.sql` | PostgreSQL | Relational design: normal forms, referential integrity, indexing, constraints, enum modelling, naming, retention, migration hygiene |
-| **L-FILE** Mobile file-store | `apps/mobile_android/lib/local_*_store.dart` (+ byte-identical `mobile_ios` twin) | Flat JSON files via `dart:io` + `path_provider` (`<id>.json` per record + `synced_ids.json` / `pending_remote_deletes.json` / `in_progress.json` sidecars) | Offline-first persistence: on-disk schema versioning, atomic/crash-safe writes, corruption tolerance, convergent sync, server-schema parity, at-rest encryption of health data |
+| **L-FILE** Mobile file-store | `apps/mobile_android/lib/local_*_store.dart` (+ byte-identical `mobile_ios` twin) | Flat JSON files via `dart:io` + `path_provider` (`<id>.json` per record + `synced_ids.json` / `in_progress.json` sidecars, and the run delete log (`run_delete_log.dart`), one empty file per run) | Offline-first persistence: on-disk schema versioning, atomic/crash-safe writes, corruption tolerance, convergent sync, server-schema parity, at-rest encryption of health data |
 | **L-DEV** Watch constrained-device | `apps/watch_wear/android/app/src/main/kotlin/com/runapp/watchwear/{SessionStore,LocalRunStore,LocalRouteStore}.kt` + `recording/CheckpointStore.kt`; `apps/watch_ios/WatchApp/{CheckpointStore,RunFormat}.swift` | Wear OS: Jetpack **DataStore (Preferences)**. watchOS: **UserDefaults** + **FileManager** (atomic file writes, NDJSON track append) | Constrained-device durability: write-amplification budget, checkpoint survival across crash/battery-death, storage ceiling, bridge-payload parity, sensitive-data-at-rest |
 
 **Important framing for the user's recurring question** — "can I run this on
@@ -113,7 +113,7 @@ so judge them by offline-first durability standards:
    loss. Flag stores that drop unknown fields on deserialize (data loss on a
    client older than the server).
 6. **Tombstone + index growth.** `synced_ids.json` and
-   `pending_remote_deletes.json` are unbounded sets — is there cleanup once a
+   `pending_remote_route_deletes.json` are unbounded sets — is there cleanup once a
    delete is acknowledged / an id ages out? Flag monotonic growth.
 7. **At-rest encryption of special-category data.** GPS tracks and HR are GDPR
    special-category health data. Flag plaintext-on-disk for sensitive payloads
