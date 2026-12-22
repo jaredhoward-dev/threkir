@@ -72,6 +72,21 @@ test('the redirect host is shown for https and loopback http only', () => {
 	assert.equal(isFollowableRedirect('data:text/html,hi'), false);
 });
 
+// The addresses each app documents, with their sources, are in
+// docs/features/web_app_auth.md § Which apps can sign in.
+test('the page follows every connected app back to its documented address', () => {
+	for (const [uri, host] of [
+		['https://claude.ai/api/mcp/auth_callback', 'claude.ai'],
+		['https://chatgpt.com/connector/oauth/some-callback-id', 'chatgpt.com'],
+		['https://chatgpt.com/connector_platform_oauth_redirect', 'chatgpt.com'],
+		['https://www.cursor.com/agents/mcp/oauth/callback', 'www.cursor.com'],
+		['http://localhost:8787/callback', 'localhost:8787'],
+	]) {
+		assert.equal(redirectHost(uri), host);
+		assert.equal(isFollowableRedirect(`${uri}?code=c&state=s`), true, uri);
+	}
+});
+
 test('a client named for a brand but sent elsewhere is flagged', () => {
 	assert.equal(nameHostMismatch('Claude', 'claude.ai'), false);
 	assert.equal(nameHostMismatch('Claude', 'www.claude.ai'), false);
