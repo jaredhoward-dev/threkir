@@ -910,6 +910,54 @@ void _diaryDayTests() {
     handle.dispose();
   }));
 
+  testWidgets('a day that fails to load is said once, and again when Retry '
+      'fails', _diary((tester, store) async {
+    final api = _DiaryApi();
+    await _openToday(tester, api, store);
+    int said() => tester
+        .takeAnnouncements()
+        .where((a) => a.message == _loadFailed)
+        .length;
+    Future<void> failed() => pumpUntil(
+        tester, () => tester.any(find.text(_notLoaded)),
+        describe: 'the failed read to show');
+    expect(said(), 0);
+    api.failFood = true;
+    await _openDay(tester, 40);
+    await failed();
+    expect(said(), 1);
+
+    // The picker asks again for the viewed day as its months slide.
+    final reads = api.failedFoodReads;
+    _picker(tester).onRangeShown!((from: _iso(75), to: _iso(70)));
+    await pumpUntil(tester, () => api.failedFoodReads >= reads + 2,
+        describe: 'the day to fail again');
+    await failed();
+    expect(said(), 0, reason: 'nobody asked for that read');
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await failed();
+    expect(said(), 1);
+  }));
+
+  testWidgets('a failure for a day already left is not said',
+      _diary((tester, store) async {
+    final api = _DiaryApi();
+    await _openToday(tester, api, store);
+    final hold = api.heldFood[_iso(40)] = Completer<void>();
+    await _openDay(tester, 40);
+    await _openDay(tester, 0);
+    tester.takeAnnouncements();
+    hold.completeError(StateError('offline'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+    expect(_picker(tester).knownDays, isNot(contains(_iso(40))));
+    expect(tester.takeAnnouncements().map((a) => a.message),
+        isNot(contains(_loadFailed)));
+  }));
+
   testWidgets('a day already read stays readable when a later read fails',
       _diary((tester, store) async {
     final api = _DiaryApi();
@@ -2395,6 +2443,41 @@ void _livenessTests() {
     expect(_picker(tester).selected, _iso(1),
         reason: 'the tab kept its state instead of re-mounting on today');
     expect(find.text(_hint), findsOneWidget);
+  }));
+
+  testWidgets('a day that fails behind another tab is not said there',
+      _diary((tester, store) async {
+    final api = _DiaryApi();
+    final hold = api.heldFood[_iso(0)] = Completer<void>();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: DefaultTabController(
+        length: 2,
+        child: Scaffold(
+          appBar: AppBar(
+            bottom: const TabBar(tabs: [Tab(text: 'Food'), Tab(text: 'Other')]),
+          ),
+          body: TabBarView(children: [
+            NutritionScreen(api: api, store: store),
+            const Center(child: Text('other tab')),
+          ]),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    api.failFood = true;
+    hold.complete();
+    await pumpUntil(tester, () => api.failedFoodReads > 0,
+        describe: 'the read to fail');
+    await tester.pump();
+    expect(tester.takeAnnouncements().map((a) => a.message),
+        isNot(contains(_loadFailed)));
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+    expect(find.text(_loadFailed), findsOneWidget);
   }));
 
   testWidgets('the day is re-derived at local midnight, not frozen at mount',

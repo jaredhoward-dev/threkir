@@ -6,6 +6,7 @@ import '../food_memory.dart' show foodKey;
 import '../l10n/gen/app_localizations.dart';
 import '../nutrition_totals.dart';
 import 'food_estimate_badge.dart';
+import 'text_measure.dart';
 
 /// One meal of the diary day, drawn whether or not it has food.
 ///
@@ -334,7 +335,11 @@ class _UsualButton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(food.itemName, maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(
+              food.itemName,
+              maxLines: foodNameLines(context),
+              overflow: TextOverflow.ellipsis,
+            ),
             if (facts.isNotEmpty)
               Text(
                 facts,

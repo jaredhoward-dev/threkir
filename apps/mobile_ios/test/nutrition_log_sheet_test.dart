@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show AppTheme;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, ListCard;
 
 import '../lib/diary_day.dart';
 import '../lib/food_composer.dart';
@@ -794,6 +794,116 @@ void main() {
       await tapDelete(l10n.nutritionDeleteRecipe);
       expect(find.text('Chilli'), findsNothing);
       expect(find.text(l10n.nutritionSavedHeading), findsNothing);
+    });
+
+    testWidgets('a deleted saved food is said, and focus goes to the next row, '
+        'else the search box', (tester) async {
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      await open(tester, saved: (_) => [
+            for (final name in ['Oats', 'Chilli', 'Curry'])
+              SavedFoodOption(
+                name: name,
+                detail: '4 servings',
+                isRecipe: true,
+                onLog: (_, __) async => true,
+                onDelete: () async {},
+              ),
+          ]);
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        if (m is Map && m['type'] == 'announce') {
+          moved.add((m['data'] as Map)['message']);
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      Future<void> delete(String name) async {
+        moved.clear();
+        final button = find.byTooltip('Remove $name');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester
+            .tap(find.widgetWithText(TextButton, l10n.nutritionDeleteRecipe));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Remove $name'), findsNothing);
+      }
+
+      final box = find.descendant(
+          of: find.widgetWithText(TextField, l10n.nutritionSearchHint),
+          matching: find.byType(EditableText));
+      await delete('Oats');
+      expect(moved,
+          ['Oats removed', tester.getSemantics(find.text('Chilli')).id]);
+      await delete('Curry');
+      expect(moved, ['Curry removed', tester.getSemantics(box).id],
+          reason: 'no saved row is left below it');
+
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic);
+      await delete('Chilli');
+      expect(tester.widget<EditableText>(box).focusNode.hasFocus, isTrue,
+          reason: 'a hardware keyboard is in use');
+      handle.dispose();
+    });
+
+    testWidgets('a long name is whole at large text, two lines otherwise',
+        (tester) async {
+      useWorstCasePhone(tester);
+      final f = await _store('names_');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      const names = [
+        'Greek yoghurt with honey and walnuts',
+        'Chicken burrito bowl with beans',
+        'Porridge with banana and peanut butter',
+      ];
+      final sheet = NutritionLogSheet(
+        store: f.store,
+        initialSlot: 'lunch',
+        recentFor: (_) => [
+          FoodEntry(id: 'a', itemName: names[0], calories: 320),
+          FoodEntry(id: 'b', itemName: names[2], isEstimate: true),
+        ],
+        saved: [
+          SavedFoodOption(
+            name: names[1],
+            detail: '5 items',
+            isRecipe: false,
+            onLog: (_, __) async => true,
+            onDelete: () async {},
+          ),
+        ],
+      );
+      Iterable<int> limits() => [
+            for (final row in tester.widgetList<ListCard>(find.byType(ListCard)))
+              row.titleMaxLines,
+          ];
+      await tester
+          .pumpWidget(worstCaseApp(locale: const Locale('en'), home: sheet));
+      await tester.pump();
+      for (final name in names.take(2)) {
+        expect(
+            tester
+                .renderObject<RenderParagraph>(find.text(name))
+                .didExceedMaxLines,
+            isFalse,
+            reason: name);
+      }
+      expect(limits(), hasLength(3));
+      expect(limits(), everyElement(greaterThan(5)));
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: sheet,
+      ));
+      await tester.pump();
+      expect(limits(), [2, 2, 2]);
     });
 
     testWidgets('a failed add says so and keeps the form', (tester) async {

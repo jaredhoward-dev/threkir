@@ -142,15 +142,12 @@ class _NutrientsCard extends StatelessWidget {
   Widget _row(
       ThemeData theme, AppLocalizations l10n, String tag, NutrientBudget n) {
     final label = _label(l10n, n.labelKey);
-    final amount = StringBuffer();
-    if (n.partial || dayPartial) {
-      amount.write('${l10n.nutritionNutrientAtLeast} ');
-    }
-    amount.write(_amount(n.consumed, n.unit, tag));
-    if (n.target != null) {
-      amount.write(' / ${_amount(n.target!.toDouble(), n.unit, tag)}');
-    }
-    amount.write(' ${n.unit}');
+    final eaten = _amount(n.consumed, n.unit, tag);
+    final had = n.partial || dayPartial
+        ? '${l10n.nutritionNutrientAtLeast} $eaten'
+        : eaten;
+    final target =
+        n.target == null ? null : _amount(n.target!.toDouble(), n.unit, tag);
     // The coverage sentence rides as a semantics label rather than only as a
     // tooltip: it is the one thing qualifying the number beside it, and a
     // long-press tooltip is unreachable to a screen reader.
@@ -177,8 +174,15 @@ class _NutrientsCard extends StatelessWidget {
               // semantics-children: the coverage sentence qualifies the number beside it; the number still reads
               Semantics(
                 label: coverage,
-                child:
-                    Text(amount.toString(), style: theme.textTheme.bodyMedium),
+                child: Text(
+                    target == null
+                        ? '$had ${n.unit}'
+                        : '$had / $target ${n.unit}',
+                    semanticsLabel: target == null
+                        ? null
+                        : l10n.challengesGoalProgress(
+                            '$had ${n.unit}', '$target ${n.unit}'),
+                    style: theme.textTheme.bodyMedium),
               ),
               ?chip,
             ],

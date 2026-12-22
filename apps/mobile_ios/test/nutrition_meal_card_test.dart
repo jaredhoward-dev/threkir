@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppMenuButton, AppTheme;
 
@@ -222,6 +223,23 @@ void main() {
     expect(log, isEmpty);
     await tester.tapAt(before.last.center);
     expect(log, ['usual t']);
+  });
+
+  testWidgets('a long usual food is whole at large text, two lines otherwise',
+      (tester) async {
+    useWorstCasePhone(tester);
+    const long = 'Greek yoghurt with honey and walnuts';
+    final card = _card(usual: const [
+      FoodEntry(id: 'g', itemName: long, calories: 320),
+      _coffee,
+    ]);
+    bool cut() =>
+        tester.renderObject<RenderParagraph>(find.text(long)).didExceedMaxLines;
+    await tester
+        .pumpWidget(worstCaseApp(locale: const Locale('en'), home: card));
+    expect(cut(), isFalse);
+    await tester.pumpWidget(_app(card));
+    expect(tester.widget<Text>(find.text(long)).maxLines, 2);
   });
 
   testWidgets('at most four usual foods are offered', (tester) async {

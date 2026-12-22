@@ -297,10 +297,10 @@ void main() {
     await _pump(tester, _card(consumed: _ate(1050), expanded: true));
     expect(traversal(), [
       '1,600 kcal left\nMacros',
-      'Calories\n1,050 / 2,650 kcal',
-      'Protein\n53 / 140 g',
-      'Carbs\n130 / 360 g',
-      'Fat\n34 / 75 g',
+      'Calories\n1,050 kcal of 2,650 kcal',
+      'Protein\n53 g of 140 g',
+      'Carbs\n130 g of 360 g',
+      'Fat\n34 g of 75 g',
       'Goal 2,150 + 500 kcal burned today',
       'Targets',
     ]);

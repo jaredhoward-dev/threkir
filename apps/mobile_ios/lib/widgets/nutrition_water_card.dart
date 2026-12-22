@@ -107,7 +107,7 @@ class _NutritionWaterCardState extends State<NutritionWaterCard> {
     final parts = [
       if (_sayFailed && widget.loadFailed) l10n.nutritionWaterLoadFailed,
       if (_sayAmount && known != null) ...[
-        '${l10n.nutritionWater} ${_amount(l10n, known)}',
+        '${l10n.nutritionWater} ${_spokenAmount(l10n, known)}',
         if (hydrationBudget(known, widget.targetMl).reached)
           l10n.nutritionWaterGoalReached,
       ],
@@ -150,6 +150,7 @@ class _NutritionWaterCardState extends State<NutritionWaterCard> {
                       if (known != null)
                         Text(
                           _amount(l10n, known),
+                          semanticsLabel: _spokenAmount(l10n, known),
                           style: theme.textTheme.bodyMedium,
                         ),
                       if (known != null && budget.reached)
@@ -222,6 +223,16 @@ class _NutritionWaterCardState extends State<NutritionWaterCard> {
         ? l10n.nutritionWaterAmount(
             _litres(ml, tag), _litres(widget.targetMl, tag))
         : '${_litres(ml, tag)} L';
+  }
+
+  /// Without the slash, which a screen reader reads out as one.
+  String _spokenAmount(AppLocalizations l10n, int ml) {
+    final tag = localeToTag(Localizations.localeOf(context));
+    final had = '${_litres(ml, tag)} L';
+    return widget.targetMl > 0
+        ? l10n.challengesGoalProgress(
+            had, '${_litres(widget.targetMl, tag)} L')
+        : had;
   }
 
   /// 2450 -> "2.45", 2000 -> "2".

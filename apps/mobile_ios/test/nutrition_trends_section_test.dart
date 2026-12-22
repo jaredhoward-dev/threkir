@@ -169,6 +169,7 @@ void main() {
     final row =
         tester.getSemantics(find.text('at least 650 / 2300 mg')).label;
     expect(row, contains('Sodium\n'));
+    expect(row, contains('at least 650 mg of 2300 mg'));
     expect(row, contains('1 of 2 logged items report Sodium'));
     handle.dispose();
   });
