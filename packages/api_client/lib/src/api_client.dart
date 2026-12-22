@@ -213,7 +213,7 @@ class ApiClient {
   /// Called with the server's answer to whether [userId] has health-data
   /// consent, each time one is read, granted or withdrawn; null when the last
   /// answer stopped standing and no new one is known. The mobile food log
-  /// keeps it for a cold start with no signal (decisions § 3164). A read that
+  /// keeps it for a cold start with no signal (decisions § 3166). A read that
   /// a withdrawal, a grant or an account change overtook is not reported.
   static void Function(String userId, bool? consented)?
       onHealthDataConsentAnswer;

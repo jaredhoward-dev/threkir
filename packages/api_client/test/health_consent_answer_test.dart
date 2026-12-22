@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
-/// `ApiClient.onHealthDataConsentAnswer` (decisions § 3164) reports what the
+/// `ApiClient.onHealthDataConsentAnswer` (decisions § 3166) reports what the
 /// server said about health-data consent, and never an answer that a
 /// withdrawal, a grant or an account change overtook.
 class _FakeBackend extends http.BaseClient {

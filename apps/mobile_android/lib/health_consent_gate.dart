@@ -46,7 +46,7 @@ void rememberHealthConsentAnswers(Preferences preferences) {
 const _rememberedConsentWait = Duration(seconds: 3);
 
 /// Whether food may be logged now: the server's answer, or when it cannot be
-/// read the last one it gave this account (decisions § 3164). No answer ever
+/// read the last one it gave this account (decisions § 3166). No answer ever
 /// read is a no. Only the food log uses this: its rows wait on the phone and
 /// the database still refuses them without consent. The other callers of
 /// [healthDataConsented] have their own rule for an unknown answer.

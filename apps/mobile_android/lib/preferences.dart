@@ -662,7 +662,7 @@ class Preferences extends ChangeNotifier {
 
   /// Whether the last answer read from the server said [userId] has
   /// health-data consent. For the food log only, and only when the server
-  /// cannot be asked (decisions § 3164): never a substitute for asking.
+  /// cannot be asked (decisions § 3166): never a substitute for asking.
   bool healthConsentOnRecord(String userId) =>
       userId.isNotEmpty &&
       _prefs.getString(_kHealthConsentOnRecordFor) == userId;
