@@ -464,8 +464,9 @@ class _NutritionScreenState extends State<NutritionScreen>
     double? weightKg,
   ) async {
     try {
-      final activities = await api.fetchActivities(limit: 50);
       final w = _dayWindow;
+      final activities =
+          await api.fetchActivitiesBetween(from: w.start, to: w.end);
       final day = exerciseInputsForDay(activities, w.start, w.end);
       final kcal = exerciseCaloriesForDay(
         runs: day.runs,

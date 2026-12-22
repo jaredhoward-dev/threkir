@@ -122,6 +122,12 @@ Widget _app(LocalFoodStore store,
       home: NutritionScreen(api: _OfflineFakeApi(), store: store),
     );
 
+Widget _signedIn(ApiClient api, LocalFoodStore store) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: NutritionScreen(api: api, store: store),
+    );
+
 /// Opens the page's ⋮ and picks [label].
 Future<void> _pickFromMenu(WidgetTester tester, String label) async {
   await tester.tap(find.byKey(const Key('hub-menu')));
@@ -1018,6 +1024,24 @@ void _diaryDayTests() {
     }
   });
 
+  testWidgets("a day's workout counts towards its goal however much was logged "
+      'since', (tester) async {
+    final f = await _store('day_burn_');
+    try {
+      await tester.pumpWidget(_signedIn(_DiaryApi(runDaysAgo: 1), f.store));
+      await _pumpUntil(
+          tester, () => tester.any(find.textContaining('/ 2560 kcal')),
+          describe: "today's base goal");
+      await tester.tap(find.byTooltip('Previous day'));
+      await _pumpUntil(tester,
+          () => tester.any(find.text('Goal 2560 + 725 kcal burned that day')),
+          describe: "yesterday's run to be added to its goal");
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('the water count is per viewed day, not one shared counter',
       (tester) async {
     final f = await _store('day_water_');
@@ -1271,6 +1295,75 @@ class _SlowFoodApi extends ApiClient {
     // already treats a mid-refresh failure as "offline, use the cache".
     throw StateError('offline');
   }
+}
+
+/// A signed-in runner with body metrics on file (a 2560 kcal base goal) and a
+/// 10 km run [runDaysAgo] days back, under more newer meals than a
+/// newest-N read of the timeline reaches past.
+class _DiaryApi extends ApiClient {
+  _DiaryApi({required this.runDaysAgo});
+
+  final int runDaysAgo;
+
+  static DateTime noon(int daysAgo) {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day - daysAgo, 12);
+  }
+
+  late final List<ActivityRow> _activities = [
+    for (var i = 0; i < 60; i++)
+      ActivityRow(
+        id: 'm$i',
+        kind: ActivityRow.kindMeal,
+        startedAt: noon(0),
+        summary: const {},
+      ),
+    ActivityRow(
+      id: 'r1',
+      kind: ActivityRow.kindRun,
+      startedAt: noon(runDaysAgo),
+      summary: const {'distance_m': 10000},
+    ),
+  ];
+
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLog({
+    required DateTime from,
+    required DateTime to,
+  }) async => const [];
+
+  @override
+  Future<double?> fetchLatestBodyWeightKg() async => 70;
+
+  @override
+  Future<UserProfileRow?> fetchMyProfile() async => UserProfileRow(
+        id: 'u1',
+        profilePrivate: false,
+        shadowHidden: false,
+        heightCm: 175,
+        gender: 'male',
+        dateOfBirth: DateTime.utc(DateTime.now().year - 30, 1, 1),
+        healthDataConsentAt: DateTime.utc(2026, 1, 1),
+      );
+
+  @override
+  Future<List<ActivityRow>> fetchActivities({int limit = 100}) async =>
+      _activities.take(limit).toList();
+
+  @override
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async => [
+        for (final a in _activities)
+          if (!a.startedAt.isBefore(from) && a.startedAt.isBefore(to)) a,
+      ];
 }
 
 /// A signed-in runner who has given no body metrics.

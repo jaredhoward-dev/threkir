@@ -53,7 +53,10 @@ class _MetricsApi extends ApiClient {
   Future<double?> fetchLatestBodyWeightKg() async => 70.0;
 
   @override
-  Future<List<ActivityRow>> fetchActivities({int limit = 100}) async => [
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async => [
         ActivityRow(
           id: 'r1',
           kind: ActivityRow.kindRun,
@@ -91,7 +94,10 @@ class _ConsentWithheldApi extends ApiClient {
   Future<double?> fetchLatestBodyWeightKg() async => null;
 
   @override
-  Future<List<ActivityRow>> fetchActivities({int limit = 100}) async => const [];
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async => const [];
 
   @override
   Future<List<FoodLogRow>> fetchFoodLog({
