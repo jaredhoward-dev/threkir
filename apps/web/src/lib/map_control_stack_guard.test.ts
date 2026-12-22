@@ -657,7 +657,7 @@ function specUnits(text: string): SpecUnit[] {
 function opensRoute(text: string, spec: string, route: string): boolean {
 	const want = route.split('/');
 	for (const [, quote, literal, name] of text.matchAll(/\.goto\(\s*(?:(['"`])((?:(?!\1).)*)\1|([A-Za-z_]\w*)\s*[,)])/g)) {
-		let path = literal;
+		let path: string | undefined = literal;
 		if (quote === undefined) {
 			path = new RegExp(`const ${name} = (['"\`])((?:(?!\\1).)*)\\1`).exec(spec)?.[2];
 		}
