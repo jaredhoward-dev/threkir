@@ -556,7 +556,7 @@ it yet.
 | `crossings[]` | strict loop served | one entry per busy-road crossing, in running order: `point` `[lng, lat]`, `roadName`, `roadClass`, `control`. `[]` means none. A junction crossed twice is listed twice; the step through a start on a busy road comes last. |
 | `runOnceShare` | strict loop served | 0..1, share of the loop's length on map segments it runs once |
 | `turnArounds` | strict loop served | times the runner doubles back on the spot. Coming home by the street the loop left on is not one. |
-| `strictFallbackReason` | strict asked for, not served | `start_not_quiet`, `crossing_cap` or `distance`. Sent with `found: false` too. |
+| `strictFallbackReason` | strict asked for, not served | `start_not_quiet`, `crossing_cap`, `distance` or `undetermined`. Sent with `found: false` too. |
 
 **Which control.** `signal`, `stop`, `marked` or `none_mapped`. The last is no
 data and must be worded so ("no crossing control mapped"): most crossings carry
@@ -568,18 +568,33 @@ no tag.
   `zebra` and `uncontrolled` are marked. The newer `crossing:signals` and
   `crossing:markings` each win over it when present, including when they say
   `no`.
+- **Claiming a control that is not there is the unsafe mistake**, so whatever the
+  map leaves open is `none_mapped`.
 - A control is often mapped at the stop line or the painted crosswalk rather
-  than the shared node. At a street junction the search therefore walks each
-  approach for up to 30 m, never past the next street junction, whose control is
-  its own. A footpath crossing mid-block uses its own node only.
+  than the shared node, so at a street junction each approach is searched for up
+  to 30 m. What is found there may be the next junction's. One that carries a
+  direction (`traffic_signals:direction`, or `direction`) counts when it faces
+  traffic heading for the crossing and the crossing is the nearer junction. One
+  that carries none counts only when the next junction is more than 30 m beyond
+  it; otherwise it could be either's and goes to neither.
+- "Next junction" includes one made by a road the foot graph leaves out, such as
+  a motorway ramp or a private street. The way pass notes those nodes.
 - A signal on any approach counts. A crosswalk counts only when it is over the
   busy road. A stop sign is mapped on the road it stops, so one on the quiet
   street says nothing about the traffic being crossed: `stop` needs an all-way
-  stop or a sign on every busy approach.
-- Known misses, all toward `none_mapped`: a signal mapped only on the other
-  carriageway of a divided road, and one past a driveway mouth, which reads as a
-  junction. One can go the other way: a mid-block signal or crosswalk on the
-  busy road within 30 m of a junction is credited to that junction.
+  stop (`stop=all`) or a sign on every busy approach. A bare `highway=stop` on
+  the junction node does not say which road stops, and does not count.
+- A path crossing mid-block uses its own node only. A pedestrian signal or
+  markings count. A road signal counts only with no direction and no junction
+  within 30 m, since otherwise it stops one side of the road. A stop sign never
+  counts.
+- **Can still miss a real control:** one on the other carriageway of a divided
+  road, one past a driveway mouth (which reads as a junction), and an undirected
+  one between two close junctions.
+- **Can still claim one wrongly:** a mid-block signal or crosswalk within 30 m of
+  the crossing with no other junction near it, a direction tagged the wrong way,
+  and a signal at a private driveway or a road missing from the map, neither of
+  which the matching can see as a junction.
 
 **Road names.** From the busy way's `name`, or its `ref` ("VA 7") when it has no
 name; omitted when it has neither. Where several busy roads meet, the busiest
@@ -590,16 +605,19 @@ a street class for a road that is busy only because of its `maxspeed`.
 there is no third pass and nothing is stored per node or per edge. The graph
 keeps one 10-byte row for each node where a strict loop can cross a busy road (a
 busy edge and two quiet ones), so about 1 MB per 100,000 such nodes, plus each
-distinct busy-road name once. During the build only, tagged foot nodes sit in a
-map and a kept way carries five more bytes inside its existing padding. **Not
+distinct busy-road name once. During the build only, tagged foot nodes and
+the directions of directional ones sit in maps, the nodes of left-out roads in a
+list, and a kept way carries five more bytes inside its existing padding. **Not
 measured on a real extract.**
 
 **Fallback reasons.** `start_not_quiet`: no quiet street or path touches the
 node the start snaps to. `crossing_cap`: a second strict search with crossings
 free finds a clean loop within 15% of the length. `distance`: it does not, which
-includes a start with no quiet loop at all. The second search runs only when the
-cap turned the first one back. On a synthetic 400 x 400 lattice it took about
-0.8 times as long as the plain search that follows it (0.4 s against 0.5 s at
+includes a start with no quiet loop at all. `undetermined`: there was no time to
+tell those two apart. The second search runs only when the cap turned the first
+one back, after the plain loop is in hand, and stops 5 s into the request: the
+server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
+0.8 times as long as the plain search before it (0.4 s against 0.5 s at
 21 km), so a fallback costs a little under two plain searches.
 
 **Left out.** `quietNetworkM`: the search's tree stops at a radius set by the
@@ -611,11 +629,13 @@ map segments, so a street and its separately mapped sidewalk count as two.
 **Server route.** `POST /api/routes/generate` accepts `quiet_strict`
 (`GENERATE_PREFERENCES`) and passes the fields through. The page's own list
 (`ROUTE_PREFERENCES`) is unchanged until the page has a control for it. An
-unreadable crossing drops the whole list, since a list one short understates the
-busy roads. GraphHopper has no model for strict, so a `round_trip` fallback runs
+unreadable crossing (a coordinate out of range included), or more than 50 of
+them, drops the whole list, since a list one short understates the busy roads. A
+road name or class over 255 characters, OSM's own limit, is left out. GraphHopper has no model for strict, so a `round_trip` fallback runs
 plain and is never called strict. Every 200 to an unserved strict ask carries
 `strictFallbackReason`: the sidecar's, or `unavailable` when the sidecar was not
-configured, not reachable, or too old to give one.
+configured, not reachable, did not answer within 8 s, or was too old to give
+one.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`
