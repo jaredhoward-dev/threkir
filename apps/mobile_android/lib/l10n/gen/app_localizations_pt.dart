@@ -15655,7 +15655,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => 'Feito';
+  String get sessionRunDone => 'Concluir movimento';
+
+  @override
+  String get sessionRunEndRest => 'Terminar descanso';
 
   @override
   String get sessionRunSkip => 'Ignorar';
@@ -15667,10 +15670,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunResume => 'Retomar';
 
   @override
-  String get sessionRunAbandon => 'Abandonar';
+  String get sessionRunAbandon => 'Terminar sessão';
 
   @override
-  String get sessionRunFinish => 'Concluir';
+  String get sessionRunFinish => 'Concluir sessão';
 
   @override
   String sessionRunRemaining(Object seconds) {
@@ -15723,6 +15726,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get sessionRunSaveFailed => 'Não foi possível guardar a sessão';
+
+  @override
+  String get sessionRunEndTitle => 'Terminar a sessão?';
+
+  @override
+  String get sessionRunEndBody =>
+      'Guarde o que fez como treino parcial, continue ou descarte-o.';
 
   @override
   String get sessionRunDiscardTitle => 'Descartar a sessão?';
@@ -43060,7 +43070,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get sessionRunDone => 'Concluído';
+  String get sessionRunDone => 'Concluir movimento';
+
+  @override
+  String get sessionRunEndRest => 'Encerrar descanso';
 
   @override
   String get sessionRunSkip => 'Pular';
@@ -43072,10 +43085,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get sessionRunResume => 'Retomar';
 
   @override
-  String get sessionRunAbandon => 'Abandonar';
+  String get sessionRunAbandon => 'Encerrar sessão';
 
   @override
-  String get sessionRunFinish => 'Concluir';
+  String get sessionRunFinish => 'Concluir sessão';
 
   @override
   String sessionRunRemaining(Object seconds) {
@@ -43128,6 +43141,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunSaveFailed => 'Não foi possível salvar a sessão';
+
+  @override
+  String get sessionRunEndTitle => 'Encerrar a sessão?';
+
+  @override
+  String get sessionRunEndBody =>
+      'Salve o que você fez como treino parcial, continue ou descarte.';
 
   @override
   String get sessionRunDiscardTitle => 'Descartar a sessão?';

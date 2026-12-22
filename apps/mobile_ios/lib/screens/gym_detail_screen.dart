@@ -662,7 +662,12 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
                 text: formatDateMed(started.toLocal(), tag),
               ),
           ],
-          badges: [_visibilityChip(w, theme, l10n)],
+          badges: [
+            _visibilityChip(w, theme, l10n),
+            if (isPartialSession(w))
+              _chip(Icons.incomplete_circle, l10n.sessionRunVerdictPartial,
+                  theme.colorScheme.onSurfaceVariant, theme),
+          ],
         ),
         const SizedBox(height: 16),
         for (final block in blocks)
@@ -916,9 +921,17 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
     AppLocalizations l10n,
   ) {
     final isPublic = w.workout.isPublic;
-    final fg = isPublic
-        ? theme.colorScheme.primary
-        : theme.colorScheme.onSurfaceVariant;
+    return _chip(
+      visibilityIcon(isPublic: isPublic),
+      isPublic ? l10n.gymPublic : l10n.gymPrivate,
+      isPublic
+          ? theme.colorScheme.primary
+          : theme.colorScheme.onSurfaceVariant,
+      theme,
+    );
+  }
+
+  Widget _chip(IconData icon, String label, Color fg, ThemeData theme) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -928,10 +941,10 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(visibilityIcon(isPublic: isPublic), size: 14, color: fg),
+          Icon(icon, size: 14, color: fg),
           const SizedBox(width: 4),
           Text(
-            isPublic ? l10n.gymPublic : l10n.gymPrivate,
+            label,
             style: theme.textTheme.labelSmall?.copyWith(
               color: fg,
               fontWeight: FontWeight.w600,

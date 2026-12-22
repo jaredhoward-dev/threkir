@@ -15379,7 +15379,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => 'Done';
+  String get sessionRunDone => 'Finish move';
+
+  @override
+  String get sessionRunEndRest => 'End rest';
 
   @override
   String get sessionRunSkip => 'Skip';
@@ -15391,10 +15394,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRunResume => 'Resume';
 
   @override
-  String get sessionRunAbandon => 'Abandon';
+  String get sessionRunAbandon => 'End session';
 
   @override
-  String get sessionRunFinish => 'Finish';
+  String get sessionRunFinish => 'Finish session';
 
   @override
   String sessionRunRemaining(Object seconds) {
@@ -15447,6 +15450,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionRunSaveFailed => 'Couldn\'t save session';
+
+  @override
+  String get sessionRunEndTitle => 'End session?';
+
+  @override
+  String get sessionRunEndBody =>
+      'Save what you\'ve done as a partial workout, keep going, or discard it.';
 
   @override
   String get sessionRunDiscardTitle => 'Discard session?';

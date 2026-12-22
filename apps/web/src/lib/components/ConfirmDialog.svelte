@@ -15,6 +15,8 @@
 		/// choice between two outcomes (e.g. end the old plan early vs replace
 		/// it). Shares the in-flight lock with confirm.
 		altLabel?: string;
+		/// The second way through is the destructive one.
+		altDanger?: boolean;
 		onalt?: () => void | Promise<void>;
 		/// When set, the confirm button stays disabled until the user types
 		/// this exact string (case-insensitive, trimmed, NFKC) into a challenge
@@ -44,6 +46,7 @@
 		onconfirm,
 		oncancel,
 		altLabel,
+		altDanger = false,
 		onalt,
 		requireText,
 		requireTextLabel,
@@ -116,7 +119,9 @@
 			{#if altLabel && onalt}
 				<button
 					type="button"
-					class="btn btn-outline"
+					class="btn"
+					class:btn-outline={!altDanger}
+					class:btn-danger={altDanger}
 					disabled={!challengeMet || busy}
 					aria-busy={busy}
 					onclick={() => run(onalt)}

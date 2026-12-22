@@ -70,7 +70,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Open the plan and press **Start session**. Timed holds and flows move on by themselves; for reps, press **Done** when finished. You can **Pause**, **Resume**, **Skip** a step, or **Abandon**. When you finish it is saved to your gym log as a workout.'
+					text: 'Open the plan and press **Start session**. Press **Start** for each timed movement, unless you turned off **Wait for me between steps**. For reps, press **Finish move** when you are done. You can **Pause**, **Resume** or **Skip** a step. To stop early, press **End session** and choose **Save as partial** to keep what you did. When you finish, the session is saved to your gym log as a workout.'
 				},
 				{
 					type: 'p',

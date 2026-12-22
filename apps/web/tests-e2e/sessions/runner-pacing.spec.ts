@@ -2,7 +2,6 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
-import { pressDone } from '../fixtures/session-runner';
 
 /**
  * Session follow-along pacing (issue #1653). A plan that waits between steps
@@ -86,12 +85,17 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 		await expect(name).toContainText('Pigeon');
 		await expect(startStep).toBeVisible();
 		await expect(band.getByTestId('session-remaining')).toHaveCount(0);
+		// A waiting step says how long it is, and Start is its one filled button.
+		await expect(band.getByTestId('session-target')).toHaveText('2s');
+		await expect(runner.locator('.btn-primary')).toHaveCount(1);
+		await expect(band.getByTestId('session-done')).toHaveCount(0);
 
 		await startStep.click();
 		await expect(leadIn).toHaveAttribute('data-phase', 'lead_in');
 		await expect(leadIn).toContainText('Get ready');
 		await expect(runner.getByRole('status')).toHaveText('Get ready');
 		await expect(band.getByTestId('session-remaining')).toBeVisible({ timeout: 5_000 });
+		await expect(band.getByTestId('session-done')).toHaveText('Finish move');
 
 		await expect(leadIn).toHaveAttribute('data-phase', 'switching', { timeout: 5_000 });
 		await expect(leadIn).toContainText('Switch sides');
@@ -102,9 +106,12 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 
 		await runner.getByTestId('session-back').click();
 		await expect(name).toContainText('Pigeon');
-		await expect(leadIn).toHaveAttribute('data-phase', 'lead_in');
-		await pressDone(runner);
+		await expect(startStep).toBeVisible();
+		await band.getByTestId('session-skip').click();
 		await expect(name).toHaveText('Child pose');
+		// Skip moves on, it does not start the next movement.
+		await expect(startStep).toBeVisible();
+		await expect(leadIn).toHaveCount(0);
 		await band.getByTestId('session-skip').click();
 
 		await expect(runner).toBeHidden({ timeout: 10_000 });
@@ -132,8 +139,7 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 			side?: string;
 			status: string;
 		}>;
-		// Back reopened the right side in its lead-in, so the Done there logged a
-		// skip: a timed step whose clock never ran is not completed.
+		// Back reopened the right side and cleared its result; it was skipped.
 		expect(results.map((r) => [r.side ?? null, r.status])).toEqual([
 			['left', 'completed'],
 			['right', 'skipped'],

@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Abra o plano e prima **Iniciar sessão**. As posturas e os fluxos cronometrados avançam sozinhos; nas repetições, prima **Pronto** quando terminar. Pode **Pausar**, **Retomar**, **Saltar** um passo ou **Abandonar**. Quando termina, a sessão fica guardada no seu registo de ginásio como treino.',
+					text: 'Abra o plano e prima **Iniciar sessão**. Prima **Começar** em cada movimento cronometrado, a menos que tenha desativado **Esperar por mim entre os passos**. Nas repetições, prima **Concluir movimento** quando terminar. Pode **Pausar**, **Retomar** ou **Saltar** um passo. Para parar mais cedo, prima **Terminar sessão** e escolha **Guardar como parcial** para manter o que fez. Quando termina, a sessão fica guardada no seu registo de ginásio como treino.',
 				},
 				{
 					type: 'p',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '91f068b693756ac2',
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
-		's3.b0': 'bfc8888c6226cf77',
+		's3.b0': '7b66e0170e0b3c6e',
 		's3.b1': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': '548fec5550dfaa6b',

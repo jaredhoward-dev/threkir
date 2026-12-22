@@ -432,6 +432,139 @@ void main() {
     },
   );
 
+  Future<void> startPigeon(WidgetTester tester) async {
+    await open(tester);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    monotonic += 800;
+    await tester.tap(find.byKey(const Key('session-start-step')));
+    await tester.pump();
+    monotonic += 3000;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('30s'), findsOneWidget);
+  }
+
+  testWidgets('ending early saves what was done as partial', (tester) async {
+    await startPigeon(tester);
+    monotonic += 20000;
+    await tester.tap(find.widgetWithText(FilledButton, 'Finish move'));
+    await tester.pump();
+    monotonic += 800;
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+    await tester.pump();
+    expect(find.text('Squat'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('End session'));
+    await tester.pumpAndSettle();
+    expect(find.text('End session?'), findsOneWidget);
+    expect(find.text('Resume'), findsOneWidget);
+    expect(find.text('Discard'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-end-save')));
+    await pumpUntil(
+      tester,
+      () => gym.workouts.isNotEmpty,
+      describe: 'the partial workout to be logged',
+    );
+
+    final logged = gym.workouts.single;
+    final metadata = logged.row['metadata'] as Map;
+    expect(metadata['session_adherence'], 'partial');
+    expect(
+      [
+        for (final r in metadata['session_step_results'] as List)
+          (r['movement_name'], r['status'], r['actual_duration_s']),
+      ],
+      [('Pigeon', 'completed', 20), ('Frog', 'skipped', 0)],
+      reason: 'a step never reached has no row, a skipped one says so',
+    );
+    expect(
+      logged.sets.map((s) => s['exercise_name']),
+      ['Pigeon'],
+      reason: 'only what was completed is logged as an exercise',
+    );
+    expect(logged.row['duration_s'], 25, reason: 'the time spent');
+    await pumpUntil(
+      tester,
+      () => resume.records.isEmpty,
+      describe: 'the record to be cleared',
+    );
+  });
+
+  testWidgets('with nothing completed there is nothing to save', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('End session'));
+    await tester.pumpAndSettle();
+    expect(find.text('Discard session?'), findsOneWidget);
+    expect(find.byKey(const Key('session-end-save')), findsNothing);
+  });
+
+  testWidgets('the clock holds while the end dialog is open', (tester) async {
+    await startPigeon(tester);
+    monotonic += 5000;
+    await tester.tap(find.byTooltip('End session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    monotonic += 60000;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Pigeon'), findsOneWidget,
+        reason: 'the step must not run out behind the dialog');
+
+    await tester.tap(find.text('Resume').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('25s'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Pause'), findsOneWidget,
+        reason: 'keeping going picks the clock back up');
+  });
+
+  testWidgets('an unfinished run with nothing completed offers no save', (
+    tester,
+  ) async {
+    const skipped = ResumeResult(
+      key: 'i0:1',
+      itemId: 'i0',
+      movementName: 'Pigeon',
+      kind: SessionItemKind.hold,
+      side: null,
+      round: 1,
+      targetDurationS: 30,
+      actualDurationS: 0,
+      status: SessionStepStatus.skipped,
+    );
+    resume.records['me'] = _record(results: const [skipped]);
+    await open(tester);
+    await pumpUntil(
+      tester,
+      () =>
+          find.byKey(const ValueKey('session-resume')).evaluate().isNotEmpty,
+      describe: 'the resume prompt',
+    );
+    expect(
+      find.byKey(const ValueKey('session-resume-save-partial')),
+      findsNothing,
+    );
+
+    resume.records['me'] = _record(
+      results: const [skipped],
+      savedAtMs: _wallNow - sessionResumeTtlMs - 1,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await pumpUntil(
+      tester,
+      () => resume.records.isEmpty,
+      describe: 'the empty expired record to be dropped',
+    );
+    expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+  });
+
   testWidgets('cancelling a run leaves another plan\'s unfinished record', (
     tester,
   ) async {

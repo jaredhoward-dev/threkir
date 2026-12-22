@@ -15673,7 +15673,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => 'Terminé';
+  String get sessionRunDone => 'Terminer le mouvement';
+
+  @override
+  String get sessionRunEndRest => 'Terminer le repos';
 
   @override
   String get sessionRunSkip => 'Passer';
@@ -15685,10 +15688,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunResume => 'Reprendre';
 
   @override
-  String get sessionRunAbandon => 'Abandonner';
+  String get sessionRunAbandon => 'Arrêter la séance';
 
   @override
-  String get sessionRunFinish => 'Terminer';
+  String get sessionRunFinish => 'Terminer la séance';
 
   @override
   String sessionRunRemaining(Object seconds) {
@@ -15741,6 +15744,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionRunSaveFailed => 'Impossible d\'enregistrer la séance';
+
+  @override
+  String get sessionRunEndTitle => 'Arrêter la séance ?';
+
+  @override
+  String get sessionRunEndBody =>
+      'Enregistrez ce que vous avez fait comme séance partielle, continuez ou abandonnez-la.';
 
   @override
   String get sessionRunDiscardTitle => 'Abandonner la séance ?';

@@ -45,8 +45,10 @@
 	import {
 		SESSION_RESUME_SAVE_EVERY_MS,
 		accrueActiveMs,
+		hasCompletedMovement,
 		measuredDurationS,
 		resumePacing,
+		resumeResults,
 		sessionIdleSinceMs
 	} from '#lib/social/session_resume.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
@@ -62,10 +64,16 @@
 			durationS: number | null,
 			startedAtMs: number
 		) => void;
+		/** Ended before the last step, with something done to save. */
+		onendearly: (
+			results: SessionStepResult[],
+			durationS: number | null,
+			startedAtMs: number
+		) => void | Promise<void>;
 		oncancel: () => void;
 	}
 
-	let { plan, steps, resumeFrom = null, onprogress, onfinish, oncancel }: Props = $props();
+	let { plan, steps, resumeFrom = null, onprogress, onfinish, onendearly, oncancel }: Props = $props();
 
 	// Pacing runs on the monotonic clock, so a wall-clock jump (NTP, a manual
 	// change, a DST-confused device) can't stretch or skip a step; only the
@@ -93,7 +101,8 @@
 	let activeMs = untrack(() => resumeFrom?.activeMs ?? 0);
 	let sampleMs = untrack(() => nowMs);
 	let savedMs = untrack(() => nowMs);
-	let confirmAbandon = $state(false);
+	let confirmEnd = $state(false);
+	let heldForDialog = false;
 	let finished = false;
 
 	let runnerEl = $state<HTMLDivElement | null>(null);
@@ -187,33 +196,49 @@
 	});
 
 	function finish() {
-		const results: SessionStepResult[] = [];
-		pacing.outcomes.forEach((outcome, i) => {
-			if (!outcome) return;
-			const step = steps[i];
-			results.push({
-				itemId: step.itemId,
-				movementName: step.movementName,
-				kind: step.kind,
-				side: step.side,
-				round: step.round,
-				targetDurationS: step.durationS ?? null,
-				actualDurationS: outcome.actualS,
-				status: outcome.status
-			});
-		});
-		const estimateS = steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0;
-		onfinish(
-			results,
-			computeSessionAdherence(steps, results),
-			measuredDurationS(activeMs, estimateS),
-			startedAtMs
-		);
+		const results = resumeResults(steps, pacing.outcomes);
+		onfinish(results, computeSessionAdherence(steps, results), measured(), startedAtMs);
 	}
 
-	function abandon() {
+	const measured = () =>
+		measuredDurationS(activeMs, steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0);
+
+	const canSave = $derived(hasCompletedMovement(resumeResults(steps, pacing.outcomes)));
+
+	// The guard against a double tap must not swallow the hold the dialog
+	// puts on the clock.
+	function togglePauseUnguarded() {
+		pacing = { ...pacing, lastTapMs: null };
+		tap('pause');
+	}
+
+	// Held while the dialog is up: a step running out behind it would log
+	// time nobody spent.
+	function askEnd() {
+		if (confirmEnd || finished) return;
+		if (canPause && phase !== 'paused') {
+			togglePauseUnguarded();
+			heldForDialog = pacing.phase === 'paused';
+		}
+		if (pacing.phase !== 'done') confirmEnd = true;
+	}
+
+	function keepGoing() {
+		confirmEnd = false;
+		if (heldForDialog && pacing.phase === 'paused') togglePauseUnguarded();
+		heldForDialog = false;
+	}
+
+	async function endEarly() {
+		finished = true;
 		clearInterval(ticker);
-		confirmAbandon = false;
+		await onendearly(resumeResults(steps, pacing.outcomes), measured(), startedAtMs);
+	}
+
+	function discard() {
+		finished = true;
+		clearInterval(ticker);
+		confirmEnd = false;
 		oncancel();
 	}
 
@@ -241,19 +266,19 @@
 	// The runner is a full-screen role="dialog" aria-modal overlay, but the host
 	// page's controls stay mounted behind it, so manage focus like Modal.svelte:
 	// save/restore focus, lock body scroll, trap Tab, and route Escape to the
-	// abandon-confirm (never a silent exit of a live workout).
+	// end dialog (never a silent exit of a live workout).
 	$effect(() => {
 		prevFocus = document.activeElement as HTMLElement | null;
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 
 		const onKey = (e: KeyboardEvent) => {
-			// While the abandon-confirm is open its own Modal owns focus + Escape;
+			// While the end dialog is open its own Modal owns focus + Escape;
 			// stand down so the two traps don't fight over the active element.
-			if (confirmAbandon) return;
+			if (confirmEnd) return;
 			if (e.key === 'Escape') {
 				e.stopPropagation();
-				confirmAbandon = true;
+				askEnd();
 				return;
 			}
 			if (e.key !== 'Tab' || !runnerEl) return;
@@ -312,9 +337,10 @@
 				index={currentIndex}
 				total={steps.length}
 				remainingS={stepRemainingS}
+				waiting={shownPhase === 'waiting'}
 				onDone={() => tap('done')}
 				onSkip={() => tap('skip')}
-				onAbandon={() => (confirmAbandon = true)}
+				onEnd={askEnd}
 			/>
 
 			{#if shownPhase === 'waiting'}
@@ -351,13 +377,17 @@
 </div>
 
 <ConfirmDialog
-	open={confirmAbandon}
-	title={m('session.run.discardTitle')}
-	message={m('session.run.discardBody')}
-	confirmLabel={m('session.run.discardConfirm')}
-	danger
-	onconfirm={abandon}
-	oncancel={() => (confirmAbandon = false)}
+	open={confirmEnd}
+	title={canSave ? m('session.run.endTitle') : m('session.run.discardTitle')}
+	message={canSave ? m('session.run.endBody') : m('session.run.discardBody')}
+	cancelLabel={m('session.run.resume')}
+	confirmLabel={canSave ? m('session.resume.savePartial') : m('session.run.discardConfirm')}
+	danger={!canSave}
+	onconfirm={canSave ? endEarly : discard}
+	altLabel={canSave ? m('session.run.discardConfirm') : undefined}
+	altDanger
+	onalt={discard}
+	oncancel={keepGoing}
 	data-testid="session-abandon-dialog"
 />
 

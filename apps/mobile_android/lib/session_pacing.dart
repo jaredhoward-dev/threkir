@@ -11,15 +11,21 @@
 ///  - lead_in   the "3, 2, 1, go" countdown before a timed step.
 ///  - running   the step's own clock (a reps step runs with no deadline).
 ///  - paused    any counting phase frozen; Resume returns to it.
-///  - switching the pause between the left and right steps of a per-side item.
+///  - switching the pause between the two sides of a per-side item.
 ///  - done      past the last step.
 ///
 /// Rules:
-///  - entering a timed step after a timed step ends on its own: the right side
-///    of a per-side item enters `switching` (skipped when switchS is 0); any
-///    other step enters `waiting` when waitBetweenSteps, else `lead_in`.
-///  - entering a step after a tap (Start, Done, Skip, Back, Restart): a timed
-///    step enters `lead_in` (skipped when leadInS is 0).
+///  - reaching a timed step, whether the step before ran out or was ended with
+///    Done or Skip: the other side of the same item enters `switching` (skipped
+///    when switchS is 0); a repeat of the same item (the next round) runs on
+///    with no wait, straight from the rest before it when that rest ran out,
+///    else through `lead_in`; any other step enters `waiting` when
+///    waitBetweenSteps, else `lead_in`. The waits fall between movements, not
+///    inside one: nobody holding a position can tap every ten seconds.
+///  - Back to the previous step enters `waiting` when waitBetweenSteps, else
+///    `lead_in`.
+///  - Start, Restart, and a Back that restarts the current step enter `lead_in`
+///    (skipped when leadInS is 0).
 ///  - the first step enters as if a step had just ended.
 ///  - a rest step and an untimed step (reps, or no positive duration) always
 ///    enter `running` directly.
@@ -203,17 +209,23 @@ int? _phaseLengthMs(PacingPhase phase, PacingStep step, PacingConfig config) {
   return null;
 }
 
-bool _isSecondSide(List<PacingStep> steps, int index) {
+bool _isOtherSide(List<PacingStep> steps, int index) {
   if (index < 1) return false;
   final prev = steps[index - 1];
   final step = steps[index];
-  return step.side == SessionSide.right &&
-      prev.side == SessionSide.left &&
-      prev.itemId == step.itemId &&
-      prev.round == step.round;
+  return prev.itemId == step.itemId && prev.side != step.side;
 }
 
-enum _Cause { ended, tap }
+/// Whether the movement before the step, past any rest, was the same item.
+bool isRepeatStep(List<PacingStep> steps, int index) {
+  var i = index - 1;
+  while (i >= 0 && steps[i].kind == SessionItemKind.rest) {
+    i--;
+  }
+  return i >= 0 && steps[i].itemId == steps[index].itemId;
+}
+
+enum _Cause { ended, movedOn, back, begin }
 
 PacingPhase _entryPhase(
   List<PacingStep> steps,
@@ -226,11 +238,20 @@ PacingPhase _entryPhase(
   if (step.kind == SessionItemKind.rest || !isTimedStep(step)) {
     return PacingPhase.running;
   }
-  if (cause == _Cause.ended) {
-    if (_isSecondSide(steps, index)) {
+  if (cause == _Cause.ended || cause == _Cause.movedOn) {
+    if (_isOtherSide(steps, index)) {
       return config.switchS > 0 ? PacingPhase.switching : PacingPhase.running;
     }
-    if (config.waitBetweenSteps) return PacingPhase.waiting;
+    if (isRepeatStep(steps, index)) {
+      final rested = cause == _Cause.ended &&
+          steps[index - 1].kind == SessionItemKind.rest;
+      return rested || config.leadInS <= 0
+          ? PacingPhase.running
+          : PacingPhase.leadIn;
+    }
+  }
+  if (cause != _Cause.begin && config.waitBetweenSteps) {
+    return PacingPhase.waiting;
   }
   return config.leadInS > 0 ? PacingPhase.leadIn : PacingPhase.running;
 }
@@ -355,7 +376,7 @@ PacingState _finishStep(
           state.pausedFrom == PacingPhase.running);
   final recorded = timed && !clockRan ? PacingStatus.skipped : status;
   final s = _withOutcome(state, state.index, PacingOutcome(recorded, actualS));
-  return _enter(s, steps, state.index + 1, _Cause.tap, nowMs, config);
+  return _enter(s, steps, state.index + 1, _Cause.movedOn, nowMs, config);
 }
 
 /// Apply a user tap. Ticks to nowMs first so a tap lands on the phase the user
@@ -382,7 +403,7 @@ PacingState tapPacing(
   switch (tap) {
     case PacingTap.start:
       if (s.phase != PacingPhase.waiting) return s;
-      return _enter(tapped, steps, s.index, _Cause.tap, nowMs, config);
+      return _enter(tapped, steps, s.index, _Cause.begin, nowMs, config);
     case PacingTap.pause:
       if (s.phase == PacingPhase.paused) {
         return tapped.copyWith(
@@ -407,13 +428,13 @@ PacingState tapPacing(
     case PacingTap.skip:
       return _finishStep(tapped, steps, PacingStatus.skipped, nowMs, config);
     case PacingTap.restart:
-      return _enter(tapped, steps, s.index, _Cause.tap, nowMs, config);
+      return _enter(tapped, steps, s.index, _Cause.begin, nowMs, config);
     case PacingTap.back:
       if (s.index == 0 ||
           runElapsedMs(s, nowMs) >= config.backRestartThresholdMs) {
-        return _enter(tapped, steps, s.index, _Cause.tap, nowMs, config);
+        return _enter(tapped, steps, s.index, _Cause.begin, nowMs, config);
       }
       final prev = _withOutcome(tapped, s.index - 1, null);
-      return _enter(prev, steps, s.index - 1, _Cause.tap, nowMs, config);
+      return _enter(prev, steps, s.index - 1, _Cause.back, nowMs, config);
   }
 }

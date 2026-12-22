@@ -7,6 +7,13 @@ import 'offline_sync_store.dart';
 /// store tests + screens keep the `GymSyncState` name.
 typedef GymSyncState = SyncState;
 
+/// Whether [w] is a session plan that was not finished: ended early, or with
+/// steps skipped.
+bool isPartialSession(StoredGymWorkout w) {
+  final meta = w.row['metadata'];
+  return meta is Map && meta[MetadataKeys.sessionAdherence] == 'partial';
+}
+
 /// One stored workout in the [LocalGymStore]. Holds the `gym_workouts`
 /// row shape plus the workout's sets inline (the composer always edits
 /// the whole set list, so they travel together) and the sync-state tag.

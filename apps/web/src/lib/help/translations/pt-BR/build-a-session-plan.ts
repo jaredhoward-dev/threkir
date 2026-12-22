@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Abra o plano e clique em **Iniciar sessão**. As posturas sustentadas e os flows cronometrados avançam sozinhos; nas repetições, clique em **Concluído** quando terminar. Você pode **Pausar**, **Retomar**, **Pular** uma etapa ou **Abandonar**. Quando você termina, a sessão é salva no seu registro de academia como um treino.',
+					text: 'Abra o plano e clique em **Iniciar sessão**. Clique em **Começar** em cada movimento cronometrado, a menos que você tenha desativado **Esperar por mim entre as etapas**. Nas repetições, clique em **Concluir movimento** quando terminar. Você pode **Pausar**, **Retomar** ou **Pular** uma etapa. Para parar antes, clique em **Encerrar sessão** e escolha **Salvar como parcial** para guardar o que você fez. Quando você termina, a sessão é salva no seu registro de academia como um treino.',
 				},
 				{
 					type: 'p',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '91f068b693756ac2',
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
-		's3.b0': 'bfc8888c6226cf77',
+		's3.b0': '7b66e0170e0b3c6e',
 		's3.b1': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': '548fec5550dfaa6b',

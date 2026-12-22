@@ -30,7 +30,11 @@ export async function pressDone(runner: Locator): Promise<void> {
  */
 export async function doneOnceRunning(runner: Locator): Promise<void> {
 	const startStep = runner.getByTestId('session-start-step');
-	if (await startStep.isVisible()) await startStep.click();
+	// A Start within 0.7 s of the tap that led here is ignored too.
+	await expect(async () => {
+		if (await startStep.isVisible()) await startStep.click({ timeout: 1_000 });
+		await expect(startStep).toBeHidden({ timeout: 300 });
+	}).toPass({ timeout: 10_000 });
 	await expect(runner.getByTestId('session-remaining')).toBeVisible({ timeout: 10_000 });
 	await pressDone(runner);
 }

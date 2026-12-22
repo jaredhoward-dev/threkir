@@ -20,7 +20,6 @@
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { savableSessionItems } from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
-	import ListRow from './ListRow.svelte';
 	import { SESSION_CHECKIN_LABEL_MAX } from '#lib/social/session_checkin.ts';
 
 	interface Props {
@@ -394,21 +393,25 @@
 		</span>
 	</label>
 
-	<ListRow
-		kind="toggle"
-		title={t('session.waitBetweenSteps')}
-		subtitle={t('session.waitBetweenStepsHint')}
-		bind:checked={waitBetweenSteps}
-		testid="session-wait-between-steps"
-	/>
+	<label class="toggle-row">
+		<input
+			type="checkbox"
+			bind:checked={waitBetweenSteps}
+			data-testid="session-wait-between-steps"
+		/>
+		<span>
+			<strong>{t('session.waitBetweenSteps')}</strong>
+			<span class="hint">{t('session.waitBetweenStepsHint')}</span>
+		</span>
+	</label>
 
-	<ListRow
-		kind="toggle"
-		title={t('session.checkin.ask')}
-		subtitle={t('session.checkin.askHint')}
-		bind:checked={askCheckin}
-		testid="session-ask-checkin"
-	/>
+	<label class="toggle-row">
+		<input type="checkbox" bind:checked={askCheckin} data-testid="session-ask-checkin" />
+		<span>
+			<strong>{t('session.checkin.ask')}</strong>
+			<span class="hint">{t('session.checkin.askHint')}</span>
+		</span>
+	</label>
 	{#if askCheckin}
 		<div class="field">
 			<label>
@@ -501,6 +504,7 @@
 				{t('session.addItem')}
 			</button>
 		</header>
+		<span class="field-hint">{t('session.partsHint')}</span>
 		{#each items as item, ii (ii)}
 			<div class="item-card">
 				<div class="item-head">
@@ -703,6 +707,14 @@
 		margin: 0;
 		font-size: 1rem;
 		font-weight: 700;
+	}
+
+	/* A hint standing in a section, not in a flex .field, is an inline span:
+	   without this it sat flush on the first block's name, and the two hints
+	   after the blocks ran into one line. */
+	section > .field-hint {
+		display: block;
+		margin-bottom: var(--space-md);
 	}
 
 	.block-row {

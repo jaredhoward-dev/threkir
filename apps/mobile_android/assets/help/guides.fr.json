@@ -1127,7 +1127,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Ouvrez le plan et appuyez sur **Démarrer la séance**. Les postures tenues et les enchaînements minutés avancent tout seuls ; pour les répétitions, appuyez sur **Terminé** une fois fini. Vous pouvez mettre en **Pause**, **Reprendre**, **Passer** une étape ou **Abandonner**. À la fin, la séance est enregistrée dans votre journal de muscu."
+            "text": "Ouvrez le plan et appuyez sur **Démarrer la séance**. Appuyez sur **Démarrer** pour chaque mouvement minuté, sauf si vous avez désactivé **M'attendre entre les étapes**. Pour les répétitions, appuyez sur **Terminer le mouvement** une fois fini. Vous pouvez mettre en **Pause**, **Reprendre** ou **Passer** une étape. Pour vous arrêter plus tôt, appuyez sur **Arrêter la séance** et choisissez **Enregistrer comme partielle** pour garder ce que vous avez fait. À la fin, la séance est enregistrée dans votre journal de muscu."
           },
           {
             "type": "p",

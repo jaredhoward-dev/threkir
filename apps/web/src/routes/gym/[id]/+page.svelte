@@ -416,6 +416,11 @@
 						</span>
 						{workout.is_public ? t('gym.public') : t('gym.private')}
 					</span>
+					{#if (workout.metadata as Record<string, unknown> | null)?.session_adherence === 'partial'}
+						<span class="visibility-chip" data-testid="gym-partial-chip">
+							{t('session.run.verdict.partial')}
+						</span>
+					{/if}
 				</p>
 			{/snippet}
 			{#snippet actions()}

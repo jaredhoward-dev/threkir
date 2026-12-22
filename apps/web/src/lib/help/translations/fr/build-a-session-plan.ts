@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Ouvrez le plan et appuyez sur **Démarrer la séance**. Les postures tenues et les enchaînements minutés avancent tout seuls ; pour les répétitions, appuyez sur **Terminé** une fois fini. Vous pouvez mettre en **Pause**, **Reprendre**, **Passer** une étape ou **Abandonner**. À la fin, la séance est enregistrée dans votre journal de muscu.',
+					text: 'Ouvrez le plan et appuyez sur **Démarrer la séance**. Appuyez sur **Démarrer** pour chaque mouvement minuté, sauf si vous avez désactivé **M\'attendre entre les étapes**. Pour les répétitions, appuyez sur **Terminer le mouvement** une fois fini. Vous pouvez mettre en **Pause**, **Reprendre** ou **Passer** une étape. Pour vous arrêter plus tôt, appuyez sur **Arrêter la séance** et choisissez **Enregistrer comme partielle** pour garder ce que vous avez fait. À la fin, la séance est enregistrée dans votre journal de muscu.',
 				},
 				{
 					type: 'p',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '91f068b693756ac2',
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
-		's3.b0': 'bfc8888c6226cf77',
+		's3.b0': '7b66e0170e0b3c6e',
 		's3.b1': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': '548fec5550dfaa6b',

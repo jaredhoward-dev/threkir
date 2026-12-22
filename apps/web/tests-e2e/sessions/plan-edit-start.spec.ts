@@ -86,9 +86,8 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(2);
 
-		// Open the editor on the existing plan (header action shares the
-		// "Save" label with the editor's primary button — scope each click).
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		// Open the editor on the existing plan.
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		const modal = page.locator('.modal');
 		await expect(modal).toBeVisible({ timeout: 5_000 });
 		await expect(modal.locator('.item-card')).toHaveCount(2);
@@ -144,7 +143,7 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 		};
 
 		await page.goto(`/sessions/${planId}`);
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		const modal = page.locator('.modal');
 		await expect(modal.locator('.item-card')).toHaveCount(1);
 		await changeElsewhere('From elsewhere');
@@ -171,7 +170,7 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 	test('a plan deleted while its editor is open can be saved as a new one', async ({ page }) => {
 		const { id: planId } = await seedPlan([{ position: 0, movement_name: 'Roll Up', reps: 8 }]);
 		await page.goto(`/sessions/${planId}`);
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await page.getByRole('button', { name: 'Edit', exact: true }).click();
 		const modal = page.locator('.modal');
 		await modal.getByLabel('Title').fill('Rescued plan');
 		const { error } = await getAdminClient().from('session_plans').delete().eq('id', planId);

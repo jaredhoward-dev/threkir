@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Abre el plan y pulsa **Iniciar sesión**. Las posturas y los flujos cronometrados avanzan solos; en las repeticiones, pulsa **Hecho** al terminar. Puedes **Pausar**, **Reanudar**, **Saltar** un paso o **Abandonar**. Cuando terminas, se guarda en tu registro de gimnasio como entrenamiento.',
+					text: 'Abre el plan y pulsa **Iniciar sesión**. Pulsa **Empezar** en cada movimiento cronometrado, salvo que hayas desactivado **Esperarme entre pasos**. En las repeticiones, pulsa **Completar movimiento** al terminar. Puedes **Pausar**, **Reanudar** o **Saltar** un paso. Para parar antes, pulsa **Terminar sesión** y elige **Guardar como parcial** para conservar lo que has hecho. Cuando terminas, la sesión se guarda en tu registro de gimnasio como entrenamiento.',
 				},
 				{
 					type: 'p',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '91f068b693756ac2',
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
-		's3.b0': 'bfc8888c6226cf77',
+		's3.b0': '7b66e0170e0b3c6e',
 		's3.b1': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': '548fec5550dfaa6b',

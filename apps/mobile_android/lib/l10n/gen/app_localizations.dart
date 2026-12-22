@@ -24033,11 +24033,17 @@ abstract class AppLocalizations {
   /// **'{name}'**
   String sessionRunStep(Object name);
 
-  /// Button to mark the current movement complete in the session player
+  /// Button that finishes the current movement and moves on; the workout goes on
   ///
   /// In en, this message translates to:
-  /// **'Done'**
+  /// **'Finish move'**
   String get sessionRunDone;
+
+  /// Button that ends the rest being counted down and moves on
+  ///
+  /// In en, this message translates to:
+  /// **'End rest'**
+  String get sessionRunEndRest;
 
   /// Button to skip the current movement in the session player
   ///
@@ -24060,13 +24066,13 @@ abstract class AppLocalizations {
   /// Button to abandon the follow-along session
   ///
   /// In en, this message translates to:
-  /// **'Abandon'**
+  /// **'End session'**
   String get sessionRunAbandon;
 
-  /// Button to finish and save the follow-along session
+  /// The same button on the last step: it finishes the whole session
   ///
   /// In en, this message translates to:
-  /// **'Finish'**
+  /// **'Finish session'**
   String get sessionRunFinish;
 
   /// Remaining seconds on the current timed movement
@@ -24152,6 +24158,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save session'**
   String get sessionRunSaveFailed;
+
+  /// Title of the dialog shown on leaving a follow-along session with at least one movement done
+  ///
+  /// In en, this message translates to:
+  /// **'End session?'**
+  String get sessionRunEndTitle;
+
+  /// Body of that dialog; its buttons are Save as partial, Resume and Discard
+  ///
+  /// In en, this message translates to:
+  /// **'Save what you\'ve done as a partial workout, keep going, or discard it.'**
+  String get sessionRunEndBody;
 
   /// Title of the dialog confirming abandonment of a follow-along session
   ///

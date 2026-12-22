@@ -14455,7 +14455,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get sessionRunDone => '完了';
+  String get sessionRunDone => '動作を完了';
+
+  @override
+  String get sessionRunEndRest => '休憩を終了';
 
   @override
   String get sessionRunSkip => 'スキップ';
@@ -14467,10 +14470,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunResume => '再開';
 
   @override
-  String get sessionRunAbandon => '中止';
+  String get sessionRunAbandon => 'セッションを終了';
 
   @override
-  String get sessionRunFinish => '終了';
+  String get sessionRunFinish => 'セッションを完了';
 
   @override
   String sessionRunRemaining(Object seconds) {
@@ -14523,6 +14526,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionRunSaveFailed => 'セッションを保存できませんでした';
+
+  @override
+  String get sessionRunEndTitle => 'セッションを終了しますか？';
+
+  @override
+  String get sessionRunEndBody => 'ここまでの内容を途中までのワークアウトとして保存するか、続けるか、破棄してください。';
 
   @override
   String get sessionRunDiscardTitle => 'セッションを破棄しますか？';

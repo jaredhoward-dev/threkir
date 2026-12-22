@@ -600,6 +600,7 @@ class _GymScreenState extends State<GymScreen>
             spacing: AppSpace.smPlus,
             children: [
               for (final fact in [
+                if (isPartialSession(w)) l10n.sessionRunVerdictPartial,
                 l10n.gymExercisesShort(gymExerciseCount(w)),
                 // Volume is summed in canonical kg; show it in the user's
                 // weight unit (rounded — it's an aggregate).
