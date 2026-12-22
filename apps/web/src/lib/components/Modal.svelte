@@ -58,6 +58,15 @@
 		);
 	}
 
+	/// A dialog opened from inside another goes to the end of the body: the
+	/// outer one's transform makes it the containing block for anything fixed,
+	/// so an inner dialog hung from its top and its backdrop covered it alone.
+	function topLevel(node: HTMLElement) {
+		if (!node.parentElement?.closest('.modal')) return;
+		document.body.append(node);
+		return () => node.remove();
+	}
+
 	$effect(() => {
 		if (!open) return;
 		// Save focus + lock body scroll while open. Restore both on close.
@@ -139,37 +148,45 @@
 </script>
 
 {#if open}
-	<div
-		class="modal-backdrop"
-		class:transparent={!dimBackdrop}
-		onclick={onclose}
-		role="presentation"
-	></div>
-	<div
-		class="modal"
-		class:modal-wide={wide}
-		class:modal-narrow={narrow}
-		class:modal-fullscreen={fullscreen}
-		role="dialog"
-		aria-modal="true"
-		aria-label={title}
-		bind:this={dialogEl}
-		tabindex="-1"
-		data-testid={testId}
-	>
-		<header class="modal-header">
-			<h2>{title}</h2>
-			<button
-				class="modal-close"
-				type="button"
-				aria-label={m('modal.close')}
-				onclick={onclose}
-			>
-				<span class="material-symbols">close</span>
-			</button>
-		</header>
-		<div class="modal-body {bodyClass}">
-			{@render children()}
+	<div class="modal-layer" {@attach topLevel}>
+		<div
+			class="modal-backdrop"
+			class:transparent={!dimBackdrop}
+			onclick={onclose}
+			role="presentation"
+		></div>
+		<div
+			class="modal"
+			class:modal-wide={wide}
+			class:modal-narrow={narrow}
+			class:modal-fullscreen={fullscreen}
+			role="dialog"
+			aria-modal="true"
+			aria-label={title}
+			bind:this={dialogEl}
+			tabindex="-1"
+			data-testid={testId}
+		>
+			<header class="modal-header">
+				<h2>{title}</h2>
+				<button
+					class="modal-close"
+					type="button"
+					aria-label={m('modal.close')}
+					onclick={onclose}
+				>
+					<span class="material-symbols">close</span>
+				</button>
+			</header>
+			<div class="modal-body {bodyClass}">
+				{@render children()}
+			</div>
 		</div>
 	</div>
 {/if}
+
+<style>
+	.modal-layer {
+		display: contents;
+	}
+</style>
