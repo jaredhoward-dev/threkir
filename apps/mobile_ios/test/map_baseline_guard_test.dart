@@ -288,6 +288,51 @@ String _code(String s) => s
     .map((l) => l.trimLeft().startsWith('//') ? '' : l)
     .join('\n');
 
+/// The public widgets a page's file declares: what a test pumps to open it.
+Set<String> _pageWidgets(String source) => {
+      for (final m in RegExp(
+              r'^class ([A-Z]\w*) extends (?:Stateful|Stateless)Widget\b',
+              multiLine: true)
+          .allMatches(source))
+        m[1]!,
+    };
+
+/// Whether one widget test in [testSource] (a `testWidgets(` or a wrapper
+/// named `…WidgetTest(`) both names one of [widgets], by pumping it or
+/// finding it on screen, and measures `MapControlSeat.end`: in its own body
+/// or in a helper function of the file it calls by name. Comments do not
+/// count, and neither does the page in one test with the measurement in
+/// another.
+bool measuresSeatOn(String testSource, Set<String> widgets) {
+  final code = _code(testSource);
+  final helpers = <String, String>{};
+  for (final m in RegExp(r'^([ \t]*)\w[\w<>?, ]* (\w+)\(', multiLine: true)
+      .allMatches(code)) {
+    final signature = m.end - 1 + _callSpan(code, m.end - 1).length;
+    final after = code.substring(signature).trimLeft();
+    final arrow = after.startsWith('=>');
+    if (!arrow && !after.startsWith('{') && !after.startsWith('async')) {
+      continue;
+    }
+    final close = code.indexOf(arrow ? ';\n' : '\n${m[1]}}', signature);
+    helpers[m[2]!] = code.substring(m.start, close < 0 ? code.length : close);
+  }
+  for (final m
+      in RegExp(r'\b(?:testWidgets|\w+WidgetTest)\(').allMatches(code)) {
+    final test = _callSpan(code, m.end - 1);
+    final body = test +
+        [
+          for (final MapEntry(key: name, value: text) in helpers.entries)
+            if (RegExp('\\b$name\\(').hasMatch(test)) text,
+        ].join();
+    if (body.contains('MapControlSeat.end') &&
+        widgets.any((w) => RegExp('\\b$w\\b').hasMatch(body))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// The text of the `FlutterMap(` call that opens at [open] (the index of
 /// its `(`), to the paren that closes it. Quoted strings are skipped so a
 /// `)` inside a message does not end the span early.
@@ -477,8 +522,11 @@ void main() {
         final t = File(seat);
         if (!t.existsSync()) {
           problems.add('$path: $seat is gone');
-        } else if (!t.readAsStringSync().contains('MapControlSeat.end')) {
-          problems.add('$path: $seat no longer measures MapControlSeat.end');
+        } else if (!measuresSeatOn(
+            t.readAsStringSync(), _pageWidgets(f.readAsStringSync()))) {
+          problems.add('$path: $seat has no widget test that both names the '
+              'page and measures MapControlSeat.end (in its own body or in '
+              'a helper it calls)');
         }
       }
       final ok = switch (page.on) {
@@ -492,6 +540,55 @@ void main() {
       if (!ok) problems.add('$path: not built on ${page.on.name} any more');
     }
     expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
+  test('the seat rule wants the pump and the measurement in one test, '
+      'through a helper too', () {
+    const measure = 'expect(w - r.right, closeTo(MapControlSeat.end, 0.5));';
+    const widgets = {'ThingScreen'};
+    const inTest = "testWidgets('seat', (tester) async {\n"
+        '  await tester.pumpWidget(const ThingScreen());\n  $measure\n});\n';
+    expect(measuresSeatOn(inTest, widgets), isTrue);
+    expect(measuresSeatOn(inTest, {'OtherScreen'}), isFalse);
+    expect(_pageWidgets('class ThingScreen extends StatefulWidget {}\n'
+        'class _Row extends StatelessWidget {}\nclass Model {}\n'), widgets);
+
+    const apart = "testWidgets('opens', (tester) async {\n"
+        '  await tester.pumpWidget(const ThingScreen());\n});\n'
+        "testWidgets('measures another', (tester) async {\n"
+        '  await tester.pumpWidget(const OtherScreen());\n  $measure\n});\n';
+    expect(measuresSeatOn(apart, widgets), isFalse);
+
+    const mention = "testWidgets('opens', (tester) async {\n"
+        '  await tester.pumpWidget(const ThingScreen());\n'
+        '  // MapControlSeat.end is measured elsewhere\n});\n';
+    expect(measuresSeatOn(mention, widgets), isFalse);
+
+    const helper = 'Future<void> _pump(WidgetTester tester) async {\n'
+        '  await tester.pumpWidget(const ThingScreen());\n}\n\n'
+        "testWidgets('seat', (tester) async {\n"
+        '  await _pump(tester);\n  $measure\n});\n';
+    expect(measuresSeatOn(helper, widgets), isTrue);
+    expect(measuresSeatOn(helper.replaceAll('await _pump(tester);', ''), widgets),
+        isFalse);
+
+    const nested = 'void main() {\n'
+        '  Future<Size> pumpThing(WidgetTester tester) async {\n'
+        '    await tester.pumpWidget(const ThingScreen());\n'
+        '    return Size.zero;\n  }\n\n'
+        "  realtimeWidgetTest('seat', (tester) async {\n"
+        '    final size = await pumpThing(tester);\n    $measure\n  });\n}\n';
+    expect(measuresSeatOn(nested, widgets), isTrue);
+
+    const found = "testWidgets('opened by a tap', (tester) async {\n"
+        '  expect(find.byType(ThingScreen), findsOneWidget);\n  $measure\n});\n';
+    expect(measuresSeatOn(found, widgets), isTrue);
+
+    const measured = 'void _expectSeat(WidgetTester tester) {\n  $measure\n}\n\n'
+        "testWidgets('seat', (tester) async {\n"
+        '  await tester.pumpWidget(const ThingScreen());\n'
+        '  _expectSeat(tester);\n});\n';
+    expect(measuresSeatOn(measured, widgets), isTrue);
   });
 
   test('what a map page still owes is still there, on a page in the '
