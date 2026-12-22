@@ -23,15 +23,15 @@
           {
             "type": "steps",
             "items": [
-              "No Claude, na web ou na aplicação de computador, abra as Definições, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
+              "No Claude, na web ou na app de computador, abra as Definições, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
               "Escolha Ligar. O Claude envia-o para o Threkir; inicie sessão se lhe for pedido.",
-              "O Threkir mostra que aplicação está a pedir, o endereço para onde vai voltar e tudo o que ela poderá ver e alterar. Só permita se tiver sido o próprio a começar a ligação a partir desse endereço.",
+              "O Threkir mostra que app está a pedir, o endereço para onde vai voltar e tudo o que ela poderá ver e alterar. Só permita se tiver sido o próprio a começar a ligação a partir desse endereço.",
               "Selecione **Permitir acesso** para ligar, ou **Recusar** para parar. Em qualquer dos casos, volta ao Claude."
             ]
           },
           {
             "type": "p",
-            "text": "Depois de ligado, o Claude pode usar o seu treino em qualquer conversa, incluindo na aplicação Claude no telemóvel. Pergunte-lhe, por exemplo, como correu a sua semana ou o que o seu plano tem para amanhã."
+            "text": "Depois de ligado, o Claude pode usar o seu treino em qualquer conversa, incluindo na app Claude no telemóvel. Pergunte-lhe, por exemplo, como correu a sua semana ou o que o seu plano tem para amanhã."
           },
           {
             "type": "note",
@@ -50,7 +50,7 @@
               "Os seus totais semanais, as suas metas, as suas provas e os seus recordes pessoais.",
               "O seu plano de treino, passado e futuro, com os passos e as notas de cada treino. Uma nota que mencione a frequência cardíaca não é enviada.",
               "As suas sessões guiadas, os seus treinos de ginásio (exercícios, séries, repetições e cargas) e as suas rotinas de ginásio.",
-              "Só se tiver dado consentimento para dados de saúde: o seu registo alimentar, a água que registou em cada dia, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada."
+              "Só se tiver dado o consentimento de dados de saúde: o seu registo alimentar, a água que registou em cada dia, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada."
             ]
           }
         ]
@@ -66,7 +66,7 @@
             "type": "list",
             "items": [
               "Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.",
-              "O seu registo alimentar, se tiver dado consentimento para dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ela adicionou nos últimos 30 dias.",
+              "O seu registo alimentar, se tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ela adicionou nos últimos 30 dias.",
               "O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.",
               "A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser desfeita.",
               "As suas rotinas de ginásio: criar novas e eliminar as que ela criou. As rotinas que fez ficam como estão."
@@ -82,14 +82,14 @@
             "items": [
               "Os seus percursos GPS ou por onde correu.",
               "A sua frequência cardíaca.",
-              "Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. Uma app ligada só fica a saber alguns factos sobre elas, como quantas atividades ficaram de fora numa semana, para lhe poder dizer quando faltam algumas.",
+              "Nada de quatro fontes: Saúde da Apple, Conexão Saúde, Strava e Garmin. Uma app ligada só fica a saber alguns factos sobre elas, como quantas atividades ficaram de fora numa semana, para lhe poder dizer quando faltam algumas.",
               "O seu peso, altura, idade e sexo."
             ]
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Como essas quatro fontes ficam de fora, os totais semanais de uma app ligada podem ser inferiores aos da app. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados."
+            "text": "Como essas quatro fontes ficam de fora, os totais semanais de uma app ligada podem ser inferiores aos do Threkir. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados."
           }
         ]
       },
@@ -3542,7 +3542,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "No Android, os treinos que a app da Garmin, da Samsung ou da Fitbit escreve no Health Connect também podem entrar através de **Importar de outra app**. Num iPhone, o mesmo cartão lê o Apple Saúde."
+            "text": "No Android, os treinos que a app da Garmin, da Samsung ou da Fitbit escreve na Conexão Saúde também podem entrar através de **Importar de outra app**. Num iPhone, o mesmo cartão lê a app Saúde da Apple."
           }
         ]
       },

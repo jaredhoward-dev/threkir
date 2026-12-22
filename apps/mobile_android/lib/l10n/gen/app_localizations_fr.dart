@@ -4338,7 +4338,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routesImportDescription =>
-      'Depuis un fichier GPX, KML ou un autre fichier d’itinéraire';
+      'Depuis un fichier GPX, KML ou un autre fichier d\'itinéraire';
 
   @override
   String get routesNoMatch => 'Aucun itinéraire ne correspond à ces filtres';
@@ -5421,11 +5421,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeDirectionReversed =>
-      'Dans l’autre sens. L’itinéraire enregistré ne change pas et la course compte toujours pour cet itinéraire.';
+      'Dans l\'autre sens. L\'itinéraire enregistré ne change pas et la course compte toujours pour cet itinéraire.';
 
   @override
   String get routeDirectionTimesLeftOut =>
-      'Les barrières et objectifs comptés depuis le départ sont omis, car ils valent pour le sens d’origine de l’itinéraire.';
+      'Les barrières et objectifs comptés depuis le départ sont omis, car ils valent pour le sens d\'origine de l\'itinéraire.';
 
   @override
   String routeDirectionReversedName(String name) {
@@ -7921,7 +7921,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get plansBrowseLibraryDescription =>
-      'Des plans partagés par d’autres coureurs';
+      'Des plans partagés par d\'autres coureurs';
 
   @override
   String get planNewStarterTitle => 'Partir d\'un plan intégré';
@@ -10211,7 +10211,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get proTitle => 'Pro et soutien';
 
   @override
-  String get proSubscribeButton => 'S’abonner';
+  String get proSubscribeButton => 'S\'abonner';
 
   @override
   String get proUpsellAction => 'Voir Pro';
@@ -11308,7 +11308,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsSyncNotReady =>
-      'Chargement de vos réglages synchronisés. S’ils restent grisés, vérifiez votre connexion.';
+      'Chargement de vos réglages synchronisés. S\'ils restent grisés, vérifiez votre connexion.';
 
   @override
   String get prefsUseMiles => 'Utiliser les miles';
@@ -16076,7 +16076,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeMarkerPendingHint =>
-      'Les repères venus du fichier pourront être modifiés une fois l’itinéraire synchronisé.';
+      'Les repères venus du fichier pourront être modifiés une fois l\'itinéraire synchronisé.';
 
   @override
   String get routeMarkerSnapToggle => 'Aligner sur le tracé de l\'itinéraire';
@@ -25624,7 +25624,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreLayerSegments => 'Segments';
 
   @override
-  String get exploreNothingShown => 'Rien d’affiché';
+  String get exploreNothingShown => 'Rien d\'affiché';
 
   @override
   String get exploreShowOnMap => 'Afficher sur la carte';
@@ -25700,7 +25700,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreEveryLayerOff =>
-      'Tous les calques sont désactivés. Activez-en un dans Filtres pour voir ce qu’il y a ici.';
+      'Tous les calques sont désactivés. Activez-en un dans Filtres pour voir ce qu\'il y a ici.';
 
   @override
   String get exploreLoadFailed => 'Impossible de charger ce qui est ici.';

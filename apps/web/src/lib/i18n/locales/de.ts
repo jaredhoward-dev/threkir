@@ -9077,7 +9077,7 @@ export const messages = {
 	"connectedApps.empty": "Keine Apps verbunden. Wenn du eine verbindest, zum Beispiel einen KI-Assistenten, erscheint sie hier.",
 	"connectedApps.grantedOn": "Verbunden am {date}",
 	"connectedApps.accessHeading": "Was verbundene Apps sehen und ändern können",
-	"connectedApps.connections": "{count, plural, one {Von # Stelle aus verbunden.} other {Von # Stellen aus verbunden.}} Jede App und jeder Computer, von dem aus du verbindest, meldet sich einzeln an; wenn du den Zugriff entfernst, werden alle getrennt.",
+	"connectedApps.connections": "{count, plural, one {Von # Stelle aus verbunden.} other {Von # Stellen aus verbunden.}} Jede App und jeder Computer, von dem aus du dich verbindest, meldet sich einzeln an; wenn du den Zugriff entfernst, werden alle getrennt.",
 	"connectedApps.revoke": "Zugriff entfernen",
 	"connectedApps.revokeTitle": "Zugriff für {name} entfernen?",
 	"connectedApps.revokeMessage": "{name} verliert sofort den Zugriff auf dein Training. Um es wieder zu nutzen, verbinde es erneut über {name}.",

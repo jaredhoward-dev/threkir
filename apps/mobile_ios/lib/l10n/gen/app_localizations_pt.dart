@@ -4334,7 +4334,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routesImportDescription =>
-      'De um ficheiro GPX, KML ou outro ficheiro de percurso';
+      'De um ficheiro GPX, KML ou outro ficheiro de rota';
 
   @override
   String get routesNoMatch => 'Nenhuma rota corresponde a esses filtros';
@@ -19461,7 +19461,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String limitsServingsOutOfRange(String min, String max) {
-    return 'Introduza um número de doses entre $min e $max.';
+    return 'Introduza um número de porções entre $min e $max.';
   }
 
   @override

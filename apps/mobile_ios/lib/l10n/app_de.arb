@@ -4136,7 +4136,7 @@
   "sessionSideRight": "{name} (rechts)",
   "sessionEstDuration": "ca. {minutes} Min.",
   "gymSessionStart": "Einheit starten",
-  "gymSessionStep": "Satz {set} von {sets} · {position} von {total} im Training",
+  "gymSessionStep": "Satz {set} von {sets} · {position} von {total} in der Einheit",
   "gymSessionComplete": "Einheit abgeschlossen",
   "gymSessionSkipSet": "Satz überspringen",
   "gymSessionRewind": "Zurück",

@@ -62,7 +62,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'No Android, treinos que o app da Garmin, Samsung ou Fitbit grava no Health Connect também podem entrar por **Importar de outro app**. No iPhone, o mesmo cartão lê o Apple Saúde.',
+					text: 'No Android, treinos que o app da Garmin, Samsung ou Fitbit grava na Conexão Saúde também podem entrar por **Importar de outro app**. No iPhone, o mesmo cartão lê o app Saúde da Apple.',
 				},
 			],
 		},
