@@ -92,7 +92,7 @@ class SplitPaceMode {
 }
 
 /// Whether a non-running modality (Gym, Nutrition) is surfaced on mobile —
-/// its Fitness hub tab, its Log action, its Home cards.
+/// its Fitness hub tab, its log action in the ⋮, its Home cards.
 ///
 /// [explicit] is the runner's own choice from Settings and always wins. Left
 /// unset, the modality shows only once it [hasData]: a runner who has never

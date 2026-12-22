@@ -1657,6 +1657,25 @@ void main() {
           reason: 'the rail has no docked button, so the panel keeps Stop');
     });
 
+    testWidgets('a second press of the rail button says the runner is on Run',
+        (tester) async {
+      tester.view.physicalSize = const Size(2560, 1440);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byType(FloatingActionButton));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        tester.takeException();
+        expect(find.textContaining('already on'),
+            i == 0 ? findsNothing : findsOneWidget);
+      }
+      expect(shellPage(tester), 2);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('on the rail the leading button never becomes the Stop',
         (tester) async {
       tester.view.physicalSize = const Size(2560, 1440);

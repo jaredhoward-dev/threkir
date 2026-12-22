@@ -121,6 +121,33 @@ List<String> gymExerciseSuggestions(List<StoredGymWorkout> workouts) {
 /// The Gym tab's views, in chip and stack order.
 enum GymShow { log, routines, sessions, records }
 
+/// Loads the exercise catalogue into [into], which an open workout form
+/// listens to. Best-effort (L4): a failure keeps whatever was last known, since
+/// a stale entry still binds its id correctly, and marks it unavailable so the
+/// form does not read an empty list as a complete one.
+Future<void> refreshGymCatalogue(
+    ApiClient api, ValueNotifier<GymCatalogueState> into) async {
+  try {
+    final cat = await api.fetchExerciseCatalogue().timeout(kBackendLoadTimeout);
+    into.value = (
+      entries: [
+        for (final e in cat)
+          (
+            name: e.name,
+            id: e.id,
+            category: e.category,
+            authorId: e.authorId,
+            nameKey: e.nameKey,
+          ),
+      ],
+      unavailable: false,
+    );
+  } catch (e) {
+    into.value = (entries: into.value.entries, unavailable: true);
+    debugPrint('gym catalogue fetch failed: $e');
+  }
+}
+
 /// Phase 4 multi-modal Gym (decisions §63). Workout list + PR badges + a
 /// log-workout composer, mirroring web `/gym`. Reads + writes route through
 /// [LocalGymStore] so logging a lift works offline; a best-effort server
@@ -241,7 +268,11 @@ class _GymScreenState extends State<GymScreen>
   }
 
   void _onStoreChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {
+      // The view went with its last row; it must not come back on its own.
+      if (!_views(widget.store.workouts).contains(_show)) _show = GymShow.log;
+    });
   }
 
   Future<void> _refresh() async {
@@ -258,33 +289,7 @@ class _GymScreenState extends State<GymScreen>
       if (widget.store.hasPending) {
         await widget.store.syncWithServer(api);
       }
-      // Best-effort catalogue fetch (L4): a failure must not take the workout
-      // list down with it. It keeps whatever was last known rather than
-      // replacing it with `[]` — a stale entry still binds its id correctly, and
-      // deleting the list would be a second untruth on top of the first — and
-      // reports itself through [_catalogueUnavailable] rather than silently.
-      try {
-        final cat =
-            await api.fetchExerciseCatalogue().timeout(kBackendLoadTimeout);
-        _catalogue.value = (
-          entries: [
-            for (final e in cat)
-              (
-                name: e.name,
-                id: e.id,
-                category: e.category,
-                authorId: e.authorId,
-                nameKey: e.nameKey,
-              ),
-          ],
-          unavailable: false,
-        );
-      } catch (e) {
-        // Keep whatever was last known and say it is no longer vouched for.
-        _catalogue.value =
-            (entries: _catalogue.value.entries, unavailable: true);
-        debugPrint('gym_screen: catalogue fetch failed: $e');
-      }
+      await refreshGymCatalogue(api, _catalogue);
       _isOnline = true;
     } catch (e) {
       _isOnline = false;

@@ -11,6 +11,7 @@ import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/global_segments_screen.dart';
+import '../lib/screens/route_builder_screen.dart';
 import '../lib/screens/routes_screen.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
@@ -1045,6 +1046,22 @@ void main() {
       expect(official, findsOneWidget);
       expect(tester.getRect(official).top,
           greaterThanOrEqualTo(tester.getRect(find.text(name)).bottom));
+    });
+
+    testWidgets('Build in the ⋮ opens the builder over a list of routes',
+        (tester) async {
+      usePhone(tester);
+      final prefs = await _makePrefs();
+      // ignore: invalid_use_of_visible_for_testing_member
+      final store = LocalRouteStore()..debugSeed(plainRoutes(1));
+      await _pump(tester, prefs: prefs, api: _FakeApi(), routeStore: store);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('routes-build-action')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(RouteBuilderScreen), findsOneWidget);
     });
 
     testWidgets('Build and Import are both in the ⋮, with no FAB',

@@ -62,9 +62,8 @@ import 'runs_screen.dart';
 /// neither shown, History goes too: a timeline of nothing but runs is the
 /// Runs tab a second time ([fitnessHubTabs]).
 ///
-/// The Gym and Nutrition tabs are also where the shell's centre Log action
-/// lands, so these are the app's only instances of those two screens rather
-/// than review copies of capture pages held elsewhere ([`selectedTab`],
+/// The Gym and Nutrition tabs are the app's only instances of those two
+/// screens, never review copies of pages held elsewhere ([`selectedTab`],
 /// decisions § 1654). A link to Plans, Races, Routes or the segment
 /// catalogue from anywhere else in the app selects the tab and its view here
 /// too (`fitness_surface_requests.dart`) instead of pushing a second copy.
@@ -139,10 +138,9 @@ class FitnessHubScreen extends StatefulWidget {
   ///
   /// The shell reaches Gym and Nutrition through this hub as well as through
   /// its own tab strip, so "which modality am I looking at" is state both
-  /// entry points read and write. Held by the host so a Log action can select
-  /// a tab before the hub has been built (it is a lazy page), and written back
-  /// on every tap and swipe so the host can tell that a Log action would land
-  /// on the tab already showing.
+  /// entry points read and write. Held by the host so a link can select a tab
+  /// before the hub has been built (it is a lazy page), and written back on
+  /// every tap and swipe.
   ///
   /// Null in standalone mounts and tests, where the hub owns one of its own.
   final ValueNotifier<FitnessTab>? selectedTab;

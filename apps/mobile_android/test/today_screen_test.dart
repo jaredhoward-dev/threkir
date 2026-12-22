@@ -26,6 +26,7 @@ import 'pump_until.dart';
 import '../lib/training_service.dart';
 import '../lib/widgets/gym_compose_sheet.dart';
 import '../lib/widgets/mileage_trend_card.dart';
+import '../lib/widgets/nutrition_log_sheet.dart';
 import '../lib/widgets/activity_heatmap.dart';
 import '../lib/widgets/run_list_tile.dart';
 import '../lib/widgets/todays_workout_card.dart';
@@ -82,6 +83,35 @@ class _SwitchableTraining extends TrainingService {
 
 /// Signed-in fake that also serves an authoritative 5 km personal record plus
 /// a profile carrying DOB + sex, so the best-effort PB rows can age-grade.
+class _CatalogueApi extends ApiClient {
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<List<ExerciseRow>> fetchExerciseCatalogue() async => [
+        ExerciseRow(
+          id: 'ex-bench',
+          name: 'Bench press',
+          nameKey: 'bench press',
+          category: 'chest',
+          modality: 'strength',
+          lastModifiedAt: DateTime.utc(2026),
+          createdAt: DateTime.utc(2026),
+        ),
+      ];
+}
+
+class _ConsentApi extends ApiClient {
+  _ConsentApi(this.consented);
+  final bool consented;
+
+  @override
+  String? get userId => null;
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => consented;
+}
+
 class _FakeApiPb extends ApiClient {
   @override
   String? get userId => 'u1';
@@ -340,6 +370,7 @@ Future<void> _pump(
   required LocalRunStore runStore,
   required LocalRouteStore routeStore,
   required Preferences prefs,
+  ApiClient? api,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -351,6 +382,7 @@ Future<void> _pump(
         gymStore: LocalGymStore(),
         foodStore: LocalFoodStore(),
         preferences: prefs,
+        apiClient: api,
       ),
     ),
   );
@@ -509,6 +541,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(GymComposeSheet), findsOneWidget);
     });
+
+    testWidgets('Log workout in the ⋮ gives the form the exercise catalogue',
+        (tester) async {
+      final s = await _makeStores();
+      await s.prefs.setShowGym(true);
+      await _pump(tester,
+          runStore: s.runStore,
+          routeStore: s.routeStore,
+          prefs: s.prefs,
+          api: _CatalogueApi());
+      await tester.tap(find.byKey(const Key('dashboardMoreMenu')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Log workout'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final source = tester
+          .widget<GymComposeSheet>(find.byType(GymComposeSheet))
+          .catalogueSource!;
+      expect(source.value.unavailable, isFalse);
+      expect(source.value.entries.single.id, 'ex-bench');
+    });
+
+    for (final consented in [false, true]) {
+      testWidgets(
+          'Log food in the ⋮ ${consented ? 'opens the form' : 'asks for '
+              'health-data consent first'}', (tester) async {
+        // Bounded: with an api the page keeps a spinner turning.
+        Future<void> settle() async {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+
+        final s = await _makeStores();
+        await s.prefs.setShowNutrition(true);
+        await _pump(tester,
+            runStore: s.runStore,
+            routeStore: s.routeStore,
+            prefs: s.prefs,
+            api: _ConsentApi(consented));
+        await tester.tap(find.byKey(const Key('dashboardMoreMenu')));
+        await settle();
+        await tester.tap(find.text('Log food'));
+        await settle();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        if (consented) {
+          expect(find.byType(NutritionLogSheet), findsOneWidget);
+          return;
+        }
+        expect(find.text(l10n.healthConsentFoodTitle), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
+        await settle();
+        expect(find.byType(NutritionLogSheet), findsNothing);
+      });
+    }
 
     testWidgets('shows welcome empty state when runs and goals are both empty',
         (tester) async {
