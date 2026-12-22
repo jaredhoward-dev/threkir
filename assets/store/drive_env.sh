@@ -177,7 +177,11 @@ store_wait_for_quiet_host() {
 
 # What the simulator and the drive were doing when the drive never reached
 # the app: the drive's processes, whether the app is running, and the
-# simulator's log lines about it.
+# simulator's log lines about it. What the app's own Flutter engine logged
+# comes first and alone: "The Dart VM service is listening on ..." there means
+# the app was up and the drive missed the line it finds the app by (decisions
+# § 3154); no such line means the engine never started. In run 50550502355
+# that answer was cut off by background-task lines, now left out.
 store_dump_launch_state() {
   local pgid="$1"
   echo "---- the drive's processes"
@@ -186,9 +190,12 @@ store_dump_launch_state() {
     mobile_ios)
       echo "---- com.threkir.app on $DEVICE"
       xcrun simctl spawn "$DEVICE" launchctl list </dev/null | grep -i threkir || echo "not running"
-      echo "---- the simulator's log about it, last 10 minutes"
-      xcrun simctl spawn "$DEVICE" log show --last 10m --style compact \
-        --predicate 'eventMessage CONTAINS[c] "com.threkir.app" OR process == "Runner"' </dev/null | tail -n 150 || true
+      echo "---- what its Flutter engine logged, last 20 minutes (first 40 lines)"
+      xcrun simctl spawn "$DEVICE" log show --last 20m --style compact \
+        --predicate 'process == "Runner" AND senderImagePath ENDSWITH "/Flutter"' </dev/null | head -n 40 || true
+      echo "---- the simulator's log about it, last 20 minutes (last 150 lines)"
+      xcrun simctl spawn "$DEVICE" log show --last 20m --style compact \
+        --predicate '(eventMessage CONTAINS[c] "com.threkir.app" OR process == "Runner") AND subsystem != "com.apple.runningboard" AND NOT (subsystem == "com.apple.UIKit" AND category == "BackgroundTask")' </dev/null | tail -n 150 || true
       ;;
     mobile_android)
       echo "---- com.threkir.app on $DEVICE"

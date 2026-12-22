@@ -509,6 +509,16 @@ jobs:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
+      # The pinned flutter drive launches the simulator's app without waiting
+      # for the log stream it finds the app through, and waits for ever when
+      # the app is up first (runs 50550502355 and 50812833371, decisions
+      # § 3154). No stable release has the upstream fix yet.
+      - name: Patch flutter drive to wait for the simulator's log
+        run: |
+          if ! bash assets/store/flutter/patch-flutter-tool.sh; then
+            echo "::error::assets/store/flutter/await-simulator-log-stream.patch did not go into Flutter $FLUTTER_VERSION. If the pin just moved, re-base the patch, or delete it if the new version has the fix."
+            exit 1
+          fi
       - name: Cache pub-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

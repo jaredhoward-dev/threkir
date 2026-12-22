@@ -389,6 +389,22 @@ class IosPrebuiltAppTest(unittest.TestCase):
                 self.assertFalse([c for c in calls[drive:]
                                   if c[:3] == ["xcrun", "simctl", "privacy"]])
 
+    # The dump is what tells a drive that missed its app's one log line
+    # (decisions § 3154) from an app whose engine never started, so the
+    # engine's own lines come first, where the tail cannot cut them off.
+    def test_an_ios_app_that_never_connects_dumps_its_engine_log_first(self):
+        r = self.run_store("capture.sh", "SIM-UDID",
+                           os.path.join(self.root, "shots"),
+                           THREKIR_STUB_NO_APP="1", THREKIR_STUB_BUILD_S="0",
+                           STORE_DRIVE_CONNECT_S="2")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("flutter drive exited no-app", r.stderr)
+        engine = r.stderr.index("---- what its Flutter engine logged")
+        self.assertLess(engine, r.stderr.index("---- the simulator's log"))
+        shows = [" ".join(c) for c in self.calls() if c[4:6] == ["log", "show"]]
+        self.assertEqual(len(shows), 2)
+        self.assertIn('senderImagePath ENDSWITH "/Flutter"', shows[0])
+
     def test_the_drive_waits_for_the_host_to_settle(self):
         with open(self.loads, "w") as f:
             f.write("50\n50\n3\n50\n3\n3\n3\n")
@@ -435,6 +451,109 @@ class IosPrebuiltAppTest(unittest.TestCase):
                            THREKIR_STUB_FILES="marks.json")
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(os.path.getsize(os.path.join(out, "recording.mp4")))
+
+
+# Just enough SDK for patch-flutter-tool.sh: a git repository holding the
+# source file, and a flutter that rebuilds the tool's snapshot from it only
+# when the stamp is gone, as the real one does.
+SDK_FLUTTER = r"""#!/usr/bin/env bash
+cd "$(dirname "$0")/.." || exit 1
+if [ ! -f bin/cache/flutter_tools.stamp ]; then
+  cp packages/flutter_tools/lib/src/ios/simulators.dart bin/cache/flutter_tools.snapshot
+  touch bin/cache/flutter_tools.stamp
+fi
+"""
+
+
+class PatchFlutterToolTest(unittest.TestCase):
+    SOURCE = "packages/flutter_tools/lib/src/ios/simulators.dart"
+    MARK = "The iOS simulator log stream did not start"
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        # The patch's own "before" side, at the lines it names: the source it
+        # was made against, as far as git apply can tell.
+        lines = {}
+        with open(os.path.join(HERE, "flutter",
+                               "await-simulator-log-stream.patch")) as f:
+            at = 0
+            for line in f:
+                if line.startswith("@@"):
+                    at = int(line.split()[1].split(",")[0][1:])
+                elif at and line[0] in " -":
+                    lines[at] = line[1:]
+                    at += 1
+        self.write(self.SOURCE, "".join(
+            lines.get(n, "\n") for n in range(1, max(lines) + 1)))
+        self.write("bin/cache/flutter_tools.snapshot", "old")
+        self.write("bin/cache/flutter_tools.stamp", "")
+        stub(os.path.join(self.root, "bin"), "flutter", SDK_FLUTTER)
+        self.git("init", "-q")
+        self.commit()
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, name, text):
+        path = os.path.join(self.root, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:
+            f.write(text)
+
+    def read(self, name):
+        with open(os.path.join(self.root, name)) as f:
+            return f.read()
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", self.root, "-c", "user.name=t",
+                        "-c", "user.email=t@example.com", *args], check=True)
+
+    def commit(self):
+        self.git("add", self.SOURCE)
+        self.git("commit", "-qm", "sdk")
+
+    def patch(self):
+        return subprocess.run(
+            ["bash", os.path.join(HERE, "flutter", "patch-flutter-tool.sh"),
+             self.root], capture_output=True, text=True, timeout=60)
+
+    def test_the_tool_is_rebuilt_from_the_patched_source(self):
+        for attempt in ("clean SDK", "SDK cached with the patch in it"):
+            with self.subTest(attempt):
+                r = self.patch()
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn(self.MARK,
+                              self.read("bin/cache/flutter_tools.snapshot"))
+                self.assertEqual(self.read(self.SOURCE).count(self.MARK), 1)
+
+    def test_a_flutter_the_patch_does_not_fit_fails(self):
+        self.write(self.SOURCE, "// another version\n")
+        self.commit()
+        r = self.patch()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("does not apply to the Flutter SDK", r.stderr)
+
+    def test_a_flutter_with_the_fix_says_to_delete_the_patch(self):
+        self.write(self.SOURCE, "// " + self.MARK + "\n")
+        self.commit()
+        r = self.patch()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("delete assets/store/flutter/", r.stdout)
+        self.assertEqual(self.read("bin/cache/flutter_tools.snapshot"), "old")
+
+    # An iOS drive on an unpatched tool hangs only some of the time, so a
+    # dropped step would not show on the change that dropped it.
+    def test_the_ios_capture_patches_flutter_before_it_uses_it(self):
+        with open(WORKFLOW) as f:
+            job = f.read().split("\n  capture-ios:\n")[1]
+        job = job.split("\n  capture-watchos:\n")[0]
+        self.assertLess(job.index("flutter/patch-flutter-tool.sh"),
+                        job.index("melos bootstrap"))
+
+
+WORKFLOW = os.path.join(HERE, "..", "..", ".github", "workflows",
+                        "store-screenshots.yml")
 
 
 if __name__ == "__main__":
