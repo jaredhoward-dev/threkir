@@ -359,7 +359,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 87 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 88 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -1539,7 +1539,7 @@ Pins the degrade-don't-throw contract on the two `SocialService` methods whose `
 
 Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same sixteen cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
 
-### `apps/mobile_android/test/group_run_screens_test.dart` — 12 tests
+### `apps/mobile_android/test/group_run_screens_test.dart` — 15 tests
 
 A group run posted without a club on the phone (issue #1623, decisions § 2982, § 2990). The form: Post stays disabled until the public-place tick and then sends the day, time, cadence and zone; the posting-limit refusal reads as its sentence; a park course picked in the form goes with the post and a course that is not live is refused beside the field (issue #1627); a missing pin is named once Post is pressed; the host's edit needs no tick and keeps the start when the day and time did not move. The run's page: a stranger sees Unverified, posted by a runner, Hosted by, the public meeting point note, I'm going and Report; the host gets Edit and Delete and no Report; a run the reader cannot see says so. Near you: a posted run's row carries the Unverified tag and Hosted by, a club event's does not; the fallback offers Post a group run only while the flag read is true. The pin page: Use this pin waits for a pin and a tap drops it, and at 320 dp, 2x text and a 3-button bar the button clears the bar.
 
@@ -1708,7 +1708,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,984 declared tests across 753 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,986 declared tests across 754 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3512,7 +3512,7 @@ The web half: every `maplibregl.Map(` site under `src/` is registered, a registr
 
 Rule 2 ([decisions § 2997](../architecture/decisions.md)): a map screen names itself in its bar with `MapBarTitle`, the route builder's search field the one exemption. The map-page layout guard (issue #1374, and the seven rules of issue #1631, [decisions § 2989](../architecture/decisions.md), [conventions.md § Map pages](../architecture/conventions.md#map-pages--seven-layout-rules-issue-1631)). Hand-placed bottom controls on map screens only go down (`_handPlaced`); a migrated screen builds the template and reads no inset. Rule 3: no labelled button in a `MapFirstPage` / `MapBrowsePage`'s `controls`, `footer` or `overlays` (read through the file's own builders one level deep), per file in `_labelledOverMap`, which may only shrink (the route builder's locate note is what is left). Rule 1: no screen that builds the template reads a system inset or builds its own `DraggableScrollableSheet` (`_readsInset`, may only shrink). Rule 7: a file drawing `MapRoundButton`s hands them to the template's `controls` or seats them with `MapControlSeat` (`_unseated`, empty). Two cases pin the scanners against what they must and must not count. The sheet clearing the nav bar is measured in `packages/ui_kit/test/map_first_page_test.dart` (no resting row under a 48 dp bar), and each page's seat in its own suite (`park_courses_screen_test.dart`, `park_course_map_screen_test.dart`, `course_lines_map_test.dart`). iOS twin byte-identical.
 
-### `apps/web/src/lib/map_control_stack_guard.test.ts` — 14 tests
+### `apps/web/src/lib/map_control_stack_guard.test.ts` — 19 tests
 
 Every web map a reader pans draws `MapControlStack` and no `NavigationControl` beside it (a map that keeps MapLibre's group is listed with its reason), no hand-drawn zoom or locate button, every stack map held north-up by `lockNorthUp`, the floating search bar and the sheet frame are `MapSearchBar` and `MapSheet`, a park course's `RunMap` is on the stack, the maps on the sheet lift the stack and the credit by what it covers, the live page's sheet holds its runner and cards and names its grip in every locale, and a tool map off the sheet says why. Since issue #1631 ([decisions § 2989](../architecture/decisions.md)): the stack takes one seat at the map's foot (`TOP_SEAT`, empty, may only shrink) and a stack map goes back to its frame through the stack's round Whole course rather than a MapLibre corner button (`WHOLE_VIEW_OFF_STACK`, empty, may only shrink). The pages are measured in e2e: `parks/parks-map-first.spec.ts` (the park map's stack 1rem in from the end, at the foot over the credit, clear of the preview, and Whole course joining at its top without moving the zoom pair), `live/event-zoom.spec.ts` and `routes/course-preview-3d.spec.ts` (Show everyone and Whole course in the stack).
 

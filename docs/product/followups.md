@@ -2323,8 +2323,22 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] Live timing's silent `_lookForNearbyCourse` in `run_screen.dart` still makes the nearby read inline; move it onto `readNearbyCourses`.
 - [ ] A plain run whose nearby-course read failed at Start has no detector, so its finished-run summary offers nothing even when the server later times it; run detail still does.
 - [ ] A tap on Add to board before the server's effort exists is matched to it by course name, and waits 10 reads 3 s apart; neither the name match nor the wait has been tried against production's `segment-match`.
-- [ ] The re-check's first run should set `max_live_parks` to 0 or 1; the 150-minute timeout and the cap of 10 live parks are estimates to revise from its timing.
-- [ ] A park with a recorded live failure is not moved to the front of the next re-check; its entry clears when its turn returns (up to 12 weeks) or on a manual run naming the park.
+- [ ] Owner step: run the re-check once by hand with `max_parks` 1, `max_live_parks` 0, `max_recorded_parks` 0 (or one `park`), then revise the 150-minute timeout and the caps of 5, 10 and 5 from "This run" in its summary.
+- [x] Built (decisions § 3139): recorded parks go first, up to 5 a run. Was: A park with a recorded live failure is not moved to the front of the next re-check; its entry clears when its turn returns (up to 12 weeks) or on a manual run naming the park.
 - [ ] Web run detail's claim line still names the course in full (`RunParkCourseChips.svelte`); the phone's run detail and summary use the short name. Its Playwright spec asserts on the course name.
 - [ ] A group-run time reads "Not on the board" on the finished-run summary between Stop and the server's answer; the phone does not hold the group-run window rule.
 - [ ] A course loaded from the nearby chip that lands mid-recording, or while paused, is followed and saved on the run, but live timing catching its start from there has no test; neither do the chip's failed-load banner and run notice.
+
+## Warning line, group run course, posted runs, web map sweep (2026-12-21, decisions § 3135 to § 3139)
+
+- [ ] Owner: the background-location disclosure is now a row in the warning line's sheet, not a dialog behind Start. `docs/compliance/store_declarations.json` asks that Play's prominent-disclosure video match the in-app disclosure; re-check the video before the next Android release. `docs/product/roadmap_shipped.md` still names the dialog.
+- [ ] Owner: Start no longer asks for notifications or Physical activity (both are on the warning line), and iOS gets no notification prompt at Start. Confirm on both phones.
+- [ ] The "Allow all the time" sheet row lost the old dialog's "Read the guide" link.
+- [ ] The four warning-line strings and the web "Anyone can see this meeting point" line were translated by the lanes that wrote them; no i18n-checker pass yet.
+- [ ] `apps/mobile_android/CLAUDE.md`'s docked-Start paragraph still says the permission checks are unchanged.
+- [ ] Phone, #1627: the idle Run page does not offer the course of a group run the runner is going to. Needs one read on page open (`fetchNextRsvpedEvent` or similar), failing silent and never per GPS fix, feeding the nearby-course chip. The event page action shipped in decisions § 3136.
+- [ ] Mobile's group run form lacks the "Anyone can see this meeting point" line web now shows (decisions § 3137); Explore's wide list column has no Post a group run entry.
+- [ ] Owner question: a posted group run's limit counts only runs that are not hidden, so each hide gives that host one more post.
+- [ ] `clubless_group_runs_moderation_test.sql` (20 assertions) has never run; neither have `group-run-explore-entry.spec.ts`, the route builder's and the park course page's new Playwright tests.
+- [ ] Web map pages still owed (each pinned in `map_control_stack_guard.test.ts` `OWED`): run detail's match pill and segment card overlapping the map's own controls; the route builder's empty and routing-error blocks and its two status pills; the live page's `GeolocateControl`; the Replay and Pace colours chips; and three pages with two filled buttons (share course, share route, the 3D preview).
+- [ ] An entry in `recheck_live_failures.json` for a park whose folder was removed is named in the run summary, not dropped.
