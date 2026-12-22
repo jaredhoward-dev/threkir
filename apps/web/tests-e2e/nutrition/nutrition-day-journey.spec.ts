@@ -63,12 +63,8 @@ test.describe('/nutrition — day-in-the-life journey', () => {
 
 	test('rings render → log a meal → water → trend → delete reverts', async ({ page }) => {
 		// Read consumed calories off the calories ring's `.ring-val`
-		// (`{consumed.calories}`). This is the always-present source: the
-		// `.meals-card` consumed-total header only renders once ≥1 meal is
-		// logged ({#if hasMeals} → else the macro-rings-empty card), so the
-		// pre-log baseline read has to come from the ring, which is always
-		// mounted whenever targets resolve. Used to prove the calorie total
-		// climbs on log and reverts on delete.
+		// (`{consumed.calories}`). Used to prove the calorie total climbs on
+		// log and reverts on delete.
 		const consumedKcal = async (): Promise<number> => {
 			const txt = await page.locator('.ring-hero .ring-val').first().innerText();
 			return parseInt(txt.replace(/\D/g, ''), 10);
@@ -83,7 +79,7 @@ test.describe('/nutrition — day-in-the-life journey', () => {
 			// The rings section renders with REAL targets: the "no-targets"
 			// untargeted hint (shown only when computeNutritionTargets returns
 			// null) is absent, proving the seed body metrics resolved into a goal.
-			// (macro-rings-empty is the no-meals-logged card, not the untargeted
+			// (macro-rings-empty is the nothing-logged line, not the untargeted
 			// state — it's present here until step 3 logs a meal.)
 			await expect(page.getByTestId('macro-rings')).toBeVisible({ timeout: 10_000 });
 			await expect(page.getByTestId('no-targets')).toHaveCount(0);
