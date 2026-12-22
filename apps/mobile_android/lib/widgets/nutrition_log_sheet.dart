@@ -35,6 +35,7 @@ import '../typed_decimal.dart';
 import 'confirm_destructive.dart';
 import 'food_estimate_badge.dart';
 import 'full_screen_form.dart';
+import 'text_measure.dart';
 import '../screen_names.dart';
 
 /// A saved meal or recipe the composer offers under the recent foods.
@@ -206,6 +207,9 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   late final int _wipes;
   final _deleted = <SavedFoodOption>{};
 
+  /// One per saved row, not focusable itself: it leads to the row inside it.
+  final _savedRows = <SavedFoodOption, FocusNode>{};
+
   bool _searching = false;
   bool _searched = false;
   bool _searchFailed = false;
@@ -320,6 +324,9 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     _settling?.cancel();
     for (final t in _resting.values) {
       t?.cancel();
+    }
+    for (final row in _savedRows.values) {
+      row.dispose();
     }
     _queryCtl.dispose();
     _queryFocus.dispose();
@@ -544,6 +551,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
       confirmLabel: o.isRecipe
           ? l10n.nutritionDeleteRecipe
           : l10n.nutritionDeleteTemplate,
+      untilClosed: true,
     );
     if (!ok || !mounted) return;
     setState(() {
@@ -563,6 +571,23 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
             : l10n.nutritionTemplateDeleteFailed(reason);
       });
       announceForAccessibility(context, _error!);
+      return;
+    }
+    if (!mounted) return;
+    announceForAccessibility(context, l10n.nutritionEntryRemoved(o.name));
+    _focusSavedAfter(o);
+  }
+
+  void _focusSavedAfter(SavedFoodOption removed) {
+    final next = widget.saved
+        .skipWhile((o) => o != removed)
+        .where((o) => !_deleted.contains(o))
+        .firstOrNull;
+    final row = _savedRows[next]?.traversalDescendants.firstOrNull;
+    if (row == null) {
+      _focusSearch();
+    } else {
+      _moveFocus(row);
     }
   }
 
@@ -756,16 +781,20 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   /// The control just used is about to leave the screen, and focus would leave
   /// with it. A screen reader is moved without focusing the field, which would
   /// open the keyboard; a hardware keyboard needs the focus itself.
-  void _focusSearch() {
+  void _focusSearch() => _moveFocus(_queryFocus);
+
+  void _moveFocus(FocusNode target) {
     if (FocusManager.instance.highlightMode == FocusHighlightMode.traditional) {
-      _queryFocus.requestFocus();
+      target.requestFocus();
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _queryFocus.context
-          ?.findRenderObject()
-          ?.sendSemanticsEvent(const FocusSemanticEvent());
-    });
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted) return;
+        target.context
+            ?.findRenderObject()
+            ?.sendSemanticsEvent(const FocusSemanticEvent());
+      })
+      ..ensureVisualUpdate();
   }
 
   void _done() {
@@ -938,13 +967,20 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
           if (saved.isNotEmpty) ...[
             _heading(l10n.nutritionSavedHeading),
             for (final o in saved)
-              _addRow(
-                l10n,
-                name: o.name,
-                detail: o.detail,
-                kcal: o.kcal,
-                onAdd: () => _logSaved(o),
-                onDelete: o.onDelete == null ? null : () => _deleteSaved(o),
+              Focus(
+                key: ObjectKey(o),
+                focusNode: _savedRows[o] ??= FocusNode(),
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                child: _addRow(
+                  l10n,
+                  name: o.name,
+                  detail: o.detail,
+                  kcal: o.kcal,
+                  onAdd: () => _logSaved(o),
+                  onDelete: o.onDelete == null ? null : () => _deleteSaved(o),
+                ),
               ),
           ],
           if (_recent.length > recentFirst) ...[
@@ -965,6 +1001,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
         else if (_results.isNotEmpty)
           ..._results.map((r) => ListCard.row(
                 title: r.brand == null ? r.name : '${r.name} · ${r.brand}',
+                titleMaxLines: foodNameLines(context),
                 // The source as the title's badge rather than a trailing
                 // value: it wraps under a long name instead of crowding it.
                 badge: _SourceTag(source: r.source, l10n: l10n),
@@ -1078,6 +1115,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     ].join(' · ');
     return ListCard.row(
       title: name,
+      titleMaxLines: foodNameLines(context),
       badge: isEstimate ? const FoodEstimateBadge() : null,
       subtitle: facts.isEmpty ? null : facts,
       semanticHint: action,
