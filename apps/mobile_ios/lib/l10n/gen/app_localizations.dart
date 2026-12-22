@@ -22467,6 +22467,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load this day\'s food.'**
   String get nutritionDayLoadFailed;
 
+  /// Nutrition diary and Targets page: shown with a Retry button under the calorie goal when the viewed day's runs and gym sessions could not be read, so the goals leave out what they add
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this day\'s workouts. Your calorie and water goals don\'t count them.'**
+  String get nutritionWorkoutsLoadFailed;
+
   /// Calorie goal breakdown on a past diary day: base goal + exercise kcal burned that day
   ///
   /// In en, this message translates to:

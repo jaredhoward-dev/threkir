@@ -15,7 +15,6 @@ import 'package:ui_kit/ui_kit.dart'
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../diary_day.dart';
-import '../exercise_calories.dart';
 import '../exercise_day.dart';
 import '../health_consent.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -74,6 +73,7 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
   HealthUseDobState _dobState = HealthUseDobState.absent;
   String? _sex;
   double _exerciseKcal = 0;
+  bool _workoutsMissing = false;
   String _activity = 'moderate';
   String _goal = 'maintain';
 
@@ -108,35 +108,16 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
         _ageYears =
             ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch);
         _weightKg = await api.fetchLatestBodyWeightKg();
-        _exerciseKcal = await _todayExerciseKcal(api, _weightKg);
+        final today = diaryWindow(isoDateOf(DateTime.now()))!;
+        final exercise = await readDayExercise(api, today, _weightKg);
+        _exerciseKcal = (exercise?.kcal ?? 0).toDouble();
+        _workoutsMissing = exercise == null;
       } catch (e) {
         debugPrint('nutrition_targets: load failed: $e');
         _loadFailed = true;
       }
     }
     if (mounted) setState(() => _loading = false);
-  }
-
-  /// Today's logged runs + gym sessions as burned kcal, the dynamic-TDEE
-  /// add-on the derivation shows on its own line. Best-effort: a failure
-  /// leaves the goal base-only rather than failing the whole screen, so the
-  /// derivation still renders for a runner whose activity read broke.
-  Future<double> _todayExerciseKcal(ApiClient api, double? weightKg) async {
-    try {
-      final w = diaryWindow(isoDateOf(DateTime.now()));
-      if (w == null) return 0;
-      final activities =
-          await api.fetchActivitiesBetween(from: w.start, to: w.end);
-      final day = exerciseInputsForDay(activities, w.start, w.end);
-      return exerciseCaloriesForDay(
-        runs: day.runs,
-        gymSessions: day.gym,
-        weightKg: weightKg,
-      ).toDouble();
-    } catch (e) {
-      debugPrint('nutrition_targets: exercise fetch failed: $e');
-      return 0;
-    }
   }
 
   Future<void> _retry() async {
@@ -412,6 +393,11 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
               term: l10n.nutritionTargetsExercise,
               hint: l10n.nutritionTargetsExerciseHint,
               value: '+${t.exerciseKcal} kcal'),
+        if (_workoutsMissing)
+          AppErrorState.inline(
+            message: l10n.nutritionWorkoutsLoadFailed,
+            onRetry: _retry,
+          ),
         if (_baseFloored) ...[
           const SizedBox(height: 4),
           Text(

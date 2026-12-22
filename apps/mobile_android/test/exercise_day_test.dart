@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/diary_day.dart';
 import '../lib/exercise_calories.dart';
 import '../lib/exercise_day.dart';
 
@@ -117,4 +118,40 @@ void main() {
       }
     });
   });
+
+  group('readDayExercise', () {
+    final window = diaryWindow('2026-07-24')!;
+
+    test('a failed read is null, not a day without workouts', () async {
+      expect(await readDayExercise(_TimelineApi(null), window, 70), isNull);
+      expect(await readDayExercise(_TimelineApi(const []), window, 70),
+          (minutes: 0, kcal: 0));
+    });
+
+    test("the day's workouts become minutes and burned kcal", () async {
+      final api = _TimelineApi([
+        ActivityRow(
+          id: 'r1',
+          kind: ActivityRow.kindRun,
+          startedAt: DateTime(2026, 7, 24, 7),
+          summary: const {'distance_m': 10000, 'duration_s': 3000},
+        ),
+      ]);
+      expect(await readDayExercise(api, window, 70), (minutes: 50, kcal: 725));
+    });
+  });
+}
+
+/// Answers the day's timeline read with [rows], or fails it when null.
+class _TimelineApi extends ApiClient {
+  _TimelineApi(this.rows);
+
+  final List<ActivityRow>? rows;
+
+  @override
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async =>
+      rows ?? (throw StateError('timeline read failed'));
 }

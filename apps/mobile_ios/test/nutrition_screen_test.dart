@@ -186,6 +186,25 @@ void main() {
     await walkScrollable(tester, primaryScrollable(), 'Nutrition');
   });
 
+  worstCaseTestWidgets('Nutrition without its workouts',
+      (tester, locale) async {
+    final f = await _store('worstcase_workouts_');
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final api = _DiaryApi(runDaysAgo: 0)
+      ..failActivities.add(_DiaryApi.isoAgo(0));
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: NutritionScreen(api: api, store: f.store),
+    ));
+    final message =
+        lookupAppLocalizations(locale).nutritionWorkoutsLoadFailed;
+    await _pumpUntil(tester, () => tester.any(find.text(message)),
+        describe: 'the workouts notice');
+    await walkScrollable(
+        tester, primaryScrollable(), 'Nutrition without its workouts');
+    await pumpUntilStoreWritesSettle(tester);
+  });
+
   // Issue #1594 TO-10: does the water row overflow at the largest text size?
   // The real diary at 2x text, before any water, after two glasses, and
   // with the goal passed (the longest amount, the goal pill and three rows
@@ -1240,6 +1259,43 @@ void _diaryDayTests() {
     }
   });
 
+  testWidgets('a goal missing its workouts says so, and Retry adds them',
+      (tester) async {
+    const missing = "Couldn't load this day's workouts. "
+        "Your calorie and water goals don't count them.";
+    final f = await _store('day_burn_failed_');
+    final api = _DiaryApi(runDaysAgo: 0);
+    final today = _DiaryApi.isoAgo(0);
+    api.failActivities.add(today);
+    try {
+      await openToday(tester, api, f.store);
+      expect(find.text(missing), findsOneWidget);
+      expect(find.text('No food logged today'), findsOneWidget,
+          reason: 'the food read answered');
+
+      await tester.tap(find.byTooltip('Previous day'));
+      await tester.pump();
+      await _pumpUntil(
+          tester, () => tester.any(find.textContaining('/ 2560 kcal')),
+          describe: "yesterday's goal");
+      expect(find.text(missing), findsNothing,
+          reason: "yesterday's workouts were read, and there were none");
+
+      await tester.tap(find.byTooltip('Next day'));
+      await _pumpUntil(tester, () => tester.any(find.text(missing)),
+          describe: "today's workouts to fail again");
+      api.failActivities.clear();
+      await tester.tap(find.text('Retry'));
+      await _pumpUntil(tester,
+          () => tester.any(find.text('Goal 2560 + 725 kcal burned today')),
+          describe: "the retried read to add today's run");
+      expect(find.text(missing), findsNothing);
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
   testWidgets('the water count is per viewed day, not one shared counter',
       (tester) async {
     final f = await _store('day_water_');
@@ -1507,6 +1563,7 @@ class _DiaryApi extends ApiClient {
   final Map<String, Completer<void>> heldFood = {};
   final Map<String, Completer<void>> heldActivities = {};
   final Set<String> activityReads = {};
+  final Set<String> failActivities = {};
   bool failFood = false;
   int failedFoodReads = 0;
 
@@ -1583,6 +1640,9 @@ class _DiaryApi extends ApiClient {
   }) async {
     activityReads.add(_lastDayBefore(to));
     await heldActivities[_lastDayBefore(to)]?.future;
+    if (failActivities.contains(_lastDayBefore(to))) {
+      throw StateError('timeline read failed');
+    }
     return [
       for (final a in _activities)
         if (!a.startedAt.isBefore(from) && a.startedAt.isBefore(to)) a,

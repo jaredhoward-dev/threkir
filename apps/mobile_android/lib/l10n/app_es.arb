@@ -3875,6 +3875,7 @@
   "nutritionDayBackfillHint": "Todo lo que registres aquí se añade a este día.",
   "nutritionDayEmptyPast": "Nada registrado en este día.",
   "nutritionDayLoadFailed": "No se pudo cargar la comida de este día.",
+  "nutritionWorkoutsLoadFailed": "No se pudieron cargar los entrenamientos de este día. Tus objetivos de calorías y agua no los incluyen.",
   "nutritionDayGoalBreakdown": "Objetivo {base} + {exercise} kcal quemadas ese día",
   "nutritionDayTrendEnding": "7 días hasta {date}",
   "nutritionDayLogHeadingFor": "Registrar comida — {date}",

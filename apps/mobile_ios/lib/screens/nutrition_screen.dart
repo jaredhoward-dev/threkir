@@ -12,7 +12,6 @@ import '../fab_clearance.dart';
 import '../auth_error.dart';
 import '../column_limits.dart';
 import '../diary_day.dart';
-import '../exercise_calories.dart';
 import '../exercise_day.dart';
 import '../extended_nutrients.dart';
 import '../food_search.dart' show FoodMacros;
@@ -148,8 +147,9 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// The goal and active minutes, each kept with the day it is about: a day's
   /// workouts raise its goal, so another day's figure is a wrong one.
-  ({String day, NutritionTargets? targets})? _dayTargets;
-  ({String day, int minutes})? _dayMinutes;
+  /// `workoutsRead` and a null `exercise` record that they could not be read.
+  ({String day, NutritionTargets? targets, bool workoutsRead})? _dayTargets;
+  ({String day, DayExercise? exercise})? _dayExercise;
 
   NutritionTargets? get _targets =>
       _targetsKnown ? _dayTargets!.targets : null;
@@ -197,7 +197,13 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// The viewed day's run + gym active minutes — feeds the hydration goal's
   /// sweat-replacement add (runs/gym without a duration contribute nothing).
   int get _exerciseMinutes =>
-      _dayMinutes?.day == _viewDate ? _dayMinutes!.minutes : 0;
+      _dayExercise?.day == _viewDate ? _dayExercise!.exercise?.minutes ?? 0 : 0;
+
+  /// Whether a goal on the page was worked out without the viewed day's
+  /// workouts because they could not be read.
+  bool get _workoutsMissing =>
+      (_dayExercise?.day == _viewDate && _dayExercise!.exercise == null) ||
+      (_targetsKnown && !_dayTargets!.workoutsRead);
 
   @override
   void initState() {
@@ -277,7 +283,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     _loadWater();
     _answeredDays.clear();
     _dayTargets = null;
-    _dayMinutes = null;
+    _dayExercise = null;
     _refresh();
   }
 
@@ -431,17 +437,22 @@ class _NutritionScreenState extends State<NutritionScreen>
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
         if (superseded()) return;
         _weightKg = await api.fetchLatestBodyWeightKg();
-        final exercise = await _dayExercise(api, day, _weightKg);
+        final exercise = await readDayExercise(
+            api, diaryWindow(day) ?? _dayWindow, _weightKg);
         if (superseded()) return;
-        _dayMinutes = (day: day, minutes: exercise.minutes);
+        _dayExercise = (day: day, exercise: exercise);
         try {
           final targets = await readNutritionTargets(
             api,
             widget.settingsSync?.service,
-            exerciseKcal: exercise.kcal.toDouble(),
+            exerciseKcal: (exercise?.kcal ?? 0).toDouble(),
           );
           if (superseded()) return;
-          _dayTargets = (day: day, targets: targets);
+          _dayTargets = (
+            day: day,
+            targets: targets,
+            workoutsRead: exercise != null,
+          );
         } catch (e) {
           debugPrint('nutrition_screen: targets read failed: $e');
         }
@@ -493,32 +504,6 @@ class _NutritionScreenState extends State<NutritionScreen>
       ),
     );
     await _refresh();
-  }
-
-  /// The viewed day's run + gym exercise reduced to (a) whole active minutes
-  /// for the hydration goal's sweat-replacement add and (b) estimated burned
-  /// kcal for the dynamic-TDEE "base + exercise" calorie goal (decisions §134).
-  /// Both best-effort; a failure leaves them at 0 so the goal stays base-only.
-  Future<({int minutes, int kcal})> _dayExercise(
-    ApiClient api,
-    String isoDay,
-    double? weightKg,
-  ) async {
-    try {
-      final w = diaryWindow(isoDay) ?? _dayWindow;
-      final activities =
-          await api.fetchActivitiesBetween(from: w.start, to: w.end);
-      final day = exerciseInputsForDay(activities, w.start, w.end);
-      final kcal = exerciseCaloriesForDay(
-        runs: day.runs,
-        gymSessions: day.gym,
-        weightKg: weightKg,
-      );
-      return (minutes: (day.seconds / 60).round(), kcal: kcal);
-    } catch (e) {
-      debugPrint('nutrition_screen: exercise fetch failed: $e');
-      return (minutes: 0, kcal: 0);
-    }
   }
 
   Future<void> _maybeSync() async {
@@ -1497,6 +1482,13 @@ class _NutritionScreenState extends State<NutritionScreen>
                   ),
                 ),
               ],
+            ),
+          ],
+          if (_workoutsMissing) ...[
+            const SizedBox(height: 10),
+            AppErrorState.inline(
+              message: l10n.nutritionWorkoutsLoadFailed,
+              onRetry: _refresh,
             ),
           ],
           if (_targets == null &&

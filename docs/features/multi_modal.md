@@ -1055,7 +1055,12 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   `session_discipline` (yoga 2.3, Pilates 2.8, stretching 2.3, power yoga
   4.0, ...; 3.5 when unknown), so an hour of yoga no longer adds a lifting
   session's calories to the goal (decisions § 3047,
-  [session_planner.md](session_planner.md)).
+  [session_planner.md](session_planner.md)). On mobile, when the day's
+  workouts cannot be read, `readDayExercise` (`exercise_day.dart`) answers
+  null rather than 0, and Nutrition and its Targets page say under the goal
+  that the calorie and water goals leave them out, with Retry. The phone's
+  own run and gym stores are not used instead: they do not hold a workout
+  logged elsewhere and not pulled yet, so their sum could be short too.
 
 ```
   Nutrition                              Wed 4 Jun

@@ -13535,6 +13535,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionDayLoadFailed => 'この日の食事を読み込めませんでした。';
 
   @override
+  String get nutritionWorkoutsLoadFailed =>
+      'この日のワークアウトを読み込めませんでした。カロリーと水分の目標には含まれていません。';
+
+  @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
     return '目標 $base + この日の消費 $exercise kcal';
   }

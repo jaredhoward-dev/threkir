@@ -14648,6 +14648,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar a comida deste dia.';
 
   @override
+  String get nutritionWorkoutsLoadFailed =>
+      'Não foi possível carregar os treinos deste dia. As suas metas de calorias e água não os incluem.';
+
+  @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
     return 'Meta $base + $exercise kcal queimadas nesse dia';
   }
@@ -42053,6 +42057,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get nutritionDayLoadFailed =>
       'Não foi possível carregar a comida deste dia.';
+
+  @override
+  String get nutritionWorkoutsLoadFailed =>
+      'Não foi possível carregar os treinos deste dia. Suas metas de calorias e água não os incluem.';
 
   @override
   String nutritionDayGoalBreakdown(int base, int exercise) {

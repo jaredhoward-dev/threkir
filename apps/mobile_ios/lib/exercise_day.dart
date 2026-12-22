@@ -1,6 +1,8 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show isPlausibleRunDuration;
+import 'package:flutter/foundation.dart';
 
+import 'diary_day.dart';
 import 'exercise_calories.dart';
 
 /// Split the `activities` view rows falling inside `[start, end)` local time
@@ -50,4 +52,35 @@ import 'exercise_calories.dart';
     }
   }
   return (runs: runs, gym: gym, seconds: seconds);
+}
+
+/// What a day's runs and gym sessions add to its goals: whole active minutes
+/// for water, burned kcal for calories (decisions § 134).
+typedef DayExercise = ({int minutes, int kcal});
+
+/// The [DayExercise] of [window], or null when it could not be read. Null is
+/// not zero: a goal built without it leaves the workouts out, so the caller
+/// has to say so. The phone's own run and gym stores cannot stand in, since
+/// neither knows of a workout logged elsewhere and not pulled yet.
+Future<DayExercise?> readDayExercise(
+  ApiClient api,
+  DiaryWindow window,
+  double? weightKg,
+) async {
+  try {
+    final activities =
+        await api.fetchActivitiesBetween(from: window.start, to: window.end);
+    final day = exerciseInputsForDay(activities, window.start, window.end);
+    return (
+      minutes: (day.seconds / 60).round(),
+      kcal: exerciseCaloriesForDay(
+        runs: day.runs,
+        gymSessions: day.gym,
+        weightKg: weightKg,
+      ),
+    );
+  } catch (e) {
+    debugPrint('exercise_day: workouts read failed: $e');
+    return null;
+  }
 }
