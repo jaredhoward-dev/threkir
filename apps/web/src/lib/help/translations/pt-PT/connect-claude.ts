@@ -11,15 +11,15 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'No Claude, na web ou na aplicação de computador, abra as Definições, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp',
+						'No Claude, na web ou na app de computador, abra as Definições, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp',
 						'Escolha Ligar. O Claude envia-o para o Threkir; inicie sessão se lhe for pedido.',
-						'O Threkir mostra que aplicação está a pedir, o endereço para onde vai voltar e tudo o que ela poderá ver e alterar. Só permita se tiver sido o próprio a começar a ligação a partir desse endereço.',
+						'O Threkir mostra que app está a pedir, o endereço para onde vai voltar e tudo o que ela poderá ver e alterar. Só permita se tiver sido o próprio a começar a ligação a partir desse endereço.',
 						'Selecione **Permitir acesso** para ligar, ou **Recusar** para parar. Em qualquer dos casos, volta ao Claude.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Depois de ligado, o Claude pode usar o seu treino em qualquer conversa, incluindo na aplicação Claude no telemóvel. Pergunte-lhe, por exemplo, como correu a sua semana ou o que o seu plano tem para amanhã.',
+					text: 'Depois de ligado, o Claude pode usar o seu treino em qualquer conversa, incluindo na app Claude no telemóvel. Pergunte-lhe, por exemplo, como correu a sua semana ou o que o seu plano tem para amanhã.',
 				},
 				{
 					type: 'note',
@@ -38,7 +38,7 @@ export const translation: GuideTranslation = {
 						'Os seus totais semanais, as suas metas, as suas provas e os seus recordes pessoais.',
 						'O seu plano de treino, passado e futuro, com os passos e as notas de cada treino. Uma nota que mencione a frequência cardíaca não é enviada.',
 						'As suas sessões guiadas, os seus treinos de ginásio (exercícios, séries, repetições e cargas) e as suas rotinas de ginásio.',
-						'Só se tiver dado consentimento para dados de saúde: o seu registo alimentar, a água que registou em cada dia, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada.',
+						'Só se tiver dado o consentimento de dados de saúde: o seu registo alimentar, a água que registou em cada dia, as suas metas nutricionais diárias e a pontuação de check-in que deu antes de uma sessão guiada.',
 					],
 				},
 			],
@@ -77,7 +77,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Como essas quatro fontes ficam de fora, os totais semanais de uma app ligada podem ser inferiores aos da app. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados.',
+					text: 'Como essas quatro fontes ficam de fora, os totais semanais de uma app ligada podem ser inferiores aos do Threkir. Veja [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]] para saber como o Threkir trata os seus dados.',
 				},
 			],
 		},
@@ -126,7 +126,7 @@ export const translation: GuideTranslation = {
 		's3.b0.i1': 'b2e0a2eaaeb3ecb2',
 		's3.b0.i2': '05edcff2de08ddfa',
 		's3.b0.i3': '2b6cd5c37e365cc3',
-		's3.b1': '32f6b94b0a79c6fe',
+		's3.b1': 'ef16fc85624d833a',
 		's4.heading': '74deb654c313954d',
 		's4.b0.i0': '444fa84698007fb7',
 		's4.b0.i1': 'fc8d53f95c0e7fa5',

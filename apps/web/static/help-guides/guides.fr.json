@@ -50,7 +50,7 @@
               "Vos totaux hebdomadaires, vos objectifs, vos épreuves et vos records personnels.",
               "Votre plan d'entraînement, passé et à venir, avec les étapes et les notes de chaque séance. Une note qui mentionne la fréquence cardiaque n'est pas transmise.",
               "Vos séances guidées, vos séances de musculation (exercices, séries, répétitions et charges) et vos routines de musculation.",
-              "Seulement si vous avez donné votre consentement pour les données de santé : votre journal alimentaire, l'eau que vous avez notée chaque jour, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée."
+              "Seulement si vous avez donné votre consentement aux données de santé : votre journal alimentaire, l'eau que vous avez notée chaque jour, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée."
             ]
           }
         ]
@@ -89,7 +89,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "Comme ces quatre sources sont laissées de côté, les totaux hebdomadaires d'une application connectée peuvent être inférieurs à ceux de l'application. Consultez [[guide:your-data-and-privacy|Vos données et votre vie privée]] pour savoir comment Threkir traite vos données."
+            "text": "Comme ces quatre sources sont laissées de côté, les totaux hebdomadaires d'une application connectée peuvent être inférieurs à ceux de Threkir. Consultez [[guide:your-data-and-privacy|Vos données et votre vie privée]] pour savoir comment Threkir traite vos données."
           }
         ]
       },
@@ -3542,7 +3542,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "Sur Android, les séances que votre app Garmin, Samsung ou Fitbit écrit dans Health Connect peuvent aussi arriver via **Importer depuis une autre app**. Sur iPhone, la même carte lit Apple Santé."
+            "text": "Sur Android, les séances que votre app Garmin, Samsung ou Fitbit écrit dans Santé Connect peuvent aussi arriver via **Importer depuis une autre app**. Sur iPhone, la même carte lit Apple Santé."
           }
         ]
       },

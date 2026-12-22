@@ -11,7 +11,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'ウェブ版またはデスクトップアプリの Claude で「設定」から「コネクタ」を開き、次のアドレスでカスタムコネクタを追加します：https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp',
+						'Web版またはデスクトップアプリの Claude で「設定」から「コネクタ」を開き、次のアドレスでカスタムコネクタを追加します：https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp',
 						'「接続」を選びます。Claude から Threkir に移動するので、求められたらサインインします。',
 						'Threkir には、どのアプリが求めているか、戻り先のアドレス、そのアプリが見られることと変更できることがすべて表示されます。そのアドレスから自分で接続を始めた場合にだけ許可してください。',
 						'接続するには **アクセスを許可**、やめるには **拒否** を選びます。どちらの場合も Claude に戻ります。',
@@ -24,7 +24,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: '接続済みのアプリを使えるのは 18 歳以上のメンバーだけで、先に Threkir で年齢を確認しておく必要があります。Claude Code で Threkir を使うには、上の手順で Claude に追加し、同じ Claude アカウントで Claude Code にサインインします。Claude Code にこのアドレスを直接追加する方法は、まだ使えません。',
+					text: '接続済みのアプリを使えるのは 18歳以上のメンバーだけで、先に Threkir で年齢を確認しておく必要があります。Claude Code で Threkir を使うには、上の手順で Claude に追加し、同じ Claude アカウントで Claude Code にサインインします。Claude Code にこのアドレスを直接追加する方法は、まだ使えません。',
 				},
 			],
 		},
@@ -38,7 +38,7 @@ export const translation: GuideTranslation = {
 						'週ごとの合計、目標、レース、自己ベスト。',
 						'過去と今後のトレーニングプランと、各ワークアウトのステップとメモ。心拍数に触れたメモは渡されません。',
 						'フォローアロングのセッション、ジムのワークアウト（種目、セット、レップ数、重量）、ジムのルーティン。',
-						'健康データの利用に同意している場合のみ：食事記録、毎日記録した水分量、1 日の栄養目標、フォローアロングのセッションの前に付けたチェックインのスコア。',
+						'健康データの利用に同意している場合のみ：食事記録、毎日記録した水分量、1日の栄養目標、フォローアロングのセッションの前に付けたチェックインのスコア。',
 					],
 				},
 			],
@@ -77,7 +77,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'この4つのソースが除外されるため、接続済みのアプリの週ごとの合計はアプリより少なくなることがあります。Threkir でのデータの扱いについては [[guide:your-data-and-privacy|データとプライバシー]] をご覧ください。',
+					text: 'この4つのソースが除外されるため、接続済みのアプリの週ごとの合計は Threkir での合計より少なくなることがあります。Threkir でのデータの扱いについては [[guide:your-data-and-privacy|データとプライバシー]] をご覧ください。',
 				},
 			],
 		},
@@ -87,7 +87,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'ウェブで「設定」の [[route:/settings/integrations|連携]] を開きます。',
+						'Webで「設定」の [[route:/settings/integrations|連携]] を開きます。',
 						'**接続済みのアプリ** でそのアプリを探し、**アクセスを削除** を選んで確定します。',
 					],
 				},
@@ -126,7 +126,7 @@ export const translation: GuideTranslation = {
 		's3.b0.i1': 'b2e0a2eaaeb3ecb2',
 		's3.b0.i2': '05edcff2de08ddfa',
 		's3.b0.i3': '2b6cd5c37e365cc3',
-		's3.b1': '32f6b94b0a79c6fe',
+		's3.b1': 'ef16fc85624d833a',
 		's4.heading': '74deb654c313954d',
 		's4.b0.i0': '444fa84698007fb7',
 		's4.b0.i1': 'fc8d53f95c0e7fa5',

@@ -3,7 +3,7 @@ import type { GuideTranslation } from '../../types';
 export const translation: GuideTranslation = {
 	id: 'import-your-history',
 	title: 'ランニングの履歴をインポートする',
-	summary: 'Strava、Garminのエクスポート、またはスマートフォンのヘルスケアアプリから過去のランを取り込む方法と、GPXファイルの扱いについて説明します。',
+	summary: 'Strava、Garminのエクスポート、またはスマートフォンの健康管理アプリから過去のランを取り込む方法と、GPXファイルの扱いについて説明します。',
 	sections: [
 		{
 			heading: 'Stravaを連携して最近のランと新しいランを取り込む',
@@ -62,7 +62,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Androidでは、Garmin、Samsung、FitbitのアプリがHealth Connectに書き込んだワークアウトも**別のアプリからインポート**から取り込めます。iPhoneでは、同じカードがApple Healthのデータを読み込みます。',
+					text: 'Androidでは、Garmin、Samsung、Fitbitのアプリがヘルスコネクトに書き込んだワークアウトも**別のアプリからインポート**から取り込めます。iPhoneでは、同じカードがヘルスケアのデータを読み込みます。',
 				},
 			],
 		},

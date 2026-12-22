@@ -50,7 +50,7 @@
               "Deine Wochensummen, deine Ziele, deine Rennen und deine Bestzeiten.",
               "Deinen Trainingsplan, vergangen und kommend, mit den Schritten und Notizen jedes Workouts. Eine Notiz, die die Herzfrequenz erwähnt, wird zurückgehalten.",
               "Deine Mitmach-Einheiten, deine Krafttrainings (Übungen, Sätze, Wiederholungen und Gewichte) und deine Gym-Routinen.",
-              "Nur wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Einheit angegeben hast."
+              "Nur wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: dein Ernährungstagebuch, das Wasser, das du an jedem Tag eingetragen hast, deine täglichen Ernährungsziele und den Check-in-Wert, den du vor einer Mitmach-Einheit angegeben hast."
             ]
           }
         ]
@@ -89,7 +89,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "Weil diese vier Quellen ausgelassen werden, können die Wochensummen einer verbundenen App niedriger sein als die in der App. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht."
+            "text": "Weil diese vier Quellen ausgelassen werden, können die Wochensummen einer verbundenen App niedriger sein als die in Threkir. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht."
           }
         ]
       },

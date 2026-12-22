@@ -82,7 +82,7 @@ export const guide: Guide = {
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Because those four sources are left out, a connected app\'s weekly totals can be lower than the ones in the app. See [[guide:your-data-and-privacy|Your data and privacy]] for how Threkir handles your data.',
+					text: 'Because those four sources are left out, a connected app\'s weekly totals can be lower than the ones in Threkir. See [[guide:your-data-and-privacy|Your data and privacy]] for how Threkir handles your data.',
 				},
 			],
 		},

@@ -25,7 +25,7 @@
             "items": [
               "No Claude, na web ou no aplicativo para computador, abra Configurações, depois Conectores, e adicione um conector personalizado com este endereço: https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp",
               "Escolha Conectar. O Claude leva você ao Threkir; faça login se for pedido.",
-              "O Threkir mostra qual app está pedindo, o endereço para onde você vai voltar e tudo o que ele poderá ver e alterar. Só permita se você mesmo começou a conexão a partir desse endereço.",
+              "O Threkir mostra qual app está pedindo, o endereço para onde você vai voltar e tudo o que ele poderá ver e alterar. Só permita se foi você que começou a conexão a partir desse endereço.",
               "Selecione **Permitir acesso** para conectar, ou **Recusar** para parar. Nos dois casos, você volta ao Claude."
             ]
           },
@@ -50,7 +50,7 @@
               "Seus totais semanais, suas metas, suas provas e seus recordes pessoais.",
               "Seu plano de treino, passado e futuro, com as etapas e as notas de cada treino. Uma nota que menciona a frequência cardíaca não é enviada.",
               "Suas sessões guiadas, seus treinos de academia (exercícios, séries, repetições e cargas) e suas rotinas de academia.",
-              "Só se você deu consentimento para dados de saúde: seu registro alimentar, a água que você registrou em cada dia, suas metas nutricionais diárias e a nota de check-in que você deu antes de uma sessão guiada."
+              "Só se você tiver dado o consentimento de dados de saúde: seu registro alimentar, a água que você registrou em cada dia, suas metas nutricionais diárias e a nota de check-in que você deu antes de uma sessão guiada."
             ]
           }
         ]
@@ -66,8 +66,8 @@
             "type": "list",
             "items": [
               "Seus próprios planos de sessão: criar, editar e excluir.",
-              "Seu registro alimentar, se você deu consentimento para dados de saúde: adicionar refeições, e alterar ou excluir refeições que ele adicionou nos últimos 30 dias.",
-              "Seu treino: registrar uma corrida que você contar a ele, e mover, editar, adicionar ou ignorar treinos planejados. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo, e uma alteração em um plano do seu treinador vai primeiro para o seu treinador, a menos que você escolha outra coisa. Ele também pode preparar um plano novo inteiro, que só começa quando você mesmo o iniciar no app.",
+              "Seu registro alimentar, se você tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou excluir refeições que ele adicionou nos últimos 30 dias.",
+              "Seu treino: registrar uma corrida que você contar a ele, e mover, editar, adicionar ou ignorar treinos planejados. Uma alteração pode ser desfeita até o treino ser feito ou alterado de novo, e uma alteração em um plano do seu treinador vai primeiro para o seu treinador, a menos que você escolha outra coisa. Ele também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app.",
               "Sua meta de distância semanal e suas outras metas de corrida, só depois que você disser sim: definir, alterar ou remover. Toda alteração pode ser desfeita.",
               "Suas rotinas de academia: criar novas e excluir as que ele criou. As rotinas que você fez ficam como estão."
             ]
@@ -89,7 +89,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "Como essas quatro fontes ficam de fora, os totais semanais de um app conectado podem ser menores que os do app. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]] para saber como o Threkir trata seus dados."
+            "text": "Como essas quatro fontes ficam de fora, os totais semanais de um app conectado podem ser menores que os do Threkir. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]] para saber como o Threkir trata seus dados."
           }
         ]
       },
@@ -3542,7 +3542,7 @@
           {
             "type": "note",
             "tone": "tip",
-            "text": "No Android, treinos que o app da Garmin, Samsung ou Fitbit grava no Health Connect também podem entrar por **Importar de outro app**. No iPhone, o mesmo cartão lê o Apple Saúde."
+            "text": "No Android, treinos que o app da Garmin, Samsung ou Fitbit grava na Conexão Saúde também podem entrar por **Importar de outro app**. No iPhone, o mesmo cartão lê o app Saúde da Apple."
           }
         ]
       },
