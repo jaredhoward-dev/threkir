@@ -720,6 +720,28 @@ void main() {
   });
 
   testWidgets(
+      'a run that followed a course\'s route, its course unread, is not '
+      'offered a time the server already counts', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      nearby: (lat, lng) async => [
+        LiveCourseCandidate(
+            name: 'Lake loop', segment: _course, routeId: _routeId),
+        LiveCourseCandidate(
+            name: 'Pond loop', segment: _course, routeId: 'another-route'),
+      ],
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.textContaining('You also ran Lake loop'), findsNothing);
+    expect(find.textContaining('You also ran Pond loop in '), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets(
       'a chosen course keeps its own summary and gets no "You also ran" line',
       (tester) async {
     final s = await pumpRunScreen(tester, course: _course);
