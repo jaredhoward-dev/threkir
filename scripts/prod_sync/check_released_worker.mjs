@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Refuses a backend release while the deployed job worker cannot handle every
-// job kind its migrations can queue (decisions § 3162). release-backend.yml
+// job kind its migrations can queue (decisions § 3164). release-backend.yml
 // runs it before anything touches production.
 //
 //   node scripts/prod_sync/check_released_worker.mjs          a release: HEAD's migrations

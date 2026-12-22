@@ -8,7 +8,7 @@ name: Release Backend
 # First, scripts/prod_sync/check_released_worker.mjs refuses the release while
 # the deployed job worker has no handler for a job kind these migrations can
 # queue: release `worker@*` first (docs/ops/releasing.md § The worker goes
-# first, decisions § 3162).
+# first, decisions § 3164).
 #
 # Secrets read (production environment):
 #   SUPABASE_ACCESS_TOKEN         personal access token for the CLI (link + functions)
@@ -122,7 +122,7 @@ jobs:
       # Before anything touches production, a re-run included: the triggers and
       # ops tasks of this release may queue a job kind only a newer worker
       # handles, and an older one fails each such job for good, as
-      # backend@1.0.57 did against worker@1.0.20 (decisions § 3162). A committing
+      # backend@1.0.57 did against worker@1.0.20 (decisions § 3164). A committing
       # dispatch is held to it only when it would run an ops task newer than
       # the deployed backend; without one, a flag can be turned off whatever
       # the worker's state.

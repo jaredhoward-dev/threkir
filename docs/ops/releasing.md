@@ -579,7 +579,7 @@ and install from there.
   release adds a job kind, the `worker@*` that handles it is released before
   the `backend@*` that queues it, because an older worker fails each such job
   as an unknown kind and nothing queues it again. Release Backend checks this
-  before it touches production ([decisions § 3162](../architecture/decisions.md)):
+  before it touches production ([decisions § 3164](../architecture/decisions.md)):
   `scripts/prod_sync/check_released_worker.mjs` compares the kinds
   `jobs_kind_chk` admits at the release's tag with the cases in the deployed
   worker's `dispatch`, and fails naming the kinds and both tags. The deployed

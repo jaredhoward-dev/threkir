@@ -1,5 +1,5 @@
 // Which job kinds a backend release can queue, and which of them the deployed
-// job worker handles (decisions § 3162). A worker without a handler fails the
+// job worker handles (decisions § 3164). A worker without a handler fails the
 // job as an unknown kind and nothing queues it again, so the release refuses
 // to start while the deployed worker is behind.
 //
