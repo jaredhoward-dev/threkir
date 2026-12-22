@@ -12,13 +12,13 @@
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
+		checkNameHost,
 		TRAINING_READ,
 		answerConsentRequest,
 		connectorAge,
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
-		nameHostMismatch,
 		redirectHost,
 		retryable,
 		type ConnectorAge,
@@ -131,14 +131,19 @@
 			</button>
 		{:else}
 			{@const req = view.request}
+			{@const nameHost = checkNameHost(req.clientName, req.host)}
 			<PageHeader kicker={m('oauthConsent.title')} title={m('oauthConsent.heading', { name: req.clientName })} />
 			<p class="host" data-testid="oauth-consent-host">
 				<span class="material-symbols" aria-hidden="true">open_in_new</span>
 				<span>{m('oauthConsent.sendsTo', { host: req.host })}</span>
 			</p>
-			{#if nameHostMismatch(req.clientName, req.host)}
+			{#if nameHost === 'mismatch'}
 				<p class="warning" role="alert" data-testid="oauth-consent-mismatch">
 					{m('oauthConsent.mismatch', { name: req.clientName, host: req.host })}
+				</p>
+			{:else if nameHost === 'unconfirmed'}
+				<p class="caution" data-testid="oauth-consent-unconfirmed">
+					{m('oauthConsent.unconfirmed', { name: req.clientName, host: req.host })}
 				</p>
 			{:else}
 				<p class="muted">{m('oauthConsent.checkHost', { host: req.host })}</p>
@@ -216,6 +221,10 @@
 	.muted {
 		color: var(--color-text-secondary);
 		font-size: 0.9rem;
+		margin: 0;
+	}
+	.caution {
+		font-weight: 600;
 		margin: 0;
 	}
 	.warning,

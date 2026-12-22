@@ -61,22 +61,84 @@ export function redirectHost(uri: string): string | null {
 
 export const isFollowableRedirect = (uri: string): boolean => redirectHost(uri) !== null;
 
+/// Letters that pass for a Latin one, folded to it; i, l, 1 and | fold
+/// together, so OpenAl reads as OpenAI. The common Cyrillic and Greek
+/// lookalikes, not every one Unicode holds.
+const LOOKALIKES: Readonly<Record<string, string>> = {
+	а: 'a', α: 'a', ɑ: 'a', с: 'c', ϲ: 'c', ԁ: 'd', е: 'e', ε: 'e', ɡ: 'g', һ: 'h', н: 'h',
+	к: 'k', κ: 'k', п: 'n', ո: 'n', η: 'n', о: 'o', ο: 'o', '0': 'o', р: 'p', ρ: 'p', г: 'r',
+	т: 't', τ: 't', υ: 'u', х: 'x', χ: 'x',
+	i: 'l', '1': 'l', '|': 'l', ı: 'l', і: 'l', ӏ: 'l', ι: 'l',
+};
+
+/// A name as the eye reads it: styled letters, accents, case and lookalikes
+/// folded, and everything between words a single space.
+function skeleton(text: string): string {
+	const plain = text
+		.normalize('NFKD')
+		.replace(/\p{M}/gu, '')
+		// Greek capital eta looks like H, its small form like n.
+		.replace(/Η/g, 'h')
+		.toLowerCase();
+	return [...plain]
+		.map((c) => LOOKALIKES[c] ?? c)
+		.join('')
+		.replace(/[^\p{L}\p{N}]+/gu, ' ')
+		.trim();
+}
+
+/// The brand word in a skeleton, however its letters are spaced ("Chat GPT").
+const spaced = (word: string): string => [...skeleton(word)].join(' ?');
+
+const NOT_AFTER_LETTER = '(?<!\\p{L})';
+const NOT_BEFORE_LETTER = '(?!\\p{L})';
+
 /// Dynamic client registration is open, so a client's name is whatever its
 /// registrant typed. A name claiming a brand we know, sent to a host that brand
-/// does not own, is the phishing shape the screen warns about. A loopback host
-/// is the runner's own machine (Claude Code), so it never warns.
-const BRAND_HOSTS: ReadonlyArray<{ name: RegExp; hosts: readonly string[] }> = [
-	{ name: /claude|anthropic/i, hosts: ['claude.ai', 'claude.com', 'anthropic.com'] },
+/// does not own, is the phishing shape the screen warns about. `complete` says
+/// the brand documents every address its app returns to, which is what lets
+/// the screen say another host is not the brand's; without it the screen says
+/// only that it cannot confirm the host. Sources: docs/features/web_app_auth.md
+/// § Which apps can sign in.
+const BRANDS: ReadonlyArray<{ name: RegExp; hosts: readonly string[]; complete: boolean }> = [
+	{
+		name: new RegExp(`${spaced('claude')}|${spaced('anthropic')}`, 'u'),
+		hosts: ['claude.ai', 'claude.com', 'anthropic.com'],
+		complete: true,
+	},
+	{ name: new RegExp(spaced('chatgpt'), 'u'), hosts: ['chatgpt.com'], complete: true },
+	{
+		// Bounded, so an "Open Air" club is not OpenAI.
+		name: new RegExp(`${NOT_AFTER_LETTER}${spaced('openai')}${NOT_BEFORE_LETTER}`, 'u'),
+		hosts: ['chatgpt.com'],
+		complete: false,
+	},
+	{
+		// Bounded, so neither ngrok nor a "Max AI" coach is Grok or xAI.
+		name: new RegExp(
+			`(?<!n)grok|${NOT_AFTER_LETTER}${spaced('grok')}|${NOT_AFTER_LETTER}${spaced('xai')}${NOT_BEFORE_LETTER}`,
+			'u',
+		),
+		hosts: ['www.cursor.com'],
+		complete: false,
+	},
 ];
 
-export function nameHostMismatch(clientName: string, host: string): boolean {
+/// `mismatch`: the host is not the claimed brand's. `unconfirmed`: the brand
+/// does not document where its app returns, so neither reading can be stated.
+export type NameHostCheck = 'ok' | 'mismatch' | 'unconfirmed';
+
+/// A loopback host is the runner's own machine (Claude Code, Grok Build): the
+/// code goes to a program they run, never to a stranger's server, and any local
+/// program may use any port, so it is never judged by name.
+export function checkNameHost(clientName: string, host: string): NameHostCheck {
 	const hostname = host.replace(/:\d+$/, '').toLowerCase();
-	if (LOOPBACK.has(hostname)) return false;
-	for (const brand of BRAND_HOSTS) {
-		if (!brand.name.test(clientName)) continue;
-		return !brand.hosts.some((h) => hostname === h || hostname.endsWith(`.${h}`));
-	}
-	return false;
+	if (LOOPBACK.has(hostname)) return 'ok';
+	const name = skeleton(clientName);
+	const claimed = BRANDS.filter((b) => b.name.test(name));
+	if (claimed.length === 0) return 'ok';
+	if (claimed.some((b) => b.hosts.some((h) => hostname === h || hostname.endsWith(`.${h}`)))) return 'ok';
+	return claimed.some((b) => b.complete) ? 'mismatch' : 'unconfirmed';
 }
 
 /// What a grant lets a client do, one line each. Auth refuses custom scopes

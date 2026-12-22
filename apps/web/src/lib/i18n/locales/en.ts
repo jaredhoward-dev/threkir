@@ -9061,6 +9061,7 @@ export const en = {
 	"oauthConsent.sendsTo": "When you answer, you go back to {host}.",
 	"oauthConsent.checkHost": "Only allow this if you started connecting from {host}.",
 	"oauthConsent.mismatch": "This app calls itself {name} but sends you to {host}, which is not {name}'s address. Deny it unless you are sure.",
+	"oauthConsent.unconfirmed": "Threkir can't confirm that {host} is {name}'s address. Only allow this if you just started connecting from {name} yourself.",
 	"oauthConsent.signedInAs": "Signed in as {email}",
 	"oauthConsent.readHeading": "Read your training, and change only what is listed below",
 	"oauthConsent.canHeading": "It can see",
