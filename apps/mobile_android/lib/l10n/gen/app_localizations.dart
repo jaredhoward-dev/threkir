@@ -4781,10 +4781,10 @@ abstract class AppLocalizations {
   /// **'Running indoors?'**
   String get runPreRunIndoorsLink;
 
-  /// Idle Run page: the runner chose an indoor run with no treadmill paired; GPS is not used and distance is estimated from steps
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired; location is not used for a map or for distance, and distance is estimated from steps
   ///
   /// In en, this message translates to:
-  /// **'Indoor run: GPS off, distance from your steps'**
+  /// **'Indoor run: no map, distance from your steps'**
   String get runPreRunIndoorsArmed;
 
   /// Idle Run page: the runner chose an indoor run and a treadmill is paired; distance comes from its belt
@@ -4799,10 +4799,10 @@ abstract class AppLocalizations {
   /// **'Indoor run: time only until Physical activity access is allowed'**
   String get runPreRunIndoorsArmedNoSteps;
 
-  /// Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; GPS is not used and only time is recorded
+  /// Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; location is not used for a map or for distance, and only time is recorded
   ///
   /// In en, this message translates to:
-  /// **'Indoor: GPS off, time only'**
+  /// **'Indoor: no map, time only'**
   String get runPreRunIndoorsArmedTimeOnly;
 
   /// Idle Run page: the map chip, and the title of the mapless message, once the runner has chosen an indoor run; it replaces the GPS status there
@@ -20439,10 +20439,10 @@ abstract class AppLocalizations {
   /// **'Precise location is off — the map can\'t show where you are'**
   String get liveRunMapApproximateLocation;
 
-  /// Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: GPS is not used, so no position will arrive
+  /// Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: location is not used for the map or for distance, so no position will be drawn
   ///
   /// In en, this message translates to:
-  /// **'Indoor run: GPS is off, so there is no map'**
+  /// **'Indoor run: no map or GPS distance'**
   String get liveRunMapIndoor;
 
   /// Tooltip on the re-centre map button

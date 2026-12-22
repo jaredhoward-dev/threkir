@@ -3047,7 +3047,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Corrida em interiores: GPS desligado, distância a partir dos seus passos';
+      'Corrida em interiores: sem mapa, distância a partir dos seus passos';
 
   @override
   String get runPreRunIndoorsArmedBelt =>
@@ -3059,7 +3059,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmedTimeOnly =>
-      'Em interiores: GPS desligado, só o tempo';
+      'Em interiores: sem mapa, só o tempo';
 
   @override
   String get runPreRunIndoorsChip => 'Corrida em interiores';
@@ -13264,7 +13264,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get liveRunMapIndoor =>
-      'Corrida em interiores: o GPS está desligado, por isso não há mapa';
+      'Corrida em interiores: sem mapa nem distância por GPS';
 
   @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
@@ -30484,7 +30484,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Corrida em ambiente fechado: GPS desligado, distância pelos seus passos';
+      'Corrida em ambiente fechado: sem mapa, distância pelos seus passos';
 
   @override
   String get runPreRunIndoorsArmedBelt =>
@@ -30496,7 +30496,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runPreRunIndoorsArmedTimeOnly =>
-      'Em ambiente fechado: GPS desligado, só o tempo';
+      'Em ambiente fechado: sem mapa, só o tempo';
 
   @override
   String get runPreRunIndoorsChip => 'Corrida em ambiente fechado';
@@ -40687,7 +40687,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveRunMapIndoor =>
-      'Corrida em ambiente fechado: o GPS está desligado, então não há mapa';
+      'Corrida em ambiente fechado: sem mapa nem distância por GPS';
 
   @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';

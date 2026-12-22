@@ -18,7 +18,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si la ubicación está desactivada o bloqueada cuando tocas **INICIAR**, la app muestra **¿Empezar sin GPS?** con tres opciones: **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo, **Abrir ajustes** te deja arreglarlo antes y **Cancelar** te lleva de vuelta. Mientras el GPS sigue buscando puedes empezar enseguida, o tocar **¿Corres en interiores?** en la pantalla de carrera para registrar una carrera en interiores con el GPS apagado.',
+					text: 'Si la ubicación está desactivada o bloqueada cuando tocas **INICIAR**, la app muestra **¿Empezar sin GPS?** con tres opciones: **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo, **Abrir ajustes** te deja arreglarlo antes y **Cancelar** te lleva de vuelta. Mientras el GPS sigue buscando puedes empezar enseguida, o tocar **¿Corres en interiores?** en la pantalla de carrera para registrar una carrera en interiores sin mapa, en la que la ubicación no se usa para la distancia.',
 				},
 			],
 		},
@@ -140,7 +140,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '794b04c19c7668d8',
 		's0.b0': 'af2524b060ff7e41',
 		's0.b1': 'c284fdcda9ac3dc8',
-		's0.b2': '11d5d537ce93c096',
+		's0.b2': 'c451286a4f14ac8b',
 		's1.heading': 'd085d4c0606e9a65',
 		's1.b0': 'f87947ee024ca95d',
 		's1.b1.i0': '74eca884f8eb053b',

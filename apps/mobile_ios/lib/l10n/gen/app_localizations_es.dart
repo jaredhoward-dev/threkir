@@ -3038,7 +3038,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Carrera en interiores: GPS apagado, distancia según tus pasos';
+      'Carrera en interiores: sin mapa, distancia según tus pasos';
 
   @override
   String get runPreRunIndoorsArmedBelt =>
@@ -3050,7 +3050,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmedTimeOnly =>
-      'En interiores: GPS apagado, solo tiempo';
+      'En interiores: sin mapa, solo tiempo';
 
   @override
   String get runPreRunIndoorsChip => 'Carrera en interiores';
@@ -13243,7 +13243,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get liveRunMapIndoor =>
-      'Carrera en interiores: el GPS está apagado, así que no hay mapa';
+      'Carrera en interiores: sin mapa ni distancia por GPS';
 
   @override
   String get liveRunMapRecentre => 'Centrar en mi ubicación';

@@ -3050,7 +3050,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Course en intérieur : GPS désactivé, distance d\'après vos pas';
+      'Course en intérieur : sans carte, distance d\'après vos pas';
 
   @override
   String get runPreRunIndoorsArmedBelt =>
@@ -3062,7 +3062,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmedTimeOnly =>
-      'En intérieur : GPS coupé, temps seul';
+      'En intérieur : sans carte, temps seul';
 
   @override
   String get runPreRunIndoorsChip => 'Course en intérieur';
@@ -13292,7 +13292,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get liveRunMapIndoor =>
-      'Course en intérieur : le GPS est désactivé, il n\'y a donc pas de carte';
+      'Course en intérieur : ni carte ni distance GPS';
 
   @override
   String get liveRunMapRecentre => 'Recentrer sur ma position';

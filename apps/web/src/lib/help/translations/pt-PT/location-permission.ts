@@ -18,7 +18,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Se a localização estiver desligada ou bloqueada quando tocar em **INICIAR**, a app mostra **Começar sem GPS?** com três opções: **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo, **Abrir definições** permite resolver primeiro e **Cancelar** volta atrás. Enquanto o GPS ainda procura, pode começar de imediato, ou tocar em **Vai correr em interiores?** no ecrã de corrida para gravar uma corrida em interiores com o GPS desligado.',
+					text: 'Se a localização estiver desligada ou bloqueada quando tocar em **INICIAR**, a app mostra **Começar sem GPS?** com três opções: **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo, **Abrir definições** permite resolver primeiro e **Cancelar** volta atrás. Enquanto o GPS ainda procura, pode começar de imediato, ou tocar em **Vai correr em interiores?** no ecrã de corrida para gravar uma corrida em interiores sem mapa, em que a localização não é usada para a distância.',
 				},
 			],
 		},
@@ -140,7 +140,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '794b04c19c7668d8',
 		's0.b0': 'af2524b060ff7e41',
 		's0.b1': 'c284fdcda9ac3dc8',
-		's0.b2': '11d5d537ce93c096',
+		's0.b2': 'c451286a4f14ac8b',
 		's1.heading': 'd085d4c0606e9a65',
 		's1.b0': 'f87947ee024ca95d',
 		's1.b1.i0': '74eca884f8eb053b',

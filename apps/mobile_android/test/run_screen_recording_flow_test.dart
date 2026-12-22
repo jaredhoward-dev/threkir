@@ -2216,7 +2216,7 @@ void main() {
       expect(find.byType(LiveRunMap), findsOneWidget);
       expect(find.text('Waiting for GPS…'), findsNothing,
           reason: 'no fix is coming to a run that asked for none');
-      expect(find.text('Indoor run: GPS is off, so there is no map'),
+      expect(find.text('Indoor run: no map or GPS distance'),
           findsOneWidget);
 
       for (var i = 0; i < 3; i++) {
@@ -2325,7 +2325,7 @@ void main() {
       await tester.pump();
       expect(armedLine, findsNothing);
       await countIntoRecording(tester);
-      expect(find.text('Indoor run: GPS is off, so there is no map'),
+      expect(find.text('Indoor run: no map or GPS distance'),
           findsNothing);
       expect(find.text('Waiting for GPS…'), findsOneWidget);
 
