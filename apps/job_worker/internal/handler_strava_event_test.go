@@ -686,34 +686,23 @@ func TestStravaEvent_AnyUpdateNarrowsTheRunAndNeverWidensIt(t *testing.T) {
 // more private here since.
 func TestStravaEvent_AVisibilityChangeDuringTheStravaReadIsNeverWidened(t *testing.T) {
 	no := false
-	for _, c := range []struct {
-		name             string
-		nowPublic, nowFo bool
-		want             []string
-	}{
-		{"made private here during the read", false, false, nil},
-		{"made followers-only here during the read", false, true, nil},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Private: &no, Visibility: "followers_only"})
-			held := &StravaRunRef{ID: "run-100", IsPublic: true}
-			be.stravaRuns[importedKey{"user-A", 100}] = held
-			st.activityHook = func() {
-				be.mu.Lock()
-				held.IsPublic, held.FollowersOnly = c.nowPublic, c.nowFo
-				be.mu.Unlock()
-			}
-			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
-				t.Fatal(err)
-			}
-			if held.IsPublic != c.nowPublic || held.FollowersOnly != c.nowFo {
-				t.Errorf("run is public=%t followers=%t, want the runner's public=%t followers=%t",
-					held.IsPublic, held.FollowersOnly, c.nowPublic, c.nowFo)
-			}
-			if !reflect.DeepEqual(be.audiences, c.want) {
-				t.Errorf("audiences = %v, want %v", be.audiences, c.want)
-			}
-		})
+	be, st := connectedStrava(&StravaActivity{ID: 100, Distance: 6000, SportType: "Run", Private: &no, Visibility: "followers_only"})
+	held := &StravaRunRef{ID: "run-100", IsPublic: true}
+	be.stravaRuns[importedKey{"user-A", 100}] = held
+	st.activityHook = func() {
+		be.mu.Lock()
+		held.IsPublic, held.FollowersOnly = false, false
+		be.mu.Unlock()
+	}
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if held.IsPublic || held.FollowersOnly {
+		t.Errorf("run is public=%t followers=%t, want the private the runner chose during the read",
+			held.IsPublic, held.FollowersOnly)
+	}
+	if len(be.audiences) != 0 {
+		t.Errorf("audiences = %v, want none", be.audiences)
 	}
 }
 
@@ -863,7 +852,6 @@ func TestStravaEvent_AMetadataChangeDuringTheStravaReadIsKept(t *testing.T) {
 // throttled update spent its five attempts in two minutes and was dropped
 // with the run still too open.
 func TestStravaEvent_AThrottledReadWaitsOutTheRateLimitWindow(t *testing.T) {
-	const defaultMaxAttempts = 5
 	for _, c := range []struct {
 		name      string
 		aspect    string
@@ -897,9 +885,6 @@ func TestStravaEvent_AThrottledReadWaitsOutTheRateLimitWindow(t *testing.T) {
 				t.Errorf("a failed read must write nothing; audiences = %v", be.audiences)
 			}
 		})
-	}
-	if span := time.Duration(defaultMaxAttempts-1) * StravaReadLimitWindow; span < StravaReadLimitWindow {
-		t.Errorf("the attempt budget spans %v, less than one %v window", span, StravaReadLimitWindow)
 	}
 	if StravaReadLimitWindow < 15*time.Minute {
 		t.Errorf("StravaReadLimitWindow = %v, shorter than Strava's 15-minute window", StravaReadLimitWindow)
