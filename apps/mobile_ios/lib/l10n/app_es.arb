@@ -795,6 +795,7 @@
   "runPreRunIndoorsArmedBelt": "Carrera en interiores: distancia según la cinta de correr",
   "runPreRunIndoorsArmedNoSteps": "Carrera en interiores: solo tiempo hasta que permitas el acceso a «Actividad física»",
   "runPreRunIndoorsArmedTimeOnly": "En interiores: GPS apagado, solo tiempo",
+  "runPreRunIndoorsChip": "Carrera en interiores",
   "runPreRunIndoorsUndo": "Deshacer",
   "runPreRunGpsWeak": "GPS débil · ±{accuracy}",
   "runPreRunGpsWeakA11y": "GPS débil, con una precisión de {accuracy}",

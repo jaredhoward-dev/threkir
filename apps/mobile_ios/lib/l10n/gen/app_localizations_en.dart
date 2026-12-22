@@ -3017,6 +3017,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runPreRunIndoorsArmedTimeOnly => 'Indoor: GPS off, time only';
 
   @override
+  String get runPreRunIndoorsChip => 'Indoor run';
+
+  @override
   String get runPreRunIndoorsUndo => 'Undo';
 
   @override

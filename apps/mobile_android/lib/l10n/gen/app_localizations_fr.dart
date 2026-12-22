@@ -3065,6 +3065,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'En intérieur : GPS coupé, temps seul';
 
   @override
+  String get runPreRunIndoorsChip => 'Course en intérieur';
+
+  @override
   String get runPreRunIndoorsUndo => 'Annuler';
 
   @override

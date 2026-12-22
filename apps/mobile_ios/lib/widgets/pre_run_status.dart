@@ -793,6 +793,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           action: l10n.runOpenSettings,
           onAction: () => _act('app settings', widget.probe.openAppSettings),
         ),
+      _ when widget.indoorArmed => _Message(
+          key: const ValueKey('pre-run-indoor'),
+          icon: Icons.roofing,
+          title: l10n.runPreRunIndoorsChip,
+        ),
       _ => _Message(
           key: const ValueKey('pre-run-searching'),
           icon: Icons.gps_not_fixed,
@@ -843,6 +848,12 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     final distance =
         accuracy == null ? null : UnitFormat.elevation(accuracy, widget.unit);
     final (label, a11y, icon) = switch (gps) {
+      // The GPS status is not this run's: the line above says what is.
+      _ when widget.indoorArmed => (
+          l10n.runPreRunIndoorsChip,
+          null,
+          Icons.roofing,
+        ),
       PreRunGps.ready when distance != null => (
           l10n.runPreRunGpsReady(distance),
           l10n.runPreRunGpsReadyA11y(distance),
@@ -1112,14 +1123,14 @@ class _Message extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.body,
+    this.body,
     this.action,
     this.onAction,
   });
 
   final IconData icon;
   final String title;
-  final String body;
+  final String? body;
   final String? action;
   final VoidCallback? onAction;
 
@@ -1142,12 +1153,14 @@ class _Message extends StatelessWidget {
               style: theme.textTheme.titleMedium,
             ),
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
+          if (body case final body?) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            ),
+          ],
           if (action != null) ...[
             const SizedBox(height: AppSpace.md),
             FilledButton(onPressed: onAction, child: Text(action!)),

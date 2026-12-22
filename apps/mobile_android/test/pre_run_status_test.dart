@@ -1148,10 +1148,31 @@ void main() {
       await _settleChecks(tester);
       probe.emit(_position());
       await _settleChecks(tester);
-      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget);
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsChip), findsOneWidget,
+          reason: 'the map chip says what this run is, not what GPS is');
       expect(armed.value, isTrue);
       expect(armedLine, findsOneWidget);
       expect(find.text(_l10n.runPreRunIndoorsUndo), findsOneWidget);
+    });
+
+    testWidgets('armed while searching: neither the mapless message nor '
+        'the chip says "you can start now"', (tester) async {
+      final probe = _FakeProbe();
+      await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.byKey(const ValueKey('pre-run-indoor')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-searching')), findsNothing);
+
+      final withPlace = _FakeProbe()..lastKnown = _position();
+      await tester.pumpWidget(const SizedBox());
+      final armed = await pumpArmable(tester, withPlace);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
+      armed.value = true;
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsChip), findsOneWidget);
     });
 
     testWidgets('a paired treadmill is named as the distance, and steps are '

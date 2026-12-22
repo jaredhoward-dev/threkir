@@ -795,6 +795,7 @@
   "runPreRunIndoorsArmedBelt": "屋内ラン：距離はトレッドミルから取得します",
   "runPreRunIndoorsArmedNoSteps": "屋内ラン：「身体活動」へのアクセスを許可するまで時間のみ記録します",
   "runPreRunIndoorsArmedTimeOnly": "屋内：GPSオフ、時間のみ記録します",
+  "runPreRunIndoorsChip": "屋内ラン",
   "runPreRunIndoorsUndo": "元に戻す",
   "runPreRunGpsWeak": "GPSが弱い · ±{accuracy}",
   "runPreRunGpsWeakA11y": "GPSが弱い状態、誤差{accuracy}以内",

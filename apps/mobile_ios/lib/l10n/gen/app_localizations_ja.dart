@@ -2865,6 +2865,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPreRunIndoorsArmedTimeOnly => '屋内：GPSオフ、時間のみ記録します';
 
   @override
+  String get runPreRunIndoorsChip => '屋内ラン';
+
+  @override
   String get runPreRunIndoorsUndo => '元に戻す';
 
   @override

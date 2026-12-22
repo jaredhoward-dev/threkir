@@ -4805,6 +4805,12 @@ abstract class AppLocalizations {
   /// **'Indoor: GPS off, time only'**
   String get runPreRunIndoorsArmedTimeOnly;
 
+  /// Idle Run page: the map chip, and the title of the mapless message, once the runner has chosen an indoor run; it replaces the GPS status there
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run'**
+  String get runPreRunIndoorsChip;
+
   /// Idle Run page: button that takes back the indoor run choice before Start
   ///
   /// In en, this message translates to:

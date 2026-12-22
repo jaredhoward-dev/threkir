@@ -3053,6 +3053,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'En interiores: GPS apagado, solo tiempo';
 
   @override
+  String get runPreRunIndoorsChip => 'Carrera en interiores';
+
+  @override
   String get runPreRunIndoorsUndo => 'Deshacer';
 
   @override
