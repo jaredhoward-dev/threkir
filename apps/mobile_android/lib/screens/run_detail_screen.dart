@@ -23,6 +23,8 @@ import 'package:ui_kit/ui_kit.dart'
         FieldColumn,
         KeepAliveChild,
         ListCard,
+        MapChromeInsets,
+        MapControlSeat,
         MapOverlayChip,
         StatGrid,
         StatTile,
@@ -1494,8 +1496,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Widget _buildMapStack(AppLocalizations l10n, {bool matchOnMap = true}) {
     if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
     return LayoutBuilder(
-      builder: (context, map) =>
-          _buildMapLayers(l10n, map.maxWidth, matchOnMap: matchOnMap),
+      builder: (context, map) => MapChromeInsets(
+        insets: EdgeInsets.zero,
+        child: _buildMapLayers(l10n, map.maxWidth, matchOnMap: matchOnMap),
+      ),
     );
   }
 
@@ -1521,7 +1525,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ],
         if (match != null)
           ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: mapWidth - 24),
+            constraints:
+                BoxConstraints(maxWidth: mapWidth - 2 * MapControlSeat.end),
             child: match,
           ),
       ],

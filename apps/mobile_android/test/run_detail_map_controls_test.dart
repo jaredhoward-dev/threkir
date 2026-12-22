@@ -15,6 +15,7 @@ import '../lib/preferences.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
+import '../lib/widgets/section_scroll_view.dart';
 
 late Directory _runsDir;
 
@@ -41,9 +42,14 @@ Future<void> _pump(
   WidgetTester tester, {
   required double screenHeight,
   double textScale = 1,
+  FakeViewPadding? inset,
 }) async {
   tester.view.physicalSize = Size(640, screenHeight);
   tester.view.devicePixelRatio = 1;
+  if (inset != null) {
+    tester.view.padding = inset;
+    tester.view.viewPadding = inset;
+  }
   addTearDown(tester.view.reset);
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
@@ -124,11 +130,44 @@ void main() {
     final zoomOut = tester.getRect(_zoomOut);
     final replay = tester.getRect(_replay);
     // Above the credit, as on every other map.
-    expect(replay.bottomRight, map.bottomRight - const Offset(12, 36));
+    expect(replay.bottomRight, map.bottomRight - const Offset(MapControlSeat.end, 36));
     expect(zoomOut.bottomRight, replay.topRight - const Offset(0, 8));
     expect(zoomIn.bottomRight, zoomOut.topRight - const Offset(0, 8));
-    expect(tester.getRect(_chip).topRight, map.topRight + const Offset(-12, 12));
+    expect(tester.getRect(_chip).topRight, map.topRight + const Offset(-MapControlSeat.end, 12));
     _expectApart(tester, legend: false);
+  });
+
+  testWidgets('over a 3-button bar the stack keeps its seat and the page '
+      'ends above the bar', (tester) async {
+    await _pump(tester,
+        screenHeight: 800,
+        inset: const FakeViewPadding(top: 24, bottom: 48));
+    final map = tester.getRect(_map);
+    final replay = tester.getRect(_replay);
+    expect(map.right - replay.right, closeTo(MapControlSeat.end, 0.5));
+    expect(map.right - tester.getRect(_zoomOut).right,
+        closeTo(MapControlSeat.end, 0.5));
+    expect(
+        map.bottom - replay.bottom,
+        closeTo(
+            LiveRunMap.controlStackBase(tester.element(_map), map.width),
+            0.5));
+
+    // Scrolled directly: a drag over the map would pan the map instead.
+    final position = tester
+        .state<ScrollableState>(find
+            .descendant(
+                of: find.byType(SectionScrollView),
+                matching: find.byType(Scrollable))
+            .first)
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    final last = tester.getRect(find
+        .descendant(
+            of: find.byType(SectionScrollView), matching: find.byType(Text))
+        .last);
+    expect(last.bottom, lessThanOrEqualTo(800 - 48));
   });
 
   for (final textScale in [1.0, 2.0]) {
@@ -146,7 +185,7 @@ void main() {
         expect(tester.getSize(_map).height, lessThanOrEqualTo(160));
         _expectApart(tester, legend: false);
         final replay = tester.getRect(_replay);
-        expect(replay.right, tester.getRect(_map).right - 12);
+        expect(replay.right, tester.getRect(_map).right - MapControlSeat.end);
         expect(
             replay.bottom,
             lessThanOrEqualTo(tester
