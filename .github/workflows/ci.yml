@@ -433,6 +433,18 @@ jobs:
             echo "Reproduce with: node --test .github/actions/start-supabase/start_stack.test.mjs (drives the ladder with stub ss/docker/supabase/sudo on PATH)."
             exit 1
           fi
+      # The iOS store capture reaches its stack on a Linux job through a public
+      # quick tunnel (decisions § 3151). That the tunnel's URL alone reaches
+      # nothing, and that the token crosses between the jobs encrypted, is
+      # this file's to hold: the workflow itself is advisory and runs rarely.
+      - name: Store capture backend link
+        if: ${{ !cancelled() && steps.node.outcome == 'success' }}
+        run: |
+          if ! node --test .github/actions/store-backend-link/link.test.mjs .github/actions/store-backend-link/wait_for_artifact.test.mjs; then
+            echo "::error::The link between the iOS store capture and its backend regressed. link.mjs: the gate forwarded a request without the token, the endpoint file carried the token in the clear or opened with the wrong key, or a proxied request no longer reaches the stack as a local one. wait_for_artifact.sh: the hand-off between the two jobs no longer downloads the other job's artifact, or no longer stops when that job has finished without one. Nothing here is about workflow syntax, the toolchain pins or the CI diagnoses."
+            echo "Reproduce with: node --test .github/actions/store-backend-link/link.test.mjs .github/actions/store-backend-link/wait_for_artifact.test.mjs (stdlib only: loopback servers on OS-picked ports, and a stub gh on PATH)."
+            exit 1
+          fi
       # config.toml says [local_smtp] (the only name CLI 3.x loads); the
       # pinned 2.84.2 predates it, so setup-supabase-cli renames it back to
       # [inbucket] for a pre-2.108.0 CLI. Pins the rename and its retirement.
