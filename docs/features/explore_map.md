@@ -51,6 +51,16 @@ contract above is unchanged.
 a sheet over a map, so each item in view is a `ListCard` (the layer's colour
 dot, the name, the row's meta line); picking one does what the row does:
 the card for that item, its pin and line marked on the map, back closing it.
+The search's results in that column (Routes anywhere, Places) and the
+"Which one?" list a tap on overlapping pins opens are the same cards: a place
+carries the place glyph where a layer's row has its dot, and each card does
+what its row did (a found route flies there and opens its card, a place moves
+the map and lets the search go, a "Which one?" card opens that item). All four
+lists are drawn by one component, `ExploreRows`
+(`apps/web/src/lib/components/ExploreRows.svelte`), which takes the rows as
+data and one `cards` switch: a `ListCard` per row when it is on, the sheet's
+plain row when it is off. The page passes `cards={headed}` to every one, so a
+list cannot be cards in one place and rows in another.
 An empty view is one short `EmptyState` in place of the sheet's closest list:
 "No routes in this part of the map" (or segments, in the Segments view), the
 closest item of the view's own layer with its distance, **Show it on the map**
@@ -63,8 +73,10 @@ read that failed or found nothing leaves the plain hint with Build a route
 here, no filled button. The two rules are `listColumnView` and
 `closestForView` in `apps/web/src/lib/explore/explore_list.ts`. A phone keeps
 the sheet's rows and closest list: `listColumnView` is null below 64rem
-whatever the link says, and `explore_list.test.ts` fails a `ListCard` or the
-column's empty state rendered outside that gate.
+whatever the link says, and `explore_list.test.ts` fails a pickable list the
+page draws itself or without `cards={headed}`, a `ListCard` in `ExploreRows`
+outside its `cards` branch, and the column's empty state rendered outside
+that gate.
 
 ## Map page layout rules (issue #1631)
 
@@ -260,11 +272,14 @@ search names rather than on the kept view (`searchOpening`, decisions § 2971).
   `apps/web/src/lib/routes/basemap_contrast.test.ts`.
 - The wide list column (issue #1642): `apps/web/src/lib/explore/explore_list.test.ts`
   (which view has the column, the closest item it names, and the source gate
-  that keeps cards and the column's empty state off the phone) and
+  that keeps cards and the column's empty state off the phone: every
+  pickable list is `ExploreRows` given `cards={headed}`) and
   `apps/web/tests-e2e/explore/list-column.spec.ts` (cards and a pick at
-  1300 px, the empty state with the closest route, Show it on the map and
-  Build a route here, a failed nearest read, the Segments wording, and at
-  390 px the sheet's plain rows and closest list under the same link).
+  1300 px, the search's routes and places as cards with a keyboard pick,
+  the "Which one?" list as cards, the empty state with the closest route,
+  Show it on the map and Build a route here, a failed nearest read, the
+  Segments wording, and at 390 px the sheet's plain rows, plain search
+  results and closest list under the same link).
 - Baseline guards: `apps/mobile_android/test/map_baseline_guard_test.dart`
   and `apps/web/src/lib/map_baseline_guard.test.ts` (every map build site
   registered, gestures off needs a way out or an owner; on the phone, no

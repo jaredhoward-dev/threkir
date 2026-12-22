@@ -45,10 +45,16 @@ test('a tie keeps the first, so the list’s order decides', () => {
 // `listColumnView`, which is null below 64rem.
 const PAGE = resolve(new URL('.', import.meta.url).pathname, '../../routes/explore/+page.svelte');
 const source = readFileSync(PAGE, 'utf8');
+const ROWS = resolve(new URL('.', import.meta.url).pathname, '../components/ExploreRows.svelte');
+const rowsSource = readFileSync(ROWS, 'utf8');
 
 type Node = { type?: string; name?: string; test?: { name?: string }; expression?: { callee?: { name?: string } } };
 
-function gatedSites(wanted: (n: Node) => boolean): { found: number; ungated: number } {
+function gatedSites(
+	wanted: (n: Node) => boolean,
+	from = source,
+	gates: readonly string[] = ['headed', 'columnView'],
+): { found: number; ungated: number } {
 	let found = 0;
 	let ungated = 0;
 	const visit = (node: unknown, gated: boolean): void => {
@@ -61,13 +67,13 @@ function gatedSites(wanted: (n: Node) => boolean): { found: number; ungated: num
 		}
 		if (el.type === 'IfBlock') {
 			const name = el.test?.name;
-			visit(el.consequent, gated || name === 'headed' || name === 'columnView');
+			visit(el.consequent, gated || (name !== undefined && gates.includes(name)));
 			visit(el.alternate, gated);
 			return;
 		}
 		for (const [key, value] of Object.entries(node)) if (key !== 'metadata') visit(value, gated);
 	};
-	visit(parse(source, { modern: true }).fragment, false);
+	visit(parse(from, { modern: true }).fragment, false);
 	return { found, ungated };
 }
 
@@ -77,10 +83,25 @@ test('the wide rule is 64rem and the column follows it', () => {
 	assert.match(source, /const headed = \$derived\(columnView !== null\);/);
 });
 
-test('the explore page draws a ListCard only in the wide column', () => {
-	const cards = gatedSites((n) => n.type === 'Component' && n.name === 'ListCard');
-	assert.ok(cards.found > 0, 'the page renders no ListCard');
-	assert.equal(cards.ungated, 0, 'a ListCard outside {#if headed} would reach the phone sheet');
+test('every pickable list on the explore page is the shared rows, as cards only in the wide column', () => {
+	const lists = [...source.matchAll(/<ExploreRows\b[^>]*>/g)].map((x) => x[0]);
+	assert.equal(lists.length, 4, 'the view list, "Which one?", the found routes and the found places');
+	for (const tag of lists) assert.match(tag, / cards=\{headed\}/, `${tag} must take its card form from headed`);
+	for (const rows of ['itemRows(listed, ', 'itemRows(pick, ', 'foundRouteRows', 'foundPlaceRows']) {
+		assert.ok(lists.some((tag) => tag.includes(`rows={${rows}`)), `no <ExploreRows> draws ${rows}`);
+	}
+	assert.doesNotMatch(source, /<ListCard\b/, 'a ListCard drawn by the page itself is a second copy of the row');
+	assert.doesNotMatch(source, /<button[^>]*class="row"[^>]*data-testid="explore-(row|pick|search-result|place-result)/);
+});
+
+test('the shared rows draw a ListCard only when asked for cards', () => {
+	const cards = gatedSites((n) => n.type === 'Component' && n.name === 'ListCard', rowsSource, ['cards']);
+	assert.equal(cards.found, 1, 'one card row, shared by every list');
+	assert.equal(cards.ungated, 0, 'a ListCard outside {#if cards} would reach the phone sheet');
+	assert.match(rowsSource, /cards = false/, 'plain rows unless the page asks for cards');
+	const plain = gatedSites((n) => n.type === 'RegularElement' && n.name === 'button', rowsSource, ['cards']);
+	assert.equal(plain.found, 1);
+	assert.equal(plain.ungated, 1, 'the plain row is the {:else} of the card');
 });
 
 test('the column empty state is rendered only for a column view, and is the only EmptyState', () => {
