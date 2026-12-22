@@ -2791,6 +2791,10 @@ pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active
 the key in the `X-Api-Key` header, a second between requests) and records each
 alert that may affect a course as a row in `park_course_nps_alerts`. It never
 changes a course: alerts are free text written for visitors.
+Which other land managers publish closures a job could read, and what share
+of the catalogue each covers, is researched in
+[park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
+decisions § 3144).
 
 - **The match** (`park-closures-sweep/lib.ts`): an alert *names* a course when
   its title or description holds the course name, or the name without a
