@@ -40,6 +40,7 @@
     {
       "slug": "denali-entrance-5k",
       "name": "Denali National Park, Entrance Area 5 km",
+      "short_name": "Entrance Area 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -241,6 +242,7 @@
     {
       "slug": "denali-entrance-10k",
       "name": "Denali National Park, Entrance Area 10 km",
+      "short_name": "Entrance Area 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -510,6 +512,7 @@
     {
       "slug": "denali-entrance-half",
       "name": "Denali National Park, Entrance Area half marathon (2 laps)",
+      "short_name": "Entrance Area Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

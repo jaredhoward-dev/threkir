@@ -155,6 +155,7 @@
   {
    "slug": "elizabeth-furnace-half",
    "name": "Elizabeth Furnace and Signal Knob, half marathon",
+   "short_name": "Elizabeth Furnace Half",
    "race_distance": "half",
    "course_shape": "loop",
    "laps": 1,
@@ -281,6 +282,7 @@
   {
    "slug": "elizabeth-furnace-marathon",
    "name": "Elizabeth Furnace and Signal Knob, marathon",
+   "short_name": "Elizabeth Furnace Marathon",
    "race_distance": "marathon",
    "course_shape": "loop",
    "laps": 2,

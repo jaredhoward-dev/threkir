@@ -39,6 +39,7 @@
     {
       "slug": "wissahickon-5k",
       "name": "Wissahickon Valley Park, 5 km",
+      "short_name": "Wissahickon Valley 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -300,6 +301,7 @@
     {
       "slug": "wissahickon-10k",
       "name": "Wissahickon Valley Park, 10 km",
+      "short_name": "Wissahickon Valley 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -712,6 +714,7 @@
     {
       "slug": "wissahickon-half",
       "name": "Wissahickon Valley Park, half marathon (2 laps)",
+      "short_name": "Wissahickon Valley Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

@@ -39,6 +39,7 @@
     {
       "slug": "york-river-5k",
       "name": "York River State Park, 5 km",
+      "short_name": "York River 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -218,6 +219,7 @@
     {
       "slug": "york-river-10k",
       "name": "York River State Park, 10 km",
+      "short_name": "York River 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

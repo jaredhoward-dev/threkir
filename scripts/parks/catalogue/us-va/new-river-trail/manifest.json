@@ -39,6 +39,7 @@
     {
       "slug": "foster-falls-to-hiwassee-half",
       "name": "Foster Falls to Hiwassee, half-marathon distance",
+      "short_name": "Foster Falls to Hiwassee Half",
       "race_distance": "half",
       "course_shape": "point_to_point",
       "distance_m": 21097.5,
@@ -182,6 +183,7 @@
     {
       "slug": "austinville-to-pulaski-marathon",
       "name": "Austinville to Pulaski, marathon distance",
+      "short_name": "Austinville to Pulaski Marathon",
       "race_distance": "marathon",
       "course_shape": "point_to_point",
       "distance_m": 42195,
@@ -467,6 +469,7 @@
     {
       "slug": "ivanhoe-to-pulaski-50k",
       "name": "Ivanhoe to Pulaski, 50 km",
+      "short_name": "Ivanhoe to Pulaski 50K",
       "race_distance": "50k",
       "course_shape": "point_to_point",
       "distance_m": 50000,
@@ -810,6 +813,7 @@
     {
       "slug": "galax-to-pulaski-50mi",
       "name": "Galax to Pulaski, 50 miles",
+      "short_name": "Galax to Pulaski 50 Mile",
       "race_distance": "50mi",
       "course_shape": "point_to_point",
       "distance_m": 80467.2,

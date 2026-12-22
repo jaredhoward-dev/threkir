@@ -252,6 +252,7 @@ export type AttemptRow = {
 /// The `record_park_course_attempts` payload (issue #1446): one row per
 /// scored candidate that is a park course and that the run set out on without
 /// a time. A catalogue segment that is no park course has no attempt to keep.
+/// The database keeps a row only for a course the run chose (decisions § 3095).
 export function attemptRows(
   ids: readonly string[],
   attempts: readonly Attempt[],

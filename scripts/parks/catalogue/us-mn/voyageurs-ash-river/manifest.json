@@ -40,6 +40,7 @@
     {
       "slug": "voyageurs-ash-river-5k",
       "name": "Voyageurs National Park, Ash River 5 km",
+      "short_name": "Ash River 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -147,6 +148,7 @@
     {
       "slug": "voyageurs-ash-river-10k",
       "name": "Voyageurs National Park, Ash River 10 km (2 laps)",
+      "short_name": "Ash River 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

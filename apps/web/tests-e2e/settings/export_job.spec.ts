@@ -1,3 +1,5 @@
+import type { Page, Route } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { USER_C_PRO } from '../fixtures/users';
@@ -91,5 +93,137 @@ test.describe('/settings/account/data — queued export rail', () => {
 		// is the route being absent rather than the worker being down.
 		const health = await request.get(`${HUB_URL}/health`);
 		expect(health.ok()).toBe(true);
+	});
+});
+
+/**
+ * The screen's other states, with the service's two endpoints answered here.
+ * The worker cannot be made to fail, expire or refuse on demand, and none of
+ * these spends a quota token.
+ */
+
+const CORS = {
+	'access-control-allow-origin': '*',
+	'access-control-allow-headers': 'authorization, content-type',
+	'access-control-allow-methods': 'GET, POST, OPTIONS'
+};
+
+async function answer(route: Route, status: number, body: unknown): Promise<void> {
+	if (route.request().method() === 'OPTIONS') {
+		await route.fulfill({ status: 204, headers: CORS });
+		return;
+	}
+	await route.fulfill({
+		status,
+		headers: CORS,
+		contentType: 'application/json',
+		body: JSON.stringify(body)
+	});
+}
+
+async function latestExportIs(page: Page, job: () => Record<string, unknown>): Promise<void> {
+	await page.route(`${HUB_URL}/v1/export/jobs/latest`, (route) => answer(route, 200, job()));
+}
+
+test.describe('/settings/account/data — every state of the screen', () => {
+	test.use({ storageState: USER_C_PRO.storageStatePath });
+
+	test('getting ready says how to wait and offers nothing to press', async ({ page }) => {
+		await latestExportIs(page, () => ({ status: 'running', format: 'backup', job_id: 'job-1' }));
+		await page.goto('/settings/account/data');
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'gettingReady');
+		await expect(state).toContainText(/Getting .*ready/);
+		await expect(state).toContainText("You can close Threkir. We'll tell you when it's ready.");
+		await expect(page.getByTestId('download-my-data-button')).toBeDisabled();
+		await expect(state.getByRole('button')).toHaveCount(0);
+	});
+
+	test('ready offers Save, the date it goes, what is inside and the Strava steps', async ({
+		page
+	}) => {
+		const url = `${HUB_URL}/signed/threkir-everything.zip`;
+		await latestExportIs(page, () => ({
+			status: 'ready',
+			format: 'backup',
+			job_id: 'job-1',
+			url,
+			expires_in: 600,
+			count: 3,
+			total: 3,
+			complete: true,
+			finished_at: '2026-12-01T10:00:00Z'
+		}));
+		await page.goto('/settings/account/data');
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'ready');
+		const save = page.getByTestId('export-job-download');
+		await expect(save).toHaveText(/Save to my computer/);
+		await expect(save).toHaveAttribute('href', url);
+		await expect(state).toContainText(/Kept until .*8.*2026/);
+
+		await expect(state.locator('ul.inside > li')).toHaveCount(4);
+		const steps = page.getByTestId('strava-steps');
+		await steps.locator('summary').click();
+		await expect(steps.locator('ol > li')).toHaveCount(3);
+		await expect(steps).toContainText('15 files');
+
+		// One filled button: Save. Download steps back to an outline.
+		await expect(save).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
+	});
+
+	test('a failed download says so, and Try again asks for a new one', async ({
+		page,
+		mockRoute
+	}) => {
+		let status = 'failed';
+		const asked: unknown[] = [];
+		await latestExportIs(page, () => ({ status, format: 'backup', job_id: 'job-1' }));
+		await mockRoute(page, `${HUB_URL}/v1/export/jobs`, async (route) => {
+			if (route.request().method() === 'POST') {
+				asked.push(route.request().postDataJSON());
+				status = 'queued';
+			}
+			await answer(route, 202, { status: 'queued', format: 'backup', job_id: 'job-2' });
+		});
+		await page.goto('/settings/account/data');
+
+		const state = page.getByTestId('export-job-state');
+		await expect(state).toHaveAttribute('data-state', 'failed');
+		await expect(page.getByTestId('export-job-failed')).toHaveText(
+			'Your download could not be made. Nothing in your account changed.'
+		);
+		await expect(page.getByTestId('export-job-retry')).toHaveClass(/btn-primary/);
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-outline/);
+
+		await page.getByTestId('export-job-retry').click();
+		await expect(state).toHaveAttribute('data-state', 'gettingReady');
+		expect(asked).toEqual([{ format: 'backup', fresh: true }]);
+	});
+
+	test('a download that has gone says so and offers a new one', async ({ page }) => {
+		await latestExportIs(page, () => ({ status: 'expired', format: 'backup', job_id: 'job-1' }));
+		await page.goto('/settings/account/data');
+
+		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'expired');
+		await expect(page.getByTestId('export-job-expired')).toContainText('Downloads are kept for 7 days.');
+		await expect(page.getByTestId('export-job-fresh')).toBeVisible();
+		await expect(page.getByTestId('download-my-data-button')).toHaveClass(/btn-primary/);
+	});
+
+	test('a refused request stays on the screen with Try again', async ({ page, mockRoute }) => {
+		await latestExportIs(page, () => ({ status: 'none' }));
+		await mockRoute(page, `${HUB_URL}/v1/export/jobs`, (route) => answer(route, 429, {}));
+		await page.goto('/settings/account/data');
+		await expect(page.getByTestId('export-job-state')).toHaveCount(0);
+
+		await chooseEverything(page);
+
+		await expect(page.getByTestId('export-job-state')).toHaveAttribute('data-state', 'failed');
+		await expect(page.getByTestId('export-job-failed')).toContainText(/Export failed: .*export limit/);
+		await expect(page.getByTestId('export-job-retry')).toBeVisible();
 	});
 });

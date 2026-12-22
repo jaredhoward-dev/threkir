@@ -510,8 +510,11 @@ export type SegmentGateSource = 'derived' | 'curator';
 export type GlobalSegmentMatchedBy = 'zone' | 'gate';
 
 /** `global_segment_efforts.state` (decisions § 2626): only `ok` counts on any
- *  board; an admin sets the other two with a reason (§ 2630). */
-export type SegmentEffortState = 'ok' | 'excluded' | 'under_review';
+ *  board. `unclaimed` is a park course time on a run that did not choose the
+ *  course; its runner alone moves it to `ok` (Add to board, § 3095). */
+export type SegmentEffortState = 'ok' | 'excluded' | 'under_review' | 'unclaimed';
+/** The states an admin sets with a reason (§ 2630); never `unclaimed`. */
+export type SegmentEffortDecision = Exclude<SegmentEffortState, 'unclaimed'>;
 // Charity fundraising (fundraising.md, migration 20270213_001). Two
 // narrow-union ↔ CHECK pairs; the Dart side treats both as raw String. Keep
 // each in lockstep with the migration (check_constraint_unions.mjs PAIRS).

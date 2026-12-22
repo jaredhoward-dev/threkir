@@ -66,5 +66,13 @@ test('parseEffortId: a uuid, trimmed and lowercased, or null', () => {
 
 test('EFFORT_STATE_LABELS: one label per state, all distinct', () => {
 	const keys = Object.values(EFFORT_STATE_LABELS);
-	assert.equal(new Set(keys).size, 3);
+	assert.equal(new Set(keys).size, 4);
+});
+
+test('effortActions: an unclaimed time offers no decision', () => {
+	assert.deepEqual(effortActions('unclaimed'), []);
+});
+
+test('EFFORT_STATE_LABELS: an unclaimed time has its own label, not the ok one', () => {
+	assert.equal(EFFORT_STATE_LABELS.unclaimed, 'courseClaim.adminState');
 });

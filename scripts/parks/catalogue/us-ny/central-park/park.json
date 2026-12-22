@@ -225,6 +225,7 @@
     {
       "slug": "central-park-reservoir-track",
       "name": "Central Park Reservoir Running Track",
+      "short_name": "Reservoir Running Track",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "trail",
@@ -248,6 +249,7 @@
     {
       "slug": "central-park-bridle-path-reservoir-loop",
       "name": "Central Park Bridle Path, Reservoir Loop",
+      "short_name": "Bridle Path Reservoir Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "trail",

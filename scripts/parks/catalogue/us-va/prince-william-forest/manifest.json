@@ -40,6 +40,7 @@
     {
       "slug": "prince-william-forest-10k",
       "name": "Prince William Forest Park, 10 km",
+      "short_name": "Prince William Forest 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -341,6 +342,7 @@
     {
       "slug": "prince-william-forest-half",
       "name": "Prince William Forest Park, half marathon",
+      "short_name": "Prince William Forest Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -731,6 +733,7 @@
     {
       "slug": "prince-william-forest-marathon",
       "name": "Prince William Forest Park, marathon",
+      "short_name": "Prince William Forest Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,

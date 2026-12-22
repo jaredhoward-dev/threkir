@@ -23,6 +23,7 @@ import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
 import 'pump_until.dart';
+import 'run_idle_options.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
 
@@ -306,6 +307,7 @@ void main() {
   /// Share the live link pre-start (attaches the broadcaster via the fake
   /// api), run through the countdown, feed a short track.
   Future<void> shareAndRecord(WidgetTester tester, _LiveApi api) async {
+    await openRunOptions(tester);
     await tester.tap(find.text('Share live link'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

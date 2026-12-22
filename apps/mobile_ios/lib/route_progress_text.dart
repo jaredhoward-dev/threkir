@@ -6,7 +6,8 @@ import 'preferences.dart' show UnitFormat;
 /// What the Run page's top chip says about a followed route, read off the
 /// route model's one answer so the chip, the banner and the voice cannot tell
 /// the runner different things (issue #1636 § 2 and § 8).
-typedef RouteChipText = ({String label, String? hint});
+/// [name] is the park course the figure belongs to, when it is a course's.
+typedef RouteChipText = ({String label, String? hint, String? name});
 
 /// Null when there is nothing true to say: no route, or the route is complete
 /// and "to go" has retired.
@@ -22,12 +23,13 @@ RouteChipText? routeChipText(
     case RouteState.complete:
       return null;
     case RouteState.approaching:
-      return (label: l10n.runRouteToRoute(short(progress.offRouteM)), hint: null);
+      return (label: l10n.runRouteToRoute(short(progress.offRouteM)), hint: null, name: null);
     case RouteState.offRoute:
       final left = progress.back?.remainingM ?? progress.remainingM;
       return (
         label: l10n.runRouteToRoute(short(progress.offRouteM)),
         hint: left == null ? null : l10n.runRouteThenRemaining(long(left)),
+        name: null,
       );
     case RouteState.following:
       final left = progress.remainingM;
@@ -47,6 +49,7 @@ RouteChipText? routeChipText(
       return (
         label: label,
         hint: progress.basis == ProgressBasis.held ? l10n.runRouteOnHold : null,
+        name: null,
       );
   }
 }

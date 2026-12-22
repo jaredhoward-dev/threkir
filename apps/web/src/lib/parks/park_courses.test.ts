@@ -276,6 +276,7 @@ test('recapParkSummary: parks with equal counts sort by name', () => {
 const TIME = {
 	effort_id: 'e1',
 	course_name: 'Lake Loop',
+	course_short_name: null,
 	course_slug: 'lake-loop',
 	park_name: 'Pocahontas',
 	park_slug: 'pocahontas',

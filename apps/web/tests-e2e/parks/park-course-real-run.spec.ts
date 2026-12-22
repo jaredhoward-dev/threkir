@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { expect, test } from '../fixtures/test';
 import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
+import { addCourseTimesToBoard, deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 import { decodeTrack, type CourseRunFixture } from '../../src/lib/parks/course_run_fixture';
@@ -123,6 +123,7 @@ test.describe('a run over a real park course', () => {
 		expect(jobs.length).toBeGreaterThan(0);
 
 		await scoreRunOnServer(runId);
+		await addCourseTimesToBoard(runId);
 
 		const efforts = await readRows(
 			'global_segment_efforts by run_id',

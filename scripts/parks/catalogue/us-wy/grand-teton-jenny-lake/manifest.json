@@ -41,6 +41,7 @@
     {
       "slug": "grand-teton-jenny-lake-half",
       "name": "Grand Teton National Park, Jenny Lake half marathon",
+      "short_name": "Jenny Lake Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

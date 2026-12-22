@@ -24,6 +24,7 @@ import '../lib/social_service.dart';
 import '../lib/training_service.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
+import 'run_idle_options.dart';
 
 /// Pins what a live share publishes (issue #1300 BUG-003 / BUG-007): never
 /// a fix the recorder's movement filter rejected, and a flagged weak-GPS fix
@@ -327,6 +328,7 @@ void main() {
   /// Share the live link pre-start (attaches the broadcaster via the fake
   /// api) and run through the countdown. The caller feeds the fixes.
   Future<void> shareAndStart(WidgetTester tester, _LiveApi api) async {
+    await openRunOptions(tester);
     await tester.tap(find.text('Share live link'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));

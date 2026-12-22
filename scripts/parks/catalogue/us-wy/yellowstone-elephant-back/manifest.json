@@ -41,6 +41,7 @@
     {
       "slug": "yellowstone-elephant-back-5k",
       "name": "Yellowstone National Park, Elephant Back 5 km",
+      "short_name": "Elephant Back 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

@@ -41,6 +41,7 @@
     {
       "slug": "yellowstone-mammoth-half",
       "name": "Yellowstone National Park, Mammoth Hot Springs half marathon (2 laps)",
+      "short_name": "Mammoth Hot Springs Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

@@ -38,6 +38,7 @@
     {
       "slug": "lake-harriet-walking-loop",
       "name": "Lake Harriet Walking Loop",
+      "short_name": "Lake Harriet Walking Loop",
       "course_shape": "loop",
       "direction": "counterclockwise",
       "surface": "road",
@@ -128,6 +129,7 @@
     {
       "slug": "chain-of-lakes-5k",
       "name": "Lake Harriet, 5 km",
+      "short_name": "Lake Harriet 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -234,6 +236,7 @@
     {
       "slug": "chain-of-lakes-10k",
       "name": "Lake Harriet, 10 km",
+      "short_name": "Lake Harriet 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

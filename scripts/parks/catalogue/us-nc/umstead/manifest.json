@@ -39,6 +39,7 @@
     {
       "slug": "umstead-5k",
       "name": "William B. Umstead State Park, 5 km",
+      "short_name": "William B. Umstead 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -140,6 +141,7 @@
     {
       "slug": "umstead-10k",
       "name": "William B. Umstead State Park, 10 km",
+      "short_name": "William B. Umstead 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -386,6 +388,7 @@
     {
       "slug": "umstead-half-marathon",
       "name": "William B. Umstead State Park, half marathon (3 laps)",
+      "short_name": "William B. Umstead Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

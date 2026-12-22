@@ -41,6 +41,7 @@
     {
       "slug": "grand-canyon-north-rim-5k",
       "name": "Grand Canyon National Park, North Rim 5 km",
+      "short_name": "North Rim 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -192,6 +193,7 @@
     {
       "slug": "grand-canyon-north-rim-10k",
       "name": "Grand Canyon National Park, North Rim 10 km (2 laps)",
+      "short_name": "North Rim 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,
@@ -401,6 +403,7 @@
     {
       "slug": "grand-canyon-north-rim-half",
       "name": "Grand Canyon National Park, North Rim half marathon (3 laps)",
+      "short_name": "North Rim Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,

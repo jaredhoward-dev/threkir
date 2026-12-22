@@ -1,0 +1,74 @@
+{
+  "waits": [
+    {
+      "id": "wod-reston-to-vienna-10k",
+      "course": "wod-reston-to-vienna-10k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses Hunter Mill Road (primary) at grade with no traffic signal.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "wod-leesburg-to-sterling-half",
+      "course": "wod-leesburg-to-sterling-half",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses South King Street (primary) at grade with no traffic signal; crosses South Sterling Boulevard (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "wod-purcellville-to-reston-marathon",
+      "course": "wod-purcellville-to-reston-marathon",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses an unnamed motorway road (motorway) at grade 4 times; crosses Berlin Turnpike (primary) at grade with no traffic signal; crosses South King Street (primary) at grade with no traffic signal; crosses South Sterling Boulevard (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "wod-purcellville-to-clarks-crossing-50k",
+      "course": "wod-purcellville-to-clarks-crossing-50k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses an unnamed motorway road (motorway) at grade 4 times; crosses Berlin Turnpike (primary) at grade with no traffic signal; crosses South King Street (primary) at grade with no traffic signal; crosses South Sterling Boulevard (primary) at grade with no traffic signal 2 times; crosses Hunter Mill Road (primary) at grade with no traffic signal.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "wod-purcellville-to-clarks-crossing-100k",
+      "course": "wod-purcellville-to-clarks-crossing-100k",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing"
+      ],
+      "reason": "Crosses an unnamed motorway road (motorway) at grade 8 times; crosses Berlin Turnpike (primary) at grade with no traffic signal 2 times; crosses South King Street (primary) at grade with no traffic signal 2 times; crosses South Sterling Boulevard (primary) at grade with no traffic signal 4 times; crosses Hunter Mill Road (primary) at grade with no traffic signal 2 times.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1432
+      },
+      "cleared_at": null
+    }
+  ]
+}

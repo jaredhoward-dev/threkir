@@ -39,6 +39,7 @@
     {
       "slug": "rockwood-park-5k",
       "name": "Rockwood Park, 5 km",
+      "short_name": "Rockwood 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -287,6 +288,7 @@
     {
       "slug": "rockwood-park-10k",
       "name": "Rockwood Park, 10 km (2 laps)",
+      "short_name": "Rockwood 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

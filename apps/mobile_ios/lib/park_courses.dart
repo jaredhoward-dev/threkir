@@ -408,6 +408,10 @@ RecapParkSummary recapParkSummary(List<RecapParkRow> rows) {
 class RunParkCourseTime {
   final String effortId;
   final String courseName;
+
+  /// The course's short name for a chip (decisions § 3103); null until the
+  /// catalogue has written one, and from a server too old to return it.
+  final String? courseShortName;
   final String courseSlug;
   final String parkName;
   final String parkSlug;
@@ -423,9 +427,13 @@ class RunParkCourseTime {
   /// that month and in the top 100.
   final int? monthRank;
 
-  /// `ok`, `excluded` or `under_review` (decisions § 2626); only the runner
-  /// sees a non-ok one.
+  /// `ok`, `excluded`, `under_review` (decisions § 2626) or `unclaimed`
+  /// (decisions § 3095); only the runner sees a non-ok one.
   final String state;
+
+  /// The run covered the course without choosing it, so the time is on no
+  /// board until the runner adds it (issue #1661).
+  bool get unclaimed => state == 'unclaimed';
 
   /// The one plain sentence the runner is shown for a non-ok time.
   final String? stateReason;
@@ -454,6 +462,7 @@ class RunParkCourseTime {
     this.stateReason,
     this.countsOnBoards = true,
     this.appealStatus,
+    this.courseShortName,
   });
 
   factory RunParkCourseTime.fromRow(Map<String, dynamic> row) => RunParkCourseTime(
@@ -472,6 +481,7 @@ class RunParkCourseTime {
         stateReason: row['state_reason'] as String?,
         countsOnBoards: row['counts_on_boards'] as bool? ?? true,
         appealStatus: parseParkCourseAppealStatus(row['appeal_status']),
+        courseShortName: row['course_short_name'] as String?,
       );
 }
 

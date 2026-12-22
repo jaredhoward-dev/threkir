@@ -40,6 +40,7 @@
     {
       "slug": "new-river-gorge-fayetteville-5k",
       "name": "New River Gorge, Arrowhead Trails 5 km",
+      "short_name": "Arrowhead Trails 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -147,6 +148,7 @@
     {
       "slug": "new-river-gorge-fayetteville-10k",
       "name": "New River Gorge, Arrowhead Trails 10 km",
+      "short_name": "Arrowhead Trails 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

@@ -41,6 +41,7 @@
     {
       "slug": "kings-canyon-grant-grove-5k",
       "name": "Kings Canyon National Park, Grant Grove 5 km",
+      "short_name": "Grant Grove 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,
@@ -207,6 +208,7 @@
     {
       "slug": "kings-canyon-grant-grove-10k",
       "name": "Kings Canyon National Park, Grant Grove 10 km",
+      "short_name": "Grant Grove 10K",
       "race_distance": "10k",
       "course_shape": "loop",
       "distance_m": 10000,

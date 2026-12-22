@@ -38,6 +38,7 @@
     {
       "slug": "green-lake-loop",
       "name": "Green Lake Loop",
+      "short_name": "Green Lake Loop",
       "course_shape": "loop",
       "direction": "clockwise",
       "surface": "road",
@@ -128,6 +129,7 @@
     {
       "slug": "green-lake-seattle-5k",
       "name": "Green Lake, 5 km",
+      "short_name": "Green Lake 5K",
       "race_distance": "5k",
       "course_shape": "loop",
       "distance_m": 5000,

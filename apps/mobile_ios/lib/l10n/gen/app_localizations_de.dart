@@ -9,6 +9,30 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get runIdleActivityTitle => 'Aktivität';
+
+  @override
+  String get runIdleOptions => 'Optionen';
+
+  @override
+  String runIdleOptionsSet(String items) {
+    return 'Optionen. Aktiv: $items';
+  }
+
+  @override
+  String get runIdleTodaysWorkout => 'Heutiges Training';
+
+  @override
+  String get runIdleGuidedRunHint => 'Eine Stimme führt dich durch den Lauf';
+
+  @override
+  String get runIdleRaceStrategyHint =>
+      'Tempovorgaben für eine Wettkampfdistanz';
+
+  @override
+  String get runIdleLiveLinkHint => 'Jemand kann diesen Lauf live verfolgen';
+
+  @override
   String get clubInviteEnterCodeError =>
       'Gib den Einladungscode aus deinem Link ein.';
 
@@ -2418,9 +2442,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runStartA11yLabel => 'Lauf starten';
 
   @override
-  String get runChooseRoute => 'Route wählen';
-
-  @override
   String get runChangeRoute => 'Route ändern';
 
   @override
@@ -2531,16 +2552,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runLiveShareKeepPrivate => 'Privat halten';
 
   @override
-  String get runTrainingPlans => 'Trainingspläne';
-
-  @override
   String get runTapToCancel => 'Zum Abbrechen tippen';
 
   @override
   String get runLastRun => 'Letzter Lauf';
-
-  @override
-  String get runFollowing => 'FOLGT';
 
   @override
   String get runCourseLoaded => 'Strecke geladen und bereit zum Laufen.';
@@ -2871,10 +2886,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runAbandon => 'Abbrechen';
-
-  @override
-  String get runNoRoutesSaved =>
-      'Keine Routen gespeichert. Importiere eine im Routen-Tab.';
 
   @override
   String get runNotificationsOffHint =>
@@ -26889,6 +26900,37 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get eventEditCategoryChangeConfirm => 'Typ ändern';
+
+  @override
+  String courseClaimLine(String course, String time) {
+    return 'Du bist auch $course in $time gelaufen';
+  }
+
+  @override
+  String get courseClaimAdd => 'Zur Bestenliste hinzufügen';
+
+  @override
+  String get courseClaimAdding => 'Deine Zeit wird zur Bestenliste hinzugefügt';
+
+  @override
+  String courseClaimAdded(String course) {
+    return '$course: Deine Zeit steht in der Bestenliste.';
+  }
+
+  @override
+  String get courseClaimNotOnBoard => 'Nicht in der Bestenliste';
+
+  @override
+  String get courseClaimFailed =>
+      'Deine Zeit konnte nicht zur Bestenliste hinzugefügt werden. Versuch es noch einmal.';
+
+  @override
+  String get courseClaimRefused =>
+      'Diese Zeit kann nicht mehr zur Bestenliste hinzugefügt werden.';
+
+  @override
+  String get courseClaimClosed =>
+      'Diese Strecke ist geschlossen, ihre Bestenliste nimmt keine neuen Zeiten mehr auf.';
 
   @override
   String get connectedAppsHeading => 'Verbundene Apps';

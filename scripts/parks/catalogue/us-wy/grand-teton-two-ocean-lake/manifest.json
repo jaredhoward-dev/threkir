@@ -41,6 +41,7 @@
     {
       "slug": "grand-teton-two-ocean-lake-half",
       "name": "Grand Teton National Park, Two Ocean Lake half marathon",
+      "short_name": "Two Ocean Lake Half",
       "race_distance": "half",
       "course_shape": "loop",
       "distance_m": 21097.5,
@@ -211,6 +212,7 @@
     {
       "slug": "grand-teton-two-ocean-lake-marathon",
       "name": "Grand Teton National Park, Two Ocean Lake marathon (2 laps)",
+      "short_name": "Two Ocean Lake Marathon",
       "race_distance": "marathon",
       "course_shape": "loop",
       "distance_m": 42195,
