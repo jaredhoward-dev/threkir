@@ -1391,8 +1391,9 @@ A group run can name the park course it is run on. Backend shipped
 (migrations `20280223100000` .. `20280223100300`). On web the event editor
 links a course (*The picker* below), the event page, the group run page and
 the event cards show it with the course times, and the park page and the
-course page list the upcoming runs (below); the phone does not read the link
-yet.
+course page list the upcoming runs (below); the phone reads the link on the
+same surfaces and offers the course to a runner who is going (*Run this
+course from the run* below).
 
 - **Linked, not copied.** `events.park_course_id` holds the course's id
   (`on delete set null`). The event copies nothing: its `route_id` is left
@@ -1494,6 +1495,33 @@ yet.
   `SocialService.searchParkCoursesForEvent`, the pure half the
   `event_park_course_picker` parity pair), with the permit line and the
   not-live refusal beside the field.
+- **Run this course from the run (phone, shipped; decisions § 3136).** A
+  runner who is going to the occurrence on screen gets **Run this course**
+  inside `EventParkCourseBlock`, on the club event screen and on the posted
+  group run's screen (`GroupRunScreen` now shows the same block: the course,
+  its length, its closure and the course times for `courseTimesOccurrence`).
+  The press reads the course by id (`loadEventParkCourseIntoRecorder` in
+  `park_courses_screen.dart`, since the event's embed carries no route) and
+  hands it to `loadParkCourseIntoRecorder`, the course page's own Run this
+  course: the clipped line, the saved copy with no signal, the watch
+  hand-off, the refusal mid-recording, and the Run tab with the course
+  loaded and not started. This is what makes the run count as having chosen
+  the course on the phone (*Choosing a course*, issue #1661): live timing
+  adopts nothing on its own, and the server's group-run window only decides
+  the board afterwards. The action is there only while the course is `open`:
+  a `closed` or `seasonal` course shows its closure line and no button, and
+  a course that closed after the event was read is caught at the press (the
+  fresh row's status), which loads nothing and shows the closure line. Not
+  going, or an occurrence called off or ended, shows the block without the
+  button; the "Runs <course>" row still opens the course page, whose own
+  button is unchanged. Ignoring the action changes nothing. No new string:
+  `parksRunThisCourse` and the existing closure and failure lines. Not
+  built: the idle Run page does not itself know about the run. It has no
+  read of the runner's events (Home's Today card does, through
+  `fetchNextRsvpedEvent`, and already says "Runs <course>" and opens the
+  event), so surfacing the course there needs a new read on that page. Tests:
+  `event_park_course_block_test.dart`, `event_detail_screen_test.dart`,
+  `group_run_screens_test.dart`, `park_courses_screen_test.dart`.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
