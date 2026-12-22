@@ -14,7 +14,35 @@ const (
 	classMask        uint8 = 0b11
 
 	attrGreen uint8 = 1 << 2 // the edge's midpoint falls in a green occupancy cell
+
+	// Read by the strict quiet search only; the soft preferences never look at
+	// them, so a road they mark keeps its class everywhere else.
+	attrFast   uint8 = 1 << 3 // a street-class road posted above strictFastKmh: busy, like an arterial
+	attrBarred uint8 = 1 << 4 // not for strict travel and not a busy road either, see strictAttrFor
 )
+
+// busyAttr is whether an edge is a busy road: one strict mode never travels
+// along and counts a crossing for at every node it touches.
+func busyAttr(attr uint8) bool {
+	return attr&classMask == classArterial || attr&attrFast != 0
+}
+
+// strictQuietAttr is whether strict mode may travel along an edge.
+func strictQuietAttr(attr uint8) bool {
+	return !busyAttr(attr) && attr&attrBarred == 0
+}
+
+// busyNode is whether any busy edge touches a node. The busy road's interior is
+// unusable in strict mode, but its nodes stay in the graph: that is what lets a
+// quiet street reach the far side of it.
+func (g *Graph) busyNode(n int32) bool {
+	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
+		if busyAttr(g.edgeAttr[e]) {
+			return true
+		}
+	}
+	return false
+}
 
 // roadClassFor buckets an OSM highway= value into the three classes a
 // preference can act on: the roads a runner asks to be kept off, the
