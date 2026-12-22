@@ -61,10 +61,12 @@ class _StuckFirstPathProvider extends _FakePathProvider {
 
 class _CountingFoodStore extends LocalFoodStore {
   final rowsAtSync = <int>[];
+  Completer<void>? holdSync;
 
   @override
   Future<int> syncWithServer(ApiClient api) async {
     rowsAtSync.add(rows.length);
+    await holdSync?.future;
     return 0;
   }
 }
@@ -116,10 +118,21 @@ void main() {
         ]);
       });
 
+  Future<void> waitForAnswer(WidgetTester tester) async {
+    await pumpUntil(
+        tester,
+        () =>
+            tester.any(find.byType(NutritionLogSheet)) ||
+            tester.any(find.byType(AlertDialog)),
+        describe: 'the form or the consent question');
+    await tester.pumpAndSettle();
+  }
+
   Future<void> open(WidgetTester tester,
       {ApiClient? api,
       List<(String, String, int)> logged = const [],
-      Duration loadWait = Duration.zero}) async {
+      Duration loadWait = Duration.zero,
+      bool tapTwice = false}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
     await prefs.init();
@@ -159,15 +172,14 @@ void main() {
       await tester.pump();
       await pumpUntilStoreWritesSettle(tester);
       expect(find.byType(NutritionLogSheet), findsNothing);
+      if (tapTwice) {
+        await tester.tap(find.text('open'));
+        await tester.pump();
+        await pumpUntilStoreWritesSettle(tester);
+      }
       await tester.pump(loadWait);
     }
-    await pumpUntil(
-        tester,
-        () =>
-            tester.any(find.byType(NutritionLogSheet)) ||
-            tester.any(find.byType(AlertDialog)),
-        describe: 'the form or the consent question');
-    await tester.pumpAndSettle();
+    await waitForAnswer(tester);
   }
 
   Future<void> addPorridge(WidgetTester tester) async {
@@ -232,6 +244,12 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
     await tester.pumpAndSettle();
     expect(find.byType(NutritionLogSheet), findsNothing);
+
+    await tester.tap(find.text('open'));
+    await waitForAnswer(tester);
+    expect(find.text(l10n.healthConsentFoodTitle), findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a saved meal logs its foods from the form', (tester) async {
@@ -329,5 +347,29 @@ void main() {
       debugPrint = print;
     }
     expect(printed, isEmpty);
+  });
+
+  testWidgets('two taps during a slow load open one form', (tester) async {
+    PathProviderPlatform.instance = _StuckFirstPathProvider(documents);
+    await open(tester, loadWait: const Duration(seconds: 2), tapTwice: true);
+    expect(
+        find.byType(NutritionLogSheet, skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('a closed form opens again, even while its sync still runs',
+      (tester) async {
+    await open(tester, logged: [('Porridge', 'lunch', 1)]);
+    final hold = store.holdSync = Completer<void>();
+    await addPorridge(tester);
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(NutritionLogSheet), findsNothing);
+    expect(store.rowsAtSync, [2]);
+
+    await tester.tap(find.text('open'));
+    await waitForAnswer(tester);
+    expect(find.byType(NutritionLogSheet), findsOneWidget);
+    hold.complete();
+    await tester.pump();
   });
 }

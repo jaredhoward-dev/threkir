@@ -19,6 +19,7 @@ import 'screens/gym_screen.dart' show gymExerciseSuggestions, refreshGymCatalogu
 import 'settings_sync.dart';
 import 'widgets/gym_compose_sheet.dart';
 import 'widgets/nutrition_log_sheet.dart';
+import 'widgets/single_flight.dart';
 
 /// Opens the workout form over whatever is showing, for a page outside the Gym
 /// tab (Today's ⋮). The form opens at once and the exercise catalogue reaches
@@ -43,8 +44,14 @@ Future<void> logWorkoutFrom(
   if (saved == true) await _drain(api, store.syncWithServer);
 }
 
+/// One food form at a time over each navigator. Keyed on it because a form
+/// whose navigator is torn down never reports that it closed.
+final _foodForms = Expando<SingleFlight>();
+
 /// Opens the food form over whatever is showing. A food log is health data,
-/// kept only with consent (decisions § 2514).
+/// kept only with consent (decisions § 2514). A call while another is asking,
+/// loading or showing its form does nothing; the sync afterwards holds nobody
+/// up.
 Future<void> logFoodFrom(
   BuildContext context, {
   required ApiClient? api,
@@ -52,46 +59,54 @@ Future<void> logFoodFrom(
   required Preferences preferences,
   required SettingsSyncService? settingsSync,
 }) async {
-  if (!await ensureFoodLogConsent(context,
-          api: api, settingsSync: settingsSync, preferences: preferences) ||
-      !context.mounted) {
-    return;
-  }
-  final templates = LocalMealTemplateStore();
-  final recipes = LocalRecipeStore();
-  final templatesLoad = _load(templates);
-  final recipesLoad = _load(recipes);
-  try {
-    final [hasTemplates, hasRecipes] = await Future.wait([
-      for (final load in [templatesLoad, recipesLoad])
-        load.timeout(_savedFoodsWait, onTimeout: () => false),
-    ]);
-    if (!context.mounted) return;
-    final added = await showNutritionLogSheet(
-      context: context,
-      store: store,
-      recentFor: (slot) =>
-          recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
-      saved: [
-        for (final option in savedFoodOptions(
-          foods: store,
-          templates: templates,
-          recipes: recipes,
-          l10n: AppLocalizations.of(context),
-        ))
-          if (option.isRecipe ? hasRecipes : hasTemplates) option,
-      ],
-    );
-    await Future.wait([
-      if (added == true) _drain(api, store.syncWithServer),
-      if (hasTemplates) _finishDeletes(api, templates),
-      if (hasRecipes) _finishDeletes(api, recipes),
-    ]);
-  } finally {
-    // A load still running notifies its store when it ends.
-    unawaited(templatesLoad.whenComplete(templates.dispose));
-    unawaited(recipesLoad.whenComplete(recipes.dispose));
-  }
+  final flight = _foodForms[Navigator.of(context)] ??= SingleFlight();
+  Future<void>? sync;
+  await flight.openOnce(() async {
+    if (!await ensureFoodLogConsent(context,
+            api: api, settingsSync: settingsSync, preferences: preferences) ||
+        !context.mounted) {
+      return;
+    }
+    final templates = LocalMealTemplateStore();
+    final recipes = LocalRecipeStore();
+    final templatesLoad = _load(templates);
+    final recipesLoad = _load(recipes);
+    try {
+      final [hasTemplates, hasRecipes] = await Future.wait([
+        for (final load in [templatesLoad, recipesLoad])
+          load.timeout(_savedFoodsWait, onTimeout: () => false),
+      ]);
+      if (!context.mounted) return;
+      final added = await showNutritionLogSheet(
+        context: context,
+        store: store,
+        recentFor: (slot) =>
+            recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
+        saved: [
+          for (final option in savedFoodOptions(
+            foods: store,
+            templates: templates,
+            recipes: recipes,
+            l10n: AppLocalizations.of(context),
+          ))
+            if (option.isRecipe ? hasRecipes : hasTemplates) option,
+        ],
+      );
+      sync = Future.wait([
+        if (added == true) _drain(api, store.syncWithServer),
+        if (hasTemplates) _finishDeletes(api, templates),
+        if (hasRecipes) _finishDeletes(api, recipes),
+      ]);
+    } finally {
+      // A load or a sync still running notifies its store when it ends.
+      final synced = sync ?? Future<void>.value();
+      unawaited(Future.wait([templatesLoad, synced])
+          .whenComplete(templates.dispose));
+      unawaited(
+          Future.wait([recipesLoad, synced]).whenComplete(recipes.dispose));
+    }
+  });
+  await sync;
 }
 
 /// How long the food form waits for the saved meals and recipes on disk; it
