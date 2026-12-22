@@ -460,7 +460,7 @@ and the scoring:
 
 ### Strict quiet mode, graph and search half — BUILT (2026-12-22, sidecar)
 
-The first line of [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646),
+The "Graph: hard arterial exclusion" line of [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646),
 [decisions § 3150](../architecture/decisions.md). The soft `quiet` above still
 runs along a busy road when that is shorter; strict mode never does. It is
 additive: `quiet`, `scenic`, `cul_de_sac` and the unpreferenced search are

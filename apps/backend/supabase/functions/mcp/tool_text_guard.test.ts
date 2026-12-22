@@ -49,7 +49,7 @@ const ASSISTANT_ALLOWED: ReadonlyArray<{ file: string; line: RegExp; why: string
   {
     file: 'gym_tools.ts',
     line: /^(made_by_claude: boolean;|made_by_connected_app: r\.made_by_claude,)$/,
-    why: 'the column public.mcp_list_gym_routines returns; the tool serves it as made_by_connected_app',
+    why: 'the column public.mcp_gym_routines returns; the tool serves it as made_by_connected_app',
   },
 ];
 
