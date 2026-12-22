@@ -15,6 +15,8 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/screens/session_detail_screen.dart';
 
+import 'pump_until.dart';
+
 /// The real channel throws under flutter_test once a test runs real async work.
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
   bool _on = false;
@@ -666,15 +668,13 @@ void main() {
           ['3', '2', '1', 'Go. Round 2 of 2. 10 seconds']);
       expect(find.byKey(const Key('session-start-step')), findsNothing);
       expect(await seconds(10), ['3', '2', '1', 'Session complete']);
-      // Closing the player needs the fake clock and saving needs the real one,
-      // so this alternates them, where pumpUntil moves only the real one.
-      final saved = find.text('Session saved');
-      for (var i = 0; i < 200 && saved.evaluate().isEmpty; i++) {
-        await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 5)));
-        await tester.pump(const Duration(milliseconds: 50));
-      }
-      expect(saved, findsOneWidget);
+      // Closing the player needs the fake clock; saving needs the real one.
+      await tester.pumpAndSettle();
+      await pumpUntil(
+        tester,
+        () => find.text('Session saved').evaluate().isNotEmpty,
+        describe: 'the session to be saved',
+      );
       expect(gym.workouts, hasLength(1));
     });
 

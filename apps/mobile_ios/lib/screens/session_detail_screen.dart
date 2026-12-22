@@ -1064,12 +1064,6 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
     final choice = await showDialog<_EndChoice>(
       context: context,
       builder: (dialog) {
-        final discard = TextButton(
-          onPressed: () => Navigator.pop(dialog, _EndChoice.discard),
-          style: TextButton.styleFrom(
-              foregroundColor: Theme.of(dialog).colorScheme.error),
-          child: Text(l10n.sessionRunDiscardConfirm),
-        );
         final resume = TextButton(
           onPressed: () => Navigator.pop(dialog),
           child: Text(l10n.sessionRunResume),
@@ -1079,17 +1073,22 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage>
               canSave ? l10n.sessionRunEndTitle : l10n.sessionRunDiscardTitle),
           content: Text(
               canSave ? l10n.sessionRunEndBody : l10n.sessionRunDiscardBody),
-          actions: canSave
-              ? [
-                  discard,
-                  resume,
-                  FilledButton(
-                    key: const Key('session-end-save'),
-                    onPressed: () => Navigator.pop(dialog, _EndChoice.save),
-                    child: Text(l10n.sessionResumeSavePartial),
-                  ),
-                ]
-              : [resume, discard],
+          actions: [
+            if (!canSave) resume,
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, _EndChoice.discard),
+              style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(dialog).colorScheme.error),
+              child: Text(l10n.sessionRunDiscardConfirm),
+            ),
+            if (canSave) resume,
+            if (canSave)
+              FilledButton(
+                key: const Key('session-end-save'),
+                onPressed: () => Navigator.pop(dialog, _EndChoice.save),
+                child: Text(l10n.sessionResumeSavePartial),
+              ),
+          ],
         );
       },
     );
