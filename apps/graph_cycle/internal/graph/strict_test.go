@@ -475,3 +475,24 @@ func TestStrictReSearchesALoopThatOnlyTheClosingStepPutOverTheCap(t *testing.T) 
 		t.Fatalf("no clean loop among %d candidates: the tail and square cross nothing", len(loops))
 	}
 }
+
+func TestStrictCountsADividedArterialTwice(t *testing.T) {
+	// A road mapped as two carriageways, 1 and 2, is two busy nodes on the
+	// street that crosses it, and nothing says they are one road. Over is two
+	// crossings, so over and back at a second junction is four and the default
+	// cap never allows it.
+	pts := [][2]float64{
+		{0, 0}, {100, 0}, {115, 0}, {215, 0},
+		{0, 200}, {100, 200}, {115, 200}, {215, 200},
+	}
+	g := newMetreGraph(pts...).
+		seg(classResidential, 0, 1, 2, 3, 7, 6, 5, 4, 0).
+		seg(classArterial, 1, 5).seg(classArterial, 2, 6).
+		b.finalize()
+	if path, n := strictPath(g, 0, 3, strictMaxCrossings); !slices.Equal(path, []int32{0, 1, 2, 3}) || n != 2 {
+		t.Fatalf("path = %v crossings = %d, want 0-1-2-3 with two", path, n)
+	}
+	if n := g.countCrossings([]int32{0, 1, 2, 3, 7, 6, 5, 4, 0}); n != 4 {
+		t.Fatalf("over and back = %d crossings, want 4", n)
+	}
+}
