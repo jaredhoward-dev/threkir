@@ -9526,6 +9526,28 @@ class ApiClient {
     return out;
   }
 
+  /// Every logged activity in the half-open range [from, to), newest first.
+  /// Bounded by the range rather than a row count: the view holds meals too,
+  /// so the newest N rows can stop short of a day not long past.
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return [];
+    final data = await _client
+        .from('activities')
+        .select('id, kind, started_at, summary')
+        .eq('user_id', uid)
+        .gte('started_at', from.toUtc().toIso8601String())
+        .lt('started_at', to.toUtc().toIso8601String())
+        .order('started_at', ascending: false);
+    return [
+      for (final raw in (data as List).cast<Map<String, dynamic>>())
+        ?ActivityRow.fromRow(raw),
+    ];
+  }
+
   /// Upsert a workout on its PK + replace its sets. The caller may mint [id]
   /// (offline-create path) — `gym_workouts.id` defaults to gen_random_uuid()
   /// but accepts a client value, so the local id IS the server id (no
