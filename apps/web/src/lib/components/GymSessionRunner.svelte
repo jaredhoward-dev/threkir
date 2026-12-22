@@ -23,7 +23,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 
 	interface Props {
-		routine: GymRoutineSummary;
+		routine: Pick<GymRoutineSummary, 'id' | 'title'>;
 		steps: RoutineStep[];
 		/// An in-flight draft row for this routine, if one exists — the runner
 		/// replays its snapshot instead of starting fresh, and every later
@@ -218,7 +218,7 @@
 		if (abandoned || saving) return true;
 		const sets = buildSets();
 		if (sets.length === 0 && draftId === null) return true;
-		const metadata = draftMetadata(routine.id, outcomes, currentIndex, new Date().toISOString());
+		const metadata = draftMetadata(routine.id, steps, outcomes, currentIndex, new Date().toISOString());
 		try {
 			if (draftId === null) {
 				const created = await createGymWorkout({

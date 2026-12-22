@@ -70,6 +70,10 @@ void main() {
       'Future<({List<Run> runs, DateTime? cursor})> getRunsModifiedSince(',
       '_runsModifiedOrder'
     ),
+    (
+      'Future<({Set<String> ids, DateTime? cursor})> getRunDeletionsSince(',
+      '_runDeletionsOrder'
+    ),
   ]) {
     test('$signature walks $order by keyset cursor', () {
       final b = body(signature);
@@ -81,9 +85,10 @@ void main() {
       final columns = orderColumns(order);
       expect(columns, isNotEmpty, reason: '$order is not a KeysetKey list');
       // The order must be total, or two rows sharing a sort value straddle a
-      // page boundary and the cursor names neither.
+      // page boundary and the cursor names neither. `run_deletions` has no id:
+      // its key is (user_id, run_id), and the walk is held to one user.
       expect(
-        RegExp(r"(\.colId|\.colUserId|'id')$").hasMatch(columns.last),
+        RegExp(r"(\.colId|\.colUserId|'id'|RunDeletionRow\.colRunId)$").hasMatch(columns.last),
         isTrue,
         reason: '$order ends on ${columns.last}, which is not unique',
       );
@@ -99,6 +104,10 @@ void main() {
     (
       'Future<({List<Run> runs, DateTime? cursor})> getRunsModifiedSince(',
       '.eq(RunRow.colUserId, userId)'
+    ),
+    (
+      'Future<({Set<String> ids, DateTime? cursor})> getRunDeletionsSince(',
+      '.eq(RunDeletionRow.colUserId, userId)'
     ),
     (
       'Future<Set<String>> fetchOwnedRouteIds()',

@@ -51,6 +51,7 @@ class RunListTile extends StatelessWidget {
     this.onLongPress,
     this.isUnsynced = false,
     this.isBlocked = false,
+    this.isDeletedElsewhere = false,
     this.selecting = false,
     this.selected = false,
   }) : _run = run,
@@ -72,6 +73,7 @@ class RunListTile extends StatelessWidget {
        onLongPress = null,
        isUnsynced = false,
        isBlocked = false,
+       isDeletedElsewhere = false,
        selecting = false,
        selected = false;
 
@@ -88,6 +90,10 @@ class RunListTile extends StatelessWidget {
   /// from the runner. Outranks [isUnsynced] on the row, because "waiting" and
   /// "stuck" are different promises and only one of them is true.
   final bool isBlocked;
+
+  /// A parked run that waits because it was deleted elsewhere, not because
+  /// its upload was refused. Only words the mark; [isBlocked] draws it.
+  final bool isDeletedElsewhere;
   final bool selecting;
   final bool selected;
 
@@ -189,7 +195,9 @@ class RunListTile extends StatelessWidget {
       if (vertMetres > 0)
         l10n.racesCourseGain(UnitFormat.elevation(vertMetres, unit)),
       if (isBlocked)
-        l10n.historyBlockedRowSemantics
+        isDeletedElsewhere
+            ? l10n.runDetailDeletedElsewhereTitle
+            : l10n.historyBlockedRowSemantics
       else if (isUnsynced)
         l10n.historyUnsyncedRowSemantics,
     ]);
@@ -206,7 +214,9 @@ class RunListTile extends StatelessWidget {
 
     final syncMark = isBlocked
         ? Tooltip(
-            message: l10n.historyBlockedRowTooltip,
+            message: isDeletedElsewhere
+                ? l10n.runDetailDeletedElsewhereTitle
+                : l10n.historyBlockedRowTooltip,
             child: Icon(
               Icons.cloud_off,
               size: 16,

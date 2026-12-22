@@ -178,7 +178,7 @@ export function registerFoodWriteTools(
       description:
         `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries eaten at one time, default now, at most a day ahead and 30 days back. Before calling, tell the runner the foods, portions and amounts you are about to save and get their yes; when the amounts are your own estimate, say that you are estimating, offer to use a label or a portion size instead, and send is_estimate true. Leave out any amount nobody knows. Never log a "correction" or "adjustment" entry: fix a wrong entry with update_food_entry or delete_food_entry. Calories that cannot fit the macros sent are refused. Entries are private to you. Returns what was logged and where the day now stands. Each call adds new entries, so do not repeat a call that succeeded. request_id is required: make a new one for every meal and send the same one only to retry a call whose reply was lost, which then returns the first result instead of logging the meal twice; the same request_id with another meal is refused. Connected apps can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
       inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
-      annotations: WRITE,
+      annotations: { ...WRITE, idempotentHint: true },
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
@@ -204,7 +204,7 @@ export function registerFoodWriteTools(
       description:
         'Changes one food log entry that a connected app logged (logged_by_connected_app in list_food_log) in the last 30 days: send entry_id and only the fields that change; null clears an amount. Use this for a wrong amount, name, meal or time instead of logging a "correction" entry. Tell the runner what will change and get their yes first. When the runner gives real figures for an estimate, send them with is_estimate false. Entries the runner logged in Threkir can only be changed there. Returns the entry, "undo" (the arguments that put it back) and where the day now stands.',
       inputSchema: fromJsonSchema<FoodChanges & { entry_id: string }>(FOOD_UPDATE_SCHEMA),
-      annotations: { ...WRITE, idempotentHint: true },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);

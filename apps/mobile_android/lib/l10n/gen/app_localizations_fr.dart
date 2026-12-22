@@ -27446,15 +27446,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Uniquement quand Threkir l\'active : vos propres plans de séance, qu\'elle peut créer, modifier et supprimer. Les plans de club et tout le reste restent inchangés.';
+      'Uniquement quand Threkir l\'active : vos propres plans de séance, qu\'elle peut créer, modifier et supprimer. Les plans de club restent inchangés.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Uniquement quand Threkir l\'active : créer des routines de musculation avec leurs exercices, séries, répétitions et charges, et supprimer celles qu\'elle a créées. Les routines que vous avez faites restent inchangées.';
+      'Uniquement quand Threkir l\'active : créer des routines de musculation avec leurs exercices, séries, répétitions et charges, et supprimer celles qu\'elle a créées.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter des entrées à votre journal alimentaire (aliment, repas, heure, calories et nutriments), et modifier ou supprimer celles qu\'elle a ajoutées au cours des 30 derniers jours. Elle ne peut pas modifier les entrées que vous avez saisies vous-même.';
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter des entrées à votre journal alimentaire (aliment, repas, heure, calories et nutriments), et modifier ou supprimer celles qu\'elle a ajoutées au cours des 30 derniers jours.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -27762,4 +27762,99 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sessionRunSave => 'Enregistrer la séance';
+
+  @override
+  String get gymRoutineDeleteFailed => 'Impossible de supprimer cette routine.';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Cette routine a changé depuis que vous avez commencé';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Si vous repreniez, ces séries se retrouveraient sous les mauvais exercices. Enregistrez-les telles quelles, puis relancez la routine.';
+
+  @override
+  String get connectedAppsCanRunNotes =>
+      'Uniquement quand Threkir l\'active : les titres et les notes de vos courses. Un titre ou une note qui mentionne la fréquence cardiaque n\'est pas transmis';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Uniquement quand Threkir l\'active : vos chaussures et vélos, le nom et la distance de vos itinéraires enregistrés (jamais la carte), vos badges, séries et défis, ainsi que vos unités, le premier jour de votre semaine et votre activité par défaut';
+
+  @override
+  String get connectedAppsCanMoreHealth =>
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : vos scores d\'état de forme et de charge d\'entraînement (pas votre fréquence cardiaque), ainsi que vos repas enregistrés, vos recettes et votre plan nutritionnel';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Uniquement quand Threkir l\'active : enregistrer une séance de musculation que vous lui dites avoir faite, avec ses exercices, séries, répétitions, charges, effort et temps, ou une séance guidée que vous avez terminée. Elle peut retirer une séance qu\'elle a enregistrée si vous ne l\'avez pas modifiée depuis. Ce qu\'elle enregistre reste privé tant que vous ne le partagez pas.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : enregistrer un poids que vous lui indiquez. Les poids déjà présents dans votre compte ne sont pas transmis.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter l\'eau que vous lui dites avoir bue, noter un de vos repas enregistrés ou une de vos recettes, et créer un plan nutritionnel.';
+
+  @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Uniquement quand Threkir l\'active : marquer une séance prévue comme faite ou non faite ; mettre un plan en pause, le reprendre, le renommer ou y mettre fin ; et ajouter ou modifier une épreuve et son temps visé. Elle ne peut pas supprimer un plan.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Uniquement quand Threkir l\'active : ajouter une paire de chaussures ou un vélo dont vous lui parlez.';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser une app à la fois, au moment de la connecter ou plus tard dans les Réglages ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 30 jours.';
+
+  @override
+  String get runDetailDeletedElsewhereTitle =>
+      'Supprimée sur un autre appareil';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Impossible de vérifier l\'enregistrement de cette course. Rien n\'a changé. Connectez-vous à Internet et touchez à nouveau « Garder cette course ».';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'La course sera enregistrée à nouveau, mais sa carte a été supprimée et ne peut pas être récupérée.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'La course sera enregistrée à nouveau, mais son graphique de fréquence cardiaque a été supprimé et ne peut pas être récupéré.';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'La course est retirée de ce téléphone. Si elle a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Cette action est irréversible. Les courses déjà supprimées sur un autre appareil sont retirées de ce téléphone. Si l\'une d\'elles a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Cette course a déjà été supprimée et ne peut plus être gardée.';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Ce téléphone a gardé la course, car une modification faite ici n\'était pas encore enregistrée. Gardez-la pour l\'enregistrer à nouveau dans votre compte.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Garder cette course';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont été supprimées sur un autre appareil, mais contiennent des modifications faites ici. Ouvrez chacune d\'elles pour la garder ou la supprimer.',
+      one:
+          '$count course a été supprimée sur un autre appareil, mais contient une modification faite ici. Ouvrez-la pour la garder ou la supprimer.',
+    );
+    return '$_temp0';
+  }
 }

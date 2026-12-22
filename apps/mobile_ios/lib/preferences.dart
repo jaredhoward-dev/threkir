@@ -162,6 +162,7 @@ class Preferences extends ChangeNotifier {
   // delta-fetch path in RunsScreen so refreshes only pull rows modified
   // since, instead of re-paging the entire history every time.
   static const _kRunsSyncCursor = 'runs_sync_cursor';
+  static const _kRunDeletionsCursor = 'run_deletions_cursor';
 
   static const _kBatteryOptHintShown = 'battery_opt_hint_shown';
 
@@ -614,6 +615,23 @@ class Preferences extends ChangeNotifier {
     await _prefs.remove(_kRunsSyncCursor);
   }
 
+  /// The newest `run_deletions.deleted_at` acted on: a SERVER instant, moved
+  /// only once everything before it has been applied
+  /// (`dropRunsDeletedElsewhere`). Null reads all the server still holds.
+  DateTime? get runDeletionsCursor {
+    final iso = _prefs.getString(_kRunDeletionsCursor);
+    return iso == null ? null : parseIsoStrictValue(iso);
+  }
+
+  Future<void> setRunDeletionsCursor(DateTime when) async {
+    await _prefs.setString(
+        _kRunDeletionsCursor, when.toUtc().toIso8601String());
+  }
+
+  Future<void> clearRunDeletionsCursor() async {
+    await _prefs.remove(_kRunDeletionsCursor);
+  }
+
   /// Reset every account-scoped preference — the local mirrors of the
   /// user_settings bags plus the runs delta-sync watermark — back to its
   /// default. Called at sign-out (issue #231): the sign-in overlay
@@ -641,6 +659,7 @@ class Preferences extends ChangeNotifier {
     await clearGoals();
     await setGoalsOnServer(false);
     await clearRunsSyncCursor();
+    await clearRunDeletionsCursor();
     // The deferred-onboarding flag belongs to the account that dismissed
     // the wizard offline — the next account must get its own gate decision.
     await setSetupWizardDismissed(false);

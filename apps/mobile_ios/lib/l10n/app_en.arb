@@ -35195,15 +35195,15 @@
   "@connectedAppsChangeHeading": {
     "description": "Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading"
   },
-  "connectedAppsChangeSessionPlans": "Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.",
+  "connectedAppsChangeSessionPlans": "Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans stay as they are.",
   "@connectedAppsChangeSessionPlans": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSessionPlans"
   },
-  "connectedAppsChangeGymRoutines": "Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.",
+  "connectedAppsChangeGymRoutines": "Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created.",
   "@connectedAppsChangeGymRoutines": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines"
   },
-  "connectedAppsChangeFoodLog": "Only once Threkir switches it on, and only if you've given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.",
+  "connectedAppsChangeFoodLog": "Only once Threkir switches it on, and only if you've given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.",
   "@connectedAppsChangeFoodLog": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog"
   },
@@ -35623,5 +35623,98 @@
   "sessionRunSave": "Save session",
   "@sessionRunSave": {
     "description": "Saves the session from its summary"
+  },
+  "gymRoutineDeleteFailed": "Couldn’t delete this routine.",
+  "@gymRoutineDeleteFailed": {
+    "description": "Banner when the server kept a gym routine it was asked to delete"
+  },
+  "gymDraftRoutineChangedTitle": "This routine changed since you started",
+  "@gymDraftRoutineChangedTitle": {
+    "description": "Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed"
+  },
+  "gymDraftRoutineChangedBody": "Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.",
+  "@gymDraftRoutineChangedBody": {
+    "description": "Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave"
+  },
+  "connectedAppsCanRunNotes": "Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back",
+  "@connectedAppsCanRunNotes": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes"
+  },
+  "connectedAppsCanMore": "Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity",
+  "@connectedAppsCanMore": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore"
+  },
+  "connectedAppsCanMoreHealth": "Only once Threkir switches it on, and only if you've given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan",
+  "@connectedAppsCanMoreHealth": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMoreHealth"
+  },
+  "connectedAppsChangeGymWorkouts": "Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven't changed it since. What it logs is private unless you share it.",
+  "@connectedAppsChangeGymWorkouts": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymWorkouts"
+  },
+  "connectedAppsChangeBodyWeight": "Only once Threkir switches it on, and only if you've given health-data consent: save a body weight you tell it. The weights already on your account are not sent.",
+  "@connectedAppsChangeBodyWeight": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight"
+  },
+  "connectedAppsChangeNutrition": "Only once Threkir switches it on, and only if you've given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.",
+  "@connectedAppsChangeNutrition": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition"
+  },
+  "connectedAppsChangePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.",
+  "@connectedAppsChangePlanUpkeep": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep"
+  },
+  "connectedAppsChangeGear": "Only once Threkir switches it on: add a shoe or a bike you tell it about.",
+  "@connectedAppsChangeGear": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear"
+  },
+  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.",
+  "@connectedAppsCannotEditOwn": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn"
+  },
+  "runDetailDeletedElsewhereTitle": "Deleted on another device",
+  "@runDetailDeletedElsewhereTitle": {
+    "description": "Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row."
+  },
+  "runDetailDeletedElsewhereUnread": "Couldn't check this run's recording. Nothing has changed. Go online and tap Keep this run again.",
+  "@runDetailDeletedElsewhereUnread": {
+    "description": "Banner after Keep this run, when the phone does not hold the run's GPS trace or heart rate and could not reach the server to read them. The run stays as it was."
+  },
+  "runDetailDeletedElsewhereMapGone": "The run will be saved again, but its map was deleted and can't be brought back.",
+  "@runDetailDeletedElsewhereMapGone": {
+    "description": "Banner after Keep this run, when the GPS trace was deleted from the server with the run."
+  },
+  "runDetailDeletedElsewhereHrGone": "The run will be saved again, but its heart rate chart was deleted and can't be brought back.",
+  "@runDetailDeletedElsewhereHrGone": {
+    "description": "Banner after Keep this run on an indoor run, when its heart rate recording was deleted from the server with the run."
+  },
+  "runDetailDeletedElsewhereDeleteBody": "The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you're online.",
+  "@runDetailDeletedElsewhereDeleteBody": {
+    "description": "Body of the delete dialog on a run that was already deleted on another device. Offline, a copy restored to the account is not reached and comes back."
+  },
+  "historyDeleteElsewhereBody": "This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you're online.",
+  "@historyDeleteElsewhereBody": {
+    "description": "Body of History's bulk delete dialog when some of the chosen runs were already deleted on another device."
+  },
+  "runDetailDeletedElsewhereTooLate": "This run has already been deleted, so it can't be kept.",
+  "@runDetailDeletedElsewhereTooLate": {
+    "description": "Banner after Keep this run, when a delete the runner had asked for earlier finished first."
+  },
+  "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
+  "@runDetailDeletedElsewhereBody": {
+    "description": "Body of that card. Says why the run is still on this phone and what the Keep button does."
+  },
+  "runDetailDeletedElsewhereKeep": "Keep this run",
+  "@runDetailDeletedElsewhereKeep": {
+    "description": "Button on that card: puts the run back in the account, with the edit. The other button is Delete."
+  },
+  "historyDeletedElsewhere": "{count, plural, one{{count} run was deleted on another device, but has a change you made here. Open it to keep or delete it.} other{{count} runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.}}",
+  "@historyDeletedElsewhere": {
+    "description": "History's sync message and the sync banner, when runs deleted elsewhere are waiting for the runner to choose.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -192,7 +192,7 @@ export function registerGoalTools(
         required: ['request_id', 'runner_agreed'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {

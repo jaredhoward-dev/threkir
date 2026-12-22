@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -42,6 +43,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
 import '../preferences.dart';
+import '../run_deletion.dart';
 import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
@@ -51,6 +53,7 @@ import '../widgets/error_state.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/single_flight.dart';
 import 'add_run_screen.dart';
+import 'run_screen.dart' show runSessionBusy;
 import 'gym_detail_screen.dart';
 import 'gym_screen.dart';
 import 'import_screen.dart';
@@ -694,15 +697,25 @@ class _RunsScreenState extends State<RunsScreen>
         : formatDateMed(d, tag);
   }
 
+  /// Nothing the server sends is laid over the store while a run is going, as
+  /// for the app-wide refresh, which is asked to read again once it ends.
+  bool _mayApplyRemote() {
+    if (!runSessionBusy.value) return true;
+    unawaited(refreshAfterServerChange());
+    return false;
+  }
+
   Future<void> _fetchRemote() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    if (!_mayApplyRemote()) return;
     setState(() => _fetching = true);
     try {
       final userId = api.userId;
-      final walkedAll =
-          await pullChangedRuns(api, widget.runStore, widget.preferences);
-      if (api.userId != userId) return;
+      final walkedAll = await pullChangedRuns(
+          api, widget.runStore, widget.preferences,
+          mayApply: _mayApplyRemote);
+      if (api.userId != userId || !_mayApplyRemote()) return;
       // The membership reconcile stays as the net under the delta: a run the
       // phone does not hold whose `updated_at` is already behind the cursor
       // is never returned by it again.
@@ -710,7 +723,10 @@ class _RunsScreenState extends State<RunsScreen>
       // delta that already landed.
       var reconciled = false;
       try {
-        final pulled = await pullMissingRuns(api, widget.runStore);
+        final pulled = await pullMissingRuns(api, widget.runStore,
+            mayApply: _mayApplyRemote);
+        // Stopped part way, it proves nothing about what is still missing.
+        if (!_mayApplyRemote()) return;
         if (pulled > 0) debugPrint('RunsScreen: pulled $pulled missing runs');
         reconciled = true;
       } catch (e) {
@@ -793,6 +809,7 @@ class _RunsScreenState extends State<RunsScreen>
       final cursor = all.isEmpty ? DateTime.now() : all.last.startedAt;
       final remote =
           await api.getRuns(limit: _kRunsPageSize, before: cursor);
+      if (!_mayApplyRemote()) return;
       await widget.runStore.saveManyFromRemote(remote);
       if (!mounted) return;
       setState(() {
@@ -811,6 +828,17 @@ class _RunsScreenState extends State<RunsScreen>
     }
   }
 
+  /// What the parked runs need, each kind in its own sentence: one the server
+  /// refused, and one deleted elsewhere with an edit still here.
+  String _parkedMessage(AppLocalizations l10n) {
+    final gone = widget.runStore.deletedElsewhereCount;
+    final refused = widget.runStore.blockedCount - gone;
+    return [
+      if (gone > 0) l10n.historyDeletedElsewhere(gone),
+      if (refused > 0) l10n.historySyncBlocked(refused),
+    ].join('\n');
+  }
+
   Future<void> _syncAll() async {
     if (_syncing) return;
     final l10n = AppLocalizations.of(context);
@@ -820,6 +848,9 @@ class _RunsScreenState extends State<RunsScreen>
       return;
     }
 
+    // A run the background task deleted meanwhile must not go up from here.
+    await widget.runStore.syncDeletes();
+    if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;
     if (unsynced.isEmpty) {
@@ -827,7 +858,7 @@ class _RunsScreenState extends State<RunsScreen>
       // else queued this button would otherwise do nothing and say nothing —
       // and the runner would be left with a badge and no explanation.
       if (blocked > 0) {
-        showTopBanner(context, l10n.historySyncBlocked(blocked),
+        showTopBanner(context, _parkedMessage(l10n),
             duration: const Duration(seconds: 6));
       }
       return;
@@ -918,11 +949,16 @@ class _RunsScreenState extends State<RunsScreen>
     final l10n = AppLocalizations.of(context);
     final count = _selected.length;
     if (count == 0) return;
+    final someDeletedElsewhere = _selected.any((id) =>
+        widget.runStore.blockedReason(id) ==
+        RunPushBlockReason.deletedElsewhere);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.historyDeleteConfirmTitle(count)),
-        content: Text(l10n.historyDeleteConfirmBody),
+        content: Text(someDeletedElsewhere
+            ? l10n.historyDeleteElsewhereBody
+            : l10n.historyDeleteConfirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -943,48 +979,18 @@ class _RunsScreenState extends State<RunsScreen>
     if (!mounted) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
-    final failedIds = <String>{};
-    final api = widget.apiClient;
+    final RunDeletionOutcome outcome;
     // The store calls below can throw (disk, corrupt sidecar). Without the
     // finally a throw would strand `_deleting` true, permanently disabling
     // both the delete AND the close action and trapping the user in
     // selection mode — worse than the double-fire this guard exists to stop.
     try {
-      if (api != null && api.userId != null) {
-        // Hydrate the selected runs (some may be outside the resident window) —
-        // deleteRun reads metadata.track_url to clean up the Storage track, so a
-        // track-less summary wouldn't remove the blob.
-        final runsToDelete = <Run>[];
-        for (final id in ids) {
-          final run = await widget.runStore.runById(id);
-          if (run != null) runsToDelete.add(run);
-        }
-        for (final run in runsToDelete) {
-          try {
-            await api.deleteRun(run);
-          } catch (e) {
-            debugPrint('deleteRun failed for ${run.id}: $e');
-            failedIds.add(run.id);
-          }
-        }
-      }
-      // Only delete locally the runs whose remote delete succeeded.
-      // Runs whose remote delete failed are kept locally so they don't
-      // silently resurface on the next sync, and queued for SyncService
-      // to retry on its usual triggers (foreground, connectivity-on,
-      // startup) — see data-sync audit P0-1.
-      await widget.runStore.deleteMany(ids.difference(failedIds));
-      if (failedIds.isNotEmpty) {
-        // Stamp the queued failures with the current user so a sign-out
-        // → other user sign-in cycle doesn't drain User A's pending
-        // deletes under User B's session (RLS would reject every one
-        // and the queue would get stuck). See `docs/architecture/decisions.md § 67`
-        // for the parallel run owner-tag design.
-        await widget.runStore.markManyPendingRemoteDelete(
-          failedIds,
-          ownerUserId: api?.userId,
-        );
-      }
+      outcome =
+          await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids);
+    } catch (e) {
+      debugPrint('RunsScreen: delete failed: $e');
+      if (mounted) showTopBanner(context, friendlyError(l10n, e));
+      return;
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -993,13 +999,12 @@ class _RunsScreenState extends State<RunsScreen>
       _selecting = false;
       _selected.clear();
     });
-    if (failedIds.isNotEmpty) {
+    final waiting = outcome.queued.length;
+    if (waiting > 0) {
       showTopBanner(
-          context,
-          l10n.historyDeletePartial(
-              ids.length - failedIds.length, failedIds.length));
-    } else {
-      showTopBanner(context, l10n.historyDeleteDone(count));
+          context, l10n.historyDeletePartial(outcome.deleted.length, waiting));
+    } else if (outcome.deleted.isNotEmpty) {
+      showTopBanner(context, l10n.historyDeleteDone(outcome.deleted.length));
     }
   }
 
@@ -1345,7 +1350,9 @@ class _RunsScreenState extends State<RunsScreen>
               backgroundColor: Theme.of(context).colorScheme.error,
               child: IconButton(
                 icon: const Icon(Icons.cloud_off),
-                tooltip: l10n.historyBlockedTooltip(blockedCount),
+                tooltip: widget.runStore.deletedElsewhereCount > 0
+                    ? _parkedMessage(l10n)
+                    : l10n.historyBlockedTooltip(blockedCount),
                 onPressed: _syncAll,
               ),
             ),
@@ -1822,6 +1829,8 @@ class _RunsScreenState extends State<RunsScreen>
       unit: unit,
       isUnsynced: _unsyncedIds.contains(run.id),
       isBlocked: _blockedIds.contains(run.id),
+      isDeletedElsewhere: widget.runStore.blockedReason(run.id) ==
+          RunPushBlockReason.deletedElsewhere,
       selecting: _selecting,
       selected: _selected.contains(run.id),
       onTap: () async {

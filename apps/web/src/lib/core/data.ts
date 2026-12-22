@@ -14610,6 +14610,9 @@ export async function fetchGymWorkoutWithSets(
 /// so this agrees with the resume card and the routine-history exclusion
 /// instead of adopting — and overwriting the sets of — a row they both count
 /// as a session performed.
+///
+/// A failed read throws: taken as "no draft" it starts a second one beside the
+/// first, and hides the unfinished-session warning before an edit.
 export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkout | null> {
 	const userId = auth.user?.id;
 	if (!userId || !routineId) return null;
@@ -14621,11 +14624,8 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 		.not(`metadata->${GYM_SESSION_DRAFT_KEY}`, 'is', null)
 		.order('started_at', { ascending: false })
 		.limit(1);
-	if (error) {
-		console.error('fetchGymSessionDraft failed', error);
-		return null;
-	}
-	const row = (data?.[0] as GymWorkout | undefined) ?? null;
+	if (error) throw dbError(error);
+	const row = (data[0] as GymWorkout | undefined) ?? null;
 	return row && hasSessionDraft(row.metadata) ? row : null;
 }
 
@@ -15130,6 +15130,7 @@ export interface GymRoutineExercise {
 }
 
 export interface GymRoutineSet {
+	id: string;
 	set_index: number;
 	set_type: GymSetType;
 	target_reps_min: number | null;
@@ -15155,6 +15156,8 @@ export interface GymRoutineInput {
 	title: string;
 	notes?: string | null;
 	exercises: Array<{
+		/// The stored row an edit keeps; absent on a create.
+		id?: string | null;
 		exercise_name: string;
 		exercise_key: string;
 		position: number;
@@ -15164,6 +15167,7 @@ export interface GymRoutineInput {
 		progression?: GymProgressionScheme;
 		progression_params?: JsonObject;
 		sets: Array<{
+			id?: string | null;
 			set_index: number;
 			set_type?: GymSetType;
 			target_reps_min?: number | null;
@@ -15214,14 +15218,22 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
 		.eq('id', id)
 		.maybeSingle();
-	if (!rErr && base) {
+	if (rErr) {
+		// "Not found" is a claim only an answered read can make; the editor
+		// offers to save a copy on the strength of it. 22P02 is an id that is
+		// not a uuid, which nothing can be stored under.
+		if (rErr.code === '22P02') return null;
+		throw dbError(rErr);
+	}
+	if (base) {
 		routine = base;
 	} else {
-		const { data: pub } = await supabase
+		const { data: pub, error: pErr } = await supabase
 			.from('public_gym_routines')
 			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, created_at')
 			.eq('id', id)
 			.maybeSingle();
+		if (pErr) throw dbError(pErr);
 		if (pub) {
 			const p = pub as Omit<GymRoutineSummary, 'last_modified_at'>;
 			routine = { ...p, last_modified_at: p.created_at };
@@ -15261,7 +15273,7 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 			supabase
 				.from(TABLES.gym_routine_sets)
 				.select(
-					'routine_exercise_id, set_index, set_type, target_reps_min, target_reps_max, target_weight_kg, target_percent_1rm, target_rpe, rest_s, target_duration_s, target_distance_m',
+					'id, routine_exercise_id, set_index, set_type, target_reps_min, target_reps_max, target_weight_kg, target_percent_1rm, target_rpe, rest_s, target_duration_s, target_distance_m',
 				)
 				.in('routine_exercise_id', part)
 				.order('set_index', { ascending: true }),
@@ -15273,6 +15285,7 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 	for (const row of (setRows ?? []) as Array<{ routine_exercise_id: string } & GymRoutineSet>) {
 		const list = setsByExercise.get(row.routine_exercise_id) ?? [];
 		list.push({
+			id: row.id,
 			set_index: row.set_index,
 			set_type: row.set_type,
 			target_reps_min: row.target_reps_min,
@@ -15435,12 +15448,52 @@ export async function createGymRoutine(input: GymRoutineInput): Promise<GymRouti
 	return routine;
 }
 
+/// As `SessionPlanSaveResult`: `changed` means someone else saved the routine
+/// since the version named was read, `gone` that it was deleted or is not this
+/// user's to edit. Neither writes anything.
+export type GymRoutineSaveResult =
+	| { status: 'saved' | 'changed'; lastModifiedAt: string }
+	| { status: 'gone' };
+
+/// Saves an edit whole or not at all, over the version the editor opened
+/// (`save_gym_routine`, decisions § 3161). `last_modified_at` is passed back as
+/// the string it was read as: a Date would drop its microseconds.
+export async function updateGymRoutine(
+	id: string,
+	expectedLastModifiedAt: string,
+	input: GymRoutineInput,
+): Promise<GymRoutineSaveResult> {
+	const { data, error } = await supabase
+		.rpc('save_gym_routine', {
+			p_id: id,
+			p_expected_last_modified_at: expectedLastModifiedAt,
+			payload: { title: input.title, notes: input.notes ?? null, exercises: input.exercises },
+		})
+		.single();
+	if (error) throw dbError(error);
+	switch (data.status) {
+		case 'saved':
+		case 'changed':
+			return { status: data.status, lastModifiedAt: data.last_modified_at };
+		case 'gone':
+			return { status: 'gone' };
+		default:
+			throw new Error(`save_gym_routine_${data.status}`);
+	}
+}
+
 /// Deletes a routine; exercises + sets cascade via FK (migration 20270101_001).
 /// Logged gym_workouts are untouched (the plan→log link is a metadata string,
 /// not an FK).
 export async function deleteGymRoutine(id: string): Promise<void> {
-	const { error } = await supabase.from(TABLES.gym_routines).delete().eq('id', id);
+	// Row security answers a delete it refuses with success and no rows.
+	const { data, error } = await supabase
+		.from(TABLES.gym_routines)
+		.delete()
+		.eq('id', id)
+		.select('id');
 	if (error) throw dbError(error);
+	if (data.length === 0) throw new Error('delete_gym_routine_refused');
 }
 
 // --- Nutrition: food_log + body_metrics (Phase 4 multi-modal) ---

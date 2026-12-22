@@ -2,17 +2,20 @@
 // ordered per-step outcomes, stamped onto the draft `gym_workouts` row's
 // metadata under `gym_session_draft` (registered in docs/backend/metadata.md).
 //
-// The wire shape is a cross-platform contract, not a web convention — mobile
+// The wire shape is a cross-platform contract, not a web convention: mobile
 // writes and replays the same key (decisions.md § 483), so a draft left on one
-// platform has to resume on the other. Two consequences bind this module:
-// `results` is DENSE and in step order, because the mobile side replays it
-// positionally through its runner API; and the current step is DERIVED from
-// the replay rather than stored, so a routine edited between save and resume
-// degrades to "replay what still fits" instead of landing on a phantom step.
+// platform has to resume on the other. `results` is DENSE and in step order,
+// because both sides replay it positionally, and the current step is DERIVED
+// from the replay rather than stored. `steps` is what those positions mean:
+// the session's own steps, so the replay never depends on the routine as it is
+// now (§ 3161). Drafts saved before it existed have none, and are resumed only
+// when `draftFitsSteps` finds nothing would move.
 //
 // Pure — no Svelte, no Supabase — so it runs under `npx tsx --test`.
 
-import type { JsonObject } from '../types';
+import type { GymSetType, JsonObject } from '../types';
+import { normaliseExerciseName } from './gym_prs';
+import type { RoutineStep } from './gym_routine';
 import type { EnteredSet, StepOutcome } from './gym_session_types';
 
 export const GYM_SESSION_DRAFT_KEY = 'gym_session_draft';
@@ -31,8 +34,26 @@ export type GymSessionDraftResult = {
 	distance_m: number | null;
 };
 
+/// One step of the session as it was started, prefilled targets included.
+export type GymSessionDraftStep = {
+	exercise_name: string;
+	exercise_key: string;
+	set_index: number;
+	set_type: string;
+	target_reps_min: number | null;
+	target_reps_max: number | null;
+	target_weight_kg: number | null;
+	target_percent_1rm: number | null;
+	target_rpe: number | null;
+	rest_s: number | null;
+	target_duration_s: number | null;
+	target_distance_m: number | null;
+	superset_group: number | null;
+};
+
 export type GymSessionDraft = {
 	saved_at: string;
+	steps: GymSessionDraftStep[];
 	results: GymSessionDraftResult[];
 };
 
@@ -83,10 +104,11 @@ export function draftResults(
 }
 
 /// The whole metadata bag a durable save writes: the routine link plus the
-/// snapshot. Finish replaces this with the execution trio, which is what
+/// snapshot, which carries the steps so a resume needs nothing else. Finish replaces this with the execution trio, which is what
 /// clears the draft marker.
 export function draftMetadata(
 	routineId: string,
+	steps: readonly RoutineStep[],
 	outcomes: readonly (StepOutcome | undefined)[],
 	currentIndex: number,
 	savedAtIso: string,
@@ -95,6 +117,21 @@ export function draftMetadata(
 		routine_id: routineId,
 		[GYM_SESSION_DRAFT_KEY]: {
 			saved_at: savedAtIso,
+			steps: steps.map((s) => ({
+				exercise_name: s.exerciseName,
+				exercise_key: s.exerciseKey,
+				set_index: s.setIndex,
+				set_type: s.setType,
+				target_reps_min: s.targetRepsMin,
+				target_reps_max: s.targetRepsMax,
+				target_weight_kg: s.targetWeightKg,
+				target_percent_1rm: s.targetPercent1rm,
+				target_rpe: s.targetRpe,
+				rest_s: s.restS,
+				target_duration_s: s.targetDurationS,
+				target_distance_m: s.targetDistanceM,
+				superset_group: s.supersetGroup,
+			})),
 			results: draftResults(outcomes, currentIndex),
 		} satisfies GymSessionDraft,
 	};
@@ -110,11 +147,11 @@ function isJsonObject(v: unknown): v is JsonObject {
 	return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function draftOf(metadata: unknown): { results: unknown } | null {
+function draftOf(metadata: unknown): { results: unknown; steps?: unknown } | null {
 	if (!isJsonObject(metadata)) return null;
 	const snap = metadata[GYM_SESSION_DRAFT_KEY];
 	if (!isJsonObject(snap)) return null;
-	return snap as { results: unknown };
+	return snap as { results: unknown; steps?: unknown };
 }
 
 export function hasSessionDraft(metadata: unknown): boolean {
@@ -168,6 +205,98 @@ export function restoreSessionDraft(metadata: unknown, stepCount: number): Resto
 		i++;
 	}
 	return { outcomes, currentIndex: i };
+}
+
+/// The steps the session was started with, or null for a draft saved before
+/// drafts carried them (or one whose copy is unreadable). A resume runs these
+/// and never the routine as it is now, so an edit or a delete made meanwhile
+/// cannot move a logged set (decisions § 3161). All or nothing: one unusable
+/// step would shift every result after it.
+export function draftSteps(metadata: unknown): RoutineStep[] | null {
+	const snap = draftOf(metadata);
+	const raw = snap?.steps;
+	if (!Array.isArray(raw) || raw.length === 0) return null;
+	if (Array.isArray(snap?.results) && snap.results.length > raw.length) return null;
+	const out: RoutineStep[] = [];
+	for (const [i, r] of raw.entries()) {
+		if (!isJsonObject(r)) return null;
+		const name = r.exercise_name;
+		const key = r.exercise_key;
+		const setIndex = num(r.set_index);
+		if (typeof name !== 'string' || typeof key !== 'string' || key === '' || setIndex == null) {
+			return null;
+		}
+		out.push({
+			exerciseName: name,
+			exerciseKey: key,
+			position: i,
+			supersetGroup: num(r.superset_group),
+			supersetOrder: null,
+			setIndex,
+			setType: typeof r.set_type === 'string' ? (r.set_type as GymSetType) : 'working',
+			targetRepsMin: num(r.target_reps_min),
+			targetRepsMax: num(r.target_reps_max),
+			targetWeightKg: num(r.target_weight_kg),
+			targetPercent1rm: num(r.target_percent_1rm),
+			targetRpe: num(r.target_rpe),
+			restS: num(r.rest_s),
+			targetDurationS: num(r.target_duration_s),
+			targetDistanceM: num(r.target_distance_m),
+		});
+	}
+	return out;
+}
+
+/// Whether a draft with no steps of its own can be replayed onto the routine
+/// as it is now without putting a logged set under another exercise. The
+/// replay is positional, so once the routine is edited a set logged as a squat
+/// would come back as whatever now sits at that step, and the next durable
+/// save would write it there.
+///
+/// The draft row's own sets say which exercise each completed step was: the
+/// runner writes them in step order, leaving out a step with no value a set
+/// row can hold. A distance alone leaves no row, so that step fits only while
+/// the routine is untouched since the session started. A step that should have
+/// a row and has none does not fit: a durable save writes the snapshot before
+/// the sets, so a failed second write leaves a result nothing vouches for. Sets
+/// past the ones the snapshot covers (a rewind leaves them) are ignored.
+///
+/// Twin of `draftFitsSteps` in apps/mobile_android/lib/gym_session_draft.dart.
+export function draftFitsSteps(
+	metadata: unknown,
+	loggedSets: readonly { exercise_name: string }[],
+	steps: readonly { exerciseKey: string }[],
+	changedSinceStart: boolean,
+): boolean {
+	const snap = draftOf(metadata);
+	if (!snap || !Array.isArray(snap.results)) return true;
+	let logged = 0;
+	for (const [i, raw] of snap.results.entries()) {
+		if (!raw || typeof raw !== 'object') break;
+		const r = raw as Record<string, unknown>;
+		if (r.status !== 'completed') continue;
+		if (i >= steps.length) return false;
+		const hasRow = num(r.reps) != null || num(r.weight_kg) != null || num(r.duration_s) != null;
+		if (!hasRow) {
+			if (changedSinceStart) return false;
+			continue;
+		}
+		const set = loggedSets[logged++];
+		if (!set || normaliseExerciseName(set.exercise_name) !== steps[i].exerciseKey) return false;
+	}
+	return true;
+}
+
+/// Whether the routine was saved after the session began. Two clocks are
+/// compared (the server stamps an edit, the device a start), and an unreadable
+/// one counts as changed: the cost is a save-as-is that was not needed.
+export function routineChangedSince(
+	routineModifiedAt: string | null | undefined,
+	sessionStartedAt: string | null | undefined,
+): boolean {
+	const modified = Date.parse(routineModifiedAt ?? '');
+	const started = Date.parse(sessionStartedAt ?? '');
+	return !(modified <= started);
 }
 
 /// Re-anchor elapsed to `now − saved duration_s` so resuming continues from the

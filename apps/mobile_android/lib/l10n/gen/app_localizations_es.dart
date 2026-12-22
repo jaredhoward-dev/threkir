@@ -27361,15 +27361,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Solo cuando Threkir lo active: tus propios planes de sesión, que puede crear, editar y eliminar. Los planes de club y todo lo demás quedan como están.';
+      'Solo cuando Threkir lo active: tus propios planes de sesión, que puede crear, editar y eliminar. Los planes de club quedan como están.';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Solo cuando Threkir lo active: crear rutinas de gimnasio con sus ejercicios, series, repeticiones y cargas, y eliminar las que haya creado. Las rutinas que hiciste tú quedan como están.';
+      'Solo cuando Threkir lo active: crear rutinas de gimnasio con sus ejercicios, series, repeticiones y cargas, y eliminar las que haya creado.';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir entradas a tu registro de comidas (alimento, comida, hora, calorías y nutrientes) y cambiar o eliminar las entradas que haya añadido en los últimos 30 días. No puede cambiar las entradas que registraste tú.';
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir entradas a tu registro de comidas (alimento, comida, hora, calorías y nutrientes) y cambiar o eliminar las entradas que haya añadido en los últimos 30 días.';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -27674,4 +27674,98 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sessionRunSave => 'Guardar sesión';
+
+  @override
+  String get gymRoutineDeleteFailed => 'No se pudo eliminar esta rutina.';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rutina cambió desde que empezaste';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Al reanudar, esas series quedarían en los ejercicios equivocados. Guárdalas tal cual y vuelve a empezar la rutina.';
+
+  @override
+  String get connectedAppsCanRunNotes =>
+      'Solo cuando Threkir lo active: los títulos y las notas de tus carreras. Un título o una nota que menciona la frecuencia cardíaca no se envía';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Solo cuando Threkir lo active: tus zapatillas y bicicletas, el nombre y la distancia de tus rutas guardadas (nunca el mapa), tus insignias, rachas y desafíos, y tus unidades, el primer día de tu semana y tu actividad predeterminada';
+
+  @override
+  String get connectedAppsCanMoreHealth =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: tus puntuaciones de preparación y de carga de entrenamiento (no tu frecuencia cardíaca), y tus comidas guardadas, recetas y plan de nutrición';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Solo cuando Threkir lo active: registrar un entrenamiento de gimnasio que le digas que hiciste, con sus ejercicios, series, repeticiones, cargas, esfuerzo y tiempo, o una sesión guiada que hayas terminado. Puede quitar lo que haya registrado si no lo has cambiado desde entonces. Lo que registra es privado mientras no lo compartas.';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: guardar un peso corporal que le digas. Los pesos que ya están en tu cuenta no se envían.';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir el agua que le digas que bebiste, registrar una de tus comidas guardadas o recetas y crear un plan de nutrición.';
+
+  @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Solo cuando Threkir lo active: marcar un entrenamiento planificado como hecho o no hecho; pausar, reanudar, renombrar o terminar un plan; y añadir o cambiar una prueba y su tiempo objetivo. No puede eliminar un plan.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Solo cuando Threkir lo active: añadir unas zapatillas o una bicicleta de las que le hables.';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición o ajustes. Solo cuando Threkir lo active, podrás permitirlo app por app, al conectarla o más tarde en Ajustes; ninguna app lo obtiene por sí sola. Threkir te pregunta entonces antes de cada cambio, y lo que la app elimine se puede restaurar durante 30 días.';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Eliminada en otro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'No se pudo comprobar la grabación de esta carrera. No ha cambiado nada. Conéctate y toca «Conservar esta carrera» de nuevo.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'La carrera se guardará de nuevo, pero su mapa se eliminó y no se puede recuperar.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'La carrera se guardará de nuevo, pero su gráfico de frecuencia cardíaca se eliminó y no se puede recuperar.';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'La carrera se quita de este teléfono. Si se restauró en tu cuenta, también se elimina allí, pero solo si tienes conexión.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Esto no se puede deshacer. Las carreras que ya se eliminaron en otro dispositivo se quitan de este teléfono. Si alguna se restauró en tu cuenta, también se elimina allí, pero solo si tienes conexión.';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Esta carrera ya se ha eliminado, así que no se puede conservar.';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Este teléfono conservó la carrera porque un cambio que hiciste aquí aún no se había guardado. Consérvala para guardarla de nuevo en tu cuenta.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Conservar esta carrera';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras se eliminaron en otro dispositivo, pero tienen cambios que hiciste aquí. Abre cada una para conservarla o eliminarla.',
+      one:
+          '$count carrera se eliminó en otro dispositivo, pero tiene un cambio que hiciste aquí. Ábrela para conservarla o eliminarla.',
+    );
+    return '$_temp0';
+  }
 }

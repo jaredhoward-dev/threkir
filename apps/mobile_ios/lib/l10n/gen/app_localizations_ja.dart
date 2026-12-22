@@ -25437,15 +25437,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsChangeSessionPlans =>
-      'Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランやその他のデータは変更されません。';
+      'Threkirが有効にした場合のみ：あなた自身のセッションプランの作成・編集・削除。クラブのプランは変更されません。';
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、自分が作成したルーティンの削除。あなたが作成したルーティンは変更されません。';
+      'Threkirが有効にした場合のみ：種目・セット・レップ数・重量を含むジムのルーティンの作成と、このアプリが作成したルーティンの削除。';
 
   @override
   String get connectedAppsChangeFoodLog =>
-      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。ご自身で記録した項目は変更できません。';
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：食事記録への項目の追加（食品・食事・時刻・カロリー・栄養素）と、このアプリが過去30日以内に追加した項目の変更や削除。';
 
   @override
   String get connectedAppsChangeTraining =>
@@ -25725,4 +25725,93 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sessionRunSave => 'セッションを保存';
+
+  @override
+  String get gymRoutineDeleteFailed => 'このルーティンを削除できませんでした。';
+
+  @override
+  String get gymDraftRoutineChangedTitle => '開始した後にこのルーティンが変更されました';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      '再開すると、これらのセットが別の種目に入ってしまいます。このまま保存してから、ルーティンをもう一度開始してください。';
+
+  @override
+  String get connectedAppsCanRunNotes =>
+      'Threkirが有効にした場合のみ：ランのタイトルとメモ。心拍数に触れているタイトルやメモは送信されません';
+
+  @override
+  String get connectedAppsCanMore =>
+      'Threkirが有効にした場合のみ：シューズとバイク、保存したルートの名前と距離（地図は送信されません）、バッジ、連続記録、チャレンジ、および単位、週の始まりの曜日、デフォルトのアクティビティ';
+
+  @override
+  String get connectedAppsCanMoreHealth =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：準備度とトレーニング負荷のスコア（心拍数は送信されません）、および保存した食事、レシピ、栄養プラン';
+
+  @override
+  String get connectedAppsChangeGymWorkouts =>
+      'Threkirが有効にした場合のみ：あなたが伝えたジムのワークアウト（種目、セット、レップ数、重量、きつさ、時間）や、完了したフォローアロングのセッションの記録。このアプリが記録したものは、その後あなたが変更していなければ削除できます。記録した内容は、あなたが共有しない限り非公開です。';
+
+  @override
+  String get connectedAppsChangeBodyWeight =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが伝えた体重の保存。すでにアカウントにある体重は送信されません。';
+
+  @override
+  String get connectedAppsChangeNutrition =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加、保存した食事やレシピの記録、栄養プランの作成。';
+
+  @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Threkirが有効にした場合のみ：予定したワークアウトを完了または未完了にすること、プランの一時停止、再開、名前の変更、終了、レースとその目標タイムの追加や変更。プランの削除はできません。';
+
+  @override
+  String get connectedAppsChangeGear => 'Threkirが有効にした場合のみ：あなたが伝えたシューズやバイクの追加。';
+
+  @override
+  String get connectedAppsCannotEditOwn =>
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、完了したフォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、接続するときや、後から設定で、アプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'このランの記録を確認できませんでした。何も変更されていません。オンラインにして、もう一度「このランを残す」をタップしてください。';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'ランはもう一度保存されますが、地図は削除されているため元に戻せません。';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'ランはもう一度保存されますが、心拍数のグラフは削除されているため元に戻せません。';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'ランはこのスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'この操作は元に戻せません。別のデバイスですでに削除されたランは、このスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate => 'このランはすでに削除されているため、残せません。';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'このランを残す';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは別のデバイスで削除されましたが、ここで行った変更があります。それぞれを開いて、残すか削除するかを選んでください。',
+    );
+    return '$_temp0';
+  }
 }

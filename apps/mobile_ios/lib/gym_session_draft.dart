@@ -1,3 +1,22 @@
+/// The in-flight snapshot of a guided gym session, kept on its draft
+/// `gym_workouts` row under `gym_session_draft`. The wire shape and the rules
+/// here are shared with web's `gym/gym_session_draft.ts`: a session left on
+/// one platform is resumed on the other.
+///
+/// Resuming replays `results` by step position. `steps` is what those
+/// positions mean: the session's own steps, so the replay never depends on the
+/// routine as it is now, which may have been edited or deleted since
+/// (decisions § 3161). Drafts saved before it existed have none and are
+/// resumed only when [gymDraftFitsSteps] finds nothing would move.
+library;
+
+import 'package:core_models/core_models.dart' show MetadataKeys;
+import 'package:run_recorder/run_recorder.dart' show GymRunnerStep;
+
+import 'gym_prs.dart';
+import 'gym_routine.dart';
+import 'local_routine_store.dart' show StoredRoutine;
+
 /// Does a `gym_workouts` row's metadata bag carry an in-flight guided session?
 ///
 /// The marker's shape is a cross-platform contract, not a local convention:
@@ -7,14 +26,154 @@
 /// or a row the other rails count as performed reads as in-flight on this one
 /// (decisions.md § 662). `metadata` is unconstrained jsonb and a row owner can
 /// PATCH their own through PostgREST, so writer discipline is not the check.
-///
-/// Not a twin of web's `gym_session_draft.ts` — mobile writes and replays the
-/// snapshot inside the session screen. Only this predicate is shared.
-library;
+bool hasGymSessionDraft(Object? metadata) => _draftOf(metadata) != null;
 
-import 'package:core_models/core_models.dart' show MetadataKeys;
-
-bool hasGymSessionDraft(Object? metadata) {
-  if (metadata is! Map) return false;
-  return metadata[MetadataKeys.gymSessionDraft] is Map;
+Map? _draftOf(Object? metadata) {
+  if (metadata is! Map) return null;
+  final snap = metadata[MetadataKeys.gymSessionDraft];
+  return snap is Map ? snap : null;
 }
+
+List<Map<String, dynamic>> gymDraftStepsJson(List<GymRunnerStep> steps) => [
+      for (final s in steps)
+        {
+          'exercise_name': s.exerciseName,
+          'exercise_key': s.exerciseKey,
+          'set_index': s.setIndex,
+          'set_type': s.setType,
+          'target_reps_min': s.targetRepsMin,
+          'target_reps_max': s.targetRepsMax,
+          'target_weight_kg': s.targetWeightKg,
+          'target_percent_1rm': s.targetPercent1rm,
+          'target_rpe': s.targetRpe,
+          'rest_s': s.restS,
+          'target_duration_s': s.targetDurationS,
+          'target_distance_m': s.targetDistanceM,
+          'superset_group': s.supersetGroup,
+        },
+    ];
+
+num? _num(Object? v) => v is num && v.isFinite ? v : null;
+
+/// The steps the session was started with, or null for a draft that carries
+/// none it can be trusted on. All or nothing: one unusable step would shift
+/// every result after it.
+List<GymRunnerStep>? gymDraftSteps(Object? metadata) {
+  final snap = _draftOf(metadata);
+  final raw = snap?['steps'];
+  if (raw is! List || raw.isEmpty) return null;
+  final results = snap?['results'];
+  if (results is List && results.length > raw.length) return null;
+  final out = <GymRunnerStep>[];
+  for (final r in raw) {
+    if (r is! Map) return null;
+    final name = r['exercise_name'];
+    final key = r['exercise_key'];
+    final setIndex = _num(r['set_index']);
+    if (name is! String || key is! String || key.isEmpty || setIndex == null) {
+      return null;
+    }
+    final setType = r['set_type'];
+    out.add(GymRunnerStep(
+      exerciseName: name,
+      exerciseKey: key,
+      setIndex: setIndex.toInt(),
+      setType: setType is String ? setType : 'working',
+      targetRepsMin: _num(r['target_reps_min'])?.toInt(),
+      targetRepsMax: _num(r['target_reps_max'])?.toInt(),
+      targetWeightKg: _num(r['target_weight_kg'])?.toDouble(),
+      targetPercent1rm: _num(r['target_percent_1rm'])?.toDouble(),
+      targetRpe: _num(r['target_rpe'])?.toDouble(),
+      restS: _num(r['rest_s'])?.toInt(),
+      targetDurationS: _num(r['target_duration_s'])?.toInt(),
+      targetDistanceM: _num(r['target_distance_m'])?.toDouble(),
+      supersetGroup: _num(r['superset_group'])?.toInt(),
+    ));
+  }
+  return out;
+}
+
+/// Whether a draft with no steps of its own can be replayed onto the routine
+/// as it is now without putting a logged set under another exercise.
+///
+/// The draft row's own sets say which exercise each completed step was: the
+/// runner writes them in step order, leaving out a step with no value a set
+/// row can hold. A distance alone leaves no row, so that step fits only while
+/// the routine is untouched since the session started. A step that should have
+/// a row and has none does not fit: web writes the snapshot before the sets,
+/// so a failed second write leaves a result nothing vouches for. Sets past the
+/// ones the snapshot covers (web's rewind leaves them) are ignored.
+///
+/// Twin of `draftFitsSteps` in apps/web/src/lib/gym/gym_session_draft.ts.
+bool gymDraftFitsSteps(
+  Object? metadata, {
+  required List<Map<String, dynamic>> loggedSets,
+  required List<String> stepKeys,
+  required bool changedSinceStart,
+}) {
+  final results = _draftOf(metadata)?['results'];
+  if (results is! List) return true;
+  var logged = 0;
+  for (var i = 0; i < results.length; i++) {
+    final r = results[i];
+    if (r is! Map) break;
+    if (r['status'] != 'completed') continue;
+    if (i >= stepKeys.length) return false;
+    final hasRow = _num(r['reps']) != null ||
+        _num(r['weight_kg']) != null ||
+        _num(r['duration_s']) != null;
+    if (!hasRow) {
+      if (changedSinceStart) return false;
+      continue;
+    }
+    if (logged >= loggedSets.length) return false;
+    final name = loggedSets[logged++]['exercise_name'];
+    if (normaliseExerciseName(name is String ? name : '') != stepKeys[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/// Whether the routine was saved after the session began. Two clocks are
+/// compared (the server stamps an edit, the phone a start), and an unreadable
+/// one counts as changed: the cost is a save-as-is that was not needed.
+bool gymRoutineChangedSince(Object? routineModifiedAt, Object? sessionStartedAt) {
+  final modified =
+      routineModifiedAt is String ? DateTime.tryParse(routineModifiedAt) : null;
+  final started =
+      sessionStartedAt is String ? DateTime.tryParse(sessionStartedAt) : null;
+  if (modified == null || started == null) return true;
+  return modified.isAfter(started);
+}
+
+/// A stored routine as the ordered per-set steps a session runs.
+List<RoutineStep> storedRoutineSteps(StoredRoutine r) => expandRoutineSteps(
+      PlannedRoutine(
+        title: r.title,
+        exercises: [
+          for (var p = 0; p < r.exercises.length; p++)
+            PlannedExercise(
+              exerciseName: r.exercises[p].exerciseName,
+              position: p,
+              supersetGroup: r.exercises[p].supersetGroup,
+              supersetOrder: r.exercises[p].supersetOrder,
+              sets: [
+                for (var i = 0; i < r.exercises[p].sets.length; i++)
+                  PlannedSet(
+                    setIndex: i,
+                    targetRepsMin: r.exercises[p].sets[i].targetRepsMin,
+                    targetRepsMax: r.exercises[p].sets[i].targetRepsMax,
+                    targetWeightKg: r.exercises[p].sets[i].targetWeightKg,
+                    targetPercent1rm: r.exercises[p].sets[i].targetPercent1rm,
+                    targetRpe: r.exercises[p].sets[i].targetRpe,
+                    setType: r.exercises[p].sets[i].setType,
+                    restS: r.exercises[p].sets[i].restS,
+                    targetDurationS: r.exercises[p].sets[i].targetDurationS,
+                    targetDistanceM: r.exercises[p].sets[i].targetDistanceM,
+                  ),
+              ],
+            ),
+        ],
+      ),
+    ).steps;

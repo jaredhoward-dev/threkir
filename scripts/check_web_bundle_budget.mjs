@@ -577,7 +577,16 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // across 700 files -> 2946 across 706; summed per file, chunks +30.0 (some of
 // it catalogue parts, which this budget leaves out), route nodes +6.2,
 // stylesheets +0.6, entry +0.1. 2946 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2952;
+// Raised for the connected-app foundations (PR #1685, issue #1684): editing a
+// saved gym routine, sessions that carry their own steps, and the policy text
+// for what a connected app may do. Route-level code only, no dependency change;
+// the largest chunk reads 301 KB. CI measured 2952 KB across 706 files on main
+// (run 51137150919), with no cover left, and 2965 across 709 on the branch (run
+// 51149765853). Per page, against the web@1.44.0 build: the routine editor
+// +2.2, its edit page +1.6 (new), the Privacy Policy +2.2, the health-data
+// notice +0.7, the data chunk +0.5, the session page +0.4, the routine page
+// +0.2; the rest is spread over shared chunks. 2965 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2971;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

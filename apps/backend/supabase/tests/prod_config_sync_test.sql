@@ -2,6 +2,9 @@
 -- 20271128002430, issue #1350, decisions § 2430):
 --   * private.apply_feature_flag creates, updates, or leaves a flag alone,
 --     and an unchanged flag writes nothing;
+--   * private.apply_feature_flag_state does the same for off / testers /
+--     everyone, a testers row keeps enabled false, the boolean form turns it
+--     off, and no other state is accepted (20280328100000, decisions § 3158);
 --   * private.arm_cron_url creates or updates the <fn>_url Vault entry by
 --     name, refuses without cron_secret, a function with no invoker, and a
 --     URL that is not that function's endpoint;
@@ -13,7 +16,7 @@
 
 begin;
 
-select plan(37);
+select plan(48);
 
 -- ── Feature flags ──
 
@@ -35,6 +38,32 @@ select isnt((select updated_at from private.feature_flags where name = 'pcs_test
 
 select throws_ok($$select private.apply_feature_flag('Bad-Name', true)$$, '22023', null, 'a malformed name is refused');
 select throws_ok($$select private.apply_feature_flag('pcs_test_flag', null)$$, '22023', null, 'a null value is refused');
+
+-- ── Feature flag states ──
+
+delete from private.feature_flags where name = 'pcs_state_flag';
+
+select is(private.apply_feature_flag_state('pcs_state_flag', 'testers'), 'created', 'a flag is created on for testers');
+select results_eq(
+  $$select enabled, testers from private.feature_flags where name = 'pcs_state_flag'$$,
+  $$values (false, true)$$,
+  'on for testers keeps enabled false, so a reader of enabled alone sees it off');
+select is(private.apply_feature_flag_state('pcs_state_flag', 'testers'), 'unchanged', 'the same state again is unchanged');
+select is(private.apply_feature_flag('pcs_state_flag', false), 'updated', 'the boolean form turns a testers flag off');
+select results_eq(
+  $$select enabled, testers from private.feature_flags where name = 'pcs_state_flag'$$,
+  $$values (false, false)$$,
+  'off clears testers');
+select private.apply_feature_flag_state('pcs_state_flag', 'testers');
+select is(private.apply_feature_flag_state('pcs_state_flag', 'everyone'), 'updated', 'testers to everyone updates');
+select results_eq(
+  $$select enabled, testers from private.feature_flags where name = 'pcs_state_flag'$$,
+  $$values (true, false)$$,
+  'everyone is enabled alone');
+select throws_ok($$update private.feature_flags set testers = true where name = 'pcs_state_flag'$$, '23514', null,
+  'a row is never on for both');
+select throws_ok($$select private.apply_feature_flag_state('pcs_state_flag', 'on')$$, '22023', null, 'an unknown state is refused');
+select throws_ok($$select private.apply_feature_flag_state('pcs_state_flag', null)$$, '22023', null, 'a null state is refused');
 
 -- ── Cron URL entries ──
 
@@ -107,6 +136,13 @@ select throws_ok($$update private.ops_task_runs set sha256 = repeat('c', 64) whe
   '55000', null, 'a recorded sha256 is never rewritten');
 
 -- ── No client role ──
+
+select is(
+  array(select r from unnest(array['anon', 'authenticated', 'mcp_connector', 'service_role']) r
+         where has_function_privilege(r, 'private.apply_feature_flag_state(text, text)', 'execute')
+         order by r),
+  array['service_role'],
+  'only service_role sets a flag''s state');
 
 select ok(
   not has_function_privilege('authenticated', 'private.apply_feature_flag(text, boolean)', 'execute')

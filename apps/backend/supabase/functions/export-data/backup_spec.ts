@@ -75,6 +75,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	user_follows: 'follower_id,followee_id',
 	user_settings: 'user_id',
 	water_intake: 'user_id,day',
+	run_deletions: 'user_id,run_id',
 };
 
 export function orderForTable(table: string): string {
@@ -559,6 +560,9 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		{ entry: 'food_log.json', table: 'food_log', filter: uidEq, select: '*' },
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{ entry: 'water_intake.json', table: 'water_intake', filter: uidEq, select: '*' },
+		// run_deletions — ids of the runs deleted from the account in the last
+		// year and when (migration 20280329100000).
+		{ entry: 'run_deletions.json', table: 'run_deletions', filter: uidEq, select: '*' },
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no

@@ -15,6 +15,7 @@ import 'direct_messages.dart';
 import 'effort_rank.dart';
 import 'live_overlay.dart';
 import 'route_delete.dart';
+import 'run_delete.dart';
 import 'segments_rank.dart';
 import 'smoothed_sidecar.dart';
 
@@ -129,6 +130,15 @@ class DistanceRecomputeRefused implements Exception {
   @override
   String toString() => 'DistanceRecomputeRefused(${reason.name})';
 }
+/// The server kept a gym routine it was asked to delete, because it is not
+/// this user's to delete.
+class GymRoutineDeleteRefused implements Exception {
+  const GymRoutineDeleteRefused(this.routineId);
+  final String routineId;
+  @override
+  String toString() => 'GymRoutineDeleteRefused($routineId)';
+}
+
 
 class ApiClient {
   /// Custom-scheme deep link GoTrue redirects the signup-confirmation /
@@ -1731,35 +1741,54 @@ class ApiClient {
         blocked: Map.unmodifiable(blocked),
       );
 
-  /// Delete a run from the backend, including its gzipped track file
-  /// and every attached photo's bytes in Storage.
+  /// Delete a run of the caller's: its files, then its row, from the id alone,
+  /// so a queued delete does all of it even when the phone holds no copy.
   ///
-  /// The DB cascade kills `run_photos` rows when the run is gone, but
-  /// the bytes orphan in the `run-photos` bucket and pay for storage
-  /// indefinitely. Visibility-wise the orphans become unreachable
-  /// (the Storage SELECT policy joins through `run_photos` — without
-  /// a matching row the policy denies access), but the bucket-cost
-  /// concern stays. Sweep them here. Audit/storage Medium fix.
-  Future<void> deleteRun(Run run) async {
+  /// [stillWanted] is asked before each step. False stops it there, with a
+  /// [RunDeleteWithdrawnException]: the runner has kept the run.
+  ///
+  /// Throws a [RunDeleteRefusedException] when the account changed on the way or
+  /// the run is still there after a delete that removed nothing.
+  Future<void> deleteRunById(
+    String runId, {
+    bool Function()? stillWanted,
+  }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    // Between two requests the runner can sign out, and the rest would go as
+    // nobody, or as the next account.
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw RunDeleteRefusedException(runId);
+      }
+    }
 
-    // The track, and the job_worker's map-matched track and smoothed-position
-    // sidecar, whose bytes the row cascade never reaches (removing a path that
-    // is not there is a no-op).
-    final trackPath = run.metadata?['track_url'] as String?;
+    void step() {
+      sameUser();
+      if (stillWanted != null && !stillWanted()) {
+        throw const RunDeleteWithdrawnException();
+      }
+    }
+
+    // The track, the indoor heart rate, and the job_worker's map-matched track
+    // and smoothed-position sidecar, whose bytes the row cascade never reaches
+    // (removing a path that is not there is a no-op). The row can name no other
+    // path (runs_track_url_path_shape, runs_hr_series_url_path_shape).
     final runPaths = [
-      if (trackPath != null && trackPath.isNotEmpty) trackPath,
-      smoothedSidecarPath(userId, run.id),
-      '$userId/${run.id}.matched.json.gz',
+      _trackPath(userId, runId),
+      '$userId/$runId.hr.json.gz',
+      smoothedSidecarPath(userId, runId),
+      '$userId/$runId.matched.json.gz',
     ];
+    step();
     try {
-      _storedTracks.remove(_trackPath(userId, run.id));
+      _storedTracks.remove(_trackPath(userId, runId));
       await _client.storage.from(StorageBuckets.runs).remove(runPaths);
     } catch (e) {
       // Best-effort — the row delete is more important than the file cleanup.
     }
 
+    step();
     try {
       // Sweep both the original upload AND the worker-generated
       // 512-wide thumbnail. Until the audit/storage pass landed,
@@ -1772,7 +1801,7 @@ class ApiClient {
           .select(
             '${RunPhotoRow.colStoragePath}, ${RunPhotoRow.colThumb512Path}',
           )
-          .eq(RunPhotoRow.colRunId, run.id);
+          .eq(RunPhotoRow.colRunId, runId);
       final paths = <String>[];
       for (final row in photoRows) {
         final storage = row[RunPhotoRow.colStoragePath] as String?;
@@ -1781,8 +1810,13 @@ class ApiClient {
         if (thumb != null && thumb.isNotEmpty) paths.add(thumb);
       }
       if (paths.isNotEmpty) {
+        step();
         await _client.storage.from(StorageBuckets.runPhotos).remove(paths);
       }
+    } on RunDeleteWithdrawnException {
+      rethrow;
+    } on RunDeleteRefusedException {
+      rethrow;
     } catch (e) {
       // Same best-effort posture as the track sweep above. Orphan
       // photo bytes don't leak data after the row cascade — the
@@ -1790,19 +1824,22 @@ class ApiClient {
       // until manually swept.
     }
 
-    await _client.from(RunRow.table).delete().eq(RunRow.colId, run.id);
-  }
-
-  /// Delete a run from the backend by id only — used by the SyncService
-  /// retry path for runs the user already removed locally (so the full
-  /// `Run` object is no longer available). Skips the Storage cleanup
-  /// because the track url isn't known here; an orphan track file is a
-  /// far smaller blast-radius than a phantom row that re-appears on
-  /// next sync.
-  Future<void> deleteRunById(String runId) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw Exception('Not authenticated');
-    await _client.from(RunRow.table).delete().eq(RunRow.colId, runId);
+    step();
+    final removed = await _client
+        .from(RunRow.table)
+        .delete()
+        .eq(RunRow.colId, runId)
+        .select(RunRow.colId);
+    if (removed.isNotEmpty) return;
+    // Nothing removed: gone already or never uploaded, unless it can still be
+    // read, or the session ended on the way and nobody could have read it.
+    final still = await _client
+        .from(RunRow.table)
+        .select(RunRow.colId)
+        .eq(RunRow.colId, runId)
+        .maybeSingle();
+    sameUser();
+    if (still != null) throw RunDeleteRefusedException(runId);
   }
 
   /// Fetch a single owned run by id, as a full domain [Run]. RLS scopes the
@@ -2167,6 +2204,51 @@ class ApiClient {
   static const List<KeysetKey> _runsModifiedOrder = [
     KeysetKey(RunRow.colUpdatedAt, ascending: true, nullsFirst: false),
     KeysetKey(RunRow.colId, ascending: true, nullsFirst: false),
+  ];
+
+  /// How far behind its cursor [getRunDeletionsSince] re-reads. A record is
+  /// stamped while its delete is still uncommitted, so a long delete (a bulk
+  /// repair) can land behind a cursor a later, shorter one already moved. A
+  /// day is far past any transaction, and the ids read twice drop nothing.
+  static const Duration runDeletionsOverlap = Duration(days: 1);
+
+  /// The ids of the caller's runs the server deleted later than [cursor] minus
+  /// [runDeletionsOverlap], and the cursor to pass next time (decisions
+  /// § 3160).
+  ///
+  /// The cursor is the newest `deleted_at` the server sent, never a device
+  /// clock, and [cursor] itself when nothing came back. A null [cursor] walks
+  /// everything the server still holds, a year. The record says a run was
+  /// deleted, not that it is still gone: a caller about to remove something
+  /// checks that too.
+  Future<({Set<String> ids, DateTime? cursor})> getRunDeletionsSince(
+    DateTime? cursor,
+  ) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final from =
+        cursor?.toUtc().subtract(runDeletionsOverlap).toIso8601String();
+    final rows = await _walk(_runDeletionsOrder, () {
+      final q = _client
+          .from(RunDeletionRow.table)
+          .select('${RunDeletionRow.colRunId}, ${RunDeletionRow.colDeletedAt}')
+          .eq(RunDeletionRow.colUserId, userId);
+      return from == null ? q : q.gt(RunDeletionRow.colDeletedAt, from);
+    });
+    var next = cursor;
+    for (final row in rows) {
+      final at = parseIsoStrictValue(row[RunDeletionRow.colDeletedAt]);
+      if (at != null && (next == null || at.isAfter(next))) next = at;
+    }
+    return (
+      ids: {for (final r in rows) r[RunDeletionRow.colRunId] as String},
+      cursor: next,
+    );
+  }
+
+  static const List<KeysetKey> _runDeletionsOrder = [
+    KeysetKey(RunDeletionRow.colDeletedAt, ascending: true, nullsFirst: false),
+    KeysetKey(RunDeletionRow.colRunId, ascending: true, nullsFirst: false),
   ];
 
   /// The signed-in user's runs among [ids], as track-less [Run]s like
@@ -9848,8 +9930,23 @@ class ApiClient {
   /// Delete a routine; exercises + sets cascade via FK (migration
   /// 20270101_001). Logged gym_workouts are untouched (the plan→log link is a
   /// metadata string, not an FK).
+  ///
+  /// Row security answers a delete it refuses with success and no rows, so an
+  /// empty answer is checked: a routine still there throws
+  /// [GymRoutineDeleteRefused], and one already gone is what was asked for.
   Future<void> deleteGymRoutine(String id) async {
-    await _client.from(GymRoutineRow.table).delete().eq(GymRoutineRow.colId, id);
+    final removed = await _client
+        .from(GymRoutineRow.table)
+        .delete()
+        .eq(GymRoutineRow.colId, id)
+        .select(GymRoutineRow.colId);
+    if (removed.isNotEmpty) return;
+    final still = await _client
+        .from(GymRoutineRow.table)
+        .select(GymRoutineRow.colId)
+        .eq(GymRoutineRow.colId, id)
+        .maybeSingle();
+    if (still != null) throw GymRoutineDeleteRefused(id);
   }
 
   /// Club-owned gym routines published as templates (`gym_routines.club_id`

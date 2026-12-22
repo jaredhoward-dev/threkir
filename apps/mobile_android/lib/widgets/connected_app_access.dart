@@ -11,6 +11,8 @@ List<(String heading, List<String> lines)> connectedAppAccess(
     [
       (l10n.connectedAppsCanHeading, [
         l10n.connectedAppsCanRuns,
+        l10n.connectedAppsCanRunNotes,
+        l10n.connectedAppsCanMore,
         l10n.connectedAppsCanWeekly,
         l10n.connectedAppsCanPlan,
         l10n.connectedAppsCanRaces,
@@ -20,18 +22,25 @@ List<(String heading, List<String> lines)> connectedAppAccess(
         l10n.connectedAppsCanGym,
         l10n.connectedAppsCanSessionCheckin,
         l10n.connectedAppsCanFoodLog,
+        l10n.connectedAppsCanMoreHealth,
       ]),
       (l10n.connectedAppsChangeHeading, [
         l10n.connectedAppsChangeSessionPlans,
         l10n.connectedAppsChangeGymRoutines,
+        l10n.connectedAppsChangeGymWorkouts,
         l10n.connectedAppsChangeFoodLog,
+        l10n.connectedAppsChangeBodyWeight,
+        l10n.connectedAppsChangeNutrition,
         l10n.connectedAppsChangeTraining,
+        l10n.connectedAppsChangePlanUpkeep,
         l10n.connectedAppsChangeGoals,
+        l10n.connectedAppsChangeGear,
       ]),
       (l10n.connectedAppsCannotHeading, [
         l10n.connectedAppsCannotTracks,
         l10n.connectedAppsCannotHeartRate,
         l10n.connectedAppsCannotHealth,
+        l10n.connectedAppsCannotEditOwn,
         l10n.connectedAppsCannotChange,
       ]),
     ];
