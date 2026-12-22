@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -27,6 +29,42 @@ Future<bool?> healthDataConsented(ApiClient? api) async {
   }
 }
 
+/// Keep each answer the server gives about health-data consent on the phone,
+/// for [ensureFoodLogConsent] after a cold start with no signal.
+void rememberHealthConsentAnswers(Preferences preferences) {
+  ApiClient.onHealthDataConsentAnswer = (userId, consented) {
+    unawaited(preferences
+        .recordHealthConsentAnswer(userId, consented)
+        .catchError((Object e) {
+      debugPrint('health consent answer not kept: $e');
+    }));
+  };
+}
+
+/// How long the food form waits for the server when this phone already holds a
+/// yes. Offline, the client's own retries hold the read for seven to ten.
+const _rememberedConsentWait = Duration(seconds: 3);
+
+/// Whether food may be logged now: the server's answer, or when it cannot be
+/// read the last one it gave this account (decisions § 3164). No answer ever
+/// read is a no. Only the food log uses this: its rows wait on the phone and
+/// the database still refuses them without consent. The other callers of
+/// [healthDataConsented] have their own rule for an unknown answer.
+Future<bool> _foodLogConsented(
+    ApiClient? api, Preferences? preferences) async {
+  final prefs = preferences ?? activePreferences;
+  bool remembered() {
+    final userId = api?.userId;
+    return userId != null && (prefs?.healthConsentOnRecord(userId) ?? false);
+  }
+
+  final read = healthDataConsented(api);
+  if (!remembered()) return await read == true;
+  final answer =
+      await read.timeout(_rememberedConsentWait, onTimeout: () => null);
+  return answer ?? remembered();
+}
+
 /// Opens the screen where health-data consent is given (Body metrics).
 Future<void> openHealthConsent(
   BuildContext context, {
@@ -52,10 +90,10 @@ Future<void> openHealthConsent(
 // tap in it would stack a second dialog; one ask is open at a time.
 final _consentFlight = SingleFlight();
 
-/// True when food may be logged now. Without consent on record it explains
-/// why, offers the consent screen, and checks again on the way back; nothing
-/// is stored unless consent is then on record. A call while another is still
-/// asking returns false.
+/// True when food may be logged now. Without consent on record, or an earlier
+/// yes to go on when the server cannot be asked, it explains why, offers the
+/// consent screen, and checks again on the way back; nothing is stored unless
+/// that check then passes. A call while another is still asking returns false.
 Future<bool> ensureFoodLogConsent(
   BuildContext context, {
   required ApiClient? api,
@@ -76,7 +114,7 @@ Future<bool> _askFoodLogConsent(
   required SettingsSyncService? settingsSync,
   required Preferences? preferences,
 }) async {
-  if (await healthDataConsented(api) == true) return true;
+  if (await _foodLogConsented(api, preferences)) return true;
   if (!context.mounted) return false;
   final l10n = AppLocalizations.of(context);
   final give = await showDialog<bool>(
@@ -103,7 +141,7 @@ Future<bool> _askFoodLogConsent(
   if (!give || !context.mounted) return false;
   await openHealthConsent(context,
       api: api, settingsSync: settingsSync, preferences: preferences);
-  return await healthDataConsented(api) == true;
+  return _foodLogConsented(api, preferences);
 }
 
 /// The note under a finished run or an import whose heart rate was not kept,

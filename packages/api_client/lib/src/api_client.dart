@@ -210,6 +210,22 @@ class ApiClient {
     }
   }
 
+  /// Called with the server's answer to whether [userId] has health-data
+  /// consent, each time one is read, granted or withdrawn; null when the last
+  /// answer stopped standing and no new one is known. The mobile food log
+  /// keeps it for a cold start with no signal (decisions § 3164). A read that
+  /// a withdrawal, a grant or an account change overtook is not reported.
+  static void Function(String userId, bool? consented)?
+      onHealthDataConsentAnswer;
+
+  static void _notifyHealthDataConsentAnswer(String userId, bool? consented) {
+    try {
+      onHealthDataConsentAnswer?.call(userId, consented);
+    } catch (e) {
+      debugPrint('ApiClient.onHealthDataConsentAnswer listener failed: $e');
+    }
+  }
+
   /// Default constructor — uses the global `Supabase.instance.client`.
   /// Every production callsite uses this form.
   ///
@@ -4733,9 +4749,19 @@ class ApiClient {
   /// the `get_my_profile()` SECURITY DEFINER RPC because those columns
   /// are revoked from direct SELECT (migration 20260707_001).
   Future<UserProfileRow?> fetchMyProfile() async {
+    final uid = _client.auth.currentUser?.id;
+    final epoch = _healthConsentEpoch;
     final row = profileRowFrom(
         await _client.rpc('get_my_profile', params: const {}, get: true));
-    return row == null ? null : UserProfileRow.fromJson(row);
+    final profile = row == null ? null : UserProfileRow.fromJson(row);
+    if (uid != null &&
+        uid == _client.auth.currentUser?.id &&
+        epoch == _healthConsentEpoch) {
+      final consented = profile?.healthDataConsentAt != null;
+      if (!consented) _healthConsentMemo = null;
+      _notifyHealthDataConsentAnswer(uid, consented);
+    }
+    return profile;
   }
 
   /// The caller's row out of a `get_my_profile()` response, or null when
@@ -10449,13 +10475,17 @@ class ApiClient {
   /// behind this. Returns the effective (original-if-already-set)
   /// timestamp.
   Future<DateTime?> grantHealthDataConsent() async {
-    if (_client.auth.currentUser?.id == null) {
-      throw StateError('not signed in');
-    }
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) throw StateError('not signed in');
     forgetHealthDataConsent();
+    final epoch = _healthConsentEpoch;
     final res = await _client.rpc('grant_health_data_consent');
     if (res is! String) return null;
-    return parseIsoStrict(res);
+    final stamp = parseIsoStrict(res);
+    if (uid == _client.auth.currentUser?.id && epoch == _healthConsentEpoch) {
+      _notifyHealthDataConsentAnswer(uid, true);
+    }
+    return stamp;
   }
 
   /// Withdraw health-data consent (GDPR Art 7(3)) via the
@@ -10470,13 +10500,19 @@ class ApiClient {
   /// afterwards). The caller still clears the Art 9 prefs-bag DOB mirror.
   /// Server-side insert-or-update, so a missing client-provisioned profile
   /// row can't turn the withdrawal into a 0-row silent no-op; throws on a
-  /// missing session for the same reason.
+  /// missing session for the same reason. The remembered answer goes before
+  /// the call, so it is gone even when the call fails, and again after it, so
+  /// a read that was out meanwhile cannot bring it back.
   Future<void> withdrawHealthDataConsent() async {
     if (_client.auth.currentUser?.id == null) {
       throw StateError('not signed in');
     }
     forgetHealthDataConsent();
-    await _client.rpc('withdraw_health_data_consent');
+    try {
+      await _client.rpc('withdraw_health_data_consent');
+    } finally {
+      forgetHealthDataConsent();
+    }
   }
 
   /// Whether the signed-in runner has health-data consent on record, read
@@ -10495,6 +10531,7 @@ class ApiClient {
         DateTime.now().difference(memo.at) < _healthConsentMemoTtl) {
       return memo.consented;
     }
+    final epoch = _healthConsentEpoch;
     final bool consented;
     try {
       consented = (await fetchMyProfile())?.healthDataConsentAt != null;
@@ -10504,12 +10541,26 @@ class ApiClient {
       if (memo != null && memo.userId == uid) return memo.consented;
       rethrow;
     }
-    _healthConsentMemo = (userId: uid, consented: consented, at: DateTime.now());
+    if (epoch == _healthConsentEpoch) {
+      _healthConsentMemo =
+          (userId: uid, consented: consented, at: DateTime.now());
+    }
     return consented;
   }
 
-  /// Drop the remembered answer of [fetchHealthDataConsented].
-  void forgetHealthDataConsent() => _healthConsentMemo = null;
+  /// Drop the remembered answer of [fetchHealthDataConsented], here and in
+  /// [onHealthDataConsentAnswer]'s listener.
+  void forgetHealthDataConsent() {
+    _healthConsentMemo = null;
+    _healthConsentEpoch++;
+    final uid = _client.auth.currentUser?.id;
+    if (uid != null) _notifyHealthDataConsentAnswer(uid, null);
+  }
+
+  /// Moves on every grant and withdrawal, so a profile read begun before one
+  /// is not taken as the answer after it. Static because the memory it guards
+  /// outlives any one client.
+  static int _healthConsentEpoch = 0;
 
   ({String userId, bool consented, DateTime at})? _healthConsentMemo;
   static const Duration _healthConsentMemoTtl = Duration(seconds: 30);
