@@ -2647,15 +2647,11 @@ class SocialService extends ChangeNotifier {
         .eq('instance_start', instanceStartKey(instance));
   }
 
-  /// Instance starts of this event's CANCELLED occurrences
-  /// (`event_exceptions`, migration `20261019_001`). Mirrors web's
-  /// `fetchEventExceptions`: without it a cancelled occurrence stayed
-  /// selectable in the picker and RSVP-able, with nothing telling the member
-  /// it was called off. Fails closed to "none cancelled" — a read error must
-  /// not hide a live occurrence.
   /// Whether the viewer answered going to [instance] and it was not called
   /// off. The event reads carry the answer for the next occurrence only;
-  /// this is the one that has already started.
+  /// this is the one that has already started. Throws when either read
+  /// fails: a caller acting on the answer must not take "could not read the
+  /// cancellations" for "not called off".
   Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
     final uid = _uid;
     if (uid == null) return false;
@@ -2667,23 +2663,33 @@ class SocialService extends ChangeNotifier {
           .eq('user_id', uid)
           .eq('instance_start', instanceStartKey(instance))
           .maybeSingle(),
-      fetchCancelledInstances(eventId),
+      _readCancelledInstances(eventId),
     ).wait;
     return row?['status'] == 'going' && !cancelled.contains(instance.toUtc());
   }
 
+  Future<Set<DateTime>> _readCancelledInstances(String eventId) async {
+    final rows = await _c
+        .from('event_exceptions')
+        .select('instance_start')
+        .eq('event_id', eventId);
+    final out = <DateTime>{};
+    for (final r in (rows as List)) {
+      final at = parseIsoStrictValue((r as Map)['instance_start']);
+      if (at != null) out.add(at.toUtc());
+    }
+    return out;
+  }
+
+  /// Instance starts of this event's CANCELLED occurrences
+  /// (`event_exceptions`, migration `20261019_001`). Mirrors web's
+  /// `fetchEventExceptions`: without it a cancelled occurrence stayed
+  /// selectable in the picker and RSVP-able, with nothing telling the member
+  /// it was called off. Fails closed to "none cancelled" — a read error must
+  /// not hide a live occurrence.
   Future<Set<DateTime>> fetchCancelledInstances(String eventId) async {
     try {
-      final rows = await _c
-          .from('event_exceptions')
-          .select('instance_start')
-          .eq('event_id', eventId);
-      final out = <DateTime>{};
-      for (final r in (rows as List)) {
-        final at = parseIsoStrictValue((r as Map)['instance_start']);
-        if (at != null) out.add(at.toUtc());
-      }
-      return out;
+      return await _readCancelledInstances(eventId);
     } catch (e) {
       debugPrint('fetchCancelledInstances failed for $eventId: $e');
       return const <DateTime>{};

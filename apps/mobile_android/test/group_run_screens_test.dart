@@ -58,10 +58,13 @@ class _Social extends SocialService {
 
   /// What the read of the already-started occurrence answers.
   bool goingStarted = false;
+  bool goingStartedFails = false;
 
   @override
-  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async =>
-      goingStarted;
+  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
+    if (goingStartedFails) throw StateError('cancellations unreadable');
+    return goingStarted;
+  }
 
   @override
   Future<List<EventCourseTime>> fetchEventCourseTimes(
@@ -443,9 +446,11 @@ void main() {
       Duration startsIn = const Duration(days: 2),
       bool live = true,
       bool goingStarted = false,
+      bool goingStartedFails = false,
     }) async {
       final social = page(viewer: 'stranger-1')
         ..goingStarted = goingStarted
+        ..goingStartedFails = goingStartedFails
         ..event = _run(
           viewerRsvp: viewerRsvp,
           parkCourse: course(status),
@@ -514,6 +519,19 @@ void main() {
           status: 'open',
           startsIn: const Duration(minutes: -10),
           live: false);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets('ten minutes after the start, a going read that fails (its '
+        'cancellations could not be read) leaves the run off', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(minutes: -10),
+          live: false,
+          goingStarted: true,
+          goingStartedFails: true);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
       expect(runButton, findsNothing);
     });
 
