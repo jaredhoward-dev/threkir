@@ -258,11 +258,10 @@ void main() {
     expect(routeCount(tester), 1);
   });
 
-  // The hub owns the strip and the one FAB, as Social does: a tab body keeps
-  // its secondary actions in its own control row, hands its primary action to
-  // the hub, and draws no app bar of its own (issue #1374).
-  testWidgets('the hub owns the only app bar and the FAB; each tab keeps its '
-      'secondary actions', (tester) async {
+  // The hub owns the strip and the ⋮: a tab body hands it every action and
+  // draws no app bar of its own (issue #1374, decisions § 3162).
+  testWidgets('the hub owns the only app bar, and each tab\'s actions are in '
+      'its ⋮', (tester) async {
     await pump(tester, runs: [runRow('r1')], storedPrefs: const {});
     await openTab(tester, 'Races & courses');
     expect(find.byType(AppBar), findsOneWidget);
@@ -276,34 +275,25 @@ void main() {
 
     await openTab(tester, 'Routes');
     expect(find.byType(AppBar), findsOneWidget);
-    expect(find.widgetWithText(FloatingActionButton, 'Import'), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byType(RoutesScreen),
-            matching: find.byType(FloatingActionButton)),
-        findsNothing,
-        reason: 'the FAB is the hub\'s, not drawn inside the tab');
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byKey(const Key('hub-menu')), findsOneWidget);
 
-    // Explore has no primary action, and Explore segments keeps the Park
-    // courses link on its map. The view menu switches both (decisions § 2611).
     Future<void> pick(String view) async {
-      await tester.tap(find.byKey(const ValueKey('routes-view-menu')).hitTestable().first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(find.byKey(ValueKey('routes-view-menu-$view')));
+      await tester
+          .tap(find.byKey(ValueKey('tab-view-$view')).hitTestable().first);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
     }
 
     await pick('routes');
-    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byKey(const Key('hub-menu')), findsNothing,
+        reason: 'Mine\'s Build and Import do not follow to Explore');
     await pick('segments');
     expect(find.byType(AppBar), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byType(GlobalSegmentsScreen),
-            matching: find.byKey(const Key('segments-parks-link'))),
-        findsOneWidget);
+    await tester.tap(find.byKey(const Key('hub-menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('segments-parks-link')), findsOneWidget);
   });
 
   // A link from elsewhere (a notification, the Run page, the Coach) reaches
@@ -350,6 +340,9 @@ void main() {
         selectedTab: selected,
         views: views);
     await openTab(tester, 'Routes');
+    await tester.tap(find.byKey(const Key('hub-menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.byKey(const Key('segments-parks-link')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -396,11 +389,6 @@ void main() {
         fitnessHubTabs(gymShown: false, nutritionShown: false)
             .indexOf(FitnessTab.routes));
     expect(find.byType(GlobalSegmentsScreen), findsOneWidget);
-    expect(
-        find.descendant(
-            of: find.byType(GlobalSegmentsScreen),
-            matching: find.text('Explore segments')),
-        findsOneWidget);
     expect(routeCount(tester), 1);
   });
 
@@ -566,10 +554,9 @@ void main() {
   // Before this, the add affordance moved as you walked the strip — a
   // bottom-right FAB on History and Runs, a top-right glyph on Gym and
   // Nutrition — and on History it sat beside the shell's centre Log button
-  // opening the same run / lift / meal picker. Now each modality tab carries
-  // one FAB and the cross-modal History tab defers to the shell.
-  testWidgets('every modality tab puts its add in the same place; History '
-      'defers to the shell, and Runs keeps its past-run add in the ⋮',
+  // opening the same run / lift / meal picker. Now each modality tab keeps
+  // its add in the ⋮ and the cross-modal History tab has none.
+  testWidgets('every modality tab puts its add in the ⋮; History has none',
       (tester) async {
     await pump(tester, runs: [runRow('r1')]);
     expect(find.byType(FloatingActionButton), findsNothing);
@@ -583,8 +570,8 @@ void main() {
     expect(find.byKey(const Key('runsMenuAddRun')), findsNothing);
 
     await openTab(tester, 'Gym');
-    expect(find.byType(FloatingActionButton), findsOneWidget);
-    // And no second add hiding in the toolbar it used to live in.
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.byKey(const Key('hub-menu')), findsOneWidget);
     expect(
       find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.add)),
       findsNothing,

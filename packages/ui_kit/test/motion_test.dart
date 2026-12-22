@@ -70,14 +70,13 @@ void main() {
       expect(AppMotion.standard, lessThan(AppMotion.pulse));
     });
 
-    test('the curve set is the four that ship, all distinct', () {
+    test('the curve set is the three that ship, all distinct', () {
       final curves = <Curve>{
         AppMotion.curveStandard,
         AppMotion.curveEmphasised,
-        AppMotion.curveOvershoot,
         AppMotion.curveLinear,
       };
-      expect(curves, hasLength(4));
+      expect(curves, hasLength(3));
       // The linear rung must genuinely not ease — a data tween that eases
       // makes a steady-pace runner's dot accelerate and brake every fix.
       expect(AppMotion.curveLinear.transform(0.25), closeTo(0.25, 1e-9));
@@ -85,8 +84,6 @@ void main() {
       expect(AppMotion.curveStandard.transform(0.25),
           greaterThan(0.25),
           reason: 'easeOut must front-load');
-      // Overshoot is the one curve that leaves the unit interval.
-      expect(AppMotion.curveOvershoot.transform(0.7), greaterThan(1.0));
     });
   });
 

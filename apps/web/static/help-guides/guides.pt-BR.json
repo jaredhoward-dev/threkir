@@ -984,7 +984,7 @@
           },
           {
             "type": "p",
-            "text": "No app do celular, abra a tela de academia e toque em **Rotinas** e depois em **Nova rotina**."
+            "text": "No app do celular, abra **Fitness**, escolha a aba **Academia**, toque em **Rotinas de academia** e depois escolha **Nova rotina** no menu ⋮."
           }
         ]
       },
@@ -3939,7 +3939,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra **Fitness**, escolha a aba **Nutrição** e toque no botão da câmera, **Registrar a partir de uma foto**.",
+              "Abra **Fitness**, escolha a aba **Nutrição**, abra o menu ⋮ e toque em **Registrar a partir de uma foto**.",
               "Toque em **Tirar foto** ou **Escolher foto**.",
               "Adicione uma **Observação (opcional)** se ajudar e toque em **Estimar**."
             ]
@@ -4362,7 +4362,7 @@
           {
             "type": "steps",
             "items": [
-              "Toque no botão grande no meio da barra inferior. Ele mostra **Correr**, ou **Registrar** se você ativou academia ou nutrição; nesse caso, escolha **Registrar corrida**.",
+              "Toque no botão grande no meio da barra inferior. Ele tem o nome da sua atividade padrão, por exemplo **Corrida**, e abre a página de corrida.",
               "Toque em **INICIAR**. Na primeira vez, o celular pede acesso à localização: permita, senão a corrida grava só o tempo, sem distância nem mapa.",
               "Uma contagem regressiva de três segundos corre enquanto o GPS se prepara, e então o cronômetro começa."
             ]

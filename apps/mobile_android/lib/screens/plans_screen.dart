@@ -16,8 +16,7 @@ import 'package:ui_kit/ui_kit.dart'
         HubTabBody,
         ListCard,
         ListSummary,
-        LoadingState,
-        PrimaryAction;
+        LoadingState;
 
 import '../plan_app_change_api.dart';
 import '../widgets/plan_app_changes.dart';
@@ -313,10 +312,16 @@ class _PlansScreenState extends State<PlansScreen> {
     }
     return HubTabBody(
       title: l10n.runSurfaceTabPlans,
-      // A second way to get a plan, as on web, so it is behind the ⋮ rather
-      // than a tab or a second primary button; with no plans it is a labelled
-      // button under the starters, where a runner looking for a plan is.
+      // With no plans the library is a labelled button under the starters
+      // instead, where a runner looking for a plan is.
       menu: [
+        HubMenuItem(
+          itemKey: const ValueKey('plans-new-plan'),
+          label: l10n.plansNewPlan,
+          description: l10n.plansNewPlanDescription,
+          icon: Icons.add,
+          onSelected: _openNewPlan,
+        ),
         if (_plans.isNotEmpty)
           HubMenuItem(
             itemKey: const ValueKey('plans-browse-library'),
@@ -326,11 +331,6 @@ class _PlansScreenState extends State<PlansScreen> {
             onSelected: _openLibrary,
           ),
       ],
-      primary: PrimaryAction(
-        label: l10n.plansNewPlan,
-        icon: Icons.add,
-        onPressed: _openNewPlan,
-      ),
       filters: _plans.isEmpty ? null : _filterBar(l10n),
       onRefresh: () => pullToRefresh(_load),
       body: AsyncView<List<TrainingPlanRow>>(
@@ -355,6 +355,12 @@ class _PlansScreenState extends State<PlansScreen> {
                 onPick: _createStarter,
               ),
               const SizedBox(height: AppSpace.sm),
+              TextButton.icon(
+                key: const ValueKey('plans-empty-new-plan'),
+                onPressed: _openNewPlan,
+                icon: const Icon(Icons.add),
+                label: Text(l10n.plansNewPlan),
+              ),
               TextButton.icon(
                 key: const ValueKey('plans-empty-browse-library'),
                 onPressed: _openLibrary,
@@ -416,7 +422,7 @@ class _PlansScreenState extends State<PlansScreen> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppInsets.pageTop,
-          AppInsets.gutter, fabScrollClearance(context)),
+          AppInsets.gutter, listEndClearance(context)),
       itemCount: shown.length + 1,
       separatorBuilder: (_, i) =>
           SizedBox(height: i == 0 ? 0 : AppInsets.itemGap),

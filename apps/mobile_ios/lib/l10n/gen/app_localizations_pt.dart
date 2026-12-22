@@ -1366,12 +1366,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get navSettings => 'Config.';
 
   @override
-  String get navLog => 'Registar';
-
-  @override
-  String get logA11yLabel => 'Registar uma atividade';
-
-  @override
   String get navStartRun => 'Correr';
 
   @override
@@ -1403,9 +1397,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'O Ginásio passou a ser mostrado';
-
-  @override
-  String get logModalityShownNutrition => 'A Nutrição passou a ser mostrada';
 
   @override
   String get navRecording => 'A gravar';
@@ -1567,29 +1558,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível guardar o seu perfil. Tente novamente.';
 
   @override
-  String get logSheetTitle => 'Registar';
-
-  @override
-  String get logRun => 'Registar corrida';
-
-  @override
-  String get logLift => 'Registar musculação';
-
-  @override
-  String get logFood => 'Registar comida';
-
-  @override
-  String get prefsKeepRunPrimary => 'Corrida como ação principal';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Toque no botão central para iniciar uma corrida. Já fica ativo enquanto Ginásio e Nutrição estiverem ocultos; manter premido abre sempre o menu de registo';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'Ativo enquanto Ginásio e Nutrição estiverem ocultos. Mostre um deles para escolher';
-
-  @override
   String get prefsSectionModalities => 'Ginásio e nutrição';
 
   @override
@@ -1597,7 +1565,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsShowGymSubtitle =>
-      'Adiciona o separador Ginásio, «Registar musculação» e os seus treinos no Início';
+      'Adiciona o separador Ginásio, «Registar treino» e os seus treinos no Início';
 
   @override
   String get prefsShowNutrition => 'Mostrar Nutrição';
@@ -3305,9 +3273,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'Registar corrida, treino ou refeição';
-
-  @override
   String historyLoadMore(int count) {
     return 'Carregar mais $count';
   }
@@ -3365,10 +3330,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'Ainda não há corridas';
-
-  @override
-  String get historyEmptyBody =>
-      'Toque em Registar para gravar uma corrida ou adicione uma que já tenha feito';
 
   @override
   String get historyFilterAll => 'Todas';
@@ -4373,6 +4334,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routesBuild => 'Criar';
+
+  @override
+  String get routesBuildDescription => 'Desenhar uma rota no mapa';
 
   @override
   String get routesImport => 'Importar';
@@ -7379,6 +7343,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get plansNewPlan => 'Novo plano';
+
+  @override
+  String get plansNewPlanDescription => 'Treino para uma prova ou um objetivo';
 
   @override
   String plansDeleteTitle(String name) {
@@ -13953,6 +13920,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymLog => 'Registar treino';
 
   @override
+  String get gymLogDescription => 'Os seus exercícios, séries e pesos';
+
+  @override
   String get gymUntitled => 'Treino sem título';
 
   @override
@@ -14319,6 +14289,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymRoutineNew => 'Nova rotina';
 
   @override
+  String get gymRoutineNewDescription => 'Um treino que pode reutilizar';
+
+  @override
   String get gymRoutineBack => 'Voltar para rotinas';
 
   @override
@@ -14413,6 +14386,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymLibraryLink => 'Biblioteca';
+
+  @override
+  String get gymLibraryLinkDescription =>
+      'Rotinas partilhadas por outras pessoas';
 
   @override
   String get gymLibraryTitle => 'Biblioteca pública de rotinas';
@@ -14683,6 +14660,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nutritionLogFood => 'Registar comida';
+
+  @override
+  String get nutritionLogFoodDescription => 'Algo que comeu ou bebeu';
 
   @override
   String get nutritionLogFromPhoto => 'Registar a partir de uma fotografia';
@@ -19298,6 +19278,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get segmentCatalogueMap => 'Mapa';
 
   @override
+  String get segmentCatalogueMapDescription => 'Ver os segmentos no mapa';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Ver todos';
 
   @override
@@ -23849,6 +23832,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksBrowseLink => 'Percursos de parques';
 
   @override
+  String get parksBrowseLinkDescription =>
+      'Percursos que pode correr quando quiser';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -25756,18 +25743,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreWhichPark => 'Qual parque?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, mudar de vista';
-  }
-
-  @override
   String get exploreMapViewMine => 'As minhas rotas';
 
   @override
   String get exploreMapViewRoutes => 'Explorar rotas';
-
-  @override
-  String get exploreMapViewSegments => 'Explorar segmentos';
 
   @override
   String get exploreMapBackToMap => 'Voltar ao mapa';
@@ -28801,12 +28780,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get navSettings => 'Config.';
 
   @override
-  String get navLog => 'Registrar';
-
-  @override
-  String get logA11yLabel => 'Registrar uma atividade';
-
-  @override
   String get navStartRun => 'Correr';
 
   @override
@@ -28838,9 +28811,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get logModalityShownGym => 'A Academia passou a ser mostrada';
-
-  @override
-  String get logModalityShownNutrition => 'A Nutrição passou a ser mostrada';
 
   @override
   String get navRecording => 'Gravando';
@@ -29001,29 +28971,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Não foi possível salvar seu perfil. Tente de novo.';
 
   @override
-  String get logSheetTitle => 'Registrar';
-
-  @override
-  String get logRun => 'Registrar corrida';
-
-  @override
-  String get logLift => 'Registrar musculação';
-
-  @override
-  String get logFood => 'Registrar comida';
-
-  @override
-  String get prefsKeepRunPrimary => 'Corrida como ação principal';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Toque no botão central para iniciar uma corrida. Já fica ativo enquanto Academia e Nutrição estiverem ocultas; pressione e segure para sempre abrir o menu de registro';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'Ativo enquanto Academia e Nutrição estiverem ocultas. Mostre uma delas para escolher';
-
-  @override
   String get prefsSectionModalities => 'Academia e nutrição';
 
   @override
@@ -29031,7 +28978,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsShowGymSubtitle =>
-      'Adiciona a aba Academia, “Registrar musculação” e seus treinos no Início';
+      'Adiciona a aba Academia, “Registrar treino” e seus treinos no Início';
 
   @override
   String get prefsShowNutrition => 'Mostrar Nutrição';
@@ -30742,9 +30689,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get historyLogTooltip => 'Registrar corrida, treino ou refeição';
-
-  @override
   String historyLoadMore(int count) {
     return 'Carregar mais $count';
   }
@@ -30803,10 +30747,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get historyEmptyTitle => 'Ainda não há corridas';
-
-  @override
-  String get historyEmptyBody =>
-      'Toque em Registrar para gravar uma corrida ou adicione uma que você já fez';
 
   @override
   String get historyFilterAll => 'Todas';
@@ -31809,6 +31749,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routesBuild => 'Criar';
+
+  @override
+  String get routesBuildDescription => 'Desenhar uma rota no mapa';
 
   @override
   String get routesImport => 'Importar';
@@ -34812,6 +34755,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get plansNewPlan => 'Novo plano';
+
+  @override
+  String get plansNewPlanDescription => 'Treino para uma prova ou um objetivo';
 
   @override
   String plansDeleteTitle(String name) {
@@ -41377,6 +41323,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymLog => 'Registrar treino';
 
   @override
+  String get gymLogDescription => 'Seus exercícios, séries e cargas';
+
+  @override
   String get gymUntitled => 'Treino sem título';
 
   @override
@@ -41743,6 +41692,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymRoutineNew => 'Nova rotina';
 
   @override
+  String get gymRoutineNewDescription => 'Um treino que você pode reutilizar';
+
+  @override
   String get gymRoutineBack => 'Voltar para rotinas';
 
   @override
@@ -41837,6 +41789,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymLibraryLink => 'Biblioteca';
+
+  @override
+  String get gymLibraryLinkDescription =>
+      'Rotinas compartilhadas por outras pessoas';
 
   @override
   String get gymLibraryTitle => 'Biblioteca pública de rotinas';
@@ -42107,6 +42063,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nutritionLogFood => 'Registrar comida';
+
+  @override
+  String get nutritionLogFoodDescription => 'Algo que você comeu ou bebeu';
 
   @override
   String get nutritionLogFromPhoto => 'Registrar a partir de uma foto';
@@ -46714,6 +46673,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get segmentCatalogueMap => 'Mapa';
 
   @override
+  String get segmentCatalogueMapDescription => 'Ver os segmentos no mapa';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Ver todos';
 
   @override
@@ -51266,6 +51228,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksBrowseLink => 'Percursos de parques';
 
   @override
+  String get parksBrowseLinkDescription =>
+      'Percursos que você pode correr quando quiser';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -53170,18 +53136,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreWhichPark => 'Qual parque?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, mudar de visualização';
-  }
-
-  @override
   String get exploreMapViewMine => 'Minhas rotas';
 
   @override
   String get exploreMapViewRoutes => 'Explorar rotas';
-
-  @override
-  String get exploreMapViewSegments => 'Explorar segmentos';
 
   @override
   String get exploreMapBackToMap => 'Voltar ao mapa';

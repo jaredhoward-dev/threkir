@@ -17,7 +17,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'スマートフォンアプリでは、ジム画面を開いて**ルーティン**をタップし、次に**新しいルーティン**をタップします。',
+					text: 'スマートフォンアプリでは、**フィットネス**を開いて**ジム**タブを選び、**ジムルーティン**をタップしてから、⋮メニューで**新しいルーティン**を選びます。',
 				},
 			],
 		},
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 		's0.heading': 'a52411b1c11cf590',
 		's0.b0.i0': '83c54adc1d0ea60f',
 		's0.b0.i1': 'eecbf0bc154dab9e',
-		's0.b1': '8f85ecd63a29a0a3',
+		's0.b1': '9217d391171adb85',
 		's1.heading': 'd222e97495049181',
 		's1.b0.i0': '81da95efe111f60e',
 		's1.b0.i1': '2d229299f8d76acb',

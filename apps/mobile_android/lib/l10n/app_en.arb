@@ -1650,14 +1650,6 @@
   "@navSettings": {
     "description": "Bottom-nav label for the settings tab"
   },
-  "navLog": "Log",
-  "@navLog": {
-    "description": "Tooltip/label for the centre Log action button in the bottom nav"
-  },
-  "logA11yLabel": "Log an activity",
-  "@logA11yLabel": {
-    "description": "Screen-reader label for the centre Log action button"
-  },
   "navStartRun": "Start run",
   "@navStartRun": {
     "description": "Caption of the Today hero's quick Start, whose tap starts a run (the countdown with tap-to-cancel). Only a control that starts the run says Start (issue #1374); the centre nav button names the activity instead"
@@ -1701,10 +1693,6 @@
   "logModalityShownGym": "Gym is now shown",
   "@logModalityShownGym": {
     "description": "Top banner after a Log action for a hidden Gym switched it on; carries an Undo that hides it again"
-  },
-  "logModalityShownNutrition": "Nutrition is now shown",
-  "@logModalityShownNutrition": {
-    "description": "Top banner after a Log action for a hidden Nutrition switched it on; carries an Undo that hides it again"
   },
   "navRecording": "Recording",
   "@navRecording": {
@@ -1906,34 +1894,6 @@
   "@editProfileSaveFailed": {
     "description": "Banner when Edit profile's save fails for a reason other than the username"
   },
-  "logSheetTitle": "Log",
-  "@logSheetTitle": {
-    "description": "Title of the Log capture bottom sheet"
-  },
-  "logRun": "Log run",
-  "@logRun": {
-    "description": "Log sheet item: log a run (opens the recorder)"
-  },
-  "logLift": "Log lift",
-  "@logLift": {
-    "description": "Log sheet item: log a gym/lift workout"
-  },
-  "logFood": "Log food",
-  "@logFood": {
-    "description": "Log sheet item: log food (meal slot chosen in the composer)"
-  },
-  "prefsKeepRunPrimary": "Run as primary action",
-  "@prefsKeepRunPrimary": {
-    "description": "Settings toggle: make the centre Log button start a run on a single tap"
-  },
-  "prefsKeepRunPrimarySubtitle": "Tap the centre button to start a run. Already on while Gym and Nutrition are hidden; long-press always opens the log menu",
-  "@prefsKeepRunPrimarySubtitle": {
-    "description": "Subtitle for the run-as-primary-action settings toggle"
-  },
-  "prefsKeepRunPrimaryForcedSubtitle": "On while Gym and Nutrition are hidden. Show either one to choose",
-  "@prefsKeepRunPrimaryForcedSubtitle": {
-    "description": "Subtitle of the Run as primary action switch while Gym and Nutrition are both hidden, when it is shown on and disabled because a tap on the centre button already starts a run"
-  },
   "prefsSectionModalities": "Gym & nutrition",
   "@prefsSectionModalities": {
     "description": "Settings section heading for the Gym and Nutrition visibility toggles"
@@ -1942,7 +1902,7 @@
   "@prefsShowGym": {
     "description": "Settings toggle: show the Gym tab, Log lift action and Home lift cards"
   },
-  "prefsShowGymSubtitle": "Adds the Gym tab, Log lift and your lifts on Home",
+  "prefsShowGymSubtitle": "Adds the Gym tab, Log workout and your lifts on Home",
   "@prefsShowGymSubtitle": {
     "description": "Subtitle for the show-Gym settings toggle"
   },
@@ -4176,10 +4136,6 @@
       }
     }
   },
-  "historyLogTooltip": "Log a run, lift or meal",
-  "@historyLogTooltip": {
-    "description": "Tooltip on the History add button when it logs a lift, a meal, or opens the run/lift/meal picker"
-  },
   "historyLoadMore": "Load {count} more",
   "@historyLoadMore": {
     "description": "Button at the bottom of the runs list that reveals the next page of runs",
@@ -4254,10 +4210,6 @@
   "historyEmptyTitle": "No runs yet",
   "@historyEmptyTitle": {
     "description": "Empty-state title shown when the store has no runs at all"
-  },
-  "historyEmptyBody": "Tap Log to record a run, or add one you have already finished",
-  "@historyEmptyBody": {
-    "description": "Empty-state body shown when the store has no runs at all"
   },
   "historyFilterAll": "All",
   "@historyFilterAll": {
@@ -5597,6 +5549,10 @@
   "routesBuild": "Build",
   "@routesBuild": {
     "description": "Label on the build-route FAB and the empty-state legend reminder"
+  },
+  "routesBuildDescription": "Draw a route on the map",
+  "@routesBuildDescription": {
+    "description": "Row under Build in the Routes tab menu."
   },
   "routesImport": "Import",
   "@routesImport": {
@@ -9543,6 +9499,10 @@
   "plansNewPlan": "New plan",
   "@plansNewPlan": {
     "description": "FAB label to create a new plan"
+  },
+  "plansNewPlanDescription": "Training for a race or a goal",
+  "@plansNewPlanDescription": {
+    "description": "Row under New plan in the Plans tab menu."
   },
   "plansDeleteTitle": "Delete \"{name}\"?",
   "@plansDeleteTitle": {
@@ -18034,6 +17994,10 @@
   },
   "gymTitle": "Gym",
   "gymLog": "Log workout",
+  "gymLogDescription": "Your exercises, sets and weights",
+  "@gymLogDescription": {
+    "description": "Row under Log workout in the Gym tab menu."
+  },
   "gymUntitled": "Untitled workout",
   "gymOfflineCached": "Offline — showing saved workouts",
   "gymEmptyTitle": "No gym workouts yet",
@@ -18335,6 +18299,10 @@
   "gymRoutineLink": "Routines",
   "gymRoutineTitle": "Routines",
   "gymRoutineNew": "New routine",
+  "gymRoutineNewDescription": "A workout you can reuse",
+  "@gymRoutineNewDescription": {
+    "description": "Row under New routine in the Gym routines view menu."
+  },
   "gymRoutineBack": "Back to routines",
   "gymRoutineNotFound": "Routine not found.",
   "gymRoutineExerciseCount": "{count, plural, one{{count} exercise} other{{count} exercises}}",
@@ -18442,6 +18410,10 @@
   "gymLibraryLink": "Library",
   "@gymLibraryLink": {
     "description": "Action that opens the public routine library"
+  },
+  "gymLibraryLinkDescription": "Routines other people have shared",
+  "@gymLibraryLinkDescription": {
+    "description": "Row under Library in the Gym routines view menu."
   },
   "gymLibraryTitle": "Public routine library",
   "@gymLibraryTitle": {
@@ -18640,6 +18612,10 @@
     }
   },
   "nutritionLogFood": "Log food",
+  "nutritionLogFoodDescription": "Something you ate or drank",
+  "@nutritionLogFoodDescription": {
+    "description": "Row under Log food in the Nutrition tab menu."
+  },
   "nutritionLogFromPhoto": "Log from a photo",
   "@nutritionLogFromPhoto": {
     "description": "Tooltip on the nutrition screen action that opens the plate-photo logger"
@@ -24312,6 +24288,10 @@
   "segmentCatalogueMap": "Map",
   "@segmentCatalogueMap": {
     "description": "Segments list action: opens the Explore map with the Segments layer on. Mirrors web parks.showMap on /segments"
+  },
+  "segmentCatalogueMapDescription": "See segments on the map",
+  "@segmentCatalogueMapDescription": {
+    "description": "Row under Map in the Segments view menu."
   },
   "segmentCatalogueBrowseAll": "Browse all",
   "@segmentCatalogueBrowseAll": {
@@ -30340,6 +30320,10 @@
   "@parksBrowseLink": {
     "description": "Park courses (#1313): web key parks.browseLink."
   },
+  "parksBrowseLinkDescription": "Courses you can run any time",
+  "@parksBrowseLinkDescription": {
+    "description": "Row under Park courses in the Segments view menu."
+  },
   "parksCourseLaps": "{n, plural, one {{n} lap} other {{n} laps}}",
   "@parksCourseLaps": {
     "description": "Laps chip on a park course (#1352): a course run more than once round its loop for one time.",
@@ -32995,15 +32979,6 @@
   "@exploreWhichPark":   {
     "description": "Title of the picker when a tap lands on several overlapping park pins."
   },
-  "exploreMapViewMenuLabel": "{view}, change view",
-  "@exploreMapViewMenuLabel": {
-    "description": "Accessible name of the Routes view menu button; {view} is the view showing.",
-    "placeholders": {
-      "view": {
-        "type": "String"
-      }
-    }
-  },
   "exploreMapViewMine": "My routes",
   "@exploreMapViewMine": {
     "description": "Routes view menu option: the runner's own and saved routes."
@@ -33011,10 +32986,6 @@
   "exploreMapViewRoutes": "Explore routes",
   "@exploreMapViewRoutes": {
     "description": "Routes view menu option: public routes on a map."
-  },
-  "exploreMapViewSegments": "Explore segments",
-  "@exploreMapViewSegments": {
-    "description": "Routes view menu option: the segment catalogue on a map."
   },
   "exploreMapBackToMap": "Back to the map",
   "@exploreMapBackToMap": {

@@ -15,7 +15,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'steps',
 					items: [
-						'Toque no botão grande no meio da barra inferior. Diz **Correr**, ou **Registar** se tiver ativado o ginásio ou a nutrição; nesse caso, escolha **Registar corrida**.',
+						'Toque no botão grande no meio da barra inferior. Tem o nome da sua atividade predefinida, por exemplo **Corrida**, e abre a página de corrida.',
 						'Toque em **INICIAR**. Da primeira vez, o telemóvel pede acesso à localização: permita-o, caso contrário a corrida grava apenas o tempo, sem distância nem mapa.',
 						'Uma contagem decrescente de três segundos decorre enquanto o GPS aquece e, depois, o relógio começa a contar.',
 					],
@@ -99,7 +99,7 @@ export const translation: GuideTranslation = {
 		summary: 'dc170443668c395f',
 		's0.heading': '30756af0134e4bf1',
 		's0.b0': '6dc07a2b5e601838',
-		's0.b1.i0': 'a7632a8cd2567c2c',
+		's0.b1.i0': '28ea403360a520f1',
 		's0.b1.i1': '68b860679cd99712',
 		's0.b1.i2': 'a406181fe0c90b54',
 		's0.b2': 'f776b4b4202d8779',

@@ -1907,18 +1907,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get navSettings;
 
-  /// Tooltip/label for the centre Log action button in the bottom nav
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get navLog;
-
-  /// Screen-reader label for the centre Log action button
-  ///
-  /// In en, this message translates to:
-  /// **'Log an activity'**
-  String get logA11yLabel;
-
   /// Caption of the Today hero's quick Start, whose tap starts a run (the countdown with tap-to-cancel). Only a control that starts the run says Start (issue #1374); the centre nav button names the activity instead
   ///
   /// In en, this message translates to:
@@ -1984,12 +1972,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gym is now shown'**
   String get logModalityShownGym;
-
-  /// Top banner after a Log action for a hidden Nutrition switched it on; carries an Undo that hides it again
-  ///
-  /// In en, this message translates to:
-  /// **'Nutrition is now shown'**
-  String get logModalityShownNutrition;
 
   /// Caption under the centre nav button while a run is recording and another page is showing; a tap returns to the recorder. Must fit the 72dp centre slot without an ellipsis
   ///
@@ -2255,48 +2237,6 @@ abstract class AppLocalizations {
   /// **'Couldn\'t save your profile. Please try again.'**
   String get editProfileSaveFailed;
 
-  /// Title of the Log capture bottom sheet
-  ///
-  /// In en, this message translates to:
-  /// **'Log'**
-  String get logSheetTitle;
-
-  /// Log sheet item: log a run (opens the recorder)
-  ///
-  /// In en, this message translates to:
-  /// **'Log run'**
-  String get logRun;
-
-  /// Log sheet item: log a gym/lift workout
-  ///
-  /// In en, this message translates to:
-  /// **'Log lift'**
-  String get logLift;
-
-  /// Log sheet item: log food (meal slot chosen in the composer)
-  ///
-  /// In en, this message translates to:
-  /// **'Log food'**
-  String get logFood;
-
-  /// Settings toggle: make the centre Log button start a run on a single tap
-  ///
-  /// In en, this message translates to:
-  /// **'Run as primary action'**
-  String get prefsKeepRunPrimary;
-
-  /// Subtitle for the run-as-primary-action settings toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the centre button to start a run. Already on while Gym and Nutrition are hidden; long-press always opens the log menu'**
-  String get prefsKeepRunPrimarySubtitle;
-
-  /// Subtitle of the Run as primary action switch while Gym and Nutrition are both hidden, when it is shown on and disabled because a tap on the centre button already starts a run
-  ///
-  /// In en, this message translates to:
-  /// **'On while Gym and Nutrition are hidden. Show either one to choose'**
-  String get prefsKeepRunPrimaryForcedSubtitle;
-
   /// Settings section heading for the Gym and Nutrition visibility toggles
   ///
   /// In en, this message translates to:
@@ -2312,7 +2252,7 @@ abstract class AppLocalizations {
   /// Subtitle for the show-Gym settings toggle
   ///
   /// In en, this message translates to:
-  /// **'Adds the Gym tab, Log lift and your lifts on Home'**
+  /// **'Adds the Gym tab, Log workout and your lifts on Home'**
   String get prefsShowGymSubtitle;
 
   /// Settings toggle: show the Nutrition tab, Log food action and Home meal cards
@@ -5177,12 +5117,6 @@ abstract class AppLocalizations {
   /// **'Tap {button} to record one, or add one you have already finished'**
   String historyEmptyBodyRunPrimary(String button);
 
-  /// Tooltip on the History add button when it logs a lift, a meal, or opens the run/lift/meal picker
-  ///
-  /// In en, this message translates to:
-  /// **'Log a run, lift or meal'**
-  String get historyLogTooltip;
-
   /// Button at the bottom of the runs list that reveals the next page of runs
   ///
   /// In en, this message translates to:
@@ -5272,12 +5206,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No runs yet'**
   String get historyEmptyTitle;
-
-  /// Empty-state body shown when the store has no runs at all
-  ///
-  /// In en, this message translates to:
-  /// **'Tap Log to record a run, or add one you have already finished'**
-  String get historyEmptyBody;
 
   /// Activity filter chip that clears the activity filter (shows all activities)
   ///
@@ -6866,6 +6794,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Build'**
   String get routesBuild;
+
+  /// Row under Build in the Routes tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw a route on the map'**
+  String get routesBuildDescription;
 
   /// Label on the import-route FAB and the empty-state legend reminder
   ///
@@ -11310,6 +11244,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New plan'**
   String get plansNewPlan;
+
+  /// Row under New plan in the Plans tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Training for a race or a goal'**
+  String get plansNewPlanDescription;
 
   /// Confirm-delete dialog title for a plan
   ///
@@ -21297,6 +21237,12 @@ abstract class AppLocalizations {
   /// **'Log workout'**
   String get gymLog;
 
+  /// Row under Log workout in the Gym tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Your exercises, sets and weights'**
+  String get gymLogDescription;
+
   /// No description provided for @gymUntitled.
   ///
   /// In en, this message translates to:
@@ -21897,6 +21843,12 @@ abstract class AppLocalizations {
   /// **'New routine'**
   String get gymRoutineNew;
 
+  /// Row under New routine in the Gym routines view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'A workout you can reuse'**
+  String get gymRoutineNewDescription;
+
   /// No description provided for @gymRoutineBack.
   ///
   /// In en, this message translates to:
@@ -22040,6 +21992,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Library'**
   String get gymLibraryLink;
+
+  /// Row under Library in the Gym routines view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Routines other people have shared'**
+  String get gymLibraryLinkDescription;
 
   /// App bar title of the public routine library
   ///
@@ -22526,6 +22484,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Log food'**
   String get nutritionLogFood;
+
+  /// Row under Log food in the Nutrition tab menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Something you ate or drank'**
+  String get nutritionLogFoodDescription;
 
   /// Tooltip on the nutrition screen action that opens the plate-photo logger
   ///
@@ -29891,6 +29855,12 @@ abstract class AppLocalizations {
   /// **'Map'**
   String get segmentCatalogueMap;
 
+  /// Row under Map in the Segments view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'See segments on the map'**
+  String get segmentCatalogueMapDescription;
+
   /// Link from a run’s catalogue efforts to the whole catalogue
   ///
   /// In en, this message translates to:
@@ -36853,6 +36823,12 @@ abstract class AppLocalizations {
   /// **'Park courses'**
   String get parksBrowseLink;
 
+  /// Row under Park courses in the Segments view menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Courses you can run any time'**
+  String get parksBrowseLinkDescription;
+
   /// Laps chip on a park course (#1352): a course run more than once round its loop for one time.
   ///
   /// In en, this message translates to:
@@ -39623,12 +39599,6 @@ abstract class AppLocalizations {
   /// **'Which park?'**
   String get exploreWhichPark;
 
-  /// Accessible name of the Routes view menu button; {view} is the view showing.
-  ///
-  /// In en, this message translates to:
-  /// **'{view}, change view'**
-  String exploreMapViewMenuLabel(String view);
-
   /// Routes view menu option: the runner's own and saved routes.
   ///
   /// In en, this message translates to:
@@ -39640,12 +39610,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Explore routes'**
   String get exploreMapViewRoutes;
-
-  /// Routes view menu option: the segment catalogue on a map.
-  ///
-  /// In en, this message translates to:
-  /// **'Explore segments'**
-  String get exploreMapViewSegments;
 
   /// Back button on the Routes on the map list page.
   ///
