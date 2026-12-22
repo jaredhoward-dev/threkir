@@ -3,7 +3,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:core_models/core_models.dart' show DistanceUnit;
+import 'package:core_models/core_models.dart'
+    show
+        DistanceUnit,
+        GlobalSegmentRow,
+        ParkCourseListing,
+        ParkCourseRow,
+        Waypoint;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -15,6 +21,7 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/nearby_courses.dart';
 import '../lib/pre_run_status.dart';
 import '../lib/screens/run_glance_map_screen.dart';
 import '../lib/tile_cache.dart';
@@ -127,6 +134,9 @@ Future<void> _pump(
   _Clock? clock,
   ({Gate start, Gate finish})? courseBoxes,
   List<({double lat, double lng})>? courseWalkIn,
+  List<Waypoint>? plannedRoute,
+  NearbyCourseRead? nearbyCourses,
+  Future<void> Function(ParkCourseListing course)? onRunCourse,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -137,7 +147,10 @@ Future<void> _pump(
             fixesAllowed: fixesAllowed,
             clock: clock,
             courseBoxes: courseBoxes,
-            courseWalkIn: courseWalkIn)),
+            courseWalkIn: courseWalkIn,
+            plannedRoute: plannedRoute,
+            nearbyCourses: nearbyCourses,
+            onRunCourse: onRunCourse)),
   ));
   await _settleChecks(tester);
 }
@@ -147,7 +160,10 @@ Widget _host(_FakeProbe probe,
         ValueListenable<bool>? fixesAllowed,
         _Clock? clock,
         ({Gate start, Gate finish})? courseBoxes,
-        List<({double lat, double lng})>? courseWalkIn}) =>
+        List<({double lat, double lng})>? courseWalkIn,
+        List<Waypoint>? plannedRoute,
+        NearbyCourseRead? nearbyCourses,
+        Future<void> Function(ParkCourseListing course)? onRunCourse}) =>
     CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -160,10 +176,61 @@ Widget _host(_FakeProbe probe,
             unit: DistanceUnit.km,
             courseBoxes: courseBoxes,
             courseWalkIn: courseWalkIn,
+            plannedRoute: plannedRoute,
+            nearbyCourses: nearbyCourses,
+            onRunCourse: onRunCourse,
             clock: (clock ?? _Clock()).call,
           ),
         ),
       ],
+    );
+
+/// A loop course whose start line is [startLat] on the fixes' meridian.
+ParkCourseListing _course(
+  String id,
+  String name, {
+  double startLat = 37.4205,
+  String? shortName,
+  int laps = 1,
+  String status = 'open',
+  String? routeId = 'route',
+}) =>
+    ParkCourseListing(
+      course: ParkCourseRow.fromJson({
+        'id': id,
+        'park_id': 'p1',
+        'global_segment_id': 's-$id',
+        'route_id': routeId == null ? null : '$routeId-$id',
+        'slug': id,
+        'short_name': shortName,
+        'laps': laps,
+        'course_shape': 'loop',
+        'status': status,
+        'geometry_source': 'osm',
+        'seasonal_closures': const <dynamic>[],
+        'checkpoints': const <dynamic>[],
+        'created_at': '2026-11-20T00:00:00Z',
+      }),
+      segment: GlobalSegmentRow.fromJson({
+        'id': 's-$id',
+        'name': name,
+        'waypoints': [
+          {'lat': startLat, 'lng': -122.08},
+          {'lat': startLat + 0.004, 'lng': -122.08},
+        ],
+        'distance_m': 10000,
+        'surface': 'trail',
+        'is_active': true,
+        'created_at': '2026-11-20T00:00:00Z',
+        'start_gate_lat': startLat,
+        'start_gate_lng': -122.08,
+        'start_gate_bearing_deg': 0,
+        'start_gate_half_width_m': 15,
+        'end_gate_lat': startLat,
+        'end_gate_lng': -122.08,
+        'end_gate_bearing_deg': 0,
+        'end_gate_half_width_m': 15,
+      }),
     );
 
 /// The checks are microtask chains over the fake probe; a few pumps drain them
@@ -577,6 +644,233 @@ void main() {
 
       expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
     });
+  });
+
+  // At Deep Run Park the idle map showed no start line and no course, and
+  // the run then adopted one 100 m in (#1661). Near a start the page now
+  // offers the course; only a tap chooses it.
+  group('a course starting where the runner stands', () {
+    const chip = ValueKey('pre-run-nearby-chip');
+
+    LiveRunMap map(WidgetTester tester) =>
+        tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+
+    testWidgets('one course: its short name, how far, Run it, and its boxes',
+        (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [
+                _course('c1', 'Deep Run Park, 10 km (2 laps)',
+                    shortName: 'Deep Run 10K'),
+              ],
+          onRunCourse: (c) async => ran.add(c.course.id));
+      expect(find.byKey(chip), findsNothing);
+
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('Deep Run 10K · 56 m')),
+          findsOneWidget);
+      expect(
+          find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Run Deep Run 10K. Its start is 56 m away.'),
+          findsOneWidget);
+      expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
+      expect(map(tester).courseBoxes?.start.lat, 37.4205);
+      expect(map(tester).keepInView, isNull);
+      expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
+      expect(ran, isEmpty);
+
+      await tester.tap(find.byKey(chip));
+      await _settleChecks(tester);
+      expect(ran, ['c1']);
+    });
+
+    testWidgets('two courses: a count that opens a picker', (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [
+                _course('c5', 'Deep Run Park, 5 km', startLat: 37.4207),
+                _course('c10', 'Deep Run Park, 10 km (2 laps)', laps: 2),
+              ],
+          onRunCourse: (c) async => ran.add(c.course.id));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('2 courses')),
+          findsOneWidget);
+      expect(find.text('Run it'), findsNothing);
+      expect(
+          find.bySemanticsLabel('2 courses start here. Choose one to run.'),
+          findsOneWidget);
+      expect(map(tester).courseBoxes?.start.lat, 37.4205);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Courses starting here'), findsOneWidget);
+      expect(find.text('10.00 km · 2 laps · 56 m away'), findsOneWidget);
+      expect(find.text('10.00 km · 78 m away'), findsOneWidget);
+      expect(ran, isEmpty);
+
+      await tester
+          .tap(find.byKey(const ValueKey('pre-run-nearby-course-c5')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ran, ['c5']);
+      expect(find.text('Courses starting here'), findsNothing);
+    });
+
+    testWidgets('a course or route already chosen: no chip and no read',
+        (tester) async {
+      final gate =
+          Gate(lat: 37.4205, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+      for (final chosen in ['course', 'route']) {
+        final probe = _FakeProbe();
+        var reads = 0;
+        await _pump(tester, probe,
+            courseBoxes:
+                chosen == 'course' ? (start: gate, finish: gate) : null,
+            plannedRoute: const [
+              Waypoint(lat: 37.4205, lng: -122.08),
+              Waypoint(lat: 37.4245, lng: -122.08),
+            ],
+            nearbyCourses: (lat, lng) async {
+              reads++;
+              return [_course('c1', 'Loop')];
+            },
+            onRunCourse: (_) async {});
+        probe.emit(_position());
+        await _settleChecks(tester);
+
+        expect(find.byKey(chip), findsNothing, reason: chosen);
+        expect(reads, 0, reason: chosen);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('a start further off, a closed course and one with no route '
+        'are not offered', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [
+                _course('far', 'Far loop', startLat: 37.423),
+                _course('closed', 'Closed loop', status: 'closed'),
+                _course('lineless', 'No route', routeId: null),
+              ],
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(find.byKey(chip), findsNothing);
+      expect(map(tester).courseBoxes, isNull);
+    });
+
+    testWidgets('a failed read leaves the page as it was, and is not retried '
+        'on every fix', (tester) async {
+      final probe = _FakeProbe();
+      final clock = _Clock();
+      var reads = 0;
+      var fail = true;
+      await _pump(tester, probe,
+          clock: clock,
+          nearbyCourses: (lat, lng) async {
+            reads++;
+            if (fail) throw StateError('offline');
+            return [_course('c1', 'Loop')];
+          },
+          onRunCourse: (_) async {});
+      for (var i = 0; i < 5; i++) {
+        probe.emit(_position());
+        await _settleChecks(tester);
+      }
+
+      expect(reads, 1);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(chip), findsNothing);
+      expect(find.text('GPS ready · ±5 m'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-look-around')), findsOneWidget);
+      expect(map(tester).courseBoxes, isNull);
+
+      fail = false;
+      clock.now = clock.now.add(kPreRunCourseRetry);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(reads, 2);
+      expect(find.byKey(chip), findsOneWidget);
+    });
+
+    testWidgets('reads once where the runner stands, again after moving',
+        (tester) async {
+      final probe = _FakeProbe();
+      var reads = 0;
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async {
+            reads++;
+            return [_course('c1', 'Loop')];
+          },
+          onRunCourse: (_) async {});
+      for (var i = 0; i < 4; i++) {
+        probe.emit(_position(lat: 37.42 + i * 0.0001));
+        await _settleChecks(tester);
+      }
+      expect(reads, 1);
+
+      probe.emit(_position(lat: 37.4219));
+      await _settleChecks(tester);
+      expect(reads, 2);
+    });
+  });
+
+  worstCaseTestWidgets('The idle nearby course chip', (tester, locale) async {
+    final probe = _FakeProbe();
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: _host(probe,
+            nearbyCourses: (lat, lng) async => [
+                  _course('c1',
+                      'Shenandoah River Raymond R. Guest Jr. State Park, 10 km (2 laps)'),
+                ],
+            onRunCourse: (_) async {}),
+      ),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position());
+    await _settleChecks(tester);
+    expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
+  });
+
+  worstCaseTestWidgets('The idle nearby course picker', (tester, locale) async {
+    final probe = _FakeProbe();
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: _host(probe,
+            nearbyCourses: (lat, lng) async => [
+                  _course('c1',
+                      'Shenandoah River Raymond R. Guest Jr. State Park, 10 km (2 laps)',
+                      laps: 2),
+                  _course('c2', 'Deep Run Park, 5 km', startLat: 37.4207),
+                ],
+            onRunCourse: (_) async {}),
+      ),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position());
+    await _settleChecks(tester);
+    await tester.tap(find.byKey(const ValueKey('pre-run-nearby-chip')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const ValueKey('pre-run-nearby-course-c2')),
+        findsOneWidget);
   });
 
   group('losses the run can start with', () {

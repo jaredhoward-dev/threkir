@@ -35097,5 +35097,55 @@
   "connectedAppsCannotChange": "Change, add or delete anything other than what is listed under “It can change”",
   "@connectedAppsCannotChange": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange"
+  },
+  "runNearbyCourseLabel": "{name} · {distance}",
+  "@runNearbyCourseLabel": {
+    "description": "Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runNearbyCourseRun": "Run it",
+  "@runNearbyCourseRun": {
+    "description": "Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name."
+  },
+  "runNearbyCourseA11y": "Run {name}. Its start is {distance} away.",
+  "@runNearbyCourseA11y": {
+    "description": "Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runNearbyCoursesCount": "{count, plural, one{{count} course} other{{count} courses}}",
+  "@runNearbyCoursesCount": {
+    "description": "Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runNearbyCoursesA11y": "{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.",
+  "@runNearbyCoursesA11y": {
+    "description": "Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runNearbyCoursesTitle": "Courses starting here",
+  "@runNearbyCoursesTitle": {
+    "description": "Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip."
   }
 }

@@ -7254,5 +7254,11 @@
   "connectedAppsCannotTracks": "Deine GPS-Tracks oder wo du gelaufen bist",
   "connectedAppsCannotHeartRate": "Deine Herzfrequenz",
   "connectedAppsCannotHealth": "Aus Strava oder Garmin importierte Läufe sowie Daten aus Apple Health oder Health Connect, außer wie viele davon in einer Woche, an einem Tag oder bei einer Planprüfung nicht mitgezählt wurden, ob einer davon schneller ist als eine angezeigte Bestzeit, welche geplanten Workouts einer davon erledigt hat und ob einer sich mit einem Lauf überschneidet, den sie eintragen will",
-  "connectedAppsCannotChange": "Etwas anderes ändern, hinzufügen oder löschen als das, was unter „Änderbar für die App“ steht"
+  "connectedAppsCannotChange": "Etwas anderes ändern, hinzufügen oder löschen als das, was unter „Änderbar für die App“ steht",
+  "runNearbyCourseLabel": "{name} · {distance}",
+  "runNearbyCourseRun": "Laufen",
+  "runNearbyCourseA11y": "{name} laufen. Der Start ist {distance} entfernt.",
+  "runNearbyCoursesCount": "{count, plural, one{{count} Strecke} other{{count} Strecken}}",
+  "runNearbyCoursesA11y": "{count, plural, one{{count} Strecke startet hier} other{{count} Strecken starten hier}}. Wähle eine zum Laufen.",
+  "runNearbyCoursesTitle": "Strecken, die hier starten"
 }

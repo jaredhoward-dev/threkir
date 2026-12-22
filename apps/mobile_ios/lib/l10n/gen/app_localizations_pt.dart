@@ -27325,6 +27325,44 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get connectedAppsCannotChange =>
       'Alterar, adicionar ou eliminar o que quer que seja além do que aparece em “Pode alterar”';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => 'Correr';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return 'Correr $name. A partida fica a $distance.';
+  }
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos começam aqui',
+      one: '$count percurso começa aqui',
+    );
+    return '$_temp0. Escolha um para correr.';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'Percursos que começam aqui';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -54622,4 +54660,42 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get connectedAppsCannotChange =>
       'Alterar, adicionar ou excluir qualquer coisa além do que aparece em “Pode alterar”';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => 'Correr';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return 'Correr $name. A largada fica a $distance.';
+  }
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos começam aqui',
+      one: '$count percurso começa aqui',
+    );
+    return '$_temp0. Escolha um para correr.';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'Percursos que começam aqui';
 }

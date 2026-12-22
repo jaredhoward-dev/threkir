@@ -3,7 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 
 import 'l10n/gen/app_localizations.dart';
-import 'live_course_timing.dart' show courseSearchBox;
+import 'nearby_courses.dart' show readNearbyCourses;
 import 'preferences.dart';
 import 'run_stats.dart' show haversineMetres;
 import 'screen_names.dart';
@@ -92,15 +92,8 @@ class GlanceCourseSource {
     final opening = SingleFlight();
     return GlanceCourseSource(
       preferences: preferences,
-      near: (lat, lng) {
-        final box = courseSearchBox(lat, lng, radiusM: kGlanceCourseRadiusM);
-        return api.fetchParkCoursesStartingIn(
-          minLat: box.minLat,
-          minLng: box.minLng,
-          maxLat: box.maxLat,
-          maxLng: box.maxLng,
-        );
-      },
+      near: (lat, lng) =>
+          readNearbyCourses(api, lat, lng, radiusM: kGlanceCourseRadiusM),
       bests: api.fetchMyCourseBests,
       run: (context, course) async {
         final routeId = course.course.routeId;

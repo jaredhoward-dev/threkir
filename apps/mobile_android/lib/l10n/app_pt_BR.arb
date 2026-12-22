@@ -7254,5 +7254,11 @@
   "connectedAppsCannotTracks": "Seus trajetos de GPS ou por onde você correu",
   "connectedAppsCannotHeartRate": "Sua frequência cardíaca",
   "connectedAppsCannotHealth": "As corridas importadas do Strava ou da Garmin, ou qualquer coisa do app Saúde da Apple ou da Conexão Saúde, exceto quantas ficaram de fora de uma semana, de um dia ou de uma verificação do plano, se alguma é mais rápida que um recorde que ele mostra, quais treinos planejados alguma concluiu e se alguma coincide com uma corrida que ele tente registrar",
-  "connectedAppsCannotChange": "Alterar, adicionar ou excluir qualquer coisa além do que aparece em “Pode alterar”"
+  "connectedAppsCannotChange": "Alterar, adicionar ou excluir qualquer coisa além do que aparece em “Pode alterar”",
+  "runNearbyCourseLabel": "{name} · {distance}",
+  "runNearbyCourseRun": "Correr",
+  "runNearbyCourseA11y": "Correr {name}. A largada fica a {distance}.",
+  "runNearbyCoursesCount": "{count, plural, one{{count} percurso} other{{count} percursos}}",
+  "runNearbyCoursesA11y": "{count, plural, one{{count} percurso começa aqui} other{{count} percursos começam aqui}}. Escolha um para correr.",
+  "runNearbyCoursesTitle": "Percursos que começam aqui"
 }
