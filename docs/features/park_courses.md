@@ -2909,10 +2909,11 @@ reads. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
 Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
 
-**The weekly re-check** (issue #1648, decisions § 3104). The **Park courses
-re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays 07:17 UTC
-and by hand) runs `scripts/parks/recheck.mjs`, which takes the parks with a
-built, held course from the waits record and, one park at a time, copies the
+**The weekly re-check** (issue #1648, decisions § 3104 and § 3134). The **Park
+courses re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays
+07:17 UTC and by hand) runs `scripts/parks/recheck.mjs`, which takes a window
+of the parks with a built, held course from the waits record, then a window
+of the parks with no held course, and, one park at a time, copies the
 park to a temporary folder, re-fetches its snapshot there with
 `fetch_snapshot.mjs` (the full fetch, then `--course-ends-only` once the
 manifest is rebuilt), rebuilds and compares the gate's verdict with the
@@ -2933,8 +2934,9 @@ committed manifest. Each course of a rechecked park is one of three things:
   only while one fails, and listed in the pull request under **Live courses
   that would now fail**. A failure already recorded on the same checks
   changes nothing, so it is raised once, not weekly; the entry goes when the
-  course passes a later run. Only parks that also have a held course are
-  rebuilt, so a live course in a park with no wait is not covered.
+  course passes a later run over its park. That is the next time the park's
+  turn comes round, or a manual run with `park` set to it once the map is
+  fixed.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the
@@ -2946,20 +2948,35 @@ nothing; its report is in the run summary and the `parks-recheck` artifact
 (`report.json`, `report.md`). Merge or close a re-check pull request before
 its parks come round again, or the next run over them opens a second one.
 
-The cap is 5 parks a run (`max_parks` on a manual run). Each park costs one
-OSM API request per way, at most five Overpass queries, and elevation
-requests only for nodes that moved, all through the fetcher's own retries and
-Overpass failover; parks run one after another, and two runs never overlap.
-The window of parks moves on by one cap each week and wraps, with nothing
-stored between runs, so 12 parks are all reached in three weeks. A park whose
-fetch fails is named in the report and taken again when its turn returns; the
+A run takes two windows, each with its own cap, so the parks with a held
+course keep every one of their places: 5 of the parks with a held course
+(`max_parks` on a manual run), then 10 of the parks with none
+(`max_live_parks`; 0 takes none), whose courses are all live and are rebuilt
+only to find one that would now fail. A park is in exactly one of the two
+lists, and changes list when its last wait clears or its first is recorded.
+Each park costs one OSM API request per way, at most five Overpass queries,
+and elevation requests only for nodes that moved, all through the fetcher's
+own retries and Overpass failover; parks run one after another, and two runs
+never overlap. Each window moves through its sorted list by one cap each
+week and wraps, so 12 parks with a held course are all reached in three
+weeks and 119 with none in twelve. Nothing is stored between runs (decisions
+§ 3134): the week number is the whole of the rotation's state, because a
+recorded last-checked date would make every run a change to the repository,
+and a run that finds nothing writes nothing. The price is that a window's
+position shifts when a park joins or leaves its list, so those bounds hold
+while a list stays the same and a park can wait longer across a change. A
+park whose fetch fails is a skipped park: it is
+named in the report under **Parks the run could not fetch**, is never read
+as a course that would now fail, keeps any live failure already recorded
+for it, and is taken again when its turn returns; the
 run is red only when every park failed. Unbuilt courses are not rechecked:
 there is no spec to rebuild until one is scouted, so the report lists them as
 waiting. To run it by hand, dispatch the workflow from `main` (optionally
 `park` = `<region>/<slug>` for one park). The script can be run locally with
 `node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
-[--max-parks <n>] [--park <region>/<slug>]`; it calls the public map services
-and writes the catalogue in place, so keep `--max-parks` small and review the
+[--max-parks <n>] [--max-live-parks <n>] [--park <region>/<slug>]`; it calls
+the public map services and writes the catalogue in place, so keep both caps
+small and review the
 diff. The first pull request needs the repository setting that lets Actions
 open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
 
@@ -3635,9 +3652,12 @@ These gate going live, not the code:
 
 ## Tests
 
-- The weekly re-check (issue #1648, decisions § 3104): `scripts/parks/lib/course_recheck.test.mjs`
-  (22 tests): which parks a run takes under the cap and how the window moves
-  each week, a held course that now passes, one still held on the same or
+- The weekly re-check (issue #1648, decisions § 3104 and § 3134): `scripts/parks/lib/course_recheck.test.mjs`
+  (31 tests): which parks a run takes under each cap and how the two windows
+  move each week (a park with no held course is in the live window only, and
+  every built park of the committed catalogue is in exactly one), a park with
+  no waits record whose live course would now fail, a failed fetch as a
+  skipped park, a held course that now passes, one still held on the same or
   other checks, a live course that would now fail, a refused build, the
   waits record after a write, the live-failures record (kept byte for byte
   while a failure lasts, cleared when it passes), `recheckPark` against an
