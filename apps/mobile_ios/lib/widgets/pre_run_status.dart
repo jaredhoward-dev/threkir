@@ -9,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:ui_kit/ui_kit.dart';
 
+import '../backend_timeout.dart';
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../live_course_timing.dart'
@@ -144,6 +145,9 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   DateTime? _coursesReadTime;
   bool _coursesReadOk = false;
   bool _coursesReading = false;
+
+  /// Run it is loading its course: the chip shows it and takes no more taps.
+  bool _courseLoading = false;
 
   BasemapHealth _tiles = BasemapHealth();
   int _mapGeneration = 0;
@@ -345,7 +349,9 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     _coursesReadTime = widget.clock();
     _coursesReadOk = false;
     try {
-      final starts = nearbyCourseStarts(await read(lat, lng));
+      // Bounded, so a request that never answers still frees the next read.
+      final starts = nearbyCourseStarts(
+          await read(lat, lng).timeout(kBackendLoadTimeout));
       _coursesReadOk = true;
       if (mounted) setState(() => _courseStarts = starts);
     } catch (e) {
@@ -356,15 +362,20 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   }
 
   Future<void> _runCourse(NearbyCourseStart course) async {
+    if (_courseLoading) return;
+    setState(() => _courseLoading = true);
     try {
       await widget.onRunCourse?.call(course.listing);
     } catch (e) {
       debugPrint('pre-run course attach failed: $e');
+    } finally {
+      if (mounted) setState(() => _courseLoading = false);
     }
   }
 
   Future<void> _pickCourse(
       List<({NearbyCourseStart course, double distanceM})> nearby) async {
+    if (_courseLoading) return;
     try {
       final l10n = AppLocalizations.of(context);
       final picked = await showModalBottomSheet<NearbyCourseStart>(
@@ -701,12 +712,16 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
                       ),
                 if (courseLabel != null) ...[
                   const SizedBox(height: AppSpace.xs),
-                  Semantics(
-                    container: true,
-                    child: MapOverlayChip(
-                      key: const ValueKey('pre-run-course-chip'),
-                      label: courseLabel,
-                      leading: const Icon(Icons.flag_outlined, size: 14),
+                  // Where the course was offered before it was chosen.
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Semantics(
+                      container: true,
+                      child: MapOverlayChip(
+                        key: const ValueKey('pre-run-course-chip'),
+                        label: courseLabel,
+                        leading: const Icon(Icons.flag_outlined, size: 14),
+                      ),
                     ),
                   ),
                 ],
@@ -717,6 +732,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
                     child: _NearbyCourseChip(
                       nearby: nearby,
                       unit: widget.unit,
+                      loading: _courseLoading,
                       onTap: nearby.length == 1
                           ? () => _runCourse(nearby.single.course)
                           : () => _pickCourse(nearby),
@@ -766,9 +782,12 @@ class _NearbyCourseChip extends StatelessWidget {
   const _NearbyCourseChip({
     required this.nearby,
     required this.unit,
+    required this.loading,
     required this.onTap,
   });
 
+  /// The picked course is loading: a spinner, and no tap is taken.
+  final bool loading;
   final List<({NearbyCourseStart course, double distanceM})> nearby;
   final DistanceUnit unit;
   final VoidCallback onTap;
@@ -784,10 +803,15 @@ class _NearbyCourseChip extends StatelessWidget {
       color: theme.colorScheme.primary,
       fontWeight: FontWeight.w700,
     );
+    final onTap = loading ? null : this.onTap;
     return Semantics(
       container: true,
       button: true,
-      label: one == null
+      enabled: !loading,
+      liveRegion: loading,
+      label: loading
+          ? l10n.commonLoading
+          : one == null
           ? l10n.runNearbyCoursesA11y(nearby.length)
           : l10n.runNearbyCourseA11y(one.course.name, distance!),
       excludeSemantics: true,
@@ -806,7 +830,13 @@ class _NearbyCourseChip extends StatelessWidget {
               label: one == null
                   ? l10n.runNearbyCoursesCount(nearby.length)
                   : l10n.runNearbyCourseLabel(one.course.name, distance!),
-              leading: const Icon(Icons.flag_outlined, size: 14),
+              leading: loading
+                  ? const SizedBox.square(
+                      key: ValueKey('pre-run-nearby-loading'),
+                      dimension: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.flag_outlined, size: 14),
               action: Padding(
                 padding: const EdgeInsetsDirectional.only(start: AppSpace.sm),
                 child: one == null

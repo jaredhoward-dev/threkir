@@ -18,7 +18,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
+import 'package:ui_kit/ui_kit.dart' show MapOverlayChip;
 
+import '../lib/backend_timeout.dart';
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/nearby_courses.dart';
@@ -805,6 +807,94 @@ void main() {
       await _settleChecks(tester);
       expect(reads, 2);
       expect(find.byKey(chip), findsOneWidget);
+    });
+
+    testWidgets('a read that never answers is given up on, so a later fix '
+        'reads again', (tester) async {
+      final probe = _FakeProbe();
+      final clock = _Clock();
+      var reads = 0;
+      await _pump(tester, probe,
+          clock: clock,
+          nearbyCourses: (lat, lng) {
+            reads++;
+            return reads == 1
+                ? Completer<List<ParkCourseListing>>().future
+                : Future.value([_course('c1', 'Loop')]);
+          },
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+      clock.now = clock.now.add(kPreRunCourseRetry);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(reads, 1, reason: 'the first read is still out');
+
+      await tester.pump(kBackendLoadTimeout);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(reads, 2);
+      expect(find.byKey(chip), findsOneWidget);
+    });
+
+    testWidgets('Run it shows it is loading and takes no second tap',
+        (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      final gate = Completer<void>();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [_course('c1', 'Loop')],
+          onRunCourse: (c) {
+            ran.add(c.course.id);
+            return gate.future;
+          });
+      probe.emit(_position());
+      await _settleChecks(tester);
+      const loading = ValueKey('pre-run-nearby-loading');
+      expect(find.byKey(loading), findsNothing);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(find.byKey(loading), findsOneWidget);
+      expect(find.bySemanticsLabel('Loading…'), findsOneWidget);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(ran, ['c1']);
+
+      gate.complete();
+      await _settleChecks(tester);
+      expect(find.byKey(loading), findsNothing);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(ran, ['c1', 'c1']);
+    });
+
+    testWidgets('once chosen, the approach chip sits where the offer did',
+        (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          nearbyCourses: (lat, lng) async => [_course('c1', 'Loop')],
+          onRunCourse: (_) async {});
+      probe.emit(_position());
+      await _settleChecks(tester);
+      final offerEnd = tester
+          .getTopRight(find.descendant(
+              of: find.byKey(chip), matching: find.byType(MapOverlayChip)))
+          .dx;
+      final mapEnd = tester.getTopRight(find.byType(LiveRunMap)).dx;
+      expect(offerEnd, moreOrLessEquals(mapEnd - 12));
+
+      final gate =
+          Gate(lat: 37.4205, lng: -122.08, bearingDeg: 0, halfWidthM: 15);
+      await _pump(tester, probe, courseBoxes: (start: gate, finish: gate));
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(find.byKey(chip), findsNothing);
+      expect(
+          tester
+              .getTopRight(find.byKey(const ValueKey('pre-run-course-chip')))
+              .dx,
+          moreOrLessEquals(offerEnd));
     });
 
     testWidgets('reads once where the runner stands, again after moving',
