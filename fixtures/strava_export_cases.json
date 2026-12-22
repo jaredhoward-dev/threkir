@@ -1,5 +1,5 @@
 {
-	"_comment": "Strava archive rows: what web, the phone, the Edge Functions and the Go worker must read them as. `sports` is the shared classifier (`from` is where the name was seen: Strava's site in that language, its API, or our own rule). `headers`, `dates` and `numbers` are the activities.csv reader (web and phone only).",
+	"_comment": "Strava archive rows: what web, the phone, the Edge Functions and the Go worker must read them as. `sports` is the shared classifier (`from` is where the name was seen: Strava's site in that language, its API, or our own rule). `indoor` is the shared indoor rule: `file_indoor` is the activity's own FIT session (archive only) and `trainer` is Strava's flag (linked account only), null where the path has no such signal. `headers`, `dates` and `numbers` are the activities.csv reader (web and phone only).",
 	"sports": [
 		{"raw": "Run", "activity_type": "run", "left_out": null, "from": "api"},
 		{"raw": "TrailRun", "activity_type": "run", "left_out": null, "from": "api"},
@@ -772,5 +772,34 @@
 		{"raw": "Infinity", "decimal_comma": false, "value": null},
 		{"raw": "abc", "decimal_comma": false, "value": null},
 		{"raw": "5 km", "decimal_comma": false, "value": null}
+	],
+	"indoor": [
+		{"sport": "Run", "file_indoor": null, "trainer": null, "indoor": false},
+		{"sport": "Run", "file_indoor": false, "trainer": null, "indoor": false},
+		{"sport": "Run", "file_indoor": true, "trainer": null, "indoor": true},
+		{"sport": "Run", "file_indoor": null, "trainer": true, "indoor": true},
+		{"sport": "Run", "file_indoor": null, "trainer": false, "indoor": false},
+		{"sport": "Trail Run", "file_indoor": false, "trainer": null, "indoor": false},
+		{"sport": "Walk", "file_indoor": null, "trainer": true, "indoor": true},
+		{"sport": "Hike", "file_indoor": true, "trainer": null, "indoor": true},
+		{"sport": "VirtualRun", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "VirtualRun", "file_indoor": null, "trainer": false, "indoor": true},
+		{"sport": "Virtual Run", "file_indoor": false, "trainer": null, "indoor": true},
+		{"sport": "virtual_run", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Carrera virtual", "file_indoor": false, "trainer": null, "indoor": true},
+		{"sport": "Corrida virtual", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Corsa virtuale", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Course à pied virtuelle", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Lari Virtual", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Virtuele hardloopsessie", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Virtueller Lauf", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "Виртуальный забег", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "バーチャルラン", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "模拟跑步", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "虛擬跑步活動", "file_indoor": null, "trainer": null, "indoor": true},
+		{"sport": "VirtualRide", "file_indoor": null, "trainer": null, "indoor": false},
+		{"sport": "Virtual Row", "file_indoor": null, "trainer": null, "indoor": false},
+		{"sport": "", "file_indoor": null, "trainer": null, "indoor": false},
+		{"sport": "", "file_indoor": true, "trainer": null, "indoor": true}
 	]
 }

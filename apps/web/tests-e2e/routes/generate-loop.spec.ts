@@ -1200,6 +1200,8 @@ test.describe('/routes/new — generate-loop (mocked OSRM)', () => {
 		// distance-target panel which our hook-driven call never
 		// opened).
 		await expect(page.locator('.routing-indicator')).toBeVisible({ timeout: 5_000 });
+		await expect(page.getByTestId('route-builder-status').locator('.routing-indicator')).toBeVisible();
+		await expect(page.locator('.map-area .routing-indicator')).toHaveCount(0);
 
 		// All action buttons should be disabled while builderBusy=true.
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeDisabled();

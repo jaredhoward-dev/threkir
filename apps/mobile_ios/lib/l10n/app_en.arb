@@ -3633,10 +3633,6 @@
   "@runSettings": {
     "description": "Action label on banners that deep-link to system or app settings"
   },
-  "runStartAnyway": "Start anyway",
-  "@runStartAnyway": {
-    "description": "Dismiss action on the background-location nudge dialog — start the run without granting all-time location"
-  },
   "runOpenSettings": "Open settings",
   "@runOpenSettings": {
     "description": "Confirm action on dialogs that deep-link to app settings"
@@ -3807,9 +3803,41 @@
   "@runPreRunSearching": {
     "description": "Idle Run page: location is allowed and on, and no current GPS fix has arrived yet"
   },
-  "runPreRunSearchingHint": "A clear view of the sky gets a fix faster.",
+  "runPreRunSearchingHint": "A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.",
   "@runPreRunSearchingHint": {
-    "description": "Idle Run page: hint under Searching for GPS"
+    "description": "Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix"
+  },
+  "runPreRunSearchingCanStart": "Searching for GPS · you can start now",
+  "@runPreRunSearchingCanStart": {
+    "description": "Idle Run page map chip while location is on and no current GPS fix has arrived: Start is safe to press, the run begins and GPS joins when it finds the runner"
+  },
+  "runPreRunIndoorsLink": "Running indoors?",
+  "@runPreRunIndoorsLink": {
+    "description": "Idle Run page: a one-line button shown while GPS is searching; tapping it makes the next run an indoor run before Start"
+  },
+  "runPreRunIndoorsArmed": "Indoor run: no map, distance from your steps",
+  "@runPreRunIndoorsArmed": {
+    "description": "Idle Run page: the runner chose an indoor run with no treadmill paired; location is not used for a map or for distance, and distance is estimated from steps"
+  },
+  "runPreRunIndoorsArmedBelt": "Indoor run: distance from your treadmill",
+  "@runPreRunIndoorsArmedBelt": {
+    "description": "Idle Run page: the runner chose an indoor run and a treadmill is paired; distance comes from its belt"
+  },
+  "runPreRunIndoorsArmedNoSteps": "Indoor run: time only until Physical activity access is allowed",
+  "@runPreRunIndoorsArmedNoSteps": {
+    "description": "Idle Run page: the runner chose an indoor run with no treadmill paired, and Android's Physical activity permission is not granted, so no steps can be counted and the run would record time with no distance"
+  },
+  "runPreRunIndoorsArmedTimeOnly": "Indoor: no map, time only",
+  "@runPreRunIndoorsArmedTimeOnly": {
+    "description": "Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; location is not used for a map or for distance, and only time is recorded"
+  },
+  "runPreRunIndoorsChip": "Indoor run",
+  "@runPreRunIndoorsChip": {
+    "description": "Idle Run page: the map chip, and the title of the mapless message, once the runner has chosen an indoor run; it replaces the GPS status there"
+  },
+  "runPreRunIndoorsUndo": "Undo",
+  "@runPreRunIndoorsUndo": {
+    "description": "Idle Run page: button that takes back the indoor run choice before Start"
   },
   "runPreRunGpsWeak": "Weak GPS · ±{accuracy}",
   "@runPreRunGpsWeak": {
@@ -3866,6 +3894,27 @@
   "runPreRunAllow": "Allow",
   "@runPreRunAllow": {
     "description": "Idle Run page: button that shows the system prompt for a missing permission"
+  },
+  "runPreRunLimits": "{count, plural, one{{count} thing limits this run} other{{count} things limit this run}}",
+  "@runPreRunLimits": {
+    "description": "Idle Run page: the one warning line, a button, counting the things that cost this run something without stopping it (a permission that is off, battery optimisation). It opens a sheet listing each with its fix. Also the sheet's title.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runPreRunDontRemind": "Don't remind me",
+  "@runPreRunDontRemind": {
+    "description": "Idle Run page, warnings sheet: button that stops the app listing this item on this device until it is fixed"
+  },
+  "runPreRunActivityTitle": "Physical activity is off",
+  "@runPreRunActivityTitle": {
+    "description": "Idle Run page, warnings sheet (Android): title of the row for the Physical activity permission being off. Quote the permission's name as Android shows it in this language"
+  },
+  "runPreRunNotificationsTitle": "Notifications are off",
+  "@runPreRunNotificationsTitle": {
+    "description": "Idle Run page, warnings sheet (Android): title of the row for notifications being off"
   },
   "runNoDistanceTitle": "No distance recorded",
   "@runNoDistanceTitle": {
@@ -17162,6 +17211,10 @@
   "liveRunMapApproximateLocation": "Precise location is off — the map can't show where you are",
   "@liveRunMapApproximateLocation": {
     "description": "Live map placeholder shown instead of liveRunMapWaitingGps while the run records under an approximate location grant and no fix has arrived"
+  },
+  "liveRunMapIndoor": "Indoor run: no map or GPS distance",
+  "@liveRunMapIndoor": {
+    "description": "Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: location is not used for the map or for distance, so no position will be drawn"
   },
   "liveRunMapRecentre": "Re-centre on my location",
   "@liveRunMapRecentre": {
@@ -33895,6 +33948,10 @@
   "@groupRunPinHint": {
     "description": "Group run posted without a club (#1623): web groupRun.pinHint"
   },
+  "groupRunMeetPublicHint": "Anyone can see this meeting point, signed in or not.",
+  "@groupRunMeetPublicHint": {
+    "description": "Group run posted without a club (#1623): web groupRun.meetPublicHint"
+  },
   "groupRunPublicPlaceAck": "This is a public place, not a home",
   "@groupRunPublicPlaceAck": {
     "description": "Group run posted without a club (#1623): web groupRun.publicPlaceAck"
@@ -35097,5 +35154,92 @@
   "connectedAppsCannotChange": "Change, add or delete anything other than what is listed under “It can change”",
   "@connectedAppsCannotChange": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange"
+  },
+  "runNearbyCourseLabel": "{name} · {distance}",
+  "@runNearbyCourseLabel": {
+    "description": "Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runNearbyCourseRun": "Run it",
+  "@runNearbyCourseRun": {
+    "description": "Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name."
+  },
+  "runNearbyCourseA11y": "Run {name}. Its start is {distance} away.",
+  "@runNearbyCourseA11y": {
+    "description": "Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runGroupRunCourseLabel": "{name} · {event}",
+  "@runGroupRunCourseLabel": {
+    "description": "Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "runGroupRunCourseA11y": "Run {name}, the course of {event}, the group run you are going to.",
+  "@runGroupRunCourseA11y": {
+    "description": "Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "event": {
+        "type": "String"
+      }
+    }
+  },
+  "runCourseOffersA11y": "{count, plural, one{{count} course} other{{count} courses}} to choose from. Choose one to run.",
+  "@runCourseOffersA11y": {
+    "description": "Screen reader label of the idle Run page's course chip, a button, when it offers two or more courses and one of them is the course of a group run the runner is going to rather than one that starts where they stand; it opens a list to choose from.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runCourseOffersTitle": "Choose a course",
+  "@runCourseOffersTitle": {
+    "description": "Title of the sheet listing the courses the idle Run page offers when one of them is the course of a group run the runner is going to; the other rows are park courses that start where the runner stands."
+  },
+  "runNearbyCoursesCount": "{count, plural, one{{count} course} other{{count} courses}}",
+  "@runNearbyCoursesCount": {
+    "description": "Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runNearbyCoursesA11y": "{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.",
+  "@runNearbyCoursesA11y": {
+    "description": "Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runNearbyCoursesTitle": "Courses starting here",
+  "@runNearbyCoursesTitle": {
+    "description": "Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip."
   }
 }

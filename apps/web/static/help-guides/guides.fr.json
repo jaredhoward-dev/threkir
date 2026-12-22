@@ -3751,7 +3751,11 @@
           },
           {
             "type": "p",
-            "text": "La demande arrive pendant la configuration : sur la page **Accès à la localisation**, toucher **Suivant** ouvre la demande de votre téléphone. Si vous refusez, l'app vous le signale et propose **Ouvrir les réglages**. Si vous n'avez toujours pas autorisé l'accès quand vous touchez **DÉMARRER**, votre téléphone peut vous le redemander."
+            "text": "La demande arrive pendant la configuration : sur la page **Accès à la localisation**, toucher **Suivant** ouvre la demande de votre téléphone. Si vous refusez, l'app vous le signale et propose **Ouvrir les réglages**. Si vous n'avez toujours pas répondu quand vous touchez **DÉMARRER**, votre téléphone vous le redemande."
+          },
+          {
+            "type": "p",
+            "text": "Si la localisation est désactivée ou bloquée quand vous touchez **DÉMARRER**, l'app affiche **Démarrer sans GPS ?** avec trois choix : **Enregistrer le temps seul** lance une course sans carte, distance ni allure, **Ouvrir les réglages** vous permet de corriger cela d'abord, et **Annuler** vous ramène en arrière. Tant que le GPS cherche encore, vous pouvez démarrer tout de suite, ou toucher **Vous courez en intérieur ?** sur l'écran de course pour enregistrer une course en intérieur sans carte, où la localisation ne sert pas à mesurer la distance."
           }
         ]
       },
@@ -3766,23 +3770,23 @@
             "type": "steps",
             "items": [
               "Dans la demande, laissez **Précise** sélectionné et touchez **Lorsque vous utilisez l'appli**.",
-              "Avant votre première course, l'app affiche **Autoriser la localisation en permanence**. Touchez **Ouvrir les réglages**.",
+              "Sur l'écran de course, touchez la ligne d'avertissement, qui indique par exemple **1 élément limite cette course**. Sous **Autoriser la localisation en permanence**, touchez **Ouvrir les réglages**.",
               "Sous **Autorisations**, touchez **Position**, choisissez **Toujours autoriser**, puis revenez dans l'app."
             ]
           },
           {
             "type": "p",
-            "text": "Si vous touchez **Démarrer quand même**, la course s'enregistre normalement tant que l'app est à l'écran. Écran éteint ou dans une autre app, Android peut cesser d'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n'est perdu, mais la distance parcourue pendant ce temps n'est pas comptée. Dans ce cas, un message commençant par **Le suivi a été mis en pause pendant votre absence** s'affiche à votre retour, avec un bouton **Réglages**."
+            "text": "Si vous passez cette étape, la course s'enregistre normalement tant que l'app est à l'écran. Écran éteint ou dans une autre app, Android peut cesser d'envoyer votre position : le chrono continue et rien de ce qui est déjà enregistré n'est perdu, mais la distance parcourue pendant ce temps n'est pas comptée. Dans ce cas, un message commençant par **Le suivi a été mis en pause pendant votre absence** s'affiche à votre retour, avec un bouton **Réglages**."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Le rappel avant une course ne s'affiche qu'une fois. Il revient seulement si vous aviez autorisé l'accès en permanence et que cet accès a été retiré ensuite, par exemple quand Android réinitialise les autorisations des apps que vous n'avez pas ouvertes depuis longtemps."
+            "text": "Chaque élément de cette liste propose **Ne plus me le rappeler**, qui le masque. Celui de la localisation en permanence revient seulement si vous aviez autorisé l'accès en permanence et que cet accès a été retiré ensuite, par exemple quand Android réinitialise les autorisations des apps que vous n'avez pas ouvertes depuis longtemps."
           },
           {
             "type": "list",
             "items": [
-              "Avec **Approximative**, la position est trop imprécise pour mesurer une course : vous verrez **Position approximative — distance en pause** pendant toute la course.",
+              "Avec **Approximative**, la position est trop imprécise pour mesurer une course : vous verrez **Position approximative — distance en pause** pendant toute la course. Avant le départ, l'écran de course vous avertit que la position exacte est désactivée, avec **Autoriser** ou **Ouvrir les réglages** pour y remédier.",
               "**Uniquement cette fois-ci** vaut pour la course que vous allez lancer, et la question vous sera reposée la prochaine fois.",
               "Avec **Ne pas autoriser**, les courses n'enregistrent que le temps et les pas."
             ]
@@ -3815,7 +3819,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Certains téléphones Android (Samsung, Xiaomi, OnePlus et d'autres) mettent les apps en veille pour économiser la batterie, ce qui peut interrompre l'enregistrement d'une longue course écran éteint, même avec **Toujours autoriser**. Avant votre première course, l'app affiche une fois **Maintenir l'enregistrement actif en arrière-plan** : touchez **Ouvrir les réglages** et excluez Threkir de l'optimisation de la batterie. Si vous avez touché **Pas maintenant**, ouvrez la page de l'app dans les paramètres de votre téléphone, touchez **Batterie** et choisissez **Sans restriction**. Les noms varient un peu d'un fabricant à l'autre."
+            "text": "Certains téléphones Android (Samsung, Xiaomi, OnePlus et d'autres) mettent les apps en veille pour économiser la batterie, ce qui peut interrompre l'enregistrement d'une longue course écran éteint, même avec **Toujours autoriser**. La même liste sur l'écran de course affiche **Maintenir l'enregistrement actif en arrière-plan** : touchez **Ouvrir les réglages** et excluez Threkir de l'optimisation de la batterie. Si vous avez touché **Ne plus me le rappeler**, ouvrez la page de l'app dans les paramètres de votre téléphone, touchez **Batterie** et choisissez **Sans restriction**. Les noms varient un peu d'un fabricant à l'autre."
           }
         ]
       },

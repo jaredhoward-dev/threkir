@@ -19,6 +19,7 @@ import '../event_category.dart';
 import '../event_gym_template.dart';
 import '../event_host_cancel.dart';
 import '../event_occurrence.dart';
+import '../event_course_run_offer.dart';
 import '../event_park_course.dart';
 import '../event_waitlist_offer.dart';
 import '../finisher_certificate.dart';
@@ -43,7 +44,8 @@ import '../widgets/course_lines_map.dart';
 import '../widgets/error_state.dart';
 import '../widgets/event_meet_point.dart';
 import 'group_run_screen.dart';
-import 'park_courses_screen.dart' show ParkCourseScreen;
+import 'park_courses_screen.dart'
+    show ParkCourseScreen, loadEventParkCourseIntoRecorder;
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
@@ -259,6 +261,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// The course block's times (issue #1627); null while they load.
   List<({EventCourseTime time, String? name})>? _courseTimes;
   bool _courseTimesFailed = false;
+  bool _loadingCourseRun = false;
+  DateTime? _startedOccurrence;
+  bool _goingStarted = false;
   int _courseTimesSeq = 0;
 
   @override
@@ -803,6 +808,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       unawaited(_maybeLoadGymRoutine(event));
       unawaited(_loadFrozenCourses());
       unawaited(_loadCourseTimes());
+      unawaited(_loadGoingStarted(event));
       if (isAthleticEventCategory(event.row.category)) {
         unawaited(_loadCourses(event.row.id));
       }
@@ -1073,6 +1079,30 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (!mounted || seq != _courseTimesSeq) return;
       setState(() => _courseTimesFailed = true);
     }
+  }
+
+  /// Whether the runner is going to the occurrence that has already started
+  /// (issue #1627), for Run this course. An auxiliary read: a failure leaves
+  /// the button off.
+  Future<void> _loadGoingStarted(EventView e) async {
+    if (e.parkCourse == null) return;
+    final started =
+        eventCourseStartedOccurrence(e.toRecurrence(), DateTime.now());
+    var going = false;
+    if (started != null) {
+      try {
+        going = await widget.social
+            .fetchViewerGoingTo(e.row.id, started)
+            .timeout(kBackendLoadTimeout);
+      } catch (err) {
+        debugPrint('event course run: going read failed: $err');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _startedOccurrence = started;
+      _goingStarted = going;
+    });
   }
 
   Future<void> _submitMyTime() async {
@@ -1655,6 +1685,23 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open
                     .openOnce(() => _openParkCourse(e.parkCourse!)),
+                onRun: eventCourseRunOffered(
+                  nextLive: e.hasLiveOccurrence ? e.nextInstanceStart : null,
+                  goingNext: e.viewerRsvp == 'going',
+                  started: _startedOccurrence,
+                  goingStarted: _goingStarted,
+                  now: DateTime.now(),
+                )
+                    ? () => loadEventParkCourseIntoRecorder(
+                          context,
+                          api: _api ??= ApiClient(),
+                          courseId: e.parkCourse!.id,
+                          busy: (v) {
+                            if (mounted) setState(() => _loadingCourseRun = v);
+                          },
+                        )
+                    : null,
+                runBusy: _loadingCourseRun,
                 times: _courseTimes,
                 timesFailed: _courseTimesFailed,
                 onOpenRun: (runId) => Navigator.of(context).push(

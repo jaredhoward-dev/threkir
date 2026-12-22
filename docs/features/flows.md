@@ -116,11 +116,13 @@ If the phone isn't reachable (out of range / not yet paired / not signed in), th
 ```
 1.  Home screen → tap Start
       apps/mobile_android/lib/screens/home_screen.dart
-2.  _maybeRequestPermission() — FINE_LOCATION + POST_NOTIFICATIONS
-      (ACTIVITY_RECOGNITION is handled at first launch in
-      onboarding_screen.dart, not here). Location off or denied then
-      stops at Open settings / Record time only / Cancel before the
-      countdown (_confirmStartWithoutGps); only Record time only starts.
+2.  _confirmStartWithoutGps() — a Start asks at most one question:
+      the system's FINE_LOCATION prompt when it has not been answered
+      (anything but a grant holds the start), otherwise, with location off or
+      blocked, Open settings / Record time only / Cancel before the
+      countdown; only Record time only starts. Notifications, Physical
+      activity, "Allow all the time" and battery optimisation are the
+      idle page's warning line, not Start's.
 3.  Navigator pushes RunScreen
       apps/mobile_android/lib/screens/run_screen.dart
 4.  initState: 3-second countdown begins, _preload() runs in parallel

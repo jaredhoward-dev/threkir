@@ -369,6 +369,7 @@
 		// Stop a move still in flight (the entrance fit) first: stopping it
 		// fires its own moveend, which would otherwise be read as this one's.
 		map.stop();
+		awayFromCourse = target !== 'course';
 		mapContainer?.removeAttribute('data-map-target');
 		map.once('moveend', () => {
 			mapContainer?.setAttribute('data-map-target', target);
@@ -383,6 +384,10 @@
 			{ padding: 50, animate: !motion.reduced, ...(maxZoom === undefined ? {} : { maxZoom }) },
 		);
 	}
+
+	/// A course map's camera has left the whole course (a jump to a box, the
+	/// reader's own move), so the stack offers the way back.
+	let awayFromCourse = $state(false);
 
 	let placeMarker: ReaderPlace | undefined;
 
@@ -932,6 +937,7 @@
 	/// the map is up, so no late re-frame would show it.
 	function readerMoved(): void {
 		overlayDraw.readerMoved();
+		awayFromCourse = true;
 		mapContainer?.setAttribute('data-map-reader-moved', 'true');
 	}
 
@@ -1109,21 +1115,18 @@
 		// group, compass included.
 		if (jumpControl) lockNorthUp(map);
 		else map.addControl(new maplibregl.NavigationControl(), 'top-right');
-		// Shown from the start on this map, not only once the reader has moved it.
-		const wholeView = jumpControl
-			? wholeViewControl(
-					'map-whole-course',
-					() => (courseJump ?? jumpControl).names.course,
-					() => jumpControl.onJump('course'),
-				)
-			: wholeViewControl('map-whole-course', () => m('runMap.wholeRoute'), () => {
-					const b = trackBounds;
-					if (!b) return;
-					const [[west, south], [east, north]] = b as [[number, number], [number, number]];
-					jumpTo('course', { south, west, north, east });
-				});
-		wholeView.show(true);
-		map.addControl(wholeView, 'top-right');
+		// A course map's way back is the stack's round Whole course. A recorded
+		// track shows it from the start, beside MapLibre's group.
+		if (!jumpControl) {
+			const wholeView = wholeViewControl('map-whole-course', () => m('runMap.wholeRoute'), () => {
+				const b = trackBounds;
+				if (!b) return;
+				const [[west, south], [east, north]] = b as [[number, number], [number, number]];
+				jumpTo('course', { south, west, north, east });
+			});
+			wholeView.show(true);
+			map.addControl(wholeView, 'top-right');
+		}
 		map.on('moveend', (e) => {
 			if (e.originalEvent) readerMoved();
 			// A course map's zoom pair moves the camera too; the zoom it leaves
@@ -1392,6 +1395,9 @@
 					onzoom={(d, press) => map && zoomStep(map, d, press)}
 					onlocate={whereIAm ? () => void showWhereIAm() : undefined}
 					{locating}
+					onwhole={() => courseJump?.onJump('course')}
+					wholeLabel={courseJump.names.course}
+					wholeShown={awayFromCourse}
 				/>
 			{/if}
 		</div>

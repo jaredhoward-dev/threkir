@@ -2898,9 +2898,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runSettings => 'Definições';
 
   @override
-  String get runStartAnyway => 'Iniciar mesmo assim';
-
-  @override
   String get runOpenSettings => 'Abrir definições';
 
   @override
@@ -3040,7 +3037,35 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'Com o céu à vista, o GPS obtém sinal mais depressa.';
+      'Com o céu à vista, o GPS obtém sinal mais depressa. Já pode começar: o percurso e a distância começam no primeiro sinal.';
+
+  @override
+  String get runPreRunSearchingCanStart => 'A procurar GPS · já pode começar';
+
+  @override
+  String get runPreRunIndoorsLink => 'Vai correr em interiores?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Corrida em interiores: sem mapa, distância a partir dos seus passos';
+
+  @override
+  String get runPreRunIndoorsArmedBelt =>
+      'Corrida em interiores: distância a partir da passadeira';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Corrida em interiores: só o tempo até permitir o acesso a “Atividade física”';
+
+  @override
+  String get runPreRunIndoorsArmedTimeOnly =>
+      'Em interiores: sem mapa, só o tempo';
+
+  @override
+  String get runPreRunIndoorsChip => 'Corrida em interiores';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Desfazer';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -3075,6 +3100,26 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runPreRunAllow => 'Permitir';
+
+  @override
+  String runPreRunLimits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count coisas limitam esta corrida',
+      one: '$count coisa limita esta corrida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runPreRunDontRemind => 'Não voltar a lembrar';
+
+  @override
+  String get runPreRunActivityTitle => '“Atividade física” está desligada';
+
+  @override
+  String get runPreRunNotificationsTitle => 'As notificações estão desligadas';
 
   @override
   String get runNoDistanceTitle => 'Nenhuma distância gravada';
@@ -13216,6 +13261,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get liveRunMapApproximateLocation =>
       'A localização exata está desativada — o mapa não consegue mostrar onde está';
+
+  @override
+  String get liveRunMapIndoor =>
+      'Corrida em interiores: sem mapa nem distância por GPS';
 
   @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
@@ -26460,6 +26509,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Toque no mapa onde o grupo se encontra para colocar o marcador e arraste-o para o ajustar.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Qualquer pessoa pode ver este ponto de encontro, com ou sem sessão iniciada.';
+
+  @override
   String get groupRunPublicPlaceAck => 'É um local público, não uma casa';
 
   @override
@@ -27325,6 +27378,68 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get connectedAppsCannotChange =>
       'Alterar, adicionar ou eliminar o que quer que seja além do que aparece em “Pode alterar”';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => 'Correr';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return 'Correr $name. A partida fica a $distance.';
+  }
+
+  @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Correr $name, o percurso de $event, a corrida de grupo em que vai participar.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0 à escolha. Escolha um para correr.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Escolha um percurso';
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos começam aqui',
+      one: '$count percurso começa aqui',
+    );
+    return '$_temp0. Escolha um para correr.';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'Percursos que começam aqui';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -30220,9 +30335,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runSettings => 'Configurações';
 
   @override
-  String get runStartAnyway => 'Iniciar mesmo assim';
-
-  @override
   String get runOpenSettings => 'Abrir configurações';
 
   @override
@@ -30361,7 +30473,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runPreRunSearchingHint =>
-      'Com o céu à vista, o GPS encontra o sinal mais rápido.';
+      'Com o céu à vista, o GPS encontra o sinal mais rápido. Você já pode começar: o trajeto e a distância começam no primeiro sinal.';
+
+  @override
+  String get runPreRunSearchingCanStart =>
+      'Procurando GPS · você já pode começar';
+
+  @override
+  String get runPreRunIndoorsLink => 'Vai correr em ambiente fechado?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Corrida em ambiente fechado: sem mapa, distância pelos seus passos';
+
+  @override
+  String get runPreRunIndoorsArmedBelt =>
+      'Corrida em ambiente fechado: distância pela esteira';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Corrida em ambiente fechado: só o tempo até você permitir o acesso a “Atividade física”';
+
+  @override
+  String get runPreRunIndoorsArmedTimeOnly =>
+      'Em ambiente fechado: sem mapa, só o tempo';
+
+  @override
+  String get runPreRunIndoorsChip => 'Corrida em ambiente fechado';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Desfazer';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -30396,6 +30537,26 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runPreRunAllow => 'Permitir';
+
+  @override
+  String runPreRunLimits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count coisas limitam esta corrida',
+      one: '$count coisa limita esta corrida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runPreRunDontRemind => 'Não lembrar novamente';
+
+  @override
+  String get runPreRunActivityTitle => '“Atividade física” está desativada';
+
+  @override
+  String get runPreRunNotificationsTitle => 'As notificações estão desativadas';
 
   @override
   String get runNoDistanceTitle => 'Nenhuma distância gravada';
@@ -40523,6 +40684,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get liveRunMapApproximateLocation =>
       'A localização precisa está desativada — o mapa não consegue mostrar onde você está';
+
+  @override
+  String get liveRunMapIndoor =>
+      'Corrida em ambiente fechado: sem mapa nem distância por GPS';
 
   @override
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
@@ -53757,6 +53922,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Toque no mapa onde o grupo se encontra para colocar o marcador e arraste para ajustar.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Qualquer pessoa pode ver este ponto de encontro, com ou sem login.';
+
+  @override
   String get groupRunPublicPlaceAck => 'É um lugar público, não uma casa';
 
   @override
@@ -54622,4 +54791,66 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get connectedAppsCannotChange =>
       'Alterar, adicionar ou excluir qualquer coisa além do que aparece em “Pode alterar”';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => 'Correr';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return 'Correr $name. A largada fica a $distance.';
+  }
+
+  @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Correr $name, o percurso de $event, a corrida em grupo de que você vai participar.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0 para escolher. Escolha um para correr.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Escolha um percurso';
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos começam aqui',
+      one: '$count percurso começa aqui',
+    );
+    return '$_temp0. Escolha um para correr.';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'Percursos que começam aqui';
 }

@@ -3751,7 +3751,11 @@
           },
           {
             "type": "p",
-            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no lo has permitido cuando tocas **INICIAR**, puede que tu teléfono vuelva a preguntar."
+            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no has respondido cuando tocas **INICIAR**, tu teléfono vuelve a preguntar."
+          },
+          {
+            "type": "p",
+            "text": "Si la ubicación está desactivada o bloqueada cuando tocas **INICIAR**, la app muestra **¿Empezar sin GPS?** con tres opciones: **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo, **Abrir ajustes** te deja arreglarlo antes y **Cancelar** te lleva de vuelta. Mientras el GPS sigue buscando puedes empezar enseguida, o tocar **¿Corres en interiores?** en la pantalla de carrera para registrar una carrera en interiores sin mapa, en la que la ubicación no se usa para la distancia."
           }
         ]
       },
@@ -3766,23 +3770,23 @@
             "type": "steps",
             "items": [
               "En la solicitud, deja seleccionada **Precisa** y toca **Mientras la aplicación está en uso**.",
-              "Antes de tu primera carrera, la app muestra **Permitir la ubicación todo el tiempo**. Toca **Abrir ajustes**.",
+              "En la pantalla de carrera, toca la línea de aviso, que dice algo como **1 cosa limita esta carrera**. Debajo de **Permitir la ubicación todo el tiempo**, toca **Abrir ajustes**.",
               "En **Permisos**, toca **Ubicación**, elige **Permitir todo el tiempo** y vuelve a la app."
             ]
           },
           {
             "type": "p",
-            "text": "Si tocas **Iniciar de todos modos**, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **El seguimiento se pausó mientras no estabas**, con un botón **Ajustes**."
+            "text": "Si te saltas este paso, la carrera se registra con normalidad mientras la app está en pantalla. Con la pantalla apagada o en otra app, Android puede dejar de enviar tu ubicación: el reloj sigue corriendo y no se pierde nada de lo ya registrado, pero la distancia que recorres mientras tanto no se cuenta. Cuando ocurre, al volver aparece un mensaje que empieza por **El seguimiento se pausó mientras no estabas**, con un botón **Ajustes**."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "El aviso antes de una carrera aparece una sola vez. Solo vuelve si habías permitido el acceso todo el tiempo y después se retiró, por ejemplo porque Android restablece los permisos de las apps que no abres desde hace tiempo."
+            "text": "Cada elemento de esa lista tiene **No recordármelo**, que lo oculta. El de la ubicación todo el tiempo solo vuelve si habías permitido el acceso todo el tiempo y después se retiró, por ejemplo porque Android restablece los permisos de las apps que no abres desde hace tiempo."
           },
           {
             "type": "list",
             "items": [
-              "Con **Aproximada**, la ubicación es demasiado imprecisa para medir una carrera: verás **Ubicación aproximada — distancia en pausa** durante toda la carrera.",
+              "Con **Aproximada**, la ubicación es demasiado imprecisa para medir una carrera: verás **Ubicación aproximada — distancia en pausa** durante toda la carrera. Antes de empezar, la pantalla de carrera te avisa de que la ubicación exacta está desactivada, con **Permitir** o **Abrir ajustes** para arreglarlo.",
               "**Solo esta vez** sirve para la carrera que vas a empezar, y la próxima vez se te vuelve a preguntar.",
               "Con **No permitir**, las carreras solo registran tiempo y pasos."
             ]
@@ -3815,7 +3819,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Algunos teléfonos Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir todo el tiempo**. Antes de tu primera carrera, la app muestra una vez **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **Ahora no**, abre la página de la app en los ajustes de tu teléfono, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante."
+            "text": "Algunos teléfonos Android (Samsung, Xiaomi, OnePlus y otros) suspenden las apps para ahorrar batería, lo que puede detener el registro de una carrera larga con la pantalla apagada, incluso con **Permitir todo el tiempo**. La misma lista de la pantalla de carrera muestra **Mantener la grabación activa en segundo plano**: toca **Abrir ajustes** y excluye Threkir de la optimización de batería. Si tocaste **No recordármelo**, abre la página de la app en los ajustes de tu teléfono, toca **Batería** y elige **Sin restricciones**. Los nombres cambian un poco según el fabricante."
           }
         ]
       },

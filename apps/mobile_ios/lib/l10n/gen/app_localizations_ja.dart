@@ -2716,9 +2716,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runSettings => '設定';
 
   @override
-  String get runStartAnyway => 'このまま開始';
-
-  @override
   String get runOpenSettings => '設定を開く';
 
   @override
@@ -2845,7 +2842,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPreRunSearching => 'GPSを検索しています…';
 
   @override
-  String get runPreRunSearchingHint => '空が開けた場所のほうが早く測位できます。';
+  String get runPreRunSearchingHint =>
+      '空が開けた場所のほうが早く測位できます。今すぐスタートできます。ルートと距離は最初の測位から記録されます。';
+
+  @override
+  String get runPreRunSearchingCanStart => 'GPSを検索中 · 今すぐスタートできます';
+
+  @override
+  String get runPreRunIndoorsLink => '屋内で走りますか？';
+
+  @override
+  String get runPreRunIndoorsArmed => '屋内ラン：地図なし、距離は歩数から計算します';
+
+  @override
+  String get runPreRunIndoorsArmedBelt => '屋内ラン：距離はトレッドミルから取得します';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      '屋内ラン：「身体活動」へのアクセスを許可するまで時間のみ記録します';
+
+  @override
+  String get runPreRunIndoorsArmedTimeOnly => '屋内：地図なし、時間のみ記録します';
+
+  @override
+  String get runPreRunIndoorsChip => '屋内ラン';
+
+  @override
+  String get runPreRunIndoorsUndo => '元に戻す';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -2879,6 +2902,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runPreRunAllow => '許可';
+
+  @override
+  String runPreRunLimits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'このランを制限する項目が$count件あります',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runPreRunDontRemind => '今後表示しない';
+
+  @override
+  String get runPreRunActivityTitle => '「身体活動」がオフです';
+
+  @override
+  String get runPreRunNotificationsTitle => '通知がオフです';
 
   @override
   String get runNoDistanceTitle => '距離が記録されていません';
@@ -12286,6 +12328,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get liveRunMapApproximateLocation => '正確な位置情報がオフです — 地図に現在地を表示できません';
+
+  @override
+  String get liveRunMapIndoor => '屋内ラン：地図とGPSによる距離は記録されません';
 
   @override
   String get liveRunMapRecentre => '現在地に再センタリング';
@@ -24572,6 +24617,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get groupRunPinHint => '集合する場所の地図をタップしてピンを置き、ドラッグで調整します。';
 
   @override
+  String get groupRunMeetPublicHint => 'この集合場所は、サインインしていない人も含め誰でも見られます。';
+
+  @override
   String get groupRunPublicPlaceAck => '自宅ではなく公共の場所です';
 
   @override
@@ -25383,4 +25431,63 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => '走る';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return '$nameを走る。スタートまで$distance。';
+  }
+
+  @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return '$nameを走る。参加予定のグループラン「$event」のコースです。';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'コースが$count件あります',
+    );
+    return '$_temp0。走るコースを選んでください。';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'コースを選ぶ';
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'コース$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ここから始まるコースが$count件あります',
+    );
+    return '$_temp0。走るコースを選んでください。';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'ここから始まるコース';
 }

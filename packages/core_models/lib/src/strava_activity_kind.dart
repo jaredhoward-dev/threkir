@@ -221,3 +221,23 @@ StravaActivityClass classifyStravaActivity(String? raw) {
       ? StravaActivityClass.foot(kind)
       : StravaActivityClass.leftOut(StravaLeftOutKind.values.byName(kind));
 }
+
+/// The run names in [_names] that say the run was on a virtual course.
+const _virtualRunNames = {
+  'carreravirtual', 'corridavirtual', 'corsavirtuale', 'courseàpiedvirtuelle',
+  'larivirtual', 'virtualrun', 'virtuelehardloopsessie', 'virtuellerlauf',
+  'виртуальныйзабег', 'バーチャルラン', '模拟跑步', '虛擬跑步活動',
+};
+
+/// Whether a Strava activity was indoors, by one rule for the archive and the
+/// linked account: its own file says so, Strava's `trainer` flag is set, or
+/// Strava names it a virtual run. A signal the path does not have is left
+/// out; no signal at all is not indoor.
+bool stravaActivityIndoor({
+  required String? sport,
+  bool? fileIndoor,
+  bool? trainer,
+}) =>
+    fileIndoor == true ||
+    trainer == true ||
+    _virtualRunNames.contains(_normalise(sport ?? ''));

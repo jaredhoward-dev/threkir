@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
-import 'package:ui_kit/ui_kit.dart' show DetailHero, MapOverlayChip;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, DetailHero, MapOverlayChip;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -2621,7 +2621,7 @@ void main() {
       (const Locale('de'), 1.0),
       (const Locale('es'), 1.3),
     ]) {
-      testWidgets('Re-match stays on the map and off Pace colours in '
+      testWidgets('Re-match sits under the map, at full size, in '
           '$locale at ${scale}x', (tester) async {
         tester.view.physicalSize = const Size(360, 780);
         tester.view.devicePixelRatio = 1;
@@ -2637,19 +2637,22 @@ void main() {
         expect(rematch, findsOneWidget);
         final pill = tester.getRect(
             find.ancestor(of: rematch, matching: find.byType(MapOverlayChip)));
-        expect(pill.left, greaterThanOrEqualTo(map.left));
-        expect(pill.right, lessThanOrEqualTo(map.right));
-        final chip = tester.getRect(
-            find.widgetWithText(FilterChip, l10n.runDetailMapPaceColours));
-        expect(pill.overlaps(chip), isFalse);
+        expect(pill.top, greaterThanOrEqualTo(map.bottom));
+        expect(pill.left, greaterThanOrEqualTo(AppInsets.gutter));
+        expect(pill.right, lessThanOrEqualTo(360 - AppInsets.gutter));
+        expect(
+            find.descendant(
+                of: find.byType(LiveRunMap),
+                matching: find.byType(TextButton)),
+            findsNothing,
+            reason: 'no labelled button over the map');
         expect(
             tester
                 .getRect(find.ancestor(
                     of: rematch,
                     matching: find.byWidgetPredicate((w) => w is TextButton)))
                 .height,
-            greaterThanOrEqualTo(48),
-            reason: 'scaled down with the map\'s corner');
+            greaterThanOrEqualTo(48));
         expect(tester.takeException(), isNull);
       });
     }

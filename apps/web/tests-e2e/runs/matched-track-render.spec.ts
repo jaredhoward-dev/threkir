@@ -129,9 +129,9 @@ test.describe('/runs/[id] — the matched line is what renders', () => {
 			'\u25bc 500 m',
 		]);
 
-		// `matched` is the one status the pill stays silent for — the cleaner
+		// `matched` is the one status the line stays silent for — the cleaner
 		// line is the message. Its absence is therefore part of the claim.
-		await expect(page.locator('.match-pill')).toHaveCount(0);
+		await expect(page.getByTestId('run-match-status')).toHaveCount(0);
 	});
 
 	test('a failed match falls back to the recorded track', async ({ page }) => {
@@ -146,6 +146,7 @@ test.describe('/runs/[id] — the matched line is what renders', () => {
 			'\u25b2 105 m',
 			'\u25bc 100 m',
 		]);
-		await expect(page.locator('.match-pill')).toContainText('Snap failed');
+		await expect(page.locator('.stats-panel').getByTestId('run-match-status')).toContainText('Snap failed');
+		await expect(page.locator('.map-panel').getByTestId('run-match-status')).toHaveCount(0);
 	});
 });

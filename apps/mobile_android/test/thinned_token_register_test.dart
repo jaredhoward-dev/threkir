@@ -71,9 +71,9 @@ const _register = <String, int>{
   // The two unread-notification row tints (1.109/1.087). Not the cue: the
   // grouped row carries an unread-count badge and the single row a dot.
   'lib/screens/profile_screen.dart': 2,
-  // Two map overlay panels. Their `onSurface` type clears 4.5:1 against both
+  // One map overlay panel. Its `onSurface` type clears 4.5:1 against both
   // tile extremes (>= 14.272/12.715), which bounds every tile between them.
-  'lib/screens/route_builder_screen.dart': 2,
+  'lib/screens/route_builder_screen.dart': 1,
   // Two map overlay panels; the type and glyph on each is full strength. Plus
   // the START disc's halo ring (primary@0.3) and glow (primary@0.25): both sit
   // outside a solid primary disc that carries the boundary itself (>= 3:1 on

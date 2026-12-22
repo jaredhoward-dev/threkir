@@ -235,6 +235,8 @@ test('the catalogue read lists park and unbuilt-park waits, and narrows by regio
 	t.after(() => fs.rmSync(dir, { recursive: true }));
 	const all = readCatalogueWaits(root, unbuiltFile);
 	assert.deepEqual(all.problems, []);
+	assert.deepEqual(all.parks, [{ region: 'zz', park: 'pond' }]);
+	assert.deepEqual(readCatalogueWaits(root, unbuiltFile, { region: 'us-va' }).parks, []);
 	assert.deepEqual(
 		all.waits.map((w) => `${w.region}/${w.park}/${w.id}`),
 		['zz/pond/pond-5k', 'us-va/mill-park/pond-half'],
@@ -247,7 +249,11 @@ test('the catalogue read lists park and unbuilt-park waits, and narrows by regio
 test('the catalogue read reports a held course with no record and lists nothing for that park', (t) => {
 	const { root, unbuiltFile, dir } = catalogueOnDisk({});
 	t.after(() => fs.rmSync(dir, { recursive: true }));
-	assert.deepEqual(readCatalogueWaits(root, unbuiltFile), { waits: [], problems: ['zz/pond: pond-5k is held by the gate (backtrack) and has no open entry in waits.json'] });
+	assert.deepEqual(readCatalogueWaits(root, unbuiltFile), {
+		waits: [],
+		problems: ['zz/pond: pond-5k is held by the gate (backtrack) and has no open entry in waits.json'],
+		parks: [{ region: 'zz', park: 'pond' }],
+	});
 });
 
 test('an unbuilt park that now has a catalogue folder is reported', (t) => {

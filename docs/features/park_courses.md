@@ -46,7 +46,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); the to-go chip and "Timing started: {course}" name the course; and a run that chose no course gets none of this: the courses starting within 400 m (`fetchParkCoursesStartingIn`) are followed in silence so the finished summary can know a time offline, and nothing reaches the screen, the voice or the haptics (issue #1661, decisions § 3096, reversing the adoption this row shipped with). See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, at the map's end edge (where the nearby course chip offered it, decisions § 3131), frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -795,8 +795,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
 
 Issue #1661 (owner decision 2026-12-19), decisions § 3095. Being near a start
 line is not choosing a course. The server half is migration
-`20280225100000`; Add to board is on web run detail (below), and the phone's
-follows under the same issue.
+`20280225100000`; Add to board is on web run detail, the phone's run detail
+and the phone's finished-run summary (all below).
 
 **What choosing means.** A run chose a course when one of these holds, read
 in one place, `private.run_chose_global_segment`:
@@ -831,7 +831,8 @@ to `ok` when the run has chosen the course by then.
 **Add to board on web run detail.** `RunParkCourseChips.svelte` splits what
 `run_park_course_times` returns (`groupCourseTimes` in
 `apps/web/src/lib/parks/course_claim.ts`): an `unclaimed` time is not a chip.
-It is one line under the chips, "You also ran {course} in {time}", with an
+It is one line under the chips, "You also ran {course} in {time}", the course
+by its short name when it has one, with an
 **Add to board** button and "Only you can see this time." beneath. Pressing
 the button calls `claim_park_course_effort` (a POST: the function writes, so
 it never takes `{ get: true }`), takes the time off the line at once with the
@@ -886,7 +887,10 @@ readers share one rule with the public ones.
 `run_park_course_times` as before and splits what it gets: a time in any other
 state stays a chip, and an `unclaimed` time is a line under the chips, "You
 also ran <course> in <time>", with "Not on the board" beneath it and an
-outlined **Add to board** button. The line uses the course's full name. The
+outlined **Add to board** button. The line uses the course's short name when
+it has one (issue #1661 § 5), as the chips do, and so does web's
+(`courseTimeLabel` in `course_claim.ts`, which names the chip, the line and
+the button's label alike). The
 button calls `ApiClient.claimParkCourseEffort`
 (`claim_park_course_effort`) and is disabled, with a spinner in its place,
 while a call for any line of that run is in flight, so a second tap sends
@@ -913,13 +917,72 @@ has its own standing: `catalogueEffortHeld` in
 of the rank pill, so it never reads as an unknown rank. The standing notes
 (`parkCourseStandingNotes`) leave an unclaimed time out, because the line
 above already says where it stands, and `pickShareCourse` leaves it off a
-share image because it does not count. Not built on the phone: the same line
-on the finished-run summary, which would read the silent detector's offline
-time (`LiveCourseDetector.times`), and two rules shared with web that still
-count an unclaimed time as a time, `boardPromptTime` (a private run with one
+share image because it does not count. Not built on the phone: two rules
+shared with web that still count an unclaimed time as a time, `boardPromptTime` (a private run with one
 counted and one unclaimed time is not asked "Show this run on the board?")
 and `courseTimeStatus` (an unclaimed time on a second course ends the pending
 line for a chosen course that has no answer yet).
+
+**Add to board on the phone's finished-run summary.** A plain run (no chosen
+course) that covered a course shows the same line right after Stop:
+`FinishedCourseClaims` (`widgets/finished_course_claims.dart`) under the Run
+complete heading, built from the pieces run detail uses (`CourseClaimLine`,
+`claimCourseTime` and `courseClaimBanner` in `run_park_course_chips.dart`),
+with the button under the sentence at full width so it fits the summary's
+narrow column at 2x text. No new strings. It has two sources, in this order:
+
+1. **The phone, at once.** `_stop()` reads `LiveCourseDetector.times` once,
+   after the detector settles, into `_coveredCourses`. The phone's test for
+   "chose a course" follows the server's (`private.run_chose_global_segment`)
+   as far as the phone can know it: the list is empty when a course was timed
+   live, and it leaves out a course whose own route (`park_courses.route_id`,
+   carried on the candidate) is the route the run followed, even when the
+   course could not be read at the start, and one whose route the after-Stop
+   auto-link then files the run under. The line shows with the detector's
+   time and the course's short name (`short_name`, else the full name) before
+   anything is uploaded, and offline.
+2. **The server, once the run is scored.** The claim needs the effort's id,
+   which exists only after the upload and `segment-match`. When the summary's
+   sync finishes, the widget asks `run_park_courses_scored` every 3 s, up to
+   10 times; when it answers true it reads `run_park_course_times` and the
+   run's times replace the phone's lines (matched by `global_segment_id`, by
+   name from a row without one). An `unclaimed` time keeps the line and the
+   button, at the board's time. A time in any other state is one the server
+   already counts as chosen (a group run on the course inside its window is
+   something the phone does not know), so its line becomes the standing
+   sentence with no button and no "Not on the board": "{course}: your time is
+   on the board." for `ok`, the under-review or excluded sentence otherwise.
+   A course the server did not time goes away.
+
+**Add to board** is live from the first moment. Pressed after the effort is
+known, it is run detail's claim, with the same answers: the line leaves and
+the banner says the time is on the board (or the under-review / excluded
+sentence); 55000 and any other failure show in the line in the error colour,
+announced, and the button works again. After P0002 (the time is no longer
+the runner's to add, most often because it was added from run detail) the
+times are read again, as run detail does, and the line becomes that time's
+standing sentence with no button. Pressed before the effort is known, the
+button turns to its spinner and waits: the claim is sent when the effort
+lands, and a time the server already counts just shows its standing, never a
+refusal. A wait ends in words, never silently: "Couldn't add your time to
+the board. Try again." when the upload failed or the score did not arrive in
+the 10 reads, and "This time can't be added to the board any more." (line
+kept, button off) when the server timed no such course. Try again is a real
+retry: on a failed upload the press uploads the run again
+(`_retrySummarySync`, the same `saveRun` call the summary's sync makes, which
+also turns the summary's status to Synced) and then starts the reads; on a
+score that did not arrive it starts the reads again. Leaving the summary with a press still waiting
+sends nothing; the time stays private and claimable from the run's page, as
+does a line never pressed. A signed-out runner sees the time and no button.
+
+The line is auxiliary (L4): the detector read sits in `_stop()`'s existing
+try/catch, the widget's reads and claim each catch and `debugPrint` their own
+failure, and nothing in it touches the summary's stats, sync status or Done.
+A chosen-course run is unchanged (its own "Finished!" or "won't count" line,
+no "You also ran"), and a plain run that covered no course shows nothing: no
+missed-checkpoint text. Not covered: a plain run whose nearby-course read
+failed at the start (offline) has no detector, so its summary shows nothing
+even when the server later times it; run detail offers that time.
 
 ## Show this run on the board?
 
@@ -1330,8 +1393,9 @@ A group run can name the park course it is run on. Backend shipped
 (migrations `20280223100000` .. `20280223100300`). On web the event editor
 links a course (*The picker* below), the event page, the group run page and
 the event cards show it with the course times, and the park page and the
-course page list the upcoming runs (below); the phone does not read the link
-yet.
+course page list the upcoming runs (below); the phone reads the link on the
+same surfaces and offers the course to a runner who is going (*Run this
+course from the run* below).
 
 - **Linked, not copied.** `events.park_course_id` holds the course's id
   (`on delete set null`). The event copies nothing: its `route_id` is left
@@ -1433,6 +1497,58 @@ yet.
   `SocialService.searchParkCoursesForEvent`, the pure half the
   `event_park_course_picker` parity pair), with the permit line and the
   not-live refusal beside the field.
+- **Run this course from the run (phone, shipped; decisions § 3136).** A
+  runner who is going to the occurrence on screen gets **Run this course**
+  inside `EventParkCourseBlock`, on the club event screen and on the posted
+  group run's screen (`GroupRunScreen` now shows the same block: the course,
+  its length, its closure and the course times for `courseTimesOccurrence`).
+  The press reads the course by id (`loadEventParkCourseIntoRecorder` in
+  `park_courses_screen.dart`, since the event's embed carries no route) and
+  hands it to `loadParkCourseIntoRecorder`, the course page's own Run this
+  course: the clipped line, the saved copy with no signal, the watch
+  hand-off, the refusal mid-recording, and the Run tab with the course
+  loaded and not started. This is what makes the run count as having chosen
+  the course on the phone (*Choosing a course*, issue #1661): live timing
+  adopts nothing on its own, and the server's group-run window only decides
+  the board afterwards. The action is there only while the course is `open`:
+  a `closed` or `seasonal` course shows its closure line and no button, and
+  a course that closed after the event was read is caught at the press (the
+  fresh row's status), which loads nothing and shows the closure line.
+  *When it shows* is one rule on both screens (`eventCourseRunOffered` in
+  `event_course_run_offer.dart`): the runner is going to an occurrence, from
+  any time before its start until 2 hours after it, the end of the window
+  the server gives a going runner's start
+  (`private.event_course_times_after()`, applied by
+  `private.run_chose_global_segment`; `eventCourseRunAfter` is the phone's
+  copy and the two must stay in step). So a late arrival still gets the
+  button, and a one-off that finished long ago does not, although its event
+  read still carries the old "going" on its start as the fallback next
+  occurrence. The event reads know the runner's answer for the next
+  occurrence only, so for the one that has already started
+  (`eventCourseStartedOccurrence`: a one-off, or this week's of a series)
+  each screen makes one auxiliary read, `SocialService.fetchViewerGoingTo`,
+  which also drops a called-off occurrence; it runs only while such an
+  occurrence exists and a failure leaves the button off. The 30 minutes the
+  server allows before the start is not the phone's lower bound: the course
+  can be loaded the day before, and the server judges the run's own start.
+  The button does not follow the club event screen's occurrence picker. Not
+  going, or a next occurrence called off, shows the block without the
+  button; the "Runs <course>" row still opens the course page, whose own
+  button is unchanged. Ignoring the action changes nothing. No new string:
+  `parksRunThisCourse` and the existing closure and failure lines. The idle
+  Run page offers it too (decisions § 3145): its course chip names the
+  course and the group run, wherever the runner stands, from 2 hours before
+  the start (`eventCourseRunIdleLead`; the event page's "any time before"
+  is the runner's own act, the Run page's offer is unasked, so it waits
+  until the next run started is plausibly this one) until the same 2 hours
+  after. One read each time the page comes on screen
+  (`SocialService.fetchGoingOccurrences`, the read `fetchNextRsvpedEvent`
+  is now the first row of, then the course by id), never per fix, silent on
+  failure; a course starting where the runner stands shares the chip's
+  picker with it. Tests:
+  `event_course_run_offer_test.dart` (the rule),
+  `event_park_course_block_test.dart`, `event_detail_screen_test.dart`,
+  `group_run_screens_test.dart`, `park_courses_screen_test.dart`.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
@@ -1653,13 +1769,36 @@ because a course is something you go and do, not a stretch you happen to run.
 - **Segment page**: a catalogue segment a park course is built on links to
   that course (`fetchParkCourseForSegment` on both platforms, one read that
   also carries the course credit; no migration).
+- **The idle Run page's course chip** (mobile, issues #1661 and #1662,
+  decisions § 3131): with nothing chosen and a current fix in a course's
+  start box or within 100 m of its start line, the map preview draws that
+  course's start box and offers it by its short name with **Run it**; two or
+  more read "2 courses" and open a picker (name, distance, laps, how far),
+  and every offered course's start box is on the map (#1661 § 1, decisions
+  § 3145). A finish box standing apart from its start is drawn only for the
+  course the runner picks.
+  A tap follows the course's route as Run this course does (the chip shows
+  it loading; a run started meanwhile follows it when it lands), so the run
+  has chosen the course and is timed,
+  guided and boarded as one that did; ignoring the chip leaves a plain run,
+  which is followed in silence as before. The read is `readNearbyCourses`
+  in `lib/nearby_courses.dart`, shared with the Look around map below and
+  with the recording's silent lookup (`_lookForNearbyCourse`). The
+  same chip offers the course of a group run the runner is going to, named
+  with the run's title in place of the distance, from 2 hours before its
+  start until 2 hours after and wherever they stand (issue #1627, decisions
+  § 3145; `eventCourseOfferedOnIdleRun`, `preRunCourseOffers`); with a
+  course starting here as well the chip reads "2 courses" and the picker's
+  title becomes "Choose a course". See
+  [run_recording.md § Before the run](run_recording.md#before-the-run-the-idle-pages-gps-status).
 - **The Run page's Look around map** (mobile, issue #1630, decisions
   § 2988): the full-screen map the idle Run page's glance opens
   (`run_glance_map_screen.dart`) shows the courses whose start lies within
   3 km of the runner (`kGlanceCourseRadiusM`, `glanceCoursesNear` in
   `lib/glance_courses.dart`). The read is the one live timing makes,
-  `fetchParkCoursesStartingIn`, over a wider box (`courseSearchBox`'s
-  `radiusM`); closed courses are left out. The starts are Explore's Park
+  `fetchParkCoursesStartingIn`, over a wider box (`readNearbyCourses` in
+  `lib/nearby_courses.dart` with `courseSearchBox`'s `radiusM`); closed
+  courses are left out. The starts are Explore's Park
   courses pins (`MapPinDot` in the layer's colour, grouped as Explore groups
   them, a done tick where the runner has a time) and the map frames the
   nearest one, or the picked one, with the runner. A sheet on
@@ -2059,8 +2198,9 @@ platforms:
   shared box) are buttons, named "Show the start on the map" and so on, and
   so are the Start and Finish entries in the map key under it (padded to a
   44 px (web) / 48 dp (mobile) hit area without looking bigger). A **Whole
-  course** icon button sits in the map's controls: under zoom and the compass
-  on web (with a tooltip), in the top corner on Android/iOS. There is no
+  course** icon button sits in the map's controls: on web the round button at
+  the top of the control stack, there once the camera has left the whole
+  course (decisions § 3138); in the top corner on Android/iOS. There is no
   separate row of buttons. A start or finish jump fits its box with at least
   120 m of ground across and never past zoom 18; Whole course fits the line as
   the map does when it opens. A course without its stored lines has no tags,
@@ -2688,6 +2828,10 @@ pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active
 the key in the `X-Api-Key` header, a second between requests) and records each
 alert that may affect a course as a row in `park_course_nps_alerts`. It never
 changes a course: alerts are free text written for visitors.
+Which other land managers publish closures a job could read, and what share
+of the catalogue each covers, is researched in
+[park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
+decisions § 3144).
 
 - **The match** (`park-closures-sweep/lib.ts`): an alert *names* a course when
   its title or description holds the course name, or the name without a
@@ -2909,10 +3053,12 @@ reads. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
 Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
 
-**The weekly re-check** (issue #1648, decisions § 3104). The **Park courses
-re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays 07:17 UTC
-and by hand) runs `scripts/parks/recheck.mjs`, which takes the parks with a
-built, held course from the waits record and, one park at a time, copies the
+**The weekly re-check** (issue #1648, decisions § 3104, § 3134 and § 3139). The **Park
+courses re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays
+07:17 UTC and by hand) runs `scripts/parks/recheck.mjs`, which takes the
+parks with a live failure already on record, then a window of the parks with
+a built, held course from the waits record, then a window of the parks with
+no held course, and, one park at a time, copies the
 park to a temporary folder, re-fetches its snapshot there with
 `fetch_snapshot.mjs` (the full fetch, then `--course-ends-only` once the
 manifest is rebuilt), rebuilds and compares the gate's verdict with the
@@ -2933,8 +3079,18 @@ committed manifest. Each course of a rechecked park is one of three things:
   only while one fails, and listed in the pull request under **Live courses
   that would now fail**. A failure already recorded on the same checks
   changes nothing, so it is raised once, not weekly; the entry goes when the
-  course passes a later run. Only parks that also have a held course are
-  rebuilt, so a live course in a park with no wait is not covered.
+  course passes a later run over its park. Every run takes the parks named
+  in that record first (decisions § 3139), up to 5 of them
+  (`max_recorded_parks`; 0 takes none; past the cap they rotate by the week),
+  on top of the two windows below and without moving either, so a failure
+  the map has since fixed clears on the next run and one that lasts is
+  confirmed weekly at no cost to the repository. A park taken first is
+  visited once even when its window takes it too. The record a run reads is
+  the one on the branch it runs from: the failure counts from the first run
+  after its report pull request merges, and while that pull request is open
+  the park waits for its turn or a manual run with `park` set to it. An
+  entry for a park whose folder is gone cannot be rebuilt; the summary names
+  it for a person to remove.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the
@@ -2946,21 +3102,46 @@ nothing; its report is in the run summary and the `parks-recheck` artifact
 (`report.json`, `report.md`). Merge or close a re-check pull request before
 its parks come round again, or the next run over them opens a second one.
 
-The cap is 5 parks a run (`max_parks` on a manual run). Each park costs one
-OSM API request per way, at most five Overpass queries, and elevation
-requests only for nodes that moved, all through the fetcher's own retries and
-Overpass failover; parks run one after another, and two runs never overlap.
-The window of parks moves on by one cap each week and wraps, with nothing
-stored between runs, so 12 parks are all reached in three weeks. A park whose
-fetch fails is named in the report and taken again when its turn returns; the
+A run takes two windows, each with its own cap, so the parks with a held
+course keep every one of their places: 5 of the parks with a held course
+(`max_parks` on a manual run), then 10 of the parks with none
+(`max_live_parks`; 0 takes none), whose courses are all live and are rebuilt
+only to find one that would now fail. A park is in exactly one of the two
+lists, and changes list when its last wait clears or its first is recorded.
+Each park costs one OSM API request per way, at most five Overpass queries,
+and elevation requests only for nodes that moved, all through the fetcher's
+own retries and Overpass failover; parks run one after another, and two runs
+never overlap. Each window moves through its sorted list by one cap each
+week and wraps, so 12 parks with a held course are all reached in three
+weeks and 119 with none in twelve. Nothing is stored between runs (decisions
+§ 3134): the week number is the whole of the rotation's state, because a
+recorded last-checked date would make every run a change to the repository,
+and a run that finds nothing writes nothing. The price is that a window's
+position shifts when a park joins or leaves its list, so those bounds hold
+while a list stays the same and a park can wait longer across a change. A
+park whose fetch fails is a skipped park: it is
+named in the report under **Parks the run could not fetch**, is never read
+as a course that would now fail, keeps any live failure already recorded
+for it, and is taken again when its turn returns; the
 run is red only when every park failed. Unbuilt courses are not rechecked:
 there is no spec to rebuild until one is scouted, so the report lists them as
 waiting. To run it by hand, dispatch the workflow from `main` (optionally
-`park` = `<region>/<slug>` for one park). The script can be run locally with
+`park` = `<region>/<slug>` for one park). The smallest run is one park:
+either `park` set to a park with a held course, or `max_parks` 1 with
+`max_live_parks` 0 and `max_recorded_parks` 0, which takes this week's first
+park with a held course and nothing else; that is the run to start with,
+since the workflow has not yet run against the real services. Every run's
+summary (and `report.md`) ends with **This run**: each park visited, in
+order, with the reason it was taken, the seconds it took and what was found,
+then the parks left out and why (past a cap, no catalogue folder, unbuilt,
+or narrowed out by `park`). The summary is written even when every park
+failed to fetch. The 150-minute timeout and the caps of 5, 10 and 5 are
+estimates until those seconds exist: revise them from the first runs. The
+script can be run locally with
 `node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
-[--max-parks <n>] [--park <region>/<slug>]`; it calls the public map services
-and writes the catalogue in place, so keep `--max-parks` small and review the
-diff. The first pull request needs the repository setting that lets Actions
+[--max-parks <n>] [--max-live-parks <n>] [--max-recorded-parks <n>]
+[--park <region>/<slug>]`; it calls the public map services and writes the
+catalogue in place, so keep the caps small and review the diff. The first pull request needs the repository setting that lets Actions
 open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
 
 The fixture park in `seed.sql` is fictional and exists only so local and CI
@@ -3635,9 +3816,15 @@ These gate going live, not the code:
 
 ## Tests
 
-- The weekly re-check (issue #1648, decisions § 3104): `scripts/parks/lib/course_recheck.test.mjs`
-  (22 tests): which parks a run takes under the cap and how the window moves
-  each week, a held course that now passes, one still held on the same or
+- The weekly re-check (issue #1648, decisions § 3104 and § 3134): `scripts/parks/lib/course_recheck.test.mjs`
+  (38 tests): which parks a run takes under each cap and how the two windows
+  move each week (a park with no held course is in the live window only, and
+  every built park of the committed catalogue is in exactly one), the parks
+  with a live failure on record taken first, once each and on top of both
+  windows, a recorded failure that clears or lasts, the summary's visited
+  and not-visited lists with each park's seconds, a park with
+  no waits record whose live course would now fail, a failed fetch as a
+  skipped park, a held course that now passes, one still held on the same or
   other checks, a live course that would now fail, a refused build, the
   waits record after a write, the live-failures record (kept byte for byte
   while a failure lasts, cleared when it passes), `recheckPark` against an
@@ -3658,6 +3845,21 @@ These gate going live, not the code:
   and writes no decision; the effort-state writer and the admin RPC refuse
   an `unclaimed` time and leave its state and the log alone; a run holding
   an `unclaimed` time deletes cleanly.
+- Add to board on the phone's finished-run summary (issue #1661):
+  `test/finished_course_claims_test.dart` (18 tests, both twins): the line
+  from the phone before the upload, nothing for a run that covered no course,
+  the server's time replacing the phone's and the claim, a press before the
+  upload claiming when the effort lands, a failed claim kept and retried, a
+  closed course, a press on a failed upload uploading again (failing in words
+  each time it fails, claiming when it works, and asking the server when
+  there is no upload to retry), a time the server already counts reading as
+  on the board, a P0002 refusal re-reading the times, the short name on both
+  the phone's and the server's line, reads that give up, a course the server
+  did not time, signed out, and the pane at 2x text;
+  `test/run_screen_live_course_test.dart` (4 added): a plain recording over a
+  nearby course ends on the line with no cue, one stopped short of it and a
+  chosen-course run show none, and a run that followed a course's route with
+  the course unread is not offered that course.
 - Add to board on web (issue #1661): `apps/web/src/lib/parks/course_claim.test.ts`
   (10 tests): which times are offered and which are chips, the three states a
   claim answers, the time leaving the line before the reload, and the wording

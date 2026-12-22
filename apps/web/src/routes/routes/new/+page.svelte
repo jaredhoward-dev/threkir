@@ -75,6 +75,7 @@
 	let saveError = $state('');
 	let routingError = $state<string | null>(null);
 	let routingErrorSeverity = $state<'error' | 'warning'>('error');
+	let routingNotice = $state<HTMLElement | null>(null);
 	// Set when a generated loop lands outside the accept band because the road
 	// network can't form a clean loop at that distance here. Drives the explicit
 	// 3-way choice in the warning banner: generate the largest real loop nearby
@@ -178,6 +179,10 @@
 		// polyline, so the Save button should stay enabled.
 		if (message && severity === 'error') routed = false;
 	}
+
+	$effect(() => {
+		if (routingError && routingNotice) routingNotice.scrollIntoView({ block: 'nearest' });
+	});
 
 	let laps = $derived.by(() => {
 		const routeData = builder?.getRouteData();
@@ -745,6 +750,77 @@
 			</p>
 		</header>
 
+		{#snippet routingNoticeBody()}
+			<div
+				bind:this={routingNotice}
+				class="routing-error"
+				class:routing-warning={routingErrorSeverity === 'warning'}
+				data-testid="route-builder-routing-notice"
+			>
+				<span class="material-symbols routing-error-icon" aria-hidden="true">
+					{routingErrorSeverity === 'warning' ? 'warning' : 'error'}
+				</span>
+				<div class="routing-error-text">{routingError}</div>
+				<button
+					class="routing-error-dismiss"
+					aria-label={m('routeNew.dismiss')}
+					onclick={() => { routingError = null; generateShortfall = null; }}
+				>
+					<span class="material-symbols" aria-hidden="true">close</span>
+				</button>
+				{#if generateShortfall}
+					{@const sd = distanceInPreferred(generateShortfall.achievedM)}
+					<div class="routing-error-choices">
+						<p class="routing-error-choices-prompt">{m('routeNew.loopPoorPrompt')}</p>
+						<div class="routing-error-action">
+							{#if generateShortfall.largestLoopM}
+								{@const ld = distanceInPreferred(generateShortfall.largestLoopM)}
+								<button class="btn btn-secondary btn-sm" onclick={generateLargestLoop}>
+									{m('routeNew.generateLargestLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
+								</button>
+							{/if}
+							<button class="btn btn-secondary btn-sm" onclick={useAchievedDistance}>
+								{m('routeNew.useThisDistance', { distance: `${sd.value.toFixed(1)} ${sd.unit}` })}
+							</button>
+							<button class="btn btn-outline btn-sm" onclick={tryDifferentStart}>
+								{m('routeNew.tryDifferentStart')}
+							</button>
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/snippet}
+
+		<div class="builder-notices" data-testid="route-builder-notices">
+			<div class="builder-status" aria-live="polite" data-testid="route-builder-status">
+				{#if builderBusy}
+					<p class="routing-indicator">
+						<span class="routing-spinner" aria-hidden="true"></span>
+						{m('routeBuilder.calculatingRoute')}
+					</p>
+				{:else if drawMode}
+					<p class="draw-hint" data-testid="draw-hint">
+						<span class="material-symbols" aria-hidden="true">edit</span>
+						{m('routeBuilder.drawHint')}
+					</p>
+				{:else if waypointCount === 0 && !pickingPoint}
+					<div class="canvas-empty" data-testid="route-builder-empty">
+						<span class="material-symbols" aria-hidden="true">add_location</span>
+						<h2>{m('routeNew.canvasEmptyTitle')}</h2>
+						<p>{m('routeNew.canvasEmptyPrefix')} <strong>{m('routeNew.canvasEmptyAuto')}</strong> {m('routeNew.canvasEmptySuffix')}</p>
+					</div>
+				{/if}
+				{#if routingError && routingErrorSeverity === 'warning'}
+					{@render routingNoticeBody()}
+				{/if}
+			</div>
+			<div class="builder-alert" role="alert" data-testid="route-builder-alert">
+				{#if routingError && routingErrorSeverity === 'error'}
+					{@render routingNoticeBody()}
+				{/if}
+			</div>
+		</div>
+
 		<div class="controls">
 			<fieldset class="control-group">
 				<legend class="section-label">{m('routeNew.surface')}</legend>
@@ -1279,55 +1355,6 @@
 				(preferenceOutcome = preferenceAsked ? { asked: preferenceAsked, applied } : null)}
 			onrequestclear={handleClear}
 		/>
-
-		{#if waypointCount === 0 && !pickingPoint && !drawMode}
-			<div class="canvas-empty" role="status">
-				<span class="material-symbols">add_location</span>
-				<h3>{m('routeNew.canvasEmptyTitle')}</h3>
-				<p>{m('routeNew.canvasEmptyPrefix')} <strong>{m('routeNew.canvasEmptyAuto')}</strong> {m('routeNew.canvasEmptySuffix')}</p>
-			</div>
-		{/if}
-
-		{#if routingError}
-			<div
-				class="routing-error"
-				class:routing-warning={routingErrorSeverity === 'warning'}
-				class:routing-error-wide={!!generateShortfall}
-				role={routingErrorSeverity === 'warning' ? 'status' : 'alert'}
-			>
-				<span class="material-symbols">
-					{routingErrorSeverity === 'warning' ? 'warning' : 'error'}
-				</span>
-				<div class="routing-error-text">{routingError}</div>
-				<button
-					class="routing-error-dismiss"
-					aria-label={m('routeNew.dismiss')}
-					onclick={() => { routingError = null; generateShortfall = null; }}
-				>
-					<span class="material-symbols">close</span>
-				</button>
-				{#if generateShortfall}
-					{@const sd = distanceInPreferred(generateShortfall.achievedM)}
-					<div class="routing-error-choices">
-						<p class="routing-error-choices-prompt">{m('routeNew.loopPoorPrompt')}</p>
-						<div class="routing-error-action">
-							{#if generateShortfall.largestLoopM}
-								{@const ld = distanceInPreferred(generateShortfall.largestLoopM)}
-								<button class="btn btn-primary btn-sm" onclick={generateLargestLoop}>
-									{m('routeNew.generateLargestLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
-								</button>
-							{/if}
-							<button class="btn btn-secondary btn-sm" onclick={useAchievedDistance}>
-								{m('routeNew.useThisDistance', { distance: `${sd.value.toFixed(1)} ${sd.unit}` })}
-							</button>
-							<button class="btn btn-outline btn-sm" onclick={tryDifferentStart}>
-								{m('routeNew.tryDifferentStart')}
-							</button>
-						</div>
-					</div>
-				{/if}
-			</div>
-		{/if}
 	</main>
 		{/snippet}
 	</SplitPane>
@@ -2167,47 +2194,56 @@
 		min-width: 0;
 	}
 
-	/*
-	 * Map-overlay empty state. Rendered on top of the MapLibre canvas
-	 * when no waypoints exist — pointer-events disabled so a click on
-	 * the card still drops a waypoint behind it. Fades out when the
-	 * cursor is over the map so the user can see where they're about
-	 * to drop the first waypoint; comes back when the cursor leaves.
-	 */
+	/* Zero-height while every notice is away: the negative margin gives back
+	 * the sidebar gap the empty block would otherwise add. */
+	.builder-notices {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: calc(-1 * var(--space-lg));
+	}
+	.builder-status > *,
+	.builder-alert > * {
+		margin: 0 0 var(--space-lg);
+	}
+	.routing-indicator,
+	.draw-hint {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md);
+		background: var(--color-bg-secondary);
+		border-radius: var(--radius-md);
+		font-size: 0.85rem;
+		font-weight: 500;
+		line-height: 1.35;
+		color: var(--color-text);
+	}
+	.draw-hint .material-symbols {
+		color: var(--color-primary);
+	}
+	.routing-spinner {
+		flex: none;
+		width: 0.9rem;
+		height: 0.9rem;
+		border: 2px solid var(--color-border);
+		border-top-color: var(--color-primary);
+		border-radius: 50%;
+		animation: btn-spin 0.6s linear infinite;
+	}
 	.canvas-empty {
-		position: absolute;
-		/* Tucked into the bottom-left so it doesn't sit over the
-		 * area the user is about to click. The map's top-right
-		 * is occupied by MapLibre's nav + locate controls and the
-		 * AppBar's search box is centered up top — bottom-left is
-		 * the empty corner. */
-		bottom: var(--space-md);
-		inset-inline-start: var(--space-md);
-		z-index: 5;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		text-align: start;
 		gap: var(--space-xs);
-		padding: var(--space-md) var(--space-lg);
-		background: color-mix(in srgb, var(--color-surface) 92%, transparent);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-lg);
-		box-shadow: var(--shadow-lg);
-		backdrop-filter: blur(8px);
-		max-width: 20rem;
-		pointer-events: none;
-		transition: opacity 180ms ease-out;
-	}
-	.map-area:hover .canvas-empty {
-		opacity: 0.15;
+		padding: var(--space-md);
+		background: var(--color-bg-secondary);
+		border-radius: var(--radius-md);
 	}
 	.canvas-empty .material-symbols {
-		font-size: 2.4rem;
+		font-size: 1.6rem;
 		color: var(--color-primary);
-		margin-bottom: var(--space-2xs);
 	}
-	.canvas-empty h3 {
+	.canvas-empty h2 {
 		font-size: 1.05rem;
 		font-weight: 700;
 		margin: 0;
@@ -2274,41 +2310,34 @@
 	}
 
 	.routing-error {
-		position: absolute;
-		top: 1rem;
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 10;
 		display: flex;
-		align-items: center;
+		align-items: flex-start;
 		flex-wrap: wrap;
 		gap: var(--space-sm);
-		max-width: 28rem;
 		padding: var(--space-sm) var(--space-md);
 		border-radius: var(--radius-md);
-		/* WCAG AA: white on --color-danger was 3.06:1 in dark; -strong is 6.06:1. */
-		background: var(--color-danger-strong);
-		color: white;
-		box-shadow: var(--shadow-lg);
+		background: var(--color-danger-light);
+		border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
+		color: var(--color-text);
 		font-size: 0.9rem;
 	}
-	/* Partial-success warning — route is drawn but some OSRM segments
-	   dropped. Visually distinct from a hard failure so the user
-	   doesn't think their work was lost. */
-	.routing-error.routing-warning {
-		/* WCAG AA: white on --color-warning was 2.05:1; -strong is 5.42:1. */
-		background: var(--color-warning-strong);
+	.routing-error-icon {
+		color: var(--color-danger-text);
 	}
-	/* The 3-way loop-poor choice needs room for up to three action buttons. */
-	.routing-error-wide {
-		max-width: 34rem;
+	/* Partial success: the route is drawn but some segments fell back to
+	   straight lines, so it must not read as lost work. */
+	.routing-error.routing-warning {
+		background: var(--color-warning-light);
+		border-color: color-mix(in srgb, var(--color-warning-strong) 40%, transparent);
+	}
+	.routing-warning .routing-error-icon {
+		color: var(--color-warning-text);
 	}
 	.routing-error-text {
 		flex: 1;
+		min-width: 0;
 		line-height: 1.35;
 	}
-	/* The loop-poor 3-way choice drops to its own full-width row under the
-	   message (the banner is flex-wrap). */
 	.routing-error-choices {
 		flex: 0 0 100%;
 	}
@@ -2322,13 +2351,26 @@
 		gap: var(--space-sm);
 	}
 	.routing-error-dismiss {
-		background: transparent;
-		border: 0;
-		color: white;
-		cursor: pointer;
-		padding: 0;
+		flex: none;
 		display: inline-flex;
 		align-items: center;
+		justify-content: center;
+		min-width: var(--tap-target-min);
+		min-height: var(--tap-target-min);
+		margin: calc(-1 * var(--space-xs)) calc(-1 * var(--space-sm)) calc(-1 * var(--space-xs)) 0;
+		background: transparent;
+		border: 0;
+		border-radius: var(--radius-md);
+		color: var(--color-text-secondary);
+		cursor: pointer;
+		padding: 0;
+	}
+	.routing-error-dismiss:hover {
+		color: var(--color-text);
+	}
+	.routing-error-dismiss:focus-visible {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
 	}
 
 	/* Save modal */
@@ -2451,10 +2493,6 @@
 		.map-area {
 			flex: 1;
 			min-height: 50vh;
-		}
-		.canvas-empty {
-			max-width: calc(100vw - 2rem);
-			padding: var(--space-lg) var(--space-xl);
 		}
 	}
 </style>

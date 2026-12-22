@@ -39,7 +39,7 @@ const _lookAlikesLeft = <String, (int, String)>{
     1,
     'a workout row\'s kind-coloured inset inside the week grid',
   ),
-  'lib/screens/route_builder_screen.dart': (2, 'two panels over the builder map'),
+  'lib/screens/route_builder_screen.dart': (1, 'the mode toggle over the builder map'),
   'lib/screens/runs_screen.dart': (
     2,
     'the month / year navigation group and the date-range endpoint chips',

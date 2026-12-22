@@ -34,6 +34,7 @@ import { gunzipBlob } from '../util/gunzip';
 import { resolveStravaTrackMember } from './strava_track_member';
 import {
 	classifyStravaActivity,
+	stravaActivityIndoor,
 	type StravaFootActivity,
 	type StravaLeftOutKind,
 } from './strava_activity_kind';
@@ -338,7 +339,7 @@ async function importOne(
 	if (row.averageCadence !== null) metadata[METADATA_KEYS.cadence_spm] = Math.round(row.averageCadence * 2);
 	if (row.type) metadata[METADATA_KEYS.strava_activity_type] = row.type;
 	if (row.description) metadata[METADATA_KEYS.notes] = row.description;
-	if (indoor) metadata[METADATA_KEYS.indoor] = true;
+	if (stravaActivityIndoor({ sport: row.type, fileIndoor: indoor })) metadata[METADATA_KEYS.indoor] = true;
 	// Written with the run and cleared once they are all up, so a tab closed in
 	// between leaves the run saying which photos it is owed.
 	if (photos.kept.length > 0) metadata[METADATA_KEYS.import_pending_photos] = photos.kept;

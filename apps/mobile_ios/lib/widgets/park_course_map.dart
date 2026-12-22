@@ -118,13 +118,80 @@ List<Widget> courseGateBoxLayers({
   String Function(GateWhich? which)? tapLabel,
 }) {
   final boxes = gateBoxParts(start, finish);
+  return _gateBoxLayers(
+    parts: boxes.parts,
+    markers: [
+      for (final mk in boxes.markers)
+        (
+          marker: mk,
+          centreLng: centreLng,
+          key: ValueKey('park-course-box-${mk.which?.name ?? 'both'}'),
+        ),
+    ],
+    keyPrefix: 'park-course',
+    darkBasemap: darkBasemap,
+    startLabel: startLabel,
+    finishLabel: finishLabel,
+    bothLabel: bothLabel,
+    onTap: onTap,
+    tapLabel: tapLabel,
+  );
+}
 
+/// The start boxes of [courses] the runner has been offered and has not
+/// chosen (#1661): each as [courseGateBoxLayers] draws it, without a finish
+/// box that stands apart from its start. A loop's one shared box is its
+/// start box, so it is drawn and named as the course page names it.
+List<Widget> courseStartBoxLayers({
+  required List<({Gate start, Gate finish})> courses,
+  required bool darkBasemap,
+  required String startLabel,
+  required String bothLabel,
+}) {
+  if (courses.isEmpty) return const [];
+  final parts = <GateBoxPart>[];
+  final markers =
+      <({GateBoxMarker marker, double centreLng, Key key})>[];
+  for (final (i, c) in courses.indexed) {
+    final boxes = gateBoxParts(c.start, c.finish);
+    parts.addAll(boxes.parts.where((p) => p.which != GateWhich.finish));
+    for (final mk in boxes.markers) {
+      if (mk.which == GateWhich.finish) continue;
+      markers.add((
+        marker: mk,
+        centreLng: (c.start.lng + c.finish.lng) / 2,
+        key: ValueKey('course-start-box-$i'),
+      ));
+    }
+  }
+  return _gateBoxLayers(
+    parts: parts,
+    markers: markers,
+    keyPrefix: 'course-start',
+    darkBasemap: darkBasemap,
+    startLabel: startLabel,
+    finishLabel: startLabel,
+    bothLabel: bothLabel,
+  );
+}
+
+List<Widget> _gateBoxLayers({
+  required List<GateBoxPart> parts,
+  required List<({GateBoxMarker marker, double centreLng, Key key})> markers,
+  required String keyPrefix,
+  required bool darkBasemap,
+  required String startLabel,
+  required String finishLabel,
+  required String bothLabel,
+  void Function(GateWhich? which)? onTap,
+  String Function(GateWhich? which)? tapLabel,
+}) {
   final casing = mapOverlayOutline(darkBasemap: darkBasemap);
   Color colourOf(GateWhich? w) => w == GateWhich.finish
       ? mapFinishZoneColour(darkBasemap: darkBasemap)
       : mapStartZoneColour(darkBasemap: darkBasemap);
   final edges = <Polyline>[];
-  for (final p in boxes.parts) {
+  for (final p in parts) {
     final pts = [_gp(p.line.$1), _gp(p.line.$2)];
     edges
       ..add(Polyline(points: pts, strokeWidth: 8, color: casing))
@@ -141,9 +208,9 @@ List<Widget> courseGateBoxLayers({
   }
   return [
     PolygonLayer(
-      key: const ValueKey('park-course-boxes'),
+      key: ValueKey('$keyPrefix-boxes'),
       polygons: [
-        for (final p in boxes.parts)
+        for (final p in parts)
           Polygon(
             points: [for (final q in p.box) _gp(q)],
             color: colourOf(p.which).withValues(alpha: mapZoneFillOpacity),
@@ -152,35 +219,34 @@ List<Widget> courseGateBoxLayers({
           ),
       ],
     ),
-    PolylineLayer(
-        key: const ValueKey('park-course-box-edges'), polylines: edges),
+    PolylineLayer(key: ValueKey('$keyPrefix-box-edges'), polylines: edges),
     MarkerLayer(
-      key: const ValueKey('park-course-box-markers'),
+      key: ValueKey('$keyPrefix-box-markers'),
       markers: [
-        for (final mk in boxes.markers)
+        for (final (:marker, :centreLng, :key) in markers)
           Marker(
-            point: _gp(mk.at),
+            point: _gp(marker.at),
             width: 190,
             // A tag that is a button gets a 48 dp tall hit area around it.
             height: onTap == null ? 34 : 48,
-            alignment: mk.at.lng <= centreLng
+            alignment: marker.at.lng <= centreLng
                 ? Alignment.centerRight
                 : Alignment.centerLeft,
             child: Align(
-              alignment: mk.at.lng <= centreLng
+              alignment: marker.at.lng <= centreLng
                   ? Alignment.centerLeft
                   : Alignment.centerRight,
               child: _BoxMarker(
-                key: ValueKey('park-course-box-${mk.which?.name ?? 'both'}'),
-                which: mk.which,
-                label: switch (mk.which) {
+                key: key,
+                which: marker.which,
+                label: switch (marker.which) {
                   GateWhich.start => startLabel,
                   GateWhich.finish => finishLabel,
                   null => bothLabel,
                 },
                 darkBasemap: darkBasemap,
-                onTap: onTap == null ? null : () => onTap(mk.which),
-                tapLabel: tapLabel?.call(mk.which),
+                onTap: onTap == null ? null : () => onTap(marker.which),
+                tapLabel: tapLabel?.call(marker.which),
               ),
             ),
           ),

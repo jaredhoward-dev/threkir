@@ -252,6 +252,15 @@ void main() {
       expect(api.claims, isEmpty);
     });
 
+    testWidgets('the line uses the course\'s short name when it has one', (tester) async {
+      final api = _ClaimApi(current: [
+        {..._unclaimed('Deep Run Park, 10 km'), 'course_short_name': 'Deep Run 10K'},
+      ]);
+      await _pump(tester, api);
+      await tester.pump();
+      expect(find.text('You also ran Deep Run 10K in 24:12'), findsOneWidget);
+    });
+
     testWidgets('a counted time keeps its chip beside an unclaimed line', (tester) async {
       final api = _ClaimApi(current: [
         _row('Beaver Lake Trail', 3, monthRank: 2),

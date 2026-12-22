@@ -440,6 +440,69 @@ Future<({cm.Route route, List<cm.Waypoint> waypoints})?> loadParkCourseRoute(
   }
 }
 
+/// Run this course from a group run that names it (issue #1627): reads the
+/// course by id, since the event carries only its name and status, and loads
+/// it through [loadParkCourseIntoRecorder]. A course that has closed since
+/// the event was read is not loaded, and says so.
+Future<void> loadEventParkCourseIntoRecorder(
+  BuildContext context, {
+  required ApiClient api,
+  required String courseId,
+  required ValueChanged<bool> busy,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  if (runRecordingActive.value) {
+    showTopBanner(context, l10n.parksRunThisCourseRecording);
+    return;
+  }
+  busy(true);
+  ParkCourseListing? course;
+  try {
+    final found =
+        await api.fetchParkCourseById(courseId).timeout(kBackendLoadTimeout);
+    course = found?.course;
+    if (course == null) throw StateError('park course $courseId not readable');
+  } catch (e) {
+    debugPrint('event park course run load failed: $e');
+    busy(false);
+    if (!context.mounted) return;
+    showTopBanner(
+      context,
+      l10n.parksRunThisCourseFailed,
+      actionLabel: l10n.errorStateRetry,
+      onAction: () => loadEventParkCourseIntoRecorder(
+        context,
+        api: api,
+        courseId: courseId,
+        busy: busy,
+      ),
+    );
+    return;
+  }
+  busy(false);
+  if (!context.mounted) return;
+  final status = course.course.status;
+  final routeId = course.course.routeId;
+  if (status != 'open') {
+    showTopBanner(
+      context,
+      status == 'closed' ? l10n.eventCourseClosed : l10n.eventCourseSeasonal,
+    );
+    return;
+  }
+  if (routeId == null) {
+    showTopBanner(context, l10n.parksRunThisCourseFailed);
+    return;
+  }
+  await loadParkCourseIntoRecorder(
+    context,
+    api: api,
+    course: course,
+    routeId: routeId,
+    busy: busy,
+  );
+}
+
 /// Says the page shows the copy this phone saved when it last loaded, from
 /// [savedAt], because the read failed, with Refresh to read it again
 /// (issue #1584). Shared by the park page and the course page.
