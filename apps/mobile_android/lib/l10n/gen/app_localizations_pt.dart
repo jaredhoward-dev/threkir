@@ -43016,7 +43016,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymDraftRoutineChangedBody =>
-      'Se você retomar, essas séries vão parar nos exercícios errados. Salve como está e comece a rotina de novo.';
+      'Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.';
 
   @override
   String get gymDraftSave => 'Salvar como está';
