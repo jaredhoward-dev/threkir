@@ -30,7 +30,7 @@ Future<NutritionEditResult?> showNutritionEditSheet(
   final formKey = GlobalKey<_NutritionEditSheetState>();
   return showFullScreenForm<NutritionEditResult>(
     context,
-    name: ScreenName.nutritionLog,
+    name: ScreenName.nutritionEdit,
     title: AppLocalizations.of(context).nutritionEditTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,

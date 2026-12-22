@@ -47,6 +47,14 @@ class NutritionMealCard extends StatelessWidget {
       _ => l10n.nutritionSlotSnack,
     };
     final totals = sumMacros(entries);
+    final macros = [
+      if (entries.any((e) => e.proteinG != null))
+        '${l10n.nutritionProtein}\u00A0${totals.proteinG}\u00A0g',
+      if (entries.any((e) => e.carbsG != null))
+        '${l10n.nutritionCarbs}\u00A0${totals.carbsG}\u00A0g',
+      if (entries.any((e) => e.fatG != null))
+        '${l10n.nutritionFat}\u00A0${totals.fatG}\u00A0g',
+    ].join(' · ');
     return ListCard.flush(
       margin: const EdgeInsets.only(bottom: AppInsets.itemGap),
       child: Column(
@@ -72,7 +80,7 @@ class NutritionMealCard extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
-                      if (entries.isNotEmpty)
+                      if (entries.any((e) => e.calories != null))
                         Text(
                           l10n.historyKcal(totals.calories),
                           style: theme.textTheme.bodyMedium
@@ -135,19 +143,17 @@ class NutritionMealCard extends StatelessWidget {
               child: Row(
                 children: [
                   Expanded(
-                    child: Padding(
-                      padding:
-                          const EdgeInsets.symmetric(vertical: AppSpace.sm),
-                      child: Text(
-                        [
-                          '${l10n.nutritionProtein}\u00A0${totals.proteinG}\u00A0g',
-                          '${l10n.nutritionCarbs}\u00A0${totals.carbsG}\u00A0g',
-                          '${l10n.nutritionFat}\u00A0${totals.fatG}\u00A0g',
-                        ].join(' · '),
-                        style:
-                            theme.textTheme.bodySmall?.copyWith(color: muted),
-                      ),
-                    ),
+                    child: macros.isEmpty
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: AppSpace.sm),
+                            child: Text(
+                              macros,
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: muted),
+                            ),
+                          ),
                   ),
                   AppMenuButton(
                     tooltip: l10n.nutritionMealMenu(meal),

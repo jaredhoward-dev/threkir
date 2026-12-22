@@ -103,7 +103,33 @@ void main() {
     await tester.pumpWidget(_app(
         _card(entries: const [FoodEntry(id: 'c', itemName: 'Mystery bar')])));
     expect(find.text('Mystery bar'), findsOneWidget);
-    expect(find.text('0'), findsNothing);
+    expect(find.textContaining('0'), findsNothing);
+    expect(find.textContaining('kcal'), findsNothing);
+    expect(find.textContaining('Protein'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('0|kcal|Protein|Carbs|Fat')),
+        findsNothing);
+    expect(find.byTooltip('More for Breakfast'), findsOneWidget);
+  });
+
+  testWidgets('a meal totals only the amounts some food carries',
+      (tester) async {
+    await tester.pumpWidget(_app(_card(entries: const [
+      FoodEntry(id: 'c', itemName: 'Mystery bar', proteinG: 20),
+      FoodEntry(id: 'd', itemName: 'Black tea', proteinG: 1, fatG: 0),
+    ])));
+    expect(find.textContaining('kcal'), findsNothing);
+    expect(find.text('Protein\u00A021\u00A0g · Fat\u00A00\u00A0g'),
+        findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('kcal|Carbs')), findsNothing);
+  });
+
+  testWidgets('a recorded zero is shown as zero', (tester) async {
+    await tester.pumpWidget(_app(_card(entries: const [
+      FoodEntry(id: 'c', itemName: 'Water', calories: 0),
+    ])));
+    expect(find.text('0 kcal'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
+    expect(find.textContaining('Protein'), findsNothing);
   });
 
   testWidgets('the whole row opens the entry', (tester) async {
