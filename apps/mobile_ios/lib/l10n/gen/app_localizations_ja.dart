@@ -25552,6 +25552,14 @@ class AppLocalizationsJa extends AppLocalizations {
       'ランはもう一度保存されますが、心拍数のグラフは削除されているため元に戻せません。';
 
   @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'ランはこのスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'この操作は元に戻せません。別のデバイスですでに削除されたランは、このスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
 

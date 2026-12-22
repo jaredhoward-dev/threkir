@@ -27478,6 +27478,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'La carrera se guardará de nuevo, pero su gráfico de frecuencia cardíaca se eliminó y no se puede recuperar.';
 
   @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'La carrera se quita de este teléfono. Si se restauró en tu cuenta, también se elimina allí, pero solo si tienes conexión.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Esto no se puede deshacer. Las carreras que ya se eliminaron en otro dispositivo se quitan de este teléfono. Si alguna se restauró en tu cuenta, también se elimina allí, pero solo si tienes conexión.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este teléfono conservó la carrera porque un cambio que hiciste aquí aún no se había guardado. Consérvala para guardarla de nuevo en tu cuenta.';
 

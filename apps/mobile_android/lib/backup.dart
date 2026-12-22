@@ -319,8 +319,8 @@ class BackupService {
     if (store == null) return const [];
     final out = [...store.unsyncedRuns];
     final held = {for (final r in out) r.id};
-    for (final id in store.blockedRuns.keys) {
-      if (held.contains(id)) continue;
+    for (final id in {...store.blockedRuns.keys, ...store.deletesInFlight}) {
+      if (held.contains(id) || store.isSynced(id)) continue;
       final run = await store.runById(id);
       if (run != null) out.add(run);
     }

@@ -275,6 +275,7 @@ class LocalRunStore extends ChangeNotifier {
             !_syncedIds.contains(r.id) &&
             !_blocked.containsKey(r.id) &&
             !_importQueue.contains(r.id) &&
+            !_deletesInFlight.containsKey(r.id) &&
             _runVisible(r))
         .toList();
     if (_refused.isEmpty) return out;
@@ -1323,6 +1324,81 @@ class LocalRunStore extends ChangeNotifier {
           {List<Waypoint>? withTrack, Set<String> filesGone = const {}}) =>
       _serialised(() => _keepDeletedElsewhere(runId, withTrack, filesGone));
 
+  int _keeps = 0;
+  final Map<String, int> _keptAt = {};
+
+  /// Where the count of Keep choices stands. A delete notes it as it begins
+  /// and hands it back to [finishDelete].
+  int get keepMark => _keeps;
+
+  /// Whether the runner chose to keep [runId] after [mark].
+  bool keptSince(String runId, int mark) => (_keptAt[runId] ?? 0) > mark;
+
+  /// The runner tapped Keep on a parked run. Counts from the tap, so a delete
+  /// already on its way does not take the run while its files are read for
+  /// [keepDeletedElsewhere], and withdraws one queued here.
+  Future<void> chooseKeep(String runId) {
+    if (_blocked[runId] != RunPushBlockReason.deletedElsewhere) {
+      return Future.value();
+    }
+    _keptAt[runId] = ++_keeps;
+    return clearPendingRemoteDelete(runId);
+  }
+
+  final Map<String, int> _deletesInFlight = {};
+
+  /// Runs with a server delete still on its way, however long ago the screen
+  /// stopped waiting for it. They are not pushed until it settles: a kept run
+  /// sent first would be deleted by it.
+  Set<String> get deletesInFlight => Set.unmodifiable(_deletesInFlight.keys);
+
+  Future<void> trackRemoteDelete(String runId, Future<void> request) {
+    _deletesInFlight.update(runId, (n) => n + 1, ifAbsent: () => 1);
+    return request.whenComplete(() {
+      final left = _deletesInFlight[runId]! - 1;
+      if (left > 0) {
+        _deletesInFlight[runId] = left;
+        return;
+      }
+      _deletesInFlight.remove(runId);
+      if (hasRun(runId)) notifyListeners();
+    });
+  }
+
+  /// Settle on the phone a delete asked for when [keepMark] was [since], now
+  /// that the server has answered or not. Decided here, on the write chain,
+  /// from the runs as they are now. A run chosen to be kept since then stays.
+  /// One of [failed] is queued to be asked for again, unless it turned out to
+  /// be deleted elsewhere already and is not [onServer]. The rest go, with
+  /// their file; one whose file would not go is in `left`.
+  Future<RunDeletionOutcome> finishDelete(
+    Set<String> ids, {
+    required int since,
+    Set<String> failed = const {},
+    Set<String> onServer = const {},
+    String? ownerUserId,
+  }) =>
+      _serialised(() async {
+        final kept = {
+          for (final id in ids)
+            if (keptSince(id, since)) id,
+        };
+        final queued = {
+          for (final id in failed.difference(kept))
+            if (onServer.contains(id) ||
+                _blocked[id] != RunPushBlockReason.deletedElsewhere)
+              id,
+        };
+        final going = ids.difference(kept).difference(queued);
+        final left = await _deleteMany(going);
+        final deleted = going.difference(left);
+        for (final id in deleted) {
+          await _clearPendingRemoteDelete(id);
+        }
+        await _markManyPendingRemoteDelete(queued, ownerUserId);
+        return (deleted: deleted, queued: queued, kept: kept, left: left);
+      });
+
   Future<Run?> _keepDeletedElsewhere(
       String runId, List<Waypoint>? withTrack, Set<String> filesGone) async {
     if (_blocked[runId] != RunPushBlockReason.deletedElsewhere) return null;
@@ -1346,7 +1422,7 @@ class LocalRunStore extends ChangeNotifier {
       createdAt: existing.createdAt,
     );
     // While the run is still parked: stopped here, nothing pushes or deletes it.
-    await _clearPendingRemoteDelete(runId);
+    await chooseKeep(runId);
     await _update(kept);
     await _clearBlocked([runId]);
     return kept;
@@ -2121,6 +2197,7 @@ class LocalRunStore extends ChangeNotifier {
     if (existed && prevOwner == ownerUserId) return;
     _pendingRemoteDeletes[runId] = ownerUserId;
     _clearedRemoteDeletes.remove(runId);
+    _remoteDeletesOnDisk.remove(runId);
     await _persistPendingRemoteDeletes();
     notifyListeners();
   }
@@ -2142,6 +2219,7 @@ class LocalRunStore extends ChangeNotifier {
       if (!existed || prevOwner != ownerUserId) {
         _pendingRemoteDeletes[id] = ownerUserId;
         _clearedRemoteDeletes.remove(id);
+        _remoteDeletesOnDisk.remove(id);
         changed = true;
       }
     }
@@ -2150,18 +2228,41 @@ class LocalRunStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Drop a run id from the retry queue. Called by the SyncService
-  /// after a successful retry, or by the user if they purge the
-  /// orphan locally.
+  /// Ids this store has seen in the sidecar. One of them missing from it now
+  /// was taken out by the app's other isolate, which keeps its own store over
+  /// this directory: the runner kept the run, or the delete is done.
+  final Set<String> _remoteDeletesOnDisk = <String>{};
+
+  Future<void> _dropWithdrawnRemoteDeletes() async {
+    if (_remoteDeletesOnDisk.isEmpty) return;
+    final present = _pendingRemoteDeletesFile.existsSync();
+    final disk = await _readPendingRemoteDeletes();
+    if (present && disk == null) return;
+    _pendingRemoteDeletes.removeWhere((id, _) =>
+        _remoteDeletesOnDisk.contains(id) &&
+        !(disk?.containsKey(id) ?? false));
+  }
+
+  /// Whether the queued delete of [runId] still stands, read from the sidecar
+  /// so one withdrawn in the other isolate is not sent.
+  Future<bool> remoteDeleteStands(String runId) => _serialised(() async {
+        await _dropWithdrawnRemoteDeletes();
+        return _pendingRemoteDeletes.containsKey(runId);
+      });
+
   /// Finish a queued delete the server has carried out: the local copy goes,
   /// then the queue entry. Nothing goes when the entry was withdrawn while the
-  /// request was out ([keepDeletedElsewhere]).
+  /// request was out, here ([chooseKeep]) or in the other isolate.
   Future<void> settleRemoteDelete(String runId) => _serialised(() async {
+        await _dropWithdrawnRemoteDeletes();
         if (!_pendingRemoteDeletes.containsKey(runId)) return;
         await _delete(runId);
         await _clearPendingRemoteDelete(runId);
       });
 
+  /// Drop a run id from the retry queue. Called by the SyncService
+  /// after a successful retry, or by the user if they purge the
+  /// orphan locally.
   Future<void> clearPendingRemoteDelete(String runId) =>
       _serialised(() => _clearPendingRemoteDelete(runId));
 
@@ -2194,7 +2295,10 @@ class LocalRunStore extends ChangeNotifier {
       // from the map, because absence can't distinguish "I cleared this" from
       // "they added this while I was running". Additions therefore always win,
       // which is the safe asymmetry: a repeated delete of an already-deleted
-      // row is a no-op, a dropped one is unrecoverable.
+      // row is a no-op, a dropped one is unrecoverable. An entry this store
+      // read from the sidecar is not an addition, and one missing there now is
+      // not written back.
+      await _dropWithdrawnRemoteDeletes();
       final disk =
           await _readPendingRemoteDeletes() ?? const <String, String?>{};
       final merged = <String, String?>{
@@ -2207,6 +2311,7 @@ class LocalRunStore extends ChangeNotifier {
             await _pendingRemoteDeletesFile.delete();
           }
           _clearedRemoteDeletes.clear();
+          _remoteDeletesOnDisk.clear();
           return;
         }
         // New format: {"deletes": {id: owner_user_id_or_null}}. Old
@@ -2221,6 +2326,9 @@ class LocalRunStore extends ChangeNotifier {
         // those ids is a genuine re-queue by the other process, not a stale
         // copy of what we cleared.
         _clearedRemoteDeletes.clear();
+        _remoteDeletesOnDisk
+          ..clear()
+          ..addAll(merged.keys);
       } catch (e) {
         debugPrint('Failed to persist pending_remote_deletes sidecar: $e');
       }
@@ -2274,6 +2382,9 @@ class LocalRunStore extends ChangeNotifier {
     if (pendingEdits != null) _pendingEdits.addAll(pendingEdits);
     final pendingDeletes = await _readPendingRemoteDeletes();
     if (pendingDeletes != null) _pendingRemoteDeletes.addAll(pendingDeletes);
+    _remoteDeletesOnDisk
+      ..clear()
+      ..addAll(_pendingRemoteDeletes.keys);
     // Read BEFORE the residency decision below — a parked run is excluded from
     // the resident set, and a sidecar read after that decision would hydrate
     // the very track the parking exists to stop holding.
@@ -2532,6 +2643,14 @@ class LocalRunStore extends ChangeNotifier {
     }
   }
 }
+
+/// What [LocalRunStore.finishDelete] did with each run.
+typedef RunDeletionOutcome = ({
+  Set<String> deleted,
+  Set<String> queued,
+  Set<String> kept,
+  Set<String> left,
+});
 
 /// The server's last refusal of a run's row, and when to ask again.
 @immutable

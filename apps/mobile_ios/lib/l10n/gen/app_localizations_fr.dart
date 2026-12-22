@@ -27564,6 +27564,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'La course sera enregistrée à nouveau, mais son graphique de fréquence cardiaque a été supprimé et ne peut pas être récupéré.';
 
   @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'La course est retirée de ce téléphone. Si elle a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Cette action est irréversible. Les courses déjà supprimées sur un autre appareil sont retirées de ce téléphone. Si l\'une d\'elles a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Ce téléphone a gardé la course, car une modification faite ici n\'était pas encore enregistrée. Gardez-la pour l\'enregistrer à nouveau dans votre compte.';
 

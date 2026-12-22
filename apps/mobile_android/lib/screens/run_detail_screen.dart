@@ -48,6 +48,7 @@ import '../local_run_store.dart';
 import '../manual_duration_input.dart';
 import '../metrics.dart';
 import '../missing_object.dart';
+import '../run_deletion.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
 import '../preferences.dart';
@@ -3600,8 +3601,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final l10n = AppLocalizations.of(context);
     setState(() => _keeping = true);
     try {
+      await widget.runStore.chooseKeep(run.id);
       final held = (await widget.runStore.runById(run.id))?.track ?? const [];
-      final source = held.isNotEmpty ? held : run.track;
+      final source = held.isNotEmpty ? held : _recordedTrack();
       final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
       if (files == null) {
         if (mounted) {
@@ -3630,6 +3632,14 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (mounted) setState(() => _keeping = false);
     }
   }
+
+  /// The shown track as it was recorded. For a run whose metadata names a
+  /// smoothed-position sidecar, [ApiClient.fetchTrack] merged those positions
+  /// in for the map; stored, they would become part of the recording.
+  List<Waypoint> _recordedTrack() =>
+      run.metadata?[MetadataKeys.smoothedSidecarSha256] is String
+          ? [for (final w in run.track) w.withSmoothedPosition(null, null)]
+          : run.track;
 
   /// What is left on the server of a deleted run's files: the trace, when
   /// [needTrack] and it is still there, and the metadata keys naming files that
@@ -3663,7 +3673,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
     if (wantTrack &&
         !await settle(MetadataKeys.trackUrl,
-            () async => track = await api.fetchTrack(run))) {
+            () async => track = await api.fetchTrackByPath(
+                run.metadata![MetadataKeys.trackUrl] as String))) {
       return null;
     }
     if (wantHr &&
@@ -3808,7 +3819,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.runDetailDeleteTitle),
-        content: Text(l10n.runDetailDeleteBody),
+        content: Text(widget.runStore.blockedReason(run.id) ==
+                RunPushBlockReason.deletedElsewhere
+            ? l10n.runDetailDeletedElsewhereDeleteBody
+            : l10n.runDetailDeleteBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -3836,36 +3850,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _deleteConfirmed(
       BuildContext context, AppLocalizations l10n) async {
-    final api = widget.apiClient;
-    // A run deleted elsewhere is only on this phone. There is nothing to ask
-    // the server for, and a queued delete could only reach a restored run.
-    final onlyHere = widget.runStore.blockedReason(run.id) ==
-        RunPushBlockReason.deletedElsewhere;
-    if (!onlyHere && api != null && api.userId != null) {
-      try {
-        // A delete is idempotent, so it may carry the load timeout: a
-        // network that never answers falls into the queued-retry path
-        // below rather than holding the screen for minutes.
-        await api.deleteRun(run).timeout(kBackendLoadTimeout);
-      } catch (e) {
-        debugPrint('run_detail: remote delete failed, queued for retry: $e');
-        // Keep the local copy — deleting it while the cloud row survives
-        // makes the run resurrect on the next resync (and keeps a shared
-        // public link alive). Queue the delete for SyncService to retry;
-        // on success the retry also removes the local copy. Mirrors the
-        // runs_screen bulk-delete path (data-sync audit P0-1).
-        await widget.runStore.markPendingRemoteDelete(
-          run.id,
-          ownerUserId: api.userId,
-        );
-        if (context.mounted) {
-          showTopBanner(context, l10n.runDetailDeleteQueued);
-        }
-        return;
-      }
+    final outcome = await deleteRunsEverywhere(
+        widget.apiClient, widget.runStore, [run.id],
+        shown: run);
+    if (!context.mounted) return;
+    if (outcome.queued.isNotEmpty) {
+      showTopBanner(context, l10n.runDetailDeleteQueued);
     }
-    await widget.runStore.delete(run.id);
-    if (context.mounted) Navigator.pop(context);
+    if (outcome.left.isNotEmpty) {
+      showTopBanner(context, l10n.historyDeletePartial(0, 1));
+    }
+    if (outcome.deleted.isEmpty) return;
+    Navigator.pop(context);
   }
 
 

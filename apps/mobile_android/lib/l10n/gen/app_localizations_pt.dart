@@ -27504,6 +27504,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'A corrida será guardada novamente, mas o gráfico de frequência cardíaca foi eliminado e não pode ser recuperado.';
 
   @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'A corrida é removida deste telemóvel. Se tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Isto não pode ser desfeito. As corridas já eliminadas noutro dispositivo são removidas deste telemóvel. Se alguma tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
 
@@ -54997,6 +55005,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailDeletedElsewhereHrGone =>
       'A corrida será salva de novo, mas o gráfico de frequência cardíaca foi excluído e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'A corrida é removida deste celular. Se ela foi restaurada na sua conta, também é excluída de lá, mas só se você estiver online.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Isso não pode ser desfeito. As corridas já excluídas em outro dispositivo são removidas deste celular. Se alguma foi restaurada na sua conta, também é excluída de lá, mas só se você estiver online.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

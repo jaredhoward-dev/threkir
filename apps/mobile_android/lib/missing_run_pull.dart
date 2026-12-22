@@ -189,13 +189,21 @@ Future<({Set<String> dropped, Set<String> parked})> dropRunsDeletedElsewhere(
 /// One ids-only walk of the owned set, then full rows only for the gap, so a
 /// device already in step pays one light read. Throws on a failed read; the
 /// caller decides how loudly to report it.
-Future<int> pullMissingRuns(ApiClient api, LocalRunStore store) async {
+///
+/// [mayApply] is asked after each read: false (a run has started since) writes
+/// nothing more and returns 0.
+Future<int> pullMissingRuns(
+  ApiClient api,
+  LocalRunStore store, {
+  bool Function()? mayApply,
+}) async {
   final userId = api.userId;
   if (userId == null || userId.isEmpty) return 0;
   final owned = await api.fetchOwnedRunIds();
   // A sign-out or account switch during the read would otherwise judge the
   // previous account's runs against the next one's ids.
   if (api.userId != userId) return 0;
+  if (mayApply != null && !mayApply()) return 0;
   await dropHeldStravaCopies(store, owned);
   final missing = planMissingRunIds(
     ownedIds: owned,
@@ -207,6 +215,7 @@ Future<int> pullMissingRuns(ApiClient api, LocalRunStore store) async {
   // A sign-out or account switch during the reads would otherwise write the
   // previous account's rows into the next one's store.
   if (api.userId != userId) return 0;
+  if (mayApply != null && !mayApply()) return 0;
   // Re-read: a delete queued while the rows were in flight must win.
   final pending = store.pendingRemoteDeleteIds;
   final fresh = [
