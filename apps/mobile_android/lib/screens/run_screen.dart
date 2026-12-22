@@ -2500,6 +2500,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (widget.shown?.value == false) _disarmIndoor();
   }
 
+  /// An armed indoor run with no belt uses no GPS, so its Start asks nothing
+  /// about location. With a belt paired the recorder keeps GPS as the belt's
+  /// fallback, and Start makes the checks any belt run gets.
+  bool get _indoorSkipsGps => _indoorArmed && !_treadmillPaired;
+
   /// Nothing but a plain run carries the indoor choice.
   bool get _plainRun =>
       _selectedRoute == null &&
@@ -2548,7 +2553,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// A failed check does not block: the recorder's own error path still
   /// reports it.
   Future<_GpsStartBlock?> _gpsStartBlock() async {
-    if (_treadmillMode || _indoorArmed) return null;
+    if (_treadmillMode || _indoorSkipsGps) return null;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         return _GpsStartBlock.servicesOff;
@@ -2586,7 +2591,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// a run something is said on the idle page's warning line, never here.
   Future<bool> _confirmStartWithoutGps() async {
     // An indoor run was chosen before Start: no fix is expected or asked for.
-    _timeOnlyChosen = _indoorArmed;
+    _timeOnlyChosen = _indoorSkipsGps;
     final block = await _gpsStartBlock();
     if (block == null) return true;
     if (block == _GpsStartBlock.permissionNeeded && !_locationAsked) {
@@ -5472,9 +5477,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         raw.distanceMetres == 0 &&
         _displayDistanceMetres == 0;
     var timeOnly = _timeOnlyChosen && !_everHadGpsFix;
+    // An armed belt run whose belt never fed is not a belt run.
+    final beltRun = _treadmillMode &&
+        (!_indoorArmed ||
+            raw.metadata?[cm.MetadataKeys.indoorSource] == 'treadmill');
     if (noDistance &&
         !_timeOnlyChosen &&
-        !_treadmillMode &&
+        !beltRun &&
         widget.raceController?.isHosting != true) {
       if (!await _keepRunWithoutDistance()) {
         if (_liveBroadcaster?.isActive ?? false) await _stopLiveShare();

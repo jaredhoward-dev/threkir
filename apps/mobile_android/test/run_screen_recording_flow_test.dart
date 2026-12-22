@@ -3359,6 +3359,68 @@ void main() {
       await tester.pump();
     }
 
+    // #1662: "Running indoors?" with a belt paired is a belt run from its
+    // first second, behind the Start checks any belt run gets.
+    Future<void> armIndoorWithBelt(WidgetTester tester) async {
+      final link = find.byKey(const ValueKey('pre-run-indoors'));
+      for (var i = 0; i < 5 && link.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Indoor run: distance from your treadmill'),
+          findsOneWidget);
+    }
+
+    recordingWidgetTest('an armed indoor run turns treadmill mode on at the '
+        'start', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      await reachRecording(tester);
+      final sw = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      expect(sw.value, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('an armed belt run with location refused is asked '
+        'what an unarmed one is: the prompt, then "Start without GPS?"',
+        (tester) async {
+      final gps = _RevocableGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      gps.revoked = true;
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(gps.requests, 1, reason: 'Start asks, not the countdown');
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('START'), findsOneWidget,
+          reason: 'a refused prompt holds the start');
+      expect(gps.requests, 1);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(find.text('Start without GPS?'), findsOneWidget);
+      expect(find.text('Record time only'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
+
     recordingWidgetTest('is absent while recording when no belt is paired',
         (tester) async {
       await pumpWithPairedBelt(tester, paired: false);
