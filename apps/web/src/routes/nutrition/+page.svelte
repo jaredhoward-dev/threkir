@@ -2001,7 +2001,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-md);
+		flex-wrap: wrap;
+		gap: 0 var(--space-md);
 		text-decoration: none;
 		color: inherit;
 		cursor: pointer;
@@ -2016,6 +2017,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.1rem;
+		white-space: nowrap;
 	}
 	.meal-chevron {
 		font-size: 1.1rem;
