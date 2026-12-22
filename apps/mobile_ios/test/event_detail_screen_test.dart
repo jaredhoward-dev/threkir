@@ -144,11 +144,13 @@ class _EventSocial extends SocialService {
 
   /// What the read of the already-started occurrence answers.
   bool goingStarted = false;
+  bool goingStartedFails = false;
   final goingStartedAsked = <DateTime>[];
 
   @override
   Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
     goingStartedAsked.add(instance);
+    if (goingStartedFails) throw StateError('cancellations unreadable');
     return goingStarted;
   }
   final courseTimesAsked = <DateTime>[];
@@ -1572,6 +1574,7 @@ void main() {
       Duration? startsIn,
       bool live = true,
       bool goingStarted = false,
+      bool goingStartedFails = false,
     }) async {
       final social = _EventSocial(
         club: _club('member'),
@@ -1581,7 +1584,8 @@ void main() {
         ..startsAt =
             startsIn == null ? null : DateTime.now().toUtc().add(startsIn)
         ..live = live
-        ..goingStarted = goingStarted;
+        ..goingStarted = goingStarted
+        ..goingStartedFails = goingStartedFails;
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -1671,6 +1675,19 @@ void main() {
       await pumpWith(tester, course('open'),
           startsIn: const Duration(minutes: -10), live: false);
       expect(run, findsNothing);
+    });
+
+    _tallTest('ten minutes after the start, a going read that fails (its '
+        'cancellations could not be read) leaves the run off', (tester) async {
+      final social = await pumpWith(tester, course('open'),
+          viewerRsvp: 'going',
+          startsIn: const Duration(minutes: -10),
+          live: false,
+          goingStarted: true,
+          goingStartedFails: true);
+      expect(social.goingStartedAsked, hasLength(1));
+      expect(run, findsNothing);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
     });
 
     _tallTest('does not offer the run once the window after the start has '
