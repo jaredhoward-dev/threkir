@@ -20,12 +20,16 @@ import {
 	parseLiveFailures,
 	recheckPark,
 	reportMarkdown,
+	selectLiveParks,
 	selectParks,
+	selectRecordedParks,
 	shouldWritePark,
 	updatedWaitsText,
+	visitOrder,
 	weekIndex,
 } from './course_recheck.mjs';
 import { parseWaits, reconcileParkWaits } from './course_waits.mjs';
+import { CATALOGUE, UNBUILT_PARKS, readCatalogueWaits } from '../list_waits.mjs';
 
 const REF = { region: 'us-va', park: 'pond' };
 const TODAY = '2026-12-21';
@@ -107,6 +111,110 @@ test('a cap above the number of parks takes each park once', () => {
 	assert.deepEqual(selectParks(waits, { maxParks: 5, week: 7 }).rechecked.map((p) => p.park).sort(), ['a', 'b']);
 	assert.deepEqual(selectParks([], { maxParks: 5, week: 7 }), { rechecked: [], deferred: [], notRechecked: [] });
 	assert.throws(() => selectParks(waits, { maxParks: 0, week: 0 }), /at least 1/);
+});
+
+/** @param {string[]} slugs */
+const built = (slugs) => slugs.map((park) => ({ region: 'us-va', park }));
+
+test('the live window takes only parks with no held course, and leaves the held window as it was', () => {
+	const waits = [listed('us-va', 'b'), listed('us-va', 'd', { state: 'unbuilt', course: null, id: 'd-half' })];
+	const parks = built(['e', 'd', 'c', 'b', 'a']);
+	const live = selectLiveParks(parks, waits, { maxParks: 2, week: 0 });
+	assert.deepEqual(live.rechecked.map((p) => p.park), ['a', 'c']);
+	assert.deepEqual(live.deferred.map((p) => p.park), ['d', 'e']);
+	assert.deepEqual(selectParks(waits, { maxParks: 2, week: 0 }).rechecked, [{ region: 'us-va', park: 'b' }]);
+});
+
+test('the live window moves on by one cap a week, reaches every park and never takes one twice in a run', () => {
+	const parks = built(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+	/** @param {number} week */
+	const taken = (week) => selectLiveParks(parks, [], { maxParks: 3, week }).rechecked.map((p) => p.park);
+	assert.deepEqual(taken(0), ['a', 'b', 'c']);
+	assert.deepEqual(taken(1), ['d', 'e', 'f']);
+	assert.deepEqual(taken(2), ['g', 'a', 'b']);
+	assert.equal(new Set([0, 1, 2].flatMap(taken)).size, 7);
+	assert.deepEqual(selectLiveParks(built(['a', 'b']), [], { maxParks: 5, week: 3 }).rechecked.map((p) => p.park).sort(), ['a', 'b']);
+});
+
+test('a live cap of 0 takes no park, and a cap that is not a whole number is refused', () => {
+	const parks = built(['a', 'b']);
+	assert.deepEqual(selectLiveParks(parks, [], { maxParks: 0, week: 4 }), { rechecked: [], deferred: parks });
+	assert.throws(() => selectLiveParks(parks, [], { maxParks: -1, week: 0 }), /at least 0/);
+	assert.throws(() => selectLiveParks(parks, [], { maxParks: 1.5, week: 0 }), /at least 0/);
+});
+
+test('every built park of the committed catalogue is in exactly one of the two windows', () => {
+	const { waits, problems, parks } = readCatalogueWaits(CATALOGUE, UNBUILT_PARKS);
+	assert.deepEqual(problems, []);
+	const held = selectParks(waits, { maxParks: parks.length, week: 0 }).rechecked;
+	const live = selectLiveParks(parks, waits, { maxParks: parks.length, week: 0 }).rechecked;
+	assert.ok(live.length > 0);
+	const all = [...held, ...live].map((p) => `${p.region}/${p.park}`);
+	assert.equal(new Set(all).size, all.length);
+	assert.deepEqual([...all].sort(), parks.map((p) => `${p.region}/${p.park}`).sort());
+});
+
+/** @param {string} park @param {string} course */
+const failure = (park, course) => ({ region: 'us-va', park, course, checks: ['foot_access'], details: [], first_seen: '2026-12-14' });
+
+test('the parks with a live failure on record are taken once each, and one with no folder is handed back as missing', () => {
+	const record = [failure('ridge', 'ridge-5k'), failure('ridge', 'ridge-10k'), failure('gone', 'gone-5k'), failure('bay', 'bay-5k')];
+	const picked = selectRecordedParks(record, built(['bay', 'ridge', 'shore']), { maxParks: 5, week: 0 });
+	assert.deepEqual(picked.rechecked.map((p) => p.park), ['bay', 'ridge']);
+	assert.deepEqual(picked.deferred, []);
+	assert.deepEqual(picked.missing, [{ region: 'us-va', park: 'gone' }]);
+	assert.deepEqual(selectRecordedParks([], built(['bay']), { maxParks: 5, week: 3 }), { rechecked: [], deferred: [], missing: [] });
+});
+
+test('recorded parks past their cap rotate by the week, a cap of 0 takes none, and a bad cap is refused', () => {
+	const slugs = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+	const record = slugs.map((s) => failure(s, `${s}-5k`));
+	const seen = new Set();
+	for (let week = 0; week < 4; week++) {
+		const { rechecked, deferred } = selectRecordedParks(record, built(slugs), { maxParks: 2, week });
+		assert.equal(rechecked.length, 2);
+		assert.equal(deferred.length, 5);
+		for (const p of rechecked) seen.add(p.park);
+	}
+	assert.equal(seen.size, 7);
+	const none = selectRecordedParks(record, built(slugs), { maxParks: 0, week: 1 });
+	assert.deepEqual(none.rechecked, []);
+	assert.equal(none.deferred.length, 7);
+	assert.throws(() => selectRecordedParks(record, built(slugs), { maxParks: -1, week: 0 }), /at least 0/);
+});
+
+test('a run visits the recorded parks first and each park once, and the two windows keep every place', () => {
+	const waits = [listed('us-va', 'pond'), listed('us-va', 'cove'), listed('us-va', 'marsh')];
+	const parks = built(['bay', 'cove', 'marsh', 'pond', 'ridge', 'shore']);
+	const record = [failure('shore', 'shore-5k'), failure('pond', 'pond-5k'), failure('cove', 'cove-5k')];
+	const opts = { maxParks: 2, week: 0 };
+	const selection = selectParks(waits, opts);
+	const liveSelection = selectLiveParks(parks, waits, opts);
+	const recorded = selectRecordedParks(record, parks, { maxParks: 5, week: 0 });
+	const order = visitOrder(recorded, selection, liveSelection);
+	assert.deepEqual(
+		order.map((v) => `${v.park}:${v.window}`),
+		['cove:recorded', 'pond:recorded', 'shore:recorded', 'marsh:held', 'bay:live', 'ridge:live'],
+	);
+	assert.deepEqual(selection.rechecked.map((p) => p.park), ['cove', 'marsh']);
+	assert.deepEqual(liveSelection.rechecked.map((p) => p.park), ['bay', 'ridge']);
+	assert.deepEqual(
+		visitOrder({ rechecked: [] }, selection, liveSelection).map((v) => v.park),
+		['cove', 'marsh', 'bay', 'ridge'],
+	);
+});
+
+test('a recorded failure the map has fixed clears on the run that takes its park first, and one that lasts changes nothing', () => {
+	const record = [failure('pond', 'pond-5k'), failure('ridge', 'ridge-5k')];
+	const text = liveFailuresText(record);
+	const ridge = { region: 'us-va', park: 'ridge' };
+	const fixed = classifyPark(REF, manifest({}), manifest({}), []);
+	const lasting = { ...ridge, build_error: null, newly_passes: [], still_held: [], live_now_fails: [{ ...ridge, course: 'ridge-5k', wait_id: null, checks_before: [], checks_now: ['foot_access'], details: ['moved'] }] };
+	const both = mergeLiveFailures(record, [fixed, lasting], TODAY);
+	assert.deepEqual(both.cleared, [{ ...REF, course: 'pond-5k' }]);
+	assert.deepEqual(both.failures, [record[1]]);
+	assert.equal(liveFailuresText(mergeLiveFailures(record, [lasting], TODAY).failures), text);
+	assert.equal(liveFailuresText(mergeLiveFailures([record[0]], [fixed], TODAY).failures), null);
 });
 
 test('weekIndex is the same for a Monday run and its rerun, and one more the Monday after', () => {
@@ -219,7 +327,7 @@ test('the live failures record round-trips and refuses another shape', () => {
  * fake fetch has run.
  *
  * @param {any} committed
- * @param {any[]} waits
+ * @param {any[] | null} waits null for a park with no `waits.json`
  * @param {any | Error} fresh
  */
 function parkOnDisk(committed, waits, fresh) {
@@ -229,7 +337,7 @@ function parkOnDisk(committed, waits, fresh) {
 	fs.mkdirSync(parkDir);
 	fs.mkdirSync(workDir);
 	fs.writeFileSync(path.join(parkDir, 'manifest.json'), JSON.stringify(committed));
-	fs.writeFileSync(path.join(parkDir, 'waits.json'), waitsText(waits));
+	if (waits !== null) fs.writeFileSync(path.join(parkDir, 'waits.json'), waitsText(waits));
 	fs.writeFileSync(path.join(parkDir, 'snapshot.json'), '{"fetched_at":"2026-12-01"}');
 	/** @type {string[]} */
 	const calls = [];
@@ -306,11 +414,64 @@ test('recheckPark reports a refused build without the temporary path, and lets a
 	fs.rmSync(down.root, { recursive: true });
 });
 
+test('recheckPark reports a live course that would now fail in a park with no waits record, and writes nothing', async () => {
+	const committed = manifest({});
+	const park = parkOnDisk(committed, null, manifest({ 'pond-10k': ['foot_access'] }));
+	const { outcome, files } = await recheckPark(park.opts);
+	assert.equal(files, null);
+	assert.deepEqual(outcome.live_now_fails.map((c) => [c.course, c.checks_now, c.wait_id]), [['pond-10k', ['foot_access'], null]]);
+	assert.deepEqual([outcome.newly_passes, outcome.still_held], [[], []]);
+	assert.deepEqual(fs.readdirSync(park.parkDir).sort(), ['manifest.json', 'snapshot.json']);
+	assert.deepEqual(JSON.parse(fs.readFileSync(path.join(park.parkDir, 'manifest.json'), 'utf8')), committed);
+	fs.rmSync(park.root, { recursive: true });
+});
+
+test('recheckPark finds nothing in a park with no waits record whose courses still pass, and reports every course when the build refuses', async () => {
+	const same = parkOnDisk(manifest({}), null, manifest({}));
+	const unchanged = await recheckPark(same.opts);
+	assert.equal(unchanged.files, null);
+	assert.deepEqual([unchanged.outcome.newly_passes, unchanged.outcome.still_held, unchanged.outcome.live_now_fails], [[], [], []]);
+	assert.deepEqual(mergeLiveFailures([], [unchanged.outcome], TODAY), { failures: [], cleared: [] });
+	fs.rmSync(same.root, { recursive: true });
+
+	const refused = parkOnDisk(manifest({}), null, new Error('way 12 is missing'));
+	const { outcome } = await recheckPark(refused.opts);
+	assert.deepEqual(outcome.live_now_fails.map((c) => c.course), ['pond-5k', 'pond-10k', 'pond-half']);
+	fs.rmSync(refused.root, { recursive: true });
+});
+
+test('a failed fetch in a park with no waits record throws, so it is a skipped park and never a live failure', async () => {
+	const down = parkOnDisk(manifest({}), null, manifest({ 'pond-5k': ['foot_access'] }));
+	await assert.rejects(recheckPark({ ...down.opts, fetchSnapshot: async () => Promise.reject(new Error('fetch_snapshot.mjs exited 1')) }), /exited 1/);
+	const second = parkOnDisk(manifest({}), null, manifest({ 'pond-5k': ['foot_access'] }));
+	await assert.rejects(
+		recheckPark({ ...second.opts, fetchSnapshot: async (_dir, mode) => (mode === 'course-ends' ? Promise.reject(new Error('course ends exited 1')) : undefined) }),
+		/course ends exited 1/,
+	);
+	const prior = [{ ...REF, course: 'pond-5k', checks: ['parking'], details: [], first_seen: '2026-12-01' }];
+	assert.deepEqual(mergeLiveFailures(prior, [], TODAY), { failures: prior, cleared: [] });
+	fs.rmSync(down.root, { recursive: true });
+	fs.rmSync(second.root, { recursive: true });
+});
+
+test('a held course that passes in a park with no waits record is refused, not written', async () => {
+	const park = parkOnDisk(manifest({ 'pond-half': ['parking'] }), null, manifest({}));
+	await assert.rejects(recheckPark(park.opts), /no waits\.json/);
+	fs.rmSync(park.root, { recursive: true });
+});
+
 /** @param {import('./course_recheck.mjs').ParkOutcome[]} outcomes @param {object} [over] */
 function report(outcomes, over = {}) {
 	return buildReport({
 		generatedAt: '2026-12-21T06:00:00.000Z',
+		onlyPark: null,
+		recorded: { rechecked: [], deferred: [], missing: [] },
+		visits: [
+			{ ...REF, window: 'held', seconds: 0 },
+			{ region: 'us-va', park: 'ridge', window: 'live', seconds: 0 },
+		],
 		selection: { rechecked: [REF], deferred: [{ region: 'us-ky', park: 'cave' }], notRechecked: [] },
+		liveSelection: { rechecked: [{ region: 'us-va', park: 'ridge' }], deferred: [{ region: 'us-va', park: 'shore' }, { region: 'us-wv', park: 'gorge' }] },
 		outcomes,
 		written: [],
 		liveFailuresCleared: [],
@@ -336,7 +497,16 @@ test('the pull request body lists a live course that would now fail under its ow
 	assert.match(live, /stay live and their files are unchanged/);
 	assert.match(live, /\| `us-va\/pond` \| `pond-5k` \| foot_access \| foot_access: foot_access detail \|/);
 	assert.match(md, /`pond-half`: was held on parking; not written: a live course of the same park would now fail/);
-	assert.match(md, /Rechecked 1 of 2 parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 3 other parks with no held course, for a live course that would now fail; 2 wait for a later run\./);
+});
+
+test('the report counts the parks with no held course and names the ones this run took', () => {
+	const r = report([]);
+	assert.equal(r.parks_without_held_courses, 3);
+	assert.deepEqual(r.live_rechecked, [{ region: 'us-va', park: 'ridge' }]);
+	assert.deepEqual(r.live_deferred.map((p) => p.park), ['shore', 'gorge']);
+	assert.equal(r.changed, false);
 });
 
 test('the pull request body names a cleared wait, a moved check, a cleared live failure and a failed fetch', () => {
@@ -354,4 +524,73 @@ test('the pull request body names a cleared wait, a moved check, a cleared live 
 	assert.match(md, /Courses still held: 1\. On different checks than before: 1\./);
 	assert.match(md, /`pond-10k`: backtrack -> join_gap \(checks updated in its wait/);
 	assert.match(md, /`us-ky\/cave`: fetch_snapshot.mjs exited 1 \\\| again/);
+});
+
+test('the summary says what the run visited, how long each park took, and what it skipped and why', () => {
+	const cave = { region: 'us-ky', park: 'cave' };
+	const out = classifyPark(REF, manifest({ 'pond-half': ['parking'] }), manifest({}), []);
+	const md = reportMarkdown(
+		report([out], {
+			written: [REF],
+			recorded: { rechecked: [cave], deferred: [{ region: 'us-va', park: 'shore' }], missing: [{ region: 'us-va', park: 'gone' }] },
+			visits: [
+				{ ...cave, window: 'recorded', seconds: 41 },
+				{ ...REF, window: 'held', seconds: 95 },
+				{ region: 'us-va', park: 'ridge', window: 'live', seconds: 12 },
+			],
+			selection: {
+				rechecked: [REF],
+				deferred: [cave, { region: 'us-ky', park: 'falls' }],
+				notRechecked: [{ region: 'us-va', park: 'dune', id: 'dune-unbuilt', why: 'unbuilt park: no catalogue folder to rebuild' }],
+			},
+			errors: [{ ...cave, error: 'fetch_snapshot.mjs exited 1' }],
+		}),
+	);
+	assert.match(md, /Rechecked first 1 of 2 parks with a live failure on record; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with no held course, for a live course that would now fail; 1 wait for a later run\./);
+	const run = md.slice(md.indexOf('## This run'));
+	assert.match(run, /Visited 3 parks in 148 s, in this order\./);
+	assert.match(run, /\| `us-ky\/cave` \| live failure on record \| 41 \| fetch failed, skipped \|\n\| `us-va\/pond` \| held course \| 95 \| 1 now pass, 0 still held, 0 live would now fail; written \|\n\| `us-va\/ridge` \| no held course \| 12 \| 0 now pass, 0 still held, 0 live would now fail \|/);
+	assert.match(run, /- 1 with a live failure on record, past this run's cap; a later run takes them: `us-va\/shore`/);
+	assert.match(run, /- 1 named in `recheck_live_failures\.json` with no catalogue folder to rebuild; remove their entries by hand: `us-va\/gone`/);
+	assert.match(run, /- 1 with a held course, past this run's cap; a later run takes them: `us-ky\/falls`/);
+	assert.doesNotMatch(run, /held course, past this run's cap[^\n]*cave/);
+	assert.match(run, /- 1 with no held course, past this run's cap; a later run takes them: `us-wv\/gorge`/);
+	for (const park of ['us-ky/cave', 'us-va/pond', 'us-va/ridge', 'us-va/shore', 'us-va/gone', 'us-ky/falls', 'us-wv/gorge', 'us-va/dune']) {
+		assert.equal(run.split(`\`${park}\``).length - 1, 1, `${park} is named once in the summary`);
+	}
+	assert.match(run, /- `us-va\/dune` `dune-unbuilt`: unbuilt park: no catalogue folder to rebuild/);
+	assert.doesNotMatch(run, /Narrowed to/);
+});
+
+test('the summary of a run narrowed to one park says so, and a run with nothing to visit or skip says that', () => {
+	const none = { rechecked: [], deferred: [] };
+	const md = reportMarkdown(report([], { onlyPark: 'us-va/pond', visits: [], selection: { ...none, notRechecked: [] }, liveSelection: none }));
+	const run = md.slice(md.indexOf('## This run'));
+	assert.match(run, /Narrowed to `us-va\/pond`: every other park was left out by the `park` input\./);
+	assert.match(run, /No park was visited\./);
+	assert.match(run, /Nothing: every park in scope was visited\./);
+});
+
+test('a recorded park waiting past its cap that its own window takes is counted as visited there, and nowhere as waiting', () => {
+	const shore = { region: 'us-va', park: 'shore' };
+	const md = reportMarkdown(
+		report([], {
+			recorded: { rechecked: [], deferred: [shore, REF], missing: [] },
+			visits: [
+				{ ...REF, window: 'held', seconds: 3 },
+				{ region: 'us-va', park: 'ridge', window: 'live', seconds: 4 },
+			],
+		}),
+	);
+	assert.match(md, /Rechecked first 0 of 1 parks with a live failure on record; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with no held course, for a live course that would now fail; 1 wait for a later run\./);
+	const run = md.slice(md.indexOf('## This run'));
+	assert.match(run, /- 1 with a live failure on record, past this run's cap; a later run takes them: `us-va\/shore`\n/);
+	assert.match(run, /- 1 with no held course, past this run's cap; a later run takes them: `us-wv\/gorge`\n/);
+	for (const park of ['us-va/pond', 'us-va/ridge', 'us-va/shore', 'us-ky/cave', 'us-wv/gorge']) {
+		assert.equal(run.split(`\`${park}\``).length - 1, 1, `${park} is named once in the summary`);
+	}
 });

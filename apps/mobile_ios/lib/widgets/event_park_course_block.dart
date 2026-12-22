@@ -24,6 +24,11 @@ class EventParkCourseBlock extends StatelessWidget {
   final bool timesFailed;
   final void Function(String runId)? onOpenRun;
 
+  /// Loads the course into the recorder; the screen passes it for a runner
+  /// going to the run. Never offered while the course is closed.
+  final VoidCallback? onRun;
+  final bool runBusy;
+
   const EventParkCourseBlock({
     super.key,
     required this.course,
@@ -32,6 +37,8 @@ class EventParkCourseBlock extends StatelessWidget {
     this.times = const [],
     this.timesFailed = false,
     this.onOpenRun,
+    this.onRun,
+    this.runBusy = false,
   });
 
   @override
@@ -81,6 +88,20 @@ class EventParkCourseBlock extends StatelessWidget {
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.error,
             ),
+          ),
+        ],
+        if (onRun != null && closure == null) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            key: const Key('event-park-course-run'),
+            onPressed: runBusy ? null : onRun,
+            icon: runBusy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.directions_run),
+            label: Text(l10n.parksRunThisCourse),
           ),
         ],
         const SizedBox(height: 12),

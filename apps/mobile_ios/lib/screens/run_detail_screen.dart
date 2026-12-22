@@ -1396,6 +1396,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _buildMapStack(l10n)),
+                ?_buildMapOptionsRow(l10n),
                 ?_buildSegmentCard(),
               ],
             ),
@@ -1404,12 +1405,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ],
       );
     }
-    // LiveRunMap scales its top corner down on a map too short for it. With
-    // the match status there that shrank Re-match past a fingertip, so on a
-    // short map, or at large text, the status sits under the map instead.
     final mapHeight = detailMapHeight(viewportHeight);
-    final matchOnMap =
-        mapHeight >= 170 + MediaQuery.textScalerOf(context).scale(90);
     return SectionScrollView(
       children: [
         // Map: show the recorded track if we have one; otherwise fall back
@@ -1424,17 +1420,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           KeepAliveChild(
             child: SizedBox(
               height: mapHeight,
-              child: _buildMapStack(l10n, matchOnMap: matchOnMap),
+              child: _buildMapStack(l10n),
             ),
           ),
-        if (hasMap && !matchOnMap)
-          if (_buildMatchStatus() case final match?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppInsets.gutter, 8, AppInsets.gutter, 0),
-              child: Align(
-                  alignment: AlignmentDirectional.centerStart, child: match),
-            ),
+        if (hasMap) ?_buildMapOptionsRow(l10n),
         if (hasMap) ?_buildSegmentCard(),
         ...sections,
       ],
@@ -1491,40 +1480,38 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
   }
 
-  Widget _buildMapStack(AppLocalizations l10n, {bool matchOnMap = true}) {
+  Widget _buildMapStack(AppLocalizations l10n) {
     if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
-    return LayoutBuilder(
-      builder: (context, map) =>
-          _buildMapLayers(l10n, map.maxWidth, matchOnMap: matchOnMap),
-    );
+    return _buildMapLayers(l10n);
   }
 
-  /// The pace-colours chip with its legend, and how the line was matched to
-  /// the map under them, in the map's top end corner. [mapWidth] bounds the
-  /// match status, which has a sentence and a button in it.
-  Widget? _buildMapTopEnd(AppLocalizations l10n, double mapWidth,
-      {required bool matchOnMap}) {
-    final match = matchOnMap ? _buildMatchStatus() : null;
-    if (!_mapTrackHasTiming && match == null) return null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_mapTrackHasTiming) ...[
-          FilterChip(
-            label: Text(l10n.runDetailMapPaceColours),
-            selected: _colourByPace,
-            onSelected: (v) => setState(() => _colourByPace = v),
-            backgroundColor: Theme.of(context).colorScheme.surface,
-          ),
-          if (_colourByPace) const _MapPaceLegend(),
-        ],
-        if (match != null)
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: mapWidth - 24),
-            child: match,
-          ),
-      ],
+  /// What the reader can ask of the map and how its line was matched, in one
+  /// row under the map: only the round stack floats on it (rules 3 and 4,
+  /// issue #1631).
+  Widget? _buildMapOptionsRow(AppLocalizations l10n) {
+    final match = _buildMatchStatus();
+    if (match == null && !_mapTrackHasTiming) return null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ?match,
+            if (_mapTrackHasTiming) ...[
+              FilterChip(
+                label: Text(l10n.runDetailMapPaceColours),
+                selected: _colourByPace,
+                onSelected: (v) => setState(() => _colourByPace = v),
+              ),
+              if (_colourByPace) const _MapPaceLegend(),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1541,8 +1528,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
   }
 
-  Widget _buildMapLayers(AppLocalizations l10n, double mapWidth,
-      {required bool matchOnMap}) {
+  Widget _buildMapLayers(AppLocalizations l10n) {
     return Stack(
       children: [
         ValueListenableBuilder<int?>(
@@ -1577,22 +1563,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
-              topEndControl: _buildMapTopEnd(l10n, mapWidth,
-                  matchOnMap: matchOnMap),
-              cornerControl: run.track.length >= 2
-                  ? FloatingActionButton.small(
-                      heroTag: 'run-trace-replay',
-                      onPressed: _toggleReplay,
-                      tooltip: _replayController?.isAnimating == true
-                          ? l10n.runDetailPauseReplay
-                          : l10n.runDetailReplay,
-                      child: Icon(
-                        _replayController?.isAnimating == true
-                            ? Icons.pause
-                            : Icons.play_arrow,
-                      ),
-                    )
-                  : null,
+              onReplay: run.track.length >= 2 ? _toggleReplay : null,
+              replaying: _replayController?.isAnimating == true,
               finishedRun: true,
               colourByPace: _colourByPace,
               currentPosition:
@@ -3822,7 +3794,6 @@ class _MapPaceLegend extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final labelStyle = theme.textTheme.labelSmall;
     return Container(
-      margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,

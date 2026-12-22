@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show MapControlSeat, StatTile;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
@@ -20,10 +21,14 @@ import '../lib/course_gates.dart' show CourseGate, GateSource;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/pre_run_status.dart'
+    show PlatformPreRunProbe, PreRunExtra, PreRunProbe;
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/race_finish.dart';
 import '../lib/review_prompt.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
@@ -178,19 +183,75 @@ class _ServicesOffGeolocatorPlatform extends _FakeGeolocatorPlatform {
 /// Geolocator fake whose location permission was refused at START.
 class _DeniedGeolocatorPlatform extends _FakeGeolocatorPlatform {
   int openedAppSettings = 0;
+  int requests = 0;
+
+  /// What the system prompt is answered with.
+  LocationPermission answer = LocationPermission.denied;
+  LocationPermission _current = LocationPermission.denied;
 
   @override
-  Future<LocationPermission> checkPermission() async =>
-      LocationPermission.denied;
+  Future<LocationPermission> checkPermission() async => _current;
 
   @override
-  Future<LocationPermission> requestPermission() async =>
-      LocationPermission.denied;
+  Future<LocationPermission> requestPermission() async {
+    requests++;
+    return _current = answer;
+  }
 
   @override
   Future<bool> openAppSettings() async {
     openedAppSettings++;
     return true;
+  }
+}
+
+/// Geolocator fake whose grant can be taken away mid-test.
+/// The real probe with the extras faked: Physical activity not yet granted,
+/// and every request recorded.
+class _ExtrasProbe extends PlatformPreRunProbe {
+  final requested = <PreRunExtra>[];
+  bool requestThrows = false;
+
+  @override
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) async =>
+      extra == PreRunExtra.activityRecognition
+          ? ph.PermissionStatus.denied
+          : ph.PermissionStatus.granted;
+
+  @override
+  Future<ph.PermissionStatus> requestExtra(PreRunExtra extra) async {
+    requested.add(extra);
+    if (requestThrows) throw PlatformException(code: 'boom');
+    return ph.PermissionStatus.denied;
+  }
+}
+
+/// Physical activity refused for good: only the app's settings page fixes it.
+class _BlockedStepsProbe extends PlatformPreRunProbe {
+  int openedAppSettings = 0;
+
+  @override
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) async =>
+      extra == PreRunExtra.activityRecognition
+          ? ph.PermissionStatus.permanentlyDenied
+          : ph.PermissionStatus.granted;
+
+  @override
+  Future<void> openAppSettings() async => openedAppSettings++;
+}
+
+class _RevocableGeolocatorPlatform extends _FakeGeolocatorPlatform {
+  bool revoked = false;
+  int requests = 0;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      revoked ? LocationPermission.denied : LocationPermission.always;
+
+  @override
+  Future<LocationPermission> requestPermission() async {
+    requests++;
+    return checkPermission();
   }
 }
 
@@ -1813,7 +1874,8 @@ void main() {
       await off.dispose();
     });
 
-    Future<_CapturingRunStore> pumpCapturing(WidgetTester tester) async {
+    Future<_CapturingRunStore> pumpCapturing(WidgetTester tester,
+        {PreRunProbe probe = const PlatformPreRunProbe()}) async {
       final runStore = _CapturingRunStore();
       await runStore.init(overrideDirectory: runsDir);
       final s = await makeStores();
@@ -1832,6 +1894,7 @@ void main() {
             training: s.training,
             heartRate: s.heartRate,
             treadmill: s.treadmill,
+            preRunProbe: probe,
           ),
         ),
       );
@@ -1856,6 +1919,164 @@ void main() {
       tester.takeException();
     }
 
+    // permission_handler as Android answers it. [rationale] is what
+    // shouldShowRequestPermissionRationale says on each read (false once it
+    // runs out); [requested] collects every permission a request names.
+    void mockAndroidPermissions({
+      List<bool> rationale = const [],
+      List<int>? requested,
+    }) {
+      final answers = [...rationale];
+      mockMethodChannel('flutter.baseflow.com/permissions/methods',
+          (call) async {
+        switch (call.method) {
+          case 'checkPermissionStatus':
+            return 1;
+          case 'requestPermissions':
+            requested?.addAll((call.arguments as List).cast<int>());
+            return {for (final p in (call.arguments as List)) p: 0};
+          case 'shouldShowRequestPermissionRationale':
+            return answers.isEmpty ? false : answers.removeAt(0);
+          default:
+            return null;
+        }
+      });
+    }
+
+    Future<void> expectHeldThenDialog(
+        WidgetTester tester, _DeniedGeolocatorPlatform denied) async {
+      final runStore = await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(denied.requests, 1);
+      expect(find.text('Start without GPS?'), findsNothing,
+          reason: 'the prompt was this Start\'s one question');
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('START'), findsOneWidget,
+          reason: 'a run that can get no fix starts only on "Record time '
+              'only"');
+      expect(runStore.capturedInProgress, isEmpty);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(denied.requests, 1, reason: 'the prompt is raised once');
+      expect(find.text('Start without GPS?'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await denied.dispose();
+    }
+
+    recordingWidgetTest(
+        'a Start asks one question: the location prompt, and refusing it '
+        'holds the run', (tester) async {
+      mockAndroidPermissions(rationale: [false, true]);
+      final denied = _DeniedGeolocatorPlatform();
+      GeolocatorPlatform.instance = denied;
+      await expectHeldThenDialog(tester, denied);
+    });
+
+    recordingWidgetTest(
+        'a second refusal at the prompt holds the run too, though Android '
+        'answers it "denied forever"', (tester) async {
+      mockAndroidPermissions(rationale: [true, false]);
+      final denied = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = denied;
+      await expectHeldThenDialog(tester, denied);
+    });
+
+    recordingWidgetTest(
+        'a request Android no longer prompts for asked nothing, so that '
+        'press reaches the dialog', (tester) async {
+      mockAndroidPermissions();
+      final denied = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = denied;
+      await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
+      await tester.pump();
+      expect(denied.requests, 1);
+      expect(find.text('Start without GPS?'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await denied.dispose();
+    });
+
+    recordingWidgetTest(
+        'a GPS Start requests neither notifications nor Physical activity',
+        (tester) async {
+      final requested = <int>[];
+      mockAndroidPermissions(requested: requested);
+      final probe = _ExtrasProbe();
+      await pumpCapturing(tester, probe: probe);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(probe.requested, isEmpty);
+      expect(requested, isEmpty,
+          reason: 'Start asks one question at most, and with location '
+              'granted it has none');
+
+      await unmountScreen(tester);
+    });
+
+    recordingWidgetTest(
+        'Record time only asks for Physical activity, which measures that '
+        'run, and starts whatever the answer', (tester) async {
+      mockAndroidPermissions();
+      final probe = _ExtrasProbe()..requestThrows = true;
+      final denied = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.deniedForever;
+      GeolocatorPlatform.instance = denied;
+      await pumpCapturing(tester, probe: probe);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
+      await tester.pump();
+      expect(probe.requested, isEmpty);
+      await tester.tap(find.text('Record time only'));
+      await tester.pump();
+      expect(probe.requested, [PreRunExtra.activityRecognition]);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+
+      await unmountScreen(tester);
+      await denied.dispose();
+    });
+
+    recordingWidgetTest('allowing the location prompt goes straight to the count',
+        (tester) async {
+      final asked = _DeniedGeolocatorPlatform()
+        ..answer = LocationPermission.whileInUse;
+      GeolocatorPlatform.instance = asked;
+      await pumpCapturing(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
+      await tester.pump();
+      expect(asked.requests, 1);
+      expect(find.text('Start without GPS?'), findsNothing);
+      expect(find.text('START'), findsNothing);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+
+      await unmountScreen(tester);
+      await asked.dispose();
+    });
+
     recordingWidgetTest('a denied location stops START at a dialog, and Cancel does '
         'not start a run (#1300 BUG-012)', (tester) async {
       final denied = _DeniedGeolocatorPlatform();
@@ -1863,6 +2084,9 @@ void main() {
       final runStore = await pumpCapturing(tester);
 
       await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
       await tester.pump();
       expect(find.text('Start without GPS?'), findsOneWidget);
       expect(
@@ -1891,6 +2115,9 @@ void main() {
       await pumpCapturing(tester);
 
       await tester.tap(find.text('START'));
+      await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Open settings'));
       await tester.pump();
@@ -1936,6 +2163,9 @@ void main() {
 
       await tester.tap(find.text('START'));
       await tester.pump();
+      // The location request and Android's rationale reads each take a turn.
+      await tester.pump();
+      await tester.pump();
       await tester.tap(find.text('Record time only'));
       await tester.pump();
       await countIntoRecording(tester);
@@ -1954,6 +2184,271 @@ void main() {
 
       await unmountScreen(tester);
       await denied.dispose();
+    });
+
+    // #1662: the indoor run is chosen on the idle page, before Start.
+    Future<void> armIndoor(WidgetTester tester) async {
+      final link = find.byKey(const ValueKey('pre-run-indoors'));
+      for (var i = 0; i < 5 && link.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byKey(const ValueKey('pre-run-indoors-armed')),
+          findsOneWidget);
+    }
+
+    recordingWidgetTest('Running indoors? before Start records an indoor run '
+        'that takes no fix and asks nothing at Stop', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final runStore = await pumpCapturing(tester);
+      await armIndoor(tester);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(find.text('Start without GPS?'), findsNothing);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(find.text('Waiting for GPS…'), findsNothing,
+          reason: 'no fix is coming to a run that asked for none');
+      expect(find.text('Indoor run: no map or GPS distance'),
+          findsOneWidget);
+
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      // Past the ten-second checkpoint.
+      for (var i = 0; i < 9; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+
+      await holdFinish(tester);
+      tester.takeException();
+
+      expect(find.text('No distance recorded'), findsNothing,
+          reason: 'an indoor run was chosen before Start');
+      expect(runStore.captured, hasLength(1));
+      final saved = runStore.captured.single as cm.Run;
+      expect(saved.track, isEmpty,
+          reason: 'a fix through a window is not this run\'s distance');
+      expect(saved.distanceMetres, 0);
+      expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      expect(runStore.capturedInProgress, isNotEmpty);
+      for (final checkpoint in runStore.capturedInProgress) {
+        expect((checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoor], true,
+            reason: 'Finish on the recovered partial copies this as it is');
+        expect(checkpoint.metadata?[cm.MetadataKeys.indoorSource], 'chosen',
+            reason: 'a resume of this checkpoint has to stay indoor');
+      }
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('an armed indoor run starts with location refused, '
+        'with no prompt and no "Start without GPS?"', (tester) async {
+      final gps = _RevocableGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpCapturing(tester);
+      await armIndoor(tester);
+      gps.revoked = true;
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(gps.requests, 0);
+      expect(find.text('Start without GPS?'), findsNothing);
+      await countIntoRecording(tester);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+      expect(gps.requests, 0, reason: 'the recorder asks for nothing either');
+      expect(
+        find.text('No GPS — tracking will start when Location is on.'),
+        findsNothing,
+      );
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    // The choice is for a Start pressed over its line, and nothing else.
+    Future<ValueNotifier<bool>> pumpShown(WidgetTester tester) async {
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      final runStore = _CapturingRunStore();
+      await runStore.init(overrideDirectory: runsDir);
+      final s = await makeStores();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+            shown: shown,
+          ),
+        ),
+      );
+      await tester.pump();
+      return shown;
+    }
+
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    recordingWidgetTest('leaving the Run page drops the indoor choice, so a '
+        'Start from Home is a GPS run', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final shown = await pumpShown(tester);
+      await armIndoor(tester);
+
+      shown.value = false;
+      await tester.pump();
+      runStartRequests.request(RunStartRequest.start);
+      shown.value = true;
+      await tester.pump();
+      expect(armedLine, findsNothing);
+      await countIntoRecording(tester);
+      expect(find.text('Indoor run: no map or GPS distance'),
+          findsNothing);
+      expect(find.text('Waiting for GPS…'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('backgrounding the app drops the indoor choice',
+        (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpShown(tester);
+      await armIndoor(tester);
+
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pump();
+      }
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(armedLine, findsNothing);
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsOneWidget);
+
+      // The resume restarted Supabase's session refresh timer.
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('the indoor line\'s own Open settings trip keeps the '
+        'choice; the next time the app is left drops it', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final probe = _BlockedStepsProbe();
+      await pumpCapturing(tester, probe: probe);
+      await armIndoor(tester);
+
+      Future<void> leaveAndReturn() async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          await tester.pump();
+        }
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      await tester.tap(find.descendant(
+          of: armedLine, matching: find.text('Open settings')));
+      await tester.pump();
+      expect(probe.openedAppSettings, 1);
+      await leaveAndReturn();
+      expect(armedLine, findsOneWidget,
+          reason: 'the runner went to grant access and came back');
+
+      await leaveAndReturn();
+      expect(armedLine, findsNothing);
+
+      // The resumes restarted Supabase's session refresh timer.
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('a route asked for drops the indoor choice and the '
+        'link, and its run takes fixes', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpShown(tester);
+      await armIndoor(tester);
+
+      runRouteRequests.request(_testRoute('indoor-then-route'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(armedLine, findsNothing);
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsNothing,
+          reason: 'a run with a route on it is not offered as indoor');
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('Undo before Start puts the GPS run back',
+        (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final runStore = await pumpCapturing(tester);
+      await armIndoor(tester);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsOneWidget);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await countIntoRecording(tester);
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      await holdFinish(tester);
+      tester.takeException();
+
+      final saved = runStore.captured.single as cm.Run;
+      expect(saved.track, isNotEmpty);
+      expect(saved.metadata?[cm.MetadataKeys.indoor], isNull);
+
+      await unmountScreen(tester);
+      await gps.dispose();
     });
 
     recordingWidgetTest('a GPS run that ends with no fix asks, and Discard saves '
@@ -2159,7 +2654,7 @@ void main() {
     });
   });
 
-  group('RunScreen — pre-run Android permission dialogs', () {
+  group('RunScreen — what Start leaves to the warning line (Android)', () {
     // permission_handler values: location = 3, locationAlways = 4; status
     // denied = 0, granted = 1.
     final settingsCalls = <String>[];
@@ -2194,17 +2689,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    Future<void> leaveDialog(WidgetTester tester, String label) async {
-      await tester.tap(find.widgetWithText(FilledButton, label).last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      // Longer than the 3 s countdown, so a start that was not held would
-      // already be recording.
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(seconds: 1));
-      }
-    }
-
     Future<void> unmount(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());
       for (var i = 0; i < 4; i++) {
@@ -2214,23 +2698,26 @@ void main() {
     }
 
     recordingWidgetTest(
-        'Open settings on "Allow location all the time" holds the start '
-        'instead of recording behind Settings', (tester) async {
+        'START asks nothing about "Allow all the time" or battery '
+        'optimisation: the idle page\'s warning line carries both',
+        (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
         mockPermissions(alwaysGranted: false);
         await pumpRunScreen(tester, preRunDialogsSeen: false);
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(find.text('2 things limit this run'), findsOneWidget);
+
         await tapStartToDialog(tester);
-        expect(find.text('Allow location all the time'), findsOneWidget);
-
-        await leaveDialog(tester, 'Open settings');
-
-        expect(settingsCalls, ['app']);
-        expect(find.text('START'), findsOneWidget,
-            reason: 'the runner is in Settings; the run must wait for them '
-                'to come back and tap START again');
+        expect(find.text('Allow location all the time'), findsNothing);
         expect(find.text('Keep recording alive in the background'),
             findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('START'), findsNothing,
+            reason: 'nothing stands between this Start and its countdown');
+        expect(settingsCalls, isEmpty);
         await unmount(tester);
       } finally {
         debugDefaultTargetPlatformOverride = null;
@@ -2238,53 +2725,33 @@ void main() {
     });
 
     recordingWidgetTest(
-        'Open settings on the battery-optimisation hint holds the start too',
-        (tester) async {
+        "Don't remind me is kept on the device and takes the item off the "
+        'line', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       try {
         mockPermissions(alwaysGranted: true);
         await pumpRunScreen(tester, preRunDialogsSeen: false);
-        await tapStartToDialog(tester);
-        expect(find.text('Keep recording alive in the background'),
-            findsOneWidget);
-
-        await leaveDialog(tester, 'Open settings');
-
-        expect(settingsCalls, ['battery']);
-        expect(find.text('START'), findsOneWidget);
-        await unmount(tester);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
-    });
-
-    recordingWidgetTest(
-        'the battery-optimisation hint shows on the first START with no run '
-        'length to judge by, is marked shown, and Not now starts the run',
-        (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.android;
-      try {
-        mockPermissions(alwaysGranted: true);
-        await pumpRunScreen(tester, preRunDialogsSeen: false);
-        await tapStartToDialog(tester);
-        expect(find.text('Keep recording alive in the background'),
-            findsOneWidget,
-            reason: 'no route, workout or goal is set; the hint is not '
-                'gated on a long run');
-
-        await tester.tap(find.widgetWithText(TextButton, 'Not now'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.tap(find.text('1 thing limits this run'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-
-        expect(settingsCalls, isEmpty);
-        expect(find.text('START'), findsNothing,
-            reason: 'declining the hint must not hold the run');
+        expect(find.text('Keep recording alive in the background'),
+            findsOneWidget);
+        await tester.tap(find.text("Don't remind me"));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await pumpUntil(
+          tester,
+          () => find.text('1 thing limits this run').evaluate().isEmpty,
+          describe: 'the warning line to go',
+        );
         await unmount(tester);
 
         final reread = Preferences();
         await reread.init();
-        expect(reread.batteryOptHintShown, isTrue,
-            reason: 'the hint is one-time');
+        expect(reread.preRunLimitDismissed('batteryOptimisation'), isTrue);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
@@ -2693,6 +3160,49 @@ void main() {
       return tester.widget<LiveRunMap>(find.byType(LiveRunMap)).plannedRoute;
     }
 
+    recordingWidgetTest('a killed indoor run resumes indoor: a fix after the '
+        'resume does not become its position', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpResume(tester,
+          partial: cm.Run(
+            id: 'resume-indoor-1',
+            startedAt: DateTime(2026, 4, 10, 9, 0, 0),
+            duration: const Duration(minutes: 20),
+            distanceMetres: 2400,
+            track: const [],
+            source: cm.RunSource.app,
+            metadata: {
+              'activity_type': 'run',
+              'in_progress_saved_at':
+                  DateTime(2026, 4, 10, 9, 40, 0).toIso8601String(),
+              cm.MetadataKeys.indoor: true,
+              cm.MetadataKeys.indoorEstimated: true,
+              cm.MetadataKeys.indoorSource: 'chosen',
+            },
+          ));
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      final map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      expect(map.indoor, isTrue);
+      expect(map.currentPosition, isNull);
+      expect(map.track, isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      await gps.dispose();
+    });
+
     cm.Route line(String name, double lat) => cm.Route(
           id: 'route-x',
           userId: 'u1',
@@ -2922,6 +3432,160 @@ void main() {
       treadmill.debugEmitSample(TreadmillSample(instantaneousSpeedKmh: kmh));
       await tester.pump();
     }
+
+    // #1662: "Running indoors?" with a belt paired is a belt run from its
+    // first second, behind the Start checks any belt run gets.
+    Future<void> armIndoorWithBelt(WidgetTester tester) async {
+      final link = find.byKey(const ValueKey('pre-run-indoors'));
+      for (var i = 0; i < 5 && link.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Indoor run: distance from your treadmill'),
+          findsOneWidget);
+    }
+
+    recordingWidgetTest('an armed indoor run turns treadmill mode on at the '
+        'start', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      await reachRecording(tester);
+      final sw = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      expect(sw.value, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
+
+    cm.Run beltPartial() => cm.Run(
+          id: 'resume-belt-1',
+          startedAt: DateTime(2026, 4, 10, 9, 0, 0),
+          duration: const Duration(minutes: 20),
+          distanceMetres: 3200,
+          track: const [],
+          source: cm.RunSource.app,
+          metadata: {
+            'activity_type': 'run',
+            'in_progress_saved_at':
+                DateTime(2026, 4, 10, 9, 40, 0).toIso8601String(),
+            cm.MetadataKeys.indoor: true,
+            cm.MetadataKeys.indoorSource: 'chosen',
+          },
+        );
+
+    Future<_CapturingRunStore> pumpBeltResume(WidgetTester tester) async {
+      final s = await makeStores();
+      SharedPreferences.setMockInitialValues({
+        'treadmill_device_id': 'AA:BB:CC:DD:EE:FF',
+        'treadmill_device_name': 'NordicTrack T9',
+      });
+      final runStore = _CapturingRunStore();
+      await runStore.init(overrideDirectory: runsDir);
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+            initialResumablePartial: beltPartial(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      return runStore;
+    }
+
+    recordingWidgetTest('a killed indoor belt run resumes with treadmill mode '
+        'on and takes no fix', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpBeltResume(tester);
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      });
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      final map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      expect(map.currentPosition, isNull,
+          reason: 'a fix through a window is not this run\'s');
+      expect(map.track, isEmpty);
+      final sw = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      expect(sw.value, isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('Finish now on a recovered indoor belt run saves it '
+        'as indoor', (tester) async {
+      final runStore = await pumpBeltResume(tester);
+      await tester.tap(find.text('Finish now'));
+      await pumpUntil(tester, () => runStore.captured.isNotEmpty,
+          describe: 'Finish now to persist the recovered partial');
+      final saved = runStore.captured.single as cm.Run;
+      expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+    });
+
+    recordingWidgetTest('an armed belt run with location refused is asked '
+        'what an unarmed one is: the prompt, then "Start without GPS?"',
+        (tester) async {
+      final gps = _RevocableGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      gps.revoked = true;
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(gps.requests, 1, reason: 'Start asks, not the countdown');
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('START'), findsOneWidget,
+          reason: 'a refused prompt holds the start');
+      expect(gps.requests, 1);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(find.text('Start without GPS?'), findsOneWidget);
+      expect(find.text('Record time only'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
 
     recordingWidgetTest('is absent while recording when no belt is paired',
         (tester) async {

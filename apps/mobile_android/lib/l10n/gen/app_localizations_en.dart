@@ -2857,9 +2857,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSettings => 'Settings';
 
   @override
-  String get runStartAnyway => 'Start anyway';
-
-  @override
   String get runOpenSettings => 'Open settings';
 
   @override
@@ -2995,7 +2992,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runPreRunSearchingHint =>
-      'A clear view of the sky gets a fix faster.';
+      'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.';
+
+  @override
+  String get runPreRunSearchingCanStart =>
+      'Searching for GPS · you can start now';
+
+  @override
+  String get runPreRunIndoorsLink => 'Running indoors?';
+
+  @override
+  String get runPreRunIndoorsArmed =>
+      'Indoor run: no map, distance from your steps';
+
+  @override
+  String get runPreRunIndoorsArmedBelt =>
+      'Indoor run: distance from your treadmill';
+
+  @override
+  String get runPreRunIndoorsArmedNoSteps =>
+      'Indoor run: time only until Physical activity access is allowed';
+
+  @override
+  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: no map, time only';
+
+  @override
+  String get runPreRunIndoorsChip => 'Indoor run';
+
+  @override
+  String get runPreRunIndoorsUndo => 'Undo';
 
   @override
   String runPreRunGpsWeak(String accuracy) {
@@ -3030,6 +3055,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runPreRunAllow => 'Allow';
+
+  @override
+  String runPreRunLimits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count things limit this run',
+      one: '$count thing limits this run',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get runPreRunDontRemind => 'Don\'t remind me';
+
+  @override
+  String get runPreRunActivityTitle => 'Physical activity is off';
+
+  @override
+  String get runPreRunNotificationsTitle => 'Notifications are off';
 
   @override
   String get runNoDistanceTitle => 'No distance recorded';
@@ -13069,6 +13114,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get liveRunMapApproximateLocation =>
       'Precise location is off — the map can\'t show where you are';
+
+  @override
+  String get liveRunMapIndoor => 'Indoor run: no map or GPS distance';
 
   @override
   String get liveRunMapRecentre => 'Re-centre on my location';
@@ -26142,6 +26190,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap the map where runners meet to drop the pin, then drag it to adjust.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Anyone can see this meeting point, signed in or not.';
+
+  @override
   String get groupRunPublicPlaceAck => 'This is a public place, not a home';
 
   @override
@@ -26999,4 +27051,66 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get connectedAppsCannotChange =>
       'Change, add or delete anything other than what is listed under “It can change”';
+
+  @override
+  String runNearbyCourseLabel(String name, String distance) {
+    return '$name · $distance';
+  }
+
+  @override
+  String get runNearbyCourseRun => 'Run it';
+
+  @override
+  String runNearbyCourseA11y(String name, String distance) {
+    return 'Run $name. Its start is $distance away.';
+  }
+
+  @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Run $name, the course of $event, the group run you are going to.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '$count course',
+    );
+    return '$_temp0 to choose from. Choose one to run.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Choose a course';
+
+  @override
+  String runNearbyCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '$count course',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String runNearbyCoursesA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses start here',
+      one: '$count course starts here',
+    );
+    return '$_temp0. Choose one to run.';
+  }
+
+  @override
+  String get runNearbyCoursesTitle => 'Courses starting here';
 }

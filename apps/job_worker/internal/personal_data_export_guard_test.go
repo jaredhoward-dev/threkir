@@ -177,13 +177,13 @@ func TestPersonalDataExport_ExclusionListIsNotStale(t *testing.T) {
 
 // exportSpecCoveredTables is the set of tables the Art 20 export
 // actually fetches: every spec.table, plus the two tables fetched
-// outside the spec loop (jobs via payload->>user_id, run_gear via the
+// outside the spec loop (jobs via exportJobsFilter, run_gear via the
 // two-step gear-id fetch). Neither of those two carries an owner-style FK
 // column so they never appear in ownerFkTablesFromMigrations, but they
 // are listed for honesty / future-proofing.
 func exportSpecCoveredTables() map[string]bool {
 	covered := map[string]bool{
-		"jobs":     true, // fetched via payload->>user_id summary
+		"jobs":     true, // fetched via the exportJobsFilter summary
 		"run_gear": true, // fetched via the two-step gear-id list
 	}
 	for _, s := range exportPersonalDataSpecs("guard-probe-uid") {
@@ -365,5 +365,26 @@ func TestExportPaging_EveryExportedTableIsOrderedByItsKey(t *testing.T) {
 	sort.Strings(stale)
 	if len(stale) > 0 {
 		t.Errorf("orderByTable overrides tables that do have an `id`: %v", stale)
+	}
+}
+
+// The jobs summary must count a queued bulk job, whose payload names a run
+// and whose runner is in jobs.owner, beside the jobs whose payload names the
+// user; and it must be the filter the export actually sends.
+func TestExportJobsFilterMatchesPayloadUserOrOwner(t *testing.T) {
+	const uid = "11111111-2222-4333-8444-555555555555"
+	want := "or=(payload->>user_id.eq." + uid + ",owner.eq." + uid + ")"
+	if got := exportJobsFilter(uid); got != want {
+		t.Errorf("exportJobsFilter = %q; want %q", got, want)
+	}
+	src, err := os.ReadFile("supabase.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(src), `"&" + exportJobsFilter(uid)`) {
+		t.Error("the jobs summary no longer builds its URL from exportJobsFilter")
+	}
+	if strings.Contains(string(src), `"&payload->>user_id=eq."`) {
+		t.Error("a jobs read filters on payload->>user_id alone, missing the queued bulk jobs")
 	}
 }

@@ -152,10 +152,13 @@ test('every whole-view button in MapLibre\'s control column is the shared wholeV
 	const runMap = readFileSync(join(SRC, 'lib/components/RunMap.svelte'), 'utf8');
 	assert.equal(
 		runMap.match(/wholeViewControl\(\s*'map-whole-course'/g)?.length,
-		2,
-		'RunMap draws Show the whole route, and a park course\'s Whole course, with the shared control under the one test id',
+		1,
+		'RunMap draws a recorded track\'s Show the whole route with the shared control; a park course\'s Whole course is the stack\'s round button',
 	);
-	assert.match(runMap, /wholeView\.show\(true\);\s*map\.addControl\(wholeView, 'top-right'\)/);
+	assert.match(
+		runMap,
+		/if \(!jumpControl\) \{\s*const wholeView = wholeViewControl\([\s\S]*?wholeView\.show\(true\);\s*map\.addControl\(wholeView, 'top-right'\);\s*\}/,
+	);
 });
 
 test('a map that opens framed keeps its one tap back, latched through FramedView', () => {

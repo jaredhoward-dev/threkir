@@ -2650,25 +2650,6 @@
 		</div>
 	</MapSearchBar>
 
-	{#if isRouting}
-		<div class="routing-indicator">
-			<div class="routing-spinner"></div>
-			{t('routeBuilder.calculatingRoute')}
-		</div>
-	{/if}
-
-	{#if drawing && !isRouting}
-		<div class="draw-hint" role="status" data-testid="draw-hint">
-			<span class="material-symbols" aria-hidden="true">edit</span>
-			{t('routeBuilder.drawHint')}
-		</div>
-	{/if}
-
-	<div class="shortcuts-hint">
-		<span><kbd>Ctrl</kbd>+<kbd>Z</kbd> {t('routeBuilder.shortcutUndo')}</span>
-		<span><kbd>Esc</kbd> {t('routeBuilder.shortcutClear')}</span>
-		<span>{t('routeBuilder.shortcutRightClickDelete')}</span>
-	</div>
 	{/if}
 
 	{#if mapConsented}
@@ -2851,87 +2832,6 @@
 
 	.search-results li + li {
 		border-top: 1px solid var(--color-border);
-	}
-
-	/* Routing indicator */
-	.draw-hint {
-		position: absolute;
-		bottom: 40px;
-		inset-inline: 0;
-		margin-inline: auto;
-		width: fit-content;
-		max-width: calc(100% - 32px);
-		z-index: 10;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 16px;
-		background: var(--color-surface);
-		border-radius: 20px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		font-size: 0.8rem;
-		font-weight: 500;
-		color: var(--color-text);
-		pointer-events: none;
-	}
-
-	.routing-indicator {
-		position: absolute;
-		top: calc(var(--space-sm) + var(--tap-target-min) + var(--space-md));
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 10;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 16px;
-		background: var(--color-surface);
-		border-radius: 20px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		font-size: 0.8rem;
-		font-weight: 500;
-		color: var(--color-primary);
-	}
-
-	.routing-spinner {
-		width: 14px;
-		height: 14px;
-		border: 2px solid var(--color-border);
-		border-top-color: var(--color-primary);
-		border-radius: 50%;
-		animation: spin 0.6s linear infinite;
-	}
-
-	@keyframes spin {
-		to { transform: rotate(360deg); }
-	}
-
-	/* Keyboard shortcuts hint. Pinned bottom-RIGHT, not bottom-left:
-	   the parent page's "Click anywhere to start" empty-state card
-	   (.canvas-empty) owns the bottom-left corner, and the two used to
-	   stack — this hint (z-index 10) covered the onboarding card
-	   (z-index 5). Bottom-right is otherwise free (MapLibre's nav
-	   control is top-right). */
-	.shortcuts-hint {
-		position: absolute;
-		bottom: 12px;
-		inset-inline-end: 12px;
-		z-index: 10;
-		display: flex;
-		gap: 12px;
-		padding: 6px 12px;
-		background: rgba(0, 0, 0, 0.6);
-		border-radius: 6px;
-		font-size: var(--font-size-section-label);
-		color: rgba(255, 255, 255, 0.8);
-	}
-
-	.shortcuts-hint kbd {
-		background: rgba(255, 255, 255, 0.15);
-		padding: 1px 4px;
-		border-radius: 3px;
-		font-family: inherit;
-		font-size: 0.65rem;
 	}
 
 	/* Km markers */

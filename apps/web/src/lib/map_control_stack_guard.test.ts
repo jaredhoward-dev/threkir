@@ -14,13 +14,20 @@
 // map's top (rule 7); and the way back to the framed view is the stack's round
 // Whole course, not a labelled or square button in a MapLibre corner (rule 3).
 //
+// And the sweep's inventory (issue #1631's last line, decisions § 3138): every
+// page that reaches a MapLibre map is in MAP_PAGES with the maps it hosts and
+// the e2e spec measuring its stack's seat, or the reason it has none, so a new
+// map page fails until it is placed. What a page still owes the rules is in
+// OWED, which may only shrink.
+//
 // Invocation:
-//   npx tsx --test src/lib/map_control_stack_guard.test.ts
+//   pnpm exec tsx --test src/lib/map_control_stack_guard.test.ts
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative, resolve } from 'node:path';
+import { stripComments } from '#lib/core/strip_comments.ts';
 
 const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
 const STACK = 'lib/components/MapControlStack.svelte';
@@ -84,6 +91,117 @@ const WHOLE_VIEW_OFF_STACK: Record<string, string> = {};
 /// Pages still reading the browser's inset themselves rather than through
 /// `--safe-area-bottom` (rule 1: one owner). May only shrink.
 const READS_THE_INSET_ITSELF: Record<string, string> = {};
+
+const RECORDED_TRACK =
+	"a recorded track drawn by RunMap, which keeps MapLibre's group and has no stack to seat (KEEPS_NAVIGATION_CONTROL)";
+const EVENT_EDITOR =
+	'the course lines editor inside EventEditor; the same component is measured on /clubs/[slug]/events/[id] (clubs/event-course-lines.spec.ts)';
+const PREVIEW_DIALOG =
+	'the 3D preview dialog opened from this page; the same dialog is measured on /routes/[id] (routes/course-preview-3d.spec.ts), in the one test of that spec that needs WebGL2';
+
+type MapPage = {
+	/// The files constructing a MapLibre map this page reaches, read from its imports.
+	hosts: string[];
+	/// The spec under tests-e2e measuring this page's stack, and the stack's test id.
+	seat?: { spec: string; stack: string };
+	/// Why a map on this page has no seat measurement of its own.
+	unmeasured?: string;
+};
+
+/// Every page that shows a map (docs/features/explore_map.md § Web map pages).
+const MAP_PAGES: Record<string, MapPage> = {
+	'routes/explore/+page.svelte': {
+		hosts: ['lib/components/parks/ParksMap.svelte'],
+		seat: { spec: 'explore/page.spec.ts', stack: 'explore-controls' },
+	},
+	'routes/parks/[region]/[park]/+page.svelte': {
+		hosts: ['lib/components/parks/ParkCoursesMap.svelte'],
+		seat: { spec: 'parks/parks-map-first.spec.ts', stack: 'park-overview-map-controls' },
+	},
+	'routes/parks/[region]/[park]/[course]/+page.svelte': {
+		hosts: ['lib/components/RunMap.svelte'],
+		seat: { spec: 'parks/park-course-where-i-am.spec.ts', stack: 'run-map-controls' },
+	},
+	'routes/routes/new/+page.svelte': {
+		hosts: ['lib/components/RouteBuilder.svelte'],
+		seat: { spec: 'routes/builder.spec.ts', stack: 'route-builder-controls' },
+	},
+	'routes/live/[id]/+page.svelte': {
+		hosts: ['routes/live/[id]/+page.svelte'],
+		seat: { spec: 'live/recenter.spec.ts', stack: 'live-controls' },
+	},
+	'routes/live/event/[id]/[instance]/+page.svelte': {
+		hosts: ['routes/live/event/[id]/[instance]/+page.svelte'],
+		seat: { spec: 'live/event-zoom.spec.ts', stack: 'live-event-controls' },
+	},
+	'routes/settings/privacy/+page.svelte': {
+		hosts: ['lib/components/MapPointPicker.svelte'],
+		seat: { spec: 'settings/privacy-zones-picker.spec.ts', stack: 'privacy-zone-controls' },
+	},
+	'routes/group-runs/new/+page.svelte': {
+		hosts: ['lib/components/MapPointPicker.svelte'],
+		seat: { spec: 'social/group-runs.spec.ts', stack: 'group-run-pin-controls' },
+	},
+	'routes/events/[id]/+page.svelte': {
+		hosts: ['lib/components/MapPointPicker.svelte'],
+		unmeasured:
+			"a group run's edit form, the GroupRunForm measured on /group-runs/new (social/group-runs.spec.ts); no spec opens the edit form's map",
+	},
+	'routes/clubs/[slug]/events/[id]/+page.svelte': {
+		hosts: ['lib/components/CourseLinesMap.svelte'],
+		seat: { spec: 'clubs/event-course-lines.spec.ts', stack: 'course-gate-map-controls' },
+	},
+	'routes/clubs/[slug]/events/new/+page.svelte': { hosts: ['lib/components/CourseLinesMap.svelte'], unmeasured: EVENT_EDITOR },
+	'routes/clubs/[slug]/+page.svelte': { hosts: ['lib/components/CourseLinesMap.svelte'], unmeasured: EVENT_EDITOR },
+	'routes/routes/[id]/+page.svelte': {
+		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
+		seat: { spec: 'routes/course-preview-3d.spec.ts', stack: 'course-preview-controls' },
+		unmeasured: RECORDED_TRACK,
+	},
+	'routes/share/route/[id]/+page.svelte': {
+		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
+		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
+	},
+	'routes/runs/[id]/+page.svelte': {
+		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
+		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
+	},
+	'routes/races/[id]/+page.svelte': { hosts: ['lib/components/CoursePreview3D.svelte'], unmeasured: PREVIEW_DIALOG },
+	'routes/segments/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/share/course/[region]/[park]/[course]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/share/run/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+	'routes/u/[id]/+page.svelte': { hosts: ['lib/components/RunMap.svelte'], unmeasured: RECORDED_TRACK },
+};
+
+/// RunMap pages that give it `courseJump`, which puts it on the stack.
+const COURSE_MAP_PAGES = ['routes/parks/[region]/[park]/[course]/+page.svelte'];
+
+type Owed = { rule: number; still: RegExp; why: string };
+
+/// What the 2026-12-21 sweep left against the seven rules, each with the
+/// source that shows it is still there. May only shrink: a fix drops its
+/// entry, nothing joins.
+const OWED: Record<string, Owed[]> = {
+	'routes/live/[id]/+page.svelte': [
+		{
+			rule: 3,
+			still: /new maplibregl\.GeolocateControl\(/,
+			why: "MapLibre's own locate button in the map's top corner, beside the stack whose locate seat is Re-centre; where the viewer's own place goes is a product choice",
+		},
+	],
+	'lib/components/RunMap.svelte': [
+		{
+			rule: 3,
+			still: /\.replay-btn\s*\{\s*position:\s*absolute/,
+			why: 'a labelled Replay button over a recorded track; the track pages have no sheet or stack to move it to yet',
+		},
+		{
+			rule: 3,
+			still: /\.pace-control\s*\{\s*position:\s*absolute/,
+			why: 'the labelled Pace colours chip and its legend over a recorded track',
+		},
+	],
+};
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
 
@@ -168,7 +286,7 @@ test('the floating search bar and the sheet frame are MapSearchBar and MapSheet 
 	}
 });
 
-test("a park course's RunMap is on the stack: the stack inside the map, no NavigationControl, north-up", () => {
+test("a park course's RunMap is on the stack: the stack inside the map with its Whole course, no NavigationControl, north-up", () => {
 	const source = byPath.get('lib/components/RunMap.svelte');
 	assert.ok(source);
 	assert.match(
@@ -178,6 +296,12 @@ test("a park course's RunMap is on the stack: the stack inside the map, no Navig
 	);
 	assert.match(source, /if \(jumpControl\) lockNorthUp\(map\);\s*else map\.addControl\(new maplibregl\.NavigationControl\(\)/);
 	assert.doesNotMatch(source, /iconControl\('map-where-i-am'/, 'locate is the stack\'s round button, not a MapLibre one');
+	assert.match(
+		source,
+		/<MapControlStack\s+idPrefix="run-map"[\s\S]{0,300}?onwhole=\{[\s\S]{0,200}?wholeShown=\{awayFromCourse\}/,
+		'Whole course is the stack\'s round button, shown once the camera has left the whole course (rule 3)',
+	);
+	assert.match(source, /if \(!jumpControl\) \{\s*const wholeView = wholeViewControl\(/, 'a course map adds no whole-view button in a MapLibre corner');
 });
 
 test('a map on the sheet renders MapSheet and lifts the stack and the credit by what it covers', () => {
@@ -327,5 +451,413 @@ test('a stack map goes back to its frame through the stack\'s round button (rule
 		const source = byPath.get(path);
 		assert.ok(source && ON_THE_STACK.includes(path), `${path} is listed but not a stack map; drop it`);
 		assert.match(source, offStackWholeView, `${path} uses the stack's Whole course now; drop it from WHOLE_VIEW_OFF_STACK`);
+	}
+});
+
+/// Maps no reader sees, so no page hosts them, each with the reason.
+const OFFSCREEN: Record<string, string> = {
+	'lib/components/course_preview/flyover_video_export.ts':
+		'the offscreen renderer the flyover video export records frame by frame (map_baseline_guard.test.ts registers it as still)',
+};
+
+function walkModules(dir: string, out: string[] = []): string[] {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isDirectory()) walkModules(full, out);
+		else if (/\.(svelte|ts)$/.test(entry.name) && !/\.(test|d)\.ts$/.test(entry.name)) out.push(full);
+	}
+	return out;
+}
+
+const modules = new Map(walkModules(SRC).map((f) => [relative(SRC, f), readFileSync(f, 'utf8')] as const));
+
+/// The module a specifier names, among the paths `graph` holds: a `#lib` alias path, or
+/// a relative path, with or without its `.ts` / `.svelte.ts` ending.
+function resolveImport(graph: ReadonlyMap<string, string>, from: string, spec: string): string | null {
+	const base = spec.startsWith('#lib/')
+		? `lib/${spec.slice(5)}`
+		: spec.startsWith('$lib/')
+			? `lib/${spec.slice(5)}`
+			: spec.startsWith('.')
+				? normalize(join(dirname(from), spec))
+				: null;
+	if (base === null) return null;
+	for (const path of [base, `${base}.ts`, `${base}.svelte.ts`, `${base}.svelte`, `${base}/index.ts`]) {
+		if (graph.has(path)) return path;
+	}
+	return null;
+}
+
+/// Every file constructing a MapLibre map that `start` reaches through its
+/// imports: static, dynamic and side-effect ones, through Svelte components
+/// and `.ts` / `.svelte.ts` modules alike. A type-only import loads nothing.
+function mapsReached(graph: ReadonlyMap<string, string>, start: string): string[] {
+	const seen = new Set<string>();
+	const queue = [start];
+	while (queue.length > 0) {
+		const path = queue.pop()!;
+		if (seen.has(path)) continue;
+		seen.add(path);
+		const source = graph.get(path)!.replace(/\bimport\s+type\b[^;]*;/g, '');
+		for (const [, spec] of source.matchAll(/(?:\bfrom|\bimport\(|\bimport)\s*['"]([^'"]+)['"]/g)) {
+			const target = resolveImport(graph, path, spec);
+			if (target) queue.push(target);
+		}
+	}
+	return [...seen].filter((path) => /maplibregl\.Map\(/.test(graph.get(path)!)).sort();
+}
+
+const isRoot = (path: string) => /(^|\/)\+(page|layout)\.svelte$/.test(path);
+
+test('mapsReached follows layouts, .ts helpers, dynamic and extensionless imports, and no type-only import', () => {
+	const MAP = 'new maplibregl.Map({ container });';
+	const graph = new Map([
+		['routes/a/+page.svelte', "<script>import Card from '#lib/components/Card.svelte';</script>"],
+		['lib/components/Card.svelte', "<script>import { build } from '#lib/geo/build.ts';</script>"],
+		['lib/geo/build.ts', `import './side.ts';\nexport const build = () => ${MAP}`],
+		['lib/geo/side.ts', 'export {};'],
+		['routes/b/+layout.svelte', "<script>import { mount } from './mount';</script>"],
+		['routes/b/mount.svelte.ts', `export const mount = () => ${MAP}`],
+		['routes/b/+page.svelte', '<p>no map of its own</p>'],
+		['routes/c/+page.svelte', "<script>const load = () => import('../../lib/components/Lazy.svelte');</script>"],
+		['lib/components/Lazy.svelte', `<script>${MAP}</script>`],
+		['routes/d/+page.svelte', "<script lang=\"ts\">import type { Built } from '#lib/geo/build.ts';</script>"],
+		['routes/e/+page.svelte', "<script>import maplibregl from 'maplibre-gl';</script>"],
+	]);
+	assert.deepEqual(mapsReached(graph, 'routes/a/+page.svelte'), ['lib/geo/build.ts'], 'a map built by a .ts helper a component imports');
+	assert.deepEqual(mapsReached(graph, 'routes/b/+layout.svelte'), ['routes/b/mount.svelte.ts'], 'a layout, through an extensionless .svelte.ts import');
+	assert.deepEqual(mapsReached(graph, 'routes/c/+page.svelte'), ['lib/components/Lazy.svelte'], 'a dynamic import by relative path');
+	assert.deepEqual(mapsReached(graph, 'routes/d/+page.svelte'), [], 'a type-only import loads no map');
+	assert.deepEqual(mapsReached(graph, 'routes/e/+page.svelte'), [], 'a package import is no file in the tree');
+	assert.deepEqual([...graph.keys()].filter(isRoot).sort(), [
+		'routes/a/+page.svelte',
+		'routes/b/+layout.svelte',
+		'routes/b/+page.svelte',
+		'routes/c/+page.svelte',
+		'routes/d/+page.svelte',
+		'routes/e/+page.svelte',
+	]);
+});
+
+test('every page or layout that reaches a map is in MAP_PAGES with the maps it hosts, and every entry is live (issue #1631)', () => {
+	const reached = new Map<string, string[]>();
+	for (const path of modules.keys()) {
+		if (!isRoot(path)) continue;
+		const hosts = mapsReached(modules, path).filter((host) => !OFFSCREEN[host]);
+		if (hosts.length > 0) reached.set(path, hosts);
+	}
+	for (const [path, hosts] of reached) {
+		assert.ok(
+			MAP_PAGES[path],
+			`${path} shows a map (${hosts.join(', ')}) and is not in MAP_PAGES: add it with the spec measuring its stack's seat, and a row to docs/features/explore_map.md § Web map pages`,
+		);
+		assert.deepEqual([...MAP_PAGES[path].hosts].sort(), hosts, `${path} reaches other maps than MAP_PAGES lists`);
+	}
+	for (const path of Object.keys(MAP_PAGES)) {
+		assert.ok(reached.has(path), `${path} reaches no map any more; drop it from MAP_PAGES`);
+	}
+	for (const [path, why] of Object.entries(OFFSCREEN)) {
+		assert.match(modules.get(path) ?? '', /maplibregl\.Map\(/, `${path} builds no map any more; drop it from OFFSCREEN`);
+		assert.ok(why.length > 40, `${path} needs a reason`);
+	}
+});
+
+test('every map a page hosts is on the stack or keeps MapLibre\'s group for a listed reason', () => {
+	for (const [path, page] of Object.entries(MAP_PAGES)) {
+		for (const host of page.hosts) {
+			assert.ok(
+				ON_THE_STACK.includes(host) || KEEPS_NAVIGATION_CONTROL[host],
+				`${path} hosts ${host}, which is neither in ON_THE_STACK nor in KEEPS_NAVIGATION_CONTROL`,
+			);
+		}
+	}
+	for (const path of COURSE_MAP_PAGES) {
+		assert.match(byPath.get(path) ?? '', /<RunMap\b[^>]*\{courseJump\}/, `${path} no longer gives RunMap courseJump; drop it from COURSE_MAP_PAGES`);
+	}
+});
+
+type SpecUnit = { kind: 'test' | 'helper' | 'other'; name: string; text: string };
+
+/// A spec cut into its tests and its helper functions, comments dropped. A
+/// unit runs from its opening line to the closing line at the same indent;
+/// while it is open nothing indented deeper opens another, so a
+/// `test.skip(...)` or an arrow helper inside a test stays that test's. A
+/// `test.describe` holds nothing: its tests and helpers are units of their own.
+function specUnits(text: string): SpecUnit[] {
+	const units: SpecUnit[] = [];
+	let indent = -1;
+	for (const line of stripComments(text).split('\n')) {
+		const depth = /^\s*/.exec(line)![0].length;
+		const helper = /^\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)/.exec(line) ?? /^\s*const\s+(\w+)\s*=\s*(?:async\s*)?\(/.exec(line);
+		const isTest = /^\s*test(?:\.(?:only|fail|slow))?\(/.test(line);
+		const other = /^\s*test\.\w+/.test(line);
+		if ((helper || isTest || other) && (indent < 0 || depth <= indent)) {
+			units.push({ kind: isTest ? 'test' : helper ? 'helper' : 'other', name: helper?.[1] ?? '', text: '' });
+			indent = /^\s*test\.describe\b/.test(line) || /[;]\s*$/.test(line) ? -1 : depth;
+			units[units.length - 1].text += `${line}\n`;
+			continue;
+		}
+		if (indent < 0) continue;
+		units[units.length - 1].text += `${line}\n`;
+		if (depth === indent && /^\s*\}\)?;?\s*$/.test(line)) indent = -1;
+	}
+	return units;
+}
+
+/// Whether a `goto` in `text` opens `route` (`/parks/[region]/[park]`): a
+/// quoted or template path, or a constant the spec declares as one, read
+/// without its query, a `${...}` standing for one `[param]` segment.
+function opensRoute(text: string, spec: string, route: string): boolean {
+	const want = route.split('/');
+	for (const [, quote, literal, name] of text.matchAll(/\.goto\(\s*(?:(['"`])((?:(?!\1).)*)\1|([A-Za-z_]\w*)\s*[,)])/g)) {
+		let path: string | undefined = literal;
+		if (quote === undefined) {
+			path = new RegExp(`const ${name} = (['"\`])((?:(?!\\1).)*)\\1`).exec(spec)?.[2];
+		}
+		if (path === undefined) continue;
+		const got = path
+			.replace(/\$\{[^{}]*\}/g, '\u0000')
+			.replace(/[?#].*$/, '')
+			.split('/');
+		if (got.length !== want.length) continue;
+		if (got.every((part, n) => (/^\[.+\]$/.test(want[n]) ? part.length > 0 : part === want[n]))) return true;
+	}
+	return false;
+}
+
+/// The seat rule: one test both opens the page (a `goto` of its route) and
+/// measures that page's stack (the stack's test id, and `expectStackSeat(`
+/// or a measured foot), in its own body or in a helper function it calls by
+/// name. The id and the call appearing somewhere in the spec is not enough.
+function measuresSeatOn(spec: string, route: string, stack: string): boolean {
+	const units = specUnits(spec);
+	const helpers = units.filter((unit) => unit.kind === 'helper');
+	return units
+		.filter((unit) => unit.kind === 'test')
+		.some((unit) => {
+			const body = unit.text + helpers.filter((h) => new RegExp(`\\b${h.name}\\(`).test(unit.text)).map((h) => h.text).join('');
+			return (
+				opensRoute(body, spec, route) &&
+				body.includes(`'${stack}'`) &&
+				/expectStackSeat\(|getBoundingClientRect\(\)\.bottom/.test(body)
+			);
+		});
+}
+
+const routeOf = (page: string) => `/${page.replace(/^routes\//, '').replace(/\/?\+page\.svelte$/, '')}`;
+
+test('the seat rule wants the measurement in a test that opens the page, through a helper too', () => {
+	const measure = "await expectStackSeat(page.getByTestId('x-controls'));";
+	const inTest = `test('seat', async ({\n\tpage,\n}) => {\n\tawait page.goto(\`/things/\${id}?tab=map\`);\n\ttest.skip(!ok, 'needs webgl');\n\t${measure}\n});\n`;
+	assert.ok(measuresSeatOn(inTest, '/things/[id]', 'x-controls'), 'a test that opens the page and measures');
+	assert.ok(!measuresSeatOn(inTest, '/things/[id]/edit', 'x-controls'), 'a deeper route is another page');
+	assert.ok(!measuresSeatOn(inTest, '/things/[id]', 'y-controls'), "another stack's id");
+
+	const apart = `test('opens', async ({ page }) => {\n\tawait page.goto('/things/1');\n});\ntest('measures another page', async ({ page }) => {\n\tawait page.goto('/other');\n\t${measure}\n});\n`;
+	assert.ok(!measuresSeatOn(apart, '/things/[id]', 'x-controls'), 'the goto in one test and the measurement in another');
+
+	const mention = `test('opens', async ({ page }) => {\n\tawait page.goto('/things/1');\n\tawait expect(page.getByTestId('x-controls')).toBeVisible();\n});\n// expectStackSeat( is mentioned here\n`;
+	assert.ok(!measuresSeatOn(mention, '/things/[id]', 'x-controls'), 'the id in a test that never measures');
+
+	const helper = `async function fill(page: Page) {\n\t${measure}\n}\ntest('posts', async ({ page }) => {\n\tawait page.goto('/things/new');\n\tawait fill(page);\n});\n`;
+	assert.ok(measuresSeatOn(helper, '/things/new', 'x-controls'), 'the measurement in a helper the test calls');
+	assert.ok(!measuresSeatOn(helper.replace('await fill(page);', ''), '/things/new', 'x-controls'), 'a helper no test calls');
+
+	const opener = `const PATH = \`/things/\${ID}\`;\ntest.describe('x', () => {\n\tasync function open(page: Page) {\n\t\tawait page.goto(PATH);\n\t}\n\ttest('seat', async ({ page }) => {\n\t\tawait open(page);\n\t\t${measure}\n\t});\n});\n`;
+	assert.ok(measuresSeatOn(opener, '/things/[id]', 'x-controls'), 'the goto in a helper, by a constant path');
+	assert.equal(routeOf('routes/parks/[region]/[park]/+page.svelte'), '/parks/[region]/[park]');
+});
+
+test("a map page's stack has its seat measured by an e2e test that opens that page, or says why not", () => {
+	const E2E = resolve(SRC, '..', 'tests-e2e');
+	for (const [path, page] of Object.entries(MAP_PAGES)) {
+		const onStack =
+			page.hosts.some((host) => ON_THE_STACK.includes(host)) ||
+			COURSE_MAP_PAGES.includes(path) ||
+			/<MapBrowsePage\b/.test(byPath.get(path)!);
+		const recorded = page.hosts.includes('lib/components/RunMap.svelte') && !COURSE_MAP_PAGES.includes(path);
+		assert.ok(page.seat || page.unmeasured, `${path} names neither a seat spec nor a reason`);
+		if (onStack && !page.seat) assert.ok((page.unmeasured ?? '').length > 40, `${path} has a stack no spec measures and gives no reason`);
+		if (recorded) assert.ok(page.unmeasured, `${path} hosts a recorded track's RunMap and does not say so`);
+		if (!onStack) assert.equal(page.seat, undefined, `${path} has no stack to measure; drop its seat`);
+		if (!page.seat) continue;
+		const spec = join(E2E, page.seat.spec);
+		assert.ok(existsSync(spec), `${path}: tests-e2e/${page.seat.spec} is gone`);
+		assert.ok(
+			measuresSeatOn(readFileSync(spec, 'utf8'), routeOf(path), page.seat.stack),
+			`${page.seat.spec} has no test that opens ${routeOf(path)} and measures ${page.seat.stack}'s seat (expectStackSeat in that test or a helper it calls)`,
+		);
+	}
+});
+
+test('what the sweep left against the rules is still there, and MapLibre\'s locate button is nowhere else', () => {
+	for (const [path, owed] of Object.entries(OWED)) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is in OWED but missing; drop it`);
+		assert.ok(
+			MAP_PAGES[path] || Object.values(MAP_PAGES).some((page) => page.hosts.includes(path)),
+			`${path} is in OWED but is no map page or map; drop it`,
+		);
+		for (const item of owed) {
+			assert.ok(item.rule >= 1 && item.rule <= 7 && item.why.length > 40, `${path}: an OWED entry needs a rule and a reason`);
+			assert.match(source, item.still, `${path} no longer breaks rule ${item.rule} this way (${item.why}); drop the entry`);
+		}
+	}
+	for (const [path, source] of files) {
+		if (!/GeolocateControl\(/.test(source)) continue;
+		assert.ok(
+			OWED[path]?.some((item) => item.still.test('new maplibregl.GeolocateControl(')),
+			`${path} adds MapLibre's GeolocateControl; the reader's place is the stack's round locate button (rule 3)`,
+		);
+	}
+});
+
+test("the route builder's notes stand in the form column, and nothing but the builder is in its map pane (rules 3 and 4)", () => {
+	const source = byPath.get('routes/routes/new/+page.svelte');
+	const builder = byPath.get('lib/components/RouteBuilder.svelte');
+	assert.ok(source && builder);
+	const pane = source.slice(source.indexOf('<aside class="sidebar">'), source.indexOf('</aside>'));
+	const map = source.slice(source.indexOf('<main class="map-area">'), source.indexOf('</main>'));
+	assert.ok(pane.length > 0 && map.includes('<RouteBuilder'), 'the builder page no longer has the form column and map pane this test reads');
+	assert.doesNotMatch(map, /<(div|p|aside|section|button)\b/, 'the map pane holds the builder alone, nothing floating over it');
+	for (const id of ['route-builder-status', 'route-builder-empty', 'draw-hint', 'route-builder-routing-notice']) {
+		assert.ok(pane.includes(`data-testid="${id}"`), `${id} stands in the form column`);
+	}
+	const status = pane.match(/<div class="builder-status"[^>]*>/);
+	assert.ok(status && /aria-live="polite"/.test(status[0]), 'the status line is a polite live region that is there before its text');
+	const alert = pane.match(/<div class="builder-alert"[^>]*>/);
+	assert.ok(alert && /role="alert"/.test(alert[0]) && !/aria-live/.test(alert[0]), 'a routing failure goes into an alert that is there before its text');
+	const notices = pane.slice(pane.indexOf('<div class="builder-notices"'));
+	const regions = notices.slice(0, notices.indexOf('<div class="controls">')).match(/\b(role|aria-live)=/g);
+	assert.equal(regions?.length, 2, 'the two containers are the only live regions: nothing inside them, and not the notice, names a role or aria-live');
+	const body = pane.match(/\{#snippet routingNoticeBody\(\)\}[\s\S]*?\{\/snippet\}/);
+	assert.ok(body, 'the routing notice is no longer one snippet both containers render');
+	assert.doesNotMatch(body[0], /\b(role|aria-live)=/, 'the routing notice is a live region inside a live region again');
+	assert.match(notices, /class="builder-status"[\s\S]*routingErrorSeverity === 'warning'[\s\S]*@render routingNoticeBody\(\)[\s\S]*class="builder-alert"[\s\S]*routingErrorSeverity === 'error'[\s\S]*@render routingNoticeBody\(\)/, 'a partial success is read politely in the status container and a failure in the alert');
+	const style = source.slice(source.lastIndexOf('<style'));
+	for (const rule of ['canvas-empty', 'routing-error', 'routing-indicator', 'draw-hint', 'builder-notices']) {
+		const blocks = style.match(new RegExp(`[^{}]*\\.${rule}\\b[^{}]*\\{[^}]*\\}`, 'g'));
+		assert.ok(blocks, `.${rule} has no rule to read`);
+		for (const block of blocks) assert.doesNotMatch(block, /position:\s*(absolute|fixed)/, `.${rule} floats again`);
+	}
+	assert.doesNotMatch(builder, /draw-hint|routing-indicator|calculatingRoute|routeBuilder\.drawHint/, 'RouteBuilder draws a status pill over the canvas again');
+});
+
+test('a share page and the 3D preview each show one filled button (rule 6)', () => {
+	for (const path of ['routes/share/course/[region]/[park]/[course]/+page.svelte', 'routes/share/route/[id]/+page.svelte']) {
+		const source = byPath.get(path);
+		assert.ok(source);
+		const card = source.match(/<section class="signup-cta"[\s\S]*?<\/section>/);
+		assert.ok(card, `${path} has no sign-up card to read`);
+		assert.match(card[0], /class="btn btn-outline"/, `${path}: the sign-up card at the foot repeats the offer, outlined`);
+		assert.doesNotMatch(card[0], /btn-primary/, `${path}: the sign-up card is filled beside the filled action under the title`);
+	}
+	assert.match(byPath.get('routes/share/course/[region]/[park]/[course]/+page.svelte') ?? '', /class="btn btn-primary" href=\{appHref\}/);
+	assert.match(byPath.get('routes/share/route/[id]/+page.svelte') ?? '', /class="btn btn-primary btn-sm" href="\/login\?signup=1"/);
+	const preview = byPath.get('lib/components/CoursePreview3D.svelte');
+	assert.ok(preview);
+	const controls = preview.slice(preview.indexOf('<div class="preview-controls">'), preview.indexOf('<style'));
+	assert.equal(controls.match(/btn-primary/g)?.length, 1, 'the preview controls fill Play alone');
+	assert.match(controls, /class="btn btn-primary preview-play"/);
+});
+
+test("run detail keeps the map-match status and the picked stretch's card in its info pane (rule 4)", () => {
+	const source = byPath.get('routes/runs/[id]/+page.svelte');
+	assert.ok(source);
+	const pane = source.indexOf('<aside class="stats-panel">');
+	const map = source.slice(source.indexOf('<main class="map-panel">'), source.indexOf('</main>'));
+	assert.ok(pane > 0 && map.includes('<RunMap'), 'the run page no longer has the map panel and info pane this test reads');
+	assert.doesNotMatch(map, /<(aside|section|button)\b/, 'the map panel holds the map and its empty state, nothing floating over them');
+	for (const id of ['run-match-status', 'run-segment-card']) {
+		assert.ok(source.indexOf(`data-testid="${id}"`) > pane, `${id} stands in the info pane`);
+	}
+	const style = source.slice(source.lastIndexOf('<style'));
+	assert.doesNotMatch(style, /\.(match-status|segment-card)\s*\{[^{}]*position:\s*(absolute|fixed)/, 'neither is positioned over the page');
+});
+
+/// A CSS value's parts, split on spaces outside brackets.
+function cssParts(value: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let part = '';
+	for (const ch of value.trim()) {
+		if (ch === '(') depth++;
+		if (ch === ')') depth--;
+		if (/\s/.test(ch) && depth === 0) {
+			if (part) parts.push(part);
+			part = '';
+		} else part += ch;
+	}
+	if (part) parts.push(part);
+	return parts;
+}
+
+/// Whether a rule's declarations pin a positioned block into its container's
+/// bottom end corner: a foot edge and an end edge given any value but `auto`
+/// (a length, `0`, a custom property, `calc()`), longhand or through `inset`,
+/// `inset-block` or `inset-inline`. Not a block that covers its whole
+/// container (all four edges: the map itself, a veil), and not one centred
+/// along the foot by `margin-inline: auto` between both inline edges.
+function pinsBottomEndCorner(block: string): boolean {
+	const edges: Record<'top' | 'foot' | 'start' | 'end', string | undefined> = { top: undefined, foot: undefined, start: undefined, end: undefined };
+	let positioned = false;
+	let centred = false;
+	for (const declaration of block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[^{]*\{|\}\s*$/g, '').split(';')) {
+		const at = declaration.indexOf(':');
+		if (at < 0) continue;
+		const prop = declaration.slice(0, at).trim().toLowerCase();
+		const value = declaration.slice(at + 1).replace(/!important/, '').trim();
+		const [a, b, c, d] = cssParts(value);
+		if (prop === 'position') positioned = /^(absolute|fixed)$/.test(value);
+		else if (prop === 'top' || prop === 'inset-block-start') edges.top = value;
+		else if (prop === 'bottom' || prop === 'inset-block-end') edges.foot = value;
+		else if (prop === 'left' || prop === 'inset-inline-start') edges.start = value;
+		else if (prop === 'right' || prop === 'inset-inline-end') edges.end = value;
+		else if (prop === 'inset-block') [edges.top, edges.foot] = [a, b ?? a];
+		else if (prop === 'inset-inline') [edges.start, edges.end] = [a, b ?? a];
+		else if (prop === 'inset') [edges.top, edges.end, edges.foot, edges.start] = [a, b ?? a, c ?? a, d ?? b ?? a];
+		else if (prop === 'margin-inline' || prop === 'margin') centred ||= cssParts(value).slice(prop === 'margin' ? 1 : 0).includes('auto');
+	}
+	const set = (value: string | undefined) => value !== undefined && value !== '' && value !== 'auto';
+	if (!positioned || !set(edges.foot) || !set(edges.end)) return false;
+	if (set(edges.top) && set(edges.start)) return false;
+	return !(centred && set(edges.start));
+}
+
+test('the corner matcher reads any value and every way to name the two edges', () => {
+	const pinned = [
+		'position: absolute; bottom: 12px; inset-inline-end: 12px;',
+		'position: absolute; bottom: var(--space-md); inset-inline-end: var(--space-md);',
+		'position: absolute; bottom: 0; right: 0;',
+		'position: fixed; inset-block-end: calc(var(--sheet-cover) + 1rem); right: 1rem;',
+		'position: absolute; inset: auto 0 0 auto;',
+		'position: absolute; inset: auto var(--space-sm) var(--space-sm) auto;',
+		'position: absolute; inset-block: auto 0.5rem; inset-inline: auto 0.5rem;',
+		'position: absolute; inset-inline: 0; bottom: 0;',
+		'position: absolute; /* note: here */ bottom: 0 !important; right: env(safe-area-inset-right, 0px);',
+	];
+	for (const css of pinned) assert.ok(pinsBottomEndCorner(`.hint { ${css} }`), `not read as the bottom end corner: ${css}`);
+	const clear = [
+		'bottom: 0; right: 0;',
+		'position: relative; bottom: 0; right: 0;',
+		'position: absolute; inset: 0;',
+		'position: absolute; top: 0; left: 0; right: 0; bottom: 0;',
+		'position: absolute; bottom: 12px; inset-inline-start: 12px;',
+		'position: absolute; top: 1rem; inset-inline-end: 1rem;',
+		'position: absolute; bottom: auto; right: 0;',
+		'position: absolute; inset: 0 0 auto auto;',
+		'position: absolute; bottom: 40px; inset-inline: 0; margin-inline: auto; width: fit-content;',
+		'position: absolute; padding-bottom: 1rem; margin-right: 1rem; border-bottom: 0; top: 0;',
+	];
+	for (const css of clear) assert.ok(!pinsBottomEndCorner(`.note { ${css} }`), `read as the bottom end corner: ${css}`);
+});
+
+test('no keyboard hint or other block is pinned to a tool map\'s bottom end corner, the credit\'s and the stack\'s (rules 1 and 7)', () => {
+	for (const path of ON_THE_STACK) {
+		const source = byPath.get(path)!;
+		const style = source.slice(source.lastIndexOf('<style'));
+		for (const block of style.match(/[^{}]*\{[^{}]*\}/g) ?? []) {
+			assert.ok(!pinsBottomEndCorner(block), `${path} pins a block to the map's bottom end corner:\n${block.trim()}`);
+		}
 	}
 });

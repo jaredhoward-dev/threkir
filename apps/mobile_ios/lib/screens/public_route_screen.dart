@@ -7,7 +7,6 @@ import 'package:ui_kit/ui_kit.dart'
         DetailHero,
         DetailPage,
         EmptyState,
-        MapChromeInsets,
         StatGrid,
         StatTile;
 
@@ -265,13 +264,10 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
       children: [
         SizedBox(
           height: detailMapHeight(viewportHeight),
-          child: MapChromeInsets(
-            insets: EdgeInsets.zero,
-            child: LiveRunMap(
-              track: const [],
-              plannedRoute: _waypoints,
-              followRunner: false,
-            ),
+          child: LiveRunMap(
+            track: const [],
+            plannedRoute: _waypoints,
+            followRunner: false,
           ),
         ),
         DetailHero(

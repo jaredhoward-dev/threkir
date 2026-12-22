@@ -30,6 +30,7 @@ test.describe('run detail add to board', () => {
 	let parkId: string;
 	let segmentId: string;
 	let courseName: string;
+	let shortName: string;
 
 	async function effortState(): Promise<string | undefined> {
 		const { data, error } = await getAdminClient()
@@ -57,6 +58,7 @@ test.describe('run detail add to board', () => {
 		// did not choose the course.
 		const mid = (a: TrackPoint, b: TrackPoint) => ({ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 });
 		courseName = `E2E Claim Loop ${tag}`;
+		shortName = `Claim ${tag}`;
 		const { data: seg, error: segErr } = await admin
 			.from('global_segments')
 			.insert({
@@ -88,6 +90,7 @@ test.describe('run detail add to board', () => {
 			park_id: parkId,
 			global_segment_id: segmentId,
 			slug: 'claim-loop',
+			short_name: shortName,
 			course_shape: 'loop',
 			geometry_source: 'osm',
 		});
@@ -110,19 +113,20 @@ test.describe('run detail add to board', () => {
 			await page.goto(`/runs/${runId}`);
 			const claim = page.getByTestId('run-course-claim');
 			await expect(claim).toHaveCount(1, { timeout: 20_000 });
-			await expect(claim).toContainText(`You also ran ${courseName} in 6:00`);
+			await expect(claim).toContainText(`You also ran ${shortName} in 6:00`);
+			await expect(claim).not.toContainText(courseName);
 			await expect(claim).toContainText('Only you can see this time.');
 			await expect(page.getByTestId('run-park-course-chip')).toHaveCount(0);
 
 			const claimed = page.waitForResponse(
 				(res) => res.url().includes('/rest/v1/rpc/claim_park_course_effort') && res.request().method() === 'POST',
 			);
-			await claim.getByRole('button', { name: `Add to board: ${courseName}` }).click();
+			await claim.getByRole('button', { name: `Add to board: ${shortName}` }).click();
 			expect((await claimed).status()).toBe(200);
 
 			const chip = page.getByTestId('run-park-course-chip');
 			await expect(chip).toHaveCount(1, { timeout: 20_000 });
-			await expect(chip).toContainText(courseName);
+			await expect(chip).toContainText(shortName);
 			await expect(chip).toContainText('6:00');
 			// 12 May 2026 08:00 UTC is May in New York too.
 			await expect(chip).toContainText('#1 in May, #1 in 2026');
@@ -182,6 +186,7 @@ test.describe('run detail add to board', () => {
 			await expect(page.getByTestId('run-course-claim')).toHaveCount(0);
 			await expect(page.getByTestId('effort-not-on-board')).toHaveCount(0);
 			await expect(page.getByText(courseName)).toHaveCount(0);
+			await expect(page.getByText(shortName)).toHaveCount(0);
 		});
 	});
 });

@@ -388,8 +388,8 @@ test('events page also broadcasts race-state-changed alongside DB writes', () =>
 //        sidebar label + painted a marker but never panned the map, so
 //        on the default world view the click looked dead;
 //      - the "Click anywhere to start" card (.canvas-empty, z-index 5)
-//        sat UNDER the shortcuts hint (.shortcuts-hint, z-index 10),
-//        both pinned bottom-left.
+//        sat UNDER a keyboard shortcuts hint pinned to the same corner;
+//        the hint is off the canvas now (issue #1631).
 
 test('RouteBuilder.svelte: exposes a flyTo export that recentres the map', () => {
 	const src = read('src/lib/components/RouteBuilder.svelte');
@@ -435,22 +435,18 @@ test('RouteBuilder.svelte: recentre jumps instead of animating until the map is 
 	assert.equal(flyToCount, 1, 'the only map.flyTo must be the load-gated one inside recentreMap');
 });
 
-test('RouteBuilder.svelte: shortcuts hint is pinned bottom-RIGHT, not bottom-left', () => {
-	const src = read('src/lib/components/RouteBuilder.svelte');
-	const block = src.match(/\.shortcuts-hint\s*\{[\s\S]*?\}/);
-	assert.ok(block, '.shortcuts-hint rule must exist');
-	assert.match(
-		block![0],
-		/inset-inline-end:/,
-		'.shortcuts-hint must pin to inset-inline-end (bottom-right) so it ' +
-			'stops covering the bottom-left .canvas-empty onboarding card.',
-	);
-	assert.doesNotMatch(
-		block![0],
-		/inset-inline-start:/,
-		'.shortcuts-hint must NOT use inset-inline-start — that puts it back ' +
-			'in the bottom-left corner on top of the .canvas-empty card.',
-	);
+test('the keyboard shortcuts are the panel\'s Tips & shortcuts list, never a hint floating on the canvas', () => {
+	// The hint used to float in the canvas's bottom corner: first on the
+	// .canvas-empty card (bottom-left), then on the basemap credit and in the
+	// control stack's seat (bottom-right; issue #1631 rules 1, 3 and 7).
+	const builder = read('src/lib/components/RouteBuilder.svelte');
+	assert.doesNotMatch(builder, /shortcuts-hint|<kbd>/, 'RouteBuilder draws a keyboard hint over the map again');
+	const page = read('src/routes/routes/new/+page.svelte');
+	const help = page.match(/<details class="help"[\s\S]*?<\/details>/);
+	assert.ok(help, 'the /routes/new panel has no Tips & shortcuts list');
+	for (const key of ['routeNew.tipUndo', 'routeNew.tipEsc', 'routeNew.tipRightClick']) {
+		assert.ok(help![0].includes(`m('${key}')`), `the Tips & shortcuts list lost ${key}`);
+	}
 });
 
 test('routes/new/+page.svelte: useMyLocation pans the map + guards geolocation', () => {

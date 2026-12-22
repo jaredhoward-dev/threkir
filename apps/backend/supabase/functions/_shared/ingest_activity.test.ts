@@ -232,6 +232,25 @@ Deno.test('ingestActivity — the Strava audience seen at import is recorded, fa
   }
 });
 
+Deno.test('ingestActivity — a trainer or virtual activity is an indoor run, and nothing else is', async () => {
+  const cases: Array<[Record<string, unknown>, boolean]> = [
+    [{ sport_type: 'Run', trainer: true }, true],
+    [{ sport_type: 'Walk', trainer: true }, true],
+    [{ sport_type: 'VirtualRun', trainer: false }, true],
+    [{ sport_type: undefined, type: 'VirtualRun' }, true],
+    [{ sport_type: 'Run', trainer: false }, false],
+    [{ sport_type: 'TrailRun' }, false],
+    [{ sport_type: 'Run', manual: true }, false],
+  ];
+  for (const [fields, want] of cases) {
+    const db = dbStub();
+    await ingestActivity(db.client, 'u1', 'tok', act({ distance: 100, ...fields }));
+    const meta = db.inserted[0].metadata as Record<string, unknown>;
+    assertEquals(meta.indoor === true, want, JSON.stringify(fields));
+    assertEquals('indoor' in meta, want, JSON.stringify(fields));
+  }
+});
+
 Deno.test('ingestActivity — the walk and hike categories survive the trip to the column', async () => {
   const cases: Array<[string, string]> = [
     ['Run', 'run'],

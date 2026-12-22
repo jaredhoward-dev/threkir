@@ -4535,12 +4535,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get runSettings;
 
-  /// Dismiss action on the background-location nudge dialog — start the run without granting all-time location
-  ///
-  /// In en, this message translates to:
-  /// **'Start anyway'**
-  String get runStartAnyway;
-
   /// Confirm action on dialogs that deep-link to app settings
   ///
   /// In en, this message translates to:
@@ -4769,11 +4763,59 @@ abstract class AppLocalizations {
   /// **'Searching for GPS…'**
   String get runPreRunSearching;
 
-  /// Idle Run page: hint under Searching for GPS
+  /// Idle Run page: hint under Searching for GPS; also says Start is safe and that the measured route and distance begin at the first fix
   ///
   /// In en, this message translates to:
-  /// **'A clear view of the sky gets a fix faster.'**
+  /// **'A clear view of the sky gets a fix faster. You can start now: the route and distance begin at the first fix.'**
   String get runPreRunSearchingHint;
+
+  /// Idle Run page map chip while location is on and no current GPS fix has arrived: Start is safe to press, the run begins and GPS joins when it finds the runner
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for GPS · you can start now'**
+  String get runPreRunSearchingCanStart;
+
+  /// Idle Run page: a one-line button shown while GPS is searching; tapping it makes the next run an indoor run before Start
+  ///
+  /// In en, this message translates to:
+  /// **'Running indoors?'**
+  String get runPreRunIndoorsLink;
+
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired; location is not used for a map or for distance, and distance is estimated from steps
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: no map, distance from your steps'**
+  String get runPreRunIndoorsArmed;
+
+  /// Idle Run page: the runner chose an indoor run and a treadmill is paired; distance comes from its belt
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: distance from your treadmill'**
+  String get runPreRunIndoorsArmedBelt;
+
+  /// Idle Run page: the runner chose an indoor run with no treadmill paired, and Android's Physical activity permission is not granted, so no steps can be counted and the run would record time with no distance
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: time only until Physical activity access is allowed'**
+  String get runPreRunIndoorsArmedNoSteps;
+
+  /// Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; location is not used for a map or for distance, and only time is recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor: no map, time only'**
+  String get runPreRunIndoorsArmedTimeOnly;
+
+  /// Idle Run page: the map chip, and the title of the mapless message, once the runner has chosen an indoor run; it replaces the GPS status there
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run'**
+  String get runPreRunIndoorsChip;
+
+  /// Idle Run page: button that takes back the indoor run choice before Start
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get runPreRunIndoorsUndo;
 
   /// Idle Run page map chip: a GPS fix is arriving but is too coarse for the recorder to keep; accuracy is a formatted length such as 35 m
   ///
@@ -4822,6 +4864,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Allow'**
   String get runPreRunAllow;
+
+  /// Idle Run page: the one warning line, a button, counting the things that cost this run something without stopping it (a permission that is off, battery optimisation). It opens a sheet listing each with its fix. Also the sheet's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} thing limits this run} other{{count} things limit this run}}'**
+  String runPreRunLimits(int count);
+
+  /// Idle Run page, warnings sheet: button that stops the app listing this item on this device until it is fixed
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t remind me'**
+  String get runPreRunDontRemind;
+
+  /// Idle Run page, warnings sheet (Android): title of the row for the Physical activity permission being off. Quote the permission's name as Android shows it in this language
+  ///
+  /// In en, this message translates to:
+  /// **'Physical activity is off'**
+  String get runPreRunActivityTitle;
+
+  /// Idle Run page, warnings sheet (Android): title of the row for notifications being off
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off'**
+  String get runPreRunNotificationsTitle;
 
   /// Title of the dialog shown at Stop when the run has no GPS fix and no step distance
   ///
@@ -20372,6 +20438,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Precise location is off — the map can\'t show where you are'**
   String get liveRunMapApproximateLocation;
+
+  /// Live map placeholder shown instead of liveRunMapWaitingGps on a run the runner chose as indoor before Start: location is not used for the map or for distance, so no position will be drawn
+  ///
+  /// In en, this message translates to:
+  /// **'Indoor run: no map or GPS distance'**
+  String get liveRunMapIndoor;
 
   /// Tooltip on the re-centre map button
   ///
@@ -40799,6 +40871,12 @@ abstract class AppLocalizations {
   /// **'Tap the map where runners meet to drop the pin, then drag it to adjust.'**
   String get groupRunPinHint;
 
+  /// Group run posted without a club (#1623): web groupRun.meetPublicHint
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can see this meeting point, signed in or not.'**
+  String get groupRunMeetPublicHint;
+
   /// Group run posted without a club (#1623): web groupRun.publicPlaceAck
   ///
   /// In en, this message translates to:
@@ -42094,6 +42172,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change, add or delete anything other than what is listed under “It can change”'**
   String get connectedAppsCannotChange;
+
+  /// Idle Run page, the chip on the map preview offering the one park course whose start the runner stands at: the course's short name and the distance to its start line, formatted with its unit.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {distance}'**
+  String runNearbyCourseLabel(String name, String distance);
+
+  /// Idle Run page, the action at the end of the nearby course chip: follows that course for the next run. Very short: it shares the chip with the course's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Run it'**
+  String get runNearbyCourseRun;
+
+  /// Screen reader label of the idle Run page's nearby course chip, a button: the course it attaches and how far its start line is.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {name}. Its start is {distance} away.'**
+  String runNearbyCourseA11y(String name, String distance);
+
+  /// Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {event}'**
+  String runGroupRunCourseLabel(String name, String event);
+
+  /// Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {name}, the course of {event}, the group run you are going to.'**
+  String runGroupRunCourseA11y(String name, String event);
+
+  /// Screen reader label of the idle Run page's course chip, a button, when it offers two or more courses and one of them is the course of a group run the runner is going to rather than one that starts where they stand; it opens a list to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course} other{{count} courses}} to choose from. Choose one to run.'**
+  String runCourseOffersA11y(int count);
+
+  /// Title of the sheet listing the courses the idle Run page offers when one of them is the course of a group run the runner is going to; the other rows are park courses that start where the runner stands.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a course'**
+  String get runCourseOffersTitle;
+
+  /// Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course} other{{count} courses}}'**
+  String runNearbyCoursesCount(int count);
+
+  /// Screen reader label of the idle Run page's nearby courses chip, a button that opens a list of the courses starting where the runner stands.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course starts here} other{{count} courses start here}}. Choose one to run.'**
+  String runNearbyCoursesA11y(int count);
+
+  /// Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip.
+  ///
+  /// In en, this message translates to:
+  /// **'Courses starting here'**
+  String get runNearbyCoursesTitle;
 }
 
 class _AppLocalizationsDelegate

@@ -824,10 +824,22 @@ const double kLiveCourseSecondLookM = 200;
 /// geometry it is timed by.
 class LiveCourseCandidate {
   const LiveCourseCandidate(
-      {required this.name, required this.segment, this.courseId});
+      {required this.name,
+      required this.segment,
+      this.courseId,
+      this.segmentId,
+      this.routeId});
 
+  /// The course's short name when it has one (#1661 § 5), else its full one.
   final String name;
   final String? courseId;
+
+  /// `global_segments.id`, what `run_park_course_times` names the course by.
+  final String? segmentId;
+
+  /// The course's own route: a run that followed it chose the course
+  /// (`private.run_chose_global_segment`).
+  final String? routeId;
   final GlobalSegmentGeometry segment;
 }
 
@@ -849,9 +861,11 @@ List<LiveCourseCandidate> nearbyCourseCandidates(
       continue;
     }
     out.add(LiveCourseCandidate(
-        name: listing.segment.name,
+        name: listing.course.shortName ?? listing.segment.name,
         segment: geometry,
-        courseId: listing.course.id));
+        courseId: listing.course.id,
+        segmentId: listing.segment.id,
+        routeId: listing.course.routeId));
   }
   return out;
 }

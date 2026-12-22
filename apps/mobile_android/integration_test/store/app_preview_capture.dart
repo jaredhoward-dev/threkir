@@ -79,11 +79,12 @@ void main() {
     await pumpUntil(tester, () => api.userId != null,
         describe: 'the dev auto-login to sign in as $kDemoEmail');
     await pumpUntilSeedPushed(tester, app, [for (final r in runs) r.id]);
-    // The one-time Android battery hint and "allow all the time" location
-    // nudge would stop START short of the countdown (the script grants fine
-    // location only); a runner who has recorded before has met both.
-    await app.preferences.setBatteryOptHintShown();
-    await app.preferences.setBackgroundLocationNudgeDismissed(true);
+    // The script grants fine location only; a runner who has recorded
+    // before has dismissed the idle page's battery and "allow all the time"
+    // reminders, so the clip opens without the warning line.
+    await app.preferences.setPreRunLimitDismissed('batteryOptimisation', true);
+    await app.preferences
+        .setPreRunLimitDismissed('backgroundLocation', true);
     themeModeNotifier.value = ThemeMode.dark;
 
     final navigator = tester.state<NavigatorState>(find

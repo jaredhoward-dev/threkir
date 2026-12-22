@@ -13,9 +13,11 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/preferences.dart' show formatDistanceForPref;
 import '../lib/screens/group_run_form_screen.dart';
 import '../lib/screens/group_run_pin_screen.dart';
 import '../lib/screens/group_run_screen.dart';
+import '../lib/event_park_course.dart';
 import '../lib/event_park_course_picker.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/near_you_section.dart';
@@ -53,6 +55,23 @@ class _Social extends SocialService {
 
   @override
   Future<EventView?> fetchEventById(String eventId) async => event;
+
+  /// What the read of the already-started occurrence answers.
+  bool goingStarted = false;
+  bool goingStartedFails = false;
+
+  @override
+  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
+    if (goingStartedFails) throw StateError('cancellations unreadable');
+    return goingStarted;
+  }
+
+  @override
+  Future<List<EventCourseTime>> fetchEventCourseTimes(
+    String eventId,
+    DateTime instance,
+  ) async =>
+      const [];
 
   @override
   Future<({double lat, double lng})?> fetchEventMeetPoint(
@@ -131,15 +150,22 @@ class _Social extends SocialService {
   }
 }
 
-EventView _run({String authorId = 'host-1'}) => EventView(
+EventView _run({
+  String authorId = 'host-1',
+  String? viewerRsvp,
+  EventParkCourse? parkCourse,
+  DateTime? oneOffAt,
+  bool live = true,
+}) =>
+    EventView(
       row: EventRow(
         raceStartMode: 'host_go',
         id: 'e1',
         clubId: 'hc1',
         title: 'Tuesday 5k',
-        startsAt: DateTime.utc(2026, 12, 15, 23, 30),
+        startsAt: oneOffAt ?? DateTime.utc(2026, 12, 15, 23, 30),
         timezone: 'America/New_York',
-        recurrenceFreq: 'weekly',
+        recurrenceFreq: oneOffAt == null ? 'weekly' : null,
         authorId: authorId,
         category: 'run',
         isPublic: true,
@@ -147,8 +173,10 @@ EventView _run({String authorId = 'host-1'}) => EventView(
       ),
       byday: null,
       attendeeCount: 2,
-      viewerRsvp: null,
-      nextInstanceStart: DateTime.utc(2026, 12, 15, 23, 30),
+      viewerRsvp: viewerRsvp,
+      nextInstanceStart: oneOffAt ?? DateTime.utc(2026, 12, 15, 23, 30),
+      hasLiveOccurrence: live,
+      parkCourse: parkCourse,
     );
 
 Widget _app(Widget home) => MaterialApp(
@@ -221,6 +249,12 @@ void main() {
       await _fill(tester);
       expect(find.text('Pin dropped on the map'), findsOneWidget);
       expect(_submit(tester).onPressed, isNull);
+      expect(
+          tester
+              .widget<Text>(
+                  find.byKey(const ValueKey('group-run-meet-public-hint')))
+              .data,
+          'Anyone can see this meeting point, signed in or not.');
 
       await tester.ensureVisible(find.byKey(const ValueKey('group-run-ack')));
       await tester.tap(find.byKey(const ValueKey('group-run-ack')));
@@ -329,6 +363,9 @@ void main() {
         ),
       );
       expect(find.byKey(const ValueKey('group-run-ack')), findsNothing);
+      expect(
+          find.text('Anyone can see this meeting point, signed in or not.'),
+          findsOneWidget);
       expect(_submit(tester).onPressed, isNotNull);
       await tester.enterText(
           find.byKey(const ValueKey('group-run-title')), 'Tuesday 10k');
@@ -385,6 +422,128 @@ void main() {
       expect(find.text('Edit run'), findsOneWidget);
       expect(find.text('Delete run'), findsOneWidget);
       expect(find.text('Report event'), findsNothing);
+    });
+
+    EventParkCourse course(String status) => parseEventParkCourse({
+          'id': 'pc1',
+          'slug': 'lake-loop-5k',
+          'status': status,
+          'season_reopens_on': null,
+          'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+          'parks': {
+            'name': 'Pocahontas State Park',
+            'slug': 'pocahontas',
+            'region_code': 'US-VA',
+          },
+        })!;
+
+    final runButton = find.byKey(const Key('event-park-course-run'));
+
+    Future<void> pumpRun(
+      WidgetTester tester, {
+      required String status,
+      String? viewerRsvp,
+      Duration startsIn = const Duration(days: 2),
+      bool live = true,
+      bool goingStarted = false,
+      bool goingStartedFails = false,
+    }) async {
+      final social = page(viewer: 'stranger-1')
+        ..goingStarted = goingStarted
+        ..goingStartedFails = goingStartedFails
+        ..event = _run(
+          viewerRsvp: viewerRsvp,
+          parkCourse: course(status),
+          oneOffAt: DateTime.now().toUtc().add(startsIn),
+          live: live,
+        );
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a run on a park course names it and offers Run this course '
+        'to a runner who is going', (tester) async {
+      await pumpRun(tester, status: 'open', viewerRsvp: 'going');
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(find.text('Course distance ${formatDistanceForPref(5000)}'),
+          findsOneWidget);
+      expect(find.byKey(const Key('event-course-times-empty')), findsOneWidget);
+      expect(find.byKey(const Key('event-park-course-run')), findsOneWidget);
+    });
+
+    testWidgets('a runner who is not going sees the course without the run '
+        'action', (tester) async {
+      await pumpRun(tester, status: 'open');
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+    });
+
+    testWidgets('a closed course says so and is not offered to run', (
+      tester,
+    ) async {
+      await pumpRun(tester, status: 'closed', viewerRsvp: 'going');
+      expect(find.byKey(const Key('event-park-course-closure')), findsOneWidget);
+      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+    });
+
+    // A finished one-off keeps its start as the fallback "next" occurrence,
+    // with the runner's old answer on it.
+    testWidgets('a one-off that finished long ago does not offer the run', (
+      tester,
+    ) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(days: -30),
+          live: false,
+          goingStarted: true);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets('ten minutes after the start the run is still offered to a '
+        'runner who is going', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(minutes: -10),
+          live: false,
+          goingStarted: true);
+      expect(runButton, findsOneWidget);
+    });
+
+    testWidgets('ten minutes after the start a runner who was not going is '
+        'not offered the run', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          startsIn: const Duration(minutes: -10),
+          live: false);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets('ten minutes after the start, a going read that fails (its '
+        'cancellations could not be read) leaves the run off', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(minutes: -10),
+          live: false,
+          goingStarted: true,
+          goingStartedFails: true);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets('once the window after the start has closed the run is not '
+        'offered', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(hours: -2, minutes: -1),
+          live: false,
+          goingStarted: true);
+      expect(runButton, findsNothing);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {

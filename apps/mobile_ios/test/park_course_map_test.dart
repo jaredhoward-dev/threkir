@@ -1,7 +1,7 @@
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart'
-    show FlutterMap, MarkerLayer, PolylineLayer;
+    show FlutterMap, MarkerLayer, PolygonLayer, PolylineLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
@@ -178,6 +178,34 @@ void main() {
     await _settle(tester);
     expect(state.camera.zoom, greaterThan(whole));
     await _unmount(tester);
+  });
+
+  group('courseStartBoxLayers (#1661)', () {
+    List<Widget> layers(List<({Gate start, Gate finish})> courses) =>
+        courseStartBoxLayers(
+          courses: courses,
+          darkBasemap: false,
+          startLabel: 'Start',
+          bothLabel: 'Start and finish',
+        );
+
+    test('a start box for every course, and no finish box standing apart',
+        () {
+      final out = layers([
+        (start: _gate(_lat, 0), finish: _gate(_lat + 1000 / _mPerDegLat, 0)),
+        (start: _gate(_lat + 0.0002, 0), finish: _gate(_lat + 0.0002, 0)),
+      ]);
+      final boxes = out.whereType<PolygonLayer>().single;
+      expect(boxes.key, const ValueKey('course-start-boxes'));
+      expect(boxes.polygons, hasLength(2));
+      final tags = out.whereType<MarkerLayer>().single.markers;
+      expect([for (final m in tags) ((m.child as Align).child as dynamic).label],
+          ['Start', 'Start and finish']);
+      expect({for (final m in tags) (m.child as Align).child!.key},
+          hasLength(2), reason: 'the tags sit in one Stack');
+    });
+
+    test('no course draws no layer', () => expect(layers(const []), isEmpty));
   });
 
   group('the key reads the shared start and finish rule', () {

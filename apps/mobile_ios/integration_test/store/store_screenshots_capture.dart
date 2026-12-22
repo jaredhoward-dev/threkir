@@ -423,10 +423,11 @@ void main() {
     // the run store or the server. One a failed run left is dropped first.
     await app.runStore.clearInProgress();
     orphanedRecording.value = null;
-    // Past the one-time pre-run hints a runner has already met, so START goes
-    // straight into the countdown.
-    await app.preferences.setBatteryOptHintShown();
-    await app.preferences.setBackgroundLocationNudgeDismissed(true);
+    // A runner who has recorded before has dismissed the idle page's
+    // warning line, so the shot shows the map under the setup row.
+    await app.preferences.setPreRunLimitDismissed('batteryOptimisation', true);
+    await app.preferences
+        .setPreRunLimitDismissed('backgroundLocation', true);
     await grantRunPermissions(tester);
     final location = ScriptedLocation();
     final platform = ScriptedLocation.install(location);

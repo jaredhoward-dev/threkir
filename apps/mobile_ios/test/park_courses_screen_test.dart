@@ -1958,6 +1958,75 @@ void main() {
       await _unmount(tester);
     });
 
+    Future<void> pumpEventRun(WidgetTester tester, _ParksApi api) async {
+      await tester.pumpWidget(_host(Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => loadEventParkCourseIntoRecorder(
+              context,
+              api: api,
+              courseId: 'c1',
+              busy: (_) {},
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      )));
+      await tester.tap(find.text('go'));
+      await _settle(tester);
+    }
+
+    testWidgets("a group run's Run this course reads the course by id and "
+        'loads its clipped line into the recorder', (tester) async {
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final api = _ParksApi(courses: [_course(routeId: 'route-1')]);
+      await pumpEventRun(tester, api);
+      expect(api.courseByIdReads, ['c1']);
+      expect(pendingArmRunWithRoute.value?.id, 'route-1');
+      expect(api.clippedRoutes, ['route-1']);
+      await _unmount(tester);
+    });
+
+    for (final (status, line) in [
+      (
+        'closed',
+        'This course is closed right now. Check the course page before you go.',
+      ),
+      ('seasonal', 'This course is in a seasonal closure right now.'),
+    ])
+      testWidgets("a group run's course that is $status by the time it is "
+          'pressed is not loaded, and says so', (tester) async {
+        addTearDown(() => pendingArmRunWithRoute.value = null);
+        final api = _ParksApi(
+          courses: [_course(routeId: 'route-1', status: status)],
+        );
+        await pumpEventRun(tester, api);
+        expect(pendingArmRunWithRoute.value, isNull);
+        expect(api.routeReads, isEmpty);
+        expect(find.text(line), findsOneWidget);
+        await _unmount(tester);
+      });
+
+    testWidgets("a group run's course that cannot be read loads nothing and "
+        'offers Retry', (tester) async {
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final api = _ParksApi(courses: [_course(routeId: 'route-1')])
+        ..failCourseById = true;
+      await pumpEventRun(tester, api);
+      expect(pendingArmRunWithRoute.value, isNull);
+      expect(
+        find.text(
+          "Couldn't load this course. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
+      api.failCourseById = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(pendingArmRunWithRoute.value?.id, 'route-1');
+      await _unmount(tester);
+    });
+
     testWidgets('Run this course on the picked card loads the clipped course '
         'line into the recorder', (tester) async {
       tallView(tester);

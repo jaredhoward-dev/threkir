@@ -21,8 +21,10 @@ import '../lib/preferences.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/routes_views.dart';
 import '../lib/screens/explore_screen.dart';
+import '../lib/screens/group_run_form_screen.dart' show GroupRunForm;
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
+import '../lib/social_service.dart' show SocialService;
 import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
 import 'pump_until.dart';
 import 'shell_harness.dart';
@@ -33,6 +35,15 @@ import 'supabase_test_init.dart';
 // switches in Filters, a sheet that counts what is in view and becomes a
 // tapped pin's card, and an empty view that offers the closest thing per
 // layer instead of a bare "nothing here".
+
+class _FlagSocial extends SocialService {
+  _FlagSocial(this.flag);
+
+  final bool flag;
+
+  @override
+  Future<bool> fetchClublessGroupRunsEnabled() async => flag;
+}
 
 cm.DiscoverableRoutePin _pin(String id, String name,
         {double lat = 20, double lng = 0}) =>
@@ -318,6 +329,7 @@ Future<void> _pump(
   Size size = const Size(412, 915),
   MapFacets facets = anyFacets,
   double textScale = 1,
+  SocialService? social,
 }) async {
   SharedPreferences.setMockInitialValues(stored);
   final prefs = Preferences();
@@ -340,6 +352,7 @@ Future<void> _pump(
       onBuildRoute: onBuildRoute,
       quietFixes: quietFixes ?? () => const Stream.empty(),
       geocodingFetcher: geocodingFetcher ?? (_) async => '[]',
+      social: social,
       chrome: RoutesExploreChrome(
         menu: RoutesViewMenu(
           show: RoutesShow.routes,
@@ -1052,6 +1065,49 @@ void main() {
     expect(api.lastNearestLayers, ['events']);
     expect(find.text('Far Harriers'), findsOneWidget);
     expect(find.textContaining('Nearest club event'), findsOneWidget);
+  });
+
+  testWidgets('an empty view with Events on offers Post a group run while '
+      'posting is open, as a secondary action that opens the form',
+      (tester) async {
+    var built = 0;
+    await _pump(tester, _Api(),
+        layers: const [MapLayerId.events],
+        onBuildRoute: () => built++,
+        social: _FlagSocial(true));
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    final post = find.byKey(const ValueKey('explore-post-group-run'));
+    expect(post, findsOneWidget);
+    expect(tester.widget(post), isA<OutlinedButton>());
+    expect(
+        find.descendant(of: post, matching: find.text('Post a group run')),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-build-route')), findsOneWidget);
+
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await tester.ensureVisible(post);
+    await tester.tap(post);
+    await tester.pumpAndSettle();
+    expect(find.byType(GroupRunForm), findsOneWidget);
+    expect(built, 0);
+  });
+
+  testWidgets('an empty view does not offer Post a group run while posting is '
+      'closed, or with the Events layer off', (tester) async {
+    await _pump(tester, _Api(),
+        layers: const [MapLayerId.events], social: _FlagSocial(false));
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    expect(find.byKey(const ValueKey('explore-post-group-run')), findsNothing);
+
+    await _pump(tester, _Api(),
+        layers: const [MapLayerId.routes], social: _FlagSocial(true));
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    expect(find.byKey(const ValueKey('explore-post-group-run')), findsNothing);
   });
 
   testWidgets('turning Races on over the same empty view asks for the closest '

@@ -18,6 +18,7 @@ import '../lib/ble_treadmill.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_route_request.dart';
@@ -129,6 +130,69 @@ class _LiveApi extends ApiClient {
   @override
   Future<void> concludeLiveBroadcast(String runId) async {
     calls.add('conclude');
+  }
+}
+
+/// Signed in beside the start line of one park course, whose route is theirs
+/// to read whole.
+class _CourseApi extends _LiveApi {
+  final List<String> routeReads = [];
+
+  /// Holds the route read open until completed, as a slow network would.
+  Completer<void>? routeGate;
+
+  @override
+  Future<List<cm.ParkCourseListing>> fetchParkCoursesStartingIn({
+    required double minLat,
+    required double minLng,
+    required double maxLat,
+    required double maxLng,
+  }) async =>
+      [
+        cm.ParkCourseListing(
+          course: cm.ParkCourseRow.fromJson({
+            'id': 'c1',
+            'park_id': 'p1',
+            'global_segment_id': 's1',
+            'route_id': _loop.id,
+            'slug': 'river-loop',
+            'short_name': 'River 5K',
+            'course_shape': 'loop',
+            'status': 'open',
+            'geometry_source': 'osm',
+            'seasonal_closures': const <dynamic>[],
+            'checkpoints': const <dynamic>[],
+            'created_at': '2026-11-20T00:00:00Z',
+          }),
+          segment: cm.GlobalSegmentRow.fromJson({
+            'id': 's1',
+            'name': 'River Park, 5 km',
+            'waypoints': [
+              {'lat': 47.3703, 'lng': 8.54},
+              {'lat': 47.3743, 'lng': 8.54},
+            ],
+            'distance_m': 5000,
+            'surface': 'trail',
+            'is_active': true,
+            'created_at': '2026-11-20T00:00:00Z',
+            'start_gate_lat': 47.3703,
+            'start_gate_lng': 8.54,
+            'start_gate_bearing_deg': 0,
+            'start_gate_half_width_m': 15,
+            'end_gate_lat': 47.3703,
+            'end_gate_lng': 8.54,
+            'end_gate_bearing_deg': 0,
+            'end_gate_half_width_m': 15,
+          }),
+        ),
+      ];
+
+  @override
+  Future<({cm.Route? route, String? ownerId})> fetchRouteById(
+      String routeId) async {
+    routeReads.add(routeId);
+    await routeGate?.future;
+    return (route: _loop, ownerId: userId);
   }
 }
 
@@ -1103,6 +1167,83 @@ void main() {
               '(issue #1374); the start page no longer repeats it');
       expect(find.byKey(const ValueKey('run-idle-start')), findsNothing,
           reason: 'docked, the centre button is the Start');
+      await unmount(tester);
+    });
+  });
+
+  // Issue #1661: near a start line the page offers the course, and only the
+  // tap chooses it.
+  group('the nearby course chip', () {
+    const chip = ValueKey('pre-run-nearby-chip');
+    const loading = ValueKey('pre-run-nearby-loading');
+
+    Future<void> showChip(WidgetTester tester) async {
+      await pumpUntil(tester, () => geolocator._positions?.hasListener == true,
+          describe: 'the idle page listening for fixes');
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      await pumpUntil(tester, () => find.byKey(chip).evaluate().isNotEmpty,
+          describe: 'the nearby course chip');
+    }
+
+    testWidgets('follows its course on a tap, and not before', (tester) async {
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final api = _CourseApi();
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+      expect(
+          find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
+          findsOneWidget);
+      expect(api.routeReads, isEmpty);
+      expect(followedName(tester), isNull);
+
+      await tester.tap(find.byKey(chip));
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed');
+      expect(api.routeReads, [_loop.id]);
+      expect(followedName(tester), 'River loop');
+      expect(find.byKey(chip), findsNothing);
+      expect(pendingArmRunWithRoute.value, isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('shows it is loading and takes no second tap', (tester) async {
+      final api = _CourseApi()..routeGate = Completer<void>();
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(find.byKey(loading), findsOneWidget);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(api.routeReads, [_loop.id]);
+
+      api.routeGate!.complete();
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed');
+      expect(api.routeReads, [_loop.id]);
+      await unmount(tester);
+    });
+
+    testWidgets('Start pressed while the course loads: the run starts at '
+        'once and follows the course when it lands', (tester) async {
+      final api = _CourseApi()..routeGate = Completer<void>();
+      final store = await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await reachRecording(tester);
+      expect(runRecordingActive.value, isTrue,
+          reason: 'Start does not wait on the course read');
+
+      api.routeGate!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await finishRecording(tester, store);
+      expect(store.captured.last.routeId, _loop.id);
       await unmount(tester);
     });
   });

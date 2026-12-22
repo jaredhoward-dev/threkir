@@ -2074,31 +2074,69 @@ class SocialService extends ChangeNotifier {
   /// Events that the current user is going to (status='going') in the next N
   /// hours. Used by the Run tab's "upcoming event" card. Returns the nearest
   /// one that has not been called off. Mirrors web's `fetchNextRsvpedEvent`.
+  /// A failed cancellation read shows the run rather than hiding it, and
+  /// only the row shown is parsed.
   Future<EventView?> fetchNextRsvpedEvent({Duration window = const Duration(hours: 48)}) async {
+    final going = await _goingOccurrences(
+      window: window,
+      startedWithin: Duration.zero,
+      cancellations: fetchCancelledInstancesForEvents,
+      firstOnly: true,
+    );
+    return going.isEmpty ? null : going.first;
+  }
+
+  /// The occurrences the current user is going to that start within [window]
+  /// from now, or started no more than [startedWithin] ago, soonest first,
+  /// without the ones called off. Each view's `nextInstanceStart` is the
+  /// occurrence answered for. Throws when either read fails: the idle Run
+  /// page offers a course on this answer, unasked, so "could not read the
+  /// cancellations" must not pass for "not called off" (decisions § 3145).
+  Future<List<EventView>> fetchGoingOccurrences({
+    required Duration window,
+    Duration startedWithin = Duration.zero,
+  }) =>
+      _goingOccurrences(
+        window: window,
+        startedWithin: startedWithin,
+        cancellations: _readCancelledInstancesForEvents,
+        firstOnly: false,
+      );
+
+  Future<List<EventView>> _goingOccurrences({
+    required Duration window,
+    required Duration startedWithin,
+    required Future<Map<String, List<DateTime>>> Function(
+            List<String> eventIds, DateTime since)
+        cancellations,
+    required bool firstOnly,
+  }) async {
     final uid = _uid;
-    if (uid == null) return null;
+    if (uid == null) return const [];
     final now = DateTime.now();
+    final from = now.subtract(startedWithin);
     final end = now.add(window);
     final rsvps = await _c
         .from('event_attendees')
         .select('event_id, instance_start, status, events($_eventSelectCols)')
         .eq('user_id', uid)
         .eq('status', 'going')
-        .gte('instance_start', instanceStartKey(now))
+        .gte('instance_start', instanceStartKey(from))
         .lte('instance_start', instanceStartKey(end))
         .order('instance_start', ascending: true)
         .limit(_rsvpCandidateLimit);
     final rows = (rsvps as List).cast<Map<String, dynamic>>();
-    if (rows.isEmpty) return null;
+    if (rows.isEmpty) return const [];
 
     // An RSVP row survives its occurrence being called off — the organiser can
     // reinstate it — so the card has to subtract `event_exceptions` itself
     // rather than trust that a `going` row means the run is on. Fail-closed on
     // a run of cancellations: show nothing rather than a cancelled event.
-    final cancelledByEvent = await fetchCancelledInstancesForEvents(
+    final cancelledByEvent = await cancellations(
       [for (final r in rows) r['event_id'] as String],
-      now,
+      from,
     );
+    final out = <EventView>[];
     for (final row in rows) {
       final event = row['events'] as Map<String, dynamic>?;
       if (event == null) continue;
@@ -2109,16 +2147,17 @@ class SocialService extends ChangeNotifier {
       if (instance == null) continue;
       final cancelled = cancelledByEvent[row['event_id'] as String] ?? const [];
       if (isOccurrenceCancelled(cancelled, instance)) continue;
-      return EventView(
+      out.add(EventView(
         row: EventRow.fromJson(event),
         byday: _parseByday(event['recurrence_byday']),
         attendeeCount: 0, // not needed for the card
         viewerRsvp: 'going',
         nextInstanceStart: instance,
         parkCourse: parseEventParkCourse(event['park_course']),
-      );
+      ));
+      if (firstOnly) break;
     }
-    return null;
+    return out;
   }
 
   Future<List<EventView>> _enrichEvents(List<dynamic> rawRows) async {
@@ -2412,30 +2451,37 @@ class SocialService extends ChangeNotifier {
     List<String> eventIds,
     DateTime since,
   ) async {
-    if (eventIds.isEmpty) return const {};
     try {
-      final pages = await Future.wait([
-        for (final c in chunkList(eventIds))
-          _c
-              .from('event_exceptions')
-              .select('event_id, instance_start')
-              .inFilter('event_id', c)
-              .gte('instance_start', instanceStartKey(since)),
-      ]);
-      final out = <String, List<DateTime>>{};
-      for (final rows in pages) {
-        for (final r in (rows as List)) {
-          final id = (r as Map)['event_id'];
-          final at = parseIsoStrictValue(r['instance_start']);
-          if (id is! String || at == null) continue;
-          (out[id] ??= <DateTime>[]).add(at.toUtc());
-        }
-      }
-      return out;
+      return await _readCancelledInstancesForEvents(eventIds, since);
     } catch (e) {
       debugPrint('fetchCancelledInstancesForEvents failed: $e');
       return const {};
     }
+  }
+
+  Future<Map<String, List<DateTime>>> _readCancelledInstancesForEvents(
+    List<String> eventIds,
+    DateTime since,
+  ) async {
+    if (eventIds.isEmpty) return const {};
+    final pages = await Future.wait([
+      for (final c in chunkList(eventIds))
+        _c
+            .from('event_exceptions')
+            .select('event_id, instance_start')
+            .inFilter('event_id', c)
+            .gte('instance_start', instanceStartKey(since)),
+    ]);
+    final out = <String, List<DateTime>>{};
+    for (final rows in pages) {
+      for (final r in (rows as List)) {
+        final id = (r as Map)['event_id'];
+        final at = parseIsoStrictValue(r['instance_start']);
+        if (id is! String || at == null) continue;
+        (out[id] ??= <DateTime>[]).add(at.toUtc());
+      }
+    }
+    return out;
   }
 
   /// Whether the signed-in host can take payments, and the currency their
@@ -2647,6 +2693,40 @@ class SocialService extends ChangeNotifier {
         .eq('instance_start', instanceStartKey(instance));
   }
 
+  /// Whether the viewer answered going to [instance] and it was not called
+  /// off. The event reads carry the answer for the next occurrence only;
+  /// this is the one that has already started. Throws when either read
+  /// fails: a caller acting on the answer must not take "could not read the
+  /// cancellations" for "not called off".
+  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
+    final uid = _uid;
+    if (uid == null) return false;
+    final (row, cancelled) = await (
+      _c
+          .from('event_attendees')
+          .select('status')
+          .eq('event_id', eventId)
+          .eq('user_id', uid)
+          .eq('instance_start', instanceStartKey(instance))
+          .maybeSingle(),
+      _readCancelledInstances(eventId),
+    ).wait;
+    return row?['status'] == 'going' && !cancelled.contains(instance.toUtc());
+  }
+
+  Future<Set<DateTime>> _readCancelledInstances(String eventId) async {
+    final rows = await _c
+        .from('event_exceptions')
+        .select('instance_start')
+        .eq('event_id', eventId);
+    final out = <DateTime>{};
+    for (final r in (rows as List)) {
+      final at = parseIsoStrictValue((r as Map)['instance_start']);
+      if (at != null) out.add(at.toUtc());
+    }
+    return out;
+  }
+
   /// Instance starts of this event's CANCELLED occurrences
   /// (`event_exceptions`, migration `20261019_001`). Mirrors web's
   /// `fetchEventExceptions`: without it a cancelled occurrence stayed
@@ -2655,16 +2735,7 @@ class SocialService extends ChangeNotifier {
   /// not hide a live occurrence.
   Future<Set<DateTime>> fetchCancelledInstances(String eventId) async {
     try {
-      final rows = await _c
-          .from('event_exceptions')
-          .select('instance_start')
-          .eq('event_id', eventId);
-      final out = <DateTime>{};
-      for (final r in (rows as List)) {
-        final at = parseIsoStrictValue((r as Map)['instance_start']);
-        if (at != null) out.add(at.toUtc());
-      }
-      return out;
+      return await _readCancelledInstances(eventId);
     } catch (e) {
       debugPrint('fetchCancelledInstances failed for $eventId: $e');
       return const <DateTime>{};

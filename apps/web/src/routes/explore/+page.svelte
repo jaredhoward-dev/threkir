@@ -10,7 +10,7 @@
 	import RunSurfaceTabs from '#lib/components/RunSurfaceTabs.svelte';
 	import RoutesViewNav from '#lib/components/RoutesViewNav.svelte';
 	import ListRow from '#lib/components/ListRow.svelte';
-	import ListCard from '#lib/components/ListCard.svelte';
+	import ExploreRows, { type ExploreRow } from '#lib/components/ExploreRows.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import type { MapLayerOption } from '#lib/components/MapLayersSection.svelte';
@@ -21,6 +21,7 @@
 		fetchClippedRouteForViewer,
 		fetchClubsInBbox,
 		fetchDiscoverableRoutesInBbox,
+		fetchClublessGroupRunsEnabled,
 		fetchExploreNearest,
 		fetchGlobalSegmentSummaries,
 		fetchHeatmapPoints,
@@ -365,9 +366,12 @@
 		}
 	}
 
+	let canPostRun = $state(false);
+
 	onMount(() => {
 		void loadCatalogues();
 		void loadSavedIds();
+		void fetchClublessGroupRunsEnabled().then((open) => (canPostRun = open));
 		if (import.meta.env.DEV) {
 			(window as unknown as { __exploreSettled?: () => boolean }).__exploreSettled = () =>
 				!loading && !viewLoading && view !== null;
@@ -830,6 +834,38 @@
 		mapRef?.focus({ lat: p.lat, lng: p.lng }, 13);
 	}
 
+	function itemRows(items: readonly Item[], idPrefix: string): ExploreRow[] {
+		return items.map((item) => ({
+			key: `${item.layer}:${item.id}`,
+			name: item.name,
+			meta: item.meta,
+			colour: pinColour(item.layer, dark),
+			testid: `${idPrefix}-${item.layer}-${item.id}`,
+			onpick: () => select(item),
+		}));
+	}
+
+	const foundRouteRows = $derived<ExploreRow[]>(
+		foundRoutes.map((r) => ({
+			key: r.id,
+			name: r.name,
+			meta: routeMeta(r.distance_m ?? 0, r.elevation_m ?? null, r.surface ?? null),
+			colour: pinColour('routes', dark),
+			testid: 'explore-search-result',
+			onpick: () => void openFoundRoute(r),
+		})),
+	);
+
+	const foundPlaceRows = $derived<ExploreRow[]>(
+		foundPlaces.map((p, i) => ({
+			key: String(i),
+			name: p.name,
+			icon: 'place',
+			testid: 'explore-place-result',
+			onpick: () => openPlace(p),
+		})),
+	);
+
 	// --- Locate ---------------------------------------------------------------
 
 	let locating = $state(false);
@@ -1076,16 +1112,7 @@
 	{#snippet card()}
 		{#if pick}
 			<h2 class="card-title">{m('explore.which')}</h2>
-			<ul class="rows">
-				{#each pick as item (`${item.layer}:${item.id}`)}
-					<li>
-						<button type="button" class="row" onclick={() => select(item)} data-testid="explore-pick-{item.layer}-{item.id}">
-							<span class="dot" style:background={pinColour(item.layer, dark)} aria-hidden="true"></span>
-							<span class="row-text"><span class="row-name">{item.name}</span><span class="row-meta">{item.meta}</span></span>
-						</button>
-					</li>
-				{/each}
-			</ul>
+			<ExploreRows rows={itemRows(pick, 'explore-pick')} cards={headed} />
 			<button type="button" class="btn btn-secondary" onclick={() => (pick = null)}>{m('modal.close')}</button>
 		{:else if selected}
 			<div class="card-head">
@@ -1157,36 +1184,7 @@
 				<option value="name">{m('exploreMap.sortName')}</option>
 			</select>
 		</label>
-		{#if headed}
-			<ul class="rows cards" data-testid="explore-cards">
-				{#each listed as item (`${item.layer}:${item.id}`)}
-					<li>
-						<ListCard
-							dense
-							title={item.name}
-							subtitle={item.meta || undefined}
-							onclick={() => select(item)}
-							testid="explore-row-{item.layer}-{item.id}"
-						>
-							{#snippet leading()}
-								<span class="dot" style:background={pinColour(item.layer, dark)} aria-hidden="true"></span>
-							{/snippet}
-						</ListCard>
-					</li>
-				{/each}
-			</ul>
-		{:else}
-			<ul class="rows">
-				{#each listed as item (`${item.layer}:${item.id}`)}
-					<li>
-						<button type="button" class="row" onclick={() => select(item)} data-testid="explore-row-{item.layer}-{item.id}">
-							<span class="dot" style:background={pinColour(item.layer, dark)} aria-hidden="true"></span>
-							<span class="row-text"><span class="row-name">{item.name}</span><span class="row-meta">{item.meta}</span></span>
-						</button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
+		<ExploreRows rows={itemRows(listed, 'explore-row')} cards={headed} testid={headed ? 'explore-cards' : undefined} />
 	{/snippet}
 
 	{#snippet empty()}
@@ -1219,6 +1217,12 @@
 				<a class="btn btn-secondary" href={buildRouteHref(camera)} data-testid="explore-build-here">
 					<span class="material-symbols" aria-hidden="true">route</span>
 					{m('explore.buildHere')}
+				</a>
+			{/if}
+			{#if canPostRun && on.includes('events')}
+				<a class="btn btn-secondary" href="/group-runs/new" data-testid="explore-post-group-run">
+					<span class="material-symbols" aria-hidden="true">event</span>
+					{m('groupRun.postCta')}
 				</a>
 			{/if}
 		{/snippet}
@@ -1255,6 +1259,12 @@
 				{m('explore.buildHere')}
 			</a>
 		{/if}
+		{#if canPostRun && on.includes('events')}
+			<a class="btn btn-secondary" href="/group-runs/new" data-testid="explore-post-group-run">
+				<span class="material-symbols" aria-hidden="true">event</span>
+				{m('groupRun.postCta')}
+			</a>
+		{/if}
 	</div>
 {/snippet}
 
@@ -1269,35 +1279,14 @@
 		{:else if !searching && foundRoutes.length === 0}
 			<p class="search-note">{m('routeExplorer.emptyNoMatch')}</p>
 		{:else}
-			<ul class="rows">
-				{#each foundRoutes as r (r.id)}
-					<li>
-						<button type="button" class="row" onclick={() => void openFoundRoute(r)} data-testid="explore-search-result">
-							<span class="dot" style:background={pinColour('routes', dark)} aria-hidden="true"></span>
-							<span class="row-text">
-								<span class="row-name">{r.name}</span>
-								<span class="row-meta">{routeMeta(r.distance_m ?? 0, r.elevation_m ?? null, r.surface ?? null)}</span>
-							</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
+			<ExploreRows rows={foundRouteRows} cards={headed} />
 		{/if}
 	{/if}
 	<h3 class="sub">{m('explore.searchPlacesHeading')}</h3>
 	{#if placesUnavailable}
 		<p class="search-note" role="alert">{m('explore.searchPlacesFailed')}</p>
 	{:else}
-		<ul class="rows">
-			{#each foundPlaces as p, i (i)}
-				<li>
-					<button type="button" class="row" onclick={() => openPlace(p)} data-testid="explore-place-result">
-						<span class="material-symbols place" aria-hidden="true">place</span>
-						<span class="row-text"><span class="row-name">{p.name}</span></span>
-					</button>
-				</li>
-			{/each}
-		</ul>
+		<ExploreRows rows={foundPlaceRows} cards={headed} />
 	{/if}
 {/snippet}
 
@@ -1324,13 +1313,6 @@
 	}
 	a.row {
 		text-decoration: none;
-	}
-	/* Under the run surface's header (issue #1642) the list is the page's
-	   content, not a sheet over a map, so its rows are cards like the list
-	   pages'. */
-	.rows.cards {
-		display: grid;
-		gap: var(--space-sm);
 	}
 	.under-header :global(.explore-list-empty) {
 		align-self: stretch;
@@ -1425,12 +1407,6 @@
 	.search-note {
 		margin: var(--space-2xs) 0;
 		font-size: 0.85rem;
-		color: var(--color-text-secondary);
-	}
-	.place {
-		flex: none;
-		width: 0.75rem;
-		font-size: 1rem;
 		color: var(--color-text-secondary);
 	}
 	.sort {

@@ -31,13 +31,15 @@ function subdirs(dir) {
  * @param {string} root the catalogue folder
  * @param {string} unbuiltParksFile
  * @param {{ region?: string | null, park?: string | null }} [only]
- * @returns {{ waits: import('./lib/course_waits.mjs').ListedWait[], problems: string[] }}
+ * @returns {{ waits: import('./lib/course_waits.mjs').ListedWait[], problems: string[], parks: { region: string, park: string }[] }} `parks` is every park with a manifest
  */
 export function readCatalogueWaits(root, unbuiltParksFile, { region: onlyRegion = null, park: onlyPark = null } = {}) {
 	/** @type {import('./lib/course_waits.mjs').ListedWait[]} */
 	const waits = [];
 	/** @type {string[]} */
 	const problems = [];
+	/** @type {{ region: string, park: string }[]} */
+	const parks = [];
 	for (const region of subdirs(root)) {
 		if (onlyRegion !== null && region !== onlyRegion) continue;
 		for (const park of subdirs(path.join(root, region))) {
@@ -45,6 +47,7 @@ export function readCatalogueWaits(root, unbuiltParksFile, { region: onlyRegion 
 			const where = `${region}/${park}`;
 			const manifestText = readIfExists(path.join(root, region, park, 'manifest.json'));
 			if (manifestText === null) continue;
+			parks.push({ region, park });
 			const waitsText = readIfExists(path.join(root, region, park, WAITS_FILE));
 			const manifest = JSON.parse(manifestText);
 			const parkWaits = waitsText === null ? [] : parseWaits(waitsText, `${where}/${WAITS_FILE}`, 'park');
@@ -64,7 +67,7 @@ export function readCatalogueWaits(root, unbuiltParksFile, { region: onlyRegion 
 		}
 		waits.push(...listUnbuiltParkWaits(unbuilt).filter((w) => (onlyRegion === null || w.region === onlyRegion) && (onlyPark === null || w.park === onlyPark)));
 	}
-	return { waits, problems };
+	return { waits, problems, parks };
 }
 
 /** @param {string[]} argv */
