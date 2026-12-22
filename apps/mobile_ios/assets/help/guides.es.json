@@ -3755,7 +3755,7 @@
           },
           {
             "type": "p",
-            "text": "Si la ubicación está desactivada o bloqueada cuando tocas **INICIAR**, la app muestra **¿Empezar sin GPS?** con tres opciones: **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo, **Abrir ajustes** te deja arreglarlo antes y **Cancelar** te lleva de vuelta. Mientras el GPS sigue buscando puedes empezar enseguida, o tocar **¿Corres en interiores?** en la pantalla de carrera para registrar una carrera en interiores con el GPS apagado."
+            "text": "Si la ubicación está desactivada o bloqueada cuando tocas **INICIAR**, la app muestra **¿Empezar sin GPS?** con tres opciones: **Registrar solo el tiempo** inicia una carrera sin mapa, distancia ni ritmo, **Abrir ajustes** te deja arreglarlo antes y **Cancelar** te lleva de vuelta. Mientras el GPS sigue buscando puedes empezar enseguida, o tocar **¿Corres en interiores?** en la pantalla de carrera para registrar una carrera en interiores sin mapa, en la que la ubicación no se usa para la distancia."
           }
         ]
       },

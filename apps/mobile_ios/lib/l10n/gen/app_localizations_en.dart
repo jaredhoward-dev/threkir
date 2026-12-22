@@ -3003,7 +3003,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Indoor run: GPS off, distance from your steps';
+      'Indoor run: no map, distance from your steps';
 
   @override
   String get runPreRunIndoorsArmedBelt =>
@@ -3014,7 +3014,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Indoor run: time only until Physical activity access is allowed';
 
   @override
-  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: GPS off, time only';
+  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: no map, time only';
 
   @override
   String get runPreRunIndoorsChip => 'Indoor run';
@@ -13116,7 +13116,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Precise location is off — the map can\'t show where you are';
 
   @override
-  String get liveRunMapIndoor => 'Indoor run: GPS is off, so there is no map';
+  String get liveRunMapIndoor => 'Indoor run: no map or GPS distance';
 
   @override
   String get liveRunMapRecentre => 'Re-centre on my location';

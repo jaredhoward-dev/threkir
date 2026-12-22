@@ -3755,7 +3755,7 @@
           },
           {
             "type": "p",
-            "text": "If location is off or blocked when you tap **START**, the app shows **Start without GPS?** with three choices: **Record time only** starts a run with no map, distance or pace, **Open settings** lets you fix it first, and **Cancel** goes back. While GPS is still searching you can start straight away, or tap **Running indoors?** on the run screen to record an indoor run with GPS off."
+            "text": "If location is off or blocked when you tap **START**, the app shows **Start without GPS?** with three choices: **Record time only** starts a run with no map, distance or pace, **Open settings** lets you fix it first, and **Cancel** goes back. While GPS is still searching you can start straight away, or tap **Running indoors?** on the run screen to record an indoor run with no map, where location is not used for distance."
           }
         ]
       },

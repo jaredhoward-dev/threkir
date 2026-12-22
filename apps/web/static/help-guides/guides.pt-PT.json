@@ -3755,7 +3755,7 @@
           },
           {
             "type": "p",
-            "text": "Se a localização estiver desligada ou bloqueada quando tocar em **INICIAR**, a app mostra **Começar sem GPS?** com três opções: **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo, **Abrir definições** permite resolver primeiro e **Cancelar** volta atrás. Enquanto o GPS ainda procura, pode começar de imediato, ou tocar em **Vai correr em interiores?** no ecrã de corrida para gravar uma corrida em interiores com o GPS desligado."
+            "text": "Se a localização estiver desligada ou bloqueada quando tocar em **INICIAR**, a app mostra **Começar sem GPS?** com três opções: **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo, **Abrir definições** permite resolver primeiro e **Cancelar** volta atrás. Enquanto o GPS ainda procura, pode começar de imediato, ou tocar em **Vai correr em interiores?** no ecrã de corrida para gravar uma corrida em interiores sem mapa, em que a localização não é usada para a distância."
           }
         ]
       },

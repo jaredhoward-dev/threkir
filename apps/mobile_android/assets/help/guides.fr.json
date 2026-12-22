@@ -3755,7 +3755,7 @@
           },
           {
             "type": "p",
-            "text": "Si la localisation est désactivée ou bloquée quand vous touchez **DÉMARRER**, l'app affiche **Démarrer sans GPS ?** avec trois choix : **Enregistrer le temps seul** lance une course sans carte, distance ni allure, **Ouvrir les réglages** vous permet de corriger cela d'abord, et **Annuler** vous ramène en arrière. Tant que le GPS cherche encore, vous pouvez démarrer tout de suite, ou toucher **Vous courez en intérieur ?** sur l'écran de course pour enregistrer une course en intérieur avec le GPS désactivé."
+            "text": "Si la localisation est désactivée ou bloquée quand vous touchez **DÉMARRER**, l'app affiche **Démarrer sans GPS ?** avec trois choix : **Enregistrer le temps seul** lance une course sans carte, distance ni allure, **Ouvrir les réglages** vous permet de corriger cela d'abord, et **Annuler** vous ramène en arrière. Tant que le GPS cherche encore, vous pouvez démarrer tout de suite, ou toucher **Vous courez en intérieur ?** sur l'écran de course pour enregistrer une course en intérieur sans carte, où la localisation ne sert pas à mesurer la distance."
           }
         ]
       },

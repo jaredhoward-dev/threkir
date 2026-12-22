@@ -2852,7 +2852,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runPreRunIndoorsLink => '屋内で走りますか？';
 
   @override
-  String get runPreRunIndoorsArmed => '屋内ラン：GPSオフ、距離は歩数から計算します';
+  String get runPreRunIndoorsArmed => '屋内ラン：地図なし、距離は歩数から計算します';
 
   @override
   String get runPreRunIndoorsArmedBelt => '屋内ラン：距離はトレッドミルから取得します';
@@ -2862,7 +2862,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '屋内ラン：「身体活動」へのアクセスを許可するまで時間のみ記録します';
 
   @override
-  String get runPreRunIndoorsArmedTimeOnly => '屋内：GPSオフ、時間のみ記録します';
+  String get runPreRunIndoorsArmedTimeOnly => '屋内：地図なし、時間のみ記録します';
 
   @override
   String get runPreRunIndoorsChip => '屋内ラン';
@@ -12330,7 +12330,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapApproximateLocation => '正確な位置情報がオフです — 地図に現在地を表示できません';
 
   @override
-  String get liveRunMapIndoor => '屋内ラン：GPSがオフのため、地図は表示されません';
+  String get liveRunMapIndoor => '屋内ラン：地図とGPSによる距離は記録されません';
 
   @override
   String get liveRunMapRecentre => '現在地に再センタリング';

@@ -18,7 +18,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Si la localisation est désactivée ou bloquée quand vous touchez **DÉMARRER**, l\'app affiche **Démarrer sans GPS ?** avec trois choix : **Enregistrer le temps seul** lance une course sans carte, distance ni allure, **Ouvrir les réglages** vous permet de corriger cela d\'abord, et **Annuler** vous ramène en arrière. Tant que le GPS cherche encore, vous pouvez démarrer tout de suite, ou toucher **Vous courez en intérieur ?** sur l\'écran de course pour enregistrer une course en intérieur avec le GPS désactivé.',
+					text: 'Si la localisation est désactivée ou bloquée quand vous touchez **DÉMARRER**, l\'app affiche **Démarrer sans GPS ?** avec trois choix : **Enregistrer le temps seul** lance une course sans carte, distance ni allure, **Ouvrir les réglages** vous permet de corriger cela d\'abord, et **Annuler** vous ramène en arrière. Tant que le GPS cherche encore, vous pouvez démarrer tout de suite, ou toucher **Vous courez en intérieur ?** sur l\'écran de course pour enregistrer une course en intérieur sans carte, où la localisation ne sert pas à mesurer la distance.',
 				},
 			],
 		},
@@ -140,7 +140,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '794b04c19c7668d8',
 		's0.b0': 'af2524b060ff7e41',
 		's0.b1': 'c284fdcda9ac3dc8',
-		's0.b2': '11d5d537ce93c096',
+		's0.b2': 'c451286a4f14ac8b',
 		's1.heading': 'd085d4c0606e9a65',
 		's1.b0': 'f87947ee024ca95d',
 		's1.b1.i0': '74eca884f8eb053b',

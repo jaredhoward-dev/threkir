@@ -3043,7 +3043,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Indoor-Lauf: GPS aus, Distanz aus deinen Schritten';
+      'Indoor-Lauf: keine Karte, Distanz aus deinen Schritten';
 
   @override
   String get runPreRunIndoorsArmedBelt => 'Indoor-Lauf: Distanz vom Laufband';
@@ -3053,7 +3053,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Indoor-Lauf: nur Zeit, bis der Zugriff auf „Körperliche Aktivität“ erlaubt ist';
 
   @override
-  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: GPS aus, nur Zeit';
+  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: keine Karte, nur Zeit';
 
   @override
   String get runPreRunIndoorsChip => 'Indoor-Lauf';
@@ -13251,7 +13251,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveRunMapIndoor =>
-      'Indoor-Lauf: GPS ist aus, daher gibt es keine Karte';
+      'Indoor-Lauf: keine Karte und keine GPS-Distanz';
 
   @override
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';

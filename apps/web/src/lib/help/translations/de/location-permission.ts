@@ -18,7 +18,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Pace, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne GPS aufzuzeichnen.',
+					text: 'Ist der Standort ausgeschaltet oder blockiert, wenn du auf **START** tippst, zeigt die App **Ohne GPS starten?** mit drei Möglichkeiten: **Nur Zeit aufzeichnen** startet einen Lauf ohne Karte, Distanz und Pace, mit **Einstellungen öffnen** behebst du das vorher, und **Abbrechen** führt zurück. Solange das GPS noch sucht, kannst du sofort starten oder auf dem Laufbildschirm auf **Läufst du drinnen?** tippen, um einen Indoor-Lauf ohne Karte aufzuzeichnen, bei dem der Standort nicht für die Distanz verwendet wird.',
 				},
 			],
 		},
@@ -140,7 +140,7 @@ export const translation: GuideTranslation = {
 		's0.heading': '794b04c19c7668d8',
 		's0.b0': 'af2524b060ff7e41',
 		's0.b1': 'c284fdcda9ac3dc8',
-		's0.b2': '11d5d537ce93c096',
+		's0.b2': 'c451286a4f14ac8b',
 		's1.heading': 'd085d4c0606e9a65',
 		's1.b0': 'f87947ee024ca95d',
 		's1.b1.i0': '74eca884f8eb053b',

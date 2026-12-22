@@ -561,6 +561,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // The runner said on the idle page that the next run is indoors. Held
   // from that tap to the end of the run it starts.
   bool _indoorArmed = false;
+
+  // When an idle-page fix button was last tapped. The app leaving the
+  // screen within [_idleFixTripWindow] of it is that button's settings trip.
+  DateTime? _idleFixActionAt;
+  static const Duration _idleFixTripWindow = Duration(seconds: 5);
   BleTreadmillStatus _treadmillStatus = BleTreadmillStatus.disconnected;
   double? _treadmillSpeedKmh;
 
@@ -1261,9 +1266,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } else if (state != AppLifecycleState.inactive) {
       _recorder?.setAppForeground(false);
     }
+    // A settings page one of the idle page's own fix buttons opened is not
+    // the runner leaving: the indoor choice is still there on the way back.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      _disarmIndoor();
+      final fixAt = _idleFixActionAt;
+      if (fixAt == null ||
+          DateTime.now().difference(fixAt) > _idleFixTripWindow) {
+        _disarmIndoor();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _idleFixActionAt = null;
     }
     // L4 auxiliary: this only ever decides whether to show a disclosure.
     // Nothing in here may touch recording state, so it carries its own
@@ -4151,7 +4164,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         initialStrideM: _persistedStrideM(),
         trackComplete:
             partial.metadata?[cm.MetadataKeys.trackComplete] == true,
-        indoor: indoorChosen && !_treadmillPaired,
+        // With a belt too: until its first sample lands, and if it never
+        // reconnects, a fix must not add to the distance it restored.
+        indoor: indoorChosen,
       );
     } catch (e) {
       _notifyGpsUnavailable(e);
@@ -4177,6 +4192,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     unawaited(_loadLiveCourse());
 
     setState(() => _setScreenState(_ScreenState.recording));
+    if (indoorChosen) unawaited(_resumeIndoorBelt());
     _announceA11yState(_l10n.runA11yStarted);
     if (routeLost) {
       _announceA11yState(_l10n.runResumedRouteLost);
@@ -4187,6 +4203,22 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           duration: const Duration(seconds: 3));
     }
     _startRequested = false;
+  }
+
+  /// A chosen indoor run that had a belt gets treadmill mode back. Reads the
+  /// pairing itself: at a cold start the page's own read may not have landed.
+  /// L4: the toggle guards itself, and the run is indoor without it.
+  Future<void> _resumeIndoorBelt() async {
+    try {
+      if (!_treadmillPaired && await widget.treadmill.pairedName() == null) {
+        return;
+      }
+    } catch (e) {
+      debugPrint('treadmill pairing read on resume failed: $e');
+      return;
+    }
+    if (!mounted || _state != _ScreenState.recording) return;
+    await _toggleTreadmillMode(true);
   }
 
   /// Finalize a resumed partial into a completed run without continuing to
@@ -5083,7 +5115,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final metadata = <String, dynamic>{
       cm.MetadataKeys.activityType: _activityType.name,
       cm.MetadataKeys.inProgressSavedAt: DateTime.now().toIso8601String(),
-      if (indoorEstimate) cm.MetadataKeys.indoor: true,
+      if (indoorEstimate || _indoorArmed) cm.MetadataKeys.indoor: true,
       if (indoorEstimate) cm.MetadataKeys.indoorEstimated: true,
       if (indoorEstimate) cm.MetadataKeys.distanceSource: 'pedometer',
       // So a resume of this checkpoint is still the indoor run that was
@@ -5542,6 +5574,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // same way the pedometer and belt sources do.
     if (timeOnly) metadata[cm.MetadataKeys.indoor] = true;
     if (_indoorArmed) {
+      metadata[cm.MetadataKeys.indoor] = true;
       metadata.putIfAbsent(cm.MetadataKeys.indoorSource, () => 'chosen');
     }
 
@@ -6840,6 +6873,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,
+                      onFixAction: () => _idleFixActionAt = DateTime.now(),
                       indoorArmed: _indoorArmed && _plainRun,
                       indoorFromBelt: _treadmillPaired,
                       indoorCountsSteps: _activityType.strideMetres > 0,
@@ -7041,7 +7075,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               activity: isCountdown ? null : _activityType,
               ghostPosition: _computeGhostPosition(),
               approximateLocation: !isCountdown && _preciseLocationOff,
-              indoor: _indoorArmed && !_treadmillPaired,
+              indoor: _recorder?.indoor ?? false,
               courseStartGate: _raceCourse?.startGate,
               courseFinishGate: _raceCourse?.finishGate,
               courseBoxes: _courseBoxes,
