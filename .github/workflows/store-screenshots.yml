@@ -261,7 +261,7 @@ jobs:
     #        can queue for about 100
     #   200  from then on, stack start included (HOLD_SECONDS): the iOS job's
     #        whole limit, so a job that has asked always ends first
-    #    10  checkout before, and the logs and the shutdown after
+    #    10  checkout and the tunnel before, and the logs and the shutdown after
     # An iOS job that asks after the 140 finds this job ended and fails at
     # "Reach the backend on localhost", which says so; re-run all jobs then.
     # Raise capture-ios's limit only by taking the same minutes off the 140.
@@ -287,6 +287,56 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24.20.0
+      # cloudflared is the one program this job downloads: a release binary,
+      # pinned by version and checksum like the Docker tools it replaces.
+      # Its log is safe to print: it names the tunnel's URL, which answers
+      # 403 to anyone without the token.
+      #
+      # Opened first, before the stack it will serve: Cloudflare publishes a
+      # new quick tunnel's DNS record minutes after the tunnel registers (2 to
+      # 22 measured, cloudflare/cloudflared#1835, December 2026). Opened after
+      # the stack, it left the check below 3 minutes for that, and the two
+      # took 3 min 5 s together in run 51092844142. The iOS job's first build
+      # is usually longer than the delay. Until the stack starts, the gate
+      # has nothing behind it.
+      - name: Open a quick tunnel
+        id: tunnel
+        env:
+          CLOUDFLARED_VERSION: 2026.12.2
+          CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/link"
+          mkdir -p "$work"
+          if ! curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$work/cloudflared" \
+              "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64" \
+            || ! echo "$CLOUDFLARED_SHA256  $work/cloudflared" | sha256sum -c -; then
+            echo "::error::cloudflared ${CLOUDFLARED_VERSION} did not download or did not match its pinned checksum. Nothing here is about the app or the stack."
+            exit 1
+          fi
+          chmod +x "$work/cloudflared"
+
+          ( umask 077; openssl rand -hex 32 > "$work/token" )
+          echo "::add-mask::$(cat "$work/token")"
+          ( umask 077; printf 'x-store-link-token: %s\n' "$(cat "$work/token")" > "$work/header" )
+
+          nohup node "$LINK/link.mjs" gate "$work/token" "$GATE_PORT" 24321 > "$work/gate.log" 2>&1 &
+          echo $! > "$work/gate.pid"
+          nohup "$work/cloudflared" tunnel --no-autoupdate --url "http://127.0.0.1:$GATE_PORT" > "$work/cloudflared.log" 2>&1 &
+          echo $! > "$work/cloudflared.pid"
+
+          url=""
+          deadline=$((SECONDS + 120))
+          until url="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$work/cloudflared.log" | grep -v '//api\.' | head -1)" && [ -n "$url" ]; do
+            if [ "$SECONDS" -ge "$deadline" ] || ! kill -0 "$(cat "$work/cloudflared.pid")" 2>/dev/null; then
+              cat "$work/cloudflared.log"
+              echo "::error::cloudflared did not report a quick tunnel URL within 2 minutes (its log is above). Quick tunnels have no uptime guarantee; if trycloudflare.com refused the request, re-run all jobs. Nothing here is about the app or the stack."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "quick tunnel: $url"
+          echo "$url" > "$work/url"
       - name: Wait for the iOS job to ask for the backend
         id: asked
         env:
@@ -335,70 +385,39 @@ jobs:
             exit 1
           fi
           echo "anon_key=$ANON_KEY" >> "$GITHUB_OUTPUT"
-      # cloudflared is the one program this job downloads: a release binary,
-      # pinned by version and checksum like the Docker tools it replaces.
-      # Its log is safe to print: it names the tunnel's URL, which answers
-      # 403 to anyone without the token.
-      - name: Publish the stack through a quick tunnel
-        id: tunnel
+      # A request without the token has to be refused before the URL is handed
+      # to anyone.
+      - name: Check the stack through the tunnel
+        id: endpoint
         if: ${{ steps.asked.outputs.asked == 'true' }}
         env:
-          CLOUDFLARED_VERSION: 2026.12.2
-          CLOUDFLARED_SHA256: 758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2
           ANON_KEY: ${{ steps.demo.outputs.anon_key }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/link"
-          mkdir -p "$work/endpoint"
-          if ! curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$work/cloudflared" \
-              "https://github.com/cloudflare/cloudflared/releases/download/${CLOUDFLARED_VERSION}/cloudflared-linux-amd64" \
-            || ! echo "$CLOUDFLARED_SHA256  $work/cloudflared" | sha256sum -c -; then
-            echo "::error::cloudflared ${CLOUDFLARED_VERSION} did not download or did not match its pinned checksum. Nothing here is about the app or the stack."
-            exit 1
-          fi
-          chmod +x "$work/cloudflared"
-
-          ( umask 077; openssl rand -hex 32 > "$work/token" )
-          echo "::add-mask::$(cat "$work/token")"
-          ( umask 077; printf 'x-store-link-token: %s\n' "$(cat "$work/token")" > "$work/header" )
-
-          nohup node "$LINK/link.mjs" gate "$work/token" "$GATE_PORT" 24321 > "$work/gate.log" 2>&1 &
-          echo $! > "$work/gate.pid"
-          nohup "$work/cloudflared" tunnel --no-autoupdate --url "http://127.0.0.1:$GATE_PORT" > "$work/cloudflared.log" 2>&1 &
-          echo $! > "$work/cloudflared.pid"
-
-          url=""
-          deadline=$((SECONDS + 120))
-          until url="$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' "$work/cloudflared.log" | grep -v '//api\.' | head -1)" && [ -n "$url" ]; do
-            if [ "$SECONDS" -ge "$deadline" ] || ! kill -0 "$(cat "$work/cloudflared.pid")" 2>/dev/null; then
-              cat "$work/cloudflared.log"
-              echo "::error::cloudflared did not report a quick tunnel URL within 2 minutes (its log is above). Quick tunnels have no uptime guarantee; if trycloudflare.com refused the request, re-run all jobs. Nothing here is about the app or the stack."
-              exit 1
-            fi
-            sleep 2
-          done
-          echo "quick tunnel: $url"
-
-          probe() { curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$@" -H "apikey: $ANON_KEY" "$url/auth/v1/health" || true; }
-          deadline=$((SECONDS + 180))
-          until [ "$(probe -H @"$work/header")" = 200 ]; do
-            if [ "$SECONDS" -ge "$deadline" ]; then
-              echo "last answer through the tunnel: $(probe -H @"$work/header")"
+          url="$(cat "$work/url")"
+          probe() { curl -s -o /dev/null -w "%{http_code}$1" --max-time 15 "${@:2}" -H "apikey: $ANON_KEY" "$url/auth/v1/health" || true; }
+          started=$SECONDS
+          until [ "$(probe '' -H @"$work/header")" = 200 ]; do
+            if [ "$((SECONDS - started))" -ge 180 ]; then
+              echo "last answer through the tunnel: $(probe ' %{errormsg}' -H @"$work/header")"
               tail -50 "$work/cloudflared.log" "$work/gate.log"
-              echo "::error::The stack's auth health check did not answer 200 through the quick tunnel within 3 minutes. The stack itself passed its readiness probes in the step before, so this is the tunnel or the gate (logs above)."
+              echo "::error::The stack's auth health check did not answer 200 through the quick tunnel within 3 minutes. The stack itself passed its readiness probes in the step before, so this is the tunnel or the gate (logs above). 'Could not resolve host' is Cloudflare still not publishing the hostname's DNS record, although the tunnel has been open since this job began: re-run all jobs."
               exit 1
             fi
             sleep 5
           done
-          bare="$(probe)"
+          echo "the stack answered through the tunnel after $((SECONDS - started)) s"
+          bare="$(probe '')"
           if [ "$bare" != 403 ]; then
             echo "::error::A request without the link token got $bare through the tunnel, not 403: the gate is not what the tunnel publishes. Stopping before the URL is handed to anyone."
             exit 1
           fi
 
+          mkdir -p "$work/endpoint"
           node "$LINK/link.mjs" seal "$RUNNER_TEMP/link-key/public.pem" "$work/token" "$url" "$ANON_KEY" "$work/endpoint/endpoint.json"
       - name: Hand the endpoint to the iOS job
-        if: ${{ steps.tunnel.outcome == 'success' }}
+        if: ${{ steps.endpoint.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: store-backend-endpoint-${{ github.run_attempt }}
@@ -407,7 +426,7 @@ jobs:
           retention-days: 1
       - name: Hold the stack until the iOS job has finished
         id: hold
-        if: ${{ steps.tunnel.outcome == 'success' }}
+        if: ${{ steps.endpoint.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
           HOLD_UNTIL: ${{ steps.asked.outputs.hold_until }}
