@@ -15,6 +15,7 @@ class StoredFood implements SyncEntry {
     required this.row,
     required this.syncState,
     this.cleared = const {},
+    this.edited,
     DateTime? lastModifiedAt,
   }) : lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
 
@@ -23,6 +24,12 @@ class StoredFood implements SyncEntry {
   /// Columns an edit not yet pushed set to null. The row alone cannot tell the
   /// push an amount the runner removed from one this device never knew.
   final Set<String> cleared;
+
+  /// Columns a pending edit changed, which are all its push may send: the rest
+  /// of the row is what this device last read, and may be older than the
+  /// server's. Null on an edit kept before this was recorded, which still
+  /// pushes the whole row.
+  final Set<String>? edited;
   @override
   final SyncState syncState;
   @override
@@ -45,6 +52,7 @@ class StoredFood implements SyncEntry {
         'row': row,
         'sync_state': syncState.wire,
         if (cleared.isNotEmpty) 'cleared': cleared.toList(),
+        'edited': ?edited?.toList(),
         'last_modified_at': lastModifiedAt.toIso8601String(),
       };
 
@@ -52,6 +60,7 @@ class StoredFood implements SyncEntry {
         row: Map<String, dynamic>.from(json['row'] as Map),
         syncState: syncStateFromWire(json['sync_state'] as String?),
         cleared: {...?(json['cleared'] as List?)?.cast<String>()},
+        edited: (json['edited'] as List?)?.cast<String>().toSet(),
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
       );
 }
@@ -71,8 +80,8 @@ class StoredFood implements SyncEntry {
 /// - `updateLocal` patches fields while preserving pendingCreate (an
 ///   entry created offline that's edited offline stays pendingCreate; the
 ///   eventual INSERT carries the latest values).
-/// - `deleteLocal` on a synced entry writes a tombstone; on an entry that
-///   was only ever local (pendingCreate) it just drops the file.
+/// - `deleteLocal` writes a tombstone; on an entry never sent to the server
+///   (pendingCreate) it just drops the file.
 /// - `syncWithServer(api)` drains every non-synced entry in the order
 ///   create → update → delete. Failures leave the entry in its pending
 ///   state for the next drain.
@@ -258,19 +267,21 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     final existing = rowsById[id];
     if (existing == null) return;
     final now = DateTime.now().toUtc();
-    final next = Map<String, dynamic>.from(existing.row);
-    if (itemName != null) next['item_name'] = itemName;
-    if (mealSlot != null) next['meal_slot'] = mealSlot;
-    if (calories != null) next['calories'] = calories;
-    if (proteinG != null) next['protein_g'] = proteinG;
-    if (carbsG != null) next['carbs_g'] = carbsG;
-    if (fatG != null) next['fat_g'] = fatG;
-    if (fiberG != null) next['fiber_g'] = fiberG;
-    if (sugarG != null) next['sugar_g'] = sugarG;
-    if (sodiumMg != null) next['sodium_mg'] = sodiumMg;
-    if (saturatedFatG != null) next['saturated_fat_g'] = saturatedFatG;
-    if (cholesterolMg != null) next['cholesterol_mg'] = cholesterolMg;
-    if (isPublic != null) next['is_public'] = isPublic;
+    final values = <String, dynamic>{
+      'item_name': ?itemName,
+      'meal_slot': ?mealSlot,
+      'calories': ?calories,
+      'protein_g': ?proteinG,
+      'carbs_g': ?carbsG,
+      'fat_g': ?fatG,
+      'fiber_g': ?fiberG,
+      'sugar_g': ?sugarG,
+      'sodium_mg': ?sodiumMg,
+      'saturated_fat_g': ?saturatedFatG,
+      'cholesterol_mg': ?cholesterolMg,
+      'is_public': ?isPublic,
+    };
+    final next = {...existing.row, ...values};
     final clearing = {
       if (clearCalories) 'calories',
       if (clearProteinG) 'protein_g',
@@ -290,27 +301,33 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         for (final column in {...existing.cleared, ...clearing})
           if (next[column] == null) column,
       },
+      edited: switch (existing) {
+        StoredFood(syncState: SyncState.synced) => {
+            ...values.keys,
+            ...clearing,
+          },
+        StoredFood(syncState: SyncState.pendingUpdate, :final edited?) => {
+            ...edited,
+            ...values.keys,
+            ...clearing,
+          },
+        _ => null,
+      },
       lastModifiedAt: now,
     );
     await persist(stored);
   }
 
-  /// Delete an entry. An entry that was only ever local (pendingCreate)
+  /// Delete an entry. An entry that was never sent (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate entry becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.
-  Future<void> deleteLocal(String id) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    if (existing.syncState == SyncState.pendingCreate) {
-      await dropRow(id);
-      return;
-    }
-    final tombstone = StoredFood(
-      row: existing.row,
-      syncState: SyncState.pendingDelete,
-    );
-    await persist(tombstone);
-  }
+  Future<void> deleteLocal(String id) => deleteRow(
+        id,
+        (existing) => StoredFood(
+          row: existing.row,
+          syncState: SyncState.pendingDelete,
+        ),
+      );
 
   /// Refresh from the server's newest meals, whatever day they are dated. Home
   /// and History read this store, and an entry can be added for any day from
@@ -424,27 +441,32 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       );
 
   @override
-  Future<void> pushUpdate(ApiClient api, StoredFood stored) =>
-      api.updateFoodLog(
-        stored.id,
-        itemName: stored.row['item_name'] as String?,
-        mealSlot: stored.row['meal_slot'] as String?,
-        calories: (stored.row['calories'] as num?)?.toDouble(),
-        clearCalories: stored.cleared.contains('calories'),
-        proteinG: (stored.row['protein_g'] as num?)?.toDouble(),
-        clearProteinG: stored.cleared.contains('protein_g'),
-        carbsG: (stored.row['carbs_g'] as num?)?.toDouble(),
-        clearCarbsG: stored.cleared.contains('carbs_g'),
-        fatG: (stored.row['fat_g'] as num?)?.toDouble(),
-        clearFatG: stored.cleared.contains('fat_g'),
-        fiberG: (stored.row['fiber_g'] as num?)?.toDouble(),
-        sugarG: (stored.row['sugar_g'] as num?)?.toDouble(),
-        sodiumMg: (stored.row['sodium_mg'] as num?)?.toDouble(),
-        saturatedFatG: (stored.row['saturated_fat_g'] as num?)?.toDouble(),
-        cholesterolMg: (stored.row['cholesterol_mg'] as num?)?.toDouble(),
-        isPublic: (stored.row['is_public'] as bool?) ?? false,
-        lastModifiedAt: stored.lastModifiedAt,
-      );
+  Future<void> pushUpdate(ApiClient api, StoredFood stored) {
+    final edited = stored.edited;
+    dynamic sent(String column) =>
+        edited == null || edited.contains(column) ? stored.row[column] : null;
+    double? amount(String column) => (sent(column) as num?)?.toDouble();
+    return api.updateFoodLog(
+      stored.id,
+      itemName: sent('item_name') as String?,
+      mealSlot: sent('meal_slot') as String?,
+      calories: amount('calories'),
+      clearCalories: stored.cleared.contains('calories'),
+      proteinG: amount('protein_g'),
+      clearProteinG: stored.cleared.contains('protein_g'),
+      carbsG: amount('carbs_g'),
+      clearCarbsG: stored.cleared.contains('carbs_g'),
+      fatG: amount('fat_g'),
+      clearFatG: stored.cleared.contains('fat_g'),
+      fiberG: amount('fiber_g'),
+      sugarG: amount('sugar_g'),
+      sodiumMg: amount('sodium_mg'),
+      saturatedFatG: amount('saturated_fat_g'),
+      cholesterolMg: amount('cholesterol_mg'),
+      isPublic: sent('is_public') as bool?,
+      lastModifiedAt: stored.lastModifiedAt,
+    );
+  }
 
   @override
   Future<void> pushDelete(ApiClient api, StoredFood stored) =>

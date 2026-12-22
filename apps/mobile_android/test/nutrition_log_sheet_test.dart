@@ -5,12 +5,19 @@ import 'dart:io';
 import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 
+import '../lib/diary_day.dart';
 import '../lib/food_composer.dart';
+import '../lib/food_memory.dart';
 import '../lib/food_search.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/date_format.dart';
 import '../lib/local_food_store.dart';
+import '../lib/widgets/food_estimate_badge.dart';
 import '../lib/widgets/nutrition_log_sheet.dart';
 import 'pump_until.dart';
 import 'three_button_nav_bar.dart' show kThreeButtonNavBar;
@@ -56,13 +63,14 @@ class _ThrowingFoodStore extends LocalFoodStore {
   }
 }
 
-/// A store whose disk write fails after the row is in memory, which is the
-/// order `OfflineSyncStore.persist` works in.
-class _FullDiskFoodStore extends LocalFoodStore {
+/// A store whose delete throws while [stuck], to drive a failed undo.
+class _StuckFoodStore extends LocalFoodStore {
+  bool stuck = true;
+
   @override
-  Future<void> persist(StoredFood stored) async {
-    rowsById[stored.id] = stored;
-    throw const FileSystemException('No space left on device');
+  Future<void> deleteLocal(String id) async {
+    if (stuck) throw StateError('disk');
+    await super.deleteLocal(id);
   }
 }
 
@@ -337,8 +345,9 @@ void main() {
     await tester.pump();
     await tester.runAsync(
         () => tester.tap(find.widgetWithText(FilledButton, 'Add')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    await pumpUntil(
+        tester, () => tester.any(find.text("Couldn't log food. Try again.")),
+        describe: 'the failure to be said');
     // Error banner shows; the sheet stays open (still find the form fields).
     expect(find.text("Couldn't log food. Try again."), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Item name'), findsOneWidget);
@@ -496,6 +505,7 @@ void main() {
     final l10n = lookupAppLocalizations(const Locale('en'));
 
     late LocalFoodStore store;
+    late Directory disk;
     late List<bool?> results;
 
     Future<void> open(
@@ -505,12 +515,18 @@ void main() {
       List<FoodEntry> Function(String)? recentFor,
       List<SavedFoodOption> Function(LocalFoodStore)? saved,
       LocalFoodStore? use,
+      ThemeData? theme,
     }) async {
       final f = await _store('several_');
+      disk = f.dir;
+      if (use != null) await use.init(overrideDirectory: f.dir);
       store = use ?? f.store;
       results = [];
-      addTearDown(() => f.dir.deleteSync(recursive: true));
+      addTearDown(() {
+        if (f.dir.existsSync()) f.dir.deleteSync(recursive: true);
+      });
       await tester.pumpWidget(MaterialApp(
+        theme: theme,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Builder(
@@ -767,7 +783,10 @@ void main() {
 
       await tapDelete(l10n.commonCancel);
       expect(deletes, 0);
+      tester.takeAnnouncements();
       await tapDelete(l10n.nutritionDeleteRecipe);
+      expect(tester.takeAnnouncements().single.message,
+          contains('Couldn’t delete the recipe'));
       expect(deletes, 1);
       expect(find.text('Chilli'), findsOneWidget);
       expect(find.textContaining('Couldn’t delete the recipe'), findsOneWidget);
@@ -790,16 +809,13 @@ void main() {
 
     testWidgets('a food the disk refused is not left in the diary',
         (tester) async {
-      final full = _FullDiskFoodStore();
-      final disk = Directory.systemTemp.createTempSync('nutrition_log_full_');
-      addTearDown(() => disk.deleteSync(recursive: true));
-      await full.init(overrideDirectory: disk);
-      await open(tester, use: full);
+      await open(tester);
+      disk.deleteSync(recursive: true);
       await tester.tap(find.text('Porridge'));
       await pumpUntil(
           tester, () => tester.any(find.text(l10n.nutritionSaveFailed)),
           describe: 'the failure to be said');
-      expect(full.rowsById, isEmpty);
+      expect(store.rowsById, isEmpty);
     });
 
     testWidgets('typing swaps the lists for results, and an add brings them back',
@@ -880,7 +896,7 @@ void main() {
       expect(
           tester.getSemantics(find.text('Porridge')),
           isSemantics(
-            label: 'Porridge\n390 kcal',
+            label: 'Porridge\nThe amounts for this food are an estimate\n390 kcal',
             hint: 'Add Porridge to Dinner',
             isButton: true,
             hasTapAction: true,
@@ -888,6 +904,659 @@ void main() {
       expect(find.bySemanticsLabel('Add Porridge to Dinner'), findsNothing);
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       handle.dispose();
+    });
+
+    Future<void> search(WidgetTester tester, String text) async {
+      await tester.enterText(
+          find.widgetWithText(TextField, l10n.nutritionSearchHint), text);
+      await tester.pump();
+    }
+
+    List<String> said(WidgetTester tester) =>
+        [for (final a in tester.takeAnnouncements()) a.message];
+
+    Future<LocalFoodStore> pumpForm(
+      WidgetTester tester, {
+      FoodFetcher? fetcher,
+      BarcodeScanner? scanner,
+      List<String> logged = const [],
+      List<FoodEntry> recent = const [],
+      ThemeData? theme,
+    }) async {
+      final f = await _store('form_');
+      addTearDown(() => f.dir.deleteSync(recursive: true));
+      await tester.runAsync(() async {
+        for (final name in logged) {
+          await f.store.createLocal(
+              startedAt: DateTime.now(), itemName: name, mealSlot: 'lunch');
+        }
+      });
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NutritionLogSheet(
+          store: f.store,
+          initialSlot: 'lunch',
+          recentFor: (_) => recent,
+          fetcher: fetcher,
+          scanner: scanner,
+        ),
+      ));
+      await tester.pump();
+      return f.store;
+    }
+
+    testWidgets('adding another way keeps a half-typed manual entry',
+        (tester) async {
+      await open(tester);
+      await tester.ensureVisible(find.text('Enter manually'));
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      final name = find.widgetWithText(TextField, 'Item name');
+      await tester.enterText(name, 'Banana');
+      await tapAndAdd(tester, find.text('Porridge'), 1);
+      expect(tester.widget<TextField>(name).controller!.text, 'Banana');
+    });
+
+    testWidgets('after a failed add, Undo no longer offers the food before it',
+        (tester) async {
+      await open(tester);
+      await tapAndAdd(tester, find.text('Porridge'), 1);
+      disk.deleteSync(recursive: true);
+      await tester.tap(find.text('Flat white'));
+      await pumpUntil(
+          tester, () => tester.any(find.text(l10n.nutritionSaveFailed)),
+          describe: 'the failure to be said');
+      expect(find.widgetWithText(TextButton, 'Undo'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Done'), findsOneWidget);
+      expect(store.rows.single['item_name'], 'Porridge');
+      expect(said(tester), ['Porridge added', l10n.nutritionSaveFailed]);
+    });
+
+    testWidgets('Undo covers what a failed meal could not take back',
+        (tester) async {
+      final stuck = _StuckFoodStore();
+      await open(tester, use: stuck, saved: (s) => [
+            SavedFoodOption(
+              name: 'Burrito bowl',
+              detail: '2 items',
+              isRecipe: false,
+              onLog: (slot, at) async {
+                await writeTwo(s, slot, at);
+                return false;
+              },
+            ),
+          ]);
+      await tapAndAdd(tester, find.text('Porridge'), 1);
+      await tester.ensureVisible(find.text('Burrito bowl'));
+      await tester.tap(find.text('Burrito bowl'));
+      await pumpUntil(
+          tester, () => tester.any(find.text(l10n.nutritionSaveFailed)),
+          describe: 'the failure to be said');
+      expect(find.text('3 foods added'), findsOneWidget);
+      await pastDoubleTap(tester);
+
+      final undo = find.widgetWithText(TextButton, 'Undo');
+      await tester.tap(undo);
+      await pumpUntil(
+          tester,
+          () => tester.any(find.textContaining('Couldn’t delete the entry')),
+          describe: 'the failed undo to be said');
+      expect(said(tester).last, contains('Couldn’t delete the entry'));
+      expect(find.text('3 foods added'), findsOneWidget);
+      await pastDoubleTap(tester);
+
+      stuck.stuck = false;
+      await tester.tap(undo);
+      await pumpUntil(
+          tester, () => tester.any(find.text('Burrito bowl removed')),
+          describe: 'the undo to land');
+      expect(said(tester), ['Burrito bowl removed']);
+      expect(stuck.rows.single['item_name'], 'Porridge');
+    });
+
+    testWidgets('quick taps down the list each add their food once',
+        (tester) async {
+      await open(tester);
+      final porridge = find.text('Porridge');
+      final coffee = find.text('Flat white');
+      await tester.tap(porridge);
+      await tester.tap(coffee);
+      await tester.tap(porridge);
+      await pumpUntil(tester, () => tester.any(find.text('2 foods added')),
+          describe: 'both adds to land');
+      await tester.tap(coffee);
+      await tester.pump();
+      expect(store.rows.map((r) => r['item_name']),
+          unorderedEquals(['Porridge', 'Flat white']));
+      await pastDoubleTap(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Undo'));
+      await pumpUntil(
+          tester, () => tester.any(find.text('Flat white removed')),
+          describe: 'the undo to land');
+      expect(store.rows.single['item_name'], 'Porridge');
+    });
+
+    testWidgets('the form cannot be closed while an add is being saved',
+        (tester) async {
+      final gate = Completer<bool>();
+      await open(tester, saved: (_) => [
+            SavedFoodOption(
+              name: 'Burrito bowl',
+              detail: '2 items',
+              isRecipe: false,
+              onLog: (_, __) => gate.future,
+            ),
+          ]);
+      await tester.ensureVisible(find.text('Burrito bowl'));
+      await tester.tap(find.text('Burrito bowl'));
+      await tester.pump();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(NutritionLogSheet), findsOneWidget);
+      gate.complete(true);
+      await tester.pump();
+      await pastDoubleTap(tester);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(NutritionLogSheet), findsNothing);
+    });
+
+    testWidgets('signing out closes the form, with nothing left to save',
+        (tester) async {
+      await open(tester);
+      await tester.ensureVisible(find.text('Enter manually'));
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Item name'), 'Banana');
+      await tester.runAsync(store.clear);
+      await tester.pumpAndSettle();
+      expect(find.byType(NutritionLogSheet), findsNothing);
+      expect(store.rowsById, isEmpty);
+    });
+
+    testWidgets('a food being saved at sign-out is not left for the next account',
+        (tester) async {
+      final gate = Completer<void>();
+      var written = false;
+      await open(tester, saved: (s) => [
+            SavedFoodOption(
+              name: 'Burrito bowl',
+              detail: '2 items',
+              isRecipe: false,
+              onLog: (slot, at) async {
+                await gate.future;
+                await writeTwo(s, slot, at);
+                written = true;
+                return true;
+              },
+            ),
+          ]);
+      await tester.ensureVisible(find.text('Burrito bowl'));
+      await tester.tap(find.text('Burrito bowl'));
+      await tester.tap(find.text('Porridge'), warnIfMissed: false);
+      await tester.pump();
+      await tester.runAsync(store.clear);
+      gate.complete();
+      await pumpUntil(tester, () => written, describe: 'the late write');
+      await pumpUntil(tester, () => store.rowsById.isEmpty,
+          describe: 'the late foods to be taken back');
+      var settled = false;
+      unawaited(store.debugWritesSettled().then((_) => settled = true));
+      await pumpUntil(tester, () => settled, describe: 'the disk to settle');
+      expect(store.rowsById, isEmpty, reason: 'Porridge was still queued');
+    });
+
+    testWidgets('five recent foods, then saved meals, then the other recents',
+        (tester) async {
+      await open(tester,
+          recentFor: (_) => [
+                for (var i = 1; i <= 7; i++)
+                  FoodEntry(id: '$i', itemName: 'Food $i'),
+              ],
+          saved: (_) => [
+                SavedFoodOption(
+                    name: 'Burrito bowl',
+                    detail: '2 items',
+                    isRecipe: false,
+                    onLog: (_, __) async => true),
+              ]);
+      double y(String t) => tester.getTopLeft(find.text(t)).dy;
+      expect(y('Food 5'), lessThan(y(l10n.nutritionSavedHeading)));
+      expect(y('Burrito bowl'), lessThan(y('More foods eaten recently')));
+      expect(y('More foods eaten recently'), lessThan(y('Food 6')));
+    });
+
+    testWidgets('only a recent food that is an estimate is marked so',
+        (tester) async {
+      await open(tester);
+      expect(find.byType(FoodEstimateBadge), findsOneWidget);
+    });
+
+    testWidgets('recents are read once per meal and hold their order',
+        (tester) async {
+      final reads = <String>[];
+      late LocalFoodStore s;
+      s = LocalFoodStore();
+      final seeded = Directory.systemTemp.createTempSync('recents_');
+      addTearDown(() => seeded.deleteSync(recursive: true));
+      await tester.runAsync(() async {
+        await s.init(overrideDirectory: seeded);
+        for (final (i, name) in ['Soup', 'Toast', 'Apple'].indexed) {
+          await s.createLocal(
+              startedAt: DateTime.now().subtract(Duration(days: i + 1)),
+              itemName: name,
+              mealSlot: 'dinner');
+        }
+      });
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NutritionLogSheet(
+          store: s,
+          initialSlot: 'dinner',
+          recentFor: (slot) {
+            reads.add(slot);
+            return recentFoods(s.rows.map(FoodEntry.fromRow), slot: slot);
+          },
+        ),
+      ));
+      double y(String t) => tester.getTopLeft(find.text(t)).dy;
+      expect(y('Soup'), lessThan(y('Apple')));
+      await tapAndAdd(tester, find.text('Apple'), 1);
+      expect(recentFoods(s.rows.map(FoodEntry.fromRow), slot: 'dinner')
+          .first
+          .itemName, 'Apple');
+      expect(y('Soup'), lessThan(y('Apple')));
+      expect(reads, ['dinner']);
+    });
+
+    testWidgets('a past day is named under a meal\'s own title',
+        (tester) async {
+      final now = DateTime.now();
+      final past = DateTime(now.year, now.month, now.day - 3);
+      await open(tester, diaryDate: isoDateOf(past));
+      expect(find.text(formatDateMed(past, 'en')), findsOneWidget);
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      await open(tester, diaryDate: isoDateOf(now));
+      expect(find.text(formatDateMed(now, 'en')), findsNothing);
+    });
+
+    testWidgets('deleting a saved meal names it a meal, and a failure is said',
+        (tester) async {
+      var fail = true;
+      await open(tester, saved: (_) => [
+            SavedFoodOption(
+              name: 'Burrito bowl',
+              detail: '2 items',
+              isRecipe: false,
+              onLog: (_, __) async => true,
+              onDelete: () async {
+                if (fail) throw StateError('disk');
+              },
+            ),
+          ]);
+      Future<void> delete() async {
+        final button = find.byTooltip('Remove Burrito bowl');
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.nutritionDeleteTemplateTitle), findsOneWidget);
+        await tester
+            .tap(find.widgetWithText(TextButton, l10n.nutritionDeleteTemplate));
+        await tester.pumpAndSettle();
+      }
+
+      await delete();
+      expect(find.text('Burrito bowl'), findsOneWidget);
+      expect(said(tester).single, contains('Couldn’t delete the template'));
+      fail = false;
+      await delete();
+      expect(find.text('Burrito bowl'), findsNothing);
+    });
+
+    testWidgets('a stalled search gives up, with the log\'s own foods still there',
+        (tester) async {
+      final store = await pumpForm(tester,
+          logged: ['Crème brûlée', 'Toast'],
+          fetcher: (_) => Completer<String>().future);
+      await search(tester, 'creme');
+      expect(find.text('Crème brûlée'), findsOneWidget,
+          reason: 'before any lookup has started');
+      expect(find.text('Toast'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Searching…'), findsOneWidget);
+      await tester.pump(foodLookupLimit);
+      await tester.pump();
+      expect(find.widgetWithText(OutlinedButton, 'Retry search'),
+          findsOneWidget);
+      expect(find.text('Crème brûlée'), findsOneWidget);
+      expect(said(tester), ['Searching…', l10n.nutritionSearchFailed]);
+      await tapAndAdd(tester, find.text('Crème brûlée'), 1);
+      expect(store.rows, hasLength(3));
+    });
+
+    testWidgets('the log\'s own foods come above the online ones',
+        (tester) async {
+      await pumpForm(tester,
+          logged: ['Oat biscuit'], fetcher: (_) async => jsonEncode(_sample));
+      await search(tester, 'oat');
+      await tester.pump(const Duration(milliseconds: 400));
+      await pumpUntil(tester, () => tester.any(find.text('Rolled Oats')),
+          describe: 'the result to render');
+      expect(tester.getTopLeft(find.text('Oat biscuit')).dy,
+          lessThan(tester.getTopLeft(find.text('Rolled Oats')).dy));
+      expect(said(tester), ['Searching…', '2 foods found']);
+    });
+
+    testWidgets('an answer to an older search never replaces a newer one',
+        (tester) async {
+      final replies = <Completer<String>>[];
+      await pumpForm(tester, fetcher: (_) {
+        replies.add(Completer<String>());
+        return replies.last.future;
+      });
+      String named(String name) => jsonEncode({
+            'products': [
+              {
+                'code': name,
+                'product_name': name,
+                'nutriments': {'energy-kcal_100g': 1},
+              },
+            ],
+          });
+      for (final q in ['oats', 'rice', 'oats']) {
+        await search(tester, q);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      replies[2].complete(named('newest'));
+      await tester.pumpAndSettle();
+      replies[0].complete(named('oldest'));
+      replies[1].complete(named('older'));
+      await tester.pumpAndSettle();
+      expect(find.text('newest'), findsOneWidget);
+    });
+
+    testWidgets('a search with no match says so aloud', (tester) async {
+      await pumpForm(tester, fetcher: (_) async => '{"products": []}');
+      await search(tester, 'oats');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(said(tester), ['Searching…', l10n.nutritionNoResults]);
+    });
+
+    testWidgets('every end of a barcode lookup is said aloud', (tester) async {
+      var reply = () => Future.value('{"status": 0}');
+      await pumpForm(tester,
+          fetcher: (_) => reply(), scanner: (_) async => '737628064502');
+      Future<void> scan() async {
+        await tester.tap(find.byTooltip('Scan barcode'));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await scan();
+      await tester.pump(foodLookupLimit);
+      expect(said(tester), ['Looking up…', l10n.nutritionScanNotFound]);
+      reply = () => Completer<String>().future;
+      await scan();
+      await tester.pump(foodLookupLimit);
+      await tester.pump();
+      expect(said(tester), ['Looking up…', l10n.nutritionScanFailed]);
+      expect(find.text(l10n.nutritionScanFailed), findsOneWidget);
+    });
+
+    testWidgets('the typed search becomes the manual entry\'s name',
+        (tester) async {
+      await pumpForm(tester, fetcher: (_) => Completer<String>().future);
+      await search(tester, 'oat');
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      final name = find.widgetWithText(TextField, 'Item name');
+      String text() => tester.widget<TextField>(name).controller!.text;
+      expect(text(), 'oat');
+      await search(tester, 'oat cake');
+      expect(text(), 'oat cake');
+      await tester.enterText(name, 'Oat cake, plain');
+      await search(tester, 'rice');
+      expect(text(), 'Oat cake, plain');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(foodLookupLimit);
+    });
+
+    testWidgets('a name only carried over does not ask before leaving',
+        (tester) async {
+      await open(tester);
+      await search(tester, 'zzz');
+      await tester.ensureVisible(find.text('Enter manually'));
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(NutritionLogSheet), findsNothing);
+    });
+
+    testWidgets('Add with no name says what is missing', (tester) async {
+      await pumpForm(tester);
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.pump();
+      expect(find.text('Enter a name for the food.'), findsOneWidget);
+      expect(said(tester), ['Enter a name for the food.']);
+      final name = find.widgetWithText(TextField, 'Item name');
+      expect(tester.widget<TextField>(name).focusNode!.hasFocus, isTrue);
+      await tester.enterText(name, 'Oats');
+      await tester.pump();
+      expect(find.text('Enter a name for the food.'), findsNothing);
+    });
+
+    testWidgets('Enter manually says whether it is open', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpForm(tester);
+      final toggle = find.text('Enter manually');
+      expect(tester.getSemantics(toggle),
+          isSemantics(label: 'Enter manually', isButton: true,
+              hasExpandedState: true, isExpanded: false));
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.getSemantics(toggle),
+          isSemantics(hasExpandedState: true, isExpanded: true));
+      handle.dispose();
+    });
+
+    testWidgets('the search box is focused at once only with nothing to tap',
+        (tester) async {
+      bool focused() => tester
+          .widget<TextField>(
+              find.widgetWithText(TextField, l10n.nutritionSearchHint))
+          .focusNode!
+          .hasFocus;
+      await pumpForm(tester);
+      expect(focused(), isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await pumpForm(tester, recent: const [porridge]);
+      expect(focused(), isFalse);
+    });
+
+    testWidgets('focus goes to the search box when its control leaves',
+        (tester) async {
+      final handle = tester.ensureSemantics();
+      final moved = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger;
+      await pumpForm(tester, recent: const [porridge]);
+      messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, (m) async {
+        if (m is Map && m['type'] == 'focus') moved.add(m['nodeId']);
+        return null;
+      });
+      addTearDown(() => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility, null));
+      final box = find.widgetWithText(TextField, l10n.nutritionSearchHint);
+      final node = tester.getSemantics(
+          find.descendant(of: box, matching: find.byType(EditableText)));
+      expect(node, isSemantics(isTextField: true));
+      final id = node.id;
+      bool focused() => tester.widget<TextField>(box).focusNode!.hasFocus;
+
+      await tapAndAdd(tester, find.text('Porridge'), 1);
+      expect(moved, isEmpty, reason: 'the tapped row is still there');
+      await tester.tap(find.widgetWithText(TextButton, 'Undo'));
+      await pumpUntil(tester, () => tester.any(find.text('Porridge removed')),
+          describe: 'the undo to land');
+      await tester.pump();
+      expect(moved, [id]);
+      expect(focused(), isFalse, reason: 'focusing it opens the keyboard');
+      await pastDoubleTap(tester);
+
+      await tester.tap(find.text('Enter manually'));
+      await tester.pump();
+      await tester.enterText(
+          find.widgetWithText(TextField, 'Item name'), 'Banana');
+      await tester.pump();
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(() => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic);
+      await tapAndAdd(tester, find.widgetWithText(FilledButton, 'Add'), 1);
+      expect(moved, [id, id]);
+      expect(focused(), isTrue, reason: 'a hardware keyboard is in use');
+      handle.dispose();
+    });
+
+    Future<Finder> openPortion(WidgetTester tester,
+        {ThemeData? theme}) async {
+      await pumpForm(tester,
+          theme: theme, fetcher: (_) async => jsonEncode(_sample));
+      await search(tester, 'oats');
+      await tester.pump(const Duration(milliseconds: 400));
+      await pumpUntil(tester, () => tester.any(find.text('Rolled Oats')),
+          describe: 'the result to render');
+      await tester.tap(find.text('Rolled Oats'));
+      await tester.pumpAndSettle();
+      return find.widgetWithText(TextField, 'Portion (g)');
+    }
+
+    testWidgets('a portion may be a decimal, with a comma too, and the '
+        'keyboard\'s Done adds it', (tester) async {
+      final portion = await openPortion(tester);
+      expect(find.text('389 kcal · Protein 17 g · Carbs 0 g · Fat 0 g'),
+          findsOneWidget);
+      final add = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(FilledButton));
+      for (final bad in ['', '0', '10001']) {
+        await tester.enterText(portion, bad);
+        await tester.pump();
+        expect(find.text('Enter a value between 0.1 and 10,000.'),
+            findsOneWidget, reason: 'portion "$bad"');
+        expect(tester.widget<FilledButton>(add).onPressed, isNull);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+        expect(find.byType(AlertDialog), findsOneWidget);
+      }
+      await tester.enterText(portion, '62,5');
+      await tester.pump();
+      expect(find.textContaining('Enter a value'), findsNothing);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await pumpUntil(
+          tester, () => tester.any(find.text('Rolled Oats added')),
+          describe: 'the add to land');
+      final sheet = tester.widget<NutritionLogSheet>(
+          find.byType(NutritionLogSheet));
+      expect(sheet.store.rows.single['calories'], 243);
+    });
+
+    testWidgets('Undo and Cancel are readable in the light theme',
+        (tester) async {
+      double ratio(Color a, Color b) {
+        final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+        return x > y ? x / y : y / x;
+      }
+
+      Color ink(Finder text) =>
+          tester.renderObject<RenderParagraph>(text).text.style!.color!;
+      final scheme = AppTheme.light.colorScheme;
+      await openPortion(tester, theme: AppTheme.light);
+      final dialog = tester.widget<Material>(find
+          .descendant(
+              of: find.byType(AlertDialog), matching: find.byType(Material))
+          .first);
+      expect(ratio(ink(find.text('Cancel')), dialog.color!),
+          greaterThanOrEqualTo(4.5));
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await pumpUntil(tester, () => tester.any(find.text('Undo')),
+          describe: 'the add to land');
+      await pastDoubleTap(tester);
+      await tester.pumpAndSettle();
+      expect(ratio(ink(find.text('Undo')), scheme.surfaceContainer),
+          greaterThanOrEqualTo(4.5));
+    });
+
+    worstCaseTestWidgets('Portion dialog over the keyboard',
+        (tester, locale) async {
+      final f = await _store('portion_worst_');
+      final t = l10nFor(locale);
+      try {
+        await tester.pumpWidget(worstCaseApp(
+          locale: locale,
+          home: NutritionLogSheet(
+            store: f.store,
+            initialSlot: 'breakfast',
+            fetcher: (_) async => jsonEncode({
+              'products': [
+                {
+                  'code': '1',
+                  'product_name':
+                      'Wholemeal porridge with banana and peanut butter',
+                  'nutriments': {
+                    'energy-kcal_100g': 389,
+                    'fiber_100g': 3,
+                    'sugars_100g': 3,
+                    'sodium_100g': 1,
+                    'saturated-fat_100g': 3,
+                    'cholesterol_100g': 1,
+                  },
+                },
+              ],
+            }),
+          ),
+        ));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField).first, 'porridge');
+        await tester.pump(const Duration(milliseconds: 400));
+        final result = find.textContaining('Wholemeal');
+        await pumpUntil(tester, () => tester.any(result),
+            describe: 'the result to render');
+        await tester.ensureVisible(result);
+        await tester.pump();
+        await tester.tap(result);
+        await tester.pumpAndSettle();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        tester.view.padding = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        await tester.enterText(
+            find.descendant(of: dialog, matching: find.byType(TextField)), '');
+        await tester.pumpAndSettle();
+        expectNoOverflow(tester, 'the portion dialog');
+        final last =
+            find.textContaining('${t.nutritionCholesterol} 0 mg');
+        await tester.ensureVisible(last);
+        await tester.pump();
+        expect(tester.getRect(last).bottom,
+            lessThanOrEqualTo(kWorstCasePhone.height - 260));
+        expect(
+            tester
+                .getRect(find.descendant(
+                    of: dialog, matching: find.byType(FilledButton)))
+                .bottom,
+            lessThanOrEqualTo(kWorstCasePhone.height - 260));
+      } finally {
+        f.dir.deleteSync(recursive: true);
+      }
     });
 
     worstCaseTestWidgets('Food lists and the added bar', (tester, locale) async {
@@ -928,6 +1597,8 @@ void main() {
         tester.view.padding = FakeViewPadding.zero;
         await tester.pump();
         expectNoOverflow(tester, 'the added bar over the keyboard');
+        expect(find.byIcon(Icons.check_circle_outline), findsOneWidget,
+            reason: 'says "added" when the long name cuts the sentence');
         expect(
             tester
                 .getRect(find.widgetWithText(FilledButton, t.nutritionAddDone))

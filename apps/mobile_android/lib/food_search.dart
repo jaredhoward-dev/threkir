@@ -312,19 +312,28 @@ FoodMacros scalePortion(FoodSearchResult r, double grams) {
   );
 }
 
-Future<String> _defaultFetcher(Uri url) async {
-  final client = HttpClient();
+/// How long one lookup may take. A phone on a weak signal otherwise waits for
+/// the system's own limit, which can be minutes.
+const Duration foodLookupLimit = Duration(seconds: 8);
+
+Future<String> _fetch(FoodFetcher? fetcher, Uri url) async {
+  final client = fetcher == null ? HttpClient() : null;
   try {
-    final req = await client.getUrl(url);
-    final res = await req.close();
-    final body = await res.transform(utf8.decoder).join();
-    if (res.statusCode >= 400) {
-      throw HttpException('food search ${res.statusCode}', uri: url);
-    }
-    return body;
+    return await (fetcher?.call(url) ?? _get(client!, url))
+        .timeout(foodLookupLimit);
   } finally {
-    client.close(force: true);
+    client?.close(force: true);
   }
+}
+
+Future<String> _get(HttpClient client, Uri url) async {
+  final req = await client.getUrl(url);
+  final res = await req.close();
+  final body = await res.transform(utf8.decoder).join();
+  if (res.statusCode >= 400) {
+    throw HttpException('food search ${res.statusCode}', uri: url);
+  }
+  return body;
 }
 
 /// Search Open Food Facts. Returns [] only for a genuinely empty result
@@ -349,7 +358,7 @@ Future<List<FoodSearchResult>> searchFoods(
     'page_size': '$limit',
     'fields': 'code,product_name,product_name_$lc,brands,nutriments',
   });
-  final body = await (fetcher ?? _defaultFetcher)(url);
+  final body = await _fetch(fetcher, url);
   return parseOffSearch(jsonDecode(body), lc);
 }
 
@@ -371,7 +380,7 @@ Future<FoodSearchResult?> lookupBarcode(
     'lc': lc,
     'fields': 'code,product_name,product_name_$lc,brands,nutriments',
   });
-  final body = await (fetcher ?? _defaultFetcher)(url);
+  final body = await _fetch(fetcher, url);
   return parseOffProduct(jsonDecode(body), lc);
 }
 
@@ -393,7 +402,7 @@ Future<List<FoodSearchResult>> searchUsda(
     'pageSize': '$limit',
     'api_key': apiKey.trim(),
   });
-  final body = await (fetcher ?? _defaultFetcher)(url);
+  final body = await _fetch(fetcher, url);
   return parseUsdaSearch(jsonDecode(body));
 }
 

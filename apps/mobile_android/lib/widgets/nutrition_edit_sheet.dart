@@ -6,10 +6,12 @@ import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:ui_kit/ui_kit.dart'
     show AppSemanticColors, AppSpace, FieldColumn, FieldPair;
 
+import '../a11y_announce.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_food_store.dart';
+import '../nutrition_pending_strings.dart';
 import '../nutrition_totals.dart' show mealSlots;
 import '../screen_names.dart';
 import '../typed_decimal.dart';
@@ -107,6 +109,7 @@ class NutritionEditSheet extends StatefulWidget {
 class _NutritionEditSheetState extends State<NutritionEditSheet> {
   late final _name = TextEditingController(text: widget.entry.itemName);
   final _amountCtl = TextEditingController();
+  final _amountFocus = FocusNode();
   late final _calories = _Figure(widget.entry.calories, _maxLarge);
   late final _protein = _Figure(widget.entry.proteinG, _maxSmall);
   late final _carbs = _Figure(widget.entry.carbsG, _maxSmall);
@@ -135,6 +138,18 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
       _figures.any((f) => f.at(_amount) != f.original);
 
   @override
+  void initState() {
+    super.initState();
+    _amountFocus.addListener(_selectAmount);
+  }
+
+  void _selectAmount() {
+    if (!_amountFocus.hasFocus) return;
+    _amountCtl.selection =
+        TextSelection(baseOffset: 0, extentOffset: _amountCtl.text.length);
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_localeTag != null) return;
@@ -150,6 +165,7 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
   void dispose() {
     _name.dispose();
     _amountCtl.dispose();
+    _amountFocus.dispose();
     for (final f in _figures) {
       f.controller.dispose();
     }
@@ -173,10 +189,16 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
         }
       });
 
-  void _stepTo(double amount) => setState(() {
-        _setAmount(amount);
-        _amountCtl.text = formatTrimmed(amount, _localeTag!);
-      });
+  void _stepTo(double amount) {
+    setState(() {
+      _setAmount(amount);
+      _amountCtl.text = formatTrimmed(amount, _localeTag!);
+    });
+    announceForAccessibility(
+        context,
+        '${AppLocalizations.of(context).nutritionEditAmount} '
+        '${_amountCtl.text}');
+  }
 
   Future<void> _save() async {
     final entry = widget.entry;
@@ -231,6 +253,8 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
           _saving = false;
           _failed = true;
         });
+        announceForAccessibility(
+            context, AppLocalizations.of(context).nutritionEditFailed);
       }
     }
   }
@@ -282,7 +306,13 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
             controller: _name,
             enabled: !_saving,
             inputFormatters: [LengthLimitingTextInputFormatter(200)],
-            decoration: InputDecoration(labelText: l10n.nutritionItemName),
+            decoration: InputDecoration(
+              labelText: l10n.nutritionItemName,
+              errorMaxLines: 4,
+              errorText: _name.text.trim().isEmpty
+                  ? l10n.nutritionItemNameRequired
+                  : null,
+            ),
             onChanged: (_) => setState(() {}),
           ),
           DropdownButtonFormField<String>(
@@ -296,34 +326,48 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
             onChanged:
                 _saving ? null : (v) => setState(() => _slot = v ?? _slot),
           ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _stepButton(l10n, Icons.remove, less, less < _amount),
-              const SizedBox(width: AppSpace.xs),
-              Expanded(
-                child: TextField(
-                  controller: _amountCtl,
-                  enabled: !_saving,
-                  textAlign: TextAlign.center,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: typedDecimalInputFormatters,
-                  decoration: InputDecoration(
-                    labelText: l10n.nutritionEditAmount,
-                    suffixText: '×',
-                    errorMaxLines: 4,
-                    errorText: _amountValid
-                        ? null
-                        : l10n.prefsValueOutOfRange(
-                            formatTrimmed(_minAmount, tag),
-                            formatTrimmed(_maxAmount, tag)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _stepButton(Icons.remove, l10n.nutritionAmountLess, less,
+                      less < _amount),
+                  const SizedBox(width: AppSpace.xs),
+                  Expanded(
+                    child: TextField(
+                      controller: _amountCtl,
+                      focusNode: _amountFocus,
+                      enabled: !_saving,
+                      textAlign: TextAlign.center,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: typedDecimalInputFormatters,
+                      decoration: InputDecoration(
+                        labelText: l10n.nutritionEditAmount,
+                        suffixText: '×',
+                        errorMaxLines: 4,
+                        errorText: _amountValid
+                            ? null
+                            : l10n.prefsValueOutOfRange(
+                                formatTrimmed(_minAmount, tag),
+                                formatTrimmed(_maxAmount, tag)),
+                      ),
+                      onChanged: _onAmountTyped,
+                    ),
                   ),
-                  onChanged: _onAmountTyped,
-                ),
+                  const SizedBox(width: AppSpace.xs),
+                  _stepButton(
+                      Icons.add, l10n.nutritionAmountMore, more, more > _amount),
+                ],
               ),
-              const SizedBox(width: AppSpace.xs),
-              _stepButton(l10n, Icons.add, more, more > _amount),
+              const SizedBox(height: AppSpace.xs),
+              Text(
+                l10n.nutritionAmountHint,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
             ],
           ),
           FieldPair(
@@ -340,15 +384,11 @@ class _NutritionEditSheetState extends State<NutritionEditSheet> {
     );
   }
 
-  /// Named by the amount it sets ("Amount 1.5"), so the two buttons read
-  /// apart without a string of their own.
-  Widget _stepButton(
-          AppLocalizations l10n, IconData icon, double to, bool enabled) =>
+  Widget _stepButton(IconData icon, String name, double to, bool enabled) =>
       Padding(
         padding: const EdgeInsets.only(top: AppSpace.xs),
         child: IconButton(
-          tooltip: '${l10n.nutritionEditAmount} '
-              '${formatTrimmed(enabled ? to : _amount, _localeTag!)}',
+          tooltip: name,
           icon: Icon(icon),
           onPressed: enabled && !_saving ? () => _stepTo(to) : null,
         ),

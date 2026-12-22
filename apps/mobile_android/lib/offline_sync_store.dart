@@ -239,6 +239,26 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   @visibleForTesting
   Future<void> debugWritesSettled() => storeWritesSettled(_chainKey);
 
+  /// Rows whose INSERT may have reached the server while they still read
+  /// `pendingCreate`: it is in flight, its answer was lost, or the row came
+  /// from a backup of this account. Deleting one has to be said to the server
+  /// too, or the row comes back with the next refresh.
+  final Set<String> _createSent = <String>{};
+
+  static const _createSentKey = 'create_sent';
+
+  Map<String, dynamic> _recordOf(S stored) => {
+        ...stored.toJson(),
+        if (stored.syncState == SyncState.pendingCreate)
+          _createSentKey: _createSent.contains(stored.id),
+      };
+
+  int _wipes = 0;
+
+  /// How many times [clear] has emptied this store. A form holding rows or
+  /// typed text from before a change belongs to an account that has left.
+  int get wipes => _wipes;
+
   int _revision = 0;
 
   /// Monotonic counter bumped on every mutation (every [notifyListeners]).
@@ -331,6 +351,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     rowsById.clear();
     _summaries.clear();
     _writtenJson.clear();
+    _createSent.clear();
     _indexDirty = false;
     final d = dir;
     if (d == null) return;
@@ -349,6 +370,12 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         final json = jsonDecode(raw) as Map<String, dynamic>;
         final stored = entryFromJson(migrateRecord(json, entity.path));
         rowsById[stored.id] = stored;
+        // A record from before the mark was kept cannot say, so it counts as
+        // sent: a DELETE the server did not need does nothing.
+        if (stored.syncState == SyncState.pendingCreate &&
+            json[_createSentKey] != false) {
+          _createSent.add(stored.id);
+        }
         // Baseline for the rewriteAll diff: the bytes actually on disk. If a
         // later rewrite's serialized form matches this, the write is skipped;
         // if the on-disk form was a drifted/older shape it won't match and the
@@ -502,7 +529,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     _syncing = true;
     try {
       var drained = 0;
-      for (final stored in List<S>.from(rowsById.values)) {
+      for (final id in List<String>.from(rowsById.keys)) {
+        final stored = await _claimForPush(id);
+        if (stored == null) continue;
         try {
           switch (stored.syncState) {
             case SyncState.pendingCreate:
@@ -534,6 +563,40 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   }
 
   bool _syncing = false;
+
+  /// The row to push for [id] as it is now, or null once it is gone. Read
+  /// inside the write chain, so a delete queued before this one is seen, and a
+  /// delete queued after it finds the row marked as sent. The mark is on disk
+  /// before the request leaves, so it outlives the app being killed mid-push.
+  Future<S?> _claimForPush(String id) => _serialised(() async {
+        final stored = rowsById[id];
+        if (stored != null &&
+            stored.syncState == SyncState.pendingCreate &&
+            _createSent.add(id) &&
+            dir != null) {
+          try {
+            await _writeRow(stored);
+          } catch (e) {
+            debugPrint('$debugLabel: could not mark $id as sent: $e');
+          }
+        }
+        return stored;
+      });
+
+  /// Delete row [id]: at once when the server cannot have it, otherwise as the
+  /// tombstone [tombstoneOf] builds, so the next drain issues the DELETE.
+  @protected
+  Future<void> deleteRow(String id, S Function(S existing) tombstoneOf) =>
+      _serialised(() async {
+        final existing = rowsById[id];
+        if (existing == null) return;
+        if (existing.syncState == SyncState.pendingCreate &&
+            !_createSent.contains(id)) {
+          await dropRow(id);
+          return;
+        }
+        await persist(tombstoneOf(existing));
+      });
 
   /// Drains for at most [wait], then answers whether row [id] has reached the
   /// server (a deleted row counts once it is gone). The drain keeps running
@@ -640,6 +703,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
 
   Future<void> _dropRow(String id) async {
     rowsById.remove(id);
+    _createSent.remove(id);
     _writtenJson.remove(id);
     final file = File('${dir!.path}/$id.json');
     if (file.existsSync()) file.deleteSync();
@@ -648,9 +712,16 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A write that throws leaves the row as it was, in memory as on disk: the
+  /// caller says it failed, so nothing may show or push it later. One still
+  /// queued when [clear] runs is refused, being the departed account's.
   Future<void> persist(S stored) async {
     requireInitialised('persist');
+    final wipes = _wipes;
     return _serialised(() async {
+      if (wipes != _wipes) {
+        throw StateError('$debugLabel: the store was cleared before this write');
+      }
       await _persistRow(stored);
       await _persistIndex();
       notifyListeners();
@@ -664,17 +735,33 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   /// the server DELETE.
   Future<void> _persistRow(S stored) async {
     requireInitialised('persist');
+    final previous = rowsById[stored.id];
     rowsById[stored.id] = stored;
-    final file = File('${dir!.path}/${stored.id}.json');
-    final json = stored.toJson();
-    await writeJsonAtomic(file, json);
-    _writtenJson[stored.id] = jsonEncode(json);
+    try {
+      await _writeRow(stored);
+    } catch (_) {
+      if (identical(rowsById[stored.id], stored)) {
+        if (previous == null) {
+          rowsById.remove(stored.id);
+        } else {
+          rowsById[stored.id] = previous;
+        }
+        notifyListeners();
+      }
+      rethrow;
+    }
     if (stored.isTombstone) {
       if (_summaries.remove(stored.id) != null) _indexDirty = true;
     } else {
       _summaries[stored.id] = summaryOf(stored);
       _indexDirty = true;
     }
+  }
+
+  Future<void> _writeRow(S stored) async {
+    final json = _recordOf(stored);
+    await writeJsonAtomic(File('${dir!.path}/${stored.id}.json'), json);
+    _writtenJson[stored.id] = jsonEncode(json);
   }
 
   /// Re-point the on-disk state at the current `rowsById`. Writes every row
@@ -703,7 +790,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
     for (final stored in rowsById.values) {
       final file = File('${d.path}/${stored.id}.json');
       keep.add(file.path); // keep regardless of whether we rewrite below
-      final json = stored.toJson();
+      final json = _recordOf(stored);
       final encoded = jsonEncode(json);
       // Skip the fsync when this row's serialized form is already on disk —
       // the common refresh case where the server returned identical rows. The
@@ -769,6 +856,7 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
         }
         final parsed = entryFromJson(record);
         if (rowsById.containsKey(parsed.id)) continue;
+        if (!generateNewIds) _createSent.add(parsed.id);
         await _persistRow(asPendingCreate(parsed));
         imported++;
       } catch (e) {
@@ -836,7 +924,9 @@ abstract class OfflineSyncStore<S extends SyncEntry> extends ChangeNotifier {
   Future<void> clear() => _serialised(_clear);
 
   Future<void> _clear() async {
+    _wipes++;
     rowsById.clear();
+    _createSent.clear();
     _summaries.clear();
     _writtenJson.clear();
     _indexDirty = false;
