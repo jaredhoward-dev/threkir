@@ -2983,11 +2983,12 @@ reads. The record
 holds 37 held courses in 12 parks and 5 unbuilt ones (the Twin Lakes and
 Grayson Highlands halves, the Pole Green 5 km and 10 km, the Bryan Park 5 km).
 
-**The weekly re-check** (issue #1648, decisions § 3104 and § 3134). The **Park
+**The weekly re-check** (issue #1648, decisions § 3104, § 3134 and § 3139). The **Park
 courses re-check** workflow (`.github/workflows/parks-recheck.yml`, Mondays
-07:17 UTC and by hand) runs `scripts/parks/recheck.mjs`, which takes a window
-of the parks with a built, held course from the waits record, then a window
-of the parks with no held course, and, one park at a time, copies the
+07:17 UTC and by hand) runs `scripts/parks/recheck.mjs`, which takes the
+parks with a live failure already on record, then a window of the parks with
+a built, held course from the waits record, then a window of the parks with
+no held course, and, one park at a time, copies the
 park to a temporary folder, re-fetches its snapshot there with
 `fetch_snapshot.mjs` (the full fetch, then `--course-ends-only` once the
 manifest is rebuilt), rebuilds and compares the gate's verdict with the
@@ -3008,9 +3009,18 @@ committed manifest. Each course of a rechecked park is one of three things:
   only while one fails, and listed in the pull request under **Live courses
   that would now fail**. A failure already recorded on the same checks
   changes nothing, so it is raised once, not weekly; the entry goes when the
-  course passes a later run over its park. That is the next time the park's
-  turn comes round, or a manual run with `park` set to it once the map is
-  fixed.
+  course passes a later run over its park. Every run takes the parks named
+  in that record first (decisions § 3139), up to 5 of them
+  (`max_recorded_parks`; 0 takes none; past the cap they rotate by the week),
+  on top of the two windows below and without moving either, so a failure
+  the map has since fixed clears on the next run and one that lasts is
+  confirmed weekly at no cost to the repository. A park taken first is
+  visited once even when its window takes it too. The record a run reads is
+  the one on the branch it runs from: the failure counts from the first run
+  after its report pull request merges, and while that pull request is open
+  the park waits for its turn or a manual run with `park` set to it. An
+  entry for a park whose folder is gone cannot be rebuilt; the summary names
+  it for a person to remove.
 
 When a park was written or that record changed, the run opens one **draft**
 pull request from a `parks-recheck/<run id>` branch with those files and the
@@ -3046,12 +3056,22 @@ for it, and is taken again when its turn returns; the
 run is red only when every park failed. Unbuilt courses are not rechecked:
 there is no spec to rebuild until one is scouted, so the report lists them as
 waiting. To run it by hand, dispatch the workflow from `main` (optionally
-`park` = `<region>/<slug>` for one park). The script can be run locally with
+`park` = `<region>/<slug>` for one park). The smallest run is one park:
+either `park` set to a park with a held course, or `max_parks` 1 with
+`max_live_parks` 0 and `max_recorded_parks` 0, which takes this week's first
+park with a held course and nothing else; that is the run to start with,
+since the workflow has not yet run against the real services. Every run's
+summary (and `report.md`) ends with **This run**: each park visited, in
+order, with the reason it was taken, the seconds it took and what was found,
+then the parks left out and why (past a cap, no catalogue folder, unbuilt,
+or narrowed out by `park`). The summary is written even when every park
+failed to fetch. The 150-minute timeout and the caps of 5, 10 and 5 are
+estimates until those seconds exist: revise them from the first runs. The
+script can be run locally with
 `node scripts/parks/recheck.mjs --report-json <file> --report-md <file>
-[--max-parks <n>] [--max-live-parks <n>] [--park <region>/<slug>]`; it calls
-the public map services and writes the catalogue in place, so keep both caps
-small and review the
-diff. The first pull request needs the repository setting that lets Actions
+[--max-parks <n>] [--max-live-parks <n>] [--max-recorded-parks <n>]
+[--park <region>/<slug>]`; it calls the public map services and writes the
+catalogue in place, so keep the caps small and review the diff. The first pull request needs the repository setting that lets Actions
 open pull requests (an owner step, [deployment.md](../ops/deployment.md), Scheduled park re-check).
 
 The fixture park in `seed.sql` is fictional and exists only so local and CI
@@ -3727,9 +3747,12 @@ These gate going live, not the code:
 ## Tests
 
 - The weekly re-check (issue #1648, decisions § 3104 and § 3134): `scripts/parks/lib/course_recheck.test.mjs`
-  (31 tests): which parks a run takes under each cap and how the two windows
+  (37 tests): which parks a run takes under each cap and how the two windows
   move each week (a park with no held course is in the live window only, and
-  every built park of the committed catalogue is in exactly one), a park with
+  every built park of the committed catalogue is in exactly one), the parks
+  with a live failure on record taken first, once each and on top of both
+  windows, a recorded failure that clears or lasts, the summary's visited
+  and not-visited lists with each park's seconds, a park with
   no waits record whose live course would now fail, a failed fetch as a
   skipped park, a held course that now passes, one still held on the same or
   other checks, a live course that would now fail, a refused build, the
