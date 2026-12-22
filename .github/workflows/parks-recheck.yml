@@ -1,7 +1,8 @@
 name: Park courses re-check
 
-# Weekly re-check of the park courses the go-live gate holds (issue #1648,
-# decisions § 3104). For a capped number of parks, one at a time,
+# Weekly re-check of the park courses (issue #1648, decisions § 3104 and
+# § 3134): a capped number of the parks with a course the go-live gate holds,
+# then a capped number of the parks whose courses are all live. One at a time,
 # scripts/parks/recheck.mjs re-fetches the park's snapshot into a temporary
 # copy, rebuilds it and runs the gate. When a held course now passes, or a
 # live course would now fail on the fresh map data, the run opens one draft
@@ -19,6 +20,10 @@ on:
         description: Parks to re-check in this run (each is about a dozen requests to public map services)
         required: false
         default: '5'
+      max_live_parks:
+        description: Parks with no held course to re-check in this run, for a live course that would now fail (0 for none)
+        required: false
+        default: '10'
       park:
         description: Re-check one park only, as <region>/<slug> (for example us-va/pocahontas)
         required: false
@@ -38,9 +43,9 @@ concurrency:
 
 jobs:
   recheck:
-    name: Rebuild held parks from fresh map data
+    name: Rebuild parks from fresh map data
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     outputs:
       changed: ${{ steps.recheck.outputs.changed }}
     steps:
@@ -55,24 +60,25 @@ jobs:
           node-version: 24.20.0
 
       # The parks scripts import nothing outside the repository and Node's
-      # standard library, so there is no install step. MAX_PARKS is the
-      # per-run cap that keeps a run inside the services' limits: the script
-      # takes a different window of parks each week, so a park past the cap
-      # is reached by a later run.
-      - name: Re-check held courses
+      # standard library, so there is no install step. MAX_PARKS and
+      # MAX_LIVE_PARKS are the per-run caps that keep a run inside the
+      # services' limits: the script takes a different window of each kind of
+      # park each week, so a park past its cap is reached by a later run.
+      - name: Re-check held and live courses
         id: recheck
         env:
           MAX_PARKS: ${{ inputs.max_parks || '5' }}
+          MAX_LIVE_PARKS: ${{ inputs.max_live_parks || '10' }}
           ONLY_PARK: ${{ inputs.park }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/parks-recheck"
-          args=(--report-json "$RUNNER_TEMP/parks-recheck/report.json" --report-md "$RUNNER_TEMP/parks-recheck/report.md" --max-parks "$MAX_PARKS")
+          args=(--report-json "$RUNNER_TEMP/parks-recheck/report.json" --report-md "$RUNNER_TEMP/parks-recheck/report.md" --max-parks "$MAX_PARKS" --max-live-parks "$MAX_LIVE_PARKS")
           if [ -n "$ONLY_PARK" ]; then
             args+=(--park "$ONLY_PARK")
           fi
           if ! node scripts/parks/recheck.mjs "${args[@]}"; then
-            echo "::error::The park courses re-check stopped: either an input was refused (max_parks must be a whole number of at least 1, park must be <region>/<slug>), the waits record and a manifest disagree (the lines above name the park; node scripts/parks/list_waits.mjs reproduces it offline), or every park in this run failed to fetch from the OSM API, Overpass or USGS 3DEP (the lines above name each park and the request that failed; a later run takes them again). Nothing was written to the repository."
+            echo "::error::The park courses re-check stopped: either an input was refused (max_parks must be a whole number of at least 1, max_live_parks a whole number of at least 0, park must be <region>/<slug>), the waits record and a manifest disagree (the lines above name the park; node scripts/parks/list_waits.mjs reproduces it offline), or every park in this run failed to fetch from the OSM API, Overpass or USGS 3DEP (the lines above name each park and the request that failed; a later run takes them again). Nothing was written to the repository."
             exit 1
           fi
           cat "$RUNNER_TEMP/parks-recheck/report.md" >> "$GITHUB_STEP_SUMMARY"

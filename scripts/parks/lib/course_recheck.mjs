@@ -11,14 +11,20 @@
 //                   fresh build is refused outright
 // A live course is never closed, held or edited by the job: a park with one
 // that would now fail is reported and none of its files are written.
+//
+// A run takes two windows of parks (decisions § 3134): parks with a held
+// course, and parks with none, whose courses are all live. Both move by the
+// week number, so nothing is stored between runs.
 
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { WAITS_FILE, parseWaits, reconcileParkWaits, waitingCourses } from './course_waits.mjs';
+import { readIfExists } from './read_if_exists.mjs';
 
 export const LIVE_FAILURES_FILE = 'recheck_live_failures.json';
 export const DEFAULT_MAX_PARKS = 5;
+export const DEFAULT_MAX_LIVE_PARKS = 10;
 const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
 
 /**
@@ -49,6 +55,9 @@ const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
  *   parks_with_held_courses: number,
  *   rechecked: ParkRef[],
  *   deferred: ParkRef[],
+ *   parks_without_held_courses: number,
+ *   live_rechecked: ParkRef[],
+ *   live_deferred: ParkRef[],
  *   written: ParkRef[],
  *   newly_passes: CourseOutcome[],
  *   still_held: CourseOutcome[],
@@ -78,11 +87,40 @@ export function weekIndex(now) {
 }
 
 /**
- * The parks one run re-checks. Only a park with a built, held course can be
- * rebuilt: an unbuilt course has no spec to build, so it is listed in the
- * report as waiting on a scout. The window of `maxParks` moves through the
- * sorted parks by one whole window a week and wraps, so every park is reached
- * within ceil(parks / maxParks) weeks.
+ * A window of `maxParks` over the sorted parks that moves by one whole window
+ * a week and wraps, so every park is reached within ceil(parks / maxParks)
+ * weeks while the list stays the same.
+ *
+ * @param {ParkRef[]} parks
+ * @param {{ maxParks: number, week: number }} opts
+ * @returns {{ rechecked: ParkRef[], deferred: ParkRef[] }}
+ */
+function weekWindow(parks, { maxParks, week }) {
+	const sorted = [...parks].sort((a, b) => key(a).localeCompare(key(b)));
+	const take = Math.min(maxParks, sorted.length);
+	const start = sorted.length === 0 ? 0 : (week * maxParks) % sorted.length;
+	const rechecked = Array.from({ length: take }, (_, i) => sorted[(start + i) % sorted.length]);
+	const taken = new Set(rechecked.map(key));
+	return { rechecked, deferred: sorted.filter((p) => !taken.has(key(p))) };
+}
+
+/**
+ * @param {ListedWait[]} waits
+ * @returns {Map<string, ParkRef>}
+ */
+function parksWithHeldCourse(waits) {
+	/** @type {Map<string, ParkRef>} */
+	const parks = new Map();
+	for (const w of waits) {
+		if (w.state === 'held' && w.park_built) parks.set(key(w), { region: w.region, park: w.park });
+	}
+	return parks;
+}
+
+/**
+ * The parks with a held course one run re-checks. Only a park with a built,
+ * held course can clear a wait: an unbuilt course has no spec to build, so it
+ * is listed in the report as waiting on a scout.
  *
  * @param {ListedWait[]} waits
  * @param {{ maxParks: number, week: number }} opts
@@ -90,19 +128,8 @@ export function weekIndex(now) {
  */
 export function selectParks(waits, { maxParks, week }) {
 	if (!Number.isInteger(maxParks) || maxParks < 1) throw new Error('maxParks must be a whole number of at least 1');
-	/** @type {Map<string, ParkRef>} */
-	const parks = new Map();
-	for (const w of waits) {
-		if (w.state === 'held' && w.park_built) parks.set(key(w), { region: w.region, park: w.park });
-	}
-	const sorted = [...parks.values()].sort((a, b) => key(a).localeCompare(key(b)));
-	const take = Math.min(maxParks, sorted.length);
-	const start = sorted.length === 0 ? 0 : (week * maxParks) % sorted.length;
-	const rechecked = Array.from({ length: take }, (_, i) => sorted[(start + i) % sorted.length]);
-	const taken = new Set(rechecked.map(key));
 	return {
-		rechecked,
-		deferred: sorted.filter((p) => !taken.has(key(p))),
+		...weekWindow([...parksWithHeldCourse(waits).values()], { maxParks, week }),
 		notRechecked: waits
 			.filter((w) => w.state === 'unbuilt')
 			.map((w) => ({
@@ -112,6 +139,24 @@ export function selectParks(waits, { maxParks, week }) {
 				why: w.park_built ? 'unbuilt course: nothing to rebuild until it is scouted into park.json' : 'unbuilt park: no catalogue folder to rebuild',
 			})),
 	};
+}
+
+/**
+ * The parks with no held course one run re-checks, to find a live course that
+ * would now fail. They are a second window with a cap of its own, so the
+ * parks with a held course keep every one of their places: a park is in
+ * exactly one of the two lists, and moves to the other when its last wait
+ * clears or its first is recorded. `maxParks` may be 0, which takes none.
+ *
+ * @param {ParkRef[]} builtParks every park with a manifest
+ * @param {ListedWait[]} waits
+ * @param {{ maxParks: number, week: number }} opts
+ * @returns {{ rechecked: ParkRef[], deferred: ParkRef[] }}
+ */
+export function selectLiveParks(builtParks, waits, { maxParks, week }) {
+	if (!Number.isInteger(maxParks) || maxParks < 0) throw new Error('maxParks must be a whole number of at least 0');
+	const held = parksWithHeldCourse(waits);
+	return weekWindow(builtParks.filter((p) => !held.has(key(p))), { maxParks, week });
 }
 
 /**
@@ -291,8 +336,8 @@ export function liveFailuresText(failures) {
 export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot, build }) {
 	const where = key(ref);
 	fs.cpSync(parkDir, workDir, { recursive: true });
-	const waitsText = fs.readFileSync(path.join(parkDir, WAITS_FILE), 'utf8');
-	const waits = parseWaits(waitsText, `${where}/${WAITS_FILE}`, 'park');
+	const waitsText = readIfExists(path.join(parkDir, WAITS_FILE));
+	const waits = waitsText === null ? [] : parseWaits(waitsText, `${where}/${WAITS_FILE}`, 'park');
 	/** @type {WaitsManifest} */
 	const oldManifest = JSON.parse(fs.readFileSync(path.join(parkDir, 'manifest.json'), 'utf8'));
 
@@ -321,6 +366,7 @@ export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot,
 	const newManifest = JSON.parse(manifestText);
 	const outcome = classifyPark(ref, oldManifest, newManifest, waits);
 	if (!shouldWritePark(outcome)) return { outcome, files: null };
+	if (waitsText === null) throw new Error(`${where}: a held course now passes and the park has no ${WAITS_FILE} to clear it in`);
 
 	const newWaitsText = updatedWaitsText(waitsText, outcome, today);
 	const problems = reconcileParkWaits(parseWaits(newWaitsText, `${where}/${WAITS_FILE}`, 'park'), newManifest, where);
@@ -335,6 +381,7 @@ export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot,
  * @param {{
  *   generatedAt: string,
  *   selection: ReturnType<typeof selectParks>,
+ *   liveSelection: ReturnType<typeof selectLiveParks>,
  *   outcomes: ParkOutcome[],
  *   written: ParkRef[],
  *   liveFailuresCleared: RecheckReport['live_failures_cleared'],
@@ -343,13 +390,16 @@ export async function recheckPark({ ref, parkDir, workDir, today, fetchSnapshot,
  * }} run
  * @returns {RecheckReport}
  */
-export function buildReport({ generatedAt, selection, outcomes, written, liveFailuresCleared, liveFailuresChanged, errors }) {
+export function buildReport({ generatedAt, selection, liveSelection, outcomes, written, liveFailuresCleared, liveFailuresChanged, errors }) {
 	return {
 		generated_at: generatedAt,
 		changed: written.length > 0 || liveFailuresChanged,
 		parks_with_held_courses: selection.rechecked.length + selection.deferred.length,
 		rechecked: selection.rechecked,
 		deferred: selection.deferred,
+		parks_without_held_courses: liveSelection.rechecked.length + liveSelection.deferred.length,
+		live_rechecked: liveSelection.rechecked,
+		live_deferred: liveSelection.deferred,
 		written,
 		newly_passes: outcomes.flatMap((o) => o.newly_passes),
 		still_held: outcomes.flatMap((o) => o.still_held),
@@ -375,6 +425,7 @@ export function reportMarkdown(report) {
 		'The weekly re-check rebuilt each park below from fresh OpenStreetMap and elevation data and ran the go-live gate (issue #1648).',
 		'',
 		`Rechecked ${report.rechecked.length} of ${report.parks_with_held_courses} parks with a held course; ${report.deferred.length} wait for a later run.`,
+		`Rechecked ${report.live_rechecked.length} of ${report.parks_without_held_courses} parks with no held course, for a live course that would now fail; ${report.live_deferred.length} wait for a later run.`,
 		'',
 		'## Courses that now pass',
 		'',
