@@ -109,6 +109,9 @@ import '../route_voice.dart';
 import '../turn_guide.dart' show kAtTurnM;
 import '../route_progress_text.dart';
 import '../typed_decimal.dart';
+import '../watch_park_courses.dart' show WatchParkCourses;
+import 'park_courses_screen.dart' show loadParkCourseRoute;
+import 'public_route_screen.dart' show publicRouteStartTarget;
 import '../watch_settings.dart';
 import '../web_base_url.dart';
 import '../widgets/idle_setup_chip.dart';
@@ -1635,11 +1638,50 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return (lat, lng) => readNearbyCourses(api, lat, lng);
   }
 
-  /// The chip's "Run it": the course page's Run this course.
+  bool _nearbyCourseLoading = false;
+
+  /// The chip's "Run it": reads the course's route as the course page's Run
+  /// this course does and follows it. Start never waits on the read: a run
+  /// started while it loads follows the course when it lands, in the
+  /// countdown or the recording ([_setFollowedRoute] takes all three), so a
+  /// course the runner chose is not dropped in silence. A failure says so,
+  /// with Retry.
   Future<void> _runNearbyCourse(cm.ParkCourseListing course) async {
-    final run = _glanceCourses?.run;
-    if (run == null || !mounted) return;
-    await run(context, course);
+    final api = widget.apiClient;
+    final routeId = course.course.routeId;
+    if (api == null || routeId == null || _nearbyCourseLoading) return;
+    _nearbyCourseLoading = true;
+    try {
+      final viewable = await loadParkCourseRoute(api, routeId);
+      final route = viewable?.route;
+      if (viewable == null || route == null || viewable.waypoints.length < 2) {
+        throw StateError('course route $routeId has no line to follow');
+      }
+      if (!mounted) return;
+      final running = _state == _ScreenState.idle ||
+          _state == _ScreenState.countdown ||
+          _state == _ScreenState.recording ||
+          _state == _ScreenState.paused;
+      // Another route or a race chosen meanwhile is the runner's later word.
+      if (!running || _selectedRoute != null || _raceCourse != null) return;
+      unawaited(WatchParkCourses().courseNavigated(course));
+      _setFollowedRoute(publicRouteStartTarget(route, viewable.waypoints));
+    } catch (e) {
+      debugPrint('nearby course load failed: $e');
+      if (!mounted) return;
+      if (_state == _ScreenState.idle) {
+        showTopBanner(
+          context,
+          _l10n.parksRunThisCourseFailed,
+          actionLabel: _l10n.errorStateRetry,
+          onAction: () => _runNearbyCourse(course),
+        );
+      } else {
+        _showRunNotice(_l10n.parksRunThisCourseFailed);
+      }
+    } finally {
+      _nearbyCourseLoading = false;
+    }
   }
 
   /// The stored walk to the followed course's start line, for the map.

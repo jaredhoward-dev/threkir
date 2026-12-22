@@ -138,6 +138,9 @@ class _LiveApi extends ApiClient {
 class _CourseApi extends _LiveApi {
   final List<String> routeReads = [];
 
+  /// Holds the route read open until completed, as a slow network would.
+  Completer<void>? routeGate;
+
   @override
   Future<List<cm.ParkCourseListing>> fetchParkCoursesStartingIn({
     required double minLat,
@@ -188,6 +191,7 @@ class _CourseApi extends _LiveApi {
   Future<({cm.Route? route, String? ownerId})> fetchRouteById(
       String routeId) async {
     routeReads.add(routeId);
+    await routeGate?.future;
     return (route: _loop, ownerId: userId);
   }
 }
@@ -1168,29 +1172,80 @@ void main() {
   });
 
   // Issue #1661: near a start line the page offers the course, and only the
-  // tap chooses it, through the course page's Run this course.
-  testWidgets('the nearby course chip hands its course to Run this course',
-      (tester) async {
-    addTearDown(() => pendingArmRunWithRoute.value = null);
-    final api = _CourseApi();
-    await pumpRunScreen(tester, api: api);
+  // tap chooses it.
+  group('the nearby course chip', () {
     const chip = ValueKey('pre-run-nearby-chip');
-    await pumpUntil(tester, () => geolocator._positions?.hasListener == true,
-        describe: 'the idle page listening for fixes');
-    geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
-    await pumpUntil(tester, () => find.byKey(chip).evaluate().isNotEmpty,
-        describe: 'the nearby course chip');
-    expect(find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
-        findsOneWidget);
-    expect(api.routeReads, isEmpty);
-    expect(pendingArmRunWithRoute.value, isNull);
+    const loading = ValueKey('pre-run-nearby-loading');
 
-    await tester.tap(find.byKey(chip));
-    await pumpUntil(tester, () => pendingArmRunWithRoute.value != null,
-        describe: 'the course handed to the recorder');
-    expect(api.routeReads, [_loop.id]);
-    expect(pendingArmRunWithRoute.value?.id, _loop.id);
-    await unmount(tester);
+    Future<void> showChip(WidgetTester tester) async {
+      await pumpUntil(tester, () => geolocator._positions?.hasListener == true,
+          describe: 'the idle page listening for fixes');
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      await pumpUntil(tester, () => find.byKey(chip).evaluate().isNotEmpty,
+          describe: 'the nearby course chip');
+    }
+
+    testWidgets('follows its course on a tap, and not before', (tester) async {
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final api = _CourseApi();
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+      expect(
+          find.descendant(of: find.byKey(chip), matching: find.text('Run it')),
+          findsOneWidget);
+      expect(api.routeReads, isEmpty);
+      expect(followedName(tester), isNull);
+
+      await tester.tap(find.byKey(chip));
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed');
+      expect(api.routeReads, [_loop.id]);
+      expect(followedName(tester), 'River loop');
+      expect(find.byKey(chip), findsNothing);
+      expect(pendingArmRunWithRoute.value, isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('shows it is loading and takes no second tap', (tester) async {
+      final api = _CourseApi()..routeGate = Completer<void>();
+      await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(find.byKey(loading), findsOneWidget);
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      expect(api.routeReads, [_loop.id]);
+
+      api.routeGate!.complete();
+      await pumpUntil(tester, () => followedName(tester) != null,
+          describe: 'the course followed');
+      expect(api.routeReads, [_loop.id]);
+      await unmount(tester);
+    });
+
+    testWidgets('Start pressed while the course loads: the run starts at '
+        'once and follows the course when it lands', (tester) async {
+      final api = _CourseApi()..routeGate = Completer<void>();
+      final store = await pumpRunScreen(tester, api: api);
+      await showChip(tester);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await reachRecording(tester);
+      expect(runRecordingActive.value, isTrue,
+          reason: 'Start does not wait on the course read');
+
+      api.routeGate!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await finishRecording(tester, store);
+      expect(store.captured.last.routeId, _loop.id);
+      await unmount(tester);
+    });
   });
 }
 
