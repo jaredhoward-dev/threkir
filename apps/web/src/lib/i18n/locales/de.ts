@@ -9028,6 +9028,7 @@ export const messages = {
 	"oauthConsent.sendsTo": "Nach deiner Antwort geht es zurück zu {host}.",
 	"oauthConsent.checkHost": "Erlaube das nur, wenn du die Verbindung selbst bei {host} gestartet hast.",
 	"oauthConsent.mismatch": "Diese App nennt sich {name}, schickt dich aber zu {host}, und das ist nicht die Adresse von {name}. Lehne ab, wenn du dir nicht sicher bist.",
+	"oauthConsent.unconfirmed": "Threkir kann nicht bestätigen, dass {host} zu {name} gehört. Erlaube das nur, wenn du die Verbindung gerade selbst in {name} gestartet hast.",
 	"oauthConsent.signedInAs": "Angemeldet als {email}",
 	"oauthConsent.readHeading": "Dein Training lesen und nur das unten Aufgeführte ändern",
 	"oauthConsent.canHeading": "Sichtbar für die App",

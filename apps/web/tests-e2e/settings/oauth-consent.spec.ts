@@ -49,13 +49,13 @@ async function skipOnboarding(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Skip onboarding' }).click();
 }
 
-async function registerClient(): Promise<string> {
+async function registerClient(name = 'Consent e2e client'): Promise<string> {
 	const { url, anonKey } = loadSupabaseEnv();
 	const res = await fetch(`${url}/auth/v1/oauth/clients/register`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', apikey: anonKey },
 		body: JSON.stringify({
-			client_name: 'Consent e2e client',
+			client_name: name,
 			redirect_uris: [CALLBACK],
 			grant_types: ['authorization_code', 'refresh_token'],
 			response_types: ['code'],
@@ -66,12 +66,12 @@ async function registerClient(): Promise<string> {
 	return ((await res.json()) as { client_id: string }).client_id;
 }
 
-async function startAuthorization(): Promise<string> {
+async function startAuthorization(client = clientId): Promise<string> {
 	const { url, anonKey } = loadSupabaseEnv();
 	const verifier = b64url(randomBytes(32));
 	const q = new URLSearchParams({
 		response_type: 'code',
-		client_id: clientId,
+		client_id: client,
 		redirect_uri: CALLBACK,
 		code_challenge: b64url(createHash('sha256').update(verifier).digest()),
 		code_challenge_method: 'S256',
@@ -114,6 +114,20 @@ test.describe('OAuth consent and connected apps', () => {
 		await page.goto(`/oauth/consent?authorization_id=${crypto.randomUUID()}`);
 		await expect(page.getByTestId('oauth-consent-error')).toHaveAttribute('data-failure', 'gone');
 		await expect(page.getByTestId('oauth-consent-approve')).toHaveCount(0);
+		await ctx.close();
+	});
+
+	test('a borrowed brand name is warned about, and one we cannot check says so', async ({ browser }) => {
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		const page = await ctx.newPage();
+		for (const [name, shown, hidden] of [
+			['ChatGPT', 'oauth-consent-mismatch', 'oauth-consent-unconfirmed'],
+			['Grok', 'oauth-consent-unconfirmed', 'oauth-consent-mismatch'],
+		] as const) {
+			await page.goto(`/oauth/consent?authorization_id=${await startAuthorization(await registerClient(name))}`);
+			await expect(page.getByTestId(shown)).toContainText('connector.example');
+			await expect(page.getByTestId(hidden)).toHaveCount(0);
+		}
 		await ctx.close();
 	});
 

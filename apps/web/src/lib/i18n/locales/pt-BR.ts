@@ -9027,6 +9027,7 @@ export const messages = {
 	"oauthConsent.sendsTo": "Depois de responder, você volta para {host}.",
 	"oauthConsent.checkHost": "Só permita se você começou a conexão em {host}.",
 	"oauthConsent.mismatch": "Este app se apresenta como {name}, mas envia você para {host}, que não é o endereço de {name}. Recuse, a menos que tenha certeza.",
+	"oauthConsent.unconfirmed": "O Threkir não consegue confirmar que {host} pertence a {name}. Só permita se você acabou de começar a conexão em {name}.",
 	"oauthConsent.signedInAs": "Conectado como {email}",
 	"oauthConsent.readHeading": "Ler seu treino e alterar apenas o que está listado abaixo",
 	"oauthConsent.canHeading": "Pode ver",

@@ -7,6 +7,7 @@ import {
 	CONSENT_FAILURE_COPY,
 	TRAINING_READ,
 	answerConsentRequest,
+	checkNameHost,
 	classifyConsentError,
 	connectorAge,
 	consentFailureOf,
@@ -15,7 +16,6 @@ import {
 	groupConnectedApps,
 	revokeConnectedAppGroup,
 	loadConsentRequest,
-	nameHostMismatch,
 	redirectHost,
 	retryable,
 	revokeConnectedApp,
@@ -72,14 +72,105 @@ test('the redirect host is shown for https and loopback http only', () => {
 	assert.equal(isFollowableRedirect('data:text/html,hi'), false);
 });
 
-test('a client named for a brand but sent elsewhere is flagged', () => {
-	assert.equal(nameHostMismatch('Claude', 'claude.ai'), false);
-	assert.equal(nameHostMismatch('Claude', 'www.claude.ai'), false);
-	assert.equal(nameHostMismatch('Anthropic Claude', 'claude.com'), false);
-	assert.equal(nameHostMismatch('Claude Code', 'localhost:33418'), false);
-	assert.equal(nameHostMismatch('Claude', 'claude.ai.evil.example'), true);
-	assert.equal(nameHostMismatch('claude', 'notclaude.ai'), true);
-	assert.equal(nameHostMismatch('My running bot', 'bot.example'), false);
+// The addresses each app documents, with their sources, are in
+// docs/features/web_app_auth.md § Which apps can sign in.
+test('the page follows every connected app back to its documented address', () => {
+	for (const [uri, host] of [
+		['https://claude.ai/api/mcp/auth_callback', 'claude.ai'],
+		['https://chatgpt.com/connector/oauth/some-callback-id', 'chatgpt.com'],
+		['https://chatgpt.com/connector_platform_oauth_redirect', 'chatgpt.com'],
+		['https://www.cursor.com/agents/mcp/oauth/callback', 'www.cursor.com'],
+		['http://localhost:8787/callback', 'localhost:8787'],
+	]) {
+		assert.equal(redirectHost(uri), host);
+		assert.equal(isFollowableRedirect(`${uri}?code=c&state=s`), true, uri);
+	}
+});
+
+type HostCase = [name: string, host: string, want: ReturnType<typeof checkNameHost>];
+
+const checkAll = (cases: HostCase[]) => {
+	for (const [name, host, want] of cases) assert.equal(checkNameHost(name, host), want, `${name} at ${host}`);
+};
+
+test('a client named for Claude is trusted only at a host Claude owns', () => {
+	checkAll([
+		['Claude', 'claude.ai', 'ok'],
+		['Claude', 'www.claude.ai', 'ok'],
+		['Anthropic Claude', 'claude.com', 'ok'],
+		['Claude Code', 'localhost:33418', 'ok'],
+		['Claude', 'claude.ai.evil.example', 'mismatch'],
+		['claude', 'notclaude.ai', 'mismatch'],
+		['Claude', 'chatgpt.com', 'mismatch'],
+		['My running bot', 'bot.example', 'ok'],
+	]);
+});
+
+test('a client named for ChatGPT is trusted only at chatgpt.com', () => {
+	checkAll([
+		['ChatGPT', 'chatgpt.com', 'ok'],
+		['ChatGPT by OpenAI', 'chatgpt.com', 'ok'],
+		['ChatGPT', 'localhost:1455', 'ok'],
+		['ChatGPT', 'chatgpt.com.evil.example', 'mismatch'],
+		['ChatGPT', 'notchatgpt.com', 'mismatch'],
+		['ChatGPT by OpenAI', 'evil.example', 'mismatch'],
+		// OpenAI documents ChatGPT's addresses, not every OpenAI product's.
+		['OpenAI', 'chatgpt.com', 'ok'],
+		['OpenAI', 'evil.example', 'unconfirmed'],
+	]);
+});
+
+test('a client named for Grok is confirmed only where xAI documents a return address', () => {
+	checkAll([
+		['Grok Build', 'www.cursor.com', 'ok'],
+		['Grok Build', 'localhost:8787', 'ok'],
+		['Grok', '127.0.0.1:8787', 'ok'],
+		['Grok', 'grok.com', 'unconfirmed'],
+		['Grok', 'evil.example', 'unconfirmed'],
+		['xAI', 'x.ai.evil.example', 'unconfirmed'],
+		['x.ai connector', 'evil.example', 'unconfirmed'],
+		['Grok', 'www.cursor.com.evil.example', 'unconfirmed'],
+	]);
+});
+
+test('a brand name is read as the eye reads it: case, spacing, accents and lookalikes', () => {
+	const E = 'evil.example';
+	checkAll([
+		['CLAUDE', E, 'mismatch'],
+		['C l a u d e', E, 'mismatch'],
+		['Cla-ude', E, 'mismatch'],
+		['Cláude', E, 'mismatch'],
+		['CIaude', E, 'mismatch'],
+		['\u0421l\u0430ude', E, 'mismatch'],
+		['\uFF23\uFF4C\uFF41\uFF55\uFF44\uFF45', E, 'mismatch'],
+		['Chat GPT', E, 'mismatch'],
+		['Chat\u0420T ChatG\u0420T', E, 'mismatch'],
+		['C\u0397ATGPT', E, 'mismatch'],
+		['OpenAl', E, 'unconfirmed'],
+		['0pen AI', E, 'unconfirmed'],
+		['Gr0k', E, 'unconfirmed'],
+		['SuperGrok', E, 'unconfirmed'],
+		['G r o k', E, 'unconfirmed'],
+	]);
+});
+
+test('an ordinary name that only contains a brand by accident is not judged', () => {
+	checkAll([
+		['Open Air Runners', 'club.example', 'ok'],
+		['OpenAir', 'club.example', 'ok'],
+		['ngrok tunnel', 'club.example', 'ok'],
+		['Max AI Coach', 'club.example', 'ok'],
+		['Big Rokka', 'club.example', 'ok'],
+		['Taxaid', 'club.example', 'ok'],
+	]);
+});
+
+test('a name claiming two brands is trusted at either and flagged anywhere else', () => {
+	checkAll([
+		['Claude and ChatGPT', 'chatgpt.com', 'ok'],
+		['Claude and ChatGPT', 'claude.ai', 'ok'],
+		['Grok and ChatGPT', 'evil.example', 'mismatch'],
+	]);
 });
 
 function fakeClient(oauth: Partial<OAuthServerClient['auth']['oauth']>): OAuthServerClient {

@@ -9023,6 +9023,7 @@ export const messages = {
 	"oauthConsent.sendsTo": "回答すると{host}に戻ります。",
 	"oauthConsent.checkHost": "{host}から接続を始めた場合のみ許可してください。",
 	"oauthConsent.mismatch": "このアプリは{name}と名乗っていますが、{name}のアドレスではない{host}に移動します。確信がない限り拒否してください。",
+	"oauthConsent.unconfirmed": "Threkirは、{host}が{name}のものであることを確認できません。ご自身で{name}から接続を始めたばかりの場合のみ許可してください。",
 	"oauthConsent.signedInAs": "{email}でログイン中",
 	"oauthConsent.readHeading": "トレーニングの閲覧と、下記の項目のみの変更",
 	"oauthConsent.canHeading": "閲覧できるもの",
