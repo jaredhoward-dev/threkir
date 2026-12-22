@@ -15218,26 +15218,28 @@ export async function fetchGymRoutineDetail(id: string): Promise<GymRoutineDetai
 		.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, last_modified_at, created_at, is_official')
 		.eq('id', id)
 		.maybeSingle();
-	if (!rErr && base) {
+	if (rErr) {
+		// "Not found" is a claim only an answered read can make; the editor
+		// offers to save a copy on the strength of it. 22P02 is an id that is
+		// not a uuid, which nothing can be stored under.
+		if (rErr.code === '22P02') return null;
+		throw dbError(rErr);
+	}
+	if (base) {
 		routine = base;
 	} else {
-		const { data: pub } = await supabase
+		const { data: pub, error: pErr } = await supabase
 			.from('public_gym_routines')
 			.select('id, author_id, club_id, is_public_template, title, notes, exercise_count, created_at')
 			.eq('id', id)
 			.maybeSingle();
+		if (pErr) throw dbError(pErr);
 		if (pub) {
 			const p = pub as Omit<GymRoutineSummary, 'last_modified_at'>;
 			routine = { ...p, last_modified_at: p.created_at };
 		}
 	}
-	if (!routine) {
-		// "Not found" is a claim only an answered read can make; the editor
-		// offers to save a copy on the strength of it. 22P02 is an id that is
-		// not a uuid, which nothing can be stored under.
-		if (rErr && rErr.code !== '22P02') throw dbError(rErr);
-		return null;
-	}
+	if (!routine) return null;
 	const { data: exRows, error: eErr } = await supabase
 		.from(TABLES.gym_routine_exercises)
 		.select(
@@ -15484,8 +15486,14 @@ export async function updateGymRoutine(
 /// Logged gym_workouts are untouched (the plan→log link is a metadata string,
 /// not an FK).
 export async function deleteGymRoutine(id: string): Promise<void> {
-	const { error } = await supabase.from(TABLES.gym_routines).delete().eq('id', id);
+	// Row security answers a delete it refuses with success and no rows.
+	const { data, error } = await supabase
+		.from(TABLES.gym_routines)
+		.delete()
+		.eq('id', id)
+		.select('id');
 	if (error) throw dbError(error);
+	if (data.length === 0) throw new Error('delete_gym_routine_refused');
 }
 
 // --- Nutrition: food_log + body_metrics (Phase 4 multi-modal) ---

@@ -14446,6 +14446,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymRoutineDeleted => 'Routine gelöscht';
 
   @override
+  String get gymRoutineDeleteFailed =>
+      'Diese Routine konnte nicht gelöscht werden.';
+
+  @override
   String get gymRoutineCreated => 'Routine gespeichert';
 
   @override
@@ -15469,6 +15473,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gymDraftResume => 'Fortsetzen';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Diese Routine wurde geändert, seit du angefangen hast';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Beim Fortsetzen würden diese Sätze unter den falschen Übungen landen. Speichere sie so, wie sie sind, und starte die Routine dann neu.';
 
   @override
   String get gymDraftSave => 'So speichern';

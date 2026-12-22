@@ -22137,6 +22137,12 @@ abstract class AppLocalizations {
   /// **'Routine deleted'**
   String get gymRoutineDeleted;
 
+  /// Banner when the server kept a gym routine it was asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete this routine.'**
+  String get gymRoutineDeleteFailed;
+
   /// No description provided for @gymRoutineCreated.
   ///
   /// In en, this message translates to:
@@ -23798,6 +23804,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resume'**
   String get gymDraftResume;
+
+  /// Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed
+  ///
+  /// In en, this message translates to:
+  /// **'This routine changed since you started'**
+  String get gymDraftRoutineChangedTitle;
+
+  /// Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave
+  ///
+  /// In en, this message translates to:
+  /// **'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.'**
+  String get gymDraftRoutineChangedBody;
 
   /// Resume-card action keeping the draft's logged sets as a finished workout without resuming
   ///

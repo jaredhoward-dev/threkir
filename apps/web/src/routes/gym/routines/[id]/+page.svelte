@@ -34,6 +34,7 @@
 
 	const back = smartBack();
 	const routineId = $derived(page.params.id ?? '');
+	let viewerRunsClub = $state(false);
 	const isOwner = $derived(!!detail && !!auth.user && detail.routine.author_id === auth.user.id);
 
 	async function load() {
@@ -53,6 +54,18 @@
 			return;
 		} finally {
 			loading = false;
+		}
+		viewerRunsClub = false;
+		const clubId = detail?.routine.club_id;
+		if (clubId && detail?.routine.author_id !== auth.user?.id) {
+			// The two people the delete policies admit are the author and an admin
+			// of the club that owns the template.
+			try {
+				const club = (await fetchMyClubs()).find((c) => c.id === clubId);
+				viewerRunsClub = club?.viewer_role === 'owner' || club?.viewer_role === 'admin';
+			} catch (e) {
+				console.warn('club role for the delete control failed', e);
+			}
 		}
 		// Only the author of a personal (non-club) routine with at least one
 		// admin club sees the publish-as-template control.
@@ -114,6 +127,7 @@
 			goto('/gym/routines');
 		} catch (e) {
 			console.error('routine delete failed', e);
+			confirmingDelete = false;
 			showToast(t('gym.routine.deleteFailed'), 'error');
 		}
 	}
@@ -202,13 +216,15 @@
 						{t('gym.edit')}
 					</a>
 				{/if}
-				<button
-					class="btn btn-danger"
-					onclick={() => (confirmingDelete = true)}
-					data-testid="routine-delete"
-				>
-					{t('gym.routine.delete')}
-				</button>
+				{#if isOwner || viewerRunsClub}
+					<button
+						class="btn btn-danger"
+						onclick={() => (confirmingDelete = true)}
+						data-testid="routine-delete"
+					>
+						{t('gym.routine.delete')}
+					</button>
+				{/if}
 			{/snippet}
 		</PageHeader>
 

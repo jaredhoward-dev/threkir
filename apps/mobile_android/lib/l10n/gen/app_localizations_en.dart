@@ -14304,6 +14304,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymRoutineDeleted => 'Routine deleted';
 
   @override
+  String get gymRoutineDeleteFailed => 'Couldn’t delete this routine.';
+
+  @override
   String get gymRoutineCreated => 'Routine saved';
 
   @override
@@ -15324,6 +15327,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymDraftResume => 'Resume';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'This routine changed since you started';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.';
 
   @override
   String get gymDraftSave => 'Save as is';

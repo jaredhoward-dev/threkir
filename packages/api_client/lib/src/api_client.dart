@@ -129,6 +129,15 @@ class DistanceRecomputeRefused implements Exception {
   @override
   String toString() => 'DistanceRecomputeRefused(${reason.name})';
 }
+/// The server kept a gym routine it was asked to delete, because it is not
+/// this user's to delete.
+class GymRoutineDeleteRefused implements Exception {
+  const GymRoutineDeleteRefused(this.routineId);
+  final String routineId;
+  @override
+  String toString() => 'GymRoutineDeleteRefused($routineId)';
+}
+
 
 class ApiClient {
   /// Custom-scheme deep link GoTrue redirects the signup-confirmation /
@@ -9845,8 +9854,23 @@ class ApiClient {
   /// Delete a routine; exercises + sets cascade via FK (migration
   /// 20270101_001). Logged gym_workouts are untouched (the plan→log link is a
   /// metadata string, not an FK).
+  ///
+  /// Row security answers a delete it refuses with success and no rows, so an
+  /// empty answer is checked: a routine still there throws
+  /// [GymRoutineDeleteRefused], and one already gone is what was asked for.
   Future<void> deleteGymRoutine(String id) async {
-    await _client.from(GymRoutineRow.table).delete().eq(GymRoutineRow.colId, id);
+    final removed = await _client
+        .from(GymRoutineRow.table)
+        .delete()
+        .eq(GymRoutineRow.colId, id)
+        .select(GymRoutineRow.colId);
+    if (removed.isNotEmpty) return;
+    final still = await _client
+        .from(GymRoutineRow.table)
+        .select(GymRoutineRow.colId)
+        .eq(GymRoutineRow.colId, id)
+        .maybeSingle();
+    if (still != null) throw GymRoutineDeleteRefused(id);
   }
 
   /// Club-owned gym routines published as templates (`gym_routines.club_id`

@@ -6820,6 +6820,7 @@ export const messages = {
 	"gym.routine.editor.goneTitle": "Esta rotina foi eliminada enquanto a editava",
 	"gym.routine.editor.goneBody": "Nada do que escreveu se perdeu. Pode guardar como uma nova rotina.",
 	"gym.routine.editor.saveAsNew": "Guardar como nova rotina",
+	"gym.routine.editor.unfinished": "Tem um treino inacabado desta rotina, com {sets, plural, one {# série registada} other {# séries registadas}}. Termine-o ou guarde-o como está antes de mudar a rotina: um telemóvel com uma versão antiga da app colocaria essas séries nos exercícios errados.",
 	"gym.routine.saveAsRoutine": "Guardar como rotina",
 	"gym.routine.repeatLast": "Repetir o último",
 	"gym.routine.targetRepsMax": "a",

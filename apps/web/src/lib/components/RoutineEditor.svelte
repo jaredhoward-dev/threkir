@@ -206,6 +206,8 @@
 			exercises: buildRoutineExercises(exercises, weightFormat),
 		};
 		saving = true;
+		// Run once `saving` is cleared: the guard holds any navigation until then.
+		let leave: (() => void) | undefined;
 		try {
 			if (existing && baseModifiedAt !== null && conflict?.kind !== 'gone') {
 				const result = await updateGymRoutine(existing.routine.id, baseModifiedAt, input);
@@ -220,12 +222,12 @@
 				conflict = null;
 				showToast(t('gym.routine.created'));
 				dirty.rebaseline();
-				onupdated?.();
+				leave = onupdated;
 			} else {
 				const routine = await createGymRoutine(input);
 				showToast(t('gym.routine.created'));
 				dirty.rebaseline();
-				oncreated?.(routine.id);
+				leave = () => oncreated?.(routine.id);
 			}
 		} catch (e) {
 			console.error('routine save failed', e);
@@ -233,6 +235,7 @@
 		} finally {
 			saving = false;
 		}
+		leave?.();
 	}
 </script>
 
@@ -242,451 +245,459 @@
 	{/each}
 </datalist>
 
-<UnsavedChangesGuard isDirty={dirty.isDirty} />
+<UnsavedChangesGuard isDirty={dirty.isDirty} isBusy={() => saving} />
 
-<div class="editor-form routine-editor" bind:this={form}>
-	{#if existing}
-		<p class="edit-note" data-testid="routine-edit-note">
-			{t('gym.routine.editor.loggedKept')}
-			{#if existing.routine.club_id || existing.routine.is_public_template}
-				{t('gym.routine.editor.sharedNote')}
-			{/if}
-		</p>
-	{/if}
-	<p class="visually-hidden" role="status">{moveNotice}</p>
-	<div class="field">
-		<label>
-			<span class="section-label">{t('gym.routine.editor.titleLabel')}</span>
-			<input
-				class="text-input"
-				type="text"
-				bind:value={title}
-				maxlength="120"
-				placeholder={t('gym.routine.editor.titlePlaceholder')}
-				data-testid="routine-title"
-				aria-describedby="{uid}-title-hint"
-			/>
-		</label>
-		<span class="field-hint" id="{uid}-title-hint">{t('gym.routine.editor.titleHint')}</span>
-	</div>
-
-	{#each exercises as ex, ei (ei)}
-		<div class="exercise-block item-card" data-testid="routine-exercise">
-			<div class="exercise-head">
+<div class="editor-form routine-editor" bind:this={form} aria-busy={saving}>
+	<!-- Disabled whole while a save or a reload is out: whatever is typed then
+	     would be marked saved, or replaced, without having been sent. -->
+	<fieldset class="fields" disabled={saving}>
+		{#if existing}
+			<p class="edit-note" data-testid="routine-edit-note">
+				{t('gym.routine.editor.loggedKept')}
+				{#if existing.routine.club_id || existing.routine.is_public_template}
+					{t('gym.routine.editor.sharedNote')}
+				{/if}
+			</p>
+		{/if}
+		<p class="visually-hidden" role="status">{moveNotice}</p>
+		<div class="field">
+			<label>
+				<span class="section-label">{t('gym.routine.editor.titleLabel')}</span>
 				<input
 					class="text-input"
 					type="text"
-					list="routine-exercise-names"
+					bind:value={title}
 					maxlength="120"
-					bind:value={exercises[ei].name}
-					placeholder={t('gym.editor.exercisePlaceholder')}
-					aria-label={t('gym.editor.exercisePlaceholder')}
-					data-testid="routine-exercise-name"
-					aria-describedby="{uid}-exercise-hint"
+					placeholder={t('gym.routine.editor.titlePlaceholder')}
+					data-testid="routine-title"
+					aria-describedby="{uid}-title-hint"
 				/>
-				<button
-					class="icon-btn"
-					type="button"
-					data-move="-1"
-					onclick={() => move(ei, -1)}
-					disabled={ei === 0}
-					aria-label={t('gym.routine.editor.moveUp')}
-					data-testid="routine-move-up"
-				>
-					<span class="material-symbols" aria-hidden="true">arrow_upward</span>
-				</button>
-				<button
-					class="icon-btn"
-					type="button"
-					data-move="1"
-					onclick={() => move(ei, 1)}
-					disabled={ei === exercises.length - 1}
-					aria-label={t('gym.routine.editor.moveDown')}
-					data-testid="routine-move-down"
-				>
-					<span class="material-symbols" aria-hidden="true">arrow_downward</span>
-				</button>
-				<button
-					class="icon-btn"
-					type="button"
-					onclick={() => removeExercise(ei)}
-					aria-label={t('gym.editor.removeExercise')}
-				>
-					<span class="material-symbols" aria-hidden="true">close</span>
-				</button>
-			</div>
-			{#if ei === 0}
-				<span class="field-hint" id="{uid}-exercise-hint">{t('gym.routine.exerciseNameHint')}</span>
-			{/if}
+			</label>
+			<span class="field-hint" id="{uid}-title-hint">{t('gym.routine.editor.titleHint')}</span>
+		</div>
 
-			<div class="field inline-field">
-				<label>
-					<span class="section-label">{t('gym.routine.modality')}</span>
-					<select
+		{#each exercises as ex, ei (ei)}
+			<div class="exercise-block item-card" data-testid="routine-exercise">
+				<div class="exercise-head">
+					<input
 						class="text-input"
-						bind:value={exercises[ei].modality}
-						data-testid="routine-modality"
-						aria-describedby="{uid}-modality-hint"
+						type="text"
+						list="routine-exercise-names"
+						maxlength="120"
+						bind:value={exercises[ei].name}
+						placeholder={t('gym.editor.exercisePlaceholder')}
+						aria-label={t('gym.editor.exercisePlaceholder')}
+						data-testid="routine-exercise-name"
+						aria-describedby="{uid}-exercise-hint"
+					/>
+					<button
+						class="icon-btn"
+						type="button"
+						data-move="-1"
+						onclick={() => move(ei, -1)}
+						disabled={ei === 0}
+						aria-label={t('gym.routine.editor.moveUp')}
+						data-testid="routine-move-up"
 					>
-						{#each MODALITIES as md (md)}
-							<option value={md}>{modalityLabel(md)}</option>
-						{/each}
-					</select>
-				</label>
-				{#if ei === 0}
-					<span class="field-hint" id="{uid}-modality-hint">{t('gym.routine.modalityHint')}</span>
-				{/if}
-			</div>
-
-			<div class="set-scroll">
-				<div class="set-head" class:wr={ex.modality === 'weight_reps'}>
-					<span class="section-label set-cap">{t('gym.routine.setType')}</span>
-					{#if ex.modality === 'weight_reps' || ex.modality === 'bodyweight_reps'}
-						<span class="section-label set-cap">{t('gym.routine.targetReps')}</span>
-					{:else if ex.modality === 'time'}
-						<span class="section-label set-cap">{t('gym.routine.targetDuration')}</span>
-					{:else}
-						<span class="section-label set-cap">{t('gym.routine.targetDistance')}</span>
-					{/if}
-					{#if ex.modality === 'weight_reps'}
-						<span class="section-label set-cap"
-							>{t('gym.routine.targetWeight', { unit: weightUnitLabel() })}</span
-						>
-					{/if}
-					<span class="section-label set-cap">{t('gym.routine.restLabel')}</span>
-					<span class="section-label set-cap"><MetricLabel metric="rpe" /></span>
-					<span></span>
+						<span class="material-symbols" aria-hidden="true">arrow_upward</span>
+					</button>
+					<button
+						class="icon-btn"
+						type="button"
+						data-move="1"
+						onclick={() => move(ei, 1)}
+						disabled={ei === exercises.length - 1}
+						aria-label={t('gym.routine.editor.moveDown')}
+						data-testid="routine-move-down"
+					>
+						<span class="material-symbols" aria-hidden="true">arrow_downward</span>
+					</button>
+					<button
+						class="icon-btn"
+						type="button"
+						onclick={() => removeExercise(ei)}
+						aria-label={t('gym.editor.removeExercise')}
+					>
+						<span class="material-symbols" aria-hidden="true">close</span>
+					</button>
 				</div>
+				{#if ei === 0}
+					<span class="field-hint" id="{uid}-exercise-hint">{t('gym.routine.exerciseNameHint')}</span>
+				{/if}
 
-				{#each ex.sets as set, si (si)}
-					<div class="set-row" class:wr={ex.modality === 'weight_reps'}>
+				<div class="field inline-field">
+					<label>
+						<span class="section-label">{t('gym.routine.modality')}</span>
 						<select
 							class="text-input"
-							bind:value={exercises[ei].sets[si].setType}
-							aria-label={t('gym.routine.setType')}
-							data-testid="routine-set-type"
-							aria-describedby="{uid}-set-hint"
+							bind:value={exercises[ei].modality}
+							data-testid="routine-modality"
+							aria-describedby="{uid}-modality-hint"
 						>
-							{#each SET_TYPES as st (st)}
-								<option value={st}>{setTypeLabel(st)}</option>
+							{#each MODALITIES as md (md)}
+								<option value={md}>{modalityLabel(md)}</option>
 							{/each}
 						</select>
+					</label>
+					{#if ei === 0}
+						<span class="field-hint" id="{uid}-modality-hint">{t('gym.routine.modalityHint')}</span>
+					{/if}
+				</div>
 
+				<div class="set-scroll">
+					<div class="set-head" class:wr={ex.modality === 'weight_reps'}>
+						<span class="section-label set-cap">{t('gym.routine.setType')}</span>
 						{#if ex.modality === 'weight_reps' || ex.modality === 'bodyweight_reps'}
-							<span class="rep-range">
-								<input
-									class="text-input"
-									type="number"
-									inputmode="numeric"
-									min="0"
-									bind:value={exercises[ei].sets[si].reps}
-									aria-label={t('gym.routine.targetReps')}
-									data-testid="routine-set-reps"
-									aria-describedby="{uid}-set-hint"
-								/>
-								<span class="range-sep">{t('gym.routine.targetRepsMax')}</span>
-								<input
-									class="text-input"
-									type="number"
-									inputmode="numeric"
-									min="0"
-									bind:value={exercises[ei].sets[si].repsMax}
-									aria-label={t('gym.routine.targetRepsMax')}
-									data-testid="routine-set-reps-max"
-									aria-describedby="{uid}-set-hint"
-								/>
-							</span>
+							<span class="section-label set-cap">{t('gym.routine.targetReps')}</span>
 						{:else if ex.modality === 'time'}
-							<input
-								class="text-input"
-								type="number"
-								inputmode="numeric"
-								min="0"
-								bind:value={exercises[ei].sets[si].duration}
-								aria-label={t('gym.routine.targetDuration')}
-								data-testid="routine-set-duration"
-								aria-describedby="{uid}-set-hint"
-							/>
+							<span class="section-label set-cap">{t('gym.routine.targetDuration')}</span>
 						{:else}
-							<input
-								class="text-input"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								bind:value={exercises[ei].sets[si].distance}
-								aria-label={t('gym.routine.targetDistance')}
-								data-testid="routine-set-distance"
-								aria-describedby="{uid}-set-hint"
-							/>
+							<span class="section-label set-cap">{t('gym.routine.targetDistance')}</span>
 						{/if}
-
 						{#if ex.modality === 'weight_reps'}
-							<input
-								class="text-input"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								step="0.5"
-								bind:value={exercises[ei].sets[si].weight}
-								placeholder={percentTarget(set) == null ? '' : `${percentTarget(set)}%`}
-								aria-label={t('gym.routine.targetWeight', { unit: weightUnitLabel() })}
-								data-testid="routine-set-weight"
-								aria-describedby="{uid}-set-hint"
-							/>
+							<span class="section-label set-cap"
+								>{t('gym.routine.targetWeight', { unit: weightUnitLabel() })}</span
+							>
 						{/if}
-
-						<input
-							class="text-input"
-							type="number"
-							inputmode="numeric"
-							min="0"
-							max="3600"
-							bind:value={exercises[ei].sets[si].rest}
-							aria-label={t('gym.routine.restLabel')}
-							data-testid="routine-set-rest"
-							aria-describedby="{uid}-set-hint"
-						/>
-
-						<input
-							class="text-input"
-							type="number"
-							inputmode="decimal"
-							min="0"
-							max="10"
-							step="0.5"
-							bind:value={exercises[ei].sets[si].rpe}
-							aria-label={metricName('rpe')}
-							data-testid="routine-set-rpe"
-							aria-describedby="{uid}-set-hint"
-						/>
-
-						<button
-							class="icon-btn"
-							type="button"
-							onclick={() => removeSet(ei, si)}
-							aria-label={t('gym.editor.removeSet')}
-						>
-							<span class="material-symbols" aria-hidden="true">remove</span>
-						</button>
+						<span class="section-label set-cap">{t('gym.routine.restLabel')}</span>
+						<span class="section-label set-cap"><MetricLabel metric="rpe" /></span>
+						<span></span>
 					</div>
-				{/each}
-			</div>
 
-			{#if ei === 0}
-				<span class="field-hint" id="{uid}-set-hint">{t('gym.routine.setHint')}</span>
-			{/if}
-
-			<button class="btn btn-sm btn-outline" type="button" onclick={() => addSet(ei)}>
-				<span class="material-symbols" aria-hidden="true">add</span>
-				{t('gym.editor.addSet')}
-			</button>
-
-			<label class="checkbox-card" class:disabled={ei === exercises.length - 1}>
-				<input
-					type="checkbox"
-					bind:checked={exercises[ei].supersetWithNext}
-					disabled={ei === exercises.length - 1}
-					data-testid="routine-superset-toggle"
-				/>
-				<span class="checkbox-text">
-					<strong>{t('gym.routine.supersetToggle')}</strong>
-					<span class="hint">{t('gym.routine.supersetHint')}</span>
-				</span>
-			</label>
-
-			<details bind:open={exercises[ei].advancedOpen} class="advanced">
-				<summary>{t('gym.routine.advanced')}</summary>
-				<div class="advanced-body">
-					<div class="field">
-						<label>
-							<span class="section-label">{t('gym.routine.progression')}</span>
+					{#each ex.sets as set, si (si)}
+						<div class="set-row" class:wr={ex.modality === 'weight_reps'}>
 							<select
 								class="text-input"
-								bind:value={exercises[ei].progression}
-								data-testid="routine-progression"
-								aria-describedby="{uid}-progression-hint-{ei}"
+								bind:value={exercises[ei].sets[si].setType}
+								aria-label={t('gym.routine.setType')}
+								data-testid="routine-set-type"
+								aria-describedby="{uid}-set-hint"
 							>
-								{#each SCHEMES as sc (sc)}
-									<option value={sc}>{schemeLabel(sc)}</option>
+								{#each SET_TYPES as st (st)}
+									<option value={st}>{setTypeLabel(st)}</option>
 								{/each}
 							</select>
-						</label>
-						<span class="field-hint" id="{uid}-progression-hint-{ei}">
-							{t('gym.routine.progressionHint')}
-						</span>
-					</div>
 
-					{#if ex.progression === 'linear' || ex.progression === 'double_progression' || ex.progression === 'five_by_five' || ex.progression === 'rpe_autoreg'}
-						<div class="field">
-							<label>
-								<span class="section-label"
-									>{t('gym.routine.progression.incrementLabel', { unit: weightUnitLabel() })}</span
-								>
+							{#if ex.modality === 'weight_reps' || ex.modality === 'bodyweight_reps'}
+								<span class="rep-range">
+									<input
+										class="text-input"
+										type="number"
+										inputmode="numeric"
+										min="0"
+										bind:value={exercises[ei].sets[si].reps}
+										aria-label={t('gym.routine.targetReps')}
+										data-testid="routine-set-reps"
+										aria-describedby="{uid}-set-hint"
+									/>
+									<span class="range-sep">{t('gym.routine.targetRepsMax')}</span>
+									<input
+										class="text-input"
+										type="number"
+										inputmode="numeric"
+										min="0"
+										bind:value={exercises[ei].sets[si].repsMax}
+										aria-label={t('gym.routine.targetRepsMax')}
+										data-testid="routine-set-reps-max"
+										aria-describedby="{uid}-set-hint"
+									/>
+								</span>
+							{:else if ex.modality === 'time'}
+								<input
+									class="text-input"
+									type="number"
+									inputmode="numeric"
+									min="0"
+									bind:value={exercises[ei].sets[si].duration}
+									aria-label={t('gym.routine.targetDuration')}
+									data-testid="routine-set-duration"
+									aria-describedby="{uid}-set-hint"
+								/>
+							{:else}
+								<input
+									class="text-input"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									bind:value={exercises[ei].sets[si].distance}
+									aria-label={t('gym.routine.targetDistance')}
+									data-testid="routine-set-distance"
+									aria-describedby="{uid}-set-hint"
+								/>
+							{/if}
+
+							{#if ex.modality === 'weight_reps'}
 								<input
 									class="text-input"
 									type="number"
 									inputmode="decimal"
 									min="0"
 									step="0.5"
-									bind:value={exercises[ei].incrementKg}
-									data-testid="routine-progression-increment"
-									aria-describedby="{uid}-increment-hint-{ei}"
+									bind:value={exercises[ei].sets[si].weight}
+									placeholder={percentTarget(set) == null ? '' : `${percentTarget(set)}%`}
+									aria-label={t('gym.routine.targetWeight', { unit: weightUnitLabel() })}
+									data-testid="routine-set-weight"
+									aria-describedby="{uid}-set-hint"
 								/>
-							</label>
-							<span class="field-hint" id="{uid}-increment-hint-{ei}">
-								{t('gym.routine.incrementHint')}
-							</span>
-						</div>
-					{/if}
+							{/if}
 
-					{#if ex.progression === 'percent_cycle'}
-						<div class="field">
-							<span class="section-label"
-								><MetricLabel metric="e1rm" variant="percent" labelFor="{uid}-pct-{ei}" /></span
-							>
 							<input
-								id="{uid}-pct-{ei}"
 								class="text-input"
 								type="number"
-								inputmode="decimal"
+								inputmode="numeric"
 								min="0"
-								max="200"
-								bind:value={exercises[ei].percent}
-								data-testid="routine-progression-percent"
-								aria-describedby="{uid}-percent-cycle-hint-{ei}"
+								max="3600"
+								bind:value={exercises[ei].sets[si].rest}
+								aria-label={t('gym.routine.restLabel')}
+								data-testid="routine-set-rest"
+								aria-describedby="{uid}-set-hint"
 							/>
-						</div>
-						<div class="field">
-							<span class="section-label"
-								><MetricLabel
-									metric="e1rm"
-									variant="oneRm"
-									params={{ unit: weightUnitLabel() }}
-									labelFor="{uid}-onerm-{ei}"
-									plain
-								/></span
-							>
-							<input
-								id="{uid}-onerm-{ei}"
-								class="text-input"
-								type="number"
-								inputmode="decimal"
-								min="0"
-								bind:value={exercises[ei].oneRm}
-								data-testid="routine-progression-onerm"
-								aria-describedby="{uid}-percent-cycle-hint-{ei}"
-							/>
-						</div>
-						<span class="field-hint" id="{uid}-percent-cycle-hint-{ei}">
-							{t('gym.routine.percentCycleHint')}
-						</span>
-					{/if}
 
-					{#if ex.progression === 'rpe_autoreg'}
-						<div class="field">
-							<span class="section-label"
-								><MetricLabel metric="rpe" variant="target" labelFor="{uid}-target-rpe-{ei}" plain /></span
-							>
 							<input
-								id="{uid}-target-rpe-{ei}"
 								class="text-input"
 								type="number"
 								inputmode="decimal"
 								min="0"
 								max="10"
 								step="0.5"
-								bind:value={exercises[ei].targetRpe}
-								data-testid="routine-progression-rpe"
-								aria-describedby="{uid}-target-rpe-hint-{ei}"
+								bind:value={exercises[ei].sets[si].rpe}
+								aria-label={metricName('rpe')}
+								data-testid="routine-set-rpe"
+								aria-describedby="{uid}-set-hint"
 							/>
+
+							<button
+								class="icon-btn"
+								type="button"
+								onclick={() => removeSet(ei, si)}
+								aria-label={t('gym.editor.removeSet')}
+							>
+								<span class="material-symbols" aria-hidden="true">remove</span>
+							</button>
 						</div>
-						<span class="field-hint" id="{uid}-target-rpe-hint-{ei}">
-							{t('gym.routine.targetRpeHint')}
-						</span>
-					{/if}
+					{/each}
 				</div>
-			</details>
-		</div>
-	{/each}
 
-	<button
-		class="btn btn-secondary"
-		type="button"
-		onclick={addExercise}
-		data-testid="routine-add-exercise"
-	>
-		<span class="material-symbols" aria-hidden="true">add</span>
-		{t('gym.editor.addExercise')}
-	</button>
+				{#if ei === 0}
+					<span class="field-hint" id="{uid}-set-hint">{t('gym.routine.setHint')}</span>
+				{/if}
 
-	<label class="field">
-		<span class="section-label">{t('gym.routine.editor.notesLabel')}</span>
-		<textarea
-			class="text-input"
-			rows="2"
-			maxlength="1000"
-			bind:value={notes}
-			data-testid="routine-notes"
-		></textarea>
-	</label>
+				<button class="btn btn-sm btn-outline" type="button" onclick={() => addSet(ei)}>
+					<span class="material-symbols" aria-hidden="true">add</span>
+					{t('gym.editor.addSet')}
+				</button>
 
-	{#if error}
-		<p class="form-error" role="alert">{error}</p>
-	{/if}
+				<label class="checkbox-card" class:disabled={ei === exercises.length - 1}>
+					<input
+						type="checkbox"
+						bind:checked={exercises[ei].supersetWithNext}
+						disabled={ei === exercises.length - 1}
+						data-testid="routine-superset-toggle"
+					/>
+					<span class="checkbox-text">
+						<strong>{t('gym.routine.supersetToggle')}</strong>
+						<span class="hint">{t('gym.routine.supersetHint')}</span>
+					</span>
+				</label>
 
-	{#if conflict}
-		<div class="conflict" role="alert" data-testid="routine-conflict">
-			<strong>
-				{conflict.kind === 'changed'
-					? t('gym.routine.editor.changedTitle')
-					: t('gym.routine.editor.goneTitle')}
-			</strong>
-			<p>
-				{conflict.kind === 'changed'
-					? t('gym.routine.editor.changedBody')
-					: t('gym.routine.editor.goneBody')}
-			</p>
-		</div>
-	{/if}
+				<details bind:open={exercises[ei].advancedOpen} class="advanced">
+					<summary>{t('gym.routine.advanced')}</summary>
+					<div class="advanced-body">
+						<div class="field">
+							<label>
+								<span class="section-label">{t('gym.routine.progression')}</span>
+								<select
+									class="text-input"
+									bind:value={exercises[ei].progression}
+									data-testid="routine-progression"
+									aria-describedby="{uid}-progression-hint-{ei}"
+								>
+									{#each SCHEMES as sc (sc)}
+										<option value={sc}>{schemeLabel(sc)}</option>
+									{/each}
+								</select>
+							</label>
+							<span class="field-hint" id="{uid}-progression-hint-{ei}">
+								{t('gym.routine.progressionHint')}
+							</span>
+						</div>
 
-	<div class="actions">
-		<button class="btn btn-outline" type="button" onclick={oncancel} disabled={saving}>
-			{t('gym.routine.editor.cancel')}
+						{#if ex.progression === 'linear' || ex.progression === 'double_progression' || ex.progression === 'five_by_five' || ex.progression === 'rpe_autoreg'}
+							<div class="field">
+								<label>
+									<span class="section-label"
+										>{t('gym.routine.progression.incrementLabel', { unit: weightUnitLabel() })}</span
+									>
+									<input
+										class="text-input"
+										type="number"
+										inputmode="decimal"
+										min="0"
+										step="0.5"
+										bind:value={exercises[ei].incrementKg}
+										data-testid="routine-progression-increment"
+										aria-describedby="{uid}-increment-hint-{ei}"
+									/>
+								</label>
+								<span class="field-hint" id="{uid}-increment-hint-{ei}">
+									{t('gym.routine.incrementHint')}
+								</span>
+							</div>
+						{/if}
+
+						{#if ex.progression === 'percent_cycle'}
+							<div class="field">
+								<span class="section-label"
+									><MetricLabel metric="e1rm" variant="percent" labelFor="{uid}-pct-{ei}" /></span
+								>
+								<input
+									id="{uid}-pct-{ei}"
+									class="text-input"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									max="200"
+									bind:value={exercises[ei].percent}
+									data-testid="routine-progression-percent"
+									aria-describedby="{uid}-percent-cycle-hint-{ei}"
+								/>
+							</div>
+							<div class="field">
+								<span class="section-label"
+									><MetricLabel
+										metric="e1rm"
+										variant="oneRm"
+										params={{ unit: weightUnitLabel() }}
+										labelFor="{uid}-onerm-{ei}"
+										plain
+									/></span
+								>
+								<input
+									id="{uid}-onerm-{ei}"
+									class="text-input"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									bind:value={exercises[ei].oneRm}
+									data-testid="routine-progression-onerm"
+									aria-describedby="{uid}-percent-cycle-hint-{ei}"
+								/>
+							</div>
+							<span class="field-hint" id="{uid}-percent-cycle-hint-{ei}">
+								{t('gym.routine.percentCycleHint')}
+							</span>
+						{/if}
+
+						{#if ex.progression === 'rpe_autoreg'}
+							<div class="field">
+								<span class="section-label"
+									><MetricLabel metric="rpe" variant="target" labelFor="{uid}-target-rpe-{ei}" plain /></span
+								>
+								<input
+									id="{uid}-target-rpe-{ei}"
+									class="text-input"
+									type="number"
+									inputmode="decimal"
+									min="0"
+									max="10"
+									step="0.5"
+									bind:value={exercises[ei].targetRpe}
+									data-testid="routine-progression-rpe"
+									aria-describedby="{uid}-target-rpe-hint-{ei}"
+								/>
+							</div>
+							<span class="field-hint" id="{uid}-target-rpe-hint-{ei}">
+								{t('gym.routine.targetRpeHint')}
+							</span>
+						{/if}
+					</div>
+				</details>
+			</div>
+		{/each}
+
+		<button
+			class="btn btn-secondary"
+			type="button"
+			onclick={addExercise}
+			data-testid="routine-add-exercise"
+		>
+			<span class="material-symbols" aria-hidden="true">add</span>
+			{t('gym.editor.addExercise')}
 		</button>
-		{#if conflict?.kind === 'changed'}
-			<button
-				class="btn btn-outline"
-				type="button"
-				onclick={loadLatest}
-				disabled={saving}
-				data-testid="routine-load-latest"
-			>
-				{t('session.loadLatest')}
-			</button>
-			<button
-				class="btn btn-primary"
-				type="button"
-				onclick={keepMine}
-				disabled={saving}
-				data-testid="routine-keep-mine"
-			>
-				{t('session.keepMine')}
-			</button>
-		{:else}
-			<button
-				class="btn btn-primary"
-				type="button"
-				onclick={save}
-				disabled={saving}
-				data-testid="routine-save"
-			>
-				{conflict ? t('gym.routine.editor.saveAsNew') : t('gym.routine.editor.save')}
-			</button>
+
+		<label class="field">
+			<span class="section-label">{t('gym.routine.editor.notesLabel')}</span>
+			<textarea
+				class="text-input"
+				rows="2"
+				maxlength="1000"
+				bind:value={notes}
+				data-testid="routine-notes"
+			></textarea>
+		</label>
+
+		{#if error}
+			<p class="form-error" role="alert">{error}</p>
 		{/if}
-	</div>
+
+		{#if conflict}
+			<div class="conflict" role="alert" data-testid="routine-conflict">
+				<strong>
+					{conflict.kind === 'changed'
+						? t('gym.routine.editor.changedTitle')
+						: t('gym.routine.editor.goneTitle')}
+				</strong>
+				<p>
+					{conflict.kind === 'changed'
+						? t('gym.routine.editor.changedBody')
+						: t('gym.routine.editor.goneBody')}
+				</p>
+			</div>
+		{/if}
+
+		<div class="actions">
+			<button class="btn btn-outline" type="button" onclick={oncancel} disabled={saving}>
+				{t('gym.routine.editor.cancel')}
+			</button>
+			{#if conflict?.kind === 'changed'}
+				<button
+					class="btn btn-outline"
+					type="button"
+					onclick={loadLatest}
+					disabled={saving}
+					data-testid="routine-load-latest"
+				>
+					{t('session.loadLatest')}
+				</button>
+				<button
+					class="btn btn-primary"
+					type="button"
+					onclick={keepMine}
+					disabled={saving}
+					data-testid="routine-keep-mine"
+				>
+					{t('session.keepMine')}
+				</button>
+			{:else}
+				<button
+					class="btn btn-primary"
+					type="button"
+					onclick={save}
+					disabled={saving}
+					data-testid="routine-save"
+				>
+					{conflict ? t('gym.routine.editor.saveAsNew') : t('gym.routine.editor.save')}
+				</button>
+			{/if}
+		</div>
+	</fieldset>
 </div>
 
 <style>
+	.fields {
+		display: contents;
+	}
+
 	.routine-editor {
 		gap: var(--space-lg);
 	}

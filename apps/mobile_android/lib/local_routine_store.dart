@@ -430,8 +430,21 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
   }
 
   @override
-  Future<void> pushDelete(ApiClient api, StoredRoutine stored) =>
-      api.deleteGymRoutine(stored.id);
+  Future<void> pushDelete(ApiClient api, StoredRoutine stored) async {
+    try {
+      await api.deleteGymRoutine(stored.id);
+    } on GymRoutineDeleteRefused {
+      // Retrying cannot succeed, and the tombstone would hide a routine that
+      // still exists, so it comes back as it was.
+      await persist(StoredRoutine(
+        row: stored.row,
+        exercises: stored.exercises,
+        syncState: SyncState.synced,
+        lastModifiedAt: storedClockOrEpoch(stored.row['last_modified_at']),
+      ));
+      rethrow;
+    }
+  }
 
   static List<GymRoutineExerciseInput> _exercisesToInput(
           List<StoredRoutineExercise> exercises) =>

@@ -6816,6 +6816,7 @@ export const messages = {
 	"gym.routine.editor.goneTitle": "編集中にこのルーティンが削除されました",
 	"gym.routine.editor.goneBody": "入力した内容は残っています。新しいルーティンとして保存できます。",
 	"gym.routine.editor.saveAsNew": "新しいルーティンとして保存",
+	"gym.routine.editor.unfinished": "このルーティンの未完了のワークアウトがあり、{sets, plural, other {#セット}}記録されています。ルーティンを変更する前に、終了するかこのまま保存してください。古いバージョンのアプリを使っているスマートフォンでは、これらのセットが別の種目に入ってしまいます。",
 	"gym.routine.saveAsRoutine": "ルーティンとして保存",
 	"gym.routine.repeatLast": "前回を繰り返す",
 	"gym.routine.targetRepsMax": "〜",

@@ -44,6 +44,14 @@ test('a session plan is saved in one transaction, over the version the editor op
 	);
 });
 
+test('a routine delete that removed no row is a failure, not a success', () => {
+	const body = fnBody(data, 'export async function deleteGymRoutine(');
+	assert.match(body, /\.delete\(\)\s*\.eq\('id', id\)\s*\.select\('id'\)/);
+	assert.match(body, /if \(data\.length === 0\) throw/);
+	const page = readFileSync(resolve('src/routes/gym/routines/[id]/+page.svelte'), 'utf-8');
+	assert.match(page, /\{#if isOwner \|\| viewerRunsClub\}\s*<button[^>]*?\n[^}]*confirmingDelete = true/);
+});
+
 test('a gym routine edit is saved in one transaction, over the version the editor opened (§ 3161)', () => {
 	const update = fnBody(data, 'export async function updateGymRoutine(');
 	assert.match(update, /\.rpc\('save_gym_routine', \{/);
@@ -55,6 +63,8 @@ test('a gym routine edit is saved in one transaction, over the version the edito
 		'no saved exercise or set is changed outside save_gym_routine',
 	);
 	const editor = readFileSync(resolve('src/lib/components/RoutineEditor.svelte'), 'utf-8');
+	assert.match(editor, /<fieldset class="fields" disabled=\{saving\}>/, 'no typing while a save is out');
+	assert.match(editor, /isBusy=\{\(\) => saving\}/, 'and no leaving');
 	const save = editor.slice(editor.indexOf('async function save()'), editor.indexOf('</script>'));
 	for (const status of ['changed', 'gone']) {
 		const start = save.indexOf(`if (result.status === '${status}') {`);

@@ -209,6 +209,59 @@ test.describe('/gym/routines/[id]/edit', () => {
 		expect(await storedTitle(r.id)).toBe(r.title);
 	});
 
+	test('nothing can be typed or left behind while a save or a reload is out', async ({
+		page,
+		mockRoute,
+	}) => {
+		const r = await seed();
+		await openEditor(page, r);
+		const title = page.getByTestId('routine-title');
+
+		let release = () => {};
+		let held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, '**/rest/v1/rpc/save_gym_routine*', async (route) => {
+			await held;
+			await route.continue();
+		});
+		await changeElsewhere(r.id, 'From elsewhere');
+		await title.fill('Typed here');
+		await page.getByTestId('routine-save').click();
+		await expect(title).toBeDisabled();
+		await expect(page.getByTestId('routine-add-exercise')).toBeDisabled();
+		await page.locator('.page-head-back').click();
+		await expect(page).toHaveURL(new RegExp(`/gym/routines/${r.id}/edit$`));
+		release();
+		await expect(page.getByTestId('routine-conflict')).toBeVisible();
+		await expect(title).toBeEnabled();
+		await expect(title).toHaveValue('Typed here');
+
+		held = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, /\/rest\/v1\/gym_routines\?/, async (route) => {
+			await held;
+			await route.continue();
+		});
+		await page.getByTestId('routine-load-latest').click();
+		await expect(title).toBeDisabled();
+		release();
+		await expect(title).toBeEnabled();
+		await expect(title).toHaveValue('From elsewhere');
+
+		await title.fill('Saved at last');
+		await page.getByTestId('routine-save').click();
+		await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`));
+		expect(await storedTitle(r.id)).toBe('Saved at last');
+	});
+
+	test('a failed read is an error, not a missing routine', async ({ page, mockRoute }) => {
+		const r = await seed(USER_B.id, true);
+		await mockRoute(page, '**/rest/v1/public_gym_routines*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+		);
+		await page.goto(`/gym/routines/${r.id}`);
+		await expect(page.getByTestId('routine-load-error')).toBeVisible();
+		await expect(page.getByText('Routine not found.')).toHaveCount(0);
+	});
+
 	test('leaving with changes asks first, and leaving without them does not', async ({ page }) => {
 		const r = await seed();
 		await openEditor(page, r);
@@ -259,27 +312,30 @@ test.describe('/gym/routines/[id]/edit', () => {
 		await expect(page.getByTestId('routine-save')).toHaveCount(0);
 	});
 
-	test('an unfinished workout from before the edit is kept, not replayed onto other exercises', async ({
-		page,
-	}) => {
-		const r = await seed();
-		const result = { status: 'completed', rpe: null, duration_s: null, distance_m: null };
-		const workoutId = await logged(r, {
-			gym_session_draft: {
-				saved_at: new Date().toISOString(),
-				results: [
-					{ ...result, step_index: 0, reps: 5, weight_kg: 60 },
-					{ ...result, step_index: 1, reps: 7, weight_kg: 40 },
-				],
-			},
-		});
-		const before = await workoutAsStored(workoutId);
+	const completed = { status: 'completed', rpe: null, duration_s: null, distance_m: null };
+	const oldDraft = {
+		saved_at: new Date().toISOString(),
+		results: [
+			{ ...completed, step_index: 0, reps: 5, weight_kg: 60 },
+			{ ...completed, step_index: 1, reps: 7, weight_kg: 40 },
+		],
+	};
 
+	async function swapExercises(page: Page, r: Seeded) {
 		await openEditor(page, r);
 		await page.getByTestId('routine-move-down').first().click();
 		await page.getByTestId('routine-save').click();
 		await page.waitForURL(new RegExp(`/gym/routines/${r.id}$`));
+	}
 
+	test('an unfinished workout saved by an older app is kept, not replayed onto other exercises', async ({
+		page,
+	}) => {
+		const r = await seed();
+		const workoutId = await logged(r, { gym_session_draft: oldDraft });
+		const before = await workoutAsStored(workoutId);
+
+		await swapExercises(page, r);
 		await page.goto(`/gym/session/${r.id}`);
 		await expect(page.getByTestId('session-draft-outdated')).toBeVisible();
 		await expect(page.getByTestId('gym-session-runner')).toHaveCount(0);
@@ -291,5 +347,80 @@ test.describe('/gym/routines/[id]/edit', () => {
 			before.sets.map((s) => [s.exercise_name, s.reps, s.weight_kg])
 		);
 		expect(after.workout.metadata).toEqual({ routine_id: r.id });
+	});
+
+	test('the edit page offers to save an unfinished workout first', async ({ page }) => {
+		const r = await seed();
+		const workoutId = await logged(r, { gym_session_draft: oldDraft });
+		await openEditor(page, r);
+		const notice = page.getByTestId('routine-edit-unfinished');
+		await expect(notice).toContainText('2 sets');
+		await notice.getByTestId('routine-edit-save-as-is').click();
+		await expect(notice).toHaveCount(0);
+		expect((await workoutAsStored(workoutId)).workout.metadata).toEqual({ routine_id: r.id });
+	});
+
+	for (const fate of ['edited', 'deleted'] as const) {
+		test(`a session that carries its steps resumes on them after the routine was ${fate}`, async ({
+			page,
+		}) => {
+			const r = await seed();
+			const step = (name: string, reps: number, kg: number) => ({
+				exercise_name: name,
+				exercise_key: name.toLowerCase(),
+				set_index: 0,
+				set_type: 'working',
+				target_reps_min: reps,
+				target_weight_kg: kg,
+			});
+			const workoutId = await logged(r, {
+				gym_session_draft: {
+					...oldDraft,
+					results: oldDraft.results.slice(0, 1),
+					steps: [step(r.squat, 5, 60), step(r.row, 8, 40)],
+				},
+			});
+			if (fate === 'edited') await swapExercises(page, r);
+			else {
+				const { error } = await getAdminClient().from('gym_routines').delete().eq('id', r.id);
+				if (error) throw error;
+			}
+
+			await page.goto(`/gym/session/${r.id}`);
+			await expect(page.getByTestId('gym-exec-band')).toContainText('Set 2/2');
+			await expect(page.getByTestId('gym-exec-band')).toContainText(r.row);
+			await page.getByTestId('gym-step-complete').click();
+			await page.getByTestId('gym-session-finish-save').click();
+			await page.waitForURL(new RegExp(`/gym/${workoutId}$`));
+			const { sets } = await workoutAsStored(workoutId);
+			expect(sets.map((s) => [s.exercise_name, s.reps])).toEqual([
+				[r.squat, 5],
+				[r.row, 8],
+			]);
+		});
+	}
+
+	test("Delete is not offered on someone else's routine, and one that removes nothing says so", async ({
+		page,
+		mockRoute,
+	}) => {
+		const theirs = await seed(USER_B.id, true);
+		await page.goto(`/gym/routines/${theirs.id}`);
+		await expect(page.getByRole('heading', { name: theirs.title })).toBeVisible();
+		await expect(page.getByTestId('routine-delete')).toHaveCount(0);
+
+		const mine = await seed();
+		await page.goto(`/gym/routines/${mine.id}`);
+		// What PostgREST answers when row security refuses the delete.
+		await mockRoute(page, /\/rest\/v1\/gym_routines\?/, (route) =>
+			route.request().method() === 'DELETE'
+				? route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+				: route.fallback()
+		);
+		await page.getByTestId('routine-delete').click();
+		await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+		await expect(page.getByText('Couldn’t delete this routine.')).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/gym/routines/${mine.id}$`));
+		await expect(page.getByRole('heading', { name: mine.title })).toBeVisible();
 	});
 });

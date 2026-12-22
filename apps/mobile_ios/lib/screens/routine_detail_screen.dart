@@ -71,6 +71,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   bool _isOnline = true;
   bool _isAuthor = false;
   bool _isOwner = false;
+  bool _canDelete = false;
   List<ClubView> _adminClubs = const [];
   String _publishingTo = '';
   bool _publishBusy = false;
@@ -95,6 +96,8 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
   void _computeOwner() {
     final r = widget.store.byId(widget.routineId);
     if (r == null) return;
+    // A routine built on this phone carries no author until it syncs.
+    _canDelete = r.row['author_id'] == null;
     String? uid = widget.viewerIdOverride;
     if (uid == null) {
       try {
@@ -106,6 +109,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     }
     if (uid == null || r.row['author_id'] != uid) return;
     _isAuthor = true;
+    _canDelete = true;
     _isOwner = r.clubId == null;
   }
 
@@ -285,11 +289,15 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     if (!ok) return;
     await widget.store.deleteLocal(r.id);
     final synced = await _maybeSync(r.id);
-    if (mounted) {
-      showTopBanner(context,
-          synced ? l10n.gymRoutineDeleted : l10n.commonDeletedOnPhone);
-      Navigator.pop(context);
+    if (!mounted) return;
+    // The server refused it, and the store put it back.
+    if (widget.store.byId(r.id) != null) {
+      showTopBanner(context, l10n.gymRoutineDeleteFailed);
+      return;
     }
+    showTopBanner(context,
+        synced ? l10n.gymRoutineDeleted : l10n.commonDeletedOnPhone);
+    Navigator.pop(context);
   }
 
   @override
@@ -303,7 +311,7 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
       title: title == null || title.isEmpty ? l10n.gymRoutineTitle : title,
       moreTooltip: l10n.commonMore,
       actions: [
-        if (r != null)
+        if (r != null && _canDelete)
           AppBarAction(
             icon: const Icon(Icons.delete_outline),
             label: l10n.gymRoutineDelete,

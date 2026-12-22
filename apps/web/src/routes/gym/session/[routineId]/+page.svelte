@@ -16,7 +16,13 @@
 	import { expandRoutineSteps, type RoutineStep, type PlannedRoutine } from '#lib/gym/gym_routine.ts';
 	import { nextPrescription } from '#lib/gym/gym_progression.ts';
 	import { lastSessionSets, progressionParamsWithStreak } from '#lib/gym/progression_prefill.ts';
-	import { draftFitsSteps, draftLoggedCount, stripSessionDraft } from '#lib/gym/gym_session_draft.ts';
+	import {
+		draftFitsSteps,
+		draftLoggedCount,
+		draftSteps,
+		routineChangedSince,
+		stripSessionDraft,
+	} from '#lib/gym/gym_session_draft.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
@@ -25,7 +31,7 @@
 
 	const routineId = $derived(page.params.routineId ?? '');
 
-	let detail = $state<GymRoutineDetail | null>(null);
+	let routine = $state<{ id: string; title: string } | null>(null);
 	let steps = $state<RoutineStep[]>([]);
 	let draft = $state<GymWorkout | null>(null);
 	/// A draft logged against the routine as it was before an edit. Resuming it
@@ -36,18 +42,26 @@
 	let loadError = $state<string | null>(null);
 
 	async function load() {
+		loading = true;
 		loadError = null;
+		routine = null;
+		draft = null;
+		outdatedDraft = null;
 		try {
-			detail = await fetchGymRoutineDetail(routineId);
-		} catch (e) {
-			// Starting a session against a half-read routine would log sets
-			// against a prescription that isn't the real one.
-			loadError = errorCopy(e, t, 'gym/session/[routineId]: loadError');
-			detail = null;
-			loading = false;
-			return;
-		}
-		if (detail) {
+			// A refresh lands back on this URL, so an in-flight draft for this
+			// routine is resumed rather than started over, which also stops a
+			// second draft row forking off the first (decisions.md § 483). It runs
+			// the steps it was started with, whatever happened to the routine since.
+			const found = await fetchGymSessionDraft(routineId);
+			const own = found ? draftSteps(found.metadata) : null;
+			if (found && own) {
+				steps = own;
+				draft = found;
+				routine = { id: routineId, title: found.title ?? '' };
+				return;
+			}
+			const detail = await fetchGymRoutineDetail(routineId);
+			if (!detail) return;
 			const planned: PlannedRoutine = {
 				title: detail.routine.title,
 				exercises: detail.exercises.map((e) => ({
@@ -71,26 +85,23 @@
 			};
 			const expanded = expandRoutineSteps(planned).steps;
 			steps = await prefillFromProgression(expanded, detail).catch(() => expanded);
-			// A refresh lands back on this URL, so an in-flight draft for this
-			// routine is resumed rather than started over — which also stops a
-			// second draft row forking off the first (decisions.md § 483).
-			const found = await fetchGymSessionDraft(routineId);
-			outdatedDraft = null;
-			draft = null;
 			if (found) {
-				try {
-					const logged = await fetchGymWorkoutWithSets(found.id);
-					if (!logged) throw new Error('draft sets unavailable');
-					if (draftFitsSteps(found.metadata, logged.sets, steps)) draft = found;
-					else outdatedDraft = found;
-				} catch (e) {
-					// Resuming unchecked could rewrite the logged sets, and starting
-					// over would fork a second draft.
-					loadError = errorCopy(e, t, 'gym/session/[routineId]: draft check');
-				}
+				// Resuming unchecked could rewrite the logged sets, and starting
+				// over would fork a second draft, so a failed read here is an error.
+				const logged = await fetchGymWorkoutWithSets(found.id);
+				if (!logged) throw new Error('draft sets unavailable');
+				const changed = routineChangedSince(detail.routine.last_modified_at, found.started_at);
+				if (draftFitsSteps(found.metadata, logged.sets, steps, changed)) draft = found;
+				else outdatedDraft = found;
 			}
+			routine = detail.routine;
+		} catch (e) {
+			// Starting a session against a half-read routine would log sets
+			// against a prescription that isn't the real one.
+			loadError = errorCopy(e, t, 'gym/session/[routineId]: loadError');
+		} finally {
+			loading = false;
 		}
-		loading = false;
 	}
 
 	async function saveOutdatedDraft() {
@@ -189,7 +200,7 @@
 </script>
 
 <svelte:head>
-	<title>{detail?.routine.title ?? t('gym.session.title')} — Threkir</title>
+	<title>{routine?.title ?? t('gym.session.title')} — Threkir</title>
 </svelte:head>
 
 <div class="page">
@@ -205,14 +216,14 @@
 			<p>{t('gym.routine.loadError')}</p>
 			<button class="btn btn-outline" onclick={load}>{t('gym.routine.retry')}</button>
 		</div>
-	{:else if !detail}
+	{:else if !routine}
 		<p class="not-found">{t('gym.routine.notFound')}</p>
 	{:else if outdatedDraft}
 		<div class="not-found" role="alert" data-testid="session-draft-outdated">
 			<p><strong>{t('gym.draft.routineChangedTitle')}</strong></p>
 			<p>
 				{t('gym.draft.body', {
-					title: detail.routine.title,
+					title: routine.title,
 					sets: draftLoggedCount(outdatedDraft.metadata),
 				})}
 				{t('gym.draft.routineChangedBody')}
@@ -229,8 +240,8 @@
 	{:else if steps.length === 0}
 		<p class="not-found">{t('gym.review.empty')}</p>
 	{:else}
-		<PageHeader kicker={t('gym.session.title')} title={detail.routine.title} />
-		<GymSessionRunner routine={detail.routine} {steps} {draft} {onfinish} {oncancel} />
+		<PageHeader kicker={t('gym.session.title')} title={routine.title} />
+		<GymSessionRunner {routine} {steps} {draft} {onfinish} {oncancel} />
 	{/if}
 </div>
 

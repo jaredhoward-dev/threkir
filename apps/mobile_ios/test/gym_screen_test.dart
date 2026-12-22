@@ -218,12 +218,31 @@ const Map<String, Object?> _draftSnapshot = {
   ],
 };
 
+/// [_draftSnapshot] as this app version writes it, with the session's steps.
+final Map<String, Object?> _draftWithSteps = {
+  ..._draftSnapshot,
+  'steps': [
+    for (var i = 0; i < 2; i++)
+      {
+        'exercise_name': 'Bench',
+        'exercise_key': 'bench',
+        'set_index': i,
+        'set_type': 'working',
+        'target_reps_min': 5,
+        'target_weight_kg': 80.0,
+        'rest_s': 0,
+      },
+  ],
+};
+
 /// A store pair seeded with an in-flight guided-session draft (one logged
 /// bench set of a two-set routine) plus the routine it came from — the state
 /// a mid-session process kill leaves behind.
 Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
     _seedDraft(WidgetTester tester,
-        {bool withRoutine = true, Object? draftMarker = _defaultMarker}) async {
+        {bool withRoutine = true,
+        Object? draftMarker = _defaultMarker,
+        bool edited = false}) async {
   late LocalGymStore store;
   late LocalRoutineStore routines;
   late Directory dir;
@@ -260,9 +279,18 @@ Future<({LocalGymStore store, LocalRoutineStore routines, Directory dir})>
           'id': 'routine-1',
           'title': 'Bench routine',
           'exercise_count': 1,
-          'last_modified_at': '2026-03-01T09:00:00.000Z',
+          'last_modified_at':
+              edited ? '2026-03-01T11:00:00.000Z' : '2026-03-01T09:00:00.000Z',
         },
         [
+          if (edited)
+            StoredRoutineExercise(
+              exerciseName: 'Row',
+              exerciseKey: 'row',
+              sets: [
+                StoredRoutineSet(targetRepsMin: 8, targetWeightKg: 40, restS: 0),
+              ],
+            ),
           StoredRoutineExercise(
             exerciseName: 'Bench',
             exerciseKey: 'bench',
@@ -918,6 +946,76 @@ void main() {
           reason: 'finishing must clear the draft marker');
       expect(meta['gym_adherence'], 'completed');
 
+    });
+
+    // decisions § 3161: the replay is by step position, so a routine edited on
+    // web in the meantime must not decide which exercise a logged set is.
+    for (final (name, withRoutine) in [('edited', true), ('deleted', false)]) {
+      testWidgets(
+          'offline, a session whose routine was $name resumes on its own steps',
+          (tester) async {
+        final s = await _seedDraft(tester,
+            withRoutine: withRoutine,
+            edited: withRoutine,
+            draftMarker: _draftWithSteps);
+        addTearDown(() => s.dir.deleteSync(recursive: true));
+
+        await tester.pumpWidget(_gymScreen(s.store, s.routines));
+        await tester.pump();
+        expect(find.text('Bench routine · 1 set logged'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Resume'));
+        await tester.pumpAndSettle();
+        expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
+        await tester.pump();
+        await tester.tap(find.text('Finish'));
+        await _pumpUntil(
+            tester,
+            () => tester.any(find.text(
+                "Saved on this phone. It will sync when you're back online.")),
+            describe: 'the saved banner after Finish');
+
+        final w = s.store.workouts.single;
+        expect([for (final set in w.sets) set['exercise_name']],
+            ['Bench', 'Bench']);
+        final results =
+            (w.row['metadata'] as Map)['gym_step_results'] as List;
+        expect({for (final r in results) (r as Map)['exercise_key']}, {'bench'});
+      });
+    }
+
+    testWidgets(
+        'a session saved by an older app is not resumed onto an edited routine',
+        (tester) async {
+      final s = await _seedDraft(tester, edited: true);
+      addTearDown(() => s.dir.deleteSync(recursive: true));
+
+      await tester.pumpWidget(_gymScreen(s.store, s.routines));
+      await tester.pump();
+
+      expect(
+          find.text('This routine changed since you started'), findsOneWidget);
+      expect(
+          find.textContaining(
+              'Resuming would put those sets under the wrong exercises.'),
+          findsOneWidget);
+      expect(find.text('Resume'), findsNothing);
+      await tester.tap(find.text('This routine changed since you started'));
+      await tester.pumpAndSettle();
+      expect(find.text('Complete set'), findsNothing,
+          reason: 'the card itself must not resume either');
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save as is'));
+      await _pumpUntil(
+          tester,
+          () => !tester.any(find.text('This routine changed since you started')),
+          describe: 'the card to clear after "Save as is"');
+      final w = s.store.workouts.single;
+      expect(w.sets.single['exercise_name'], 'Bench');
+      expect(w.sets.single['weight_kg'], 80.0);
+      expect((w.row['metadata'] as Map).containsKey('gym_session_draft'), isFalse);
     });
 
     testWidgets('Save as is keeps the sets and clears the draft marker',

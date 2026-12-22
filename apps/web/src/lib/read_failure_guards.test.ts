@@ -231,6 +231,14 @@ test('the read-failure copy is localized in every catalogue', () => {
 	}
 });
 
+test('a routine whose read failed is never reported as not found', () => {
+	const source = read('src/lib/core/data.ts');
+	const start = source.indexOf('export async function fetchGymRoutineDetail(');
+	const body = source.slice(start, source.indexOf('\nexport ', start + 1));
+	assert.match(body, /if \(rErr\.code === '22P02'\) return null;\s*throw dbError\(rErr\);/);
+	assert.match(body, /data: pub, error: pErr[\s\S]*?if \(pErr\) throw dbError\(pErr\);/);
+});
+
 test('/gym/routines/[id] re-enters the loading state when Retry runs', () => {
 	// Reason: the retry cleared `loadError` without setting `loading` back
 	// to true, so the re-read rendered through the `!detail` branch —

@@ -13362,6 +13362,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymRoutineDeleted => 'ルーティンを削除しました';
 
   @override
+  String get gymRoutineDeleteFailed => 'このルーティンを削除できませんでした。';
+
+  @override
   String get gymRoutineCreated => 'ルーティンを保存しました';
 
   @override
@@ -14309,6 +14312,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get gymDraftResume => '再開';
+
+  @override
+  String get gymDraftRoutineChangedTitle => '開始した後にこのルーティンが変更されました';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      '再開すると、これらのセットが別の種目に入ってしまいます。このまま保存してから、ルーティンをもう一度開始してください。';
 
   @override
   String get gymDraftSave => 'このまま保存';
