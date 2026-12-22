@@ -913,15 +913,6 @@ func isRetryableUpstreamStatus(status int) bool {
 	return status >= 500 && status < 600
 }
 
-// isTransient classifies an error as worth-retrying. Network blips,
-// 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.
-// Other 4xx, malformed payload, missing run, RLS denial → permanent.
-//
-// 429 in particular says "come back later", not "this will never work":
-// handler_web_push and nativepush both raise it deliberately meaning retry,
-// and classifying it permanent dropped the notification for good and left
-// notifications.web_push_sent_at null with no job left to drive it. 408 and
-// 425 are the same shape.
 // RetryAfterError is a transient failure whose retry must wait After rather
 // than Config.TransientDelay: an upstream that said when it will answer again.
 // It classifies as whatever Err classifies as.
@@ -933,6 +924,15 @@ type RetryAfterError struct {
 func (e *RetryAfterError) Error() string { return e.Err.Error() }
 func (e *RetryAfterError) Unwrap() error { return e.Err }
 
+// isTransient classifies an error as worth-retrying. Network blips,
+// 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.
+// Other 4xx, malformed payload, missing run, RLS denial → permanent.
+//
+// 429 in particular says "come back later", not "this will never work":
+// handler_web_push and nativepush both raise it deliberately meaning retry,
+// and classifying it permanent dropped the notification for good and left
+// notifications.web_push_sent_at null with no job left to drive it. 408 and
+// 425 are the same shape.
 func isTransient(err error) bool {
 	var pErr *panicError
 	if errors.As(err, &pErr) {
