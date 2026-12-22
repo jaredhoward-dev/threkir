@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -115,6 +116,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	// rotate it before the activity fetch. Webhooks can fire hours
 	// after the user last touched the app, so the "live" access token
 	// at handler time is frequently stale.
+	var refreshFailedForNow error
 	if tokens.TokenExpiry != nil && time.Now().Add(5*time.Minute).After(*tokens.TokenExpiry) {
 		fresh, refreshErr := w.Strava.Refresh(ctx, tokens.RefreshToken)
 		if refreshErr == nil && fresh != nil && fresh.AccessToken != "" {
@@ -125,15 +127,14 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 				w.Log.Warn("strava_event: token persist after refresh failed",
 					"err", setErr, "user_id", userID)
 			}
-		} else if refreshErr != nil {
-			// A failed refresh doesn't block the ingest — the existing
-			// token may still have a few minutes left. If the activity
-			// fetch lands on the same expiry boundary, the upstream
-			// 401 surfaces through the classifier as fail-permanent
-			// (4xx), which is the right outcome: the user must
-			// re-connect.
+		} else {
+			// The old token may still have a few minutes left, so the read
+			// goes ahead with it. A dead grant makes a refused read permanent:
+			// the user must re-connect. Anything else is remembered, because
+			// a read refused after it says nothing about the activity.
+			refreshFailedForNow = stravaRefreshFailureForNow(refreshErr)
 			w.Log.Warn("strava_event: proactive refresh failed; trying with old token",
-				"err", refreshErr, "user_id", userID)
+				"err", refreshErr, "user_id", userID, "grant_dead", refreshFailedForNow == nil)
 		}
 	}
 
@@ -169,6 +170,18 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 			After: StravaReadLimitWindow,
 		}
 	case StravaFetchNotFound:
+		if refreshFailedForNow != nil {
+			// The refusal may be the expired token's, not the activity's:
+			// acknowledging it would leave an updated run open to more people
+			// than on Strava, or lose a new activity. The recorded audience
+			// stays, since the retry is still to read this update.
+			eventID := stravaEventID(p)
+			if delErr := w.Backend.DeleteWebhookEvent(ctx, "strava", eventID); delErr != nil {
+				w.Log.Warn("strava_event: failed to roll back dedupe row before retry",
+					"err", delErr, "event_id", eventID)
+			}
+			return refreshFailedForNow
+		}
 		if updated {
 			w.Log.Warn("strava_event: updated activity unreadable; run left as it is",
 				"activity_id", p.ObjectID, "run_id", existing.ID)
@@ -244,6 +257,29 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return nil
 	}
 	return w.storeStravaTrack(ctx, accessToken, p.ObjectID, info.ID, info.UserID, activityType, act.StartDate)
+}
+
+// stravaRefreshFailureForNow is nil when a failed token refresh means the
+// grant is dead (a 4xx that is not a throttle or a timeout, as the refresh
+// sweep reads it), and otherwise the transient error a job returns to be
+// retried: a throttle waits out Strava's rate-limit window. The upstream
+// body is left out of the error, which is stored on the job.
+func stravaRefreshFailureForNow(refreshErr error) error {
+	status := http.StatusServiceUnavailable
+	var hErr *HTTPError
+	if errors.As(refreshErr, &hErr) {
+		if hErr.StatusCode >= 400 && hErr.StatusCode < 500 && !isRetryableUpstreamStatus(hErr.StatusCode) {
+			return nil
+		}
+		if isRetryableUpstreamStatus(hErr.StatusCode) {
+			status = hErr.StatusCode
+		}
+	}
+	failure := &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
+	if status == http.StatusTooManyRequests {
+		return &RetryAfterError{Err: failure, After: StravaReadLimitWindow}
+	}
+	return failure
 }
 
 // narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records

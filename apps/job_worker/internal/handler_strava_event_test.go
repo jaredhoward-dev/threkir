@@ -962,6 +962,128 @@ func TestStravaEvent_UpdateWhoseActivityCannotBeReadIsRetriedAndWritesNothing(t 
 	}
 }
 
+// connectedStravaExpired is a link whose access token has expired, with the
+// token endpoint answering refreshErr (nil: a fresh pair) and the activity
+// read answering read.
+func connectedStravaExpired(refreshErr error, read StravaActivityResult) (*fakeBackend, *fakeStrava) {
+	be, st := connectedStrava(nil)
+	past := time.Now().Add(-3 * time.Hour)
+	be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-old", RefreshToken: "rt-A", TokenExpiry: &past}
+	st.byActivity[100] = read
+	if refreshErr != nil {
+		st.errsByToken = map[string]error{"rt-A": refreshErr}
+	} else {
+		st.byToken = map[string]StravaTokenResponse{"rt-A": {
+			AccessToken: "at-new", RefreshToken: "rt-A2", ExpiresAt: time.Now().Add(6 * time.Hour).Unix(),
+		}}
+	}
+	return be, st
+}
+
+// The run is public here and now Only Me on Strava. The token expired, the
+// refresh met a throttle or an outage, and the old token is refused. The
+// grant is alive, so acknowledging the job would leave the run public.
+func TestStravaEvent_AReadRefusedAfterARefreshThatFailedForNowIsRetried(t *testing.T) {
+	for _, c := range []struct {
+		name      string
+		aspect    string
+		refresh   error
+		wantDelay int
+	}{
+		{"update, throttled refresh", "update", &HTTPError{StatusCode: 429}, 900},
+		{"update, token endpoint outage", "update", &HTTPError{StatusCode: 503}, 5},
+		{"update, refresh never answered", "update", errors.New("dial tcp: lookup failed"), 5},
+		{"create, throttled refresh", "create", &HTTPError{StatusCode: 429}, 900},
+		{"create, token endpoint outage", "create", &HTTPError{StatusCode: 500}, 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStravaExpired(c.refresh, StravaActivityResult{Status: StravaFetchNotFound})
+			held := runSeenOnStrava(true, false, "everyone")
+			if c.aspect == "update" {
+				be.stravaRuns[importedKey{"user-A", 100}] = held
+			}
+			eventID := "200:100:" + c.aspect + ":1700000000"
+			be.webhookEvents["strava:"+eventID] = true
+			be.jobs = []*Job{{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+				ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
+			})}}
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			_ = newStravaWorker(be, st).Run(ctx)
+			if len(be.deferred) != 1 || len(be.finished) != 0 {
+				t.Fatalf("deferred=%v finished=%v, want one deferral and no acknowledgement", be.deferred, be.finished)
+			}
+			if got := be.deferred[0].DelayS; got != c.wantDelay {
+				t.Errorf("delay = %d s, want %d", got, c.wantDelay)
+			}
+			if len(be.webhookDeletes) != 1 {
+				t.Errorf("dedupe row not rolled back: %v", be.webhookDeletes)
+			}
+			if !held.IsPublic || held.StravaAudience() != "everyone" || len(be.audiences) != 0 {
+				t.Errorf("a retried update must write nothing and keep the recorded audience: public=%t metadata=%v audiences=%v",
+					held.IsPublic, held.Metadata, be.audiences)
+			}
+		})
+	}
+}
+
+// A dead grant is permanent, and so is a refusal read with a valid token: a
+// retry cannot read the activity either, so the job is acknowledged and the
+// run keeps its audience.
+func TestStravaEvent_AReadRefusedWithADeadGrantOrAValidTokenIsAcknowledged(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		aspect  string
+		refresh error
+	}{
+		{"update, revoked grant", "update", &HTTPError{StatusCode: 400, Body: `{"error":"invalid_grant"}`}},
+		{"update, unauthorized refresh", "update", &HTTPError{StatusCode: 401}},
+		{"update, fresh token", "update", nil},
+		{"create, revoked grant", "create", &HTTPError{StatusCode: 400}},
+		{"create, fresh token", "create", nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStravaExpired(c.refresh, StravaActivityResult{Status: StravaFetchNotFound})
+			held := runSeenOnStrava(true, false, "everyone")
+			if c.aspect == "update" {
+				be.stravaRuns[importedKey{"user-A", 100}] = held
+			}
+			job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+				ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
+			})}
+			if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), job); err != nil {
+				t.Fatalf("err = %v, want the job acknowledged", err)
+			}
+			if len(be.webhookDeletes) != 0 {
+				t.Errorf("dedupe row rolled back for a permanent refusal: %v", be.webhookDeletes)
+			}
+			if !held.IsPublic || held.FollowersOnly || len(be.audiences) != 0 {
+				t.Errorf("run changed: public=%t followers=%t audiences=%v", held.IsPublic, held.FollowersOnly, be.audiences)
+			}
+			if c.aspect == "update" && held.StravaAudience() != "" {
+				t.Errorf("an update that went unread must drop the recorded audience; metadata=%v", held.Metadata)
+			}
+		})
+	}
+}
+
+// A refresh that failed for now does not block a read the old token is still
+// accepted for.
+func TestStravaEvent_ARefreshThatFailedForNowStillNarrowsWhenTheReadSucceeds(t *testing.T) {
+	yes := true
+	be, st := connectedStravaExpired(&HTTPError{StatusCode: 503}, StravaActivityResult{
+		Status: StravaFetchOK, Activity: &StravaActivity{ID: 100, SportType: "Run", Private: &yes, Visibility: "only_me"},
+	})
+	held := runSeenOnStrava(true, false, "everyone")
+	be.stravaRuns[importedKey{"user-A", 100}] = held
+	if err := newStravaWorker(be, st).handleStravaEvent(context.Background(), stravaUpdateJob(t, nil)); err != nil {
+		t.Fatal(err)
+	}
+	if held.IsPublic || held.FollowersOnly {
+		t.Errorf("run is public=%t followers=%t, want private", held.IsPublic, held.FollowersOnly)
+	}
+}
+
 func TestAudienceWithinStrava(t *testing.T) {
 	yes, no := true, false
 	for _, c := range []struct {
