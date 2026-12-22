@@ -139,6 +139,25 @@ func TestCycleReportsTheHonouredPreference(t *testing.T) {
 	}
 }
 
+func TestCycleQuietStrictIsReported(t *testing.T) {
+	// The plain grid is all residential, so a strict loop exists and every
+	// metre of it is quiet.
+	s, cLat, cLng := testServer(t)
+	body := `{"start":{"lat":` + ftoa(cLat) + `,"lng":` + ftoa(cLng) + `},"targetDistanceM":800,"preference":"quiet_strict"}`
+	rec := do(t, s, http.MethodPost, "/cycle", body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var got cycleBody
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if !got.Found || got.PreferenceApplied != "quiet_strict" || got.PreferenceShare != 1 {
+		t.Fatalf("found=%v preferenceApplied=%q preferenceShare=%v, want a wholly quiet strict loop",
+			got.Found, got.PreferenceApplied, got.PreferenceShare)
+	}
+}
+
 func TestCycleCulDeSacIsReported(t *testing.T) {
 	g, stats := graph.BuildTestStubGrid(9, 9, 100, 40.0, -77.0, 0.4)
 	s := New(g, stats, slog.New(slog.NewTextHandler(io.Discard, nil)))

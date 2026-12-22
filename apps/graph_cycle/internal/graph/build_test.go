@@ -5,6 +5,7 @@ import (
 	"math/rand"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/paulmach/osm"
 )
@@ -59,7 +60,11 @@ func TestRoleForWay(t *testing.T) {
 		{"forest polygon", tags("landuse", "forest"), wayRole{green: true}},
 		{"lake", tags("natural", "water"), wayRole{green: true}},
 		{"residential street", tags("highway", "residential"), wayRole{kept: true, class: classResidential}},
-		{"service road", tags("highway", "service"), wayRole{kept: true, class: classResidential}},
+		// Strict bits ride beside the class, never in place of it: the soft
+		// preferences still read a car park road as an ordinary street.
+		{"service road", tags("highway", "service"), wayRole{kept: true, class: classResidential, strict: attrBarred}},
+		{"alley", tags("highway", "service", "service", "alley"), wayRole{kept: true, class: classResidential}},
+		{"fast residential", tags("highway", "residential", "maxspeed", "45 mph"), wayRole{kept: true, class: classResidential, strict: attrFast}},
 		{"secondary road", tags("highway", "secondary"), wayRole{kept: true, class: classArterial}},
 		{"tertiary link", tags("highway", "tertiary_link"), wayRole{kept: true, class: classArterial}},
 		{"footway", tags("highway", "footway"), wayRole{kept: true, class: classFootFirst}},
@@ -374,5 +379,90 @@ func TestNearestNodeRefusesANonFiniteQuery(t *testing.T) {
 	// refusing everything.
 	if _, ok := g.NearestNode(40.0, -77.0); !ok {
 		t.Fatal("a finite query stopped resolving")
+	}
+}
+
+func TestMaxspeedKmh(t *testing.T) {
+	for _, c := range []struct {
+		in   string
+		want float64
+		ok   bool
+	}{
+		{"50", 50, true},
+		{"50 km/h", 50, true},
+		{"30 mph", 48.28032, true},
+		{"35mph", 56.32704, true},
+		{"none", math.Inf(1), true},
+		{"", 0, false},
+		{"walk", 0, false},
+		{"signals", 0, false},
+		{"RU:urban", 0, false},
+		{"30 mph;40 mph", 0, false},
+	} {
+		got, ok := maxspeedKmh(c.in)
+		if ok != c.ok || math.Abs(got-c.want) > 1e-6 && !(math.IsInf(got, 1) && math.IsInf(c.want, 1)) {
+			t.Errorf("maxspeedKmh(%q) = %v, %v; want %v, %v", c.in, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+func TestStrictAttrFor(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		tags osm.Tags
+		want uint8
+	}{
+		{"residential, no limit tagged", tags("highway", "residential"), 0},
+		{"residential at the European urban default", tags("highway", "residential", "maxspeed", "50"), 0},
+		{"residential at 30 mph", tags("highway", "residential", "maxspeed", "30 mph"), 0},
+		{"residential at 35 mph", tags("highway", "residential", "maxspeed", "35 mph"), attrFast},
+		{"unclassified, no limit tagged", tags("highway", "unclassified"), 0},
+		{"unclassified at 80", tags("highway", "unclassified", "maxspeed", "80"), attrFast},
+		{"unparseable limit is no data", tags("highway", "residential", "maxspeed", "signals"), 0},
+		{"a limit on a cycleway demotes nothing", tags("highway", "cycleway", "maxspeed", "60"), 0},
+		{"an arterial needs no strict bit", tags("highway", "primary", "maxspeed", "60 mph"), 0},
+		{"service road", tags("highway", "service"), attrBarred},
+		{"driveway", tags("highway", "service", "service", "driveway"), attrBarred},
+		{"parking aisle", tags("highway", "service", "service", "parking_aisle"), attrBarred},
+		{"alley", tags("highway", "service", "service", "alley"), 0},
+		{"service road signed for walkers", tags("highway", "service", "foot", "designated"), 0},
+		{"unknown class", tags("highway", "road"), attrBarred},
+		{"unknown class stays barred with foot=yes", tags("highway", "road", "foot", "yes"), attrBarred},
+		{"private street walkers are tolerated on", tags("highway", "residential", "access", "private", "foot", "permissive"), attrBarred},
+		{"customers-only path", tags("highway", "footway", "access", "customers"), attrBarred},
+		{"private access with a public foot right", tags("highway", "residential", "access", "private", "foot", "yes"), 0},
+		{"no through traffic is not private", tags("highway", "residential", "access", "destination"), 0},
+		{"fast and private", tags("highway", "residential", "access", "private", "foot", "permissive", "maxspeed", "40 mph"), attrFast | attrBarred},
+	} {
+		class := roadClassFor(c.tags.Find("highway"))
+		if got := strictAttrFor(c.tags, class); got != c.want {
+			t.Errorf("%s: strictAttrFor = %#b, want %#b", c.name, got, c.want)
+		}
+	}
+}
+
+func TestStrictBitsCostNoMemory(t *testing.T) {
+	// Tens of millions of edges: the strict bits live in the attribution byte's
+	// spare bits and the kept way's existing padding, or they are not free.
+	if classMask&(attrGreen|attrFast|attrBarred) != 0 || attrGreen&(attrFast|attrBarred) != 0 || attrFast&attrBarred != 0 {
+		t.Fatal("attribution bits overlap")
+	}
+	if got, want := unsafe.Sizeof(footWay{}), unsafe.Sizeof(struct {
+		nodes []int64
+		class uint8
+	}{}); got != want {
+		t.Fatalf("footWay is %d bytes, want the %d it was before the strict byte", got, want)
+	}
+}
+
+func TestAssembleCarriesStrictBits(t *testing.T) {
+	coords := map[int64]Coord{
+		1: {Lat: 40.0, Lng: -77.0},
+		2: {Lat: 40.0, Lng: -77.0 + metresToDegLng(100, 40.0)},
+	}
+	g := assemble([]footWay{{nodes: []int64{1, 2}, class: classResidential, strict: attrFast}}, coords, newGreenGrid(nil))
+	attr, ok := g.attrBetween(0, 1)
+	if !ok || attr != classResidential|attrFast {
+		t.Fatalf("edge attr = %#b (ok=%v), want residential + fast", attr, ok)
 	}
 }

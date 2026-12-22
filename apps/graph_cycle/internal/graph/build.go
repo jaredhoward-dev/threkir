@@ -3,8 +3,11 @@ package graph
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 	"runtime"
+	"strconv"
+	"strings"
 
 	"github.com/paulmach/osm"
 	"github.com/paulmach/osm/osmpbf"
@@ -89,19 +92,99 @@ func footAllowed(tags osm.Tags) bool {
 	return footWhitelist[highway]
 }
 
-// footWay is one kept way: its node-id sequence and the road-class bucket every
-// segment along it inherits.
+// strictFastKmh is the posted limit above which a street-class road is treated
+// as busy by strict mode. 50 km/h is the default urban limit across most of
+// Europe and 30 mph (48 km/h) the UK's, so a tagged default never demotes a
+// street; the first common limit above it is 35 mph (56 km/h), the usual US
+// collector, which is the road the tag exists to catch.
+const strictFastKmh = 50
+
+// maxspeedKmh reads an OSM maxspeed= value. ok is false for a missing value and
+// for the non-numeric ones (walk, signals, a country:zone code): no data, which
+// must never read as slow or as fast.
+func maxspeedKmh(v string) (kmh float64, ok bool) {
+	v = strings.TrimSpace(v)
+	if v == "none" {
+		return math.Inf(1), true
+	}
+	digits := 0
+	for digits < len(v) && (v[digits] >= '0' && v[digits] <= '9' || v[digits] == '.') {
+		digits++
+	}
+	n, err := strconv.ParseFloat(v[:digits], 64)
+	if err != nil {
+		return 0, false
+	}
+	switch strings.TrimSpace(v[digits:]) {
+	case "", "km/h", "kmh", "kph":
+		return n, true
+	case "mph":
+		return n * 1.609344, true
+	case "knots":
+		return n * 1.852, true
+	}
+	return 0, false
+}
+
+// strictAttrFor is the strict-mode half of a kept way's attribution: the tags
+// the three-bucket road class is too coarse to carry.
+//
+//   - A residential-bucket road posted above strictFastKmh is busy (attrFast).
+//   - highway=service is barred unless it is service=alley: the rest are car
+//     parks, driveways and yard roads, which are neither a street to run along
+//     nor a busy road to count a crossing of.
+//   - highway=road is barred: the class is unknown, so it cannot be called
+//     quiet.
+//   - Restricted access is barred. A plain access=private never reaches here
+//     (footAllowed drops it for every mode); what does is a private or
+//     customers-only way that foot=permissive or foot=destination let in.
+//
+// An explicit foot=yes or foot=designated lifts the service and access bars, the
+// same precedence footAllowed gives the tag. An arterial carries no strict bits:
+// its class already says everything strict mode needs.
+func strictAttrFor(tags osm.Tags, class uint8) uint8 {
+	if class == classArterial {
+		return 0
+	}
+	var attr uint8
+	if class == classResidential {
+		if kmh, ok := maxspeedKmh(tags.Find("maxspeed")); ok && kmh > strictFastKmh {
+			attr |= attrFast
+		}
+	}
+	highway := tags.Find("highway")
+	if highway == "road" {
+		return attr | attrBarred
+	}
+	switch tags.Find("foot") {
+	case "yes", "designated":
+		return attr
+	}
+	if highway == "service" && tags.Find("service") != "alley" {
+		return attr | attrBarred
+	}
+	switch tags.Find("access") {
+	case "private", "no", "customers", "delivery":
+		return attr | attrBarred
+	}
+	return attr
+}
+
+// footWay is one kept way: its node-id sequence, the road-class bucket every
+// segment along it inherits, and its strict-mode bits.
 type footWay struct {
-	nodes []int64
-	class uint8
+	nodes  []int64
+	class  uint8
+	strict uint8
 }
 
 // wayRole is what one way of the extract contributes: green geometry for the
 // occupancy raster, a foot-routable way carrying its road class, or neither.
 type wayRole struct {
-	green bool
-	kept  bool
-	class uint8
+	green  bool
+	kept   bool
+	class  uint8
+	strict uint8
 }
 
 // roleForWay is the whole tag→attribution decision for one way, kept out of the
@@ -116,7 +199,8 @@ func roleForWay(tags osm.Tags) wayRole {
 	if !footAllowed(tags) {
 		return wayRole{}
 	}
-	return wayRole{kept: true, class: roadClassFor(tags.Find("highway"))}
+	class := roadClassFor(tags.Find("highway"))
+	return wayRole{kept: true, class: class, strict: strictAttrFor(tags, class)}
 }
 
 // wayScan is what one pass over the PBF's ways yields: the foot-routable ways
@@ -187,7 +271,7 @@ func assemble(kept []footWay, coords map[int64]Coord, gg *greenGrid) *Graph {
 			}
 			if prevOK && ok {
 				p := coords[prev]
-				attr := w.class
+				attr := w.class | w.strict
 				if gg.contains((p.Lat+c.Lat)/2, (p.Lng+c.Lng)/2) {
 					attr |= attrGreen
 				}
@@ -241,7 +325,7 @@ func scanWays(path string) (wayScan, error) {
 		if role.green {
 			out.green = append(out.green, ids)
 		} else {
-			out.kept = append(out.kept, footWay{nodes: ids, class: role.class})
+			out.kept = append(out.kept, footWay{nodes: ids, class: role.class, strict: role.strict})
 		}
 	}
 	if err := scanner.Err(); err != nil {

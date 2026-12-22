@@ -113,7 +113,7 @@ func TestPreferenceNeverDeniesALoop(t *testing.T) {
 			if plain.Best == nil {
 				continue
 			}
-			for _, pref := range []Preference{PrefQuiet, PrefScenic, PrefCulDeSac} {
+			for _, pref := range []Preference{PrefQuiet, PrefScenic, PrefCulDeSac, PrefQuietStrict} {
 				res := g.SearchCycle(context.Background(), lat, lng, target, pref)
 				if res.Best == nil {
 					t.Fatalf("graph %d target %.0f pref %d: preference denied a loop the plain search found", gi, target, pref)
@@ -160,7 +160,7 @@ func TestPreferredLoopLengthComesFromGeometry(t *testing.T) {
 // writer knows makes the response name a preference no client can ask for
 // again. Neither shows up as an error anywhere.
 func TestPreferenceVocabularyRoundTrips(t *testing.T) {
-	named := []Preference{PrefQuiet, PrefScenic, PrefCulDeSac}
+	named := []Preference{PrefQuiet, PrefScenic, PrefCulDeSac, PrefQuietStrict}
 
 	// Every preference that has a token parses back to itself.
 	for _, p := range named {
@@ -184,19 +184,19 @@ func TestPreferenceVocabularyRoundTrips(t *testing.T) {
 	// And the enum has no unnamed member. A fourth preference added to the
 	// const block without a String case would report as "" and read to every
 	// client as "no preference was honoured".
-	for p := PrefNone; p <= PrefCulDeSac; p++ {
+	for p := PrefNone; p <= PrefQuietStrict; p++ {
 		if p != PrefNone && p.String() == "" {
 			t.Fatalf("preference %d is in the enum but has no wire token", p)
 		}
 	}
-	if PrefCulDeSac.String() == "" || ParsePreference("cul_de_sac") != PrefCulDeSac {
+	if PrefQuietStrict.String() == "" || ParsePreference("quiet_strict") != PrefQuietStrict {
 		t.Fatal("the enum's last member is not wired to the vocabulary, so the sweep above " +
 			"stops short of it")
 	}
 
 	// The parser is the enhancement's fail-open half: a stale, empty or garbled
 	// token must degrade to the plain search, never block route generation.
-	for _, token := range []string{"", "Quiet", "QUIET", "quiet ", "cul-de-sac", "culdesac",
+	for _, token := range []string{"", "Quiet", "QUIET", "quiet ", "cul-de-sac", "culdesac", "quiet-strict", "strict",
 		"scenic;drop table", "hilly", "0", "none"} {
 		if got := ParsePreference(token); got != PrefNone {
 			t.Fatalf("ParsePreference(%q) = %d, want PrefNone — an unrecognised token must "+

@@ -428,7 +428,7 @@ and the scoring:
   cells × 20,000 sets = 800,000, including the exact-`delta` ties the old rule's
   tolerance branch existed for.
 - **Wire.** `POST /cycle` takes an optional `"preference"` of
-  `quiet | scenic | cul_de_sac`. Absent, empty or unrecognised means none and
+  `quiet | scenic | cul_de_sac` (and, since 2026-12-22, `quiet_strict`, below). Absent, empty or unrecognised means none and
   behaves byte-identically to before, so a stale knob on an older client cannot
   deny route generation — that holds for any *string*; a non-string (`123`, `[]`,
   `{}`) is a decode type error and still 400s. The response adds
@@ -457,6 +457,79 @@ and the scoring:
   log line is the signal it has not.
 - **Out of scope** — mobile (route generation is web-canonical, no mobile route
   builder).
+
+### Strict quiet mode, graph and search half — BUILT (2026-12-22, sidecar)
+
+The first line of [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646),
+[decisions § 3150](../architecture/decisions.md). The soft `quiet` above still
+runs along a busy road when that is shorter; strict mode never does. It is
+additive: `quiet`, `scenic`, `cul_de_sac` and the unpreferenced search are
+unchanged, and `dijkstra` is untouched.
+
+- **Three tiers per edge, read by strict mode only** (`attributes.go`):
+
+  | Tier | Edges | Strict mode |
+  |---|---|---|
+  | busy | the arterial class (tertiary and up, a `foot=yes` trunk), plus a residential-bucket road whose `maxspeed` is above 50 km/h | never travelled; every node it touches is a crossing point |
+  | barred | `highway=service` other than `service=alley`; `highway=road`; `access=private`, `no`, `customers` or `delivery` | never travelled; not a busy road, so passing its mouth is not a crossing |
+  | quiet | everything else: `residential`, `living_street`, `unclassified`, alleys, and the whole foot-first class | travelled |
+
+- **Per-class choices.** `service` is barred except alleys: the rest are car
+  parks, driveways and yard roads. `unclassified` stays quiet, as it was in the
+  hand-built routes the issue describes, unless its `maxspeed` demotes it.
+  `highway=road` is barred because its class is unknown. An explicit `foot=yes`
+  or `foot=designated` lifts the service and access bars (the precedence
+  `footAllowed` already gives the tag), not the `road` one.
+- **`access=private`.** A way tagged only `access=private` or `access=no` was
+  already dropped at build time for every mode. What strict mode adds is the
+  ways a `foot=permissive` or `foot=destination` tag lets back in, and
+  `access=customers` / `delivery`, which the build keeps. `access=destination`
+  is not barred: on a street it means no through traffic, not no runners.
+- **`maxspeed`.** Above 50 km/h demotes a residential-bucket road to busy. 50
+  km/h is the default urban limit across most of Europe and 30 mph (48 km/h) the
+  UK's, so a street tagged with its default is never demoted; the first common
+  limit above the line is 35 mph (56 km/h). `mph`, `knots` and bare or `km/h`
+  numbers are read, `none` is fast, and anything else (`walk`, `signals`, a
+  zone code, a `;` list) is no data, which never reads as slow or as fast. The
+  tag is on about a tenth of residential ways, so this catches the tagged fast
+  road and proves nothing about an untagged one.
+- **Storage: no bytes.** The two flags take bits 3 and 4 of the attribution
+  byte each directed edge already has (bits 0-1 class, bit 2 green), so the
+  graph is the same size. During the build a kept way carries one more byte,
+  inside its struct's existing padding. `access`, `maxspeed` and `service` are
+  read in the way pass that already streams every tag; nothing else is kept.
+- **Crossings** (`strict.go`). A busy road's edges are unusable but its nodes
+  stay, so a quiet street reaches the far side through one. A step from a quiet
+  edge to a *different* quiet edge through a node a busy edge touches is one
+  crossing; turning back at the kerb is none; starting or ending at such a node
+  is none. A closed loop also counts the step through its own start. It
+  over-counts where the map cannot say (two quiet streets meeting a busy road
+  from the same side, a quiet street passing the node where a busy road ends):
+  a crossing reported that was not one costs a candidate, one missed would
+  break the promise.
+- **The cap is in the search state.** `strictDijkstra` searches over (node,
+  crossings spent), default cap 2, because the cheapest way to a node can spend
+  the whole budget while a dearer one that spends none is the only way over the
+  next road; one label per node reports that far side unreachable. A state is
+  dropped only when another reaches the same node at no more cost with no more
+  crossings.
+- **Where it runs today.** `quiet_strict` on `/cycle` runs the existing
+  far-point search over quiet edges: the outbound tree, then each return leg
+  with whatever budget the outbound leg left, then a recount of the closed loop.
+  It applies no soft multiplier. `preferenceApplied: "quiet_strict"` is
+  reported only for a loop wholly on quiet edges inside the cap, with
+  `preferenceShare` 1.
+- **Still open on the issue**, by design of this slice: when no strict loop
+  clears the spur floor the search repeats with no preference and reports
+  nothing, as every preference does today, and the "which rule was relaxed"
+  report is the wire line's job. Also not built: the via-point search, spur
+  padding, the reachable quiet-network length, crossing controls from node
+  tags, `crossings[]` in the response, a caller-set cap, an allow-this-street
+  exception, and every web and phone change. The far-point generator picks one
+  outbound label per far point (the cheapest), so it can miss a strict loop a
+  different split of the budget would allow; the via-point generator replaces
+  it for this mode. A separately mapped sidewalk beside a busy road is a
+  footway and so is quiet.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`
