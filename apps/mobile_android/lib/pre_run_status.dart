@@ -194,9 +194,14 @@ class PlatformPreRunProbe implements PreRunProbe {
   @override
   bool get promptsForPrecise => _android;
 
+  /// Through permission_handler, whose location request names FINE and
+  /// COARSE alone. [Geolocator.requestPermission] adds
+  /// `ACCESS_BACKGROUND_LOCATION` over a "while in use" grant, which an
+  /// approximate grant is, and Android 11+ ignores a request that mixes it
+  /// with a foreground permission, so it would show nothing.
   @override
   Future<void> requestPreciseLocation() async {
-    await Geolocator.requestPermission();
+    await ph.Permission.location.request();
   }
 
   @override
