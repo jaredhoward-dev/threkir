@@ -725,7 +725,15 @@ test("the route builder's notes stand in the form column, and nothing but the bu
 	}
 	const status = pane.match(/<div class="builder-status"[^>]*>/);
 	assert.ok(status && /aria-live="polite"/.test(status[0]), 'the status line is a polite live region that is there before its text');
-	assert.match(pane, /role=\{routingErrorSeverity === 'warning' \? 'status' : 'alert'\}/, 'a routing failure is an alert');
+	const alert = pane.match(/<div class="builder-alert"[^>]*>/);
+	assert.ok(alert && /role="alert"/.test(alert[0]) && !/aria-live/.test(alert[0]), 'a routing failure goes into an alert that is there before its text');
+	const notices = pane.slice(pane.indexOf('<div class="builder-notices"'));
+	const regions = notices.slice(0, notices.indexOf('<div class="controls">')).match(/\b(role|aria-live)=/g);
+	assert.equal(regions?.length, 2, 'the two containers are the only live regions: nothing inside them, and not the notice, names a role or aria-live');
+	const body = pane.match(/\{#snippet routingNoticeBody\(\)\}[\s\S]*?\{\/snippet\}/);
+	assert.ok(body, 'the routing notice is no longer one snippet both containers render');
+	assert.doesNotMatch(body[0], /\b(role|aria-live)=/, 'the routing notice is a live region inside a live region again');
+	assert.match(notices, /class="builder-status"[\s\S]*routingErrorSeverity === 'warning'[\s\S]*@render routingNoticeBody\(\)[\s\S]*class="builder-alert"[\s\S]*routingErrorSeverity === 'error'[\s\S]*@render routingNoticeBody\(\)/, 'a partial success is read politely in the status container and a failure in the alert');
 	const style = source.slice(source.lastIndexOf('<style'));
 	for (const rule of ['canvas-empty', 'routing-error', 'routing-indicator', 'draw-hint', 'builder-notices']) {
 		const blocks = style.match(new RegExp(`[^{}]*\\.${rule}\\b[^{}]*\\{[^}]*\\}`, 'g'));

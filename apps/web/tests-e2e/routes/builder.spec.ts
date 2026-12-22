@@ -428,6 +428,13 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(banner).toBeVisible({ timeout: 30_000 });
 		await expect(banner).toHaveClass(/routing-warning/);
 		await expect(page.locator('aside.sidebar').getByTestId('route-builder-routing-notice')).toBeVisible();
+		// One live region per message: a partial success is plain content in
+		// the polite status container, with no role of its own.
+		await expect(page.getByTestId('route-builder-status').getByTestId('route-builder-routing-notice')).toBeVisible();
+		await expect(banner).not.toHaveAttribute('role');
+		await expect(banner).not.toHaveAttribute('aria-live');
+		await expect(page.getByTestId('route-builder-alert')).toHaveAttribute('role', 'alert');
+		await expect(page.getByTestId('route-builder-alert')).toBeEmpty();
 		await expect(page.locator('.map-area .routing-error')).toHaveCount(0);
 		await expect(banner).toBeInViewport();
 

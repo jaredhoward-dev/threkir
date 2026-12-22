@@ -155,6 +155,12 @@ test.describe('/routes/new — Draw mode', () => {
 		await page.getByTestId('draw-mode-toggle').click();
 		await draw(page, await squareAroundCentre(page));
 		await expect(page.locator('.routing-error')).toContainText('no road or path nearby', { timeout: 15_000 });
+		// One live region per message: a failure is plain content in the
+		// alert container, which is there before it.
+		const alert = page.getByRole('alert').filter({ hasText: 'no road or path nearby' });
+		await expect(alert).toHaveAttribute('data-testid', 'route-builder-alert');
+		await expect(alert.getByTestId('route-builder-routing-notice')).not.toHaveAttribute('role');
+		await expect(page.getByTestId('route-builder-status').getByTestId('route-builder-routing-notice')).toHaveCount(0);
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeDisabled();
 	});
 });

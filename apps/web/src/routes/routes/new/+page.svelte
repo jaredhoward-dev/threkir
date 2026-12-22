@@ -750,6 +750,47 @@
 			</p>
 		</header>
 
+		{#snippet routingNoticeBody()}
+			<div
+				bind:this={routingNotice}
+				class="routing-error"
+				class:routing-warning={routingErrorSeverity === 'warning'}
+				data-testid="route-builder-routing-notice"
+			>
+				<span class="material-symbols routing-error-icon" aria-hidden="true">
+					{routingErrorSeverity === 'warning' ? 'warning' : 'error'}
+				</span>
+				<div class="routing-error-text">{routingError}</div>
+				<button
+					class="routing-error-dismiss"
+					aria-label={m('routeNew.dismiss')}
+					onclick={() => { routingError = null; generateShortfall = null; }}
+				>
+					<span class="material-symbols" aria-hidden="true">close</span>
+				</button>
+				{#if generateShortfall}
+					{@const sd = distanceInPreferred(generateShortfall.achievedM)}
+					<div class="routing-error-choices">
+						<p class="routing-error-choices-prompt">{m('routeNew.loopPoorPrompt')}</p>
+						<div class="routing-error-action">
+							{#if generateShortfall.largestLoopM}
+								{@const ld = distanceInPreferred(generateShortfall.largestLoopM)}
+								<button class="btn btn-secondary btn-sm" onclick={generateLargestLoop}>
+									{m('routeNew.generateLargestLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
+								</button>
+							{/if}
+							<button class="btn btn-secondary btn-sm" onclick={useAchievedDistance}>
+								{m('routeNew.useThisDistance', { distance: `${sd.value.toFixed(1)} ${sd.unit}` })}
+							</button>
+							<button class="btn btn-outline btn-sm" onclick={tryDifferentStart}>
+								{m('routeNew.tryDifferentStart')}
+							</button>
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/snippet}
+
 		<div class="builder-notices" data-testid="route-builder-notices">
 			<div class="builder-status" aria-live="polite" data-testid="route-builder-status">
 				{#if builderBusy}
@@ -769,48 +810,13 @@
 						<p>{m('routeNew.canvasEmptyPrefix')} <strong>{m('routeNew.canvasEmptyAuto')}</strong> {m('routeNew.canvasEmptySuffix')}</p>
 					</div>
 				{/if}
+				{#if routingError && routingErrorSeverity === 'warning'}
+					{@render routingNoticeBody()}
+				{/if}
 			</div>
-			<div class="builder-routing" aria-live="polite">
-				{#if routingError}
-					<div
-						bind:this={routingNotice}
-						class="routing-error"
-						class:routing-warning={routingErrorSeverity === 'warning'}
-						data-testid="route-builder-routing-notice"
-						role={routingErrorSeverity === 'warning' ? 'status' : 'alert'}
-					>
-						<span class="material-symbols routing-error-icon" aria-hidden="true">
-							{routingErrorSeverity === 'warning' ? 'warning' : 'error'}
-						</span>
-						<div class="routing-error-text">{routingError}</div>
-						<button
-							class="routing-error-dismiss"
-							aria-label={m('routeNew.dismiss')}
-							onclick={() => { routingError = null; generateShortfall = null; }}
-						>
-							<span class="material-symbols" aria-hidden="true">close</span>
-						</button>
-						{#if generateShortfall}
-							{@const sd = distanceInPreferred(generateShortfall.achievedM)}
-							<div class="routing-error-choices">
-								<p class="routing-error-choices-prompt">{m('routeNew.loopPoorPrompt')}</p>
-								<div class="routing-error-action">
-									{#if generateShortfall.largestLoopM}
-										{@const ld = distanceInPreferred(generateShortfall.largestLoopM)}
-										<button class="btn btn-secondary btn-sm" onclick={generateLargestLoop}>
-											{m('routeNew.generateLargestLoop', { distance: `${ld.value.toFixed(1)} ${ld.unit}` })}
-										</button>
-									{/if}
-									<button class="btn btn-secondary btn-sm" onclick={useAchievedDistance}>
-										{m('routeNew.useThisDistance', { distance: `${sd.value.toFixed(1)} ${sd.unit}` })}
-									</button>
-									<button class="btn btn-outline btn-sm" onclick={tryDifferentStart}>
-										{m('routeNew.tryDifferentStart')}
-									</button>
-								</div>
-							</div>
-						{/if}
-					</div>
+			<div class="builder-alert" role="alert" data-testid="route-builder-alert">
+				{#if routingError && routingErrorSeverity === 'error'}
+					{@render routingNoticeBody()}
 				{/if}
 			</div>
 		</div>
@@ -2196,7 +2202,7 @@
 		margin-bottom: calc(-1 * var(--space-lg));
 	}
 	.builder-status > *,
-	.builder-routing > * {
+	.builder-alert > * {
 		margin: 0 0 var(--space-lg);
 	}
 	.routing-indicator,
