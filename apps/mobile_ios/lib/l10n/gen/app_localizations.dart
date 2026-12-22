@@ -41546,7 +41546,7 @@ abstract class AppLocalizations {
   /// Connected apps section: what it lists
   ///
   /// In en, this message translates to:
-  /// **'Apps you have allowed into your training, such as Claude. Removing one stops it straight away.'**
+  /// **'Apps you have allowed into your training, such as an AI assistant. Removing one stops it straight away.'**
   String get connectedAppsDescription;
 
   /// Connected apps: shown while the list loads
@@ -41570,7 +41570,7 @@ abstract class AppLocalizations {
   /// Connected apps: none connected
   ///
   /// In en, this message translates to:
-  /// **'No apps are connected. When you connect one, such as Claude, it shows here.'**
+  /// **'No apps are connected. When you connect one, such as an AI assistant, it shows here.'**
   String get connectedAppsEmpty;
 
   /// Connected apps row: when the app was connected; {date} is a formatted date

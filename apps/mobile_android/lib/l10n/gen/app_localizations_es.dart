@@ -26930,7 +26930,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsDescription =>
-      'Las apps a las que permitiste acceder a tu entrenamiento, como Claude. Si quitas una, deja de tener acceso al instante.';
+      'Las apps a las que permitiste acceder a tu entrenamiento, como un asistente de IA. Si quitas una, deja de tener acceso al instante.';
 
   @override
   String get connectedAppsLoading => 'Cargando apps conectadas';
@@ -26944,7 +26944,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      'No hay apps conectadas. Cuando conectes una, como Claude, aparecerá aquí.';
+      'No hay apps conectadas. Cuando conectes una, como un asistente de IA, aparecerá aquí.';
 
   @override
   String connectedAppsGrantedOn(String date) {

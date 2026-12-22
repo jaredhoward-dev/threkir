@@ -25033,7 +25033,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsDescription =>
-      'Claudeなど、トレーニングへのアクセスを許可したアプリです。削除するとすぐにアクセスできなくなります。';
+      'AIアシスタントなど、トレーニングへのアクセスを許可したアプリです。削除するとすぐにアクセスできなくなります。';
 
   @override
   String get connectedAppsLoading => '接続済みのアプリを読み込んでいます';
@@ -25046,7 +25046,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsEmpty =>
-      '接続済みのアプリはありません。Claudeなどのアプリを接続すると、ここに表示されます。';
+      '接続済みのアプリはありません。AIアシスタントなどのアプリを接続すると、ここに表示されます。';
 
   @override
   String connectedAppsGrantedOn(String date) {
