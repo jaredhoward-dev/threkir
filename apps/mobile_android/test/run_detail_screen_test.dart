@@ -2048,6 +2048,50 @@ void main() {
           .setMockStreamHandler(connectivityChannel, null);
     });
 
+    testWidgets('a run deleted elsewhere says why it is here, and Keep queues it',
+        (tester) async {
+      final run = _run();
+      await _pump(tester, run,
+          blocked: RunPushBlockReason.deletedElsewhere, textScale: 1.5);
+
+      expect(find.text('Deleted on another device'), findsOneWidget);
+      expect(find.textContaining('a change you made here was not saved'),
+          findsOneWidget);
+      expect(find.text("This run can't be uploaded"), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      expect(store.unsyncedRuns, isEmpty);
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.tap(keep);
+        await store.debugWritesSettled();
+      });
+      await pumpUntil(tester, () => store.blockedRuns.isEmpty,
+          describe: 'the kept run to leave the parked set');
+      await tester.pump();
+
+      expect(store.unsyncedRuns.single.id, run.id);
+      expect(find.text('Deleted on another device'), findsNothing);
+    });
+
+    testWidgets('Delete on a run deleted elsewhere asks first', (tester) async {
+      await _pump(tester, _run(),
+          blocked: RunPushBlockReason.deletedElsewhere);
+      final delete = find.widgetWithText(OutlinedButton, 'Delete');
+      await tester.ensureVisible(delete);
+      await tester.pump();
+      await tester.tap(delete);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
     Future<LocalRunStore> pumpForDelete(
       WidgetTester tester,
       Run run, {

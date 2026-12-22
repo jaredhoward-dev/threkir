@@ -2153,6 +2153,51 @@ class ApiClient {
     KeysetKey(RunRow.colId, ascending: true, nullsFirst: false),
   ];
 
+  /// How far behind its cursor [getRunDeletionsSince] re-reads. A record is
+  /// stamped while its delete is still uncommitted, so a long delete (a bulk
+  /// repair) can land behind a cursor a later, shorter one already moved. A
+  /// day is far past any transaction, and the ids read twice drop nothing.
+  static const Duration runDeletionsOverlap = Duration(days: 1);
+
+  /// The ids of the caller's runs the server deleted later than [cursor] minus
+  /// [runDeletionsOverlap], and the cursor to pass next time (decisions
+  /// § 3160).
+  ///
+  /// The cursor is the newest `deleted_at` the server sent, never a device
+  /// clock, and [cursor] itself when nothing came back. A null [cursor] walks
+  /// everything the server still holds, a year. The record says a run was
+  /// deleted, not that it is still gone: a caller about to remove something
+  /// checks that too.
+  Future<({Set<String> ids, DateTime? cursor})> getRunDeletionsSince(
+    DateTime? cursor,
+  ) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final from =
+        cursor?.toUtc().subtract(runDeletionsOverlap).toIso8601String();
+    final rows = await _walk(_runDeletionsOrder, () {
+      final q = _client
+          .from(RunDeletionRow.table)
+          .select('${RunDeletionRow.colRunId}, ${RunDeletionRow.colDeletedAt}')
+          .eq(RunDeletionRow.colUserId, userId);
+      return from == null ? q : q.gt(RunDeletionRow.colDeletedAt, from);
+    });
+    var next = cursor;
+    for (final row in rows) {
+      final at = parseIsoStrictValue(row[RunDeletionRow.colDeletedAt]);
+      if (at != null && (next == null || at.isAfter(next))) next = at;
+    }
+    return (
+      ids: {for (final r in rows) r[RunDeletionRow.colRunId] as String},
+      cursor: next,
+    );
+  }
+
+  static const List<KeysetKey> _runDeletionsOrder = [
+    KeysetKey(RunDeletionRow.colDeletedAt, ascending: true, nullsFirst: false),
+    KeysetKey(RunDeletionRow.colRunId, ascending: true, nullsFirst: false),
+  ];
+
   /// The signed-in user's runs among [ids], as track-less [Run]s like
   /// [getRuns] returns. An id the caller does not own, or that no longer
   /// exists, is simply absent. Owner-filtered for the same coach-visibility

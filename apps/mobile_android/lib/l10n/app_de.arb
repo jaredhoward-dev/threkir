@@ -7277,5 +7277,9 @@
   "runCourseOffersTitle": "Strecke wählen",
   "runNearbyCoursesCount": "{count, plural, one{{count} Strecke} other{{count} Strecken}}",
   "runNearbyCoursesA11y": "{count, plural, one{{count} Strecke startet hier} other{{count} Strecken starten hier}}. Wähle eine zum Laufen.",
-  "runNearbyCoursesTitle": "Strecken, die hier starten"
+  "runNearbyCoursesTitle": "Strecken, die hier starten",
+  "runDetailDeletedElsewhereTitle": "Auf einem anderen Gerät gelöscht",
+  "runDetailDeletedElsewhereBody": "Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.",
+  "runDetailDeletedElsewhereKeep": "Lauf behalten",
+  "historyDeletedElsewhere": "{count, plural, one{{count} Lauf wurde auf einem anderen Gerät gelöscht, enthält aber eine Änderung von hier. Öffne ihn, um ihn zu behalten oder zu löschen.} other{{count} Läufe wurden auf einem anderen Gerät gelöscht, enthalten aber Änderungen von hier. Öffne jeden davon, um ihn zu behalten oder zu löschen.}}"
 }

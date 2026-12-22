@@ -18,6 +18,12 @@ enum RunPushBlockReason {
   /// The run lasts longer than the ten-day bound `runs_duration_s_max_check`
   /// holds (`kMaxRunDurationS`). Only an edit of its duration can land it.
   durationOutOfRange,
+
+  /// The run was deleted from the account, on web or another device, while
+  /// this phone still held an edit it had not sent (decisions § 3160). Nothing
+  /// was refused: sending it would bring a deleted run back, so the runner
+  /// says whether to keep it or delete it here too.
+  deletedElsewhere,
 }
 
 /// The per-run verdict of a batch push.

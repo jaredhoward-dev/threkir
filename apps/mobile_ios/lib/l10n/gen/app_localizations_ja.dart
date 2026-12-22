@@ -25490,4 +25490,25 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'ここから始まるコース';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'このランを残す';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランは別のデバイスで削除されましたが、ここで行った変更があります。それぞれを開いて、残すか削除するかを選んでください。',
+    );
+    return '$_temp0';
+  }
 }

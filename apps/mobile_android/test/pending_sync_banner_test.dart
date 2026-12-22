@@ -90,13 +90,18 @@ class _RunQueue extends LocalRunStore {
   int unsynced;
   int parked;
 
-  _RunQueue({this.unsynced = 0, this.parked = 0});
+  int deletedElsewhere;
+
+  _RunQueue({this.unsynced = 0, this.parked = 0, this.deletedElsewhere = 0});
 
   @override
   int get unsyncedCount => unsynced;
 
   @override
-  int get blockedCount => parked;
+  int get blockedCount => parked + deletedElsewhere;
+
+  @override
+  int get deletedElsewhereCount => deletedElsewhere;
 
   void drain() {
     unsynced = 0;
@@ -303,6 +308,20 @@ void main() {
         find.text('1 change saved on this device — will sync when online'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a run deleted elsewhere says so, not that it cannot upload',
+        (tester) async {
+      await tester.pumpWidget(_app(
+        api: _SignedInApi(),
+        isOnline: true,
+        stores: const [],
+        runStore: _RunQueue(deletedElsewhere: 1),
+      ));
+      expect(find.textContaining('1 run was deleted on another device'),
+          findsOneWidget);
+      expect(find.textContaining("can't be uploaded"), findsNothing);
+      expect(find.byIcon(Icons.refresh), findsNothing);
     });
 
     testWidgets('a parked run gets its own line and no Retry, since a retry '

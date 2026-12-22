@@ -27440,6 +27440,29 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Percursos que começam aqui';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Eliminada noutro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Manter esta corrida';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram eliminadas noutro dispositivo, mas têm alterações feitas aqui. Abra cada uma para a manter ou eliminar.',
+      one:
+          '$count corrida foi eliminada noutro dispositivo, mas tem uma alteração feita aqui. Abra-a para a manter ou eliminar.',
+    );
+    return '$_temp0';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -54853,4 +54876,27 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runNearbyCoursesTitle => 'Percursos que começam aqui';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Excluída em outro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Este celular manteve a corrida porque uma alteração feita aqui ainda não tinha sido salva. Mantenha a corrida para salvá-la de novo na sua conta.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Manter esta corrida';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count corridas foram excluídas em outro dispositivo, mas têm alterações feitas aqui. Abra cada uma para manter ou excluir.',
+      one:
+          '$count corrida foi excluída em outro dispositivo, mas tem uma alteração feita aqui. Abra para manter ou excluir.',
+    );
+    return '$_temp0';
+  }
 }

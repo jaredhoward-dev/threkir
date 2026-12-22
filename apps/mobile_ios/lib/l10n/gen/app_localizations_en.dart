@@ -27113,4 +27113,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Courses starting here';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Deleted on another device';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Keep this run';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.',
+      one:
+          '$count run was deleted on another device, but has a change you made here. Open it to keep or delete it.',
+    );
+    return '$_temp0';
+  }
 }

@@ -828,6 +828,17 @@ class _RunsScreenState extends State<RunsScreen>
     }
   }
 
+  /// What the parked runs need, each kind in its own sentence: one the server
+  /// refused, and one deleted elsewhere with an edit still here.
+  String _parkedMessage(AppLocalizations l10n) {
+    final gone = widget.runStore.deletedElsewhereCount;
+    final refused = widget.runStore.blockedCount - gone;
+    return [
+      if (gone > 0) l10n.historyDeletedElsewhere(gone),
+      if (refused > 0) l10n.historySyncBlocked(refused),
+    ].join('\n');
+  }
+
   Future<void> _syncAll() async {
     if (_syncing) return;
     final l10n = AppLocalizations.of(context);
@@ -844,7 +855,7 @@ class _RunsScreenState extends State<RunsScreen>
       // else queued this button would otherwise do nothing and say nothing —
       // and the runner would be left with a badge and no explanation.
       if (blocked > 0) {
-        showTopBanner(context, l10n.historySyncBlocked(blocked),
+        showTopBanner(context, _parkedMessage(l10n),
             duration: const Duration(seconds: 6));
       }
       return;
@@ -1453,7 +1464,9 @@ class _RunsScreenState extends State<RunsScreen>
               backgroundColor: Theme.of(context).colorScheme.error,
               child: IconButton(
                 icon: const Icon(Icons.cloud_off),
-                tooltip: l10n.historyBlockedTooltip(blockedCount),
+                tooltip: widget.runStore.deletedElsewhereCount > 0
+                    ? _parkedMessage(l10n)
+                    : l10n.historyBlockedTooltip(blockedCount),
                 onPressed: _syncAll,
               ),
             ),
@@ -1935,6 +1948,8 @@ class _RunsScreenState extends State<RunsScreen>
       unit: unit,
       isUnsynced: _unsyncedIds.contains(run.id),
       isBlocked: _blockedIds.contains(run.id),
+      isDeletedElsewhere: widget.runStore.blockedReason(run.id) ==
+          RunPushBlockReason.deletedElsewhere,
       selecting: _selecting,
       selected: _selected.contains(run.id),
       onTap: () async {

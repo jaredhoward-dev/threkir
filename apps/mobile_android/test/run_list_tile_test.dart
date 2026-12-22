@@ -241,6 +241,26 @@ void main() {
             'field for it, which is why the constructors are separate');
   });
 
+  testWidgets('a run deleted elsewhere is marked as that, not as refused',
+      (tester) async {
+    await _pump(
+      tester,
+      RunListTile.owned(
+        run: _run(),
+        unit: DistanceUnit.km,
+        api: null,
+        onTap: () {},
+        isBlocked: true,
+        isDeletedElsewhere: true,
+      ),
+    );
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(find.byTooltip(en.runDetailDeletedElsewhereTitle), findsOneWidget);
+    expect(find.byTooltip(en.historyBlockedRowTooltip), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(en.runDetailDeletedElsewhereTitle)),
+        findsWidgets);
+  });
+
   testWidgets('a parked run reads as stuck, not as queued', (tester) async {
     // "Waiting" and "stuck" are different promises and only one of them is
     // true. Before decisions § 1070 both rendered as the queued-to-sync cloud,

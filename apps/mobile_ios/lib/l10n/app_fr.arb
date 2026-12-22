@@ -7277,5 +7277,9 @@
   "runCourseOffersTitle": "Choisissez un parcours",
   "runNearbyCoursesCount": "{count, plural, one{{count} parcours} other{{count} parcours}}",
   "runNearbyCoursesA11y": "{count, plural, one{{count} parcours commence ici} other{{count} parcours commencent ici}}. Choisissez-en un à courir.",
-  "runNearbyCoursesTitle": "Parcours au départ d'ici"
+  "runNearbyCoursesTitle": "Parcours au départ d'ici",
+  "runDetailDeletedElsewhereTitle": "Supprimée sur un autre appareil",
+  "runDetailDeletedElsewhereBody": "Ce téléphone a gardé la course, car une modification faite ici n'était pas encore enregistrée. Gardez-la pour l'enregistrer à nouveau dans votre compte.",
+  "runDetailDeletedElsewhereKeep": "Garder cette course",
+  "historyDeletedElsewhere": "{count, plural, one{{count} course a été supprimée sur un autre appareil, mais contient une modification faite ici. Ouvrez-la pour la garder ou la supprimer.} other{{count} courses ont été supprimées sur un autre appareil, mais contiennent des modifications faites ici. Ouvrez chacune d'elles pour la garder ou la supprimer.}}"
 }

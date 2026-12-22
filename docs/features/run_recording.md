@@ -340,6 +340,10 @@ In the `recovered` / `discarded` cases `store.clearInProgress()` deletes the fil
 
 Pinned by `shell_run_controls_journey_test.dart` (a recording rotated portrait → landscape → portrait keeps the same `RunScreen` State and saves as one run; a shell torn down mid-run hands the run on and the next shell resumes it) and `shell_page_controller_test.dart`.
 
+### A run deleted elsewhere cannot touch a recording
+
+The phone drops runs deleted on web or another device when it comes back to the foreground ([flows.md § Runs deleted elsewhere](flows.md#runs-deleted-elsewhere), decisions § 3160). `ServerRefresh` reads nothing while a run is being started, recorded or saved, a recording that starts during a read stops it before anything is removed, and the store refuses the id of the recording in progress. A finished run is safe until the server has confirmed it.
+
 ### Why a stable run id matters
 
 The id is generated in `_begin` (not at stop time) and reused through the incremental save loop and the final `_stop`. That means:
