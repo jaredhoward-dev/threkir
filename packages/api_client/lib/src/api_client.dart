@@ -15,6 +15,7 @@ import 'direct_messages.dart';
 import 'effort_rank.dart';
 import 'live_overlay.dart';
 import 'route_delete.dart';
+import 'run_delete.dart';
 import 'segments_rank.dart';
 import 'smoothed_sidecar.dart';
 
@@ -1724,35 +1725,42 @@ class ApiClient {
         blocked: Map.unmodifiable(blocked),
       );
 
-  /// Delete a run from the backend, including its gzipped track file
-  /// and every attached photo's bytes in Storage.
+  /// Delete a run of the caller's: its files, then its row, from the id alone,
+  /// so a queued delete does all of it even when the phone holds no copy.
   ///
-  /// The DB cascade kills `run_photos` rows when the run is gone, but
-  /// the bytes orphan in the `run-photos` bucket and pay for storage
-  /// indefinitely. Visibility-wise the orphans become unreachable
-  /// (the Storage SELECT policy joins through `run_photos` — without
-  /// a matching row the policy denies access), but the bucket-cost
-  /// concern stays. Sweep them here. Audit/storage Medium fix.
-  Future<void> deleteRun(Run run) async {
+  /// [stillWanted] is asked before each step. False stops it there, with a
+  /// [RunDeleteWithdrawnException]: the runner has kept the run.
+  Future<void> deleteRunById(
+    String runId, {
+    bool Function()? stillWanted,
+  }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    void step() {
+      if (stillWanted != null && !stillWanted()) {
+        throw const RunDeleteWithdrawnException();
+      }
+    }
 
-    // The track, and the job_worker's map-matched track and smoothed-position
-    // sidecar, whose bytes the row cascade never reaches (removing a path that
-    // is not there is a no-op).
-    final trackPath = run.metadata?['track_url'] as String?;
+    // The track, the indoor heart rate, and the job_worker's map-matched track
+    // and smoothed-position sidecar, whose bytes the row cascade never reaches
+    // (removing a path that is not there is a no-op). The row can name no other
+    // path (runs_track_url_path_shape, runs_hr_series_url_path_shape).
     final runPaths = [
-      if (trackPath != null && trackPath.isNotEmpty) trackPath,
-      smoothedSidecarPath(userId, run.id),
-      '$userId/${run.id}.matched.json.gz',
+      _trackPath(userId, runId),
+      '$userId/$runId.hr.json.gz',
+      smoothedSidecarPath(userId, runId),
+      '$userId/$runId.matched.json.gz',
     ];
+    step();
     try {
-      _storedTracks.remove(_trackPath(userId, run.id));
+      _storedTracks.remove(_trackPath(userId, runId));
       await _client.storage.from(StorageBuckets.runs).remove(runPaths);
     } catch (e) {
       // Best-effort — the row delete is more important than the file cleanup.
     }
 
+    step();
     try {
       // Sweep both the original upload AND the worker-generated
       // 512-wide thumbnail. Until the audit/storage pass landed,
@@ -1765,7 +1773,7 @@ class ApiClient {
           .select(
             '${RunPhotoRow.colStoragePath}, ${RunPhotoRow.colThumb512Path}',
           )
-          .eq(RunPhotoRow.colRunId, run.id);
+          .eq(RunPhotoRow.colRunId, runId);
       final paths = <String>[];
       for (final row in photoRows) {
         final storage = row[RunPhotoRow.colStoragePath] as String?;
@@ -1774,8 +1782,11 @@ class ApiClient {
         if (thumb != null && thumb.isNotEmpty) paths.add(thumb);
       }
       if (paths.isNotEmpty) {
+        step();
         await _client.storage.from(StorageBuckets.runPhotos).remove(paths);
       }
+    } on RunDeleteWithdrawnException {
+      rethrow;
     } catch (e) {
       // Same best-effort posture as the track sweep above. Orphan
       // photo bytes don't leak data after the row cascade — the
@@ -1783,18 +1794,7 @@ class ApiClient {
       // until manually swept.
     }
 
-    await _client.from(RunRow.table).delete().eq(RunRow.colId, run.id);
-  }
-
-  /// Delete a run from the backend by id only — used by the SyncService
-  /// retry path for runs the user already removed locally (so the full
-  /// `Run` object is no longer available). Skips the Storage cleanup
-  /// because the track url isn't known here; an orphan track file is a
-  /// far smaller blast-radius than a phantom row that re-appears on
-  /// next sync.
-  Future<void> deleteRunById(String runId) async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw Exception('Not authenticated');
+    step();
     await _client.from(RunRow.table).delete().eq(RunRow.colId, runId);
   }
 

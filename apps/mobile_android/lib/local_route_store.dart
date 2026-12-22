@@ -154,9 +154,9 @@ class LocalRouteStore extends ChangeNotifier {
   /// to the user_id who queued the delete. The local copy is kept so the
   /// UI stays consistent with the cloud; [SyncService] drains this queue
   /// on its usual triggers (foreground, connectivity-on, startup) and
-  /// removes ids on success. Mirrors `LocalRunStore._pendingRemoteDeletes`
-  /// — see that field's doc for the owner-tag / null-owner-adoption
-  /// rationale (`docs/architecture/decisions.md § 67`).
+  /// removes ids on success. The owner tag, and a null one going under
+  /// whoever signs in next, are `docs/architecture/decisions.md § 67`. Runs
+  /// keep theirs in a `RunDeleteLog` instead (§ 3160).
   final Map<String, String?> _pendingRemoteDeletes = {};
   static const _pendingRemoteDeletesFilename =
       'pending_remote_route_deletes.json';
@@ -1127,8 +1127,8 @@ class LocalRouteStore extends ChangeNotifier {
 
   /// Ids this process has cleared from [_pendingRemoteDeletes] since its
   /// last successful sidecar write. Needed because the merge can't read a
-  /// removal out of absence — see [_persistPendingRemoteDeletes]. Mirrors
-  /// `LocalRunStore._clearedRemoteDeletes` (decisions.md § 303).
+  /// removal out of absence — see [_persistPendingRemoteDeletes]
+  /// (decisions.md § 303).
   final Set<String> _clearedRemoteDeletes = <String>{};
 
   /// Merge, never replace, under the cross-process sidecar lock — see

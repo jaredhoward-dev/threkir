@@ -865,6 +865,9 @@ class _RunsScreenState extends State<RunsScreen>
       return;
     }
 
+    // A run the background task deleted meanwhile must not go up from here.
+    await widget.runStore.syncDeletes();
+    if (!mounted || _syncing) return;
     final unsynced = widget.runStore.unsyncedRuns;
     final blocked = widget.runStore.blockedCount;
     if (unsynced.isEmpty) {
@@ -1009,7 +1012,7 @@ class _RunsScreenState extends State<RunsScreen>
       _selecting = false;
       _selected.clear();
     });
-    final waiting = outcome.queued.length + outcome.left.length;
+    final waiting = outcome.queued.length;
     if (waiting > 0) {
       showTopBanner(
           context, l10n.historyDeletePartial(outcome.deleted.length, waiting));

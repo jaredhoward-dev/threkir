@@ -377,7 +377,7 @@ class _DeleteFailApi extends ApiClient {
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
 
   @override
-  Future<void> deleteRun(Run run) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     calls += 1;
     throw Exception('network down');
   }
@@ -395,7 +395,7 @@ class _DeleteGatedApi extends ApiClient {
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
 
   @override
-  Future<void> deleteRun(Run run) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     calls += 1;
     await gate.future;
   }
@@ -479,7 +479,7 @@ class _DeletedFilesApi extends ApiClient {
   Future<List<Waypoint>> fetchHrSeries(Run run) => _read();
 
   @override
-  Future<void> deleteRun(Run run) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     deletes++;
     throw const SocketException('offline');
   }
@@ -510,7 +510,7 @@ class _DeleteOkApi extends ApiClient {
   Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
 
   @override
-  Future<void> deleteRun(Run run) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     calls += 1;
   }
 }
@@ -2196,27 +2196,25 @@ void main() {
     testWidgets('Keep holds from the tap, and stores the trace as recorded',
         (tester) async {
       final api = _SlowTraceApi();
-      late RunDeletionOutcome earlier;
       await _pump(tester, _cloudOnly(),
           blocked: RunPushBlockReason.deletedElsewhere, apiClient: api);
       final store = tester
           .widget<RunDetailScreen>(find.byType(RunDetailScreen))
           .runStore;
+      await tester.runAsync(() =>
+          store.markPendingRemoteDelete('run-1', ownerUserId: 'user-1'));
       final keep = find.text('Keep this run');
       await tester.ensureVisible(keep);
       await tester.pump();
       await tester.runAsync(() => tester.tap(keep));
       await pumpUntil(tester, () => api.reading,
           describe: 'the recorded trace to be read');
-      await tester.runAsync(() async {
-        // A delete begun before the tap settles while the trace is read.
-        earlier = await store.finishDelete({'run-1'}, since: 0);
-        api.trace.complete([Waypoint(lat: 1, lng: 2)]);
-      });
+      expect(store.pendingRemoteDeleteIds, isEmpty,
+          reason: 'withdrawn at the tap, before the trace is in');
+      api.trace.complete([Waypoint(lat: 1, lng: 2)]);
       await pumpUntil(tester, () => store.unsyncedRuns.isNotEmpty,
           describe: 'the run to be kept');
       await pumpUntilStoreWritesSettle(tester);
-      expect(earlier.kept, {'run-1'});
       expect(store.unsyncedRuns.single.track, hasLength(1));
     });
 

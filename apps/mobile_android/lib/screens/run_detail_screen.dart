@@ -3601,7 +3601,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final l10n = AppLocalizations.of(context);
     setState(() => _keeping = true);
     try {
-      await widget.runStore.chooseKeep(run.id);
+      if (!widget.runStore.chooseKeep(run.id)) return;
       final held = (await widget.runStore.runById(run.id))?.track ?? const [];
       final source = held.isNotEmpty ? held : _recordedTrack();
       final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
@@ -3851,14 +3851,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _deleteConfirmed(
       BuildContext context, AppLocalizations l10n) async {
     final outcome = await deleteRunsEverywhere(
-        widget.apiClient, widget.runStore, [run.id],
-        shown: run);
+        widget.apiClient, widget.runStore, [run.id]);
     if (!context.mounted) return;
     if (outcome.queued.isNotEmpty) {
       showTopBanner(context, l10n.runDetailDeleteQueued);
-    }
-    if (outcome.left.isNotEmpty) {
-      showTopBanner(context, l10n.historyDeletePartial(0, 1));
     }
     if (outcome.deleted.isEmpty) return;
     Navigator.pop(context);
