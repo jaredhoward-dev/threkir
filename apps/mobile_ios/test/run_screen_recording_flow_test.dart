@@ -2245,9 +2245,7 @@ void main() {
       for (final checkpoint in runStore.capturedInProgress) {
         expect((checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoor], true,
             reason: 'Finish on the recovered partial copies this as it is');
-        expect(
-            (checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoorSource],
-            'chosen',
+        expect(checkpoint.metadata?[cm.MetadataKeys.indoorSource], 'chosen',
             reason: 'a resume of this checkpoint has to stay indoor');
       }
 
