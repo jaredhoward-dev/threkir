@@ -49,6 +49,11 @@ test('every source-scanning guard blanks comments through the one shared strippe
 			why: 'scans CSS, where `//` is not a comment: blanking it would delete a protocol-relative url() or a content: string.',
 		},
 		{
+			file: 'src/lib/map_control_stack_guard.test.ts',
+			count: 2,
+			why: 'the corner matcher reads one CSS rule\'s declarations, and its self-test spells a CSS comment in a fixture.',
+		},
+		{
 			file: 'src/lib/rtl_css_guards.test.ts',
 			count: 2,
 			why: 'scans CSS, same reason.',

@@ -27,6 +27,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative, resolve } from 'node:path';
+import { stripComments } from '#lib/core/strip_comments.ts';
 
 const SRC = resolve(new URL('.', import.meta.url).pathname, '..');
 const STACK = 'lib/components/MapControlStack.svelte';
@@ -585,8 +586,7 @@ type SpecUnit = { kind: 'test' | 'helper' | 'other'; name: string; text: string 
 function specUnits(text: string): SpecUnit[] {
 	const units: SpecUnit[] = [];
 	let indent = -1;
-	for (const raw of text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n')) {
-		const line = raw.replace(/(^|\s)\/\/.*$/, '');
+	for (const line of stripComments(text).split('\n')) {
 		const depth = /^\s*/.exec(line)![0].length;
 		const helper = /^\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)/.exec(line) ?? /^\s*const\s+(\w+)\s*=\s*(?:async\s*)?\(/.exec(line);
 		const isTest = /^\s*test(?:\.(?:only|fail|slow))?\(/.test(line);
