@@ -9,9 +9,10 @@
 
 /**
  * @typedef {{ enabled: boolean, signoff: string | null }} Toggle
+ * @typedef {Toggle & { testers: boolean }} FeatureFlag
  * @typedef {{ minimum: string | null, recommended: string | null, signoff: string | null }} AppVersion
  * @typedef {{
- *   feature_flags: Record<string, Toggle>,
+ *   feature_flags: Record<string, FeatureFlag>,
  *   function_env: Record<string, Toggle>,
  *   web_env: Record<string, Toggle>,
  *   cron_urls: string[],
@@ -143,6 +144,48 @@ function parseToggle(value, where, problems) {
 }
 
 /**
+ * A feature flag is a toggle that may also be on for testers only, written
+ * `"enabled": false, "testers": true` so that anything reading `enabled` alone
+ * sees it as off (decisions § 3158).
+ *
+ * @param {unknown} value
+ * @param {string} where
+ * @param {string[]} problems
+ * @returns {FeatureFlag | null}
+ */
+function parseFeatureFlag(value, where, problems) {
+	if (!value || typeof value !== 'object' || Array.isArray(value)) {
+		problems.push(`${where} must be an object { enabled, testers, signoff }`);
+		return null;
+	}
+	const { testers = false, ...rest } = /** @type {Record<string, unknown>} */ (value);
+	const toggle = parseToggle(rest, where, problems);
+	if (typeof testers !== 'boolean') {
+		problems.push(`${where}.testers must be true or false`);
+		return null;
+	}
+	if (!toggle) return null;
+	if (testers && toggle.enabled) {
+		problems.push(`${where} is on for everyone and for testers; testers goes with "enabled": false`);
+	}
+	if (testers && !toggle.enabled && rest.signoff === undefined) {
+		problems.push(`${where} is on for testers with no signoff; link the approval that allows it`);
+	}
+	return { ...toggle, testers };
+}
+
+/**
+ * The state private.apply_feature_flag_state writes for a flag.
+ *
+ * @param {FeatureFlag} flag
+ * @returns {'off' | 'testers' | 'everyone'}
+ */
+export function featureFlagState(flag) {
+	if (flag.testers) return flag.enabled ? 'off' : 'testers';
+	return flag.enabled ? 'everyone' : 'off';
+}
+
+/**
  * Parses the committed file and reports every shape problem at once.
  *
  * @param {unknown} json
@@ -179,7 +222,13 @@ export function parseProdConfig(json) {
 				problems.push(`${section}.${name} is not a valid name`);
 				continue;
 			}
-			const toggle = parseToggle(value, `${section}.${name}`, problems);
+			const where = `${section}.${name}`;
+			if (section === 'feature_flags') {
+				const flag = parseFeatureFlag(value, where, problems);
+				if (flag) config.feature_flags[name] = flag;
+				continue;
+			}
+			const toggle = parseToggle(value, where, problems);
 			if (toggle) config[section][name] = toggle;
 		}
 	}
@@ -288,6 +337,7 @@ function parseAppVersion(value, where, problems) {
  * @param {ProdConfig} config
  * @param {{
  *   flagNames: Set<string>,
+ *   testerFlagNames: Set<string>,
  *   functionEnvRead: Set<string>,
  *   webFlags: Set<string>,
  *   cronFunctions: Set<string>,
@@ -310,6 +360,9 @@ export function checkAgainstRepo(config, repo, allow = FUNCTION_ENV_ALLOW) {
 	for (const [name, toggle] of Object.entries(config.feature_flags)) {
 		if (!repo.flagNames.has(name)) {
 			problems.push(`feature_flags.${name}: no migration reads or seeds a private.feature_flags row of that name`);
+		}
+		if (toggle.testers && !repo.testerFlagNames.has(name)) {
+			problems.push(`feature_flags.${name}: its gate does not ask private.feature_flag_on_for(), so testers would find it off; it can only be on for everyone or off`);
 		}
 		checkSignoffPath(`feature_flags.${name}`, toggle, repo, problems);
 	}
@@ -392,7 +445,8 @@ function checkSignoffPath(where, toggle, repo, problems) {
 
 /**
  * The flag names the migrations define: every literal a migration compares
- * `private.feature_flags.name` against, or seeds a row under.
+ * `private.feature_flags.name` against or passes to
+ * `private.feature_flag_on_for`, or seeds a row under.
  *
  * @param {string[]} migrationSources
  */
@@ -409,7 +463,27 @@ export function flagNamesFromMigrations(migrationSources) {
 			names.add(m[1]);
 		}
 	}
+	for (const name of testerFlagNamesFromMigrations(migrationSources)) names.add(name);
 	return names;
+}
+
+/**
+ * The flags that can be on for testers: those whose
+ * `private.<flag>_enabled()` gate, in its newest definition, asks
+ * `private.feature_flag_on_for` about that flag.
+ *
+ * @param {string[]} migrationSources oldest first
+ */
+export function testerFlagNamesFromMigrations(migrationSources) {
+	/** @type {Map<string, boolean>} */
+	const asks = new Map();
+	for (const raw of migrationSources) {
+		const src = raw.replace(/--[^\n]*/g, '');
+		for (const m of src.matchAll(/function\s+private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)([\s\S]*?)\$\$\s*;/gi)) {
+			asks.set(m[1], m[2].includes(`private.feature_flag_on_for('${m[1]}', auth.uid())`));
+		}
+	}
+	return new Set([...asks].filter(([, on]) => on).map(([name]) => name));
 }
 
 /**
