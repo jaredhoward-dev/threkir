@@ -29,7 +29,7 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Was Claude sehen kann',
+			heading: 'Was eine verbundene App sehen kann',
 			blocks: [
 				{
 					type: 'list',
@@ -44,18 +44,18 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Was Claude ändern kann',
+			heading: 'Was eine verbundene App ändern kann',
 			blocks: [
 				{
 					type: 'p',
-					text: 'Claude kann nur dort etwas ändern, wo Threkir es eingeschaltet hat. Der Zustimmungsbildschirm listet alles auf, sodass du allem einmal zustimmst.',
+					text: 'Eine verbundene App kann nur dort etwas ändern, wo Threkir es eingeschaltet hat. Der Zustimmungsbildschirm listet alles auf, sodass du allem einmal zustimmst.',
 				},
 				{
 					type: 'list',
 					items: [
 						'Deine eigenen Session-Pläne: sie erstellen, bearbeiten und löschen.',
-						'Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die es in den letzten 30 Tagen hinzugefügt hat.',
-						'Dein Training: einen Lauf eintragen, von dem du ihm erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Es kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.',
+						'Dein Ernährungstagebuch, wenn du der Verarbeitung von Gesundheitsdaten zugestimmt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.',
+						'Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coaches geht zuerst an deinen Coach, außer du entscheidest anders. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.',
 						'Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.',
 						'Deine Gym-Routinen: neue anlegen und die selbst angelegten wieder löschen. Routinen, die du erstellt hast, bleiben unverändert.',
 					],
@@ -63,37 +63,37 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
-			heading: 'Was Claude nicht sehen kann',
+			heading: 'Was eine verbundene App nicht sehen kann',
 			blocks: [
 				{
 					type: 'list',
 					items: [
 						'Deine GPS-Tracks oder wo du gelaufen bist.',
 						'Deine Herzfrequenz.',
-						'Alles aus vier Quellen: Apple Health, Health Connect, Strava und Garmin. Claude erfährt nur wenige Fakten darüber, etwa wie viele in einer Woche ausgelassen wurden, damit es dir sagen kann, wenn welche fehlen.',
+						'Alles aus vier Quellen: Apple Health, Health Connect, Strava und Garmin. Eine verbundene App erfährt nur wenige Fakten darüber, etwa wie viele in einer Woche ausgelassen wurden, damit sie dir sagen kann, wenn welche fehlen.',
 						'Dein Gewicht, deine Größe, dein Alter und dein Geschlecht.',
 					],
 				},
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'Weil diese vier Quellen ausgelassen werden, können Claudes Wochensummen niedriger sein als die in der App. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht.',
+					text: 'Weil diese vier Quellen ausgelassen werden, können die Wochensummen einer verbundenen App niedriger sein als die in der App. Unter [[guide:your-data-and-privacy|Deine Daten und Privatsphäre]] erfährst du, wie Threkir mit deinen Daten umgeht.',
 				},
 			],
 		},
 		{
-			heading: 'Claude trennen',
+			heading: 'Eine App trennen',
 			blocks: [
 				{
 					type: 'steps',
 					items: [
 						'Öffne im Web [[route:/settings/integrations|Integrationen]] in den Einstellungen.',
-						'Suche unter **Verbundene Apps** Claude, wähle **Zugriff entfernen** und bestätige.',
+						'Suche unter **Verbundene Apps** die App, wähle **Zugriff entfernen** und bestätige.',
 					],
 				},
 				{
 					type: 'p',
-					text: 'Claude verliert den Zugriff sofort. Um es wieder zu nutzen, verbinde es erneut aus Claude heraus.',
+					text: 'Die App verliert den Zugriff sofort. Um sie wieder zu nutzen, verbinde sie erneut aus der App heraus.',
 				},
 			],
 		},
@@ -108,28 +108,28 @@ export const translation: GuideTranslation = {
 		's0.b0.i3': '567f0bfda9b46a03',
 		's0.b1': '955f6395e9720d9f',
 		's0.b2': 'd6d42c3a6d02baee',
-		's1.heading': '9de94b078fc1b438',
+		's1.heading': '2e1291aa439efb1c',
 		's1.b0.i0': '7be3a2824944a98b',
 		's1.b0.i1': 'a3f85f8691a60cab',
 		's1.b0.i2': 'f4027332b856dfed',
 		's1.b0.i3': 'a39e0cf3717de8bb',
 		's1.b0.i4': '9efded42bad3aa5a',
-		's2.heading': '8f5a043812a2a1a5',
-		's2.b0': '7f95f67b77f9b049',
+		's2.heading': 'c6c431deae8bd02c',
+		's2.b0': '1a32910f82221e70',
 		's2.b1.i0': '516994425ad515d4',
 		's2.b1.i1': 'fad78ac9ccfa371b',
 		's2.b1.i2': 'f6086a82db2c864f',
 		's2.b1.i3': '44fab601485f352c',
 		's2.b1.i4': 'a5b3df8957d8fb59',
-		's3.heading': '1c45695d70e34218',
+		's3.heading': '67feff885012246b',
 		's3.b0.i0': 'e097a8ee8903e42b',
 		's3.b0.i1': 'b2e0a2eaaeb3ecb2',
-		's3.b0.i2': 'a5e7b9b14129cf11',
+		's3.b0.i2': '05edcff2de08ddfa',
 		's3.b0.i3': '2b6cd5c37e365cc3',
-		's3.b1': 'cd50f859cfb2e2fb',
-		's4.heading': 'e5b80a9287804799',
+		's3.b1': '32f6b94b0a79c6fe',
+		's4.heading': '74deb654c313954d',
 		's4.b0.i0': '444fa84698007fb7',
-		's4.b0.i1': 'd31515448c9ae7f8',
-		's4.b1': '0c59a7140cb62c0c',
+		's4.b0.i1': 'fc8d53f95c0e7fa5',
+		's4.b1': '9a70ab5e7b789189',
 	},
 };
