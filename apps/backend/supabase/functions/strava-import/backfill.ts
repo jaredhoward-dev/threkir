@@ -11,7 +11,9 @@ import {
 	isCrossProviderDuplicate,
 	isStravaRunFamily,
 	RUN_DEDUPE_ORDER,
+	recordStravaAudienceAtSync,
 	runExceedsStravaAudience,
+	stravaAudienceRecordableAtSync,
 	StravaGearLinker,
 	stravaSport,
 } from '../_shared/strava.ts';
@@ -52,6 +54,7 @@ interface ExistingRun {
 	is_public: boolean | null;
 	followers_only: boolean | null;
 	strava_id: string | null;
+	strava_audience?: string | null;
 	run_gear: unknown[] | null;
 }
 
@@ -138,7 +141,9 @@ export function nextWalkWindow(window: WalkWindow, walked: WalkedSpan | null): W
 /// `runs_keep_import_provenance`, decisions § 2623), and Strava's word is the
 /// server's, not the runner's. `ingestActivity` names `userId` on every row,
 /// and the writer is bound to the signed-in caller's id, so a `userId` that is
-/// not theirs throws here before any read or write. Without a writer the
+/// not theirs throws here before any read or write. The writer also records a
+/// held run's Strava audience, a server-written key, reading that one run
+/// itself so the write lands only on the row as read. Without a writer the
 /// caller's own client writes too (the unit suites' single stub).
 export async function backfill(
 	supabase: DbClient,
@@ -175,7 +180,7 @@ export async function backfill(
 		let q = supabase.from('runs')
 			.select(
 				'id, started_at, distance_m, external_id, is_public, followers_only, ' +
-					'strava_id:metadata->>strava_id, run_gear(gear_id)',
+					'strava_id:metadata->>strava_id, strava_audience:metadata->>strava_audience, run_gear(gear_id)',
 			)
 			.eq('user_id', userId);
 		if (after) q = q.or(after);
@@ -295,6 +300,16 @@ export async function backfill(
 			if (already) {
 				skipped++;
 				if (runExceedsStravaAudience(already, act)) widerThanStrava++;
+				if (!already.strava_audience && !outOfTime() && stravaAudienceRecordableAtSync(already, act)) {
+					try {
+						await recordStravaAudienceAtSync(writer?.client ?? supabase, userId, act);
+					} catch (e) {
+						console.warn('strava backfill: audience not recorded', {
+							activityId: act.id,
+							error: e instanceof Error ? e.name : 'unknown',
+						});
+					}
+				}
 				if (gear && !throttled && act.gear_id && (already.run_gear?.length ?? 0) === 0) {
 					throttled = (await gear.link(already.id, act.gear_id)) === 'rate_limited';
 				}
