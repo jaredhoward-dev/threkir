@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
@@ -120,9 +120,34 @@
 		}
 	}
 
-	function pick(r: FoodSearchResult) {
+	let searchInput = $state<HTMLInputElement | null>(null);
+	let portionInput = $state<HTMLInputElement | null>(null);
+
+	const resultId = (r: FoodSearchResult) => `food-result-${r.source}-${r.code}`;
+
+	const searchStatus = $derived.by(() => {
+		if (picked || !query.trim()) return '';
+		if (searching) return m('nutrition.searching');
+		if (searchFailed) return m('nutrition.searchFailed');
+		if (!searched) return '';
+		return results.length > 0
+			? m('nutrition.searchFound', { n: results.length })
+			: m('nutrition.noResults');
+	});
+
+	async function pick(r: FoodSearchResult) {
 		picked = r;
 		portionG = 100;
+		await tick();
+		portionInput?.focus();
+	}
+
+	async function unpick() {
+		const from = picked;
+		picked = null;
+		await tick();
+		const row = from && document.getElementById(resultId(from));
+		(row || searchInput)?.focus();
 	}
 
 	const portionMacros = $derived(
@@ -162,7 +187,8 @@
 	let history = $state<FoodEntry[]>([]);
 	const recent = $derived(recentFoods(history, { slot: mealSlot }));
 	const addingRecent = new SvelteSet<string>();
-	let confirmDone = $state(false);
+	/// What runs once the reader agrees to drop what they typed.
+	let leaving = $state.raw<(() => void) | null>(null);
 	let addedCount = $state(0);
 
 	// A shortcut beside the search, so a failed read leaves it out.
@@ -192,15 +218,20 @@
 		}
 	}
 
-	function done() {
-		if (dirty.isDirty()) confirmDone = true;
-		else oncreated();
+	/// Every way out that is not a save: Done, and the host dialog's own close
+	/// button, Escape and backdrop.
+	export function requestClose(close: () => void): void {
+		if (leaving) return;
+		if (saving) showToast(m('common.unsavedBusy'), 'info');
+		else if (dirty.isDirty()) leaving = close;
+		else close();
 	}
 
-	function discardAndFinish() {
+	function discardAndLeave() {
+		const close = leaving;
 		dirty.rebaseline();
-		confirmDone = false;
-		oncreated();
+		leaving = null;
+		close?.();
 	}
 
 	async function saveManual() {
@@ -236,25 +267,26 @@
 <UnsavedChangesGuard isDirty={dirty.isDirty} />
 
 <ConfirmDialog
-	open={confirmDone}
+	open={leaving !== null}
 	data-testid="log-food-discard"
 	title={m('common.unsavedTitle')}
 	message={m('common.unsavedBody')}
 	confirmLabel={m('common.discard')}
 	danger
-	onconfirm={discardAndFinish}
-	oncancel={() => (confirmDone = false)}
+	onconfirm={discardAndLeave}
+	oncancel={() => (leaving = null)}
 />
 
 <div class="food-log-editor">
+	<p class="visually-hidden" role="status" data-testid="food-search-status">{searchStatus}</p>
 	{#if picked}
 		<div class="portion" data-testid="portion-dialog">
 			<div class="portion-head">
-				<button type="button" class="back-link" onclick={() => (picked = null)}>
+				<button type="button" class="back-link" onclick={() => void unpick()}>
 					<span class="material-symbols" aria-hidden="true">arrow_back</span>
 					{m('nutrition.back')}
 				</button>
-				<span class="portion-name">{picked.name}</span>
+				<span class="portion-name" id="food-portion-name">{picked.name}</span>
 			</div>
 			<div class="field">
 				<label><span class="section-label">{m('nutrition.portionGrams')}</span>
@@ -263,8 +295,9 @@
 						min="1"
 						inputmode="numeric"
 						bind:value={portionG}
+						bind:this={portionInput}
 						data-testid="portion-grams"
-						aria-describedby="food-portion-hint"
+						aria-describedby="food-portion-name food-portion-hint"
 					/></label>
 				<span class="field-hint" id="food-portion-hint">{m('nutrition.portionGramsHint')}</span>
 			</div>
@@ -291,7 +324,7 @@
 				{/if}
 			{/if}
 			<div class="portion-actions">
-				<button class="btn btn-outline" type="button" onclick={() => (picked = null)}>{m('nutrition.cancel')}</button>
+				<button class="btn btn-outline" type="button" onclick={() => void unpick()}>{m('nutrition.cancel')}</button>
 				<button class="btn btn-primary" type="button" disabled={saving} onclick={confirmLog} data-testid="confirm-log">
 					{m('nutrition.add')}
 				</button>
@@ -302,6 +335,7 @@
 			<div class="search-field">
 				<AppSearchField
 					bind:value={query}
+					bind:input={searchInput}
 					oninput={onQueryInput}
 					label={m('nutrition.searchPlaceholder')}
 					testid="food-search"
@@ -358,13 +392,12 @@
 				{#each Array(4) as _, i (i)}
 					<SkeletonBlock height="3.5rem" radius="var(--radius-md)" />
 				{/each}
-				<span class="visually-hidden" role="status">{m('nutrition.searching')}</span>
 			</div>
 		{:else if results.length > 0}
 			<ul class="results" data-testid="food-results">
 				{#each results as r (r.code)}
 					<li>
-						<button type="button" class="result" onclick={() => pick(r)}>
+						<button type="button" id={resultId(r)} class="result" onclick={() => void pick(r)}>
 							<span class="result-main">
 								<span class="result-name">{r.name}</span>
 								<span class="result-meta">
@@ -379,7 +412,7 @@
 				{/each}
 			</ul>
 		{:else if searchFailed}
-			<div class="results-state empty" data-testid="search-failed" role="status">
+			<div class="results-state empty" data-testid="search-failed">
 				<span class="material-symbols empty-icon" aria-hidden="true">cloud_off</span>
 				<p class="muted">{m('nutrition.searchFailed')}</p>
 				<button type="button" class="btn btn-outline btn-sm" onclick={() => void runSearch()}>
@@ -496,7 +529,7 @@
 		{#if addedCount > 0}
 			<div class="added-bar">
 				<span data-testid="added-count">{m('nutrition.addedCount', { n: addedCount })}</span>
-				<button class="btn btn-primary" type="button" onclick={done} data-testid="add-done">{m('nutrition.addDone')}</button>
+				<button class="btn btn-primary" type="button" onclick={() => requestClose(oncreated)} data-testid="add-done">{m('nutrition.addDone')}</button>
 			</div>
 		{/if}
 	{/if}
@@ -504,6 +537,7 @@
 
 <style>
 	.food-log-editor {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-lg);
@@ -547,9 +581,9 @@
 		box-shadow: var(--shadow-sm);
 	}
 	.result-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
-	.result-name { font-size: 0.95rem; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-	.result-meta { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
-	.brand { color: var(--color-text-secondary); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.result-name { font-size: 0.95rem; color: var(--color-text); overflow-wrap: anywhere; }
+	.result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
+	.brand { color: var(--color-text-secondary); font-size: 0.8rem; overflow-wrap: anywhere; }
 	.source-tag {
 		flex-shrink: 0;
 		font-size: var(--font-size-section-label);
@@ -561,7 +595,7 @@
 		background: var(--color-bg-tertiary);
 		color: var(--color-text-tertiary);
 	}
-	.source-usda { background: var(--color-primary-light); color: var(--color-primary); }
+	.source-usda { background: var(--color-primary-light); color: var(--color-accent-orange-text); }
 	.result-kcal {
 		font-size: 0.95rem;
 		font-weight: 600;
@@ -581,11 +615,19 @@
 		min-height: var(--tap-target-min);
 		padding-block: var(--space-sm);
 	}
-	.recent .result-name {
-		white-space: normal;
-		overflow-wrap: anywhere;
-	}
 	.recent-add { color: var(--color-primary); flex-shrink: 0; }
+	@media (max-width: 30rem) {
+		.result {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-2xs) var(--space-md);
+		}
+		.result-kcal { grid-row: 2; }
+		.result > .material-symbols {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
+	}
 	.added-bar {
 		display: flex;
 		flex-wrap: wrap;

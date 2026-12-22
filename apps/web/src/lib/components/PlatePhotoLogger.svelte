@@ -301,7 +301,7 @@
 		padding: 0.1rem 0.45rem;
 		border-radius: 9999px;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 	}
 	.intro,
 	.hint {
