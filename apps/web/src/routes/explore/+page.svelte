@@ -21,6 +21,7 @@
 		fetchClippedRouteForViewer,
 		fetchClubsInBbox,
 		fetchDiscoverableRoutesInBbox,
+		fetchClublessGroupRunsEnabled,
 		fetchExploreNearest,
 		fetchGlobalSegmentSummaries,
 		fetchHeatmapPoints,
@@ -365,9 +366,12 @@
 		}
 	}
 
+	let canPostRun = $state(false);
+
 	onMount(() => {
 		void loadCatalogues();
 		void loadSavedIds();
+		void fetchClublessGroupRunsEnabled().then((open) => (canPostRun = open));
 		if (import.meta.env.DEV) {
 			(window as unknown as { __exploreSettled?: () => boolean }).__exploreSettled = () =>
 				!loading && !viewLoading && view !== null;
@@ -1247,6 +1251,12 @@
 			<a class="btn btn-secondary" href={buildRouteHref(camera)} data-testid="explore-build-here">
 				<span class="material-symbols" aria-hidden="true">route</span>
 				{m('explore.buildHere')}
+			</a>
+		{/if}
+		{#if canPostRun && on.includes('events')}
+			<a class="btn btn-secondary" href="/group-runs/new" data-testid="explore-post-group-run">
+				<span class="material-symbols" aria-hidden="true">event</span>
+				{m('groupRun.postCta')}
 			</a>
 		{/if}
 	</div>
