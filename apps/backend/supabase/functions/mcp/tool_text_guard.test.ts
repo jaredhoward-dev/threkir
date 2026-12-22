@@ -9,6 +9,7 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
+import { connectorFunctions, liveFunctions, readMigrations, type SqlFunction, sqlStrings } from './test_sql.ts';
 import { testDeps, TEST_RESOURCE } from './test_deps.ts';
 import { TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
@@ -177,101 +178,6 @@ Deno.test('no line of connector code names an assistant outside the allowlist, o
   assertEquals(problems, []);
 });
 
-const SQL_TOKEN =
-  /(?<comment>--[^\n]*|\/\*[\s\S]*?\*\/)|(?<string>'(?:[^']|'')*')|(?<dollar>\$(?<tag>\w*)\$[\s\S]*?\$\k<tag>\$)|"[^"]*"|\w+|\s+|[\s\S]/g;
-
-/// Each `;`-ended statement of a migration without its comments. A function
-/// body is one dollar-quoted token, so a `;` inside it ends nothing.
-function statements(sql: string): string[] {
-  const out: string[] = [];
-  let current = '';
-  for (const m of sql.matchAll(SQL_TOKEN)) {
-    if (m[0] === ';') {
-      out.push(current.trim());
-      current = '';
-    } else current += m.groups!.comment ? ' ' : m[0];
-  }
-  out.push(current.trim());
-  return out;
-}
-
-/// The number of arguments in the parenthesised list `text` opens with, which
-/// tells overloads apart.
-function arity(text: string): number {
-  let depth = 0;
-  let commas = 0;
-  let any = false;
-  for (const m of text.matchAll(SQL_TOKEN)) {
-    if (m[0] === '(') depth++;
-    else if (m[0] === ')') {
-      if (--depth === 0) break;
-    } else if (m[0] === ',' && depth === 1) commas++;
-    else if (depth > 0 && m[0].trim() !== '') any = true;
-  }
-  return any ? commas + 1 : 0;
-}
-
-type SqlFunction = { file: string; text: string };
-
-/// Every function the migrations leave in the database, by name and then by
-/// argument count: a later create replaces an earlier one and a drop removes
-/// it, so text a newer migration has replaced is never read.
-function liveFunctions(files: Array<{ name: string; sql: string }>): Map<string, Map<number, SqlFunction>> {
-  const live = new Map<string, Map<number, SqlFunction>>();
-  const qualified = (name: string) => (name.includes('.') ? name : `public.${name}`).toLowerCase();
-  for (const { name: file, sql } of files) {
-    for (const text of statements(sql)) {
-      const created = text.match(/^create\s+(?:or\s+replace\s+)?function\s+([\w.]+)\s*(?=\()/i);
-      if (created) {
-        const name = qualified(created[1]);
-        if (!live.has(name)) live.set(name, new Map());
-        live.get(name)!.set(arity(text.slice(created[0].length)), { file, text });
-        continue;
-      }
-      if (!/^drop\s+function\b/i.test(text)) continue;
-      for (const m of text.replace(/^drop\s+function\s+(if\s+exists\s+)?/i, '').matchAll(/([\w.]+)\s*(\([^)]*\))/g)) {
-        live.get(qualified(m[1]))?.delete(arity(m[2]));
-      }
-    }
-  }
-  return live;
-}
-
-/// The connector's functions wherever they are defined: each one the Edge
-/// Function calls or that carries the mcp_ prefix, and every function those
-/// call in turn, since a helper's refusal reaches the assistant the same way.
-function connectorFunctions(
-  live: Map<string, Map<number, SqlFunction>>,
-  called: Iterable<string>,
-): Map<string, SqlFunction[]> {
-  const reached = new Map<string, SqlFunction[]>();
-  const queue = [...called].map((n) => `public.${n}`);
-  for (const name of live.keys()) if (/\.mcp_/.test(name)) queue.push(name);
-  while (queue.length > 0) {
-    const name = queue.pop()!;
-    const defs = [...(live.get(name)?.values() ?? [])];
-    if (reached.has(name) || defs.length === 0) continue;
-    reached.set(name, defs);
-    for (const { text } of defs) {
-      for (const m of text.matchAll(/\b((?:public|private)\.\w+)\s*\(/gi)) queue.push(m[1].toLowerCase());
-    }
-  }
-  return reached;
-}
-
-/// Every string literal in a function, its body's comments left out. A refusal
-/// is a literal however it is raised: `raise exception '…'`, `using message =`,
-/// or a text column the Edge Function raises itself (mcp_log_manual_run).
-function sqlStrings(text: string): string[] {
-  const out: string[] = [];
-  for (const m of text.matchAll(SQL_TOKEN)) {
-    const { string, dollar, tag } = m.groups!;
-    if (string) out.push(string.slice(1, -1).replaceAll("''", "'"));
-    else if (dollar) out.push(...sqlStrings(dollar.slice(tag.length + 2, -(tag.length + 2))));
-  }
-  return out;
-}
-
 function sqlProblems(functions: Map<string, SqlFunction[]>): string[] {
   const problems: string[] = [];
   for (const [name, defs] of functions) {
@@ -287,12 +193,7 @@ function sqlProblems(functions: Map<string, SqlFunction[]>): string[] {
 }
 
 Deno.test('no text in a connector SQL function, as last defined, names an assistant or sells anything', async () => {
-  const dir = new URL('../../migrations/', import.meta.url);
-  const names: string[] = [];
-  for await (const entry of Deno.readDir(dir)) if (entry.isFile && entry.name.endsWith('.sql')) names.push(entry.name);
-  const files = [];
-  for (const name of names.sort()) files.push({ name, sql: await Deno.readTextFile(new URL(name, dir)) });
-  const live = liveFunctions(files);
+  const live = liveFunctions(await readMigrations());
 
   const index = await Deno.readTextFile(new URL('index.ts', HERE));
   const called = new Set([...index.matchAll(/\.rpc\(\s*'(\w+)'/g)].map((m) => m[1]));
