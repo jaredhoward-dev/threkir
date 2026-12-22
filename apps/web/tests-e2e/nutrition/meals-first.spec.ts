@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, test as base } from '../fixtures/test';
-import { browserDate, browserDayAt, browserDayStart } from '../fixtures/dates';
+import { expect } from '../fixtures/test';
+import { browserDate, browserDayStart } from '../fixtures/dates';
 import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
-import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
+import { seedFood as seed, test } from '../fixtures/eater';
+import type { SagaUser } from '../fixtures/saga-users';
 
 /**
  * /nutrition, food first: four meals always shown, each with its own add
@@ -13,40 +14,11 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
  * The shortcuts are built from 28 days of history, so each test logs as its
  * own user: a shared user's food would show up among them.
  */
-const test = base.extend<{ eater: SagaUser }>({
-	eater: async ({}, use) => {
-		const [user] = await createSagaUsers(1, { displayNames: ['Meals First'], healthConsent: true });
-		try {
-			await use(user);
-		} finally {
-			await deleteSagaUsers([user]);
-		}
-	},
-	storageState: async ({ eater }, use) => {
-		await use(eater.storageStatePath);
-	},
-});
-
 test.describe('/nutrition — meals first', () => {
 	const admin = getAdminClient();
 	const stamp = Date.now();
 	const oats = `E2E Oats ${stamp}`;
 	const wrap = `E2E Wrap ${stamp}`;
-
-	async function seed(user: SagaUser, rows: { item: string; slot: string; day: number; hour: number; kcal: number | null }[]) {
-		const { error } = await admin.from('food_log').insert(
-			rows.map((r) => ({
-				user_id: user.id,
-				item_name: r.item,
-				meal_slot: r.slot,
-				started_at: browserDayAt(r.day, r.hour),
-				calories: r.kcal,
-				protein_g: 12,
-				sodium_mg: 90,
-			})),
-		);
-		if (error) throw error;
-	}
 
 	const logged = (user: SagaUser, item: string) =>
 		readRows(
@@ -449,7 +421,7 @@ test.describe('/nutrition — meals first', () => {
 	test('the add and day-step buttons keep their own size and colour', async ({ page }) => {
 		await page.goto('/nutrition');
 		for (const id of ['add-to-lunch', 'diary-prev-day']) {
-			await expect(page.getByTestId(id)).toHaveCSS('width', '40px');
+			await expect(page.getByTestId(id)).toHaveCSS('width', '48px');
 		}
 		const add = page.getByTestId('add-to-lunch');
 		const primary = await page

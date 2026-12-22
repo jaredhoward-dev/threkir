@@ -1152,6 +1152,14 @@ img {
 .modal-narrow {
 	width: min(24rem, calc(100vw - 2rem));
 }
+/* A short screen, or a page zoomed in: the space above and below goes to the
+   dialog, so a confirm shows its buttons without scrolling. */
+@media (max-height: 30rem) {
+	.modal {
+		top: 1rem;
+		max-height: calc(100vh - 2rem);
+	}
+}
 .modal-fullscreen {
 	top: 1rem;
 	width: calc(100vw - 2rem);

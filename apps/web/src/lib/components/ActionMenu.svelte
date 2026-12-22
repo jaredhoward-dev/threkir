@@ -34,6 +34,9 @@
 
 	function pick(item: ActionMenuItem) {
 		menu.open = false;
+		// The row is about to unmount, and a dialog it opens returns focus to
+		// whatever held it.
+		menu.trigger?.focus();
 		item.onSelect?.();
 	}
 
@@ -155,8 +158,8 @@
 	.icon-trigger {
 		display: grid;
 		place-items: center;
-		width: 2.5rem;
-		height: 2.5rem;
+		width: var(--tap-target-min);
+		height: var(--tap-target-min);
 		border: 1px solid transparent;
 		border-radius: var(--radius-md);
 		background: none;

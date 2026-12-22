@@ -23,6 +23,15 @@
 	}
 	let { oncreated, diaryDate, initialSlot, onadded, photoOpen = false }: Props = $props();
 
+	let editor = $state<FoodLogEditor>();
+
+	/// Every way out that is not a save, for the dialog this sits in: `close`
+	/// runs once nothing half-typed would be lost.
+	export function requestClose(close: () => void): void {
+		if (editor) editor.requestClose(close);
+		else close();
+	}
+
 	// It runs on the Coach's Anthropic key, so it needs both gates (decisions
 	// § 1972). Pro is checked per call; the refusal links to the upgrade.
 	const platePhotoLive = coachEnabled() && platePhotoEnabled();
@@ -57,7 +66,7 @@
 			</button>
 		{/if}
 	{/if}
-	<FoodLogEditor {oncreated} {diaryDate} {initialSlot} {onadded} />
+	<FoodLogEditor bind:this={editor} {oncreated} {diaryDate} {initialSlot} {onadded} />
 	{/if}
 </div>
 
@@ -79,6 +88,6 @@
 		padding: 0.1rem 0.45rem;
 		border-radius: 9999px;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 	}
 </style>

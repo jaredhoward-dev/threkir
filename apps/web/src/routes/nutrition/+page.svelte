@@ -95,7 +95,7 @@
 	import type { FoodMacros } from '#lib/nutrition/food_search.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { formatDecimal } from '#lib/format/number.ts';
+	import { formatDecimal, formatInteger } from '#lib/format/number.ts';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { moveDeviceWater } from '#lib/nutrition/water_move.ts';
@@ -139,6 +139,7 @@
 	const entries = $derived(dayEntries.filter((e) => !removedIds.includes(e.id)));
 	let editing = $state<FoodEntry | null>(null);
 	let editor = $state<ReturnType<typeof FoodEntryEditor> | null>(null);
+	let logPanel = $state<ReturnType<typeof LogFoodPanel> | null>(null);
 	// The food logged in the four weeks before `day`, kept with the day it is
 	// for so one day's usual foods never show on another.
 	let foodHistory = $state.raw<{ day: string; rows: FoodEntry[] } | null>(null);
@@ -146,7 +147,7 @@
 	const addingUsual = new SvelteSet<string>();
 	let targets = $state<NutritionTargets | null>(null);
 	let exerciseKcal = $state(0);
-	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number }[]>([]);
+	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number; logged: boolean }[]>([]);
 	let waterByDay = $state<Record<string, WaterDayView>>({});
 	const waterMl = $derived(waterByDay[viewDate]?.ml ?? null);
 	const waterFailed = $derived(waterByDay[viewDate]?.failed ?? false);
@@ -469,6 +470,7 @@
 				label: new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, { weekday: 'short' }),
 				calories: Math.round(calByDay.get(iso) ?? 0),
 				protein: Math.round(proByDay.get(iso) ?? 0),
+				logged: calByDay.has(iso),
 			}));
 
 			await loadWater(day);
@@ -524,7 +526,18 @@
 	/// deleted row, or one that moved to another meal.
 	async function keepFocus(id: string) {
 		await tick();
-		if (document.activeElement === document.body) document.getElementById(id)?.focus();
+		if (document.activeElement !== document.body) return;
+		const el = document.getElementById(id);
+		if (el && el.tabIndex < 0) el.tabIndex = -1;
+		el?.focus();
+	}
+
+	/// The neighbour's own delete button, or the day's heading once the last
+	/// row takes its card with it.
+	function focusAfterRemoving(rows: { id: string }[], id: string, prefix: string): string {
+		const at = rows.findIndex((r) => r.id === id);
+		const neighbour = rows[at + 1] ?? rows[at - 1];
+		return neighbour ? `${prefix}-${neighbour.id}` : 'day-heading';
 	}
 
 	async function addUsual(entry: FoodEntry, slot: MealSlot) {
@@ -689,7 +702,7 @@
 				startedAt: entryTimestampFor(viewDate, new Date()),
 			});
 			showToast(m('nutrition.templateLogged', { n, name: t.name }), 'success');
-			await load();
+			await load({ quiet: true });
 		} catch (e) {
 			if (isFoodConsentRequiredError(e)) foodConsentAbsent = true;
 			else showToast(m('nutrition.templateLogFailed', { error: errorCopy(e, m, 'nutrition.templateLogFailed') }), 'error');
@@ -704,8 +717,11 @@
 		deletingTemplate = true;
 		try {
 			await deleteMealTemplate(t.id);
+			const next = focusAfterRemoving(templates, t.id, 'delete-template');
 			templates = templates.filter((x) => x.id !== t.id);
 			confirmDeleteTemplate = null;
+			showToast(m('nutrition.entryRemoved', { item: t.name }), 'success');
+			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteTemplateFailed', { error: errorCopy(e, m, 'nutrition.deleteTemplateFailed') }), 'error');
 		} finally {
@@ -758,7 +774,7 @@
 				startedAt: entryTimestampFor(viewDate, new Date()),
 			});
 			showToast(m('nutrition.recipeLogged', { n, name: r.name }), 'success');
-			await load();
+			await load({ quiet: true });
 		} catch (e) {
 			if (isFoodConsentRequiredError(e)) foodConsentAbsent = true;
 			else showToast(m('nutrition.recipeLogFailed', { error: errorCopy(e, m, 'nutrition.recipeLogFailed') }), 'error');
@@ -773,8 +789,11 @@
 		deletingRecipe = true;
 		try {
 			await deleteRecipe(r.id);
+			const next = focusAfterRemoving(recipes, r.id, 'delete-recipe');
 			recipes = recipes.filter((x) => x.id !== r.id);
 			confirmDeleteRecipe = null;
+			showToast(m('nutrition.entryRemoved', { item: r.name }), 'success');
+			void keepFocus(next);
 		} catch (e) {
 			showToast(m('nutrition.deleteRecipeFailed', { error: errorCopy(e, m, 'nutrition.deleteRecipeFailed') }), 'error');
 		} finally {
@@ -867,6 +886,7 @@
 			commit: () => deleteFoodEntry(entry.id),
 			restore: () => {
 				removedIds = removedIds.filter((id) => id !== entry.id);
+				void keepFocus(`food-${entry.id}`);
 			},
 			onCommitError: (e) =>
 				showToast(
@@ -1181,7 +1201,7 @@
 		{/if}
 
 		<section class="card-elevated meals-card">
-			<SectionHeader label={dayLabel} class="nutrition-card-head">
+			<SectionHeader id="day-heading" label={dayLabel} class="nutrition-card-head">
 				{#snippet trailing()}
 					{#if entries.length === 0 || knownCalories(entries) !== null}<span class="card-meta">{consumed.calories} kcal</span>{/if}
 				{/snippet}
@@ -1308,11 +1328,12 @@
 							<button
 								class="btn btn-primary btn-sm"
 								type="button"
-								disabled={loggingTemplateId === t.id}
+								aria-disabled={loggingTemplateId === t.id}
 								onclick={() => void logTemplate(t)}
 								data-testid="log-template"
 							>{m('nutrition.logTemplate')}</button>
 							<button
+								id={`delete-template-${t.id}`}
 								class="icon-btn"
 								type="button"
 								onclick={() => (confirmDeleteTemplate = t)}
@@ -1348,11 +1369,12 @@
 							<button
 								class="btn btn-primary btn-sm"
 								type="button"
-								disabled={loggingRecipeId === r.id}
+								aria-disabled={loggingRecipeId === r.id}
 								onclick={() => void logRecipeEntry(r)}
 								data-testid="log-recipe"
 							>{m('nutrition.logRecipe')}</button>
 							<button
+								id={`delete-recipe-${r.id}`}
 								class="icon-btn"
 								type="button"
 								onclick={() => (confirmDeleteRecipe = r)}
@@ -1489,12 +1511,21 @@
 					>{m('nutrition.protein')}</button>
 				</div>
 				<div class="trend-bars">
-					<div class="trend-track">
+					<ul class="visually-hidden" data-testid="trend-text">
+						{#each weekDays as d, i (d.iso)}
+							<li>{m('common.labelValue', {
+								label: d.label,
+								value: d.logged
+									? `${formatInteger(trendSeries.values[i] ?? 0, currentLocale())} ${trendSeries.unit}`
+									: m('nutrition.nothingLogged'),
+							})}</li>
+						{/each}
+					</ul>
+					<div class="trend-track" aria-hidden="true">
 						{#if trendSeries.avg > 0}
 							<div
 								class="trend-avg-line"
 								style={`bottom: ${Math.round((trendSeries.avg / trendMax) * 100)}%`}
-								aria-hidden="true"
 							></div>
 						{/if}
 						{#if trendSeries.goal}
@@ -1502,7 +1533,6 @@
 								class="trend-goal-line"
 								style={`bottom: ${Math.round((trendSeries.goal / trendMax) * 100)}%`}
 								title={m('common.labelValue', { label: m('nutrition.goalLine'), value: `${trendSeries.goal} ${trendSeries.unit}` })}
-								aria-hidden="true"
 							></div>
 						{/if}
 						{#each weekDays as d, i (d.iso)}
@@ -1517,7 +1547,7 @@
 							</div>
 						{/each}
 					</div>
-					<div class="trend-days">
+					<div class="trend-days" aria-hidden="true">
 						{#each weekDays as d, i (d.iso)}
 							<span class="trend-day" class:trend-viewed-day={i === weekDays.length - 1}>{d.label}</span>
 						{/each}
@@ -1543,9 +1573,10 @@
 		? m('nutrition.logHeading')
 		: m('nutrition.day.logHeadingFor', { date: dayLabel })}
 	narrow
-	onclose={() => (showLog = false)}
+	onclose={() => logPanel?.requestClose(() => (showLog = false))}
 >
 	<LogFoodPanel
+		bind:this={logPanel}
 		oncreated={onLogged}
 		onadded={() => void load({ quiet: true })}
 		diaryDate={viewDate}
@@ -1699,8 +1730,8 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		width: 2rem;
-		height: 2rem;
+		width: var(--tap-target-min);
+		height: var(--tap-target-min);
 		flex-shrink: 0;
 		background: none;
 		border: none;
@@ -1712,8 +1743,6 @@
 	.icon-btn .material-symbols { font-size: 1.15rem; }
 	.icon-btn:hover { background: var(--color-danger-light); color: var(--color-danger-text); }
 	.day-step {
-		width: 2.5rem;
-		height: 2.5rem;
 		color: var(--color-text-secondary);
 	}
 	/* .icon-btn's own hover is the danger tint the delete buttons want; a day
@@ -1866,7 +1895,7 @@
 		white-space: nowrap;
 	}
 	.budget-left {
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 	}
 	.budget-on {
@@ -1912,7 +1941,7 @@
 		color: var(--color-text);
 		font-variant-numeric: tabular-nums;
 	}
-	/* The +/- buttons hold a 2.5rem tap target, so this row wraps rather
+	/* The +/- buttons hold the full tap target, so this row wraps rather
 	   than letting them shrink below it. */
 	.water-controls {
 		display: flex;
@@ -1921,8 +1950,8 @@
 		gap: var(--space-sm) var(--space-md);
 	}
 	.water-btn {
-		min-width: 2.5rem;
-		min-height: 2.5rem;
+		min-width: var(--tap-target-min);
+		min-height: var(--tap-target-min);
 		font-size: 1.1rem;
 		line-height: 1;
 	}
@@ -1972,6 +2001,8 @@
 		border-bottom: 1px solid var(--color-bg-secondary);
 	}
 	.template-row:last-child { border-bottom: none; }
+	/* Not `disabled`, which would drop the focus it was pressed with. */
+	.template-row .btn[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
 	.template-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
 	.template-name {
 		font-size: 0.95rem;
@@ -2086,8 +2117,6 @@
 		font-size: 1.1rem;
 	}
 	.meal-add {
-		width: 2.5rem;
-		height: 2.5rem;
 		background: var(--color-primary-light);
 		color: var(--color-primary);
 	}
@@ -2266,7 +2295,7 @@
 	   is more than a 320px screen leaves. The bars and their day labels
 	   scroll as ONE block so a column stays over its own label; a shared
 	   min-width keeps them in register (WCAG 1.4.10). */
-	.trend-bars { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 100%; overflow-x: auto; }
+	.trend-bars { display: flex; flex-direction: column; gap: var(--space-xs); max-width: 100%; overflow-x: auto; position: relative; }
 	.trend-track,
 	.trend-days { min-width: calc(7 * 1.75rem + 6 * var(--space-sm)); }
 	.trend-track {
@@ -2284,12 +2313,15 @@
 		pointer-events: none;
 	}
 	/* The calorie goal — a coloured dashed line distinct from the subtle grey
-	   avg line, so "where I am" vs "where I'm aiming" read apart at a glance. */
+	   avg line, so "where I am" vs "where I'm aiming" read apart at a glance. Its
+	   surface-coloured edge keeps it visible across the viewed day's bar,
+	   which is the same primary. */
 	.trend-goal-line {
 		position: absolute;
 		inset-inline: 0;
-		border-top: 1.5px dashed var(--color-primary);
-		opacity: 0.7;
+		border-top: 2px dashed var(--color-primary);
+		background: var(--color-surface);
+		box-shadow: 0 0 0 2px var(--color-surface);
 		pointer-events: none;
 	}
 	.trend-meta {
@@ -2308,7 +2340,7 @@
 		white-space: nowrap;
 	}
 	.week-delta-under {
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
 	}
 	.week-delta-on {
@@ -2332,7 +2364,10 @@
 		justify-content: flex-end;
 		gap: var(--space-2xs);
 	}
+	/* Over the goal line, which would otherwise strike through a figure. */
 	.trend-val {
+		position: relative;
+		background: var(--color-surface);
 		font-size: var(--font-size-section-label);
 		color: var(--color-text-tertiary);
 		font-variant-numeric: tabular-nums;
@@ -2365,5 +2400,14 @@
 	@media (max-width: 36rem) {
 		.rings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 		.ring-hero { grid-column: 1 / -1; }
+		.water-pips { order: -1; flex-basis: 100%; }
+		/* Beside the sidebar's rail a row is narrower than its buttons and its
+		   text together: the buttons drop below the text rather than over it. */
+		.meal-head,
+		.template-row { flex-wrap: wrap; justify-content: flex-end; }
+		.meal-head-link { flex-basis: 6.5rem; }
+		.template-main { flex-basis: 8rem; }
+		.meal-list li { gap: var(--space-xs); }
+		.item-facts { flex-wrap: wrap; gap: var(--space-2xs) var(--space-md); }
 	}
 </style>
