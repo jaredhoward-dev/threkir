@@ -254,8 +254,18 @@ jobs:
     # capture as they were when the stack started beside it.
     name: Run the iOS capture's backend
     runs-on: ubuntu-latest
-    # The iOS job's limit, plus the time it can wait for a macOS runner.
-    timeout-minutes: 330
+    # GitHub stops a hosted job at 360 minutes, and everything here has to fit
+    # under that together:
+    #   140  waiting for the iOS job to ask (KEY_WAIT_SECONDS): its queue for a
+    #        macOS runner plus its first build, 36 minutes when measured, so it
+    #        can queue for about 100
+    #   200  from then on, stack start included (HOLD_SECONDS): the iOS job's
+    #        whole limit, so a job that has asked always ends first
+    #    10  checkout before, and the logs and the shutdown after
+    # An iOS job that asks after the 140 finds this job ended and fails at
+    # "Reach the backend on localhost", which says so; re-run all jobs then.
+    # Raise capture-ios's limit only by taking the same minutes off the 140.
+    timeout-minutes: 350
     permissions:
       contents: read
       packages: read
@@ -267,6 +277,8 @@ jobs:
       # below never see it finish and run to their limits.
       IOS_JOB: Capture on the iOS simulator
       GATE_PORT: "24390"
+      KEY_WAIT_SECONDS: "8400"
+      HOLD_SECONDS: "12000"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -281,15 +293,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           code=0
-          bash "$LINK/wait_for_artifact.sh" "store-backend-key-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/link-key" 10800 "$IOS_JOB" || code=$?
+          bash "$LINK/wait_for_artifact.sh" "store-backend-key-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/link-key" "$KEY_WAIT_SECONDS" "$IOS_JOB" || code=$?
           case "$code" in
-            0) echo "asked=true" >> "$GITHUB_OUTPUT" ;;
+            0)
+              echo "asked=true" >> "$GITHUB_OUTPUT"
+              echo "hold_until=$(($(date +%s) + HOLD_SECONDS))" >> "$GITHUB_OUTPUT"
+              ;;
             3)
               echo "::warning::The iOS capture job ended before it asked for a backend (it failed earlier, or never got a macOS runner), so no stack was started. See 'Capture on the iOS simulator'."
               echo "asked=false" >> "$GITHUB_OUTPUT"
               ;;
+            5)
+              echo "::error::GitHub's API kept refusing this job's requests for the iOS job's key (the last answer is above; it was not a rate limit, which is waited out). A 401 or 403 is this job's token or its actions: read permission; a 5xx is GitHub. Nothing here is about the stack."
+              exit 1
+              ;;
             *)
-              echo "::error::The iOS capture job did not upload its key (artifact store-backend-key-$GITHUB_RUN_ATTEMPT) within 3 hours, so there is nobody to run a backend for. Nothing here is about the stack."
+              echo "::error::The iOS capture job did not upload its key (artifact store-backend-key-$GITHUB_RUN_ATTEMPT) within $((KEY_WAIT_SECONDS / 60)) minutes; the line above says whether it is still queued for a macOS runner or still building. Waiting longer would leave too little of this job's own limit to outlast the capture. Re-run all jobs. Nothing here is about the stack."
               exit 1
               ;;
           esac
@@ -297,8 +316,12 @@ jobs:
         if: ${{ steps.asked.outputs.asked == 'true' }}
         with:
           version: 2.84.2
+      # The iOS job stops waiting for the endpoint 30 minutes after it asked,
+      # so a start still going at 22, with the seed and the tunnel to come,
+      # has nobody left to serve. A usual start takes about 5.
       - name: Start local Supabase stack
         if: ${{ steps.asked.outputs.asked == 'true' }}
+        timeout-minutes: 22
         uses: ./.github/actions/start-supabase
       - name: Load the store demo account
         id: demo
@@ -385,27 +408,23 @@ jobs:
       - name: Hold the stack until the iOS job has finished
         id: hold
         if: ${{ steps.tunnel.outcome == 'success' }}
-        timeout-minutes: 240
         env:
           GH_TOKEN: ${{ github.token }}
+          HOLD_UNTIL: ${{ steps.asked.outputs.hold_until }}
         run: |
-          work="$RUNNER_TEMP/link"
-          while :; do
-            status="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
-              --jq ".jobs[] | select(.name == \"$IOS_JOB\") | .status" 2>/dev/null | head -1 || true)"
-            if [ "$status" = completed ]; then
-              echo "The iOS job has finished."
-              exit 0
-            fi
-            for part in gate cloudflared; do
-              if ! kill -0 "$(cat "$work/$part.pid")" 2>/dev/null; then
-                tail -80 "$work/$part.log"
-                echo "::error::The $part process died while the iOS job was still using the backend (its log is above), so the capture has lost its stack."
-                exit 1
-              fi
-            done
-            sleep 30
-          done
+          code=0
+          bash "$LINK/hold_for_job.sh" "$IOS_JOB" "$HOLD_UNTIL" "$RUNNER_TEMP/link" gate cloudflared || code=$?
+          case "$code" in
+            0) ;;
+            3)
+              echo "::error::The gate or the tunnel died while the iOS job was still using the backend (named above, after its log), so the capture has lost its stack."
+              exit 1
+              ;;
+            *)
+              echo "::error::$((HOLD_SECONDS / 60)) minutes after the iOS job asked for this backend it had not been seen to finish, although that is its whole time limit. Either GitHub's API stopped answering this job (see above), or capture-ios's timeout-minutes was raised without HOLD_SECONDS. The tunnel is closed now, so a capture still running loses its stack."
+              exit 1
+              ;;
+          esac
       # What the stack and the link did, on every run that got this far: a
       # slow capture is read here, beside the iOS job's forwarder log.
       - name: Describe the stack and the link
@@ -418,7 +437,7 @@ jobs:
           DB_URL=$(supabase status -o env | grep '^DB_URL=' | cut -d= -f2- | tr -d '"')
           psql "$DB_URL" -c "select calls, round(mean_exec_time) as mean_ms, round(total_exec_time) as total_ms, left(regexp_replace(query, '\s+', ' ', 'g'), 120) as query from pg_stat_statements order by total_exec_time desc limit 20" || true
           if [ -f "$work/gate.log" ]; then
-            echo "gate: $(grep -c ' ms$' "$work/gate.log" || true) requests forwarded, $(grep -c '\] 403 ' "$work/gate.log" || true) refused, $(grep -c '\] 502 ' "$work/gate.log" || true) failed"
+            echo "gate: $(grep -c ' ms$' "$work/gate.log" || true) requests forwarded, $(grep -c '\] 403 ' "$work/gate.log" || true) refused, $(grep -c '\] 502 ' "$work/gate.log" || true) failed, $(grep -c ' broke off after ' "$work/gate.log" || true) broke off"
             echo "::group::gate log (last 200 lines)"
             tail -200 "$work/gate.log"
             echo "::endgroup::"
@@ -467,7 +486,8 @@ jobs:
     # Measured on run 50099453687 with the stack in this job: app build
     # 36 min, Docker 6, the Supabase stack 32, the simulator's first boot 15.
     # The limit is kept until runs without Docker and the stack say what the
-    # job now takes.
+    # job now takes. capture-ios-backend's HOLD_SECONDS is this same limit:
+    # change them together, inside the budget written there.
     timeout-minutes: 200
     permissions:
       contents: read
@@ -601,11 +621,15 @@ jobs:
           case "$code" in
             0) ;;
             3)
-              echo "::error::The job '$BACKEND_JOB' ended without publishing a backend, so the capture has no Supabase stack. Its log says why. If this is a re-run of the failed jobs only, that job was not started again: use 'Re-run all jobs'. Nothing here is about the app."
+              echo "::error::The job '$BACKEND_JOB' ended without publishing a backend, so the capture has no Supabase stack. Its log says why: most likely this job queued so long for a macOS runner that the wait for it ran out, or the stack did not start. Use 'Re-run all jobs'. If this is a re-run of the failed jobs only, that job was not started again. Nothing here is about the app."
+              exit 1
+              ;;
+            5)
+              echo "::error::GitHub's API kept refusing this job's requests for the backend's endpoint (the last answer is above; it was not a rate limit, which is waited out). A 401 or 403 is this job's token or its actions: read permission; a 5xx is GitHub. Nothing here is about the app or the stack."
               exit 1
               ;;
             *)
-              echo "::error::The job '$BACKEND_JOB' did not publish a backend (artifact store-backend-endpoint-$GITHUB_RUN_ATTEMPT) within 30 minutes of being asked. Its log shows how far the stack or the tunnel got. Nothing here is about the app."
+              echo "::error::The job '$BACKEND_JOB' did not publish a backend (artifact store-backend-endpoint-$GITHUB_RUN_ATTEMPT) within 30 minutes of being asked. The line above says if GitHub's API was limiting requests; otherwise its log shows how far the stack or the tunnel got. Nothing here is about the app."
               exit 1
               ;;
           esac
@@ -720,7 +744,7 @@ jobs:
           echo "flutter and simctl processes still running:"
           ps -axo pid,ppid,pgid,etime,command | awk '/[f]lutter_tools|[s]imctl/' || true
           if [ -f "$work/forward.log" ]; then
-            echo "forwarder: $(grep -c ' ms$' "$work/forward.log" || true) requests answered, $(grep -c '\] 502 ' "$work/forward.log" || true) failed"
+            echo "forwarder: $(grep -c ' ms$' "$work/forward.log" || true) requests answered, $(grep -c '\] 502 ' "$work/forward.log" || true) failed, $(grep -c ' broke off after ' "$work/forward.log" || true) broke off"
             echo "slowest requests:"
             grep ' ms$' "$work/forward.log" | awk '{print $(NF-1), $0}' | sort -rn | head -20 | cut -d' ' -f2- || true
             echo "::group::forwarder log (last 300 lines)"
