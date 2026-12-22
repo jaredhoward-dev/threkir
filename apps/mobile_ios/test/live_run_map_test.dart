@@ -642,6 +642,33 @@ void main() {
     });
 
     testWidgets(
+        'a framed map seats its own stack with no map page around it: the '
+        "finished run's map", (tester) async {
+      final track = [_w(51.5, -0.1), _w(51.6, -0.05)];
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 400,
+              height: 300,
+              child: LiveRunMap(track: track, followRunner: false),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump(Duration.zero);
+      final zoomOut =
+          tester.getRect(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      expect(400 - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
+      expect(300 - zoomOut.bottom, greaterThanOrEqualTo(MapControlSeat.gap));
+      expect(zoomOut.size, const Size(48, 48));
+    });
+
+    testWidgets(
         'a framed map the reader has moved offers one tap back to the whole '
         'route, and takes it', (tester) async {
       final track = [_w(51.5, -0.1), _w(51.6, -0.05)];

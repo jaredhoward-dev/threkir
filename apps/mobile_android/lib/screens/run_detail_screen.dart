@@ -23,7 +23,6 @@ import 'package:ui_kit/ui_kit.dart'
         FieldColumn,
         KeepAliveChild,
         ListCard,
-        MapChromeInsets,
         MapOverlayChip,
         StatGrid,
         StatTile,
@@ -1397,7 +1396,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: _buildMapStack(l10n)),
-                ?_buildMatchStatusRow(),
+                ?_buildMapOptionsRow(l10n),
                 ?_buildSegmentCard(),
               ],
             ),
@@ -1424,7 +1423,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
               child: _buildMapStack(l10n),
             ),
           ),
-        if (hasMap) ?_buildMatchStatusRow(),
+        if (hasMap) ?_buildMapOptionsRow(l10n),
         if (hasMap) ?_buildSegmentCard(),
         ...sections,
       ],
@@ -1483,40 +1482,36 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Widget _buildMapStack(AppLocalizations l10n) {
     if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
-    return MapChromeInsets(
-      insets: EdgeInsets.zero,
-      child: _buildMapLayers(l10n),
-    );
+    return _buildMapLayers(l10n);
   }
 
-  /// The pace-colours chip with its legend, in the map's top end corner.
-  Widget? _buildMapTopEnd(AppLocalizations l10n) {
-    if (!_mapTrackHasTiming) return null;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (_mapTrackHasTiming) ...[
-          FilterChip(
-            label: Text(l10n.runDetailMapPaceColours),
-            selected: _colourByPace,
-            onSelected: (v) => setState(() => _colourByPace = v),
-            backgroundColor: Theme.of(context).colorScheme.surface,
-          ),
-          if (_colourByPace) const _MapPaceLegend(),
-        ],
-      ],
-    );
-  }
-
-  /// How the line was matched to the map, a sentence with a button in it,
-  /// under the map: a map holds no content (rule 4, issue #1631).
-  Widget? _buildMatchStatusRow() {
+  /// What the reader can ask of the map and how its line was matched, in one
+  /// row under the map: only the round stack floats on it (rules 3 and 4,
+  /// issue #1631).
+  Widget? _buildMapOptionsRow(AppLocalizations l10n) {
     final match = _buildMatchStatus();
-    if (match == null) return null;
+    if (match == null && !_mapTrackHasTiming) return null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
-      child: Align(alignment: AlignmentDirectional.centerStart, child: match),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ?match,
+            if (_mapTrackHasTiming) ...[
+              FilterChip(
+                label: Text(l10n.runDetailMapPaceColours),
+                selected: _colourByPace,
+                onSelected: (v) => setState(() => _colourByPace = v),
+              ),
+              if (_colourByPace) const _MapPaceLegend(),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -1568,21 +1563,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
-              topEndControl: _buildMapTopEnd(l10n),
-              cornerControl: run.track.length >= 2
-                  ? FloatingActionButton.small(
-                      heroTag: 'run-trace-replay',
-                      onPressed: _toggleReplay,
-                      tooltip: _replayController?.isAnimating == true
-                          ? l10n.runDetailPauseReplay
-                          : l10n.runDetailReplay,
-                      child: Icon(
-                        _replayController?.isAnimating == true
-                            ? Icons.pause
-                            : Icons.play_arrow,
-                      ),
-                    )
-                  : null,
+              onReplay: run.track.length >= 2 ? _toggleReplay : null,
+              replaying: _replayController?.isAnimating == true,
               finishedRun: true,
               colourByPace: _colourByPace,
               currentPosition:
@@ -3812,7 +3794,6 @@ class _MapPaceLegend extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final labelStyle = theme.textTheme.labelSmall;
     return Container(
-      margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
