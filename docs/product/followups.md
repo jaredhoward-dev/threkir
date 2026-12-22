@@ -2325,3 +2325,6 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] A tap on Add to board before the server's effort exists is matched to it by course name, and waits 10 reads 3 s apart; neither the name match nor the wait has been tried against production's `segment-match`.
 - [ ] The re-check's first run should set `max_live_parks` to 0 or 1; the 150-minute timeout and the cap of 10 live parks are estimates to revise from its timing.
 - [ ] A park with a recorded live failure is not moved to the front of the next re-check; its entry clears when its turn returns (up to 12 weeks) or on a manual run naming the park.
+- [ ] Web run detail's claim line still names the course in full (`RunParkCourseChips.svelte`); the phone's run detail and summary use the short name. Its Playwright spec asserts on the course name.
+- [ ] A group-run time reads "Not on the board" on the finished-run summary between Stop and the server's answer; the phone does not hold the group-run window rule.
+- [ ] A course loaded from the nearby chip that lands mid-recording, or while paused, is followed and saved on the run, but live timing catching its start from there has no test; neither do the chip's failed-load banner and run notice.
