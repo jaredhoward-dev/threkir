@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 
+import 'food_memory.dart';
 import 'health_consent_gate.dart';
 import 'local_food_store.dart';
 import 'local_gym_store.dart';
@@ -49,7 +51,12 @@ Future<void> logFoodFrom(
       !context.mounted) {
     return;
   }
-  final saved = await showNutritionLogSheet(context: context, store: store);
+  final saved = await showNutritionLogSheet(
+    context: context,
+    store: store,
+    recentFor: (slot) =>
+        recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
+  );
   if (saved == true) await _drain(api, store.syncWithServer);
 }
 
