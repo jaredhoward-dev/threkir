@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sessionStepLabel, sessionStepName, type Translate } from './session_step_label';
+import {
+	sessionAmount,
+	sessionBlockMeta,
+	sessionStepLabel,
+	sessionStepName,
+	type Translate
+} from './session_step_label';
 import type { SessionStep } from './session_steps';
 
 const t: Translate = (key, params) =>
@@ -53,5 +59,30 @@ test('an inserted rest reads as Rest; a named rest keeps its name', () => {
 	assert.equal(
 		sessionStepLabel(t, step({ kind: 'rest', movementName: 'Breathe', durationS: 20 })),
 		'session.stepRest(name=Breathe,seconds=20)'
+	);
+});
+
+test('an amount is seconds or reps, and says when it is for each side', () => {
+	const item = { kind: 'hold' as const, durationS: 30, reps: null, perSide: false };
+	assert.equal(sessionAmount(t, item), 'session.amountSeconds(seconds=30)');
+	assert.equal(
+		sessionAmount(t, { kind: 'reps', durationS: null, reps: 8, perSide: true }),
+		'session.amountEachSide(amount=session.amountReps(n=8))'
+	);
+	assert.equal(
+		sessionAmount(t, { ...item, kind: 'rest', perSide: true }),
+		'session.amountSeconds(seconds=30)'
+	);
+	assert.equal(sessionAmount(t, { ...item, durationS: null }), '');
+});
+
+test('a block says its rounds and only the rests it has', () => {
+	assert.equal(
+		sessionBlockMeta(t, { rounds: 1, restBetweenS: 0, restBetweenRoundsS: 0 }),
+		'session.roundCount(n=1)'
+	);
+	assert.equal(
+		sessionBlockMeta(t, { rounds: 2, restBetweenS: 15, restBetweenRoundsS: 60 }),
+		'session.roundCount(n=2) · session.metaRest(seconds=15) · session.metaRoundRest(seconds=60)'
 	);
 });
