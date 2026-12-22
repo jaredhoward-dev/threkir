@@ -1261,6 +1261,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } else if (state != AppLifecycleState.inactive) {
       _recorder?.setAppForeground(false);
     }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _disarmIndoor();
+    }
     // L4 auxiliary: this only ever decides whether to show a disclosure.
     // Nothing in here may touch recording state, so it carries its own
     // catch rather than riding any recording path's.
@@ -2539,6 +2543,33 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   void _onShownChange() {
     if (widget.shown?.value == true) _onTrainingChange();
+    if (widget.shown?.value == false) _disarmIndoor();
+  }
+
+  /// An armed indoor run with no belt uses no GPS, so its Start asks nothing
+  /// about location. With a belt paired the recorder keeps GPS as the belt's
+  /// fallback, and Start makes the checks any belt run gets.
+  bool get _indoorSkipsGps => _indoorArmed && !_treadmillPaired;
+
+  /// Nothing but a plain run carries the indoor choice.
+  bool get _plainRun =>
+      _selectedRoute == null &&
+      _workoutRunner == null &&
+      widget.raceController?.active == null;
+
+  /// The indoor choice applies only to a Start pressed while its line is on
+  /// screen: it is dropped when the page or the app leaves the screen and
+  /// when the next run is given a route, course or workout. Once a Start has
+  /// been pressed the choice is that run's.
+  void _disarmIndoor() {
+    if (!_indoorArmed || _state != _ScreenState.idle || _startRequested) {
+      return;
+    }
+    if (mounted) {
+      setState(() => _indoorArmed = false);
+    } else {
+      _indoorArmed = false;
+    }
   }
 
   @override
@@ -2568,7 +2599,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// A failed check does not block: the recorder's own error path still
   /// reports it.
   Future<_GpsStartBlock?> _gpsStartBlock() async {
-    if (_treadmillMode || _indoorArmed) return null;
+    if (_treadmillMode || _indoorSkipsGps) return null;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         return _GpsStartBlock.servicesOff;
@@ -2606,7 +2637,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// a run something is said on the idle page's warning line, never here.
   Future<bool> _confirmStartWithoutGps() async {
     // An indoor run was chosen before Start: no fix is expected or asked for.
-    _timeOnlyChosen = _indoorArmed;
+    _timeOnlyChosen = _indoorSkipsGps;
     final block = await _gpsStartBlock();
     if (block == null) return true;
     if (block == _GpsStartBlock.permissionNeeded && !_locationAsked) {
@@ -2790,6 +2821,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // "No route" on a resumed run whose line was lost still drops its link.
     final dropsLostLink = _selectedRoute == null && _resumedRouteId != null;
     if (!changed && _state == _ScreenState.recording && !dropsLostLink) return;
+    if (route != null) _disarmIndoor();
     setState(() => _selectedRoute = route);
     _resumedRouteId = null;
     _rebuildRouteVoice();
@@ -2927,6 +2959,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         return;
       }
     }
+    // A Start from another page, or one with a route, workout or race on
+    // it, was not pressed over the indoor line.
+    if (widget.shown?.value == false || !_plainRun) _indoorArmed = false;
     final proceedWithoutGps = await _confirmStartWithoutGps();
     if (!mounted || !proceedWithoutGps) {
       _startRequested = false;
@@ -4097,6 +4132,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       WakelockPlus.enable();
     }
 
+    final indoorChosen =
+        partial.metadata?[cm.MetadataKeys.indoorSource] == 'chosen';
+    _indoorArmed = indoorChosen;
+    _timeOnlyChosen = indoorChosen;
     final adv = widget.preferences.advancedGps;
     try {
       await _recorder!.resumeSession(
@@ -4112,6 +4151,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         initialStrideM: _persistedStrideM(),
         trackComplete:
             partial.metadata?[cm.MetadataKeys.trackComplete] == true,
+        indoor: indoorChosen && !_treadmillPaired,
       );
     } catch (e) {
       _notifyGpsUnavailable(e);
@@ -5046,6 +5086,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       if (indoorEstimate) cm.MetadataKeys.indoor: true,
       if (indoorEstimate) cm.MetadataKeys.indoorEstimated: true,
       if (indoorEstimate) cm.MetadataKeys.distanceSource: 'pedometer',
+      // So a resume of this checkpoint is still the indoor run that was
+      // chosen, and a fix after it cannot replace the step distance.
+      if (_indoorArmed) cm.MetadataKeys.indoorSource: 'chosen',
       // No estimator tag: this distance is the live forward filter's, not
       // the smoother's RunRecorder.stop() saves, so a crash-finalized run
       // stays on offer for the server recompute, which smooths the track.
@@ -5480,9 +5523,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         raw.distanceMetres == 0 &&
         _displayDistanceMetres == 0;
     var timeOnly = _timeOnlyChosen && !_everHadGpsFix;
+    // An armed belt run whose belt never fed is not a belt run.
+    final beltRun = _treadmillMode &&
+        (!_indoorArmed ||
+            raw.metadata?[cm.MetadataKeys.indoorSource] == 'treadmill');
     if (noDistance &&
         !_timeOnlyChosen &&
-        !_treadmillMode &&
+        !beltRun &&
         widget.raceController?.isHosting != true) {
       if (!await _keepRunWithoutDistance()) {
         if (_liveBroadcaster?.isActive ?? false) await _stopLiveShare();
@@ -5494,6 +5541,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // No GPS ever measured this run, so it stays out of the VDOT ceiling the
     // same way the pedometer and belt sources do.
     if (timeOnly) metadata[cm.MetadataKeys.indoor] = true;
+    if (_indoorArmed) {
+      metadata.putIfAbsent(cm.MetadataKeys.indoorSource, () => 'chosen');
+    }
 
     // The line finish the runner undid, so a re-time from this track does
     // not find it again (decisions § 2450).
@@ -6790,10 +6840,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,
-                      indoorArmed: _indoorArmed,
+                      indoorArmed: _indoorArmed && _plainRun,
                       indoorFromBelt: _treadmillPaired,
-                      onIndoorChanged: (on) =>
-                          setState(() => _indoorArmed = on),
+                      indoorCountsSteps: _activityType.strideMetres > 0,
+                      onIndoorChanged: _plainRun
+                          ? (on) => setState(() => _indoorArmed = on)
+                          : null,
                       bottomPadding: 8 + startArea,
                     ),
                   ),

@@ -794,6 +794,8 @@
   "runPreRunIndoorsArmed": "Indoor-Lauf: GPS aus, Distanz aus deinen Schritten",
   "runPreRunIndoorsArmedBelt": "Indoor-Lauf: Distanz vom Laufband",
   "runPreRunIndoorsArmedNoSteps": "Indoor-Lauf: nur Zeit, bis der Zugriff auf „Körperliche Aktivität“ erlaubt ist",
+  "runPreRunIndoorsArmedTimeOnly": "Indoor: GPS aus, nur Zeit",
+  "runPreRunIndoorsChip": "Indoor-Lauf",
   "runPreRunIndoorsUndo": "Rückgängig",
   "runPreRunGpsWeak": "Schwaches GPS · ±{accuracy}",
   "runPreRunGpsWeakA11y": "Schwaches GPS, auf {accuracy} genau",

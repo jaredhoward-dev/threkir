@@ -3053,6 +3053,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Indoor-Lauf: nur Zeit, bis der Zugriff auf „Körperliche Aktivität“ erlaubt ist';
 
   @override
+  String get runPreRunIndoorsArmedTimeOnly => 'Indoor: GPS aus, nur Zeit';
+
+  @override
+  String get runPreRunIndoorsChip => 'Indoor-Lauf';
+
+  @override
   String get runPreRunIndoorsUndo => 'Rückgängig';
 
   @override

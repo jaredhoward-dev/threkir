@@ -3827,6 +3827,14 @@
   "@runPreRunIndoorsArmedNoSteps": {
     "description": "Idle Run page: the runner chose an indoor run with no treadmill paired, and Android's Physical activity permission is not granted, so no steps can be counted and the run would record time with no distance"
   },
+  "runPreRunIndoorsArmedTimeOnly": "Indoor: GPS off, time only",
+  "@runPreRunIndoorsArmedTimeOnly": {
+    "description": "Idle Run page: the runner chose indoors for an activity that counts no steps (cycling), with no treadmill paired; GPS is not used and only time is recorded"
+  },
+  "runPreRunIndoorsChip": "Indoor run",
+  "@runPreRunIndoorsChip": {
+    "description": "Idle Run page: the map chip, and the title of the mapless message, once the runner has chosen an indoor run; it replaces the GPS status there"
+  },
   "runPreRunIndoorsUndo": "Undo",
   "@runPreRunIndoorsUndo": {
     "description": "Idle Run page: button that takes back the indoor run choice before Start"

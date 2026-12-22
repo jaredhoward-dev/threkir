@@ -27,6 +27,8 @@ import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/race_finish.dart';
 import '../lib/review_prompt.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
@@ -2207,6 +2209,10 @@ void main() {
         gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: 4 + i));
         await tester.pump(const Duration(seconds: 1));
       }
+      // Past the ten-second checkpoint.
+      for (var i = 0; i < 9; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
       tester.takeException();
 
       await holdFinish(tester);
@@ -2220,6 +2226,14 @@ void main() {
           reason: 'a fix through a window is not this run\'s distance');
       expect(saved.distanceMetres, 0);
       expect(saved.metadata?[cm.MetadataKeys.indoor], true);
+      expect(saved.metadata?[cm.MetadataKeys.indoorSource], 'chosen');
+      expect(runStore.capturedInProgress, isNotEmpty);
+      for (final checkpoint in runStore.capturedInProgress) {
+        expect(
+            (checkpoint as cm.Run).metadata?[cm.MetadataKeys.indoorSource],
+            'chosen',
+            reason: 'a resume of this checkpoint has to stay indoor');
+      }
 
       await unmountScreen(tester);
       await gps.dispose();
@@ -2244,6 +2258,109 @@ void main() {
         find.text('No GPS — tracking will start when Location is on.'),
         findsNothing,
       );
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    // The choice is for a Start pressed over its line, and nothing else.
+    Future<ValueNotifier<bool>> pumpShown(WidgetTester tester) async {
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      final runStore = _CapturingRunStore();
+      await runStore.init(overrideDirectory: runsDir);
+      final s = await makeStores();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+            shown: shown,
+          ),
+        ),
+      );
+      await tester.pump();
+      return shown;
+    }
+
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    recordingWidgetTest('leaving the Run page drops the indoor choice, so a '
+        'Start from Home is a GPS run', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final shown = await pumpShown(tester);
+      await armIndoor(tester);
+
+      shown.value = false;
+      await tester.pump();
+      runStartRequests.request(RunStartRequest.start);
+      shown.value = true;
+      await tester.pump();
+      expect(armedLine, findsNothing);
+      await countIntoRecording(tester);
+      expect(find.text('Indoor run: GPS is off, so there is no map'),
+          findsNothing);
+      expect(find.text('Waiting for GPS…'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('backgrounding the app drops the indoor choice',
+        (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpShown(tester);
+      await armIndoor(tester);
+
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pump();
+      }
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(armedLine, findsNothing);
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsOneWidget);
+
+      // The resume restarted Supabase's session refresh timer.
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('a route asked for drops the indoor choice and the '
+        'link, and its run takes fixes', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpShown(tester);
+      await armIndoor(tester);
+
+      runRouteRequests.request(_testRoute('indoor-then-route'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(armedLine, findsNothing);
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsNothing,
+          reason: 'a run with a route on it is not offered as indoor');
 
       await unmountScreen(tester);
       await gps.dispose();
@@ -2987,6 +3104,49 @@ void main() {
       return tester.widget<LiveRunMap>(find.byType(LiveRunMap)).plannedRoute;
     }
 
+    recordingWidgetTest('a killed indoor run resumes indoor: a fix after the '
+        'resume does not become its position', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpResume(tester,
+          partial: cm.Run(
+            id: 'resume-indoor-1',
+            startedAt: DateTime(2026, 4, 10, 9, 0, 0),
+            duration: const Duration(minutes: 20),
+            distanceMetres: 2400,
+            track: const [],
+            source: cm.RunSource.app,
+            metadata: {
+              'activity_type': 'run',
+              'in_progress_saved_at':
+                  DateTime(2026, 4, 10, 9, 40, 0).toIso8601String(),
+              cm.MetadataKeys.indoor: true,
+              cm.MetadataKeys.indoorEstimated: true,
+              cm.MetadataKeys.indoorSource: 'chosen',
+            },
+          ));
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      for (var i = 0; i < 3; i++) {
+        gps.emit(_pos(metresEast: 30.0 * i, secondsFromStart: i));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      tester.takeException();
+      final map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      expect(map.indoor, isTrue);
+      expect(map.currentPosition, isNull);
+      expect(map.track, isEmpty);
+
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+      await gps.dispose();
+    });
+
     cm.Route line(String name, double lat) => cm.Route(
           id: 'route-x',
           userId: 'u1',
@@ -3216,6 +3376,68 @@ void main() {
       treadmill.debugEmitSample(TreadmillSample(instantaneousSpeedKmh: kmh));
       await tester.pump();
     }
+
+    // #1662: "Running indoors?" with a belt paired is a belt run from its
+    // first second, behind the Start checks any belt run gets.
+    Future<void> armIndoorWithBelt(WidgetTester tester) async {
+      final link = find.byKey(const ValueKey('pre-run-indoors'));
+      for (var i = 0; i < 5 && link.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.ensureVisible(link);
+      await tester.pump();
+      await tester.tap(link);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Indoor run: distance from your treadmill'),
+          findsOneWidget);
+    }
+
+    recordingWidgetTest('an armed indoor run turns treadmill mode on at the '
+        'start', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      await reachRecording(tester);
+      final sw = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+      expect(sw.value, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('an armed belt run with location refused is asked '
+        'what an unarmed one is: the prompt, then "Start without GPS?"',
+        (tester) async {
+      final gps = _RevocableGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpWithPairedBelt(tester);
+      await armIndoorWithBelt(tester);
+      gps.revoked = true;
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(gps.requests, 1, reason: 'Start asks, not the countdown');
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      expect(find.text('START'), findsOneWidget,
+          reason: 'a refused prompt holds the start');
+      expect(gps.requests, 1);
+
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      expect(find.text('Start without GPS?'), findsOneWidget);
+      expect(find.text('Record time only'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 200));
+      tester.takeException();
+      await gps.dispose();
+    });
 
     recordingWidgetTest('is absent while recording when no belt is paired',
         (tester) async {

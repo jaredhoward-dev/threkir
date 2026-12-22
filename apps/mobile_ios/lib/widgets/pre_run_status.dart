@@ -83,6 +83,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.onLimitDismissed,
     this.indoorArmed = false,
     this.indoorFromBelt = false,
+    this.indoorCountsSteps = true,
     this.onIndoorChanged,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
@@ -142,6 +143,10 @@ class PreRunStatusSliver extends StatefulWidget {
   /// An armed indoor run takes its distance from a paired treadmill belt
   /// instead of the step counter.
   final bool indoorFromBelt;
+
+  /// False for an activity with no stride (cycling): its indoor run is time
+  /// only, so no step distance is promised and no permission is asked for.
+  final bool indoorCountsSteps;
 
   /// Arms or undoes the indoor run; null offers neither.
   final ValueChanged<bool>? onIndoorChanged;
@@ -435,7 +440,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   /// The choice is made first and stands whatever the prompt answers.
   Future<void> _armIndoor(ValueChanged<bool> setIndoor) async {
     setIndoor(true);
-    if (widget.indoorFromBelt) return;
+    if (widget.indoorFromBelt || !widget.indoorCountsSteps) return;
     await requestActivityForStepDistance(widget.probe);
     if (mounted && _running) await _refresh();
   }
@@ -715,7 +720,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         if (_limitRemedy(extra, gps) case final remedy?)
           (extra: extra, remedy: remedy),
     ];
-    final stepsRemedy = widget.indoorFromBelt
+    final stepsRemedy = widget.indoorFromBelt || !widget.indoorCountsSteps
         ? null
         : preRunRemedy(PreRunExtra.activityRecognition,
             _extras[PreRunExtra.activityRecognition]);
@@ -754,9 +759,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               leading: const Icon(Icons.roofing),
               title: widget.indoorFromBelt
                   ? l10n.runPreRunIndoorsArmedBelt
-                  : stepsRemedy != null
-                      ? l10n.runPreRunIndoorsArmedNoSteps
-                      : l10n.runPreRunIndoorsArmed,
+                  : !widget.indoorCountsSteps
+                      ? l10n.runPreRunIndoorsArmedTimeOnly
+                      : stepsRemedy != null
+                          ? l10n.runPreRunIndoorsArmedNoSteps
+                          : l10n.runPreRunIndoorsArmed,
               titleMaxLines: 6,
               actions: [
                 if (stepsRemedy != null)
@@ -840,6 +847,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           action: l10n.runOpenSettings,
           onAction: () => _act('app settings', widget.probe.openAppSettings),
         ),
+      _ when widget.indoorArmed => _Message(
+          key: const ValueKey('pre-run-indoor'),
+          icon: Icons.roofing,
+          title: l10n.runPreRunIndoorsChip,
+        ),
       _ => _Message(
           key: const ValueKey('pre-run-searching'),
           icon: Icons.gps_not_fixed,
@@ -890,6 +902,12 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     final distance =
         accuracy == null ? null : UnitFormat.elevation(accuracy, widget.unit);
     final (label, a11y, icon) = switch (gps) {
+      // The GPS status is not this run's: the line above says what is.
+      _ when widget.indoorArmed => (
+          l10n.runPreRunIndoorsChip,
+          null,
+          Icons.roofing,
+        ),
       PreRunGps.ready when distance != null => (
           l10n.runPreRunGpsReady(distance),
           l10n.runPreRunGpsReadyA11y(distance),
@@ -1178,14 +1196,14 @@ class _Message extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.body,
+    this.body,
     this.action,
     this.onAction,
   });
 
   final IconData icon;
   final String title;
-  final String body;
+  final String? body;
   final String? action;
   final VoidCallback? onAction;
 
@@ -1208,12 +1226,14 @@ class _Message extends StatelessWidget {
               style: theme.textTheme.titleMedium,
             ),
           ),
-          const SizedBox(height: AppSpace.xs),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-          ),
+          if (body case final body?) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+            ),
+          ],
           if (action != null) ...[
             const SizedBox(height: AppSpace.md),
             FilledButton(onPressed: onAction, child: Text(action!)),

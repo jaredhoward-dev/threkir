@@ -174,6 +174,7 @@ Future<void> _pump(
   Future<void> Function(PreRunExtra extra, bool dismissed)? onLimitDismissed,
   bool indoorArmed = false,
   bool indoorFromBelt = false,
+  bool indoorCountsSteps = true,
   ValueChanged<bool>? onIndoorChanged,
 }) async {
   await tester.pumpWidget(MaterialApp(
@@ -194,6 +195,7 @@ Future<void> _pump(
             onLimitDismissed: onLimitDismissed,
             indoorArmed: indoorArmed,
             indoorFromBelt: indoorFromBelt,
+            indoorCountsSteps: indoorCountsSteps,
             onIndoorChanged: onIndoorChanged)),
   ));
   await _settleChecks(tester);
@@ -214,6 +216,7 @@ Widget _host(_FakeProbe probe,
             onLimitDismissed,
         bool indoorArmed = false,
         bool indoorFromBelt = false,
+        bool indoorCountsSteps = true,
         ValueChanged<bool>? onIndoorChanged}) =>
     CustomScrollView(
       slivers: [
@@ -235,6 +238,7 @@ Widget _host(_FakeProbe probe,
             onLimitDismissed: onLimitDismissed,
             indoorArmed: indoorArmed,
             indoorFromBelt: indoorFromBelt,
+            indoorCountsSteps: indoorCountsSteps,
             onIndoorChanged: onIndoorChanged,
             clock: (clock ?? _Clock()).call,
           ),
@@ -1242,7 +1246,7 @@ void main() {
 
     Future<ValueNotifier<bool>> pumpArmable(
         WidgetTester tester, _FakeProbe probe,
-        {bool belt = false, _Clock? clock}) async {
+        {bool belt = false, bool steps = true, _Clock? clock}) async {
       final armed = ValueNotifier(false);
       addTearDown(armed.dispose);
       await tester.pumpWidget(MaterialApp(
@@ -1255,6 +1259,7 @@ void main() {
                 clock: clock,
                 indoorArmed: on,
                 indoorFromBelt: belt,
+                indoorCountsSteps: steps,
                 onIndoorChanged: (v) => armed.value = v),
           ),
         ),
@@ -1330,10 +1335,31 @@ void main() {
       await _settleChecks(tester);
       probe.emit(_position());
       await _settleChecks(tester);
-      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget);
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsChip), findsOneWidget,
+          reason: 'the map chip says what this run is, not what GPS is');
       expect(armed.value, isTrue);
       expect(armedLine, findsOneWidget);
       expect(find.text(_l10n.runPreRunIndoorsUndo), findsOneWidget);
+    });
+
+    testWidgets('armed while searching: neither the mapless message nor '
+        'the chip says "you can start now"', (tester) async {
+      final probe = _FakeProbe();
+      await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.byKey(const ValueKey('pre-run-indoor')), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-searching')), findsNothing);
+
+      final withPlace = _FakeProbe()..lastKnown = _position();
+      await tester.pumpWidget(const SizedBox());
+      final armed = await pumpArmable(tester, withPlace);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
+      armed.value = true;
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsChip), findsOneWidget);
     });
 
     testWidgets('a paired treadmill is named as the distance, and steps are '
@@ -1376,6 +1402,22 @@ void main() {
           of: armedLine, matching: find.text(_l10n.runOpenSettings)));
       await _settleChecks(tester);
       expect(probe.calls, contains('openAppSettings'));
+    });
+
+    testWidgets('an activity that counts no steps is promised time only, '
+        'and Physical activity is not asked for', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
+      await pumpArmable(tester, probe, steps: false);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunIndoorsArmedTimeOnly), findsOneWidget);
+      expect(find.text(_l10n.runPreRunIndoorsArmed), findsNothing);
+      expect(probe.calls, isEmpty);
+      expect(
+          find.descendant(
+              of: armedLine, matching: find.text(_l10n.runPreRunAllow)),
+          findsNothing);
     });
 
     test('a request that throws is caught, and reads as unknown', () async {

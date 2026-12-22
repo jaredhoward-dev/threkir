@@ -53,6 +53,7 @@ class MetadataKeys {
   static const String importProvenance = 'import_provenance';
   static const String indoor = 'indoor';
   static const String indoorEstimated = 'indoor_estimated';
+  static const String indoorSource = 'indoor_source';
   static const String inProgress = 'in_progress';
   static const String inProgressSavedAt = 'in_progress_saved_at';
   static const String isDnf = 'is_dnf';

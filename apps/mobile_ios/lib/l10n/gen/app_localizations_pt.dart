@@ -3058,6 +3058,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Corrida em interiores: só o tempo até permitir o acesso a “Atividade física”';
 
   @override
+  String get runPreRunIndoorsArmedTimeOnly =>
+      'Em interiores: GPS desligado, só o tempo';
+
+  @override
+  String get runPreRunIndoorsChip => 'Corrida em interiores';
+
+  @override
   String get runPreRunIndoorsUndo => 'Desfazer';
 
   @override
@@ -30486,6 +30493,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runPreRunIndoorsArmedNoSteps =>
       'Corrida em ambiente fechado: só o tempo até você permitir o acesso a “Atividade física”';
+
+  @override
+  String get runPreRunIndoorsArmedTimeOnly =>
+      'Em ambiente fechado: GPS desligado, só o tempo';
+
+  @override
+  String get runPreRunIndoorsChip => 'Corrida em ambiente fechado';
 
   @override
   String get runPreRunIndoorsUndo => 'Desfazer';
