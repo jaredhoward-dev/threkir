@@ -5274,6 +5274,18 @@ void main() {
           if (RegExp('${RegExp.escape(field)}\\.init\\(').hasMatch(src)) {
             continue;
           }
+          // Or hands it to a function of the same file that does.
+          final helped = RegExp('(\\w+)\\(${RegExp.escape(field)}\\)')
+              .allMatches(src)
+              .any((call) {
+            final helper = RegExp('${RegExp.escape(call.group(1)!)}'
+                    r'\(OfflineSyncStore(?:<\w+>)? (\w+)\)[^{;]*\{(.*?)\n\}',
+                    dotAll: true)
+                .firstMatch(src);
+            return helper != null &&
+                helper.group(2)!.contains('${helper.group(1)}.init(');
+          });
+          if (helped) continue;
           offenders.add('$path: $field');
         }
       });
@@ -5803,8 +5815,8 @@ void main() {
       // Files a flag a person reviews (decisions § 2634); Cancel files nothing,
       // and a flag never changes a time by itself below the threshold.
       'widgets/board_flag_dialog.dart::l10n.boardFlagTitle': 1,
-      'screens/nutrition_screen.dart::l10n.nutritionSaveAsMealTitle': 1,
-      'screens/nutrition_screen.dart::l10n.nutritionSaveAsRecipeTitle': 1,
+      'nutrition_saved_foods.dart::l10n.nutritionSaveAsMealTitle': 1,
+      'nutrition_saved_foods.dart::l10n.nutritionSaveAsRecipeTitle': 1,
       // Copies rather than replaces; the source plan is untouched.
       'screens/plan_detail_screen.dart::dl10n.planDetailDuplicateConfirmTitle': 1,
       // Moves dates only; shifting back by the same amount restores them.
