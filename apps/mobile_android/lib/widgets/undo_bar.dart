@@ -221,7 +221,8 @@ class _UndoPillState extends State<_UndoPill>
   void _undo(AppLocalizations l10n) {
     // Banner first: `undo()` publishes a null pending, which removes this
     // entry and unmounts the context the banner needs.
-    showTopBanner(context, l10n.undoRestored);
+    showTopBanner(
+        context, widget.pending.value?.undoneMessage ?? l10n.undoRestored);
     undoQueue.undo();
   }
 

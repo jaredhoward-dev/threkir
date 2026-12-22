@@ -65,11 +65,15 @@ export interface DeferredDestruction {
 	restore: () => void;
 	/// Surfaces a commit failure at the call site (a toast, a banner).
 	onCommitError?: (error: unknown) => void;
+	/// Already-localized sentence shown once undone, where "Restored" would be
+	/// wrong: undoing something that was added.
+	undoneMessage?: string;
 }
 
 export interface PendingUndo {
 	id: number;
 	message: string;
+	undoneMessage?: string;
 	/// How long the bar has to run, in ms. `0` means there is no time
 	/// limit at all — the user's chosen "until I dismiss it" window.
 	windowMs: number;
@@ -143,6 +147,9 @@ export function createUndoQueue(deps: UndoQueueDeps): UndoQueue {
 				: {
 						id: current.id,
 						message: current.destruction.message,
+						...(current.destruction.undoneMessage === undefined
+							? {}
+							: { undoneMessage: current.destruction.undoneMessage }),
 						windowMs: current.windowMs,
 						paused: current.paused,
 					},

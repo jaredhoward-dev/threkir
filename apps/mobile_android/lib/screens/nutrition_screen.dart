@@ -127,6 +127,9 @@ class NutritionScreen extends StatefulWidget {
 
 const _waterUnitMl = 250;
 
+/// How long a food push may run before its rows are shown as unsent.
+const _kPushQuiet = Duration(seconds: 10);
+
 const _kDisclosureScope = 'nutrition';
 const _kMacrosKey = 'macros';
 
@@ -167,6 +170,9 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// answered day can be called empty; any other day with no rows is one the
   /// phone does not know about.
   late final NutritionDayRange _days;
+
+  /// Food pushes under way, so a change just made is not shown as unsent.
+  int _pushing = 0;
 
   /// Whether the summary shows the macros, remembered per account.
   bool _macrosOpen = false;
@@ -218,11 +224,10 @@ class _NutritionScreenState extends State<NutritionScreen>
       store: widget.store,
       readActivities: (api, {required from, required to}) =>
           api.fetchActivitiesBetween(from: from, to: to),
-    )..addListener(_onStoreChange);
+    )..addListener(_onDaysChange);
     _loadWater();
     _initOwnedStores();
     _refresh();
-    unawaited(_days.loadUsualFoodDays());
     _loadMacrosOpen();
     _loadPlatePhotoAvailability();
   }
@@ -301,7 +306,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     WidgetsBinding.instance.removeObserver(this);
     _water.removeListener(_onWaterChange);
     _days
-      ..removeListener(_onStoreChange)
+      ..removeListener(_onDaysChange)
       ..dispose();
     widget.store.removeListener(_onStoreChange);
     _templateStore.removeListener(_onStoreChange);
@@ -354,12 +359,15 @@ class _NutritionScreenState extends State<NutritionScreen>
     unawaited(_days.reset());
     _loadWater();
     _refresh();
-    unawaited(_days.loadUsualFoodDays());
     _loadMacrosOpen();
   }
 
   void _onStoreChange() {
     _entriesCache = null;
+    if (mounted) setState(() {});
+  }
+
+  void _onDaysChange() {
     if (mounted) setState(() {});
   }
 
@@ -500,8 +508,10 @@ class _NutritionScreenState extends State<NutritionScreen>
         // The 7 days ending on the viewed day feed both its meals and the
         // trend.
         final week = trailingDates(day, 7);
-        final read = await _days
-            .view((from: week.first, to: week.last), again: again);
+        final reading =
+            _days.view((from: week.first, to: week.last), again: again);
+        unawaited(_days.loadUsualFoodDays(endingOn: day));
+        final read = await reading;
         if (superseded()) return;
         if (!read) throw StateError('food log read failed');
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
@@ -581,8 +591,15 @@ class _NutritionScreenState extends State<NutritionScreen>
   Future<void> _maybeSync() async {
     final api = widget.api;
     if (api == null || !_isOnline) return;
-    await widget.store.syncWithServer(api);
-    if (mounted && widget.store.hasPending) setState(() {});
+    _pushing++;
+    try {
+      await widget.store.syncWithServer(api).timeout(_kPushQuiet);
+    } on TimeoutException {
+      debugPrint('nutrition_screen: food sync still running');
+    } finally {
+      _pushing--;
+      if (mounted) setState(() {});
+    }
   }
 
   /// Best-effort: pull saved meal templates (with their items) and overlay the
@@ -622,14 +639,26 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
   }
 
+  /// Whether the account signed in now is still the one here at this call.
+  /// The store's wipe count catches a sign-out and back in between.
+  bool Function() _accountCheck() {
+    final api = widget.api;
+    final store = widget.store;
+    final account = api?.userId;
+    final wipes = store.wipes;
+    return () => api?.userId == account && store.wipes == wipes;
+  }
+
   Future<void> _logFood() => _openLogSheet(null);
 
   Future<void> _openLogSheet(String? slot) async {
-    if (!await _foodConsent() || !mounted) return;
+    final day = _viewDate;
+    final sameAccount = _accountCheck();
+    if (!await _foodConsent() || !mounted || !sameAccount()) return;
     final saved = await showNutritionLogSheet(
       context: context,
       store: widget.store,
-      diaryDate: _viewDate,
+      diaryDate: day,
       initialSlot: slot,
       recentFor: (slot) => recentFoods(_entries, slot: slot),
       saved: savedFoodOptions(
@@ -648,32 +677,38 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// One tap logs [food] again at [slot] on the viewed day. The undo offer
   /// removes only that entry, and only for the account that logged it.
   Future<void> _addUsual(FoodEntry food, String slot) async {
-    if (!await _foodConsent() || !mounted) return;
+    final day = _viewDate;
+    final sameAccount = _accountCheck();
+    if (!await _foodConsent() || !mounted || !sameAccount()) return;
     final l10n = AppLocalizations.of(context);
     final store = widget.store;
-    final api = widget.api;
-    final account = api?.userId;
     final String id;
+    _pushing++;
     try {
       final added = await store.logAgain(
         food,
-        startedAt: entryTimestampFor(_viewDate, DateTime.now()),
+        startedAt: entryTimestampFor(day, DateTime.now()),
         mealSlot: slot,
       );
       id = added.id;
+      unawaited(_maybeSync());
     } catch (e) {
       debugPrint('nutrition_screen: usual food failed: ${safeErrorLabel(e)}');
       if (mounted) showTopBanner(context, l10n.nutritionSaveFailed);
       return;
+    } finally {
+      _pushing--;
     }
-    if (!mounted) return;
+    if (!mounted || !sameAccount()) return;
     deferDestructive(
       context,
       DeferredDestruction(
         message: l10n.nutritionFoodAdded(food.itemName),
-        commit: _maybeSync,
+        undoneMessage: l10n.nutritionEntryRemoved(food.itemName),
+        // Already logged and sent: letting the offer lapse changes nothing.
+        commit: () async {},
         restore: () {
-          if (api?.userId != account) return;
+          if (!sameAccount()) return;
           unawaited(store.deleteLocal(id).then((_) => _maybeSync()).catchError(
               (Object e) => debugPrint(
                   'nutrition_screen: undo failed: ${safeErrorLabel(e)}')));
@@ -898,7 +933,13 @@ class _NutritionScreenState extends State<NutritionScreen>
           PendingSyncBanner(
             api: widget.api,
             isOnline: _isOnline,
-            stores: [widget.store, _templateStore, _recipeStore],
+            // A push under way is not a failed one, and the banner coming and
+            // going would move the meal buttons under the finger.
+            stores: [
+              if (_pushing == 0) widget.store,
+              _templateStore,
+              _recipeStore,
+            ],
           ),
         ],
       ),

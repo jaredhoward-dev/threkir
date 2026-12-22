@@ -26,8 +26,9 @@
 	});
 
 	function undo() {
+		const undone = undoStore.pending?.undoneMessage ?? m('undo.restored');
 		undoStore.undo();
-		showToast(m('undo.restored'), 'success');
+		showToast(undone, 'success');
 	}
 </script>
 

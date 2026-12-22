@@ -105,6 +105,18 @@ test('undo cancels the pending mutation entirely — commit never runs, restore 
 	assert.equal(h.armedTimers(), 0);
 });
 
+test('the bar is told what to say once undone, when the caller says', () => {
+	const h = harness();
+	h.queue.defer({ message: 'Added', undoneMessage: 'Removed', commit: async () => {}, restore: () => {} });
+	assert.deepEqual(h.published.at(-1), {
+		id: 1,
+		message: 'Added',
+		undoneMessage: 'Removed',
+		windowMs: 8000,
+		paused: false,
+	});
+});
+
 test('the window elapsing commits, and does NOT restore', async () => {
 	const h = harness();
 	const commit = spy();
