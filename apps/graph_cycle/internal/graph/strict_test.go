@@ -29,7 +29,7 @@ func (m *metreGraph) seg(attr uint8, chain ...int64) *metreGraph {
 }
 
 func strictPath(g *Graph, src, dst int32, maxCrossings int) ([]int32, int) {
-	t := g.strictDijkstra(context.Background(), src, -1, dst, math.Inf(1), nil, maxCrossings)
+	t := g.strictDijkstra(context.Background(), src, -1, dst, -1, math.Inf(1), nil, maxCrossings)
 	k, ok := t.best(dst, maxCrossings)
 	if !ok {
 		return nil, 0
@@ -202,12 +202,12 @@ func TestStrictReturnLegCountsTheStepThroughTheFarPoint(t *testing.T) {
 	g := crossroads(classArterial)
 	// Arriving at the junction from the west and carrying on east is a
 	// crossing even though the junction is the return search's source.
-	tree := g.strictDijkstra(context.Background(), 1, 0, 2, math.Inf(1), nil, strictMaxCrossings)
+	tree := g.strictDijkstra(context.Background(), 1, 0, 2, -1, math.Inf(1), nil, strictMaxCrossings)
 	k, ok := tree.best(2, strictMaxCrossings)
 	if !ok || k.used != 1 {
 		t.Fatalf("east of the junction: reached=%v crossings=%d, want reached with 1", ok, k.used)
 	}
-	tree = g.strictDijkstra(context.Background(), 1, 0, 0, math.Inf(1), nil, strictMaxCrossings)
+	tree = g.strictDijkstra(context.Background(), 1, 0, 0, -1, math.Inf(1), nil, strictMaxCrossings)
 	if k, ok := tree.best(0, strictMaxCrossings); !ok || k.used != 0 {
 		t.Fatalf("back west: reached=%v crossings=%d, want reached with 0", ok, k.used)
 	}
@@ -408,5 +408,70 @@ func TestSearchCycleStrictOffLengthIsNotClaimedWhenNothingFits(t *testing.T) {
 	}
 	if res.Applied != PrefNone || res.PreferredShare != 0 {
 		t.Fatalf("applied = %d share = %v for a %.0f m loop against a 4000 m ask", res.Applied, res.PreferredShare, res.Best.DistanceM)
+	}
+}
+
+func TestStrictReturnLegBudgetsTheStepThroughTheStart(t *testing.T) {
+	// The start 0 sits on an arterial (3-0-4) with a quiet arm east to 1 and
+	// one west to 2. The loop went out by 1 to 5. Home by 2 is 200 m and comes
+	// in on the other side of the arterial; home by 1 is far longer and does
+	// not.
+	pts := [][2]float64{
+		{0, 0}, {100, 0}, {-100, 0},
+		{0, -100}, {0, 100},
+		{-100, 100}, {100, 300},
+	}
+	g := newMetreGraph(pts...).
+		seg(classResidential, 1, 0, 2).
+		seg(classArterial, 3, 0, 4).
+		seg(classResidential, 2, 5, 6, 1).
+		b.finalize()
+
+	home := func(budget int) ([]int32, int) {
+		tree := g.strictDijkstra(context.Background(), 5, -1, 0, 1, math.Inf(1), nil, budget)
+		k, ok := tree.best(0, budget)
+		if !ok {
+			return nil, 0
+		}
+		return tree.path(k), int(k.used)
+	}
+	if path, used := home(1); !slices.Equal(path, []int32{5, 2, 0}) || used != 1 {
+		t.Fatalf("budget 1: path = %v used = %d, want the short way home with the closing crossing spent", path, used)
+	}
+	if path, used := home(0); !slices.Equal(path, []int32{5, 6, 1, 0}) || used != 0 {
+		t.Fatalf("budget 0: path = %v used = %d, want home by the arm the loop left on", path, used)
+	}
+}
+
+func TestStrictReSearchesALoopThatOnlyTheClosingStepPutOverTheCap(t *testing.T) {
+	// The start 0 is on an arterial (8-0-9). East of it, at the end of a 150 m
+	// street, is the square 1-2-3-4. A street round the north joins 3 to the
+	// start's west side, and from every far point it is the cheapest way home,
+	// because the street back to 1 is priced as reuse. Coming in from the west
+	// crosses the arterial, so with no crossings allowed the only loop is out
+	// to the square, round it, and back the way it left.
+	pts := [][2]float64{
+		{0, 0}, {150, 0}, {350, -200}, {550, 0}, {350, 200},
+		{-50, 0}, {-50, 400}, {550, 400},
+		{0, -100}, {0, 100},
+	}
+	g := newMetreGraph(pts...).
+		seg(classResidential, 0, 1, 2, 3, 4, 1).
+		seg(classResidential, 0, 5, 6, 7, 3).
+		seg(classArterial, 8, 0, 9).
+		b.finalize()
+
+	loops := g.strictCandidates(context.Background(), 0, 1400, 1215, 2800, 0)
+	found := false
+	for _, l := range loops {
+		if n := g.countCrossings(l.path); n != 0 || l.crossings != 0 {
+			t.Fatalf("loop %v crosses %d times (recorded %d), cap 0", l.path, n, l.crossings)
+		}
+		if l.AreaEfficiency >= spurFloor {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("no clean loop among %d candidates: the tail and square cross nothing", len(loops))
 	}
 }
