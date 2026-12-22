@@ -171,7 +171,7 @@ test.describe('/runs/[id] — the map adopts the matched line', () => {
 	test('a failed match leaves the camera on the recorded line', async ({ page }) => {
 		await insertMatchedTrack({ run_id: runId, user_id: USER_A.id, status: 'failed' });
 		await open(page, RAW_EXTREMES);
-		await expect(page.locator('.match-pill')).toContainText('Snap failed');
+		await expect(page.getByTestId('run-match-status')).toContainText('Snap failed');
 
 		const map = await mapBox(page);
 		const marker = await scrubToHalfway(page);
@@ -190,7 +190,7 @@ test.describe('/runs/[id] — the map adopts the matched line', () => {
 
 		// That the card renders AT ALL is half the claim: the two tracks differ
 		// in length, which is the case `buildSegment` refused outright.
-		await expect(page.locator('.segment-card')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('run-segment-card')).toBeVisible({ timeout: 10_000 });
 		await expect.poll(() => segmentBpm(page), { timeout: 10_000 }).toBe(MATCHED_BPM);
 	});
 
@@ -201,7 +201,7 @@ test.describe('/runs/[id] — the map adopts the matched line', () => {
 		const map = await mapBox(page);
 		await page.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
 
-		await expect(page.locator('.segment-card')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('run-segment-card')).toBeVisible({ timeout: 10_000 });
 		await expect.poll(() => segmentBpm(page), { timeout: 10_000 }).toBe(RAW_BPM);
 
 		// The card says which stretch it measures (#1300 § 2): a range along
@@ -210,6 +210,16 @@ test.describe('/runs/[id] — the map adopts the matched line', () => {
 		const parts = range.match(/^(\d+\.\d{2})–(\d+\.\d{2}) km$/);
 		expect(parts, `segment range "${range}"`).not.toBeNull();
 		expect(Number(parts![1])).toBeLessThan(Number(parts![2]));
+
+		// The card stands in the info pane, never over the map (#1631 rule 4),
+		// in view after the pick, and its Close works from the keyboard.
+		const card = page.locator('.stats-panel').getByTestId('run-segment-card');
+		await expect(card).toBeInViewport();
+		await expect(page.locator('.map-panel').getByTestId('run-segment-card')).toHaveCount(0);
+		const close = card.getByRole('button', { name: 'Close segment details' });
+		await close.focus();
+		await page.keyboard.press('Enter');
+		await expect(card).toHaveCount(0);
 	});
 
 	// MapLibre fires `load` only once the first frame's tiles are in, so
