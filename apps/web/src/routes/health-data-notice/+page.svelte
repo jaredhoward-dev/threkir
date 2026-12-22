@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-12-20';
+	const lastUpdated = '2026-12-22';
 
 	let { data } = $props();
 </script>
@@ -65,19 +65,32 @@
 		targets and what is left of them, but not the weight, height, age or sex they are worked out
 		from) and the check-in
 		scores you gave before a follow-along session, and only after
-		you approve it on Threkir's consent screen. It never
-		receives your heart rate, heart-rate targets, GPS tracks, notes on your runs, runs imported from Strava or Garmin, or data
+		you approve it on Threkir's consent screen. Only once we switch it on, it can also read the
+		titles and notes of your runs; one that mentions heart rate is held back. It never
+		receives your heart rate, heart-rate targets, GPS tracks, runs imported from Strava or Garmin, or data
 		from Apple Health or Health Connect, beyond how many of those activities a week, a day or a
 		plan check left out, whether one holds a faster record, that one completed a planned workout
-		(so that one happened that day), and whether one overlaps a run it tries to log. The only things it can change are your own session plans, your gym routines (it can create
-		one, and delete one it created), your training (a run you
+		(so that one happened that day), and whether one overlaps a run it tries to log. Apart from the editing and deleting in the next paragraph, the only things it can change are your own session plans, your gym routines (it can create
+		one, and delete one it created), your gym workouts and follow-along sessions (it can log one you
+		tell it about, and remove one it logged if you have not changed it since), your training (a run you
 		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
 		with an undo), your weekly distance goal and other run goals (after you say yes, with an
 		undo) and, only with your health-data consent, your food log (it can add entries, and
-		change or delete the ones it added in the last 30 days), once we switch each on. Its
+		change or delete the ones it added in the last 30 days) and your body weight (it can save a
+		weight you tell it, and is not sent the weights on your account), once we switch each on. Its
 		provider handles what it reads under that provider's own terms. Disconnect it at any time
 		under Settings → Integrations → Connected apps; the
 		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.
+	</p>
+	<p data-testid="ai-connector-edits">
+		Only once we switch it on, and only for an assistant you allow to do it, it can also edit or
+		delete what you entered yourself: your runs, gym workouts, gym routines, finished follow-along
+		sessions and, only with your health-data consent, your meals. An assistant you connected earlier
+		does not gain this unless you allow it. Threkir asks you before each of these changes. What an
+		assistant deletes is kept for 30 days in Recently deleted, where you can restore it or delete it
+		for good without waiting. Until it is erased it is in your account archive, and deleting your
+		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,
+		and any heart rate or session check-in score held with the other items.
 	</p>
 
 	<h2>4. Your rights</h2>

@@ -160,7 +160,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'This is off until you connect it yourself',
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
-		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'It never receives your GPS tracks or any location coordinates, your heart rate, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
 		'each with its date, targets, steps and notes, whether it was done, skipped or missed, and which of your runs completed it',
 		'The notes can be ones you wrote or ones a coach or the author of a template wrote',
 		'A note that mentions heart rate is held back whole, and heart-rate targets are never sent',
@@ -169,20 +169,34 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'it can log a run, walk, hike or ride you tell it you did, with its date, distance, time and climb but no GPS track or heart rate, saved with your default visibility for new runs',
 		'it can change your planned workouts: move, edit, add or skip them',
 		'the change goes to your coach first unless you choose to apply it yourself',
-		'It cannot delete or edit a run',
+		'It cannot edit or delete a run, unless we switch on editing and deleting (below) and you allow it',
+		'It does not receive the titles or notes of your runs until we switch that on',
 		'only if you have given health-data consent: it can log a meal',
 		'It can change or delete an entry it added in the last 30 days',
-		'It cannot edit or delete entries you logged yourself',
+		'It cannot edit or delete entries you logged yourself, unless we switch on editing and deleting (below) and you allow it',
 		'send only the targets, never those details, though your protein target follows your weight',
 		'and, when it tries to log a run, that one of them overlaps it',
 		'that one of them completed a planned workout, which tells it one happened that day',
 		'you can undo it until the workout is done or changed again',
 		'Without that consent, or once you withdraw it, it cannot add, change or delete anything in your food log',
-		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
+		'It cannot change club plans, a plan someone shared with you, or anything in your account that this section does not list',
 		'Deleting a plan does not delete the follow-along sessions you already did with it',
 		'the gym workouts you logged, each with its date, title, duration and every set (exercise, set type, reps, load, effort and time)',
 		'it can create a gym routine, with its exercises and each set\'s reps, load, effort and rest, and delete a routine it created',
-		'It cannot edit or delete routines you made, and cannot change your logged gym workouts',
+		'It cannot edit or delete routines you made, unless we switch on editing and deleting (below) and you allow it',
+		'It can remove one it logged if you have not changed it since',
+		'it can save a weight you tell it. It is not sent the weights on your account',
+		'read only; add, which lets it log new things and undo what it added; or add, edit and delete',
+		'keeps what its consent screen described, and never gains editing and deleting unless you choose that level for it',
+		'correct the distance, time or start of a run you typed in by hand, but not of a recorded run',
+		'it cannot edit or delete an activity that came from Strava, Garmin, Apple Health or Health Connect',
+		'The assistant telling us that you agreed is not enough',
+		'nothing changes: the request waits in Threkir for 24 hours',
+		'we cannot check that it does so honestly',
+		'It leaves your lists, totals and records, and any public page, at once',
+		'For 30 days you can restore it, or delete it for good without waiting',
+		'Until it is erased it is in your data export, and deleting your account erases it too',
+		'If you withdraw health-data consent, we erase at once the meals held there',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
 		'Settings → Integrations → Connected apps',
@@ -207,7 +221,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
 	assert.ok(
-		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
+		notice.includes('Apart from the editing and deleting in the next paragraph, the only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
 		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
 	);
 	assert.ok(
@@ -217,6 +231,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	assert.ok(
 		notice.includes("training plans with their workouts' steps and notes (a note that mentions heart rate is held back)"),
 		'/health-data-notice no longer says plan notes reach a connected assistant, less any that mention heart rate',
+	);
+	assert.ok(
+		notice.includes('What an assistant deletes is kept for 30 days in Recently deleted') && notice.includes('If you withdraw health-data consent, we erase at once the meals held there'),
+		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(

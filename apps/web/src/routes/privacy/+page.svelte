@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-20';
+	const lastUpdated = '2026-12-22';
 
 	let { data } = $props();
 </script>
@@ -206,7 +206,7 @@
 			<tr><td>Heart rate, health imports, body metrics, nutrition and food logs, checkpoint medical weigh-ins</td><td>Explicit consent for special-category data — Art 9(2)(a) GDPR</td></tr>
 			<tr><td>AI Coach</td><td>Consent — Art 6(1)(a) GDPR</td></tr>
 			<tr><td>AI route assistant, AI plan assistant (including the season planner), and AI plan edits</td><td>Consent — Art 6(1)(a) GDPR, given by accepting the AI disclosure that names each feature</td></tr>
-			<tr><td>Letting an AI assistant you connect (such as Claude) read your training data</td><td>Consent — Art 6(1)(a) GDPR, given when you approve the connection on Threkir's consent screen</td></tr>
+			<tr><td>Letting an AI assistant you connect (such as Claude) read your training data and, once we switch it on, make the changes section 5 lists</td><td>Consent — Art 6(1)(a) GDPR, given when you approve the connection on Threkir's consent screen</td></tr>
 			<tr><td>Serving a share page to a visitor without an account, and keeping it secure (request logs)</td><td>Legitimate interest — Art 6(1)(f) GDPR</td></tr>
 			<tr><td>Loading map tiles and the 3D course preview on a share page for a visitor without an account</td><td>Consent — Art 6(1)(a) GDPR, given by the "Load map" or "Load preview" tap for that view</td></tr>
 			<tr><td>Paid event registration, fundraising donations, Pro subscription billing</td><td>Contract — Art 6(1)(b) GDPR</td></tr>
@@ -388,6 +388,10 @@
 			and time of each lap you marked, whether the run was typed in by hand, and
 			whether you finished or did not finish (DNF).
 		</li>
+		<li data-testid="ai-connector-run-notes">
+			<strong>Run titles and notes, only once we switch it on</strong>: the title and the notes you
+			write on a run. A title or note that mentions heart rate is held back.
+		</li>
 		<li><strong>Weekly totals</strong> of your distance and time, and the planned workouts you marked
 			done without a run.</li>
 		<li data-testid="ai-connector-plan">
@@ -432,10 +436,10 @@
 		</li>
 	</ul>
 	<p data-testid="ai-connector-never">
-		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
-		write on your runs, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
-		anything about your payments or
-		subscription. So that a total is not read as complete when it is not, it is told how many
+		It never receives your GPS tracks or any location coordinates, your heart rate, runs imported
+		from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments
+		or subscription. It does not receive the titles or notes of your runs until we switch that on, as
+		listed above. So that a total is not read as complete when it is not, it is told how many
 		Strava, Garmin, Apple Health and Health Connect activities were left out of each week, of the
 		day it works out nutrition targets for, and of the recent weeks a change to your planned
 		workouts is checked against; whether one of them holds a faster time at a record distance;
@@ -455,7 +459,15 @@
 		<li data-testid="ai-connector-gym-writes">
 			<strong>Your gym routines</strong>: it can create a gym routine, with its exercises and each
 			set's reps, load, effort and rest, and delete a routine it created. It cannot edit or delete
-			routines you made, and cannot change your logged gym workouts.
+			routines you made, unless we switch on editing and deleting (below) and you allow it.
+		</li>
+		<li data-testid="ai-connector-writes-gym-workouts">
+			<strong>Your gym workouts and follow-along sessions</strong>, only once we switch it on: it can
+			log a gym workout you tell it you did, with its date, length, exercises, each set's reps,
+			load, effort and time, and which of your routines it followed; and it can log a follow-along
+			session you tell it you finished. What it logs is private to you unless you share it. It can
+			remove one it logged if you have not changed it since. It cannot edit or delete the ones you
+			logged, unless we switch on editing and deleting (below) and you allow it.
 		</li>
 		<li data-testid="ai-connector-writes-training">
 			<strong>Your training</strong>: it can log a run, walk, hike or ride you tell it you did, with
@@ -468,7 +480,8 @@
 			coach first unless you choose to apply it yourself, and then your coach is told. It can also
 			draft a whole new training plan, made by our plan generator or written by the assistant; we
 			check it the same way, and it starts only when you start it yourself in the app, which may end
-			a plan it overlaps once you agree. It cannot delete or edit a run.
+			a plan it overlaps once you agree. It cannot edit or delete a run, unless we switch on
+			editing and deleting (below) and you allow it.
 		</li>
 		<li data-testid="ai-connector-writes-goals">
 			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
@@ -480,15 +493,72 @@
 			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,
 			with each food's name, the meal, the time, calories, protein, carbs, fat and other nutrients,
 			and whether the amounts are an estimate. What it logs is private to you, as every food log
-			entry is. It can change or delete an entry it added in the last 30 days. It cannot edit or
-			delete entries you logged yourself, and cannot log a meal more than a day ahead or more than
-			30 days back. Without that consent, or once you withdraw it, it cannot add, change or delete
-			anything in your food log.
+			entry is. It can change or delete an entry it added in the last 30 days. It cannot log a
+			meal more than a day ahead or more than 30 days back. It cannot edit or delete entries you
+			logged yourself, unless we switch on editing and deleting (below) and you allow it. Without
+			that consent, or once you withdraw it, it cannot add, change or delete anything in your food
+			log.
+		</li>
+		<li data-testid="ai-connector-writes-weight">
+			<strong>Your body weight</strong>, only once we switch it on and only if you have given
+			health-data consent: it can save a weight you tell it. It is not sent the weights on your
+			account. This is health data; without that consent, or once you withdraw it, it cannot save
+			one.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-writes-limits">
-		It cannot change club plans, a plan someone shared with you, or anything else in your account.
-		The consent screen lists this before you approve, and disconnecting stops it at once.
+		It cannot change club plans, a plan someone shared with you, or anything in your account that this
+		section does not list. The consent screen lists this before you approve, and disconnecting stops
+		it at once.
+	</p>
+	<p data-testid="ai-connector-levels">
+		<strong>How much each assistant may change.</strong> Only once we switch it on, you can choose one
+		of three levels for each assistant you connect, on the consent screen or under Settings →
+		Integrations → Connected apps: read only; add, which lets it log new things and undo what it
+		added; or add, edit and delete. An assistant cannot change its own level. One you connected
+		earlier keeps what its consent screen described, and never gains editing and deleting unless you
+		choose that level for it.
+	</p>
+	<p data-testid="ai-connector-edits">
+		<strong>Editing and deleting what you entered.</strong> Only once we switch it on, and only for an
+		assistant you have given that last level, it can do the following when you ask it to:
+	</p>
+	<ul>
+		<li>
+			<strong>Runs</strong>: change the title, notes, activity type and whether you finished; correct
+			the distance, time or start of a run you typed in by hand, but not of a recorded run; and
+			delete a run.
+		</li>
+		<li>
+			<strong>Gym workouts, gym routines and finished follow-along sessions</strong>: edit or delete
+			your own, but not a routine that is shared or belongs to a club or class.
+		</li>
+		<li>
+			<strong>Meals</strong>, only while you give health-data consent: edit or delete entries in your
+			food log, including the ones you logged yourself.
+		</li>
+	</ul>
+	<p data-testid="ai-connector-edits-limits">
+		Even then it cannot edit or delete an activity that came from Strava, Garmin, Apple Health or
+		Health Connect, and it cannot change who can see something you already have.
+	</p>
+	<p data-testid="ai-connector-approval">
+		<strong>Threkir's own question.</strong> Once we switch editing and deleting on, Threkir itself
+		asks you before each change or delete in the list above. We write the question from your own
+		data, and it shows what would change or be deleted. The assistant telling us that you agreed is
+		not enough. If the question cannot be shown in the chat, or you do not answer
+		it, nothing changes: the request waits in Threkir for 24 hours, where you can approve or drop it,
+		and then lapses. In the chat, the assistant's app shows you the question and sends us your answer,
+		and we cannot check that it does so honestly, so connect only an assistant you trust.
+	</p>
+	<p data-testid="ai-connector-trash">
+		<strong>Recently deleted.</strong> Only once we switch it on, a run, gym
+		workout, gym routine, follow-along session, session plan or meal that an assistant deletes moves to
+		Recently deleted in Threkir. It leaves your lists, totals and records, and any public page, at
+		once. For 30 days you can restore it, or delete it for good without waiting; after that we erase it
+		and its files. Until it is erased it is in your data export, and deleting your account erases it
+		too. If you withdraw health-data consent, we erase at once the meals held there, and any heart rate
+		or session check-in score held with the other items.
 	</p>
 	<p data-testid="ai-connector-provider">
 		The assistant's provider is not one of our sub-processors. You choose to send your data to it,
@@ -500,7 +570,9 @@
 	<p data-testid="ai-connector-record">
 		We keep a record of which tools a connected assistant used and when, and whether each call
 		worked, for 90 days. It holds the names of the options the assistant passed, never what it read
-		or what you asked it. The record is in your data export and is deleted with your account.
+		or what you asked it. The record is in your data export and is deleted with your account. Once we
+		switch on editing and deleting, we also keep what each of those changes replaced and which
+		assistant made it, so that you can see it and undo it.
 	</p>
 	<p data-testid="ai-connector-revoke">
 		To stop it, open <strong>Settings → Integrations → Connected apps</strong> and disconnect the assistant: its
@@ -566,6 +638,7 @@
 		<li><strong>Coach chat history</strong>: 18 months from the message timestamp.</li>
 		<li><strong>AI-provider copies of coach prompts and AI-assistant requests</strong>: deleted by the provider within 30 days of processing (Anthropic API default retention); never used for model training.</li>
 		<li><strong>AI assistant connections</strong>: until you disconnect the assistant or delete the account. What the assistant received is kept by its provider under its own terms (section 5).</li>
+		<li data-testid="ai-connector-trash-retention"><strong>Items an AI assistant you connected deleted</strong> (only once we switch it on): 30 days in Recently deleted, so that you can restore them, then erased with their files. They are erased sooner if you delete them for good or delete your account, and the health data among them if you withdraw health-data consent (section 5).</li>
 		<li><strong>Coach usage counters</strong> (per-day message counts): 7 days.</li>
 		<li><strong>Notifications</strong>: 90 days from creation.</li>
 		<li><strong>Push tokens (FCM / APNs)</strong>: 60 days of inactivity.</li>
