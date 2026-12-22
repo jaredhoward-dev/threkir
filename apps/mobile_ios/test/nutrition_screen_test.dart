@@ -11,7 +11,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show ListCard, StatusPill;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, ListCard, StatusPill;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/diary_day.dart';
@@ -21,6 +21,7 @@ import '../lib/screens/nutrition_screen.dart';
 import '../lib/screens/settings_body_metrics_screen.dart';
 import '../lib/widgets/nutrition_log_sheet.dart';
 import '../lib/widgets/undo_bar.dart';
+import 'app_font.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
 import 'worst_case_layout.dart';
@@ -106,8 +107,10 @@ Future<void> _tapDelete(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Delete'));
 }
 
-Widget _app(LocalFoodStore store, {double textScale = 1.0, Locale? locale}) =>
+Widget _app(LocalFoodStore store,
+        {double textScale = 1.0, Locale? locale, ThemeData? theme}) =>
     MaterialApp(
+      theme: theme,
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -173,12 +176,21 @@ void main() {
   // The real diary at 2x text, before any water, after two glasses, and
   // with the goal passed (the longest amount, the goal pill and three rows
   // of pips between the two buttons).
+  //
+  // Twice: in the test font, whose glyphs are a full em wide, where the
+  // one-line goal pill is allowed its ellipsis; and in the app's own font
+  // and theme, where nothing in the header may be cut, the pill included.
   for (final phone in const [Size(360, 800), kWorstCasePhone]) {
     final width = phone.width.toInt();
-    for (final locale in kWorstCaseLocales) {
+    for (final (locale, appFont) in [
+      for (final appFont in const [false, true])
+        for (final locale in kWorstCaseLocales) (locale, appFont),
+    ]) {
       testWidgets(
           'the water row and its buttons fit at 2x on $width dp '
+          '${appFont ? 'in the app font ' : ''}'
           '[${locale.toLanguageTag()}]', (tester) async {
+        if (appFont) await tester.runAsync(loadAppFont);
         useWorstCasePhone(tester);
         tester.view.physicalSize = phone;
         final l10n = l10nFor(locale);
@@ -230,11 +242,12 @@ void main() {
             expect(r.right, lessThanOrEqualTo(head.right + 0.5),
                 reason: '$where: ${(e.widget as RichText).text.toPlainText()}');
             if (find
-                .ancestor(
-                    of: find.byWidget(e.widget),
-                    matching: find.byType(StatusPill))
-                .evaluate()
-                .isNotEmpty) {
+                    .ancestor(
+                        of: find.byWidget(e.widget),
+                        matching: find.byType(StatusPill))
+                    .evaluate()
+                    .isNotEmpty &&
+                !appFont) {
               continue;
             }
             expect(
@@ -260,8 +273,10 @@ void main() {
               reason: '$where: the buttons overlap');
         }
 
-        await tester.pumpWidget(
-            _app(f.store, textScale: kWorstCaseTextScale, locale: locale));
+        await tester.pumpWidget(_app(f.store,
+            textScale: kWorstCaseTextScale,
+            locale: locale,
+            theme: appFont ? AppTheme.light : null));
         await tester.pump();
         // The arrival refresh ends by drawing the offline notice, which
         // rebuilds the list at its top.
