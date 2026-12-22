@@ -168,8 +168,8 @@ Deno.test('the log description asks for a request_id per write', async () => {
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
   const cases: Array<[string, string, string, string]> = [
     ['log_manual_run', 'MCPV1', 'started_at is in the future; only a run already done can be logged.', 'The run was not logged: started_at is in the future'],
-    ['log_manual_run', 'MCPL1', 'Claude can log at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
-    ['log_manual_run', 'MCPF1', 'Changing your training from Claude is not switched on.', 'not switched on'],
+    ['log_manual_run', 'MCPL1', 'Connected apps can log at most 30 runs a day; try again in 3 hour(s).', 'at most 30 runs a day'],
+    ['log_manual_run', 'MCPF1', 'Changing your training from a connected app is not switched on.', 'not switched on'],
   ];
   for (const [tool, code, message, expected] of cases) {
     const { handler } = setup({ fail: new TrainingWriteError(code, message) });
@@ -211,9 +211,9 @@ Deno.test('the write goes through its definer function, never a table write', as
 });
 
 Deno.test('a run already in the history reaches Claude as a refusal, in the database\'s words', () => {
-  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source Claude cannot see.');
+  const clash = new TrainingWriteError('MCPV1', 'An activity is already in the history at that time, from a source connected apps cannot see.');
   assertEquals(
     trainingWriteErrorText(clash),
-    'The run was not logged: An activity is already in the history at that time, from a source Claude cannot see.',
+    'The run was not logged: An activity is already in the history at that time, from a source connected apps cannot see.',
   );
 });

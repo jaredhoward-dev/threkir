@@ -162,8 +162,8 @@ Deno.test('a refusal the function raised is a tool error naming it; an outage is
   assertEquals(res.isError, true);
   assertStringIncludes(res.content[0].text, 'The goals were not changed: The weekly goal changed');
 
-  const off = setup({ setFails: new TrainingWriteError('MCPF1', 'Changing your goals from Claude is not switched on.') });
-  assertEquals((await call(off.handler, 'set_goals', { ...CHANGE })).result.content[0].text, 'Changing your goals from Claude is not switched on.');
+  const off = setup({ setFails: new TrainingWriteError('MCPF1', 'Changing your goals from a connected app is not switched on.') });
+  assertEquals((await call(off.handler, 'set_goals', { ...CHANGE })).result.content[0].text, 'Changing your goals from a connected app is not switched on.');
 
   const down = setup({ setFails: new Error('57P01') });
   const failed = await call(down.handler, 'set_goals', { ...CHANGE });

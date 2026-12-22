@@ -150,7 +150,7 @@ update private.feature_flags set enabled = false where name = 'mcp_goal_write';
 delete from rate_limits where user_id = '3f000000-0000-4000-8000-0000000000a1';
 set local role mcp_connector;
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-off-00001","runner_agreed":true,"run_goals":{"c":{"period":"week","run_count":1}}}') $$,
-  'MCPF1', 'Changing your goals from Claude is not switched on.', 'the flag off refuses the write');
+  'MCPF1', 'Changing your goals from a connected app is not switched on.', 'the flag off refuses the write');
 select lives_ok($$ select mcp_get_goals() $$, 'the read does not depend on the write flag');
 
 reset role;

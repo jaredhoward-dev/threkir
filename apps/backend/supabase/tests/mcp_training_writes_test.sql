@@ -228,7 +228,7 @@ insert into runs (id, user_id, started_at, duration_s, distance_m, source) value
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"c1"}';
 select is((select refusal from mcp_log_manual_run('{"started_at":"2026-01-05T07:00:00Z","distance_m":8000,"duration_s":2700}')),
-  'An activity is already in the history at that time, from a source Claude cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.',
+  'An activity is already in the history at that time, from a source connected apps cannot see (Apple Health, Health Connect, Strava or Garmin). The runner can look at it in the Threkir app, and add this one there if it really is a second activity.',
   'a run from a hidden source is refused without its id, time or distance');
 reset role;
 select is((select sum(count)::int from rate_limits
@@ -280,7 +280,7 @@ update rate_limits set count = 30
 set local role mcp_connector;
 select throws_like(
   $$ select mcp_log_manual_run('{"started_at":"2026-03-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
-  'Claude can log at most 30 runs a day; try again in %',
+  'Connected apps can log at most 30 runs a day; try again in %',
   'the 31st run of the day is refused');
 reset role;
 select is((select sum(count)::int from rate_limits
@@ -291,7 +291,7 @@ select is((select sum(count)::int from rate_limits
 update private.feature_flags set enabled = false where name = 'mcp_training_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
-  'MCPF1', 'Changing your training from Claude is not switched on.', 'logging is refused with the flag off');
+  'MCPF1', 'Changing your training from a connected app is not switched on.', 'logging is refused with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_training_write';
 delete from auth.sessions where id = '3e000000-0000-4000-8000-00000000005a';
