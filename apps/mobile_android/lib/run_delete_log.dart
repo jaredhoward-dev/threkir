@@ -83,24 +83,32 @@ class RunDeleteLog {
   static final Random _random = Random();
 
   /// Every record, the strongest where a run has two.
-  Map<String, RunDeleteRecord> read() {
-    final out = <String, RunDeleteRecord>{};
+  Map<String, RunDeleteRecord> read() =>
+      {for (final e in _list().entries) e.key: _strongest(e.value)!};
+
+  Map<String, List<RunDeleteRecord>> _list() {
+    final out = <String, List<RunDeleteRecord>>{};
     if (!dir.existsSync()) return out;
     for (final entry in dir.listSync()) {
       if (entry is! File) continue;
       final record = _parse(entry.uri.pathSegments.last);
-      if (record == null) continue;
-      final other = out[record.id];
-      if (other == null || _rank(record) > _rank(other)) {
-        out[record.id] = record;
-      }
+      if (record != null) (out[record.id] ??= []).add(record);
     }
     return out;
   }
 
-  /// The record of [id]. Asked for twice before it is called absent: a listing
-  /// can pass over a file the other isolate is renaming at that moment.
-  RunDeleteRecord? _find(String id) => read()[id] ?? read()[id];
+  /// The records of [id]: one, unless a delete was asked for in the instant the
+  /// other isolate was moving its record. Listed twice before there are said to
+  /// be none, since a listing can pass over a file being renamed.
+  List<RunDeleteRecord> _of(String id) => _list()[id] ?? _list()[id] ?? const [];
+
+  static RunDeleteRecord? _strongest(List<RunDeleteRecord> records) {
+    RunDeleteRecord? out;
+    for (final r in records) {
+      if (out == null || _rank(r) > _rank(out)) out = r;
+    }
+    return out;
+  }
 
   /// A run kept outranks everything: when in doubt it stays.
   static int _rank(RunDeleteRecord r) => switch (r.state) {
@@ -119,28 +127,77 @@ class RunDeleteLog {
     return left > Duration.zero && left <= lease;
   }
 
-  /// The runner asks for [ids] to be deleted.
+  /// The runner asks for [ids] to be deleted. A delete another account asked
+  /// for, and that is still wanted, stays theirs: only they can have it done.
+  ///
+  /// Throws when it cannot be written down, with none of [ids] added.
   void ask(Iterable<String> ids, String? owner) {
-    final all = read();
-    for (final id in ids) {
-      final next =
-          RunDeleteRecord(id: id, state: RunDeleteState.asked, owner: owner);
-      final now = all[id];
-      if (now == null) {
-        dir.createSync(recursive: true);
-        File(_path(next)).createSync();
-      } else if (now.state != RunDeleteState.sent &&
-          !(now.state == RunDeleteState.asked && now.owner == owner)) {
-        _move(now, next);
+    var found = _list();
+    final missing = [for (final id in ids) if (found[id] == null) id];
+    if (missing.isNotEmpty) found = {...found, ..._list()};
+    final added = <RunDeleteRecord>[];
+    try {
+      for (final id in ids) {
+        final next =
+            RunDeleteRecord(id: id, state: RunDeleteState.asked, owner: owner);
+        final now = _strongest(found[id] ?? const []);
+        if (now == null) {
+          dir.createSync(recursive: true);
+          File(_path(next)).createSync();
+          added.add(next);
+        } else if (!now.wanted ||
+            (now.state == RunDeleteState.asked && now.owner == null)) {
+          _move(now, next);
+        }
       }
+    } on FileSystemException {
+      added.forEach(_remove);
+      rethrow;
+    }
+    if (added.isEmpty) return;
+    // One that did have a record, missed by both listings: that one stands.
+    final after = _list();
+    for (final mine in added) {
+      final others = [
+        for (final r in after[mine.id] ?? const <RunDeleteRecord>[])
+          if (_path(r) != _path(mine)) r,
+      ];
+      if (others.isEmpty) continue;
+      _remove(mine);
+      final other = _strongest(others)!;
+      if (!other.wanted) _move(other, mine);
     }
   }
 
-  /// Take the delete of [id] to send. The token to settle it by, or null when
-  /// it is not there to take: kept, done, or out from the other isolate.
-  String? send(String id) {
-    final now = _find(id);
+  /// [ids] have just reached the server, whatever their delete had done by
+  /// then: one finished, or still on its way, is asked for again, and whoever
+  /// was sending it no longer settles it.
+  bool askAgain(Iterable<String> ids, String? owner) {
+    final found = read();
+    var any = false;
+    for (final id in ids) {
+      // Again for a request that ends between the read and the move.
+      for (var now = found[id], i = 0;
+          i < 3 &&
+              (now?.state == RunDeleteState.done ||
+                  now?.state == RunDeleteState.sent);
+          now = _strongest(_of(id)), i++) {
+        any = true;
+        final next = RunDeleteRecord(
+            id: id, state: RunDeleteState.asked, owner: now!.owner ?? owner);
+        if (_move(now, next)) break;
+      }
+    }
+    return any;
+  }
+
+  /// Take the delete of [id] to send as [user]. The token to settle it by, or
+  /// null when it is not there to take: kept, done, out from the other isolate,
+  /// or another account's.
+  String? send(String id, String? user) {
+    final now = _strongest(_of(id));
     if (now == null || !now.wanted) return null;
+    if (now.owner != null && now.owner != user) return null;
     if (now.state == RunDeleteState.sent && live(now)) return null;
     final token = _random.nextInt(1 << 32).toRadixString(36);
     return _move(now, _sent(now, token)) ? token : null;
@@ -149,7 +206,7 @@ class RunDeleteLog {
   /// Before each step of a delete: whether it is still wanted, and if so a
   /// fresh [lease].
   bool renew(String id, String token) {
-    final now = _find(id);
+    final now = _strongest(_of(id));
     return now != null &&
         now.state == RunDeleteState.sent &&
         now.token == token &&
@@ -167,28 +224,50 @@ class RunDeleteLog {
 
   bool _over(String id, String token, RunDeleteState next,
       {bool release = true}) {
-    final now = _find(id);
-    if (now == null || now.token != token) return false;
-    if (now.state == RunDeleteState.kept) {
-      if (release) _remove(now);
-      return false;
+    // Again when the runner taps Keep between the read and the move: the kept
+    // run must hear that the request is over.
+    for (var i = 0; i < 3; i++) {
+      final all = _of(id);
+      final now = _strongest(all);
+      if (now == null || now.token != token) return false;
+      if (now.state == RunDeleteState.kept) {
+        if (release) all.forEach(_remove);
+        return false;
+      }
+      if (now.state != RunDeleteState.sent) return false;
+      if (!_move(now, _to(now, next))) continue;
+      _removeOthers(all, now);
+      return true;
     }
-    return now.state == RunDeleteState.sent && _move(now, _to(now, next));
+    return false;
   }
 
-  /// [id] turned out to be gone from the account already, so its delete is
-  /// done. False when nobody was asking any more.
-  bool settle(String id) {
-    final now = _find(id);
-    return now != null &&
-        now.wanted &&
-        _move(now, _to(now, RunDeleteState.done));
+  void _removeOthers(List<RunDeleteRecord> all, RunDeleteRecord but) {
+    for (final r in all) {
+      if (_path(r) != _path(but)) _remove(r);
+    }
+  }
+
+  /// [ids] turned out to be gone from the account already, or never to have
+  /// had one, so their deletes are done. Those that were, for [owner]: a delete
+  /// another account asked for is not this one's to call done, signed out
+  /// included. The ids settled.
+  Set<String> settle(Iterable<String> ids, String? owner) {
+    final found = read();
+    final out = <String>{};
+    for (final id in ids) {
+      final now = found[id] ?? _strongest(_of(id));
+      if (now == null || !now.wanted) continue;
+      if (now.owner != null && now.owner != owner) continue;
+      if (_move(now, _to(now, RunDeleteState.done))) out.add(id);
+    }
+    return out;
   }
 
   /// [id] is deleted, whoever by, and must not come back from a file that is
   /// still here.
   void bury(String id) {
-    final now = _find(id);
+    final now = _strongest(_of(id));
     const done = RunDeleteState.done;
     if (now == null) {
       dir.createSync(recursive: true);
@@ -201,31 +280,34 @@ class RunDeleteLog {
 
   /// The runner keeps [id]. False when it is deleted already.
   bool keep(String id) {
-    // Twice, for a request that starts or ends between the read and the move.
-    for (var i = 0; i < 3; i++) {
-      final now = _find(id);
-      if (now == null || now.state == RunDeleteState.kept) return true;
+    // Until nothing but the Keep is left, for a request that starts or ends
+    // between the read and the move.
+    for (var i = 0; i < 5; i++) {
+      final all = _of(id);
+      final now = _strongest(all);
+      if (now == null) return true;
       if (now.state == RunDeleteState.done) return false;
-      final moved = live(now)
-          ? _move(
-              now,
-              RunDeleteRecord(
-                  id: id,
-                  state: RunDeleteState.kept,
-                  owner: now.owner,
-                  until: now.until,
-                  token: now.token))
-          : _remove(now);
-      if (moved) return true;
+      if (now.state == RunDeleteState.kept) {
+        if (all.length == 1) return true;
+        _removeOthers(all, now);
+      } else if (live(now)) {
+        _move(
+            now,
+            RunDeleteRecord(
+                id: id,
+                state: RunDeleteState.kept,
+                owner: now.owner,
+                until: now.until,
+                token: now.token));
+      } else {
+        all.forEach(_remove);
+      }
     }
-    return false;
+    return _strongest(_of(id))?.state == RunDeleteState.kept;
   }
 
-  /// Drop the record of [id], whatever it says.
-  void forget(String id) {
-    final now = _find(id);
-    if (now != null) _remove(now);
-  }
+  /// Drop every record of [id], whatever it says.
+  void forget(String id) => _of(id).forEach(_remove);
 
   /// Drop what has served its time: a kept run whose request is over, a
   /// finished delete past [remembered] that [hasFile] has no file for.
@@ -237,7 +319,7 @@ class RunDeleteLog {
             _now().difference(r.until ?? _now()) > remembered,
         _ => false,
       };
-      if (over) _remove(r);
+      if (over) forget(r.id);
     }
   }
 
@@ -260,6 +342,8 @@ class RunDeleteLog {
     try {
       File(_path(from)).renameSync(_path(to));
       return true;
+    } on PathNotFoundException {
+      return false;
     } on FileSystemException catch (e) {
       debugPrint('run delete log: ${from.state.name} not moved: $e');
       return false;
@@ -270,6 +354,8 @@ class RunDeleteLog {
     try {
       File(_path(r)).deleteSync();
       return true;
+    } on PathNotFoundException {
+      return false;
     } on FileSystemException catch (e) {
       debugPrint('run delete log: ${r.state.name} not removed: $e');
       return false;

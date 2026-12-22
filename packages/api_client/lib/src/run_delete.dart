@@ -6,3 +6,15 @@ class RunDeleteWithdrawnException implements Exception {
   @override
   String toString() => 'RunDeleteWithdrawnException';
 }
+
+/// A run delete that removed nothing, because the account it was for is not the
+/// one signed in any more, or the server still holds the run. Row-level
+/// security answers such a delete with success and no rows.
+class RunDeleteRefusedException implements Exception {
+  const RunDeleteRefusedException(this.runId);
+
+  final String runId;
+
+  @override
+  String toString() => 'RunDeleteRefusedException';
+}

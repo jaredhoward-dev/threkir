@@ -27512,6 +27512,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Isto não pode ser desfeito. As corridas já eliminadas noutro dispositivo são removidas deste telemóvel. Se alguma tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.';
 
   @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Esta corrida já foi eliminada, por isso não pode ser mantida.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
 
@@ -55013,6 +55017,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get historyDeleteElsewhereBody =>
       'Isso não pode ser desfeito. As corridas já excluídas em outro dispositivo são removidas deste celular. Se alguma foi restaurada na sua conta, também é excluída de lá, mas só se você estiver online.';
+
+  @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Esta corrida já foi excluída, então não pode ser mantida.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

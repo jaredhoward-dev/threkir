@@ -25560,6 +25560,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'この操作は元に戻せません。別のデバイスですでに削除されたランは、このスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。';
 
   @override
+  String get runDetailDeletedElsewhereTooLate => 'このランはすでに削除されているため、残せません。';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
 

@@ -27495,6 +27495,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dies kann nicht rückgängig gemacht werden. Läufe, die schon auf einem anderen Gerät gelöscht wurden, werden von diesem Handy entfernt. Wurde einer in deinem Konto wiederhergestellt, wird er auch dort gelöscht, aber nur, wenn du online bist.';
 
   @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Dieser Lauf wurde bereits gelöscht und kann nicht mehr behalten werden.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.';
 

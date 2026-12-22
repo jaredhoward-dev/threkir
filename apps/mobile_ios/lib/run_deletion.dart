@@ -20,9 +20,16 @@ Future<bool> sendRunDelete(
     store.sendDelete(
       id,
       (stillWanted) => api.deleteRunById(id, stillWanted: stillWanted),
-      answered: (e) => e is PostgrestException,
+      user: api.userId,
+      answered: _answered,
       dropNow: dropNow,
     );
+
+/// Whether [e] is the server saying no. A gateway giving up (5xx) is not: what
+/// it stopped waiting for may still be carried out.
+bool _answered(Object e) =>
+    e is RunDeleteRefusedException ||
+    e is PostgrestException && !RegExp(r'^5\d\d$').hasMatch(e.code ?? '500');
 
 /// What [deleteRunsEverywhere] did with each run: gone, waiting for the server,
 /// or kept by the runner meanwhile.
@@ -45,6 +52,10 @@ typedef RunDeletionOutcome = ({
 /// A run deleted elsewhere is only on this phone, unless it was restored or
 /// kept on another device since; the server is asked which. Back there, it is
 /// deleted like any other. Not there, or no answer, only the copy here goes.
+///
+/// Signed out, only the copy here goes, but a delete an account is still owed
+/// stays queued for it. Throws when the deletes cannot be written down; then
+/// nothing was deleted.
 Future<RunDeletionOutcome> deleteRunsEverywhere(
   ApiClient? api,
   LocalRunStore store,
@@ -56,7 +67,7 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
   await store.markManyPendingRemoteDelete(wanted, ownerUserId: owner);
   var over = false;
   if (api == null || owner == null) {
-    store.settleDeletes(wanted);
+    store.settleDeletes(wanted, null);
   } else {
     final parked = {
       for (final id in wanted)
@@ -69,7 +80,7 @@ Future<RunDeletionOutcome> deleteRunsEverywhere(
       } catch (e) {
         debugPrint('delete: could not ask for runs deleted elsewhere: $e');
       }
-      store.settleDeletes(parked.where((id) => owners[id] != owner));
+      store.settleDeletes(parked.where((id) => owners[id] != owner), owner);
     }
     for (final id in wanted) {
       if (api.userId != owner) break;
