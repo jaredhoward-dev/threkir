@@ -7296,6 +7296,7 @@
   "runDetailDeletedElsewhereHrGone": "ランはもう一度保存されますが、心拍数のグラフは削除されているため元に戻せません。",
   "runDetailDeletedElsewhereDeleteBody": "ランはこのスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。",
   "historyDeleteElsewhereBody": "この操作は元に戻せません。別のデバイスですでに削除されたランは、このスマートフォンから削除されます。アカウントに復元されている場合は、オンラインのときに限りアカウントからも削除されます。",
+  "runDetailDeletedElsewhereTooLate": "このランはすでに削除されているため、残せません。",
   "runDetailDeletedElsewhereBody": "ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。",
   "runDetailDeletedElsewhereKeep": "このランを残す",
   "historyDeletedElsewhere": "{count, plural, other{{count}件のランは別のデバイスで削除されましたが、ここで行った変更があります。それぞれを開いて、残すか削除するかを選んでください。}}"

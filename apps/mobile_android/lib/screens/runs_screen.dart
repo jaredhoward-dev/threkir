@@ -1004,6 +1004,10 @@ class _RunsScreenState extends State<RunsScreen>
     try {
       outcome =
           await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids);
+    } catch (e) {
+      debugPrint('RunsScreen: delete failed: $e');
+      if (mounted) showTopBanner(context, friendlyError(l10n, e));
+      return;
     } finally {
       if (mounted) setState(() => _deleting = false);
     }

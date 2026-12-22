@@ -27185,6 +27185,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.';
 
   @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'This run has already been deleted, so it can\'t be kept.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.';
 

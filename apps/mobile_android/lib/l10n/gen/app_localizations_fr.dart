@@ -27572,6 +27572,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette action est irréversible. Les courses déjà supprimées sur un autre appareil sont retirées de ce téléphone. Si l\'une d\'elles a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.';
 
   @override
+  String get runDetailDeletedElsewhereTooLate =>
+      'Cette course a déjà été supprimée et ne peut plus être gardée.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Ce téléphone a gardé la course, car une modification faite ici n\'était pas encore enregistrée. Gardez-la pour l\'enregistrer à nouveau dans votre compte.';
 

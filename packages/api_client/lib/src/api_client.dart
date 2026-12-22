@@ -1730,13 +1730,25 @@ class ApiClient {
   ///
   /// [stillWanted] is asked before each step. False stops it there, with a
   /// [RunDeleteWithdrawnException]: the runner has kept the run.
+  ///
+  /// Throws a [RunDeleteRefusedException] when the account changed on the way or
+  /// the run is still there after a delete that removed nothing.
   Future<void> deleteRunById(
     String runId, {
     bool Function()? stillWanted,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
+    // Between two requests the runner can sign out, and the rest would go as
+    // nobody, or as the next account.
+    void sameUser() {
+      if (_client.auth.currentUser?.id != userId) {
+        throw RunDeleteRefusedException(runId);
+      }
+    }
+
     void step() {
+      sameUser();
       if (stillWanted != null && !stillWanted()) {
         throw const RunDeleteWithdrawnException();
       }
@@ -1787,6 +1799,8 @@ class ApiClient {
       }
     } on RunDeleteWithdrawnException {
       rethrow;
+    } on RunDeleteRefusedException {
+      rethrow;
     } catch (e) {
       // Same best-effort posture as the track sweep above. Orphan
       // photo bytes don't leak data after the row cascade — the
@@ -1795,7 +1809,21 @@ class ApiClient {
     }
 
     step();
-    await _client.from(RunRow.table).delete().eq(RunRow.colId, runId);
+    final removed = await _client
+        .from(RunRow.table)
+        .delete()
+        .eq(RunRow.colId, runId)
+        .select(RunRow.colId);
+    if (removed.isNotEmpty) return;
+    // Nothing removed: gone already or never uploaded, unless it can still be
+    // read, or the session ended on the way and nobody could have read it.
+    final still = await _client
+        .from(RunRow.table)
+        .select(RunRow.colId)
+        .eq(RunRow.colId, runId)
+        .maybeSingle();
+    sameUser();
+    if (still != null) throw RunDeleteRefusedException(runId);
   }
 
   /// Fetch a single owned run by id, as a full domain [Run]. RLS scopes the

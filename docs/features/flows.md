@@ -192,7 +192,7 @@ A run deleted on web, on another phone or by the server leaves this phone too ([
 - **A delete made here** is a record in the delete log (next section), so a request still on its way never takes a run kept since, and a run deleted is never uploaded again.
 - **What goes:** the run file with its trace, the index row, every sidecar entry and any queued delete. No run photo is ever stored on the phone (they are signed URLs in the in-memory image cache). History, Today and the totals are computed from the store and follow; the plan is read again (`landed`), and the home-screen widget and both watches follow the plan. The watches hold no copy of a phone run.
 - **Limits.** The record goes back a year and starts with migration `20280329100000`: a run deleted before that, or while a phone was away longer, stays on the phone until it is deleted there. The WorkManager task does not do this: it keeps its own copy of the store beside the open app's.
-- **Failures** are logged and change nothing; the next refresh asks again from the same cursor. A run whose file cannot be removed stays in the store, whole, so that refresh finds it (`deleteMany` keeps it too, for every caller).
+- **Failures** are logged and change nothing; the next refresh asks again from the same cursor. A run whose file cannot be removed is put down as `done` in the delete log and forgotten; the file is tried again at each sync and start, and is never read back as a run (`deleteMany`, for every caller).
 - **An open run page.** A page left open on a run that is then dropped cannot save an edit to it, and says the changes were not saved.
 
 ### Deleting a run on the phone: the delete log
@@ -210,7 +210,12 @@ Run detail and History's bulk delete share `deleteRunsEverywhere` (`run_deletion
 - **Whoever uploads asks first.** `LocalRunStore.syncDeletes` reads the log and drops copies of `done` runs; it runs at the head of a sync cycle, the WorkManager cycle, "Sync all" and each import batch. `unsyncedRuns` leaves out every run with a record. An upload that lands after its run was deleted turns `done` back into `asked`.
 - **A bulk delete** records all of them before it sends the first. After a request with no answer in 15 s the rest go to the sync, which is started; the slow one settles itself. A sign-out part way leaves the rest queued under the account that asked.
 - **The server's side** is `ApiClient.deleteRunById`: track, heart rate, matched and smoothed files, photos, then the row, all from the id, so a queued delete with no copy here removes the same. Before each step it asks whether the run is still wanted gone.
-- **What is left:** a single request that is delivered more than 2 minutes after it was sent, from a process that died or lost its connection, can still delete a kept run uploaded in between; so can a phone clock moved on by that much. The phone would then drop its copy as deleted elsewhere.
+- **Whose delete it is.** A record names the account that asked. Another account, or nobody signed in, neither takes it over, sends it nor calls it done, and is told the run is queued. The client checks that the same user is signed in before each step, and a row delete that removed nothing counts as done only when the run can no longer be read either (row-level security answers a refused delete with success and no rows).
+- **What is left.** A kept run waits for the request that was out, so these need that wait to end too early, and they end with the phone dropping its copy as deleted elsewhere, or with the run's trace missing from the account:
+  - a request still delivered more than 2 minutes after it was sent, by a process that was killed or a connection that dropped; or a phone clock moved on by that much;
+  - an app suspended with a request handed to the system, which sends it on waking, after the background task has let the run go;
+  - a gateway that gives up (502, 504) on a delete the server still carries out: not taken as an answer, so the run waits, but only the same 2 minutes;
+  - a Storage delete whose reply was lost: file cleanup is best effort, so the delete goes on to its next step, stops there for the Keep, and the run is uploaded at once. The lost request can then remove the new trace, not the run.
 - The queue older builds kept in `pending_remote_deletes.json` is moved into the log at the next start.
 
 ### Coming back to the app: `ServerRefresh`

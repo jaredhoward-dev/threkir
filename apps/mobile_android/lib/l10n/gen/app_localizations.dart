@@ -42341,6 +42341,12 @@ abstract class AppLocalizations {
   /// **'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.'**
   String get historyDeleteElsewhereBody;
 
+  /// Banner after Keep this run, when a delete the runner had asked for earlier finished first.
+  ///
+  /// In en, this message translates to:
+  /// **'This run has already been deleted, so it can\'t be kept.'**
+  String get runDetailDeletedElsewhereTooLate;
+
   /// Body of that card. Says why the run is still on this phone and what the Keep button does.
   ///
   /// In en, this message translates to:

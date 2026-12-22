@@ -3601,7 +3601,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final l10n = AppLocalizations.of(context);
     setState(() => _keeping = true);
     try {
-      if (!widget.runStore.chooseKeep(run.id)) return;
+      if (!widget.runStore.chooseKeep(run.id)) {
+        showTopBanner(context, l10n.runDetailDeletedElsewhereTooLate,
+            duration: const Duration(seconds: 6));
+        await widget.runStore.syncDeletes();
+        return;
+      }
       final held = (await widget.runStore.runById(run.id))?.track ?? const [];
       final source = held.isNotEmpty ? held : _recordedTrack();
       final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
@@ -3615,7 +3620,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       final kept = await widget.runStore.keepDeletedElsewhere(run.id,
           withTrack: source.isNotEmpty ? source : files.track,
           filesGone: files.gone);
-      if (!mounted || kept == null) return;
+      if (!mounted) return;
+      if (kept == null) {
+        showTopBanner(context, l10n.runDetailDeletedElsewhereTooLate,
+            duration: const Duration(seconds: 6));
+        return;
+      }
       setState(() => run = kept);
       final lost = files.gone.contains(MetadataKeys.trackUrl)
           ? l10n.runDetailDeletedElsewhereMapGone
@@ -3850,8 +3860,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _deleteConfirmed(
       BuildContext context, AppLocalizations l10n) async {
-    final outcome = await deleteRunsEverywhere(
-        widget.apiClient, widget.runStore, [run.id]);
+    final RunDeletionOutcome outcome;
+    try {
+      outcome = await deleteRunsEverywhere(
+          widget.apiClient, widget.runStore, [run.id]);
+    } catch (e) {
+      debugPrint('run_detail: delete of ${run.id} failed: $e');
+      if (context.mounted) showTopBanner(context, l10n.groupRunDeleteFailed);
+      return;
+    }
     if (!context.mounted) return;
     if (outcome.queued.isNotEmpty) {
       showTopBanner(context, l10n.runDetailDeleteQueued);

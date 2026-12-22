@@ -2218,6 +2218,32 @@ void main() {
       expect(store.unsyncedRuns.single.track, hasLength(1));
     });
 
+    testWidgets('Keep says so when the delete finished first', (tester) async {
+      final said = find.text("This run has already been deleted, so it can't be "
+          'kept.');
+      final run = _run();
+      final api = _DeletedFilesApi();
+      await _pump(tester, run,
+          blocked: RunPushBlockReason.deletedElsewhere, apiClient: api);
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      await tester.runAsync(() async {
+        // As the background task leaves it: this store has not looked since.
+        await store.markPendingRemoteDelete(run.id, ownerUserId: 'user-1');
+        store.settleDeletes([run.id], 'user-1');
+      });
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() => tester.tap(keep));
+      await pumpUntil(tester, () => said.evaluate().isNotEmpty,
+          describe: 'the page to say it is too late');
+      await pumpUntilStoreWritesSettle(tester);
+      expect(store.hasRun(run.id), isFalse);
+      await letBannerGo(tester);
+    });
+
     testWidgets('Keep says so when the map was deleted with the run',
         (tester) async {
       final said = find.textContaining('its map was deleted');
@@ -2416,6 +2442,17 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
     }
+
+    testWidgets('a delete that cannot be written down says so', (tester) async {
+      final run = _run();
+      final store = await pumpForDelete(tester, run, apiClient: _DeleteOkApi());
+      File('${_runsDir.path}/deletes').writeAsStringSync('in the way');
+      final said = find.text("Couldn't delete the run.");
+      await deleteViaMenu(tester, settled: () => said.evaluate().isNotEmpty);
+      expect(said, findsOneWidget);
+      expect(store.hasRun(run.id), isTrue);
+      await letBannerGo(tester);
+    });
 
     testWidgets(
         'failed cloud delete keeps the run locally, queues a retry '

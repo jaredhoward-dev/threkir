@@ -54,7 +54,9 @@ class _Server extends ApiClient {
   @override
   Future<void> deleteRunById(String runId,
       {bool Function()? stillWanted}) async {
+    final user = session;
     void step() {
+      if (session != user) throw RunDeleteRefusedException(runId);
       if (stillWanted?.call() == false) throw const RunDeleteWithdrawnException();
     }
 
@@ -64,7 +66,8 @@ class _Server extends ApiClient {
     await gates[runId]?.future;
     if (deleteError case final e?) throw e;
     if (!lateDelivery) step();
-    holds.remove(runId);
+    // Row security: another account's delete removes nothing.
+    if (session == _me) holds.remove(runId);
   }
 
   @override
@@ -104,6 +107,33 @@ class _HeldTimer implements Timer {
     isActive = false;
     _callback();
   }
+}
+
+class _CountedDirectory implements Directory {
+  _CountedDirectory(this._dir);
+
+  final Directory _dir;
+  int listings = 0;
+
+  @override
+  String get path => _dir.path;
+
+  @override
+  bool existsSync() => _dir.existsSync();
+
+  @override
+  void createSync({bool recursive = false}) =>
+      _dir.createSync(recursive: recursive);
+
+  @override
+  List<FileSystemEntity> listSync(
+      {bool recursive = false, bool followLinks = true}) {
+    listings++;
+    return _dir.listSync();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 void main() {
@@ -211,7 +241,7 @@ void main() {
       });
 
       test('refused: queued ($path)', () async {
-        api.deleteError = const PostgrestException(message: 'no');
+        api.deleteError = const PostgrestException(message: 'no', code: '42501');
         final out = await deleteRunsEverywhere(api, store, ids);
         expect(out.queued, {...ids});
         expect((await open()).pendingRemoteDeletesForUser(_me), {...ids});
@@ -280,7 +310,7 @@ void main() {
       await expectGone('b');
     });
 
-    test('a sign-out part way leaves the rest queued for that account',
+    test('a sign-out part way leaves them queued for that account',
         () async {
       for (final id in ['a', 'b']) {
         final run = (await store.runById(id))!;
@@ -289,11 +319,90 @@ void main() {
       }
       api.onDelete = (_) async => api.session = null;
       final out = await deleteRunsEverywhere(api, store, ['a', 'b']);
-      expect(out.queued, contains('b'));
+      expect(out.queued, {'a', 'b'});
       expect(api.asked, ['a']);
-      expect(File('${dir.path}/b.json').existsSync(), isTrue);
-      expect((await open()).pendingRemoteDeletesForUser(_me), contains('b'));
+      expect(api.holds, {'a', 'b'});
+      expect(File('${dir.path}/a.json').existsSync(), isTrue);
       expect((await open()).pendingRemoteDeletesForUser('other'), isEmpty);
+
+      api
+        ..onDelete = null
+        ..session = 'other';
+      await drainPendingDeletes(api, store);
+      expect(api.asked, ['a'], reason: 'not the next account\'s to send');
+      api.session = _me;
+      await expectGone('a');
+      await expectGone('b');
+    });
+
+    test('an account switch part way through the drain stops it there',
+        () async {
+      await store.markManyPendingRemoteDelete(['a', 'b'], ownerUserId: _me);
+      api.onDelete = (_) async => api.session = 'other';
+      await drainPendingDeletes(api, store);
+      expect(api.asked, hasLength(1));
+      expect(api.holds, {'a', 'b'});
+      expect(store.pendingRemoteDeleteIds, {'a', 'b'});
+    });
+
+    for (final next in [null, 'other']) {
+      test('deleted again as ${next ?? 'nobody'}: still owed to the account '
+          'that asked', () async {
+        api.deleteError = const SocketException('offline');
+        await deleteRunsEverywhere(api, store, ['a']);
+        api
+          ..deleteError = null
+          ..session = next;
+        final out = await deleteRunsEverywhere(api, store, ['a', 'b']);
+        expect(out.queued, contains('a'));
+        expect(out.deleted, {'b'});
+        expect(api.holds, contains('a'));
+
+        api.session = _me;
+        await sync(store);
+        await expectGone('a');
+      });
+    }
+
+    test('cannot be written down: it says so, and nothing is deleted',
+        () async {
+      File('${dir.path}/deletes').writeAsStringSync('in the way');
+      await expectLater(deleteRunsEverywhere(api, store, ['a', 'b']),
+          throwsA(isA<FileSystemException>()));
+      expect(api.asked, isEmpty);
+      expect(store.hasRun('a'), isTrue);
+    });
+
+    test('a gateway giving up is no answer: a kept run waits', () async {
+      api
+        ..gates['a'] = Completer()
+        ..deleteError = const PostgrestException(message: '', code: '504');
+      final deleting = deleteRunsEverywhere(api, store, ['a']);
+      await pumpEventQueue();
+      await parkAndKeep('a');
+      api.gates['a']!.complete();
+      await deleting;
+      expect(store.unsyncedRuns, isEmpty);
+    });
+
+    test('its upload landed with the delete still out: asked for again',
+        () async {
+      await store.save(_run('a'));
+      final pushing = store.unsyncedRuns.toList();
+      api
+        ..lateDelivery = true
+        ..gates['a'] = Completer();
+      final deleting = deleteRunsEverywhere(api, store, ['a']);
+      await pumpEventQueue();
+      await store.markManySynced(pushing);
+      api.gates['a']!.complete();
+      expect((await deleting).queued, {'a'});
+      // The upload was the later of the two to reach the server.
+      api
+        ..gates.clear()
+        ..holds.add('a');
+      await expectGone('a');
+      expect(api.asked, ['a', 'a']);
     });
 
     test('its upload was still out: asked for again', () async {
@@ -352,7 +461,7 @@ void main() {
 
     test('is refused: the run goes up at once', () async {
       api
-        ..deleteError = const PostgrestException(message: 'no')
+        ..deleteError = const PostgrestException(message: 'no', code: '42501')
         ..gates['a']!.complete();
       await deleting;
       await expectKept('a');
@@ -564,7 +673,7 @@ void main() {
       await store.markPendingRemoteDelete('a', ownerUserId: _me);
       expect(
           await store.sendDelete('a', (_) async => api.holds.remove('a'),
-              answered: (_) => true, dropNow: () => false),
+              user: _me, answered: (_) => true, dropNow: () => false),
           isTrue);
       expect(File('${dir.path}/a.json').existsSync(), isTrue,
           reason: 'precondition');
@@ -587,28 +696,28 @@ void main() {
     test('a request is taken for dead at its time, or when the clock went back',
         () {
       log.ask(['a'], null);
-      expect(log.send('a'), isNotNull);
-      expect(log.send('a'), isNull);
+      expect(log.send('a', null), isNotNull);
+      expect(log.send('a', null), isNull);
       now = now.subtract(const Duration(days: 1));
-      expect(log.send('a'), isNotNull);
+      expect(log.send('a', null), isNotNull);
       now = now.add(RunDeleteLog.lease);
-      expect(log.send('a'), isNotNull);
+      expect(log.send('a', null), isNotNull);
     });
 
     test('each step gives a request more time', () {
       log.ask(['a'], null);
-      final token = log.send('a')!;
+      final token = log.send('a', null)!;
       now = now.add(const Duration(seconds: 90));
       expect(log.renew('a', token), isTrue);
       now = now.add(const Duration(seconds: 90));
-      expect(log.send('a'), isNull);
+      expect(log.send('a', null), isNull);
     });
 
     test('one that was taken over settles nothing', () {
       log.ask(['a'], null);
-      final first = log.send('a')!;
+      final first = log.send('a', null)!;
       now = now.add(RunDeleteLog.lease);
-      final second = log.send('a')!;
+      final second = log.send('a', null)!;
       expect(log.finish('a', first), isFalse);
       expect(log.finish('a', second), isTrue);
     });
@@ -621,6 +730,61 @@ void main() {
       expect(log.read().keys, {'a'});
       log.sweep((_) => false);
       expect(log.read(), isEmpty);
+    });
+
+    group('with two records for one run', () {
+      // What a delete asked for in the instant of a rename used to leave.
+      late String token;
+      setUp(() {
+        log.ask(['a'], _me);
+        token = log.send('a', _me)!;
+        File('${log.dir.path}/a~asked~~~').createSync();
+      });
+
+      test('a Keep clears both, and the end of the request leaves none', () {
+        expect(log.keep('a'), isTrue);
+        expect(log.dir.listSync(), hasLength(1));
+        log.fail('a', token, answered: true);
+        expect(log.read(), isEmpty);
+      });
+
+      test('released with one left over: it does not come back', () {
+        log.keep('a');
+        File('${log.dir.path}/a~asked~~~').createSync();
+        expect(log.finish('a', token), isFalse);
+        expect(log.dir.listSync(), isEmpty);
+      });
+
+      test('its time up with one left over: neither is left', () {
+        log.keep('a');
+        File('${log.dir.path}/a~asked~~~').createSync();
+        now = now.add(RunDeleteLog.lease);
+        log.sweep((_) => true);
+        expect(log.dir.listSync(), isEmpty);
+      });
+
+      test('finished: only that is left', () {
+        expect(log.finish('a', token), isTrue);
+        expect(log.dir.listSync(), hasLength(1));
+        expect(log.read()['a']!.state, RunDeleteState.done);
+      });
+
+      test('forgotten: neither is left', () {
+        log.forget('a');
+        expect(log.dir.listSync(), isEmpty);
+      });
+    });
+
+    test('a thousand at once read the log a few times, not a thousand', () {
+      final counted = _CountedDirectory(Directory('${dir.path}/many'));
+      final many = RunDeleteLog(counted, () => now);
+      final ids = [for (var i = 0; i < 1000; i++) 'r$i'];
+      many
+        ..ask(ids, null)
+        ..settle(ids, null);
+      expect(many.read().values.map((r) => r.state).toSet(),
+          {RunDeleteState.done});
+      expect(counted.listings, lessThan(10));
     });
 
     test('a file it cannot read is left out', () {

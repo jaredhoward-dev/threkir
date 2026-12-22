@@ -35314,6 +35314,10 @@
   "@historyDeleteElsewhereBody": {
     "description": "Body of History's bulk delete dialog when some of the chosen runs were already deleted on another device."
   },
+  "runDetailDeletedElsewhereTooLate": "This run has already been deleted, so it can't be kept.",
+  "@runDetailDeletedElsewhereTooLate": {
+    "description": "Banner after Keep this run, when a delete the runner had asked for earlier finished first."
+  },
   "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
   "@runDetailDeletedElsewhereBody": {
     "description": "Body of that card. Says why the run is still on this phone and what the Keep button does."

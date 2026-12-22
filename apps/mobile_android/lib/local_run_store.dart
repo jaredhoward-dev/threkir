@@ -1280,11 +1280,13 @@ class LocalRunStore extends ChangeNotifier {
     for (final id in parked) {
       await _parkDeletedElsewhere(id);
     }
+    final settled =
+        _deleteLog.settle(queued, currentUserIdProvider?.call());
     // Already gone from the server, so a delete queued here is done. One that
     // cannot be settled is being kept, at this moment.
     final dropped = {
       for (final id in deletable.difference(parked))
-        if (!queued.contains(id) || _deleteLog.settle(id)) id,
+        if (!queued.contains(id) || settled.contains(id)) id,
     };
     await _deleteMany(dropped);
     // The delete took any plan tick the run had, so the plan's readers (Today,
@@ -2189,11 +2191,12 @@ class LocalRunStore extends ChangeNotifier {
   Future<bool> sendDelete(
     String runId,
     Future<void> Function(bool Function() stillWanted) request, {
+    required String? user,
     required bool Function(Object error) answered,
     bool Function()? dropNow,
   }) async {
     final log = _deleteLog;
-    final token = log.send(runId);
+    final token = log.send(runId, user);
     _readDeletes();
     if (token == null) return false;
     var withdrawn = false;
@@ -2222,10 +2225,8 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Put down as done the queued deletes of [runIds], which the server does not
   /// hold. The copies go with the next [syncDeletes].
-  void settleDeletes(Iterable<String> runIds) {
-    for (final id in runIds) {
-      _deleteLog.settle(id);
-    }
+  void settleDeletes(Iterable<String> runIds, String? ownerUserId) {
+    _deleteLog.settle(runIds, ownerUserId);
     _readDeletes();
   }
 
@@ -2304,16 +2305,7 @@ class LocalRunStore extends ChangeNotifier {
   /// [ids] have just been uploaded. One deleted while its upload was out is on
   /// the server again, so it is asked for again.
   void _askAgain(Iterable<String> ids) {
-    final log = _deleteLog;
-    final all = log.read();
-    final again = [
-      for (final id in ids)
-        if (all[id]?.state == RunDeleteState.done) id,
-    ];
-    for (final id in again) {
-      log.ask([id], all[id]!.owner ?? currentUserIdProvider?.call());
-    }
-    if (again.isEmpty) return;
+    if (!_deleteLog.askAgain(ids, currentUserIdProvider?.call())) return;
     _readDeletes();
     deletesWaiting.fire();
   }
@@ -2330,11 +2322,12 @@ class LocalRunStore extends ChangeNotifier {
         return;
       }
       final old = await _readPendingRemoteDeletes(moving);
+      final known = _deleteLog.read();
+      final byOwner = <String?, List<String>>{};
       for (final e in (old ?? const <String, String?>{}).entries) {
-        if (!_deleteLog.read().containsKey(e.key)) {
-          _deleteLog.ask([e.key], e.value);
-        }
+        if (!known.containsKey(e.key)) (byOwner[e.value] ??= []).add(e.key);
       }
+      byOwner.forEach((owner, ids) => _deleteLog.ask(ids, owner));
       moving.deleteSync();
     } on FileSystemException catch (e) {
       debugPrint('old delete queue not moved: $e');
