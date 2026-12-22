@@ -118,7 +118,7 @@ If the phone isn't reachable (out of range / not yet paired / not signed in), th
       apps/mobile_android/lib/screens/home_screen.dart
 2.  _confirmStartWithoutGps() — a Start asks at most one question:
       the system's FINE_LOCATION prompt when it has not been answered
-      (a refusal holds the start), otherwise, with location off or
+      (anything but a grant holds the start), otherwise, with location off or
       blocked, Open settings / Record time only / Cancel before the
       countdown; only Record time only starts. Notifications, Physical
       activity, "Allow all the time" and battery optimisation are the
