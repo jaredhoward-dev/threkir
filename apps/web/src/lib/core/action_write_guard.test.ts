@@ -44,6 +44,28 @@ test('a session plan is saved in one transaction, over the version the editor op
 	);
 });
 
+test('a gym routine edit is saved in one transaction, over the version the editor opened (§ 3161)', () => {
+	const update = fnBody(data, 'export async function updateGymRoutine(');
+	assert.match(update, /\.rpc\('save_gym_routine', \{/);
+	assert.match(update, /p_expected_last_modified_at: expectedLastModifiedAt/);
+	assert.match(update, /if \(error\) throw dbError\(error\);/, 'must throw on a resolved error');
+	assert.doesNotMatch(
+		data,
+		/from\(TABLES\.gym_routine_(exercises|sets)\)\s*\.(upsert|update|delete)\(/,
+		'no saved exercise or set is changed outside save_gym_routine',
+	);
+	const editor = readFileSync(resolve('src/lib/components/RoutineEditor.svelte'), 'utf-8');
+	const save = editor.slice(editor.indexOf('async function save()'), editor.indexOf('</script>'));
+	for (const status of ['changed', 'gone']) {
+		const start = save.indexOf(`if (result.status === '${status}') {`);
+		assert.notEqual(start, -1, `save() must handle ${status}`);
+		const branch = save.slice(start, save.indexOf('}', save.indexOf('return;', start)));
+		assert.match(branch, /conflict = \{/);
+		assert.match(branch, /return;/);
+		assert.doesNotMatch(branch, /rebaseline|onupdated|formFrom/, `${status} must leave the form as typed`);
+	}
+});
+
 test('the session plan editor keeps what was typed when the plan changed or was deleted (§ 3110)', () => {
 	const editor = readFileSync(resolve('src/lib/components/SessionPlanEditor.svelte'), 'utf-8');
 	const save = editor.slice(editor.indexOf('async function save()'), editor.indexOf('</script>'));
