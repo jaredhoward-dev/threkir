@@ -14469,6 +14469,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymRoutineDeleted => 'Rotina eliminada';
 
   @override
+  String get gymRoutineDeleteFailed => 'Não foi possível eliminar esta rotina.';
+
+  @override
   String get gymRoutineCreated => 'Rotina guardada';
 
   @override
@@ -15502,6 +15505,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get gymDraftResume => 'Retomar';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rotina mudou desde que começou';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Se retomar, essas séries vão parar aos exercícios errados. Guarde-as como estão e comece a rotina de novo.';
 
   @override
   String get gymDraftSave => 'Guardar como está';
@@ -41893,6 +41904,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymRoutineDeleted => 'Rotina excluída';
 
   @override
+  String get gymRoutineDeleteFailed => 'Não foi possível excluir esta rotina.';
+
+  @override
   String get gymRoutineCreated => 'Rotina salva';
 
   @override
@@ -42924,6 +42938,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get gymDraftResume => 'Retomar';
+
+  @override
+  String get gymDraftRoutineChangedTitle =>
+      'Esta rotina mudou desde que você começou';
+
+  @override
+  String get gymDraftRoutineChangedBody =>
+      'Se você retomar, essas séries vão parar nos exercícios errados. Salve como está e comece a rotina de novo.';
 
   @override
   String get gymDraftSave => 'Salvar como está';

@@ -18505,6 +18505,10 @@
   "gymRoutineDeleteConfirmTitle": "Delete routine?",
   "gymRoutineDeleteConfirmBody": "This permanently removes the routine. Logged workouts are unaffected.",
   "gymRoutineDeleted": "Routine deleted",
+  "gymRoutineDeleteFailed": "Couldn’t delete this routine.",
+  "@gymRoutineDeleteFailed": {
+    "description": "Banner when the server kept a gym routine it was asked to delete"
+  },
   "gymRoutineCreated": "Routine saved",
   "gymRoutineSaveFailed": "Couldn't save routine.",
   "gymRoutineEmptyTitle": "No routines yet",
@@ -19538,6 +19542,14 @@
   "gymDraftResume": "Resume",
   "@gymDraftResume": {
     "description": "Resume-card action restoring the guided session from its draft"
+  },
+  "gymDraftRoutineChangedTitle": "This routine changed since you started",
+  "@gymDraftRoutineChangedTitle": {
+    "description": "Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed"
+  },
+  "gymDraftRoutineChangedBody": "Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.",
+  "@gymDraftRoutineChangedBody": {
+    "description": "Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave"
   },
   "gymDraftSave": "Save as is",
   "@gymDraftSave": {

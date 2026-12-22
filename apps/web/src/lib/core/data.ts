@@ -15484,8 +15484,14 @@ export async function updateGymRoutine(
 /// Logged gym_workouts are untouched (the plan→log link is a metadata string,
 /// not an FK).
 export async function deleteGymRoutine(id: string): Promise<void> {
-	const { error } = await supabase.from(TABLES.gym_routines).delete().eq('id', id);
+	// Row security answers a delete it refuses with success and no rows.
+	const { data, error } = await supabase
+		.from(TABLES.gym_routines)
+		.delete()
+		.eq('id', id)
+		.select('id');
 	if (error) throw dbError(error);
+	if (data.length === 0) throw new Error('delete_gym_routine_refused');
 }
 
 // --- Nutrition: food_log + body_metrics (Phase 4 multi-modal) ---
