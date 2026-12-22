@@ -238,9 +238,20 @@ class _NutritionScreenState extends State<NutritionScreen>
       preferences: activePreferences);
 
   Future<void> _logFromPhoto() async {
-    if (!await _foodConsent() || !mounted) return;
+    final consented = await ensureMealPhotoConsent(context,
+        api: widget.api,
+        settingsSync: widget.settingsSync,
+        preferences: activePreferences);
+    if (!consented || !mounted) return;
     final saved = await showPlatePhotoScreen(
-        context: context, store: widget.store, diaryDate: _viewDate);
+      context: context,
+      store: widget.store,
+      diaryDate: _viewDate,
+      onGiveHealthConsent: () => openHealthConsent(context,
+          api: widget.api,
+          settingsSync: widget.settingsSync,
+          preferences: activePreferences),
+    );
     if (saved == true) await _maybeSync();
   }
 

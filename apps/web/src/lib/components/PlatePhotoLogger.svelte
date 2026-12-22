@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
+	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { createFoodEntry } from '#lib/core/data.ts';
 	import { thrownMessage } from '#lib/core/supabase_error.ts';
@@ -51,6 +52,7 @@
 	const ERROR_KEYS: Record<PlatePhotoErrorKind, MessageKey> = {
 		not_authenticated: 'nutrition.platePhotoErrorUnavailable',
 		consent: 'nutrition.platePhotoErrorConsent',
+		health_consent: 'healthConsent.foodNeedsConsent',
 		pro_required: 'nutrition.platePhotoErrorPro',
 		rate_limited: 'nutrition.platePhotoErrorRate',
 		invalid: 'nutrition.platePhotoErrorInvalid',
@@ -260,7 +262,9 @@
 		</div>
 	{/if}
 
-	{#if error}
+	{#if error === 'health_consent'}
+		<HealthConsentNotice testid="plate-photo-health-consent" message={m(ERROR_KEYS[error])} />
+	{:else if error}
 		<p class="error" role="alert" data-testid="plate-photo-error">
 			{#if error === 'pro_required'}
 				<ProUpsellLink message={m(ERROR_KEYS[error])} />

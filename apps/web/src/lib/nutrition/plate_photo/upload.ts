@@ -13,9 +13,13 @@ export const PLATE_UPLOAD_JPEG_QUALITY = 0.85;
 /// the runner types into the prompt; the server truncates rather than rejects.
 export const MAX_PLATE_NOTE_CHARS = 200;
 
+/// The endpoint's refusal code when the account has no health-data consent.
+export const HEALTH_CONSENT_ERROR = 'health_consent_required';
+
 export type PlatePhotoErrorKind =
 	| 'not_authenticated'
 	| 'consent'
+	| 'health_consent'
 	| 'pro_required'
 	| 'rate_limited'
 	| 'invalid'
@@ -37,6 +41,7 @@ export function platePhotoErrorKind(
 ): PlatePhotoErrorKind {
 	if (status === 401) return 'not_authenticated';
 	if (status === 403 && body?.code === AI_DISCLOSURE_ERROR) return 'consent';
+	if (status === 403 && body?.code === HEALTH_CONSENT_ERROR) return 'health_consent';
 	if (status === 403 && body?.upgrade === true) return 'pro_required';
 	if (status === 429) return 'rate_limited';
 	if (status === 400 || status === 413) return 'invalid';

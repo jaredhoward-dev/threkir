@@ -149,6 +149,21 @@ test.describe('/nutrition/log — plate photo', () => {
 		expect(data).toEqual([{ item_name: `Soup ${MARK}`, calories: 180, meal_slot: 'lunch' }]);
 	});
 
+	test('a refusal for health-data consent links to where it is given', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/api/coach/plate-photo', (route) =>
+			route.fulfill({
+				status: 403,
+				contentType: 'application/json',
+				body: JSON.stringify({ error: 'health consent required', code: 'health_consent_required' }),
+			}),
+		);
+		const panel = await pick(page);
+		await panel.getByTestId('plate-photo-estimate').click();
+		const notice = panel.getByTestId('plate-photo-health-consent');
+		await expect(notice).toContainText('only with your health-data consent', { timeout: 10_000 });
+		await expect(notice.getByRole('link')).toHaveAttribute('href', /^\/settings\/account#/);
+	});
+
 	for (const [label, status, body, text] of [
 		['the updated disclosure', 403, { error: 'ai disclosure required', code: 'ai_disclosure_required', required_version: 5 }, 'needs the updated AI disclosure'],
 		['Pro', 403, { error: 'pro required', upgrade: true }, 'is a Pro feature'],

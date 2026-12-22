@@ -372,7 +372,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: NutritionScreen(
-          api: _OfflineFakeApi(),
+          api: _DiaryApi(runDaysAgo: 30),
           store: f.store,
           loadPlatePhotoAvailable: () async => true,
         ),
@@ -385,6 +385,36 @@ void main() {
       expect(find.textContaining('Take or choose a photo of your meal'),
           findsOneWidget);
       expect(find.byKey(const ValueKey('plate-photo-camera')), findsOneWidget);
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('an earlier yes does not open the logger when the account cannot '
+      'be asked', (tester) async {
+    final f = await _store('plate_unasked_');
+    try {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NutritionScreen(
+          api: _DiaryApi(runDaysAgo: 30)..failProfile = true,
+          store: f.store,
+          loadPlatePhotoAvailable: () async => true,
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+      await _pickFromMenu(tester, 'Log from a photo');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byKey(const ValueKey('plate-photo-camera')), findsNothing);
+      expect(
+          find.text("Logging from a photo isn't available right now. "
+              'Add the meal by hand.'),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
     } finally {
       await pumpUntilStoreWritesSettle(tester);
       f.dir.deleteSync(recursive: true);
@@ -1565,6 +1595,7 @@ class _DiaryApi extends ApiClient {
   final Set<String> activityReads = {};
   final Set<String> failActivities = {};
   bool failFood = false;
+  bool failProfile = false;
   int failedFoodReads = 0;
 
   static String isoAgo(int daysAgo) => isoDateOf(noon(daysAgo));
@@ -1616,15 +1647,18 @@ class _DiaryApi extends ApiClient {
   Future<double?> fetchLatestBodyWeightKg() async => 70;
 
   @override
-  Future<UserProfileRow?> fetchMyProfile() async => UserProfileRow(
-        id: 'u1',
-        profilePrivate: false,
-        shadowHidden: false,
-        heightCm: 175,
-        gender: 'male',
-        dateOfBirth: DateTime.utc(DateTime.now().year - 30, 1, 1),
-        healthDataConsentAt: DateTime.utc(2026, 1, 1),
-      );
+  Future<UserProfileRow?> fetchMyProfile() async {
+    if (failProfile) throw StateError('offline');
+    return UserProfileRow(
+      id: 'u1',
+      profilePrivate: false,
+      shadowHidden: false,
+      heightCm: 175,
+      gender: 'male',
+      dateOfBirth: DateTime.utc(DateTime.now().year - 30, 1, 1),
+      healthDataConsentAt: DateTime.utc(2026, 1, 1),
+    );
+  }
 
   @override
   Future<int?> fetchWaterIntake(String isoDay) async => 0;

@@ -44,6 +44,8 @@ function baseConfig(): PlatePhotoConfig {
 
 interface StubOpts {
 	version?: number;
+	healthConsentAt?: string | null;
+	profileError?: { message: string };
 	isPro?: boolean;
 	proError?: unknown;
 	rateAllowed?: boolean | 'error';
@@ -59,8 +61,15 @@ function stubSupabase(opts: StubOpts = {}) {
 				if (name === 'get_my_profile') {
 					return {
 						maybeSingle: async () => ({
-							data: { ai_disclosure_version: opts.version ?? 5, coach_consent_at: ACCEPTED_AT },
-							error: null,
+							data: opts.profileError
+								? null
+								: {
+										ai_disclosure_version: opts.version ?? 5,
+										coach_consent_at: ACCEPTED_AT,
+										health_data_consent_at:
+											opts.healthConsentAt === undefined ? ACCEPTED_AT : opts.healthConsentAt,
+									},
+							error: opts.profileError ?? null,
 						}),
 					};
 				}
@@ -164,6 +173,38 @@ test('the dev bypass never skips the consent gate', async () => {
 		createClient: sb.factory,
 	});
 	assert.equal(r.status, 403);
+});
+
+test('no health-data consent is refused before Pro or the model, dev bypass included', async () => {
+	for (const bypassPaywallEnabled of [false, true]) {
+		const sb = stubSupabase({ healthConsentAt: null });
+		const model = stubModel(() => toolMessage({ items: [] }));
+		const r = parse(
+			await handlePlatePhoto('Bearer x', VALID, {
+				...baseConfig(),
+				bypassPaywallEnabled,
+				createClient: sb.factory,
+				createAnthropic: model.create,
+			}),
+		);
+		assert.equal(r.status, 403);
+		assert.equal(r.body.code, 'health_consent_required');
+		assert.deepEqual(sb.names(), ['get_my_profile']);
+		assert.equal(model.seen.calls, 0);
+	}
+});
+
+test('a consent record that cannot be read sends no photo', async () => {
+	const sb = stubSupabase({ profileError: { message: 'down' } });
+	const model = stubModel(() => toolMessage({ items: [] }));
+	const r = await handlePlatePhoto('Bearer x', VALID, {
+		...baseConfig(),
+		bypassPaywallEnabled: true,
+		createClient: sb.factory,
+		createAnthropic: model.create,
+	});
+	assert.equal(r.status, 500);
+	assert.equal(model.seen.calls, 0);
 });
 
 test('a free runner gets 403 upgrade and no model call', async () => {
