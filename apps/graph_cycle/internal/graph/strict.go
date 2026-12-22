@@ -81,7 +81,8 @@ func (g *Graph) isCrossing(prev, at, next int32) bool {
 
 // countCrossings is the number of busy-road crossings along a node path. A
 // closed path (first node == last) also counts the step through the shared
-// node, since a loop passes through its start like any other node.
+// node: a runner who leaves a busy road's node on one side and comes home on
+// the other has the road between them and where they set off.
 func (g *Graph) countCrossings(path []int32) int {
 	n := 0
 	for i := 1; i+1 < len(path); i++ {
@@ -105,11 +106,17 @@ func (g *Graph) countCrossings(path []int32) int {
 // run begins. A return leg passes the outbound leg's second-to-last node, so
 // the step through the far point is counted like any other.
 //
+// leftBy is the first node the loop went to from target, or -1 when reaching
+// target closes no loop. Coming home to a start on a busy road by a different
+// street than the one the loop left on is a crossing, and it is spent here, on
+// the last edge, so that a way home that cannot afford it loses to one that
+// can rather than costing the far point its loop.
+//
 // The radius cap, the reuse penalty and the ctx check mean what they do in
 // dijkstra. It is a separate function rather than a branch in that one because
 // the soft search must stay bit-identical, and its state is a node, not a
 // (node, crossings) pair.
-func (g *Graph) strictDijkstra(ctx context.Context, src, from, target int32, maxRadiusM float64, penalised map[uint64]struct{}, maxCrossings int) *strictTree {
+func (g *Graph) strictDijkstra(ctx context.Context, src, from, target, leftBy int32, maxRadiusM float64, penalised map[uint64]struct{}, maxCrossings int) *strictTree {
 	start := strictKey{src, 0}
 	t := &strictTree{labels: map[strictKey]strictLabel{start: {prev: strictKey{node: -1}}}}
 	if maxCrossings < 0 {
@@ -149,6 +156,9 @@ func (g *Graph) strictDijkstra(ctx context.Context, src, from, target int32, max
 			if busy && arrivedFrom >= 0 && v != arrivedFrom {
 				used++
 			}
+			if v == target && leftBy >= 0 && g.isCrossing(u.node, v, leftBy) {
+				used++
+			}
 			if used > int32(maxCrossings) {
 				continue
 			}
@@ -185,10 +195,11 @@ func (g *Graph) strictDijkstra(ctx context.Context, src, from, target int32, max
 // strictCandidates is searchCycle's far-point search under strict mode: the
 // same outbound tree, far-point sampling and penalised return leg, over quiet
 // edges only and inside one crossing budget for the whole loop. The return leg
-// is given what the outbound leg left, and the assembled loop is counted again
-// because the step through the start belongs to neither leg.
+// is given what the outbound leg left, and pays for the step through the start.
+// The assembled loop is counted again from its path, so what is recorded does
+// not rest on the search's own tally.
 func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRadius, returnRadius float64, maxCrossings int) []*Loop {
-	out := g.strictDijkstra(ctx, src, -1, -1, outRadius, nil, maxCrossings)
+	out := g.strictDijkstra(ctx, src, -1, -1, -1, outRadius, nil, maxCrossings)
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -213,7 +224,7 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 			continue
 		}
 		left := maxCrossings - int(outKey[f].used)
-		ret := g.strictDijkstra(ctx, f, outPath[len(outPath)-2], src, returnRadius, pathEdgeKeys(outPath), left)
+		ret := g.strictDijkstra(ctx, f, outPath[len(outPath)-2], src, outPath[1], returnRadius, pathEdgeKeys(outPath), left)
 		home, ok := ret.best(src, left)
 		if !ok {
 			continue

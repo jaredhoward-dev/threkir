@@ -502,8 +502,11 @@ unchanged, and `dijkstra` is untouched.
   stay, so a quiet street reaches the far side through one. A step from a quiet
   edge to a *different* quiet edge through a node a busy edge touches is one
   crossing; turning back at the kerb is none; starting or ending at such a node
-  is none. A closed loop also counts the step through its own start. It
-  over-counts where the map cannot say (two quiet streets meeting a busy road
+  is none. A closed loop also counts the step through its own start when it
+  comes home by a different street than it left on: a runner who sets off on
+  one side of the road and returns on the other still has that road to cross.
+  The return search spends that crossing on its last edge, so a way home that
+  cannot afford it loses to one that can. It over-counts where the map cannot say (two quiet streets meeting a busy road
   from the same side, a quiet street passing the node where a busy road ends):
   a crossing reported that was not one costs a candidate, one missed would
   break the promise.
@@ -517,18 +520,28 @@ unchanged, and `dijkstra` is untouched.
   far-point search over quiet edges: the outbound tree, then each return leg
   with whatever budget the outbound leg left, then a recount of the closed loop.
   It applies no soft multiplier. `preferenceApplied: "quiet_strict"` is
-  reported only for a loop wholly on quiet edges inside the cap, with
-  `preferenceShare` 1.
-- **Still open on the issue**, by design of this slice: when no strict loop
-  clears the spur floor the search repeats with no preference and reports
-  nothing, as every preference does today, and the "which rule was relaxed"
+  reported only for a loop wholly on quiet edges, inside the cap and within
+  `distanceBand` (±15%) of the length asked for, with `preferenceShare` 1.
+- **An off-length strict loop is not served.** Barring the busy roads leaves far
+  fewer loops, so the nearest one to a 4 km ask may be 800 m. When the best
+  strict loop is outside the band, the search repeats with no preference, as it
+  does when there is no strict loop at all, and `preferenceApplied` is omitted.
+  That holds even where the plain search is off length too. The soft modes
+  still serve and report an off-length loop: they bar nothing.
+- **A divided arterial costs two crossings.** Its carriageways are two ways, so
+  a street over it passes two busy nodes. Over and back is four, so with a cap
+  of 2 a loop never spans one. The map does not say the two are one road;
+  merging them is not built.
+- **Still open on the issue**, by design of this slice: the fallback reports
+  nothing, as every preference's does today, and the "which rule was relaxed"
   report is the wire line's job. Also not built: the via-point search, spur
   padding, the reachable quiet-network length, crossing controls from node
   tags, `crossings[]` in the response, a caller-set cap, an allow-this-street
   exception, and every web and phone change. The far-point generator picks one
-  outbound label per far point (the cheapest), so it can miss a strict loop a
-  different split of the budget would allow; the via-point generator replaces
-  it for this mode. A separately mapped sidewalk beside a busy road is a
+  outbound label per far point (the cheapest), so from that far point it can
+  miss a strict loop a different split of the budget would allow. Another far
+  point on the same loop usually finds it, and the via-point generator replaces
+  this one for the mode. A separately mapped sidewalk beside a busy road is a
   footway and so is quiet.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
