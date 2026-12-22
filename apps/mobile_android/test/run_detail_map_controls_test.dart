@@ -81,7 +81,7 @@ Future<void> _pump(
 
 final _map = find.byType(LiveRunMap);
 final _chip = find.byType(FilterChip);
-final _replay = find.byType(FloatingActionButton);
+final _replay = find.byKey(const ValueKey('live-run-map-replay'));
 final _zoomIn = find.byKey(const ValueKey('live-run-map-zoom-in'));
 final _zoomOut = find.byKey(const ValueKey('live-run-map-zoom-out'));
 
@@ -122,17 +122,32 @@ void main() {
     if (_runsDir.existsSync()) _runsDir.deleteSync(recursive: true);
   });
 
-  testWidgets('with room, the zoom pair is a column above the replay button '
-      'and the chip keeps the top corner', (tester) async {
+  testWidgets('with room, Replay is the top round button of the one stack, '
+      'over the zoom pair, and the chip keeps the top corner', (tester) async {
     await _pump(tester, screenHeight: 800);
     final map = tester.getRect(_map);
     final zoomIn = tester.getRect(_zoomIn);
     final zoomOut = tester.getRect(_zoomOut);
     final replay = tester.getRect(_replay);
     // Above the credit, as on every other map.
-    expect(replay.bottomRight, map.bottomRight - const Offset(MapControlSeat.end, 36));
-    expect(zoomOut.bottomRight, replay.topRight - const Offset(0, 8));
+    expect(zoomOut.bottomRight, map.bottomRight - const Offset(MapControlSeat.end, 36));
     expect(zoomIn.bottomRight, zoomOut.topRight - const Offset(0, 8));
+    expect(replay.bottomRight, zoomIn.topRight - const Offset(0, 8));
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('live-run-map-control-stack')),
+            matching: _replay),
+        findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(tester.widget<MapRoundButton>(_replay).label, 'Replay this run');
+
+    await tester.tap(_replay);
+    await tester.pump();
+    expect(tester.widget<MapRoundButton>(_replay).label, 'Pause replay');
+    expect(tester.widget<MapRoundButton>(_replay).icon, Icons.pause);
+    await tester.tap(_replay);
+    await tester.pump();
+    expect(tester.widget<MapRoundButton>(_replay).label, 'Replay this run');
     expect(tester.getRect(_chip).topRight, map.topRight + const Offset(-MapControlSeat.end, 12));
     _expectApart(tester, legend: false);
   });
@@ -144,11 +159,11 @@ void main() {
         inset: const FakeViewPadding(top: 24, bottom: 48));
     final map = tester.getRect(_map);
     final replay = tester.getRect(_replay);
+    final zoomOut = tester.getRect(_zoomOut);
     expect(map.right - replay.right, closeTo(MapControlSeat.end, 0.5));
-    expect(map.right - tester.getRect(_zoomOut).right,
-        closeTo(MapControlSeat.end, 0.5));
+    expect(map.right - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
     expect(
-        map.bottom - replay.bottom,
+        map.bottom - zoomOut.bottom,
         closeTo(
             LiveRunMap.controlStackBase(tester.element(_map), map.width),
             0.5));
@@ -175,7 +190,7 @@ void main() {
     // the second a viewport the peek rule cuts the map below that on.
     for (final screenHeight in [336.0, 300.0]) {
       testWidgets('a ${screenHeight.round()} dp screen at ${textScale}x text '
-          'keeps the stack, the replay button and the chip apart',
+          'keeps the stack, with Replay in its row, and the chip apart',
           (tester) async {
         await _pump(tester, screenHeight: screenHeight, textScale: textScale);
         expect(
@@ -185,17 +200,19 @@ void main() {
         expect(tester.getSize(_map).height, lessThanOrEqualTo(160));
         _expectApart(tester, legend: false);
         final replay = tester.getRect(_replay);
-        expect(replay.right, tester.getRect(_map).right - MapControlSeat.end);
+        final zoomIn = tester.getRect(_zoomIn);
+        final zoomOut = tester.getRect(_zoomOut);
+        expect(zoomOut.right, tester.getRect(_map).right - MapControlSeat.end);
         expect(
-            replay.bottom,
+            zoomOut.bottom,
             lessThanOrEqualTo(tester
                 .getRect(find.descendant(
                     of: find.byType(MapAttribution),
                     matching: find.byType(GestureDetector)).first)
                 .top),
             reason: 'the stack stands above the credit');
-        expect(tester.getRect(_zoomOut).centerRight,
-            replay.centerLeft - const Offset(8, 0));
+        expect(zoomIn.centerRight, zoomOut.centerLeft - const Offset(8, 0));
+        expect(replay.centerRight, zoomIn.centerLeft - const Offset(8, 0));
 
         await tester.tap(_chip);
         await tester.pump();
@@ -207,7 +224,7 @@ void main() {
         expect(find.byKey(const ValueKey('live-run-map-whole-route')),
             findsOneWidget);
         _expectApart(tester, legend: true);
-        expect(find.byType(MapRoundButton), findsNWidgets(3));
+        expect(find.byType(MapRoundButton), findsNWidgets(4));
       });
     }
   }

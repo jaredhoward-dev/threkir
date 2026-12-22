@@ -739,7 +739,8 @@ class LiveRunMap extends StatefulWidget {
     this.controlStackLift = 0,
     this.controlStackTop = 0,
     this.topEndControl,
-    this.cornerControl,
+    this.onReplay,
+    this.replaying = false,
     this.tileHealth,
     this.recentreLabel,
     this.dimTiles = false,
@@ -785,10 +786,11 @@ class LiveRunMap extends StatefulWidget {
   /// that this control is scaled to what is left.
   final Widget? topEndControl;
 
-  /// A host's 48 dp control that keeps the map's bottom end corner (run
-  /// detail's replay button). The control stack sits above it, or beside it
-  /// on a map too short for the column.
-  final Widget? cornerControl;
+  /// Draws Replay as the stack's top round button on a finished run's map,
+  /// a pause while [replaying]. The host owns the playback and moves
+  /// [currentPosition].
+  final VoidCallback? onReplay;
+  final bool replaying;
 
   /// Logical pixels between [bottomPadding] and the control stack taken by
   /// a host's own bottom-anchored cards (the recording screen's cutoff,
@@ -1748,8 +1750,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   }
 
   /// The map's end edge under [LiveRunMap.topEndControl]: the control stack
-  /// as a column with [LiveRunMap.cornerControl] under it when [height] holds
-  /// that, otherwise one row along the map's foot.
+  /// as a column when [height] holds it, otherwise one row along the map's
+  /// foot.
   Widget _controls(
     BuildContext context,
     double height, {
@@ -1757,7 +1759,6 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     required List<LatLng>? wholeRoute,
   }) {
     final l10n = AppLocalizations.of(context);
-    final corner = widget.cornerControl;
     const gap = SizedBox.square(dimension: 8);
     final buttons = <Widget>[
       if (_stack) ...[
@@ -1777,6 +1778,15 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ),
         if (widget.followRunner && currentLatLng != null)
           _recentreButton(l10n, currentLatLng),
+        if (widget.onReplay != null)
+          MapRoundButton(
+            key: const ValueKey('live-run-map-replay'),
+            icon: widget.replaying ? Icons.pause : Icons.play_arrow,
+            label: widget.replaying
+                ? l10n.runDetailPauseReplay
+                : l10n.runDetailReplay,
+            onPressed: widget.onReplay!,
+          ),
         MapRoundButton(
           key: const ValueKey('live-run-map-zoom-in'),
           icon: Icons.add,
@@ -1793,54 +1803,43 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     ];
     final column = buttons.length * 48 +
         (buttons.length - 1) * 8 +
-        (corner == null ? 0 : 56) +
         (widget.topEndControl == null ? 0 : 8);
     final tall = height >= column;
-    return Flex(
-      direction: tall ? Axis.vertical : Axis.horizontal,
+    return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        if (_stack)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              // After a pan or a zoom button, the one tap back to the
-              // whole line on a map that opened framed on it. Beside the
-              // pair, not above it: a detail page's map is short.
-              if (wholeRoute != null) ...[
-                MapRoundButton(
-                  key: const ValueKey('live-run-map-whole-route'),
-                  icon: Icons.zoom_out_map,
-                  label: l10n.liveRunMapWholeRoute,
-                  onPressed: () {
-                    setState(() => _userPanned = false);
-                    _mapController.fitCamera(
-                      CameraFit.bounds(
-                        bounds: LatLngBounds.fromPoints(wholeRoute),
-                        padding: const EdgeInsets.all(32),
-                      ),
-                    );
-                  },
+        // After a pan or a zoom button, the one tap back to the whole line
+        // on a map that opened framed on it. Beside the pair, not above it:
+        // a detail page's map is short.
+        if (wholeRoute != null) ...[
+          MapRoundButton(
+            key: const ValueKey('live-run-map-whole-route'),
+            icon: Icons.zoom_out_map,
+            label: l10n.liveRunMapWholeRoute,
+            onPressed: () {
+              setState(() => _userPanned = false);
+              _mapController.fitCamera(
+                CameraFit.bounds(
+                  bounds: LatLngBounds.fromPoints(wholeRoute),
+                  padding: const EdgeInsets.all(32),
                 ),
-                gap,
-              ],
-              Flex(
-                key: const ValueKey('live-run-map-control-stack'),
-                direction: tall ? Axis.vertical : Axis.horizontal,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, button) in buttons.indexed) ...[
-                    if (i > 0) gap,
-                    button,
-                  ],
-                ],
-              ),
-            ],
+              );
+            },
           ),
-        if (_stack && corner != null) gap,
-        ?corner,
+          gap,
+        ],
+        Flex(
+          key: const ValueKey('live-run-map-control-stack'),
+          direction: tall ? Axis.vertical : Axis.horizontal,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (i, button) in buttons.indexed) ...[
+              if (i > 0) gap,
+              button,
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -2294,7 +2293,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ],
         ),
 
-        if (_stack || widget.topEndControl != null || widget.cornerControl != null)
+        if (_stack || widget.topEndControl != null)
           Positioned.fill(
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =

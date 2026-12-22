@@ -97,9 +97,8 @@ void _expectCreditUncovered(WidgetTester tester) {
       reason: 'the segment card $cardRect covers the credit $credit');
   expect(cardRect.top, greaterThanOrEqualTo(mapRect.bottom),
       reason: 'the segment card is drawn over the map');
-  final replay = tester.getRect(find.ancestor(
-      of: find.byIcon(Icons.play_arrow),
-      matching: find.byType(FloatingActionButton)));
+  final replay =
+      tester.getRect(find.byKey(const ValueKey('live-run-map-replay')));
   expect(replay.overlaps(cardRect), isFalse,
       reason: 'the replay button sits on the segment card');
 }

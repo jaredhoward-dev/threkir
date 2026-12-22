@@ -236,13 +236,6 @@ const _owed = <_Owed>[
     what: 'the labelled Pace colours chip floats over the track',
   ),
   (
-    file: 'lib/screens/run_detail_screen.dart',
-    rule: 3,
-    needle: "heroTag: 'run-trace-replay'",
-    what: 'Replay is a small FAB under the stack, not one of its round '
-        'buttons',
-  ),
-  (
     file: 'lib/screens/route_builder_screen.dart',
     rule: 3,
     needle: 'child: _StatusPill(',

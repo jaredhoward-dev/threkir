@@ -1565,20 +1565,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   : null,
               followRunner: false,
               topEndControl: _buildMapTopEnd(l10n),
-              cornerControl: run.track.length >= 2
-                  ? FloatingActionButton.small(
-                      heroTag: 'run-trace-replay',
-                      onPressed: _toggleReplay,
-                      tooltip: _replayController?.isAnimating == true
-                          ? l10n.runDetailPauseReplay
-                          : l10n.runDetailReplay,
-                      child: Icon(
-                        _replayController?.isAnimating == true
-                            ? Icons.pause
-                            : Icons.play_arrow,
-                      ),
-                    )
-                  : null,
+              onReplay: run.track.length >= 2 ? _toggleReplay : null,
+              replaying: _replayController?.isAnimating == true,
               finishedRun: true,
               colourByPace: _colourByPace,
               currentPosition:
