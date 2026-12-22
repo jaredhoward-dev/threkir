@@ -1513,8 +1513,26 @@ course from the run* below).
   the board afterwards. The action is there only while the course is `open`:
   a `closed` or `seasonal` course shows its closure line and no button, and
   a course that closed after the event was read is caught at the press (the
-  fresh row's status), which loads nothing and shows the closure line. Not
-  going, or an occurrence called off or ended, shows the block without the
+  fresh row's status), which loads nothing and shows the closure line.
+  *When it shows* is one rule on both screens (`eventCourseRunOffered` in
+  `event_course_run_offer.dart`): the runner is going to an occurrence, from
+  any time before its start until 2 hours after it, the end of the window
+  the server gives a going runner's start
+  (`private.event_course_times_after()`, applied by
+  `private.run_chose_global_segment`; `eventCourseRunAfter` is the phone's
+  copy and the two must stay in step). So a late arrival still gets the
+  button, and a one-off that finished long ago does not, although its event
+  read still carries the old "going" on its start as the fallback next
+  occurrence. The event reads know the runner's answer for the next
+  occurrence only, so for the one that has already started
+  (`eventCourseStartedOccurrence`: a one-off, or this week's of a series)
+  each screen makes one auxiliary read, `SocialService.fetchViewerGoingTo`,
+  which also drops a called-off occurrence; it runs only while such an
+  occurrence exists and a failure leaves the button off. The 30 minutes the
+  server allows before the start is not the phone's lower bound: the course
+  can be loaded the day before, and the server judges the run's own start.
+  The button does not follow the club event screen's occurrence picker. Not
+  going, or a next occurrence called off, shows the block without the
   button; the "Runs <course>" row still opens the course page, whose own
   button is unchanged. Ignoring the action changes nothing. No new string:
   `parksRunThisCourse` and the existing closure and failure lines. Not
@@ -1522,6 +1540,7 @@ course from the run* below).
   read of the runner's events (Home's Today card does, through
   `fetchNextRsvpedEvent`, and already says "Runs <course>" and opens the
   event), so surfacing the course there needs a new read on that page. Tests:
+  `event_course_run_offer_test.dart` (the rule),
   `event_park_course_block_test.dart`, `event_detail_screen_test.dart`,
   `group_run_screens_test.dart`, `park_courses_screen_test.dart`.
 - **In the discovery reads (shipped, web and phone).** `happening_near`

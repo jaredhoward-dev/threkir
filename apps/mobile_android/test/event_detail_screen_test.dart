@@ -137,6 +137,20 @@ class _EventSocial extends SocialService {
   });
   /// The park course the event names (#1627), as the read parses it.
   EventParkCourse? parkCourse;
+
+  /// The one-off's start, and whether it is still ahead and not called off.
+  DateTime? startsAt;
+  bool live = true;
+
+  /// What the read of the already-started occurrence answers.
+  bool goingStarted = false;
+  final goingStartedAsked = <DateTime>[];
+
+  @override
+  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
+    goingStartedAsked.add(instance);
+    return goingStarted;
+  }
   final courseTimesAsked = <DateTime>[];
 
   @override
@@ -180,7 +194,7 @@ class _EventSocial extends SocialService {
       id: 'e1',
       clubId: 'club-1',
       title: 'Saturday Long Run',
-      startsAt: DateTime.utc(2026, 6, 20, 8),
+      startsAt: startsAt ?? DateTime.utc(2026, 6, 20, 8),
       authorId: 'host',
       category: category,
       distanceM: 21097,
@@ -190,7 +204,8 @@ class _EventSocial extends SocialService {
     byday: null,
     attendeeCount: attendees.length,
     viewerRsvp: viewerRsvp,
-    nextInstanceStart: DateTime.utc(2026, 6, 20, 8),
+    nextInstanceStart: startsAt ?? DateTime.utc(2026, 6, 20, 8),
+    hasLiveOccurrence: live,
     parkCourse: parkCourse,
   );
   @override
@@ -1548,27 +1563,38 @@ void main() {
           },
         })!;
 
-    Future<void> pumpWith(
+    final run = find.byKey(const Key('event-park-course-run'));
+
+    Future<_EventSocial> pumpWith(
       WidgetTester tester,
       EventParkCourse? c, {
       String? viewerRsvp,
+      Duration? startsIn,
+      bool live = true,
+      bool goingStarted = false,
     }) async {
+      final social = _EventSocial(
+        club: _club('member'),
+        parkCourse: c,
+        viewerRsvp: viewerRsvp,
+      )
+        ..startsAt =
+            startsIn == null ? null : DateTime.now().toUtc().add(startsIn)
+        ..live = live
+        ..goingStarted = goingStarted;
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: EventDetailScreen(
-            social: _EventSocial(
-              club: _club('member'),
-              parkCourse: c,
-              viewerRsvp: viewerRsvp,
-            ),
+            social: social,
             clubSlug: 'fake-slug',
             eventId: 'fake-event-id',
           ),
         ),
       );
       await tester.pumpAndSettle();
+      return social;
     }
 
     _tallTest('names the course and its park', (tester) async {
@@ -1593,24 +1619,68 @@ void main() {
     _tallTest('offers Run this course to a runner who is going', (
       tester,
     ) async {
-      await pumpWith(tester, course('open'), viewerRsvp: 'going');
-      expect(find.byKey(const Key('event-park-course-run')), findsOneWidget);
+      await pumpWith(tester, course('open'),
+          viewerRsvp: 'going', startsIn: const Duration(days: 2));
+      expect(run, findsOneWidget);
     });
 
     _tallTest('does not offer the run to a runner who is not going', (
       tester,
     ) async {
-      await pumpWith(tester, course('open'));
-      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
-      await pumpWith(tester, course('open'), viewerRsvp: 'maybe');
-      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+      await pumpWith(tester, course('open'),
+          startsIn: const Duration(days: 2));
+      expect(run, findsNothing);
+      await pumpWith(tester, course('open'),
+          viewerRsvp: 'maybe', startsIn: const Duration(days: 2));
+      expect(run, findsNothing);
     });
 
     _tallTest('does not offer the run on a closed course, going or not', (
       tester,
     ) async {
-      await pumpWith(tester, course('closed'), viewerRsvp: 'going');
-      expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+      await pumpWith(tester, course('closed'),
+          viewerRsvp: 'going', startsIn: const Duration(days: 2));
+      expect(run, findsNothing);
+    });
+
+    // A finished one-off keeps its start as the fallback "next" occurrence,
+    // with the runner's old answer on it.
+    _tallTest('does not offer the run on a one-off that finished long ago', (
+      tester,
+    ) async {
+      final social = await pumpWith(tester, course('open'),
+          viewerRsvp: 'going', live: false, goingStarted: true);
+      expect(run, findsNothing);
+      expect(social.goingStartedAsked, isEmpty);
+    });
+
+    _tallTest('still offers the run ten minutes after the start', (
+      tester,
+    ) async {
+      final social = await pumpWith(tester, course('open'),
+          viewerRsvp: 'going',
+          startsIn: const Duration(minutes: -10),
+          live: false,
+          goingStarted: true);
+      expect(run, findsOneWidget);
+      expect(social.goingStartedAsked, [social.startsAt]);
+    });
+
+    _tallTest('ten minutes after the start, a runner who was not going to '
+        'that occurrence is not offered it', (tester) async {
+      await pumpWith(tester, course('open'),
+          startsIn: const Duration(minutes: -10), live: false);
+      expect(run, findsNothing);
+    });
+
+    _tallTest('does not offer the run once the window after the start has '
+        'closed', (tester) async {
+      await pumpWith(tester, course('open'),
+          viewerRsvp: 'going',
+          startsIn: const Duration(hours: -2, minutes: -1),
+          live: false,
+          goingStarted: true);
+      expect(run, findsNothing);
     });
 
     _tallTest('shows nothing for an event naming no course', (tester) async {

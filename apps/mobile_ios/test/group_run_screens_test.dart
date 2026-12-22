@@ -56,6 +56,13 @@ class _Social extends SocialService {
   @override
   Future<EventView?> fetchEventById(String eventId) async => event;
 
+  /// What the read of the already-started occurrence answers.
+  bool goingStarted = false;
+
+  @override
+  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async =>
+      goingStarted;
+
   @override
   Future<List<EventCourseTime>> fetchEventCourseTimes(
     String eventId,
@@ -144,6 +151,8 @@ EventView _run({
   String authorId = 'host-1',
   String? viewerRsvp,
   EventParkCourse? parkCourse,
+  DateTime? oneOffAt,
+  bool live = true,
 }) =>
     EventView(
       row: EventRow(
@@ -151,9 +160,9 @@ EventView _run({
         id: 'e1',
         clubId: 'hc1',
         title: 'Tuesday 5k',
-        startsAt: DateTime.utc(2026, 12, 15, 23, 30),
+        startsAt: oneOffAt ?? DateTime.utc(2026, 12, 15, 23, 30),
         timezone: 'America/New_York',
-        recurrenceFreq: 'weekly',
+        recurrenceFreq: oneOffAt == null ? 'weekly' : null,
         authorId: authorId,
         category: 'run',
         isPublic: true,
@@ -162,7 +171,8 @@ EventView _run({
       byday: null,
       attendeeCount: 2,
       viewerRsvp: viewerRsvp,
-      nextInstanceStart: DateTime.utc(2026, 12, 15, 23, 30),
+      nextInstanceStart: oneOffAt ?? DateTime.utc(2026, 12, 15, 23, 30),
+      hasLiveOccurrence: live,
       parkCourse: parkCourse,
     );
 
@@ -424,13 +434,24 @@ void main() {
           },
         })!;
 
+    final runButton = find.byKey(const Key('event-park-course-run'));
+
     Future<void> pumpRun(
       WidgetTester tester, {
       required String status,
       String? viewerRsvp,
+      Duration startsIn = const Duration(days: 2),
+      bool live = true,
+      bool goingStarted = false,
     }) async {
       final social = page(viewer: 'stranger-1')
-        ..event = _run(viewerRsvp: viewerRsvp, parkCourse: course(status));
+        ..goingStarted = goingStarted
+        ..event = _run(
+          viewerRsvp: viewerRsvp,
+          parkCourse: course(status),
+          oneOffAt: DateTime.now().toUtc().add(startsIn),
+          live: live,
+        );
       await tester.pumpWidget(
           _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
       await tester.pumpAndSettle();
@@ -459,6 +480,52 @@ void main() {
       await pumpRun(tester, status: 'closed', viewerRsvp: 'going');
       expect(find.byKey(const Key('event-park-course-closure')), findsOneWidget);
       expect(find.byKey(const Key('event-park-course-run')), findsNothing);
+    });
+
+    // A finished one-off keeps its start as the fallback "next" occurrence,
+    // with the runner's old answer on it.
+    testWidgets('a one-off that finished long ago does not offer the run', (
+      tester,
+    ) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(days: -30),
+          live: false,
+          goingStarted: true);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets('ten minutes after the start the run is still offered to a '
+        'runner who is going', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(minutes: -10),
+          live: false,
+          goingStarted: true);
+      expect(runButton, findsOneWidget);
+    });
+
+    testWidgets('ten minutes after the start a runner who was not going is '
+        'not offered the run', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          startsIn: const Duration(minutes: -10),
+          live: false);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets('once the window after the start has closed the run is not '
+        'offered', (tester) async {
+      await pumpRun(tester,
+          status: 'open',
+          viewerRsvp: 'going',
+          startsIn: const Duration(hours: -2, minutes: -1),
+          live: false,
+          goingStarted: true);
+      expect(runButton, findsNothing);
     });
 
     testWidgets('a run the reader cannot see says so', (tester) async {

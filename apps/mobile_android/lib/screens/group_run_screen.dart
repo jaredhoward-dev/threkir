@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../adaptive_width.dart';
 import '../auth_error.dart';
+import '../event_course_run_offer.dart';
 import '../event_park_course.dart';
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -68,6 +69,8 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
   List<({EventCourseTime time, String? name})>? _courseTimes;
   bool _courseTimesFailed = false;
   bool _loadingCourseRun = false;
+  DateTime? _startedOccurrence;
+  bool _goingStarted = false;
   final _open = SingleFlight();
 
   ApiClient get _client => _api ??= widget.api ?? ApiClient();
@@ -113,11 +116,37 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
         _meetPoint = point;
         _phase = event == null ? _Phase.missing : _Phase.run;
       });
-      if (event?.parkCourse != null) unawaited(_loadCourseTimes(event!));
+      if (event?.parkCourse != null) {
+        unawaited(_loadCourseTimes(event!));
+        unawaited(_loadGoingStarted(event));
+      }
     } catch (e) {
       debugPrint('GroupRunScreen load failed: $e');
       if (mounted) setState(() => _phase = _Phase.failed);
     }
+  }
+
+  /// Whether the runner is going to the occurrence that has already started
+  /// (issue #1627), for Run this course. An auxiliary read: a failure leaves
+  /// the button off.
+  Future<void> _loadGoingStarted(EventView e) async {
+    final started =
+        eventCourseStartedOccurrence(e.toRecurrence(), DateTime.now());
+    var going = false;
+    if (started != null) {
+      try {
+        going = await widget.social
+            .fetchViewerGoingTo(e.row.id, started)
+            .timeout(kBackendLoadTimeout);
+      } catch (err) {
+        debugPrint('group run course run: going read failed: $err');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _startedOccurrence = started;
+      _goingStarted = going;
+    });
   }
 
   /// An auxiliary read: a failure is a quiet line inside the course block.
@@ -388,7 +417,13 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 course: course,
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open.openOnce(() => _openParkCourse(course)),
-                onRun: going && e.hasLiveOccurrence
+                onRun: eventCourseRunOffered(
+                  nextLive: e.hasLiveOccurrence ? e.nextInstanceStart : null,
+                  goingNext: going,
+                  started: _startedOccurrence,
+                  goingStarted: _goingStarted,
+                  now: DateTime.now(),
+                )
                     ? () => loadEventParkCourseIntoRecorder(
                           context,
                           api: _client,
