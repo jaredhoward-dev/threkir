@@ -520,7 +520,7 @@ test('the screen names food logging, behind its switch and health-data consent, 
 	assert.match(line, /only if you've given health-data consent/);
 	assert.match(line, /add entries to your food log/);
 	assert.match(line, /change or delete entries it added/);
-	assert.match(line, /cannot change entries you logged yourself/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /meals you entered yourself/);
 	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
 		'the cannot line points at the change heading the screen shows');
 });
@@ -559,5 +559,29 @@ test('the screen names the gym reads and the routine writes, and leaves the runn
 	assert.match(line, /once Threkir switches it on/);
 	assert.match(line, /create gym routines/);
 	assert.match(line, /delete the ones it created/);
-	assert.match(line, /Routines you made stay as they are/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /routines, .* you entered yourself/);
+});
+
+test('the screen names gym and session logging and body weight, each with its limit', () => {
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeGymWorkouts'));
+	const log = en['oauthConsent.changeGymWorkouts'];
+	assert.match(log, /log a gym workout you tell it you did/);
+	assert.match(log, /follow-along session you finished/);
+	assert.match(log, /remove one it logged if you haven't changed it since/);
+	assert.match(log, /private unless you share it/);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeBodyWeight'));
+	const weight = en['oauthConsent.changeBodyWeight'];
+	assert.match(weight, /only if you've given health-data consent/);
+	assert.match(weight, /already on your account are not sent/);
+	assert.ok(TRAINING_READ.can.includes('oauthConsent.canRunNotes'));
+	assert.match(en['oauthConsent.canRunNotes'], /mentions heart rate is held back/);
+});
+
+test('the screen names the rest of the plan: scores, gear, routes, water, saved meals, plan upkeep and settings', () => {
+	assert.match(en['oauthConsent.canMore'], /saved routes \(never the map\)/);
+	assert.match(en['oauthConsent.canMoreHealth'], /only if you've given health-data consent: your readiness and training load scores \(not your heart rate\)/);
+	assert.match(en['oauthConsent.changeNutrition'], /only if you've given health-data consent: add water/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume, rename or end a plan/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /cannot delete a plan/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings/);
 });

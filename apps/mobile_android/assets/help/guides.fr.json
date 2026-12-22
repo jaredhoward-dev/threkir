@@ -50,7 +50,10 @@
               "Vos totaux hebdomadaires, vos objectifs, vos épreuves et vos records personnels.",
               "Votre plan d'entraînement, passé et à venir, avec les étapes et les notes de chaque séance. Une note qui mentionne la fréquence cardiaque n'est pas transmise.",
               "Vos séances guidées, vos séances de musculation (exercices, séries, répétitions et charges) et vos routines de musculation.",
-              "Seulement si vous avez donné votre consentement aux données de santé : votre journal alimentaire, l'eau que vous avez notée chaque jour, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée."
+              "Seulement si vous avez donné votre consentement aux données de santé : votre journal alimentaire, l'eau que vous avez notée chaque jour, vos objectifs nutritionnels quotidiens et la note de ressenti donnée avant une séance guidée.",
+              "Uniquement quand Threkir l'active : les titres et les notes de vos courses. Un titre ou une note qui mentionne la fréquence cardiaque n'est pas transmis.",
+              "Uniquement quand Threkir l'active : vos chaussures et vélos, le nom et la distance de vos itinéraires enregistrés, vos badges, séries et défis, ainsi que vos unités, le premier jour de votre semaine et votre activité par défaut.",
+              "Uniquement quand Threkir l'active, et seulement si vous avez donné votre consentement aux données de santé : vos scores d'état de forme et de charge d'entraînement, ainsi que vos repas enregistrés, vos recettes et votre plan nutritionnel."
             ]
           }
         ]
@@ -60,7 +63,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Une application connectée ne peut modifier que ce que Threkir a activé. L'écran de consentement en dresse la liste, vous acceptez donc l'ensemble une seule fois."
+            "text": "Une application connectée ne peut modifier que ce que Threkir a activé. L'écran de consentement en dresse la liste avant la connexion."
           },
           {
             "type": "list",
@@ -69,7 +72,30 @@
               "Votre journal alimentaire, si vous avez donné votre consentement aux données de santé : ajouter des repas, et modifier ou supprimer les repas qu'elle a ajoutés au cours des 30 derniers jours.",
               "Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n'est pas faite ou modifiée à nouveau, et une modification d'un plan de votre coach lui est d'abord envoyée, sauf si vous en décidez autrement. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l'app.",
               "Votre objectif de distance hebdomadaire et vos autres objectifs de course, seulement après votre accord : les définir, les modifier ou les supprimer. Chaque modification peut être annulée.",
-              "Vos routines de musculation : en créer de nouvelles et supprimer celles qu'elle a créées. Les routines que vous avez faites restent inchangées."
+              "Vos routines de musculation : en créer de nouvelles et supprimer celles qu'elle a créées.",
+              "Uniquement quand Threkir l'active : enregistrer une séance de musculation ou une séance guidée dont vous lui parlez, et retirer une séance qu'elle a enregistrée si vous ne l'avez pas modifiée depuis.",
+              "Uniquement quand Threkir l'active, et seulement si vous avez donné votre consentement aux données de santé : enregistrer un poids que vous lui indiquez.",
+              "Uniquement quand Threkir l'active : marquer une séance prévue comme faite ou non faite ; mettre un plan en pause, le reprendre, le renommer ou y mettre fin ; ajouter ou modifier une épreuve et son temps visé ; et ajouter des chaussures et des vélos.",
+              "Uniquement quand Threkir l'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter de l'eau, noter un de vos repas enregistrés ou une de vos recettes, et créer un plan nutritionnel."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Modifier et supprimer ce que vous avez saisi",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Une application connectée ne peut pas modifier ni supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même, sauf si vous l'autorisez. Vous ne pouvez le faire que quand Threkir l'active. Voici comment cela fonctionne à partir de ce moment :"
+          },
+          {
+            "type": "list",
+            "items": [
+              "Vous choisissez un niveau pour chaque application : lecture seule ; ajout ; ou ajout, modification et suppression. Une application connectée auparavant n'obtient rien de nouveau tant que vous ne la reconnectez pas ou ne l'autorisez pas.",
+              "Threkir vous demande votre accord avant chacune de ces modifications, dans la conversation ou dans Threkir. Si vous ne répondez pas, rien ne change.",
+              "Ce que l'application supprime reste 30 jours dans « Supprimés récemment ». Vous pouvez le restaurer, ou le supprimer définitivement à tout moment.",
+              "Les activités d'Apple Santé, de Santé Connect, de Strava et de Garmin restent inchangées. La distance et le temps d'une course que vous avez enregistrée en direct aussi.",
+              "Avec le dernier niveau, elle peut aussi modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel, unités, premier jour de la semaine et activité par défaut."
             ]
           }
         ]

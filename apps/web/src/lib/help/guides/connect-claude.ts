@@ -44,6 +44,9 @@ export const guide: Guide = {
 						'Your training plan, past and upcoming, with each workout\'s steps and notes. A note that mentions heart rate is held back.',
 						'Your follow-along sessions, your gym workouts (exercises, sets, reps and loads) and your gym routines.',
 						'Only if you have given health-data consent: your food log, the water you logged each day, your daily nutrition targets and the check-in score you gave before a follow-along session.',
+						'Only once Threkir switches it on: the titles and notes of your runs. One that mentions heart rate is held back.',
+						'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes, your badges, streaks and challenges, and your units, first day of the week and default activity.',
+						'Only once Threkir switches it on, and only if you have given health-data consent: your readiness and training load scores, and your saved meals, recipes and nutrition plan.',
 					],
 				},
 			],
@@ -53,7 +56,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'A connected app can make changes only where Threkir has switched them on. The consent screen lists them, so you agree to all of it once.',
+					text: 'A connected app can make changes only where Threkir has switched them on. The consent screen lists them before you connect.',
 				},
 				{
 					type: 'list',
@@ -62,7 +65,30 @@ export const guide: Guide = {
 						'Your food log, if you have given health-data consent: add meals, and change or delete meals it added in the last 30 days.',
 						'Your training: log a run you tell it about, and move, edit, add or skip planned workouts. A change can be undone until the workout is done or changed again, and a change to a plan from your coach goes to your coach first unless you choose otherwise. It can also draft a whole new plan, which starts only when you start it yourself in the app.',
 						'Your weekly distance goal and your other run goals, only after you say yes: set, change or remove them. Each change can be undone.',
-						'Your gym routines: create new ones, and delete the ones it created. Routines you made stay as they are.',
+						'Your gym routines: create new ones, and delete the ones it created.',
+						'Only once Threkir switches it on: log a gym workout or follow-along session you tell it about, and remove one it logged if you have not changed it since.',
+						'Only once Threkir switches it on, and only if you have given health-data consent: save a body weight you tell it.',
+						'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; add or change a race and its goal time; and add shoes and bikes.',
+						'Only once Threkir switches it on, and only if you have given health-data consent: add water, log one of your saved meals or recipes, and create a nutrition plan.',
+					],
+				},
+			],
+		},
+		{
+			heading: 'Editing and deleting what you entered',
+			blocks: [
+				{
+					type: 'p',
+					text: 'A connected app cannot edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself unless you allow it. You can do that only once Threkir switches it on. This is how it works from then on:',
+				},
+				{
+					type: 'list',
+					items: [
+						'You choose a level for each app: read only; add; or add, edit and delete. An app you connected earlier gets nothing new until you connect it again or allow it.',
+						'Threkir asks you before each of these changes, in the chat or in Threkir. If you do not answer, nothing changes.',
+						'What the app deletes stays in Recently deleted for 30 days. You can restore it, or delete it for good at any time.',
+						'Activities from Apple Health, Health Connect, Strava and Garmin stay as they are. So do the distance and time of a run you recorded.',
+						'With the last level it can also change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan, units, first day of the week and default activity.',
 					],
 				},
 			],
