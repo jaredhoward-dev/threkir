@@ -34,6 +34,7 @@ import {
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Agent as HttpAgent, createServer, request as httpRequest } from 'node:http';
 import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
+import { pipeline } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 
 export const TOKEN_HEADER = 'x-store-link-token';
@@ -131,6 +132,17 @@ export function createProxy({ target, admit, log = () => {} }) {
 			return;
 		}
 		const started = Date.now();
+		const elapsed = () => `${Date.now() - started} ms`;
+		/** @type {import('node:http').IncomingMessage | undefined} */
+		let answer;
+		let settled = false;
+		// One line per request, whichever of the events below comes first.
+		const settle = (/** @type {number | string} */ status, /** @type {string} */ how) => {
+			if (settled) return false;
+			settled = true;
+			log(`${status} ${req.method} ${req.url} ${how}`);
+			return true;
+		};
 		const upstream = send(
 			{
 				protocol: target.protocol,
@@ -142,27 +154,37 @@ export function createProxy({ target, admit, log = () => {} }) {
 				agent,
 				timeout: UPSTREAM_TIMEOUT_MS,
 			},
-			(answer) => {
-				const status = answer.statusCode ?? 502;
-				res.writeHead(status, forwardable(answer.headers));
-				answer.pipe(res);
-				answer.on('end', () => log(`${status} ${req.method} ${req.url} ${Date.now() - started} ms`));
+			(incoming) => {
+				answer = incoming;
+				const status = incoming.statusCode ?? 502;
+				res.writeHead(status, forwardable(incoming.headers));
+				// The status has gone, so a response cut short can only be told to
+				// the client by closing its connection. pipeline does that, and
+				// drops the upstream when it is the client that leaves;
+				// incoming.pipe(res) does neither.
+				pipeline(incoming, res, (error) => {
+					settle(status, error ? `broke off after ${elapsed()}: the upstream (${error.message})` : elapsed());
+				});
 			},
 		);
-		const fail = (/** @type {number} */ status, /** @type {string} */ why) => {
-			log(`${status} ${req.method} ${req.url} ${why}`);
-			if (res.headersSent) {
-				res.destroy();
-				return;
-			}
-			res.writeHead(status, { 'content-type': 'text/plain' });
-			res.end(`${why}\n`);
-		};
-		upstream.on('timeout', () => upstream.destroy(new Error(`no answer from ${target.host} in ${UPSTREAM_TIMEOUT_MS} ms`)));
-		upstream.on('error', (error) => fail(502, `upstream failed: ${error.message}`));
-		res.on('close', () => {
-			if (!res.writableEnded) upstream.destroy();
+		upstream.on('timeout', () =>
+			(answer ?? upstream).destroy(new Error(`nothing from ${target.host} in ${UPSTREAM_TIMEOUT_MS} ms`)),
+		);
+		upstream.on('error', (error) => {
+			// Once there is an answer the pipeline above owns the ending: an
+			// upstream may refuse a body early and close, and the refusal must
+			// still arrive whole.
+			if (answer || !settle(502, `upstream failed: ${error.message}`)) return;
+			res.writeHead(502, { 'content-type': 'text/plain' });
+			res.end(`upstream failed: ${error.message}\n`);
 		});
+		res.on('close', () => {
+			if (res.writableFinished || answer?.destroyed) return;
+			settle(answer?.statusCode ?? '---', `broke off after ${elapsed()}: the client left`);
+			if (!answer) upstream.destroy();
+		});
+		// Not a pipeline: that would destroy req, and with it the connection the
+		// 502 above has to go out on. The two handlers above cover both ends.
 		req.pipe(upstream);
 	});
 	server.on('close', () => agent.destroy());
@@ -189,6 +211,34 @@ export function createForwarder({ token, url, log }) {
 		admit: (headers) => ({ ...forwardable(headers), [TOKEN_HEADER]: token }),
 		log,
 	});
+}
+
+/**
+ * The gate, listening where only this machine can reach it: cloudflared is
+ * its one client.
+ *
+ * @param {{ token: string, listenPort: number, upstreamPort: number, log: (line: string) => void }} options
+ */
+export function listenGate({ token, listenPort, upstreamPort, log }) {
+	const gate = createGate({ token, upstreamPort, log });
+	return gate.listen(listenPort, '127.0.0.1', () => log(`gate on 127.0.0.1:${listenPort} for 127.0.0.1:${upstreamPort}`));
+}
+
+/**
+ * The forwarder on both loopback addresses: the app is given "localhost",
+ * which the simulator may resolve to ::1 first. A host without IPv6 loopback
+ * still has the first. Never a wider address, since this end adds the token.
+ *
+ * @param {{ token: string, url: string, listenPort: number, log: (line: string) => void }} options
+ */
+export function listenForwarder({ token, url, listenPort, log }) {
+	const v4 = createForwarder({ token, url, log }).listen(listenPort, '127.0.0.1', () =>
+		log(`forwarding 127.0.0.1:${listenPort} to ${url}`),
+	);
+	const v6 = createForwarder({ token, url, log })
+		.on('error', (error) => log(`no listener on [::1]:${listenPort}: ${error.message}`))
+		.listen(listenPort, '::1', () => log(`forwarding [::1]:${listenPort} to ${url}`));
+	return { v4, v6 };
 }
 
 /** @param {string} text */
@@ -221,22 +271,13 @@ function main(argv) {
 		const [tokenPath, listenPort, upstreamPort] = args;
 		const token = read(tokenPath).trim();
 		if (!TOKEN_SHAPE.test(token)) throw new Error('the link token is not 64 hex characters');
-		createGate({ token, upstreamPort: port(upstreamPort), log: stamp }).listen(port(listenPort), '127.0.0.1', () =>
-			stamp(`gate on 127.0.0.1:${listenPort} for 127.0.0.1:${upstreamPort}`),
-		);
+		listenGate({ token, listenPort: port(listenPort), upstreamPort: port(upstreamPort), log: stamp });
 		return;
 	}
 	if (command === 'forward' && args.length === 3) {
 		const [privateKeyPath, endpointPath, listenPort] = args;
 		const { url, token } = open({ privateKey: read(privateKeyPath), endpoint: JSON.parse(read(endpointPath)) });
-		createForwarder({ token, url, log: stamp }).listen(port(listenPort), '127.0.0.1', () =>
-			stamp(`forwarding 127.0.0.1:${listenPort} to ${url}`),
-		);
-		// The app is given "localhost", which the simulator may resolve to ::1
-		// first. A host without IPv6 loopback still has the listener above.
-		createForwarder({ token, url, log: stamp })
-			.on('error', (error) => stamp(`no listener on [::1]:${listenPort}: ${error.message}`))
-			.listen(port(listenPort), '::1', () => stamp(`forwarding [::1]:${listenPort} to ${url}`));
+		listenForwarder({ token, url, listenPort: port(listenPort), log: stamp });
 		return;
 	}
 	console.error(
