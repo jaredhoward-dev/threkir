@@ -27376,7 +27376,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsChangeGear =>
-      'Solo cuando Threkir lo active: añadir unas zapatillas o una bicicleta que le digas.';
+      'Solo cuando Threkir lo active: añadir unas zapatillas o una bicicleta de las que le hables.';
 
   @override
   String get connectedAppsCannotHeading => 'No puede ver ni hacer';
