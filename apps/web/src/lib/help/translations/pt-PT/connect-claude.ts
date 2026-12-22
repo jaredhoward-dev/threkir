@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e eliminar. Uma app que ligou antes não recebe nada de novo até a ligar outra vez ou o permitir.',
+						'Só quando o Threkir o ativar, escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e eliminar. Se o Threkir ativar depois algo que não constava do ecrã de consentimento de uma app ligada, isso fica desativado para essa app até a ligar outra vez ou o permitir.',
 						'O Threkir pergunta-lhe antes de cada uma destas alterações, na conversa ou no Threkir. Se não responder, nada muda.',
 						'O que a app elimina fica 30 dias em “Eliminados recentemente”. Pode restaurá-lo, ou eliminá-lo de vez em qualquer altura.',
 						'As atividades da Saúde da Apple, da Conexão Saúde, do Strava e da Garmin ficam como estão. O mesmo acontece à distância e ao tempo de uma corrida que gravou.',
@@ -156,7 +156,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i8': '2a05e6164a4b3b79',
 		's3.heading': 'cc8afd6e855b7d29',
 		's3.b0': '7de1ebcaa92433c0',
-		's3.b1.i0': 'ca70f5eb90ae97c1',
+		's3.b1.i0': '39ffe2ebde18564a',
 		's3.b1.i1': '801b8c9838ad2480',
 		's3.b1.i2': 'fad0b8562462e31d',
 		's3.b1.i3': '32523a7b9225867c',

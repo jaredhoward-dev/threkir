@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Du wählst für jede App eine Stufe: nur lesen; hinzufügen; oder hinzufügen, bearbeiten und löschen. Eine App, die du früher verbunden hast, bekommt nichts Neues, bis du sie erneut verbindest oder es erlaubst.',
+						'Erst wenn Threkir es freischaltet, wählst du für jede App eine Stufe: nur lesen; hinzufügen; oder hinzufügen, bearbeiten und löschen. Schaltet Threkir danach etwas frei, das auf dem Zustimmungsbildschirm einer verbundenen App nicht stand, bleibt es für diese App aus, bis du sie erneut verbindest oder es erlaubst.',
 						'Threkir fragt dich vor jeder dieser Änderungen, im Chat oder in Threkir. Wenn du nicht antwortest, ändert sich nichts.',
 						'Was die App löscht, bleibt 30 Tage unter „Zuletzt gelöscht“. Du kannst es wiederherstellen oder jederzeit endgültig löschen.',
 						'Aktivitäten aus Apple Health, Health Connect, Strava und Garmin bleiben unverändert. Das gilt auch für Distanz und Zeit eines Laufs, den du aufgezeichnet hast.',
@@ -156,7 +156,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i8': '2a05e6164a4b3b79',
 		's3.heading': 'cc8afd6e855b7d29',
 		's3.b0': '7de1ebcaa92433c0',
-		's3.b1.i0': 'ca70f5eb90ae97c1',
+		's3.b1.i0': '39ffe2ebde18564a',
 		's3.b1.i1': '801b8c9838ad2480',
 		's3.b1.i2': 'fad0b8562462e31d',
 		's3.b1.i3': '32523a7b9225867c',

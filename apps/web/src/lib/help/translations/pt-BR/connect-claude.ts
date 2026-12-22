@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'list',
 					items: [
-						'Você escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e excluir. Um app que você conectou antes não ganha nada novo até você conectá-lo de novo ou permitir.',
+						'Só quando o Threkir ativar, você escolhe um nível para cada app: só leitura; adicionar; ou adicionar, editar e excluir. Se depois o Threkir ativar algo que não constava na tela de consentimento de um app conectado, isso fica desativado para esse app até você conectá-lo de novo ou permitir.',
 						'O Threkir pergunta a você antes de cada uma dessas alterações, na conversa ou no Threkir. Se você não responder, nada muda.',
 						'O que o app exclui fica 30 dias em “Excluídos recentemente”. Você pode restaurar, ou excluir de vez a qualquer momento.',
 						'As atividades da Saúde da Apple, da Conexão Saúde, do Strava e da Garmin ficam como estão. O mesmo vale para a distância e o tempo de uma corrida que você gravou.',
@@ -156,7 +156,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i8': '2a05e6164a4b3b79',
 		's3.heading': 'cc8afd6e855b7d29',
 		's3.b0': '7de1ebcaa92433c0',
-		's3.b1.i0': 'ca70f5eb90ae97c1',
+		's3.b1.i0': '39ffe2ebde18564a',
 		's3.b1.i1': '801b8c9838ad2480',
 		's3.b1.i2': 'fad0b8562462e31d',
 		's3.b1.i3': '32523a7b9225867c',
