@@ -16,7 +16,7 @@ func TestControlTagsReadsBothSchemes(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		tags osm.Tags
-		want uint8
+		want ctlBits
 	}{
 		{"untagged", nil, 0},
 		{"signals", tags("highway", "traffic_signals"), ctlSignal},
@@ -24,7 +24,12 @@ func TestControlTagsReadsBothSchemes(t *testing.T) {
 		{"fire station signal", tags("highway", "traffic_signals", "traffic_signals", "emergency"), 0},
 		{"stop", tags("highway", "stop"), ctlStop},
 		{"all-way stop", tags("highway", "stop", "stop", "all"), ctlStop | ctlStopAll},
-		{"minor-road stop", tags("highway", "stop", "stop", "minor"), ctlStop | ctlStopMinor},
+		{"minor-road stop", tags("highway", "stop", "stop", "minor"), ctlStop},
+		{"signal facing forward", tags("highway", "traffic_signals", "traffic_signals:direction", "forward"), ctlSignal | ctlForward},
+		{"signal's own key wins over direction", tags("highway", "traffic_signals", "traffic_signals:direction", "backward", "direction", "forward"), ctlSignal | ctlBackward},
+		{"stop facing backward", tags("highway", "stop", "direction", "backward"), ctlStop | ctlBackward},
+		{"direction we cannot read", tags("highway", "stop", "direction", "NE"), ctlStop},
+		{"pedestrian signal tagged on the road", tags("highway", "traffic_signals", "crossing", "traffic_signals"), ctlSignal | ctlCrossingSignal},
 		{"old signalled crossing", tags("highway", "crossing", "crossing", "traffic_signals"), ctlCrossingSignal},
 		{"old marked", tags("highway", "crossing", "crossing", "marked"), ctlMarked},
 		{"old zebra", tags("highway", "crossing", "crossing", "zebra"), ctlMarked},
@@ -47,7 +52,7 @@ func TestControlTagsReadsBothSchemes(t *testing.T) {
 // signedCrossroads is a quiet street 1-2-3 west to east over a secondary road
 // 4-5-2-6-7 south to north, with a node on the secondary 15 m either side of
 // the junction, and one (8) on the quiet street's west arm at the same distance.
-func signedCrossroads(controls map[int64]uint8) *Graph {
+func signedCrossroads(controls map[int64]ctlBits) *Graph {
 	at := func(x, y float64) Coord {
 		return Coord{Lat: 40 + metresToDegLat(y), Lng: -77 + metresToDegLng(x, 40)}
 	}
@@ -74,26 +79,26 @@ func nodeAt(t *testing.T, g *Graph, x, y float64) int32 {
 func TestCrossingControlMatching(t *testing.T) {
 	for _, c := range []struct {
 		name     string
-		controls map[int64]uint8
+		controls map[int64]ctlBits
 		want     Control
 	}{
 		{"nothing mapped", nil, ControlNoneMapped},
-		{"signal on the junction", map[int64]uint8{2: ctlSignal}, ControlSignal},
-		{"signal at a stop line", map[int64]uint8{5: ctlSignal}, ControlSignal},
-		{"signal at the quiet street's stop line", map[int64]uint8{8: ctlSignal}, ControlSignal},
-		{"signalled crosswalk over the busy road", map[int64]uint8{6: ctlCrossingSignal}, ControlSignal},
-		{"marked crosswalk over the busy road", map[int64]uint8{6: ctlMarked}, ControlMarked},
+		{"signal on the junction", map[int64]ctlBits{2: ctlSignal}, ControlSignal},
+		{"signal at a stop line", map[int64]ctlBits{5: ctlSignal}, ControlSignal},
+		{"signal at the quiet street's stop line", map[int64]ctlBits{8: ctlSignal}, ControlSignal},
+		{"signalled crosswalk over the busy road", map[int64]ctlBits{6: ctlCrossingSignal}, ControlSignal},
+		{"marked crosswalk over the busy road", map[int64]ctlBits{6: ctlMarked}, ControlMarked},
 		// A crosswalk or a stop sign on the quiet street does not help anyone
 		// over the busy one.
-		{"crosswalk over the quiet street", map[int64]uint8{8: ctlMarked | ctlCrossingSignal}, ControlNoneMapped},
-		{"stop sign on the quiet street", map[int64]uint8{8: ctlStop}, ControlNoneMapped},
-		{"stop on the junction for the minor road", map[int64]uint8{2: ctlStop | ctlStopMinor}, ControlNoneMapped},
-		{"stop on the junction", map[int64]uint8{2: ctlStop}, ControlStop},
-		{"all-way stop mapped on the quiet approach", map[int64]uint8{8: ctlStop | ctlStopAll}, ControlStop},
-		{"stop on one busy approach only", map[int64]uint8{5: ctlStop}, ControlNoneMapped},
-		{"stop on both busy approaches", map[int64]uint8{5: ctlStop, 6: ctlStop}, ControlStop},
-		{"signal beats markings", map[int64]uint8{5: ctlMarked, 6: ctlSignal}, ControlSignal},
-		{"signal too far up the road", map[int64]uint8{7: ctlSignal}, ControlNoneMapped},
+		{"crosswalk over the quiet street", map[int64]ctlBits{8: ctlMarked | ctlCrossingSignal}, ControlNoneMapped},
+		{"stop sign on the quiet street", map[int64]ctlBits{8: ctlStop}, ControlNoneMapped},
+		{"stop on the junction, not saying which road", map[int64]ctlBits{2: ctlStop}, ControlNoneMapped},
+		{"all-way stop on the junction", map[int64]ctlBits{2: ctlStop | ctlStopAll}, ControlStop},
+		{"all-way stop mapped on the quiet approach", map[int64]ctlBits{8: ctlStop | ctlStopAll}, ControlStop},
+		{"stop on one busy approach only", map[int64]ctlBits{5: ctlStop}, ControlNoneMapped},
+		{"stop on both busy approaches", map[int64]ctlBits{5: ctlStop, 6: ctlStop}, ControlStop},
+		{"signal beats markings", map[int64]ctlBits{5: ctlMarked, 6: ctlSignal}, ControlSignal},
+		{"signal too far up the road", map[int64]ctlBits{7: ctlSignal}, ControlNoneMapped},
 	} {
 		g := signedCrossroads(c.controls)
 		got := g.crossingAt(nodeAt(t, g, 0, 0))
@@ -120,7 +125,7 @@ func TestCrossingControlStopsAtTheNextJunction(t *testing.T) {
 		{nodes: []int64{1, 2, 3}, class: classResidential},
 		{nodes: []int64{7, 5}, class: classResidential},
 		{nodes: []int64{4, 2, 5, 6}, class: classArterial, road: busyClassRank("primary")},
-	}, coords, newGreenGrid(nil), crossingNotes{controls: map[int64]uint8{5: ctlSignal, 6: ctlSignal}, names: []string{""}})
+	}, coords, newGreenGrid(nil), crossingNotes{controls: map[int64]ctlBits{5: ctlSignal, 6: ctlSignal}, names: []string{""}})
 	if got := g.crossingAt(nodeAt(t, g, 0, 0)); got.Control != ControlNoneMapped {
 		t.Fatalf("control = %s, want none_mapped: the signal is the next junction's", got.Control)
 	}
@@ -134,13 +139,13 @@ func TestMidBlockCrossingUsesOnlyItsOwnNode(t *testing.T) {
 	coords := map[int64]Coord{
 		1: at(-50, 0), 2: at(0, 0), 3: at(50, 0), 4: at(0, -100), 5: at(0, 15), 6: at(0, 100),
 	}
-	build := func(controls map[int64]uint8) *Graph {
+	build := func(controls map[int64]ctlBits) *Graph {
 		return assemble([]footWay{
 			{nodes: []int64{1, 2, 3}, class: classFootFirst},
 			{nodes: []int64{4, 2, 5, 6}, class: classArterial, road: busyClassRank("tertiary_link")},
 		}, coords, newGreenGrid(nil), crossingNotes{controls: controls, names: []string{""}})
 	}
-	g := build(map[int64]uint8{5: ctlSignal})
+	g := build(map[int64]ctlBits{5: ctlSignal})
 	got := g.crossingAt(nodeAt(t, g, 0, 0))
 	if got.Control != ControlNoneMapped {
 		t.Fatalf("control = %s, want none_mapped: that signal stops traffic elsewhere", got.Control)
@@ -148,7 +153,7 @@ func TestMidBlockCrossingUsesOnlyItsOwnNode(t *testing.T) {
 	if got.RoadClass != "tertiary" || got.RoadName != "" {
 		t.Fatalf("road = %q (%q), want an unnamed tertiary", got.RoadName, got.RoadClass)
 	}
-	g = build(map[int64]uint8{2: ctlMarked})
+	g = build(map[int64]ctlBits{2: ctlMarked})
 	if got := g.crossingAt(nodeAt(t, g, 0, 0)); got.Control != ControlMarked {
 		t.Fatalf("control = %s, want marked", got.Control)
 	}
@@ -192,7 +197,7 @@ func TestRoadNamesInternAndFallBackToRef(t *testing.T) {
 }
 
 func TestStrictReportOnAPath(t *testing.T) {
-	g := signedCrossroads(map[int64]uint8{2: ctlSignal})
+	g := signedCrossroads(map[int64]ctlBits{2: ctlSignal})
 	west, junction, east := nodeAt(t, g, -100, 0), nodeAt(t, g, 0, 0), nodeAt(t, g, 100, 0)
 	stopLine := nodeAt(t, g, -15, 0)
 
@@ -250,6 +255,7 @@ func TestStrictWireTokens(t *testing.T) {
 	// The web server route validates against these exact strings.
 	for f, want := range map[StrictFallback]string{
 		StrictServed: "", StrictStartNotQuiet: "start_not_quiet", StrictCrossingCap: "crossing_cap", StrictDistance: "distance",
+		StrictUndetermined: "undetermined",
 	} {
 		if f.String() != want {
 			t.Errorf("fallback %d = %q, want %q", f, f, want)
@@ -296,6 +302,31 @@ func TestStrictFallbackReasons(t *testing.T) {
 	// round to either edge and back crosses far more than twice.
 	lat, lng = centre(6, 6)
 	check("busy roads every 100 m", stripedGrid(13, 13, 100), lat, lng, 2400, StrictCrossingCap)
+}
+
+func TestStrictDiagnosisOutOfTimeKeepsTheLoop(t *testing.T) {
+	// A budget already spent when the request starts, so no clock is involved.
+	search := func(g *Graph, lat, lng, target float64) (CycleResult, CycleResult) {
+		return g.searchStrict(context.Background(), lat, lng, target, 0), g.SearchCycle(context.Background(), lat, lng, target, PrefNone)
+	}
+	g := stripedGrid(13, 13, 100)
+	res, plain := search(g, 40.0+6*metresToDegLat(100), -77.0+6*metresToDegLng(100, 40.0), 2400)
+	if res.StrictFallback != StrictUndetermined {
+		t.Errorf("reason = %q, want undetermined", res.StrictFallback)
+	}
+	if res.Best == nil || !slices.Equal(res.Best.path, plain.Best.path) {
+		t.Error("the plain loop was lost with the diagnosis")
+	}
+	// Reasons that need no second search are still named.
+	split, _ := BuildTestSplitGrid(9, 9, 100, 40.0, -77.0, true)
+	if res, _ := search(split, 40.0, -77.0, 800); res.StrictFallback != StrictStartNotQuiet {
+		t.Errorf("reason = %q, want start_not_quiet", res.StrictFallback)
+	}
+	// And a strict loop is served whatever is left of the budget.
+	quiet, _ := BuildTestGrid(9, 9, 100, 40.0, -77.0)
+	if res, _ := search(quiet, 40.0+4*metresToDegLat(100), -77.0+4*metresToDegLng(100, 40.0), 800); res.Applied != PrefQuietStrict {
+		t.Error("a spent budget cost the runner the strict loop")
+	}
 }
 
 // stripedGrid is a lattice whose north-south streets are busy except the first
@@ -470,5 +501,181 @@ func TestBuildReadsCrossingsFromAPBF(t *testing.T) {
 	}
 	if len(controls) != 1 || controls[5] != ctlSignal {
 		t.Fatalf("controls = %v, want only the tagged foot node", controls)
+	}
+}
+
+// longBlock is a quiet street over a busy road running north, with a side street
+// meeting that road at each distance in junctions and a plain node at each in
+// signs. Its controls are keyed by distance: north positive, south negative.
+// southward reverses the busy way's node order.
+func longBlock(junctions, signs []float64, controls map[float64]ctlBits, southward bool) *Graph {
+	at := func(x, y float64) Coord {
+		return Coord{Lat: 40 + metresToDegLat(y), Lng: -77 + metresToDegLng(x, 40)}
+	}
+	coords := map[int64]Coord{1: at(-100, 0), 2: at(100, 0)}
+	ways := []footWay{}
+	stops := append([]float64{-200, 0, 200}, append(slices.Clone(junctions), signs...)...)
+	slices.Sort(stops)
+	busy := footWay{class: classArterial, road: busyClassRank("secondary")}
+	byID := map[int64]ctlBits{}
+	id := func(y float64) int64 { return 1000 + int64(y) }
+	for _, y := range stops {
+		coords[id(y)] = at(0, y)
+		busy.nodes = append(busy.nodes, id(y))
+		if c := controls[y]; c != 0 {
+			byID[id(y)] = c
+		}
+	}
+	if southward {
+		slices.Reverse(busy.nodes)
+	}
+	for i, y := range junctions {
+		side := int64(10 + i)
+		coords[side] = at(-100, y)
+		ways = append(ways, footWay{nodes: []int64{side, id(y)}, class: classResidential})
+	}
+	ways = append(ways, footWay{nodes: []int64{1, id(0), 2}, class: classResidential}, busy)
+	return assemble(ways, coords, newGreenGrid(nil), crossingNotes{controls: byID, names: []string{""}})
+}
+
+func TestCrossingControlIsNotTakenFromTheNextJunction(t *testing.T) {
+	for _, c := range []struct {
+		name             string
+		junctions, signs []float64
+		controls         map[float64]ctlBits
+		want             Control
+	}{
+		{"next junction's stop line", []float64{40}, []float64{25}, map[float64]ctlBits{25: ctlSignal}, ControlNoneMapped},
+		{"stop signs of the junctions either side", []float64{-35, 35}, []float64{-25, 25}, map[float64]ctlBits{-25: ctlStop, 25: ctlStop}, ControlNoneMapped},
+		{"nearer here but the other could own it", []float64{40}, []float64{15}, map[float64]ctlBits{15: ctlSignal}, ControlNoneMapped},
+		{"crosswalk between two junctions", []float64{40}, []float64{15}, map[float64]ctlBits{15: ctlMarked}, ControlNoneMapped},
+		{"a ramp the foot graph leaves out", nil, []float64{25, 40}, map[float64]ctlBits{25: ctlSignal, 40: ctlHiddenRoad}, ControlNoneMapped},
+		{"this junction's, next one far off", []float64{100}, []float64{25}, map[float64]ctlBits{25: ctlSignal}, ControlSignal},
+		{"this junction's, next one out of its reach", []float64{45}, []float64{12}, map[float64]ctlBits{12: ctlSignal}, ControlSignal},
+		{"stops on both approaches", []float64{-100, 100}, []float64{-12, 12}, map[float64]ctlBits{-12: ctlStop, 12: ctlStop}, ControlStop},
+	} {
+		for _, southward := range []bool{false, true} {
+			g := longBlock(c.junctions, c.signs, c.controls, southward)
+			if got := g.crossingAt(nodeAt(t, g, 0, 0)).Control; got != c.want {
+				t.Errorf("%s (southward %v): control = %s, want %s", c.name, southward, got, c.want)
+			}
+		}
+	}
+}
+
+func TestCrossingControlUsesTheSignsDirection(t *testing.T) {
+	// The busy way's nodes run north, so traffic heading for the crossing from
+	// the north runs backward. Reversing the way flips every tag's meaning.
+	const toward, away = ctlBackward, ctlForward
+	flip := func(c ctlBits) ctlBits {
+		if c&(ctlForward|ctlBackward) != 0 {
+			c ^= ctlForward | ctlBackward
+		}
+		return c
+	}
+	for _, c := range []struct {
+		name             string
+		junctions, signs []float64
+		controls         map[float64]ctlBits
+		want             Control
+	}{
+		{"faces traffic coming here", []float64{40}, []float64{15}, map[float64]ctlBits{15: ctlSignal | toward}, ControlSignal},
+		{"faces traffic leaving here", []float64{100}, []float64{15}, map[float64]ctlBits{15: ctlSignal | away}, ControlNoneMapped},
+		{"comes here but sits at the next junction", []float64{40}, []float64{25}, map[float64]ctlBits{25: ctlSignal | toward}, ControlNoneMapped},
+		{"stops facing here on both sides", []float64{-40, 40}, []float64{-12, 12}, map[float64]ctlBits{-12: ctlStop | away, 12: ctlStop | toward}, ControlStop},
+		{"one stop faces away", []float64{-100, 100}, []float64{-12, 12}, map[float64]ctlBits{-12: ctlStop | toward, 12: ctlStop | toward}, ControlNoneMapped},
+	} {
+		for _, southward := range []bool{false, true} {
+			controls := map[float64]ctlBits{}
+			for y, bits := range c.controls {
+				if southward {
+					bits = flip(bits)
+				}
+				controls[y] = bits
+			}
+			g := longBlock(c.junctions, c.signs, controls, southward)
+			if got := g.crossingAt(nodeAt(t, g, 0, 0)).Control; got != c.want {
+				t.Errorf("%s (southward %v): control = %s, want %s", c.name, southward, got, c.want)
+			}
+		}
+	}
+}
+
+func TestSignDirectionWhereTwoWaysMeet(t *testing.T) {
+	// Node 2 ends one way and starts or ends another.
+	idx := map[int64]int32{1: 1, 2: 2, 3: 3}
+	bits := map[int64]ctlBits{2: ctlStop | ctlForward}
+	street := func(nodes ...int64) footWay { return footWay{nodes: nodes, class: classArterial} }
+
+	m := newControlMap([]footWay{street(1, 2), street(2, 3)}, idx, bits)
+	if !m.stopsToward(2, 3) || m.stopsToward(2, 1) {
+		t.Errorf("two ways in line: heading = %+v, want 1 to 3", m.heading[2])
+	}
+	m = newControlMap([]footWay{street(1, 2), street(3, 2)}, idx, bits)
+	if m.stopsToward(2, 3) || m.stopsToward(2, 1) {
+		t.Errorf("two ways head to head: heading = %+v, want it to stop neither way", m.heading[2])
+	}
+	m = newControlMap([]footWay{street(1, 2)}, idx, bits)
+	if !m.stopsToward(2, 3) || m.stopsToward(2, 1) {
+		t.Errorf("end of its only way: heading = %+v, want traffic from 1 running on", m.heading[2])
+	}
+}
+
+func TestMidBlockRoadSignalNeedsBothDirections(t *testing.T) {
+	at := func(x, y float64) Coord {
+		return Coord{Lat: 40 + metresToDegLat(y), Lng: -77 + metresToDegLng(x, 40)}
+	}
+	for _, c := range []struct {
+		name      string
+		bits      ctlBits
+		junctionY float64
+		want      Control
+	}{
+		{"signal well clear of any junction", ctlSignal, 100, ControlSignal},
+		{"signal at a junction's stop line", ctlSignal, 15, ControlNoneMapped},
+		{"signal for one direction", ctlSignal | ctlForward, 100, ControlNoneMapped},
+		{"pedestrian signal beside a junction", ctlSignal | ctlCrossingSignal, 15, ControlSignal},
+		{"stop line", ctlStop, 100, ControlNoneMapped},
+		{"all-way stop line", ctlStop | ctlStopAll, 15, ControlNoneMapped},
+	} {
+		g := assemble([]footWay{
+			{nodes: []int64{1, 2, 3}, class: classFootFirst},
+			{nodes: []int64{4, 2, 5, 6}, class: classArterial},
+			{nodes: []int64{5, 7}, class: classResidential},
+		}, map[int64]Coord{
+			1: at(-50, 0), 2: at(0, 0), 3: at(50, 0), 4: at(0, -200),
+			5: at(0, c.junctionY), 6: at(0, 200), 7: at(80, c.junctionY),
+		}, newGreenGrid(nil), crossingNotes{controls: map[int64]ctlBits{2: c.bits}, names: []string{""}})
+		if got := g.crossingAt(nodeAt(t, g, 0, 0)).Control; got != c.want {
+			t.Errorf("%s: control = %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestBuildSeesARampTheFootGraphLeavesOut(t *testing.T) {
+	// A motorway ramp meets the busy road 40 m north of a quiet street, with its
+	// stop line between them. The ramp is not in the graph; its signal must
+	// still not be taken for the quiet street's.
+	at := func(x, y float64) Coord {
+		return Coord{Lat: 40 + metresToDegLat(y), Lng: -77 + metresToDegLng(x, 40)}
+	}
+	path := writePBF(t, []pbfNode{
+		{1, at(-100, 0), nil}, {2, at(0, 0), nil}, {3, at(100, 0), nil},
+		{4, at(0, -100), nil}, {5, at(0, 25), tags("highway", "traffic_signals")},
+		{6, at(0, 40), nil}, {7, at(0, 200), nil}, {8, at(100, 40), nil},
+	}, []pbfWay{
+		{[]int64{1, 2, 3}, tags("highway", "residential")},
+		{[]int64{4, 2, 5, 6, 7}, tags("highway", "secondary")},
+		{[]int64{8, 6}, tags("highway", "motorway_link")},
+	})
+	g, stats, err := Build(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Ways != 2 {
+		t.Fatalf("ways = %d, want the ramp left out", stats.Ways)
+	}
+	if got := g.crossingAt(nodeAt(t, g, 0, 0)).Control; got != ControlNoneMapped {
+		t.Fatalf("control = %s, want none_mapped: the signal is the ramp's", got)
 	}
 }

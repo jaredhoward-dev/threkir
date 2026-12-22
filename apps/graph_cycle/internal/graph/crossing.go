@@ -1,6 +1,7 @@
 package graph
 
 import (
+	"math"
 	"slices"
 	"strings"
 
@@ -41,15 +42,19 @@ func (c Control) String() string {
 	return "none_mapped"
 }
 
-// What one node's tags say, as bits. Kept only until the crossing table is
+// ctlBits is what one node's tags say. Kept only until the crossing table is
 // built.
+type ctlBits uint16
+
 const (
-	ctlSignal         uint8 = 1 << iota // highway=traffic_signals
-	ctlCrossingSignal                   // a pedestrian crossing with its own signal
-	ctlMarked                           // a pedestrian crossing with markings
-	ctlStop                             // highway=stop
-	ctlStopAll                          // the stop sign is on every approach
-	ctlStopMinor                        // the stop sign is on the minor road only
+	ctlSignal         ctlBits = 1 << iota // highway=traffic_signals
+	ctlCrossingSignal                     // a pedestrian crossing with its own signal
+	ctlMarked                             // a pedestrian crossing with markings
+	ctlStop                               // highway=stop
+	ctlStopAll                            // the stop sign is on every approach
+	ctlForward                            // the signal or sign faces traffic running with the way
+	ctlBackward                           // or against it
+	ctlHiddenRoad                         // a road the foot graph leaves out also meets here
 )
 
 // controlTags reads a node's crossing-control tags. 0 means nothing useful, and
@@ -59,22 +64,24 @@ const (
 // marked / zebra / uncontrolled (which means marked, without a signal) is
 // deprecated for crossing:signals= and crossing:markings=. Each newer key
 // decides its own question when present, including when its answer is no.
-func controlTags(tags osm.Tags) uint8 {
+func controlTags(tags osm.Tags) ctlBits {
 	switch tags.Find("highway") {
 	case "traffic_signals":
 		switch tags.Find("traffic_signals") {
 		case "ramp_meter", "emergency", "blinker":
 			return 0 // does not stop ordinary traffic for whoever is crossing
 		}
-		return ctlSignal
-	case "stop":
-		switch tags.Find("stop") {
-		case "all", "4way":
-			return ctlStop | ctlStopAll
-		case "minor":
-			return ctlStop | ctlStopMinor
+		out := ctlSignal | directionBits(tags, "traffic_signals:direction")
+		if tags.Find("crossing") == "traffic_signals" || tags.Find("crossing:signals") == "yes" {
+			out |= ctlCrossingSignal
 		}
-		return ctlStop
+		return out
+	case "stop":
+		out := ctlStop | directionBits(tags, "direction")
+		if v := tags.Find("stop"); v == "all" || v == "4way" {
+			out |= ctlStopAll
+		}
+		return out
 	case "crossing":
 		old := tags.Find("crossing")
 		signal := old == "traffic_signals"
@@ -85,7 +92,7 @@ func controlTags(tags osm.Tags) uint8 {
 		if v := tags.Find("crossing:markings"); v != "" {
 			marked = v != "no"
 		}
-		var out uint8
+		var out ctlBits
 		if signal {
 			out |= ctlCrossingSignal
 		}
@@ -95,6 +102,30 @@ func controlTags(tags osm.Tags) uint8 {
 		return out
 	}
 	return 0
+}
+
+// directionBits reads which way the traffic a control stops is running, relative
+// to the node order of its way. Anything but forward or backward, a missing tag
+// included, does not say.
+func directionBits(tags osm.Tags, key string) ctlBits {
+	v := tags.Find(key)
+	if v == "" {
+		v = tags.Find("direction")
+	}
+	switch v {
+	case "forward":
+		return ctlForward
+	case "backward":
+		return ctlBackward
+	}
+	return 0
+}
+
+// hiddenRoad is whether a way the foot graph leaves out is still a road that can
+// make a junction, such as a motorway ramp. A signal beside one is likely that
+// junction's, so the matching has to know it is there.
+func hiddenRoad(tags osm.Tags) bool {
+	return busyClassRank(tags.Find("highway")) > busyClassRank("service")
 }
 
 // busyClasses are the highway= values a busy road can have, least busy first,
@@ -142,7 +173,7 @@ func (r *roadNames) add(tags osm.Tags) uint32 {
 // crossingNotes is what the two PBF passes learned that only the crossing table
 // needs: the control bits of tagged nodes by OSM id, and the busy-road names.
 type crossingNotes struct {
-	controls map[int64]uint8
+	controls map[int64]ctlBits
 	names    []string
 }
 
@@ -178,12 +209,7 @@ func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossi
 			rows++
 		}
 	}
-	controls := make(map[int32]uint8, len(notes.controls))
-	for id, c := range notes.controls {
-		if n, ok := idx[id]; ok {
-			controls[n] = c
-		}
-	}
+	controls := newControlMap(kept, idx, notes.controls)
 	t := crossingTable{
 		node:    make([]int32, 0, rows),
 		name:    make([]uint32, rows),
@@ -220,36 +246,110 @@ func (g *Graph) buildCrossings(kept []footWay, idx map[int64]int32, notes crossi
 	g.crossings = t
 }
 
+// controlMap is the control bits by graph node, with way-relative directions
+// resolved to the nodes the stopped traffic runs between.
+type controlMap struct {
+	bits    map[int32]ctlBits
+	heading map[int32]heading
+}
+
+// heading is the traffic a directional control stops: running from one
+// neighbouring node to another. A side is -1 where the way ends.
+type heading struct {
+	from, to int32
+	unclear  bool // two ways share the node and disagree
+}
+
+func newControlMap(kept []footWay, idx map[int64]int32, byID map[int64]ctlBits) controlMap {
+	m := controlMap{bits: make(map[int32]ctlBits, len(byID)), heading: map[int32]heading{}}
+	for id, c := range byID {
+		if n, ok := idx[id]; ok {
+			m.bits[n] = c
+		}
+	}
+	for _, w := range kept {
+		if w.class == classFootFirst {
+			continue
+		}
+		at := func(i int) int32 {
+			if i >= 0 && i < len(w.nodes) {
+				if n, ok := idx[w.nodes[i]]; ok {
+					return n
+				}
+			}
+			return -1
+		}
+		for i, id := range w.nodes {
+			if byID[id]&(ctlForward|ctlBackward) == 0 {
+				continue
+			}
+			n := at(i)
+			if n < 0 {
+				continue
+			}
+			from, to := at(i-1), at(i+1)
+			if byID[id]&ctlBackward != 0 {
+				from, to = to, from
+			}
+			h, seen := m.heading[n]
+			if !seen {
+				m.heading[n] = heading{from: from, to: to}
+				continue
+			}
+			h.unclear = h.unclear || (from >= 0 && h.from >= 0) || (to >= 0 && h.to >= 0)
+			h.from, h.to = max(h.from, from), max(h.to, to)
+			m.heading[n] = h
+		}
+	}
+	return m
+}
+
+// stopsToward is whether the directional control at cur stops traffic running
+// from it to its neighbour next.
+func (m controlMap) stopsToward(cur, next int32) bool {
+	h, ok := m.heading[cur]
+	if !ok || h.unclear {
+		return false
+	}
+	return h.to == next || (h.to < 0 && h.from >= 0 && h.from != next)
+}
+
 // controlReachM is how far along an approach a control may sit and still belong
 // to the junction. Signals and stop signs are often mapped at the stop line and
 // a crosswalk where it is painted, rather than on the shared node.
 const controlReachM = 30
 
-// controlAt decides the control at a crossing node.
+// controlAt decides the control at a crossing node. Claiming a control that is
+// not there is the unsafe mistake, so whatever the map leaves open is
+// ControlNoneMapped.
 //
-// A signal, a stop sign or a crossing on the node itself counts. At a street
-// junction the approaches count too, out to controlReachM and never past the
-// next street junction, whose control is its own. A footpath crossing mid-block
-// has no approaches: a stop line near it stops traffic somewhere else.
+// At a street junction, a signal or a crossing on the node counts, a stop sign
+// on it only as an all-way stop (a bare one does not say which road stops), and
+// the approaches count as far as approachControls credits them to this junction.
+// A signal on any of them signals the junction. A stop sign is mapped on the
+// road it stops, so "stop" needs an all-way stop or a sign on every busy
+// approach. A crosswalk counts only on the busy road, since one across the quiet
+// street is not on the runner's way over.
 //
-// Which approach matters. A signal on any of them signals the junction. A stop
-// sign is mapped on the road it stops, so one on the quiet street says nothing
-// about the traffic being crossed: "stop" needs an all-way stop, or a sign on
-// every busy approach. A crosswalk counts only on the busy road, since one
-// across the quiet street is not on the runner's way over.
-func (g *Graph) controlAt(n int32, controls map[int32]uint8) Control {
-	own := controls[n]
-	signal := own&(ctlSignal|ctlCrossingSignal) != 0
+// A path crossing mid-block uses its own node: a pedestrian signal or markings
+// count, and a road signal only when it stops both directions and is no nearby
+// junction's stop line. A stop sign there stops one direction at most.
+func (g *Graph) controlAt(n int32, m controlMap) Control {
+	own := m.bits[n]
+	signal := own&ctlCrossingSignal != 0
 	marked := own&ctlMarked != 0
-	allStop := own&ctlStop != 0 && own&ctlStopMinor == 0
+	allStop := false
+	roadSignal := own&ctlSignal != 0
 
 	if g.streetDegree(n) >= 3 {
+		signal = signal || roadSignal
+		allStop = own&ctlStopAll != 0
 		busyArms, stopped := 0, 0
 		for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
 			if g.edgeAttr[e]&classMask == classFootFirst {
 				continue
 			}
-			seen := g.approachControls(n, e, controls)
+			seen, _ := g.approachControls(n, e, m)
 			signal = signal || seen&ctlSignal != 0
 			allStop = allStop || seen&ctlStopAll != 0
 			if !busyAttr(g.edgeAttr[e]) {
@@ -263,6 +363,15 @@ func (g *Graph) controlAt(n int32, controls map[int32]uint8) Control {
 			marked = marked || seen&ctlMarked != 0
 		}
 		allStop = allStop || (busyArms > 0 && stopped == busyArms)
+	} else if roadSignal && own&(ctlForward|ctlBackward) == 0 {
+		clear := true
+		for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
+			if g.edgeAttr[e]&classMask != classFootFirst {
+				_, junctionM := g.approachControls(n, e, m)
+				clear = clear && junctionM > controlReachM
+			}
+		}
+		signal = signal || clear
 	}
 
 	switch {
@@ -288,13 +397,32 @@ func (g *Graph) streetDegree(n int32) int {
 	return d
 }
 
-// approachControls collects the control bits along the street that leaves n by
-// edge e, up to controlReachM or the next street junction.
-func (g *Graph) approachControls(n, e int32, controls map[int32]uint8) uint8 {
-	var seen uint8
+// approachControls walks the street that leaves n by edge e to the next junction,
+// and returns the control bits along it that belong to n, with the distance to
+// that junction (infinite when there is none near enough to matter).
+//
+// A control within controlReachM of n belongs to n when it faces traffic heading
+// for n and n is the nearer junction. One that does not say which way it faces
+// belongs to n only when the next junction is out of its reach; otherwise it
+// could be either's, and is credited to neither.
+func (g *Graph) approachControls(n, e int32, m controlMap) (seen ctlBits, junctionM float64) {
+	type found struct {
+		bits   ctlBits
+		dist   float64
+		toward bool
+	}
+	var near []found
+	junctionM = math.Inf(1)
 	prev, cur, dist := n, g.edgeTo[e], float64(g.edgeLen[e])
-	for dist <= controlReachM && cur != n && g.streetDegree(cur) <= 2 {
-		seen |= controls[cur]
+	for dist <= 2*controlReachM {
+		bits := m.bits[cur]
+		if cur == n || bits&ctlHiddenRoad != 0 || g.streetDegree(cur) >= 3 {
+			junctionM = dist
+			break
+		}
+		if bits != 0 && dist <= controlReachM {
+			near = append(near, found{bits, dist, m.stopsToward(cur, prev)})
+		}
 		next := int32(-1)
 		for k := g.edgeHead[cur]; k < g.edgeHead[cur+1]; k++ {
 			if g.edgeAttr[k]&classMask != classFootFirst && g.edgeTo[k] != prev {
@@ -306,7 +434,17 @@ func (g *Graph) approachControls(n, e int32, controls map[int32]uint8) uint8 {
 		}
 		prev, cur, dist = cur, g.edgeTo[next], dist+float64(g.edgeLen[next])
 	}
-	return seen
+	for _, f := range near {
+		beyond := junctionM - f.dist
+		if f.bits&(ctlForward|ctlBackward) != 0 {
+			if f.toward && f.dist < beyond {
+				seen |= f.bits
+			}
+		} else if beyond > controlReachM {
+			seen |= f.bits
+		}
+	}
+	return seen, junctionM
 }
 
 // crossingAt describes the crossing at one node.

@@ -169,7 +169,8 @@ function supabaseProChecker(config: GenerateConfig) {
 }
 
 /// The sidecar's reasons, plus the one only this handler can know: the strict
-/// search was not configured, not reachable, or too old to understand the ask.
+/// search was not configured, not reachable, did not answer in time, or is too old
+/// to understand the ask.
 export type StrictFallbackReason = SidecarStrictReason | 'unavailable';
 
 export type GenerateResult =

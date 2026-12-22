@@ -59,7 +59,7 @@ A `quiet_strict` request adds the following, and no other request does:
 | `crossings` | strict loop served: each busy-road crossing in running order, `{"point":[lng,lat],"roadName"?,"roadClass"?,"control"}`. `control` is `signal`, `stop`, `marked` or `none_mapped` (no data, not "no control"). `[]` when there are none. |
 | `runOnceShare` | strict loop served: 0..1, share of its length run once |
 | `turnArounds` | strict loop served: times the runner doubles back on the spot |
-| `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings) or `distance` (none near the length asked for) |
+| `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request) |
 
 `cul_de_sac` is the opt-in exception: it splices short quiet dead-end
 out-and-backs into a loop running short of target (at most 4, 250 m one way, a
