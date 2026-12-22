@@ -161,6 +161,24 @@ Supabase Auth's OAuth 2.1 server (`[auth.oauth_server]` in `config.toml`) lets a
 
 The route is robots-disallowed and classified in `lib/seo/route_registry.ts`. Pinned by `src/lib/oauth/consent.test.ts` and `tests-e2e/settings/oauth-consent.spec.ts`. Web only (decisions § 24): Auth sends the browser here whichever device started the connection, so the phone needs no consent screen. The phone has the Connected apps list too (Settings → Integrations, `ConnectedAppsSection`), making the same two Auth calls over HTTP (`GET` / `DELETE /auth/v1/user/oauth/grants`), since the Dart SDK has no wrapper for them (decisions § 3117).
 
+### Which apps can sign in
+
+What each app's own documentation says about how it reaches the connector (checked 2026-12-22, decisions § 3156). "Not documented" means the page does not say; nothing in the code is a guess.
+
+| App | Calls the MCP server from | Browser `Origin` | Redirect address |
+|---|---|---|---|
+| Claude (web, desktop, phone) | Anthropic's servers | not documented | `https://claude.ai/api/mcp/auth_callback` ([authentication](https://claude.com/docs/connectors/building/authentication)) |
+| ChatGPT | OpenAI's servers, from [published addresses](https://developers.openai.com/api/docs/guides/ip-addresses) | not documented; the [quickstart](https://developers.openai.com/plugins/build/app-quickstart) says the server connection needs no allowed-origins entry for its tunnel address | `https://chatgpt.com/connector/oauth/{callback_id}`, one per connection, or `https://chatgpt.com/connector_platform_oauth_redirect` when the authorization server sends `iss` ([authentication](https://developers.openai.com/plugins/build/auth)) |
+| Grok app (grok.com) | ["Grok's servers"](https://docs.x.ai/grok/connectors/custom-mcp-tunneling) | not documented | not documented |
+| Grok Bot | [published static addresses](https://docs.grok.com/grok-bot/mcp), so servers, not the reader's browser | not documented | not documented |
+| Grok Build (xAI's coding app) | not documented | not documented | `https://www.cursor.com/agents/mcp/oauth/callback` and `http://localhost:8787/callback` ([MCP](https://docs.grok.com/build/agents-window/mcp)) |
+
+- **The origin check is for browsers, not a sign-in.** The [MCP transport spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) requires a 403 for a present but invalid `Origin`. The `mcp` function lets a request with no `Origin` through to the token check, does the same for a listed one, and answers any other 403 before the token is read. An allowed origin with no token, or with a first-party session's token, is still a 401. The metadata document is public and skips the check.
+- **No origin was added for ChatGPT or Grok.** ChatGPT, the Grok app and Grok Bot call from servers, and no source names a browser origin for any of them. The default stays `https://claude.ai` and `https://claude.com` (`DEFAULT_ALLOWED_ORIGINS` in `mcp/index.ts`). `MCP_ALLOWED_ORIGINS`, comma-separated, replaces the whole list; set but empty it allows no browser. If an app is ever refused with `origin_not_allowed`, read the origin off that request in the browser's network panel rather than guessing it: the function does not log it.
+- **Nothing here lists redirect addresses.** Auth (v2.200.0 source) registers any `https` or custom-scheme address and loopback `http`, up to ten a client, then requires an exact match at authorize and again at the code exchange. The consent page is stricter: it follows `https` and loopback `http` only, so an app that returns to a custom scheme (`someapp://…`) gets the unsafe-redirect message. Every documented address above passes both.
+- **Which ChatGPT address applies.** Auth v2.200.0 neither advertises nor sends `iss`, so ChatGPT uses the per-connection address. If a later Auth version adds `iss`, ChatGPT moves to the stable one by itself; dynamic registration carries either.
+- **Tests.** `connector_e2e.test.ts` signs in at each documented address (`APP_REDIRECTS`): registration, consent, exchange with PKCE, a tool call, and a refusal for any other address. `mcp/handler.test.ts` covers the origin rules and `lib/oauth/consent.test.ts` the page's rule, neither needing a stack. None of them is a real ChatGPT or Grok client.
+
 ---
 
 ## Login page
