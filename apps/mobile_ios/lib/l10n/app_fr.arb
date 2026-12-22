@@ -791,7 +791,7 @@
   "runPreRunSearchingHint": "Avec une vue dégagée sur le ciel, le signal GPS est capté plus vite. Vous pouvez démarrer maintenant : la trace GPS et la distance commencent au premier signal.",
   "runPreRunSearchingCanStart": "Recherche du signal GPS · vous pouvez démarrer",
   "runPreRunIndoorsLink": "Vous courez en intérieur ?",
-  "runPreRunIndoorsArmed": "Course en intérieur : GPS coupé, distance d'après vos pas",
+  "runPreRunIndoorsArmed": "Course en intérieur : GPS désactivé, distance d'après vos pas",
   "runPreRunIndoorsArmedBelt": "Course en intérieur : distance d'après le tapis de course",
   "runPreRunIndoorsArmedNoSteps": "Course en intérieur : temps seul tant que l'accès « Activité physique » n'est pas autorisé",
   "runPreRunIndoorsUndo": "Annuler",
@@ -805,7 +805,7 @@
   "runPreRunAllow": "Autoriser",
   "runPreRunLimits": "{count, plural, one{{count} élément limite cette course} other{{count} éléments limitent cette course}}",
   "runPreRunDontRemind": "Ne plus me le rappeler",
-  "runPreRunActivityTitle": "« Activité physique » est désactivé",
+  "runPreRunActivityTitle": "« Activité physique » est désactivée",
   "runPreRunNotificationsTitle": "Les notifications sont désactivées",
   "runNoDistanceTitle": "Aucune distance enregistrée",
   "runNoDistanceBody": "Cette course n'a reçu ni position GPS ni distance par les pas. L'enregistrer avec le temps seul, ou l'abandonner ?",
@@ -3495,7 +3495,7 @@
   "notificationBellUnread": "{count, plural, one{Notifications, {count} non lue} other{Notifications, {count} non lues}}",
   "liveRunMapWaitingGps": "En attente du GPS…",
   "liveRunMapApproximateLocation": "La position exacte est désactivée — la carte ne peut pas afficher où vous êtes",
-  "liveRunMapIndoor": "Course en intérieur : le GPS est coupé, il n'y a donc pas de carte",
+  "liveRunMapIndoor": "Course en intérieur : le GPS est désactivé, il n'y a donc pas de carte",
   "liveRunMapRecentre": "Recentrer sur ma position",
   "liveRunMapFollowRunner": "Revenir au coureur",
   "liveRunMapFollowStopped": "La carte ne suit plus la position",
@@ -7271,5 +7271,5 @@
   "runNearbyCourseA11y": "Courir {name}. Le départ est à {distance}.",
   "runNearbyCoursesCount": "{count, plural, one{{count} parcours} other{{count} parcours}}",
   "runNearbyCoursesA11y": "{count, plural, one{{count} parcours commence ici} other{{count} parcours commencent ici}}. Choisissez-en un à courir.",
-  "runNearbyCoursesTitle": "Parcours au départ d’ici"
+  "runNearbyCoursesTitle": "Parcours au départ d'ici"
 }

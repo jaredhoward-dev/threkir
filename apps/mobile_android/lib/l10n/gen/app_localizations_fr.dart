@@ -3050,7 +3050,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runPreRunIndoorsArmed =>
-      'Course en intérieur : GPS coupé, distance d\'après vos pas';
+      'Course en intérieur : GPS désactivé, distance d\'après vos pas';
 
   @override
   String get runPreRunIndoorsArmedBelt =>
@@ -3112,7 +3112,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runPreRunDontRemind => 'Ne plus me le rappeler';
 
   @override
-  String get runPreRunActivityTitle => '« Activité physique » est désactivé';
+  String get runPreRunActivityTitle => '« Activité physique » est désactivée';
 
   @override
   String get runPreRunNotificationsTitle =>
@@ -13285,7 +13285,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get liveRunMapIndoor =>
-      'Course en intérieur : le GPS est coupé, il n\'y a donc pas de carte';
+      'Course en intérieur : le GPS est désactivé, il n\'y a donc pas de carte';
 
   @override
   String get liveRunMapRecentre => 'Recentrer sur ma position';
@@ -27467,5 +27467,5 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get runNearbyCoursesTitle => 'Parcours au départ d’ici';
+  String get runNearbyCoursesTitle => 'Parcours au départ d\'ici';
 }
