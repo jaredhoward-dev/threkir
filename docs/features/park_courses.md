@@ -795,8 +795,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
 
 Issue #1661 (owner decision 2026-12-19), decisions § 3095. Being near a start
 line is not choosing a course. The server half is migration
-`20280225100000`; Add to board is on web run detail (below), and the phone's
-follows under the same issue.
+`20280225100000`; Add to board is on web run detail, the phone's run detail
+and the phone's finished-run summary (all below).
 
 **What choosing means.** A run chose a course when one of these holds, read
 in one place, `private.run_chose_global_segment`:
@@ -913,13 +913,53 @@ has its own standing: `catalogueEffortHeld` in
 of the rank pill, so it never reads as an unknown rank. The standing notes
 (`parkCourseStandingNotes`) leave an unclaimed time out, because the line
 above already says where it stands, and `pickShareCourse` leaves it off a
-share image because it does not count. Not built on the phone: the same line
-on the finished-run summary, which would read the silent detector's offline
-time (`LiveCourseDetector.times`), and two rules shared with web that still
-count an unclaimed time as a time, `boardPromptTime` (a private run with one
+share image because it does not count. Not built on the phone: two rules
+shared with web that still count an unclaimed time as a time, `boardPromptTime` (a private run with one
 counted and one unclaimed time is not asked "Show this run on the board?")
 and `courseTimeStatus` (an unclaimed time on a second course ends the pending
 line for a chosen course that has no answer yet).
+
+**Add to board on the phone's finished-run summary.** A plain run (no chosen
+course) that covered a course shows the same line right after Stop:
+`FinishedCourseClaims` (`widgets/finished_course_claims.dart`) under the Run
+complete heading, built from the pieces run detail uses (`CourseClaimLine`,
+`claimCourseTime` and `courseClaimBanner` in `run_park_course_chips.dart`),
+with the button under the sentence at full width so it fits the summary's
+narrow column at 2x text. No new strings. It has two sources, in this order:
+
+1. **The phone, at once.** `_stop()` reads `LiveCourseDetector.times` once,
+   after the detector settles, into `_coveredCourses` (empty when the run chose
+   a course). The line shows with the detector's time before anything is
+   uploaded, and offline.
+2. **The server, once the run is scored.** The claim needs the effort's id,
+   which exists only after the upload and `segment-match`. When the summary's
+   sync finishes, the widget asks `run_park_courses_scored` every 3 s, up to
+   10 times; when it answers true it reads `run_park_course_times` and the
+   run's `unclaimed` times replace the phone's lines, so the time shown is the
+   board's and a course the server did not time goes away.
+
+**Add to board** is live from the first moment. Pressed after the effort is
+known, it is run detail's claim, with the same answers: the line leaves and
+the banner says the time is on the board (or the under-review / excluded
+sentence); 55000, P0002 and any other failure show in the line in the error
+colour, announced, and the button works again. Pressed before the effort is
+known, the button turns to its spinner and waits: the claim is sent when the
+effort lands. A wait ends in words, never silently: the upload failed or the
+score did not arrive in the 10 reads ("Couldn't add your time to the board.
+Try again.", and a second press starts the reads again), or the server timed
+no such course ("This time can't be added to the board any more.", the line
+kept with its button off). Leaving the summary with a press still waiting
+sends nothing; the time stays private and claimable from the run's page, as
+does a line never pressed. A signed-out runner sees the time and no button.
+
+The line is auxiliary (L4): the detector read sits in `_stop()`'s existing
+try/catch, the widget's reads and claim each catch and `debugPrint` their own
+failure, and nothing in it touches the summary's stats, sync status or Done.
+A chosen-course run is unchanged (its own "Finished!" or "won't count" line,
+no "You also ran"), and a plain run that covered no course shows nothing: no
+missed-checkpoint text. Not covered: a plain run whose nearby-course read
+failed at the start (offline) has no detector, so its summary shows nothing
+even when the server later times it; run detail offers that time.
 
 ## Show this run on the board?
 
@@ -3678,6 +3718,16 @@ These gate going live, not the code:
   and writes no decision; the effort-state writer and the admin RPC refuse
   an `unclaimed` time and leave its state and the log alone; a run holding
   an `unclaimed` time deletes cleanly.
+- Add to board on the phone's finished-run summary (issue #1661):
+  `test/finished_course_claims_test.dart` (13 tests, both twins): the line
+  from the phone before the upload, nothing for a run that covered no course,
+  the server's time replacing the phone's and the claim, a press before the
+  upload claiming when the effort lands, a failed claim kept and retried, a
+  closed course, a failed upload, reads that give up, a course the server did
+  not time, signed out, and the pane at 2x text;
+  `test/run_screen_live_course_test.dart` (3 added): a plain recording over a
+  nearby course ends on the line with no cue, one stopped short of it and a
+  chosen-course run show none.
 - Add to board on web (issue #1661): `apps/web/src/lib/parks/course_claim.test.ts`
   (10 tests): which times are offered and which are chips, the three states a
   claim answers, the time leaving the line before the reload, and the wording

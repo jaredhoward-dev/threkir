@@ -107,43 +107,19 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
       _claiming = t.effortId;
       _claimErrors.remove(t.effortId);
     });
-    String? state;
-    String? error;
-    var reread = true;
-    try {
-      state = await widget.api
-          .claimParkCourseEffort(t.effortId)
-          .timeout(kBackendLoadTimeout);
-    } on PostgrestException catch (e) {
-      debugPrint('run park course chips: claim refused: ${e.code}');
-      error = switch (e.code) {
-        '55000' => l10n.courseClaimClosed,
-        'P0002' => l10n.courseClaimRefused,
-        _ => l10n.courseClaimFailed,
-      };
-      reread = e.code == 'P0002';
-    } catch (e) {
-      debugPrint('run park course chips: claim failed: $e');
-      error = l10n.courseClaimFailed;
-      reread = false;
-    }
+    final (:state, :error, :reread) =
+        await claimCourseTime(widget.api, l10n, t.effortId);
     if (!mounted) return;
-    if (error != null) setState(() => _claimErrors[t.effortId] = error!);
+    if (error != null) setState(() => _claimErrors[t.effortId] = error);
     if (reread) await _load(quiet: true);
     if (!mounted) return;
     setState(() => _claiming = null);
     if (state == null) return;
     widget.onClaimed?.call();
-    final time = formatEffortTime(t.timeSeconds.toDouble());
     showTopBanner(
       context,
-      switch (state) {
-        'under_review' =>
-          l10n.runDetailParkCourseUnderReviewNoReason(t.courseName, time),
-        'excluded' =>
-          l10n.runDetailParkCourseExcludedNoReason(t.courseName, time),
-        _ => l10n.courseClaimAdded(t.courseName),
-      },
+      courseClaimBanner(l10n, state, t.courseName,
+          formatEffortTime(t.timeSeconds.toDouble())),
     );
   }
 
@@ -212,59 +188,16 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
   }
 
   Widget _claimLine(AppLocalizations l10n, ThemeData theme, RunParkCourseTime t) {
-    final error = _claimErrors[t.effortId];
-    final busy = _claiming == t.effortId;
     return Padding(
       key: Key('run-park-course-claim-${t.effortId}'),
       padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, 12, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.courseClaimLine(
-                    t.courseName,
-                    formatEffortTime(t.timeSeconds.toDouble()),
-                  ),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _claiming != null ? null : () => _claim(t),
-                child: busy
-                    ? SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          semanticsLabel: l10n.courseClaimAdding,
-                        ),
-                      )
-                    : Text(l10n.courseClaimAdd),
-              ),
-            ],
-          ),
-          Text(
-            l10n.courseClaimNotOnBoard,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (error != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                key: Key('run-park-course-claim-error-${t.effortId}'),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.error,
-                ),
-              ),
-            ),
-        ],
+      child: CourseClaimLine(
+        courseName: t.courseName,
+        time: formatEffortTime(t.timeSeconds.toDouble()),
+        busy: _claiming == t.effortId,
+        onAdd: _claiming != null ? null : () => _claim(t),
+        error: _claimErrors[t.effortId],
+        errorKey: Key('run-park-course-claim-error-${t.effortId}'),
       ),
     );
   }
@@ -307,6 +240,138 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Add to board for one of the caller's own unclaimed times: the state the
+/// server left it in, or the sentence to show when it did not go through.
+/// [reread] is false when the time is certainly still unclaimed.
+Future<({String? state, String? error, bool reread})> claimCourseTime(
+  ApiClient api,
+  AppLocalizations l10n,
+  String effortId,
+) async {
+  try {
+    final state =
+        await api.claimParkCourseEffort(effortId).timeout(kBackendLoadTimeout);
+    return (state: state, error: null, reread: true);
+  } on PostgrestException catch (e) {
+    debugPrint('course claim refused: ${e.code}');
+    return (
+      state: null,
+      error: switch (e.code) {
+        '55000' => l10n.courseClaimClosed,
+        'P0002' => l10n.courseClaimRefused,
+        _ => l10n.courseClaimFailed,
+      },
+      reread: e.code == 'P0002',
+    );
+  } catch (e) {
+    debugPrint('course claim failed: $e');
+    return (state: null, error: l10n.courseClaimFailed, reread: false);
+  }
+}
+
+/// The banner after Add to board, by the state the claim left the time in.
+String courseClaimBanner(
+  AppLocalizations l10n,
+  String state,
+  String courseName,
+  String time,
+) =>
+    switch (state) {
+      'under_review' =>
+        l10n.runDetailParkCourseUnderReviewNoReason(courseName, time),
+      'excluded' => l10n.runDetailParkCourseExcludedNoReason(courseName, time),
+      _ => l10n.courseClaimAdded(courseName),
+    };
+
+/// "You also ran <course> in <time>" with Add to board (issue #1661), on run
+/// detail and on the finished-run summary. A null [onAdd] disables the
+/// button; [showAdd] false leaves it out.
+class CourseClaimLine extends StatelessWidget {
+  const CourseClaimLine({
+    super.key,
+    required this.courseName,
+    required this.time,
+    required this.onAdd,
+    this.busy = false,
+    this.showAdd = true,
+    this.stacked = false,
+    this.error,
+    this.errorKey,
+  });
+
+  final String courseName;
+  final String time;
+  final VoidCallback? onAdd;
+  final bool busy;
+  final bool showAdd;
+
+  /// The button under the sentence at full width, for a narrow centred
+  /// column at large text; beside it otherwise.
+  final bool stacked;
+  final String? error;
+  final Key? errorKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final align = stacked ? TextAlign.center : TextAlign.start;
+    final line = Text(
+      l10n.courseClaimLine(courseName, time),
+      style: theme.textTheme.bodyMedium,
+      textAlign: align,
+    );
+    final add = OutlinedButton(
+      onPressed: onAdd,
+      child: busy
+          ? SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                semanticsLabel: l10n.courseClaimAdding,
+              ),
+            )
+          : Text(l10n.courseClaimAdd, textAlign: TextAlign.center),
+    );
+    return Column(
+      crossAxisAlignment:
+          stacked ? CrossAxisAlignment.stretch : CrossAxisAlignment.start,
+      children: [
+        if (stacked)
+          line
+        else
+          Row(
+            children: [
+              Expanded(child: line),
+              if (showAdd) ...[const SizedBox(width: 8), add],
+            ],
+          ),
+        Text(
+          l10n.courseClaimNotOnBoard,
+          textAlign: align,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        if (error != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error!,
+              key: errorKey,
+              textAlign: align,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ),
+        if (stacked && showAdd) ...[const SizedBox(height: 8), add],
+      ],
     );
   }
 }

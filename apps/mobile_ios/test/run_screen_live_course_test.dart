@@ -678,6 +678,61 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets(
+      'a plain run that covered a nearby course says so on the summary, '
+      'with its time', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async =>
+          [LiveCourseCandidate(name: 'Lake loop', segment: _course)],
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+    expect(s.cues.spoken, isEmpty);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsOneWidget);
+    expect(find.textContaining('You also ran Lake loop in '), findsOneWidget);
+    expect(find.textContaining('Finished! '), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a plain run that stopped short of a nearby course says nothing about '
+      'it on the summary', (tester) async {
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) async =>
+          [LiveCourseCandidate(name: 'Lake loop', segment: _course)],
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 100);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsNothing);
+    expect(find.textContaining('You also ran'), findsNothing);
+    expect(find.byKey(const ValueKey('course-stopped-short')), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a chosen course keeps its own summary and gets no "You also ran" line',
+      (tester) async {
+    final s = await pumpRunScreen(tester, course: _course);
+    await startRecording(tester);
+    await runEast(tester, -20, 240);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
+    expect(find.byKey(const Key('finished-course-claims')), findsNothing);
+    expect(find.textContaining('You also ran'), findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets('a voice engine and a vibrator that both throw cost nothing',
       (tester) async {
     hapticsThrow = true;
