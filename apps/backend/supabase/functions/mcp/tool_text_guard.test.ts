@@ -71,7 +71,7 @@ function strings(value: unknown, out: string[] = []): string[] {
   return out;
 }
 
-const ALL_FLAGS = Object.fromEntries(TOOL_FLAGS.map((f) => [f, true])) as ToolFlags;
+const everyFlag = (on: boolean) => Object.fromEntries(TOOL_FLAGS.map((f) => [f, on])) as ToolFlags;
 
 /// Registering a tool reads none of its dependencies, so empty ones are enough
 /// to get every gated tool into tools/list. A new optional group in McpDeps is
@@ -125,8 +125,8 @@ async function rpc(flags: ToolFlags, method: string, params?: unknown): Promise<
 }
 
 Deno.test('with every flag on, nothing tools/list or initialize serves names an assistant or sells anything', async () => {
-  const off = await rpc(Object.fromEntries(TOOL_FLAGS.map((f) => [f, false])) as ToolFlags, 'tools/list');
-  const on = await rpc(ALL_FLAGS, 'tools/list');
+  const off = await rpc(everyFlag(false), 'tools/list');
+  const on = await rpc(everyFlag(true), 'tools/list');
   const tools = on.tools as Array<{ name: string }>;
   const names = new Set(tools.map((t) => t.name));
   const offNames = new Set((off.tools as Array<{ name: string }>).map((t) => t.name));
@@ -134,7 +134,7 @@ Deno.test('with every flag on, nothing tools/list or initialize serves names an 
     assert(names.has(name), `${name} was not served, so its group went unread`);
     assert(!offNames.has(name), `${name} is served with every flag off, so it shows no gated group was read`);
   }
-  const hello = await rpc(ALL_FLAGS, 'initialize', {
+  const hello = await rpc(everyFlag(true), 'initialize', {
     protocolVersion: '2025-06-18',
     capabilities: {},
     clientInfo: { name: 'guard', version: '1' },
