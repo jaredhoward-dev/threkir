@@ -1,18 +1,24 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/food_composer.dart' show mealSlotForTime;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
+import '../lib/local_meal_template_store.dart';
+import '../lib/local_recipe_store.dart';
 import '../lib/modality_log.dart';
 import '../lib/preferences.dart';
 import '../lib/widgets/nutrition_log_sheet.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart';
 
 class _Api extends ApiClient {
   _Api({this.consented = true});
@@ -23,6 +29,34 @@ class _Api extends ApiClient {
 
   @override
   Future<bool> fetchHealthDataConsented() async => consented;
+
+  final deleted = <String>[];
+
+  @override
+  Future<void> deleteMealTemplate(String id) async => deleted.add(id);
+
+  @override
+  Future<void> deleteRecipe(String id) async => deleted.add(id);
+}
+
+class _FakePathProvider extends PathProviderPlatform
+    with MockPlatformInterfaceMixin {
+  _FakePathProvider(this.root);
+  final Directory root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root.path;
+}
+
+/// Leaves the first load asked for, the saved meals', waiting on [stuck].
+class _StuckFirstPathProvider extends _FakePathProvider {
+  _StuckFirstPathProvider(super.root);
+  final stuck = Completer<String?>();
+  int _calls = 0;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() =>
+      _calls++ == 0 ? stuck.future : super.getApplicationDocumentsPath();
 }
 
 class _CountingFoodStore extends LocalFoodStore {
@@ -38,9 +72,54 @@ class _CountingFoodStore extends LocalFoodStore {
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   late _CountingFoodStore store;
+  late Directory documents;
+
+  setUp(() {
+    documents = Directory.systemTemp.createTempSync('modality_log_docs_');
+    PathProviderPlatform.instance = _FakePathProvider(documents);
+  });
+  tearDown(() => documents.deleteSync(recursive: true));
+
+  /// A saved meal and a saved recipe already on the server.
+  Future<void> seedSaved(WidgetTester tester) => tester.runAsync(() async {
+        final templates = LocalMealTemplateStore();
+        await templates.init();
+        await templates.replaceFromServer([
+          (
+            template: {
+              'id': 'meal-1',
+              'name': 'Usual breakfast',
+              'item_count': 2,
+              'last_modified_at': '2026-12-01T08:00:00Z',
+            },
+            items: [
+              StoredMealTemplateItem(itemName: 'Oats', calories: 300),
+              StoredMealTemplateItem(itemName: 'Coffee', calories: 5),
+            ],
+          ),
+        ]);
+        final recipes = LocalRecipeStore();
+        await recipes.init();
+        await recipes.replaceFromServer([
+          (
+            recipe: {
+              'id': 'recipe-1',
+              'name': 'Chili',
+              'servings': 2,
+              'ingredient_count': 1,
+              'last_modified_at': '2026-12-01T08:00:00Z',
+            },
+            ingredients: [
+              StoredRecipeIngredient(itemName: 'Beans', calories: 400),
+            ],
+          ),
+        ]);
+      });
 
   Future<void> open(WidgetTester tester,
-      {ApiClient? api, List<(String, String, int)> logged = const []}) async {
+      {ApiClient? api,
+      List<(String, String, int)> logged = const [],
+      Duration loadWait = Duration.zero}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
     await prefs.init();
@@ -76,6 +155,18 @@ void main() {
       ),
     ));
     await tester.tap(find.text('open'));
+    if (loadWait > Duration.zero) {
+      await tester.pump();
+      await pumpUntilStoreWritesSettle(tester);
+      expect(find.byType(NutritionLogSheet), findsNothing);
+      await tester.pump(loadWait);
+    }
+    await pumpUntil(
+        tester,
+        () =>
+            tester.any(find.byType(NutritionLogSheet)) ||
+            tester.any(find.byType(AlertDialog)),
+        describe: 'the form or the consent question');
     await tester.pumpAndSettle();
   }
 
@@ -119,6 +210,7 @@ void main() {
       await leave(tester);
       await tester.pumpAndSettle();
       expect(find.byType(NutritionLogSheet), findsNothing);
+      await pumpUntilStoreWritesSettle(tester);
       expect(store.rowsAtSync, [2]);
     });
   }
@@ -140,5 +232,102 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, l10n.commonCancel));
     await tester.pumpAndSettle();
     expect(find.byType(NutritionLogSheet), findsNothing);
+  });
+
+  testWidgets('a saved meal logs its foods from the form', (tester) async {
+    await seedSaved(tester);
+    await open(tester);
+    expect(find.text('Chili'), findsOneWidget);
+    await tester.tap(find.text('Usual breakfast'));
+    await pumpUntil(
+        tester, () => tester.any(find.text(l10n.nutritionAddedCount(2))),
+        describe: 'both foods to be added');
+    await tester.pump(kDoubleTapTimeout + const Duration(milliseconds: 1));
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(store.rows.map((r) => r['item_name']).toSet(), {'Oats', 'Coffee'});
+    await pumpUntil(tester, () => store.rowsAtSync.isNotEmpty,
+        describe: 'the foods to sync');
+  });
+
+  for (final (name, id, confirm) in [
+    ('Usual breakfast', 'meal-1', l10n.nutritionDeleteTemplate),
+    ('Chili', 'recipe-1', l10n.nutritionDeleteRecipe),
+  ]) {
+    testWidgets('deleting $name and adding nothing still reaches the server',
+        (tester) async {
+      await seedSaved(tester);
+      final api = _Api();
+      await open(tester, api: api);
+      await tester.tap(find.byTooltip(l10n.platePhotoRemoveItem(name)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text(confirm)));
+      await tester.pumpAndSettle();
+      // Closed without waiting for the delete to reach the disk.
+      await tester.tap(find.byType(CloseButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(NutritionLogSheet), findsNothing);
+      await pumpUntil(tester, () => api.deleted.isNotEmpty,
+          describe: 'the delete to sync');
+      await pumpUntilStoreWritesSettle(tester);
+      expect(api.deleted, [id]);
+      expect(store.rowsAtSync, isEmpty);
+    });
+  }
+
+  testWidgets('a saved-meal store that fails to load leaves the rest',
+      (tester) async {
+    await seedSaved(tester);
+    final dir = Directory('${documents.path}/meal_templates');
+    dir.deleteSync(recursive: true);
+    File(dir.path).writeAsStringSync('not a directory');
+    await open(tester, logged: [('Porridge', 'lunch', 1)]);
+    expect(find.text('Porridge'), findsOneWidget);
+    expect(find.text('Chili'), findsOneWidget);
+    expect(find.text('Usual breakfast'), findsNothing);
+  });
+
+  testWidgets('a load that never ends leaves the form opening without it',
+      (tester) async {
+    await seedSaved(tester);
+    final paths = _StuckFirstPathProvider(documents);
+    PathProviderPlatform.instance = paths;
+    final api = _Api();
+    await open(tester,
+        api: api,
+        logged: [('Porridge', 'lunch', 1)],
+        loadWait: const Duration(seconds: 2));
+    expect(find.text('Usual breakfast'), findsNothing);
+    expect(find.text('Chili'), findsOneWidget);
+
+    await addPorridge(tester);
+    await tester.tap(find.byTooltip(l10n.platePhotoRemoveItem('Chili')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(l10n.nutritionDeleteRecipe)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    await pumpUntil(tester, () => api.deleted.isNotEmpty,
+        describe: 'the recipe delete to sync past the stuck load');
+    expect(store.rowsAtSync, [2]);
+    await pumpUntilStoreWritesSettle(tester);
+
+    // The load ends after the form has closed. A store disposed by then throws
+    // on its notify, which the load reports as a failure.
+    final printed = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => printed.add(message);
+    try {
+      paths.stuck.complete(documents.path);
+      await tester.pump();
+      await pumpUntilStoreWritesSettle(tester);
+      await tester.pump();
+    } finally {
+      debugPrint = print;
+    }
+    expect(printed, isEmpty);
   });
 }

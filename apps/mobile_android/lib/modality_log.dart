@@ -1,13 +1,19 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show FoodEntry;
+import 'package:core_models/core_models.dart'
+    show FoodEntry, serialiseStoreWrite;
 import 'package:flutter/material.dart';
 
 import 'food_memory.dart';
 import 'health_consent_gate.dart';
+import 'l10n/gen/app_localizations.dart';
 import 'local_food_store.dart';
 import 'local_gym_store.dart';
+import 'local_meal_template_store.dart';
+import 'local_recipe_store.dart';
+import 'nutrition_saved_foods.dart';
+import 'offline_sync_store.dart';
 import 'preferences.dart';
 import 'screens/gym_screen.dart' show gymExerciseSuggestions, refreshGymCatalogue;
 import 'settings_sync.dart';
@@ -51,13 +57,64 @@ Future<void> logFoodFrom(
       !context.mounted) {
     return;
   }
-  final saved = await showNutritionLogSheet(
-    context: context,
-    store: store,
-    recentFor: (slot) =>
-        recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
-  );
-  if (saved == true) await _drain(api, store.syncWithServer);
+  final templates = LocalMealTemplateStore();
+  final recipes = LocalRecipeStore();
+  final templatesLoad = _load(templates);
+  final recipesLoad = _load(recipes);
+  try {
+    final [hasTemplates, hasRecipes] = await Future.wait([
+      for (final load in [templatesLoad, recipesLoad])
+        load.timeout(_savedFoodsWait, onTimeout: () => false),
+    ]);
+    if (!context.mounted) return;
+    final added = await showNutritionLogSheet(
+      context: context,
+      store: store,
+      recentFor: (slot) =>
+          recentFoods(store.rows.map(FoodEntry.fromRow), slot: slot),
+      saved: [
+        for (final option in savedFoodOptions(
+          foods: store,
+          templates: templates,
+          recipes: recipes,
+          l10n: AppLocalizations.of(context),
+        ))
+          if (option.isRecipe ? hasRecipes : hasTemplates) option,
+      ],
+    );
+    await Future.wait([
+      if (added == true) _drain(api, store.syncWithServer),
+      if (hasTemplates) _finishDeletes(api, templates),
+      if (hasRecipes) _finishDeletes(api, recipes),
+    ]);
+  } finally {
+    // A load still running notifies its store when it ends.
+    unawaited(templatesLoad.whenComplete(templates.dispose));
+    unawaited(recipesLoad.whenComplete(recipes.dispose));
+  }
+}
+
+/// How long the food form waits for the saved meals and recipes on disk; it
+/// opens without the ones that take longer.
+const _savedFoodsWait = Duration(seconds: 2);
+
+/// Whether [store] loaded. Never throws.
+Future<bool> _load(OfflineSyncStore store) async {
+  try {
+    await store.init();
+    return true;
+  } catch (e) {
+    debugPrint('modality log: ${store.debugLabel} init failed: $e');
+    return false;
+  }
+}
+
+/// The form reports foods added, not saved ones deleted, and can close while a
+/// delete is still being written. An empty turn on the write chain waits for
+/// that delete. Only for a [store] that loaded.
+Future<void> _finishDeletes(ApiClient? api, OfflineSyncStore store) async {
+  await serialiseStoreWrite(store.dir!.path, () async {});
+  if (store.hasPending) await _drain(api, store.syncWithServer);
 }
 
 /// Best-effort: the local store has already notified, and a failure leaves

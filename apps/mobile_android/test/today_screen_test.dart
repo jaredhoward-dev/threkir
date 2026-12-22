@@ -587,7 +587,10 @@ void main() {
         await settle();
         final l10n = lookupAppLocalizations(const Locale('en'));
         if (consented) {
-          expect(find.byType(NutritionLogSheet), findsOneWidget);
+          // The saved meals and recipes are read from the disk first.
+          await pumpUntil(
+              tester, () => tester.any(find.byType(NutritionLogSheet)),
+              describe: 'the food form to open');
           return;
         }
         expect(find.text(l10n.healthConsentFoodTitle), findsOneWidget);
