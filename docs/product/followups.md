@@ -2345,7 +2345,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] A tap on Add to board before the server's effort exists is matched to it by course name, and waits 10 reads 3 s apart; neither the name match nor the wait has been tried against production's `segment-match`.
 - [ ] Owner step: run the re-check once by hand with `max_parks` 1, `max_live_parks` 0, `max_recorded_parks` 0 (or one `park`), then revise the 150-minute timeout and the caps of 5, 10 and 5 from "This run" in its summary.
 - [x] Built (decisions § 3139): recorded parks go first, up to 5 a run. Was: A park with a recorded live failure is not moved to the front of the next re-check; its entry clears when its turn returns (up to 12 weeks) or on a manual run naming the park.
-- [ ] Web run detail's claim line still names the course in full (`RunParkCourseChips.svelte`); the phone's run detail and summary use the short name. Its Playwright spec asserts on the course name.
+- [x] Fixed (web uses the short name, decisions § 3142). Was: Web run detail's claim line still names the course in full (`RunParkCourseChips.svelte`); the phone's run detail and summary use the short name. Its Playwright spec asserts on the course name.
 - [ ] A group-run time reads "Not on the board" on the finished-run summary between Stop and the server's answer; the phone does not hold the group-run window rule.
 - [ ] A course loaded from the nearby chip that lands mid-recording, or while paused, is followed and saved on the run, but live timing catching its start from there has no test; neither do the chip's failed-load banner and run notice.
 
@@ -2355,10 +2355,24 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] Owner: Start no longer asks for notifications or Physical activity (both are on the warning line), and iOS gets no notification prompt at Start. Confirm on both phones.
 - [ ] The "Allow all the time" sheet row lost the old dialog's "Read the guide" link.
 - [ ] The four warning-line strings and the web "Anyone can see this meeting point" line were translated by the lanes that wrote them; no i18n-checker pass yet.
-- [ ] `apps/mobile_android/CLAUDE.md`'s docked-Start paragraph still says the permission checks are unchanged.
+- [x] `apps/mobile_android/CLAUDE.md`'s docked-Start paragraph corrected with the review fixes (decisions § 3135).
 - [ ] Phone, #1627: the idle Run page does not offer the course of a group run the runner is going to. Needs one read on page open (`fetchNextRsvpedEvent` or similar), failing silent and never per GPS fix, feeding the nearby-course chip. The event page action shipped in decisions § 3136.
-- [ ] Mobile's group run form lacks the "Anyone can see this meeting point" line web now shows (decisions § 3137); Explore's wide list column has no Post a group run entry.
+- [x] Built (decisions § 3143): the phone's form carries the line, and the phone's Explore and web's wide column offer Post a group run.
 - [ ] Owner question: a posted group run's limit counts only runs that are not hidden, so each hide gives that host one more post.
 - [ ] `clubless_group_runs_moderation_test.sql` (20 assertions) has never run; neither have `group-run-explore-entry.spec.ts`, the route builder's and the park course page's new Playwright tests.
-- [ ] Web map pages still owed (each pinned in `map_control_stack_guard.test.ts` `OWED`): run detail's match pill and segment card overlapping the map's own controls; the route builder's empty and routing-error blocks and its two status pills; the live page's `GeolocateControl`; the Replay and Pace colours chips; and three pages with two filled buttons (share course, share route, the 3D preview).
+- [ ] Web map pages still owed (each pinned in `map_control_stack_guard.test.ts` `OWED`): the route builder's empty and routing-error blocks and its two status pills; the live page's `GeolocateControl`; the Replay and Pace colours chips; and three pages with two filled buttons (share course, share route, the 3D preview).
 - [ ] An entry in `recheck_live_failures.json` for a park whose folder was removed is named in the run summary, not dropped.
+
+## Indoor run before Start, phone map sweep, closure feeds (2026-12-21, decisions § 3140 to § 3144)
+
+- [ ] Two functions ask for Physical activity for a run that counts steps: `requestActivityForStepDistance(probe)` (the "Running indoors?" tap) and `ensureActivityRecognitionForIndoorRun()` ("Record time only"), both in `lib/pre_run_status.dart`. Fold them into one.
+- [ ] Owner phone check: the system prompts on a real Android phone (precise location from the approximate row, Physical activity on "Running indoors?" and on "Record time only", a refused location prompt holding Start). All are tested against mocked channels only.
+- [ ] A never-answered location prompt dismissed by tapping outside it reads the same as "no prompt shown", so "Start without GPS?" follows it in the same press (decisions § 3135).
+- [ ] `StoreNotificationsGranted` in the store capture kit: nothing on the capture path requests notifications now; remove it when the iOS capture can be run.
+- [ ] The belt-paired indoor arm has no screen-level test; a cancelled countdown clearing the indoor choice was not traced.
+- [ ] The nine "Running indoors?" strings were translated by the lane that wrote them; no i18n-checker pass yet.
+- [ ] Phone map pages still owed (each pinned in `map_baseline_guard_test.dart` `_owed`): run detail's Pace colours chip and Replay button; the route builder's status pill; the finished-run map's seat in `run_screen.dart`; the labelled Look around chip on the three still maps (owner call: keep it as a recorded exception or let the map tap be the only opener). The durable seat fix is `LiveRunMap` seating its own stack and owning Replay.
+- [ ] Run detail on a wide phone layout (840 dp and up): the map-match status under the map pane is not measured by a test.
+- [ ] `eventCourseRunAfter` (2 hours) on the phone copies `private.event_course_times_after()`; change both together. A page left open past the window keeps Run this course until it rebuilds.
+- [ ] The phone's group run form does not open its pin map on the view Explore was left at, as web's does.
+- [ ] #1647: owner to decide on the closure-feed order proposed in `docs/features/park_closure_feeds.md` (decisions § 3144); the NPS key and schedule entry are the first step.
