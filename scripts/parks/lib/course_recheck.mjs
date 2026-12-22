@@ -482,6 +482,26 @@ const names = (parks) => parks.map((p) => `\`${key(p)}\``).join(', ');
 const WINDOW_LABEL = { recorded: 'live failure on record', held: 'held course', live: 'no held course' };
 
 /**
+ * Each park of the run in one place: visited, under the reason that took it,
+ * or waiting, under the first list that names it (a park with a live failure
+ * on record waits there and not in its window as well). The counts the
+ * summary states are the lengths of these lists.
+ *
+ * @param {RecheckReport} report
+ * @returns {Record<VisitWindow, { visited: number, waiting: ParkRef[] }>}
+ */
+function summaryLists(report) {
+	const placed = new Set(report.visits.map(key));
+	/** @param {VisitWindow} window @param {ParkRef[]} deferred */
+	const list = (window, deferred) => {
+		const waiting = deferred.filter((p) => !placed.has(key(p)));
+		for (const p of waiting) placed.add(key(p));
+		return { visited: report.visits.filter((v) => v.window === window).length, waiting };
+	};
+	return { recorded: list('recorded', report.recorded_deferred), held: list('held', report.deferred), live: list('live', report.live_deferred) };
+}
+
+/**
  * What the run visited, how long each park took and what it left for a later
  * run, which is what the caps and the job's timeout are revised from.
  *
@@ -504,15 +524,13 @@ function runLines(report) {
 			: `${count(report.newly_passes, v)} now pass, ${count(report.still_held, v)} still held, ${count(report.live_now_fails, v)} live would now fail${written.has(key(v)) ? '; written' : ''}`;
 		lines.push(`| \`${key(v)}\` | ${WINDOW_LABEL[v.window]} | ${v.seconds} | ${result} |`);
 	}
-	const visited = new Set(report.visits.map(key));
-	/** @param {ParkRef[]} parks */
-	const left = (parks) => parks.filter((p) => !visited.has(key(p)));
+	const lists = summaryLists(report);
 	/** @type {[ParkRef[], string][]} */
 	const skipped = [
-		[left(report.recorded_deferred), 'with a live failure on record, past this run\'s cap; a later run takes them'],
+		[lists.recorded.waiting, 'with a live failure on record, past this run\'s cap; a later run takes them'],
 		[report.recorded_missing, `named in \`${LIVE_FAILURES_FILE}\` with no catalogue folder to rebuild; remove their entries by hand`],
-		[left(report.deferred), 'with a held course, past this run\'s cap; a later run takes them'],
-		[left(report.live_deferred), 'with no held course, past this run\'s cap; a later run takes them'],
+		[lists.held.waiting, 'with a held course, past this run\'s cap; a later run takes them'],
+		[lists.live.waiting, 'with no held course, past this run\'s cap; a later run takes them'],
 	];
 	lines.push('', '### Not visited', '');
 	const before = lines.length;
@@ -530,12 +548,13 @@ function runLines(report) {
  */
 export function reportMarkdown(report) {
 	const written = new Set(report.written.map(key));
+	const { recorded, held, live } = summaryLists(report);
 	const lines = [
 		'The weekly re-check rebuilt each park below from fresh OpenStreetMap and elevation data and ran the go-live gate (issue #1648).',
 		'',
-		`Rechecked ${report.rechecked.length} of ${report.parks_with_held_courses} parks with a held course; ${report.deferred.length} wait for a later run.`,
-		`Rechecked ${report.live_rechecked.length} of ${report.parks_without_held_courses} parks with no held course, for a live course that would now fail; ${report.live_deferred.length} wait for a later run.`,
-		`Rechecked first ${report.recorded_rechecked.length} of ${report.recorded_rechecked.length + report.recorded_deferred.length} parks with a live failure on record; ${report.recorded_deferred.length} wait for a later run.`,
+		`Rechecked first ${recorded.visited} of ${recorded.visited + recorded.waiting.length} parks with a live failure on record; ${recorded.waiting.length} wait for a later run.`,
+		`Rechecked ${held.visited} of ${held.visited + held.waiting.length} other parks with a held course; ${held.waiting.length} wait for a later run.`,
+		`Rechecked ${live.visited} of ${live.visited + live.waiting.length} other parks with no held course, for a live course that would now fail; ${live.waiting.length} wait for a later run.`,
 		'',
 		'## Courses that now pass',
 		'',

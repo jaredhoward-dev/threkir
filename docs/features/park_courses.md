@@ -3776,7 +3776,7 @@ These gate going live, not the code:
 ## Tests
 
 - The weekly re-check (issue #1648, decisions § 3104 and § 3134): `scripts/parks/lib/course_recheck.test.mjs`
-  (37 tests): which parks a run takes under each cap and how the two windows
+  (38 tests): which parks a run takes under each cap and how the two windows
   move each week (a park with no held course is in the live window only, and
   every built park of the committed catalogue is in exactly one), the parks
   with a live failure on record taken first, once each and on top of both

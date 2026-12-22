@@ -466,7 +466,10 @@ function report(outcomes, over = {}) {
 		generatedAt: '2026-12-21T06:00:00.000Z',
 		onlyPark: null,
 		recorded: { rechecked: [], deferred: [], missing: [] },
-		visits: [],
+		visits: [
+			{ ...REF, window: 'held', seconds: 0 },
+			{ region: 'us-va', park: 'ridge', window: 'live', seconds: 0 },
+		],
 		selection: { rechecked: [REF], deferred: [{ region: 'us-ky', park: 'cave' }], notRechecked: [] },
 		liveSelection: { rechecked: [{ region: 'us-va', park: 'ridge' }], deferred: [{ region: 'us-va', park: 'shore' }, { region: 'us-wv', park: 'gorge' }] },
 		outcomes,
@@ -494,8 +497,8 @@ test('the pull request body lists a live course that would now fail under its ow
 	assert.match(live, /stay live and their files are unchanged/);
 	assert.match(live, /\| `us-va\/pond` \| `pond-5k` \| foot_access \| foot_access: foot_access detail \|/);
 	assert.match(md, /`pond-half`: was held on parking; not written: a live course of the same park would now fail/);
-	assert.match(md, /Rechecked 1 of 2 parks with a held course; 1 wait for a later run\./);
-	assert.match(md, /Rechecked 1 of 3 parks with no held course, for a live course that would now fail; 2 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 3 other parks with no held course, for a live course that would now fail; 2 wait for a later run\./);
 });
 
 test('the report counts the parks with no held course and names the ones this run took', () => {
@@ -544,6 +547,8 @@ test('the summary says what the run visited, how long each park took, and what i
 		}),
 	);
 	assert.match(md, /Rechecked first 1 of 2 parks with a live failure on record; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with no held course, for a live course that would now fail; 1 wait for a later run\./);
 	const run = md.slice(md.indexOf('## This run'));
 	assert.match(run, /Visited 3 parks in 148 s, in this order\./);
 	assert.match(run, /\| `us-ky\/cave` \| live failure on record \| 41 \| fetch failed, skipped \|\n\| `us-va\/pond` \| held course \| 95 \| 1 now pass, 0 still held, 0 live would now fail; written \|\n\| `us-va\/ridge` \| no held course \| 12 \| 0 now pass, 0 still held, 0 live would now fail \|/);
@@ -551,16 +556,41 @@ test('the summary says what the run visited, how long each park took, and what i
 	assert.match(run, /- 1 named in `recheck_live_failures\.json` with no catalogue folder to rebuild; remove their entries by hand: `us-va\/gone`/);
 	assert.match(run, /- 1 with a held course, past this run's cap; a later run takes them: `us-ky\/falls`/);
 	assert.doesNotMatch(run, /held course, past this run's cap[^\n]*cave/);
-	assert.match(run, /- 2 with no held course, past this run's cap; a later run takes them: `us-va\/shore`, `us-wv\/gorge`/);
+	assert.match(run, /- 1 with no held course, past this run's cap; a later run takes them: `us-wv\/gorge`/);
+	for (const park of ['us-ky/cave', 'us-va/pond', 'us-va/ridge', 'us-va/shore', 'us-va/gone', 'us-ky/falls', 'us-wv/gorge', 'us-va/dune']) {
+		assert.equal(run.split(`\`${park}\``).length - 1, 1, `${park} is named once in the summary`);
+	}
 	assert.match(run, /- `us-va\/dune` `dune-unbuilt`: unbuilt park: no catalogue folder to rebuild/);
 	assert.doesNotMatch(run, /Narrowed to/);
 });
 
 test('the summary of a run narrowed to one park says so, and a run with nothing to visit or skip says that', () => {
 	const none = { rechecked: [], deferred: [] };
-	const md = reportMarkdown(report([], { onlyPark: 'us-va/pond', selection: { ...none, notRechecked: [] }, liveSelection: none }));
+	const md = reportMarkdown(report([], { onlyPark: 'us-va/pond', visits: [], selection: { ...none, notRechecked: [] }, liveSelection: none }));
 	const run = md.slice(md.indexOf('## This run'));
 	assert.match(run, /Narrowed to `us-va\/pond`: every other park was left out by the `park` input\./);
 	assert.match(run, /No park was visited\./);
 	assert.match(run, /Nothing: every park in scope was visited\./);
+});
+
+test('a recorded park waiting past its cap that its own window takes is counted as visited there, and nowhere as waiting', () => {
+	const shore = { region: 'us-va', park: 'shore' };
+	const md = reportMarkdown(
+		report([], {
+			recorded: { rechecked: [], deferred: [shore, REF], missing: [] },
+			visits: [
+				{ ...REF, window: 'held', seconds: 3 },
+				{ region: 'us-va', park: 'ridge', window: 'live', seconds: 4 },
+			],
+		}),
+	);
+	assert.match(md, /Rechecked first 0 of 1 parks with a live failure on record; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with a held course; 1 wait for a later run\./);
+	assert.match(md, /Rechecked 1 of 2 other parks with no held course, for a live course that would now fail; 1 wait for a later run\./);
+	const run = md.slice(md.indexOf('## This run'));
+	assert.match(run, /- 1 with a live failure on record, past this run's cap; a later run takes them: `us-va\/shore`\n/);
+	assert.match(run, /- 1 with no held course, past this run's cap; a later run takes them: `us-wv\/gorge`\n/);
+	for (const park of ['us-va/pond', 'us-va/ridge', 'us-va/shore', 'us-ky/cave', 'us-wv/gorge']) {
+		assert.equal(run.split(`\`${park}\``).length - 1, 1, `${park} is named once in the summary`);
+	}
 });
