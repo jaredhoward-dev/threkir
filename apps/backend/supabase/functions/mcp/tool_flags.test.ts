@@ -72,9 +72,7 @@ Deno.test('tools/list and every gate ask the one shared check about the token\'s
       `private.mcp_${f}_enabled`,
     );
   }
-});
-
-Deno.test('no connector function reads the switches table itself', () => {
+  // No connector function reads the switches table itself.
   const direct = [...DEFINITIONS].filter(([name, body]) => /\.mcp_/.test(name) && body.includes('feature_flags')).map(([name]) => name);
   assertEquals(direct, []);
 });
