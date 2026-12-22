@@ -192,6 +192,16 @@
 					<span class="material-symbols" aria-hidden="true">play_arrow</span>
 					{t('gym.routine.start')}
 				</button>
+				{#if isOwner}
+					<a
+						class="btn btn-secondary"
+						href={`/gym/routines/${routineId}/edit`}
+						data-testid="routine-edit"
+					>
+						<span class="material-symbols" aria-hidden="true">edit</span>
+						{t('gym.edit')}
+					</a>
+				{/if}
 				<button
 					class="btn btn-danger"
 					onclick={() => (confirmingDelete = true)}

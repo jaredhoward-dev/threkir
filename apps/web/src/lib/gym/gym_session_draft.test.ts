@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import type { JsonObject } from '../types';
 import type { StepOutcome } from './gym_session_types';
 import {
+	draftFitsSteps,
 	GYM_SESSION_DRAFT_KEY,
 	draftLoggedCount,
 	draftMetadata,
@@ -225,4 +226,22 @@ test('both metadata builders are assignable to the jsonb column they are written
 	const stripped: JsonObject = stripSessionDraft(built);
 	assert.equal(GYM_SESSION_DRAFT_KEY in built, true);
 	assert.equal(GYM_SESSION_DRAFT_KEY in stripped, false);
+});
+
+test('a draft resumes only while its logged sets still line up with the steps', () => {
+	const steps = (...names: string[]) => names.map((exerciseKey) => ({ exerciseKey }));
+	const meta = draftMetadata('r1', [logged(5), { kind: 'skipped' }, logged(8)], 3, 'now');
+	const sets = [{ exercise_name: 'Squat' }, { exercise_name: ' Row ' }];
+
+	assert.equal(draftFitsSteps(meta, sets, steps('squat', 'squat', 'row', 'curl')), true);
+	assert.equal(draftFitsSteps(meta, sets, steps('squat', 'squat', 'squat', 'row')), false, 'a set was added');
+	assert.equal(draftFitsSteps(meta, sets, steps('row', 'squat', 'squat')), false, 'reordered');
+	assert.equal(draftFitsSteps(meta, sets, steps('squat', 'squat')), false, 'the logged step was removed');
+	assert.equal(
+		draftFitsSteps(meta, [...sets, { exercise_name: 'Curl' }], steps('squat', 'squat', 'row', 'curl')),
+		true,
+		'a set left by a rewind is past the snapshot',
+	);
+	assert.equal(draftFitsSteps(meta, [], steps('curl', 'curl', 'curl')), true, 'nothing logged to misplace');
+	assert.equal(draftFitsSteps({ routine_id: 'r1' }, sets, steps('curl')), true, 'not a draft');
 });

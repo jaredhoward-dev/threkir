@@ -7,6 +7,8 @@
 	import {
 		fetchGymRoutineDetail,
 		fetchGymSessionDraft,
+		fetchGymWorkoutWithSets,
+		updateGymWorkout,
 		fetchExerciseSetHistoryBatch,
 		type GymRoutineDetail,
 		type GymWorkout,
@@ -14,6 +16,8 @@
 	import { expandRoutineSteps, type RoutineStep, type PlannedRoutine } from '#lib/gym/gym_routine.ts';
 	import { nextPrescription } from '#lib/gym/gym_progression.ts';
 	import { lastSessionSets, progressionParamsWithStreak } from '#lib/gym/progression_prefill.ts';
+	import { draftFitsSteps, draftLoggedCount, stripSessionDraft } from '#lib/gym/gym_session_draft.ts';
+	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { normaliseExerciseName } from '#lib/gym/gym_prs.ts';
 	import GymSessionRunner from '#lib/components/GymSessionRunner.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -24,6 +28,10 @@
 	let detail = $state<GymRoutineDetail | null>(null);
 	let steps = $state<RoutineStep[]>([]);
 	let draft = $state<GymWorkout | null>(null);
+	/// A draft logged against the routine as it was before an edit. Resuming it
+	/// would move its sets to other exercises, so it is offered as it stands.
+	let outdatedDraft = $state<GymWorkout | null>(null);
+	let savingDraft = $state(false);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 
@@ -66,9 +74,39 @@
 			// A refresh lands back on this URL, so an in-flight draft for this
 			// routine is resumed rather than started over — which also stops a
 			// second draft row forking off the first (decisions.md § 483).
-			draft = await fetchGymSessionDraft(routineId);
+			const found = await fetchGymSessionDraft(routineId);
+			outdatedDraft = null;
+			draft = null;
+			if (found) {
+				try {
+					const logged = await fetchGymWorkoutWithSets(found.id);
+					if (!logged) throw new Error('draft sets unavailable');
+					if (draftFitsSteps(found.metadata, logged.sets, steps)) draft = found;
+					else outdatedDraft = found;
+				} catch (e) {
+					// Resuming unchecked could rewrite the logged sets, and starting
+					// over would fork a second draft.
+					loadError = errorCopy(e, t, 'gym/session/[routineId]: draft check');
+				}
+			}
 		}
 		loading = false;
+	}
+
+	async function saveOutdatedDraft() {
+		if (!outdatedDraft || savingDraft) return;
+		savingDraft = true;
+		try {
+			await updateGymWorkout(outdatedDraft.id, {
+				metadata: stripSessionDraft(outdatedDraft.metadata),
+			});
+			await goto(`/gym/${outdatedDraft.id}`);
+		} catch (e) {
+			console.error('gym draft save-as-is failed', e);
+			showToast(t('gym.session.saveFailed'), 'error');
+		} finally {
+			savingDraft = false;
+		}
 	}
 
 	// P4: for each exercise carrying a progression scheme, suggest the next
@@ -169,6 +207,25 @@
 		</div>
 	{:else if !detail}
 		<p class="not-found">{t('gym.routine.notFound')}</p>
+	{:else if outdatedDraft}
+		<div class="not-found" role="alert" data-testid="session-draft-outdated">
+			<p><strong>{t('gym.draft.routineChangedTitle')}</strong></p>
+			<p>
+				{t('gym.draft.body', {
+					title: detail.routine.title,
+					sets: draftLoggedCount(outdatedDraft.metadata),
+				})}
+				{t('gym.draft.routineChangedBody')}
+			</p>
+			<button
+				class="btn btn-primary"
+				onclick={saveOutdatedDraft}
+				disabled={savingDraft}
+				data-testid="session-draft-save-as-is"
+			>
+				{t('gym.draft.saveAsIs')}
+			</button>
+		</div>
 	{:else if steps.length === 0}
 		<p class="not-found">{t('gym.review.empty')}</p>
 	{:else}

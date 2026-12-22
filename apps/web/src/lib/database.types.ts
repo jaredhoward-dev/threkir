@@ -11152,6 +11152,17 @@ export type Database = {
           started_at: string
         }[]
       }
+      save_gym_routine: {
+        Args: {
+          p_expected_last_modified_at: string
+          p_id: string
+          payload: Json
+        }
+        Returns: {
+          last_modified_at: string
+          status: string
+        }[]
+      }
       save_session_plan: {
         Args: { p_expected_updated_at: string; p_id: string; payload: Json }
         Returns: {

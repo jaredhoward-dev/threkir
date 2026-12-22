@@ -1,21 +1,39 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
-	import { createGymRoutine, type GymRoutineInput } from '#lib/core/data.ts';
-	import { namesAnExercise, normaliseExerciseName } from '#lib/gym/gym_prs.ts';
+	import { tick, untrack } from 'svelte';
+	import {
+		createGymRoutine,
+		fetchGymRoutineDetail,
+		updateGymRoutine,
+		type GymRoutineDetail,
+		type GymRoutineInput,
+	} from '#lib/core/data.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import MetricLabel from '#lib/components/MetricLabel.svelte';
 	import { metricName } from '#lib/metrics/metric_name.ts';
-	import { parseWeight, weightInputValue, weightUnitLabel } from '#lib/format/units.svelte.ts';
+	import { getWeightUnit, parseWeight, weightInputValue, weightUnitLabel } from '#lib/format/units.svelte.ts';
 	import type { PrefillExercise } from '#lib/gym/gym_routine.ts';
-	import { assignSupersetGroups } from '#lib/gym/routine_editor_build.ts';
-	import { floatOrNull, intOrNull } from '#lib/gym/numeric_input.ts';
+	import {
+		buildRoutineExercises,
+		editExercisesFrom,
+		emptyExercise,
+		emptySet,
+		exercisesSnapshot,
+		moveExercise,
+		percentTarget,
+		reshowWeights,
+		routineProblem,
+		type EditExercise,
+		type WeightFormat,
+	} from '#lib/gym/routine_edit.ts';
 	import type { GymExerciseModality, GymProgressionScheme, GymSetType } from '#lib/types.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
-	import type { JsonObject } from '#lib/types.ts';
 
 	interface Props {
+		/// The saved routine to edit; absent, the form creates one. Only its author
+		/// may save it, so the caller checks that before mounting the form.
+		existing?: GymRoutineDetail | null;
 		/// Optional in-memory blocks to seed the editor with (e.g. the output of
 		/// routineFromWorkout for a "Save as routine" promotion). When absent the
 		/// editor opens with one empty block.
@@ -24,45 +42,20 @@
 		/// Distinct exercise names from the user's history, for autocomplete.
 		suggestions?: string[];
 		oncreated?: (id: string) => void;
+		onupdated?: () => void;
 		oncancel: () => void;
 	}
 
 	let {
+		existing = null,
 		seedExercises = null,
 		seedTitle = '',
 		suggestions = [],
 		oncreated,
+		onupdated,
 		oncancel,
 	}: Props = $props();
 	const uid = $props.id();
-
-	// The numeric fields bind to `<input type="number">`, whose bind:value coerces
-	// to a number at runtime even though we seed them with '' (see apps/web/CLAUDE.md);
-	// typing them `string | number` keeps the boundary honest.
-	type EditSet = {
-		setType: GymSetType;
-		reps: string | number;
-		repsMax: string | number;
-		weight: string | number;
-		rest: string | number;
-		duration: string | number;
-		distance: string | number;
-		rpe: string | number;
-	};
-	type EditExercise = {
-		name: string;
-		modality: GymExerciseModality;
-		progression: GymProgressionScheme;
-		incrementKg: string | number;
-		percent: string | number;
-		oneRm: string | number;
-		targetRpe: string | number;
-		/// Brackets this exercise into a superset with the one below it; a run of
-		/// flagged exercises forms one group at build time.
-		supersetWithNext: boolean;
-		advancedOpen: boolean;
-		sets: EditSet[];
-	};
 
 	const SET_TYPES: GymSetType[] = ['warmup', 'working', 'dropset', 'amrap', 'failure', 'backoff'];
 	const MODALITIES: GymExerciseModality[] = ['weight_reps', 'time', 'distance', 'bodyweight_reps'];
@@ -75,35 +68,9 @@
 		'rpe_autoreg',
 	];
 
-	function emptySet(): EditSet {
-		return {
-			setType: 'working',
-			reps: '',
-			repsMax: '',
-			weight: '',
-			rest: '',
-			duration: '',
-			distance: '',
-			rpe: '',
-		};
-	}
+	const weightFormat: WeightFormat = { show: weightInputValue, parse: parseWeight };
 
-	function emptyExercise(): EditExercise {
-		return {
-			name: '',
-			modality: 'weight_reps',
-			progression: 'none',
-			incrementKg: '',
-			percent: '',
-			oneRm: '',
-			targetRpe: '',
-			supersetWithNext: false,
-			advancedOpen: false,
-			sets: [emptySet()],
-		};
-	}
-
-	function initExercises(src: PrefillExercise[] | null): EditExercise[] {
+	function fromSeed(src: PrefillExercise[] | null): EditExercise[] {
 		if (!src || src.length === 0) return [emptyExercise()];
 		return src.map((ex) => ({
 			...emptyExercise(),
@@ -115,18 +82,53 @@
 		}));
 	}
 
-	const seed = untrack(() => seedExercises);
-	let title = $state(untrack(() => seedTitle));
-	let exercises = $state<EditExercise[]>(initExercises(seed));
-	let notes = $state('');
+	function formFrom(detail: GymRoutineDetail) {
+		return {
+			title: detail.routine.title,
+			notes: detail.routine.notes ?? '',
+			exercises: editExercisesFrom(detail.exercises, weightFormat),
+		};
+	}
+
+	const initial = untrack(() =>
+		existing
+			? formFrom(existing)
+			: { title: seedTitle, notes: '', exercises: fromSeed(seedExercises) },
+	);
+	let title = $state(initial.title);
+	let exercises = $state<EditExercise[]>(initial.exercises);
+	let notes = $state(initial.notes);
 	let saving = $state(false);
 	let error = $state('');
 
-	const dirty = trackDirty(() => ({
-		title,
-		notes,
-		exercises: exercises.map((ex) => ({ ...ex, sets: ex.sets.map((s) => ({ ...s })) })),
-	}));
+	/// The version this form was filled from, which a save has to still find.
+	let baseModifiedAt = untrack(() => existing?.routine.last_modified_at ?? null);
+	/// A save found the routine changed or deleted meanwhile. Nothing was written
+	/// and the form keeps everything typed until the reader picks a way out.
+	let conflict = $state<{ kind: 'changed'; lastModifiedAt: string } | { kind: 'gone' } | null>(null);
+	let moveNotice = $state('');
+	let form = $state<HTMLElement | null>(null);
+
+	const dirty = trackDirty(() => ({ title, notes, exercises: exercisesSnapshot(exercises) }));
+
+	$effect(() => {
+		getWeightUnit();
+		untrack(() => reshowWeights(exercises, weightFormat));
+	});
+
+	async function move(from: number, by: -1 | 1) {
+		const to = from + by;
+		if (to < 0 || to >= exercises.length) return;
+		exercises = moveExercise(exercises, from, to);
+		moveNotice = t('gym.routine.editor.moved', { position: to + 1, total: exercises.length });
+		await tick();
+		// The rows are drawn by index, so the focus has to follow the exercise; at
+		// either end the button just used is disabled and would drop it.
+		const row = form?.querySelectorAll('[data-testid="routine-exercise"]')[to];
+		const buttons = [...(row?.querySelectorAll<HTMLButtonElement>('[data-move]') ?? [])];
+		(buttons.find((b) => b.dataset.move === String(by) && !b.disabled) ??
+			buttons.find((b) => !b.disabled))?.focus();
+	}
 
 	function addExercise() {
 		exercises = [...exercises, emptyExercise()];
@@ -153,58 +155,32 @@
 		return t(`gym.routine.progression.${s}`);
 	}
 
-	function progressionParams(ex: EditExercise): JsonObject {
-		const params: JsonObject = {};
-		const inc = floatOrNull(ex.incrementKg);
-		if (inc != null) params.incrementKg = parseWeight(ex.incrementKg);
-		if (ex.progression === 'percent_cycle') {
-			const pct = floatOrNull(ex.percent);
-			const oneRm = floatOrNull(ex.oneRm);
-			if (pct != null) params.percent = pct / 100;
-			if (oneRm != null) params.oneRmKg = parseWeight(ex.oneRm);
-		}
-		if (ex.progression === 'rpe_autoreg') {
-			const rpe = floatOrNull(ex.targetRpe);
-			if (rpe != null) params.targetRpe = rpe;
-		}
-		return params;
+	async function keepMine() {
+		if (conflict?.kind !== 'changed') return;
+		baseModifiedAt = conflict.lastModifiedAt;
+		await save();
 	}
 
-	function buildInput(): GymRoutineInput | null {
-		// Drop blank-named exercises first so superset linking only sees real
-		// rows (a blank row between two flagged blocks must not bridge them).
-		// Blank on the KEY: gym_routine_exercises.exercise_key carries
-		// `length(...) between 1 and 120`, so a name the canonical fold empties
-		// but JS trim() does not reaches the user as an unactionable 23514.
-		const named = exercises.filter((e) => namesAnExercise(e.name));
-		if (named.length === 0) return null;
-		const groups = assignSupersetGroups(named.map((e) => e.supersetWithNext));
-
-		const built: GymRoutineInput['exercises'] = named.map((ex, i) => {
-			const isRepModality = ex.modality === 'weight_reps' || ex.modality === 'bodyweight_reps';
-			return {
-				exercise_name: ex.name.trim(),
-				exercise_key: normaliseExerciseName(ex.name.trim()),
-				position: i,
-				superset_group: groups[i].supersetGroup,
-				superset_order: groups[i].supersetOrder,
-				modality: ex.modality,
-				progression: ex.progression,
-				progression_params: progressionParams(ex),
-				sets: ex.sets.map((s, si) => ({
-					set_index: si,
-					set_type: s.setType,
-					target_reps_min: isRepModality ? intOrNull(s.reps) : null,
-					target_reps_max: isRepModality ? intOrNull(s.repsMax) : null,
-					target_weight_kg: ex.modality === 'weight_reps' ? parseWeight(s.weight) : null,
-					target_rpe: floatOrNull(s.rpe),
-					rest_s: intOrNull(s.rest),
-					target_duration_s: ex.modality === 'time' ? intOrNull(s.duration) : null,
-					target_distance_m: ex.modality === 'distance' ? floatOrNull(s.distance) : null,
-				})),
-			};
-		});
-		return { title: title.trim(), notes: notes.trim() || null, exercises: built };
+	async function loadLatest() {
+		if (!existing || saving) return;
+		saving = true;
+		try {
+			const latest = await fetchGymRoutineDetail(existing.routine.id);
+			if (!latest) {
+				conflict = { kind: 'gone' };
+				return;
+			}
+			({ title, notes, exercises } = formFrom(latest));
+			baseModifiedAt = latest.routine.last_modified_at;
+			conflict = null;
+			error = '';
+			dirty.rebaseline();
+		} catch (e) {
+			console.error('routine reload failed', e);
+			showToast(t('session.loadLatestFailed'), 'error');
+		} finally {
+			saving = false;
+		}
 	}
 
 	async function save() {
@@ -212,18 +188,45 @@
 			error = t('gym.routine.editor.needTitle');
 			return;
 		}
-		const input = buildInput();
-		if (!input) {
-			error = t('gym.routine.editor.needExercise');
+		const problem = routineProblem(exercises);
+		if (problem) {
+			error = t(`gym.routine.editor.${problem}`);
 			return;
 		}
 		error = '';
+		// Writing an untouched form would move the routine's version under every
+		// other open copy for no change.
+		if (existing && conflict === null && !dirty.isDirty()) {
+			onupdated?.();
+			return;
+		}
+		const input: GymRoutineInput = {
+			title: title.trim(),
+			notes: notes.trim() || null,
+			exercises: buildRoutineExercises(exercises, weightFormat),
+		};
 		saving = true;
 		try {
-			const routine = await createGymRoutine(input);
-			showToast(t('gym.routine.created'));
-			dirty.rebaseline();
-			oncreated?.(routine.id);
+			if (existing && baseModifiedAt !== null && conflict?.kind !== 'gone') {
+				const result = await updateGymRoutine(existing.routine.id, baseModifiedAt, input);
+				if (result.status === 'changed') {
+					conflict = { kind: 'changed', lastModifiedAt: result.lastModifiedAt };
+					return;
+				}
+				if (result.status === 'gone') {
+					conflict = { kind: 'gone' };
+					return;
+				}
+				conflict = null;
+				showToast(t('gym.routine.created'));
+				dirty.rebaseline();
+				onupdated?.();
+			} else {
+				const routine = await createGymRoutine(input);
+				showToast(t('gym.routine.created'));
+				dirty.rebaseline();
+				oncreated?.(routine.id);
+			}
 		} catch (e) {
 			console.error('routine save failed', e);
 			error = t('gym.routine.saveFailed');
@@ -241,7 +244,16 @@
 
 <UnsavedChangesGuard isDirty={dirty.isDirty} />
 
-<div class="editor-form routine-editor">
+<div class="editor-form routine-editor" bind:this={form}>
+	{#if existing}
+		<p class="edit-note" data-testid="routine-edit-note">
+			{t('gym.routine.editor.loggedKept')}
+			{#if existing.routine.club_id || existing.routine.is_public_template}
+				{t('gym.routine.editor.sharedNote')}
+			{/if}
+		</p>
+	{/if}
+	<p class="visually-hidden" role="status">{moveNotice}</p>
 	<div class="field">
 		<label>
 			<span class="section-label">{t('gym.routine.editor.titleLabel')}</span>
@@ -249,6 +261,7 @@
 				class="text-input"
 				type="text"
 				bind:value={title}
+				maxlength="120"
 				placeholder={t('gym.routine.editor.titlePlaceholder')}
 				data-testid="routine-title"
 				aria-describedby="{uid}-title-hint"
@@ -258,18 +271,41 @@
 	</div>
 
 	{#each exercises as ex, ei (ei)}
-		<div class="exercise-block item-card">
+		<div class="exercise-block item-card" data-testid="routine-exercise">
 			<div class="exercise-head">
 				<input
 					class="text-input"
 					type="text"
 					list="routine-exercise-names"
+					maxlength="120"
 					bind:value={exercises[ei].name}
 					placeholder={t('gym.editor.exercisePlaceholder')}
 					aria-label={t('gym.editor.exercisePlaceholder')}
 					data-testid="routine-exercise-name"
 					aria-describedby="{uid}-exercise-hint"
 				/>
+				<button
+					class="icon-btn"
+					type="button"
+					data-move="-1"
+					onclick={() => move(ei, -1)}
+					disabled={ei === 0}
+					aria-label={t('gym.routine.editor.moveUp')}
+					data-testid="routine-move-up"
+				>
+					<span class="material-symbols" aria-hidden="true">arrow_upward</span>
+				</button>
+				<button
+					class="icon-btn"
+					type="button"
+					data-move="1"
+					onclick={() => move(ei, 1)}
+					disabled={ei === exercises.length - 1}
+					aria-label={t('gym.routine.editor.moveDown')}
+					data-testid="routine-move-down"
+				>
+					<span class="material-symbols" aria-hidden="true">arrow_downward</span>
+				</button>
 				<button
 					class="icon-btn"
 					type="button"
@@ -322,7 +358,7 @@
 					<span></span>
 				</div>
 
-				{#each ex.sets as _set, si (si)}
+				{#each ex.sets as set, si (si)}
 					<div class="set-row" class:wr={ex.modality === 'weight_reps'}>
 						<select
 							class="text-input"
@@ -392,6 +428,7 @@
 								min="0"
 								step="0.5"
 								bind:value={exercises[ei].sets[si].weight}
+								placeholder={percentTarget(set) == null ? '' : `${percentTarget(set)}%`}
 								aria-label={t('gym.routine.targetWeight', { unit: weightUnitLabel() })}
 								data-testid="routine-set-weight"
 								aria-describedby="{uid}-set-hint"
@@ -584,26 +621,68 @@
 
 	<label class="field">
 		<span class="section-label">{t('gym.routine.editor.notesLabel')}</span>
-		<textarea class="text-input" rows="2" bind:value={notes}></textarea>
+		<textarea
+			class="text-input"
+			rows="2"
+			maxlength="1000"
+			bind:value={notes}
+			data-testid="routine-notes"
+		></textarea>
 	</label>
 
 	{#if error}
 		<p class="form-error" role="alert">{error}</p>
 	{/if}
 
+	{#if conflict}
+		<div class="conflict" role="alert" data-testid="routine-conflict">
+			<strong>
+				{conflict.kind === 'changed'
+					? t('gym.routine.editor.changedTitle')
+					: t('gym.routine.editor.goneTitle')}
+			</strong>
+			<p>
+				{conflict.kind === 'changed'
+					? t('gym.routine.editor.changedBody')
+					: t('gym.routine.editor.goneBody')}
+			</p>
+		</div>
+	{/if}
+
 	<div class="actions">
 		<button class="btn btn-outline" type="button" onclick={oncancel} disabled={saving}>
 			{t('gym.routine.editor.cancel')}
 		</button>
-		<button
-			class="btn btn-primary"
-			type="button"
-			onclick={save}
-			disabled={saving}
-			data-testid="routine-save"
-		>
-			{t('gym.routine.editor.save')}
-		</button>
+		{#if conflict?.kind === 'changed'}
+			<button
+				class="btn btn-outline"
+				type="button"
+				onclick={loadLatest}
+				disabled={saving}
+				data-testid="routine-load-latest"
+			>
+				{t('session.loadLatest')}
+			</button>
+			<button
+				class="btn btn-primary"
+				type="button"
+				onclick={keepMine}
+				disabled={saving}
+				data-testid="routine-keep-mine"
+			>
+				{t('session.keepMine')}
+			</button>
+		{:else}
+			<button
+				class="btn btn-primary"
+				type="button"
+				onclick={save}
+				disabled={saving}
+				data-testid="routine-save"
+			>
+				{conflict ? t('gym.routine.editor.saveAsNew') : t('gym.routine.editor.save')}
+			</button>
+		{/if}
 	</div>
 </div>
 
@@ -767,7 +846,30 @@
 		outline-offset: 1px;
 	}
 
+	.icon-btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.edit-note {
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--color-text-secondary);
+	}
+	.conflict {
+		padding: var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-bg-secondary);
+	}
+	.conflict p {
+		margin: var(--space-xs) 0 0;
+		color: var(--color-text-secondary);
+		font-size: 0.9rem;
+	}
+
 	.actions {
+		flex-wrap: wrap;
 		padding-top: var(--space-md);
 		border-top: 1px solid var(--color-border);
 	}
