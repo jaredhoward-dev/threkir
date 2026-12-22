@@ -27481,6 +27481,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailDeletedElsewhereTitle => 'Eliminada noutro dispositivo';
 
   @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Não foi possível verificar a gravação desta corrida. Nada mudou. Ligue-se à Internet e toque novamente em «Manter esta corrida».';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'A corrida será guardada novamente, mas o mapa foi eliminado e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'A corrida será guardada novamente, mas o gráfico de frequência cardíaca foi eliminado e não pode ser recuperado.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.';
 
@@ -54951,6 +54963,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailDeletedElsewhereTitle => 'Excluída em outro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Não foi possível verificar a gravação desta corrida. Nada mudou. Conecte-se à internet e toque de novo em “Manter esta corrida”.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'A corrida será salva de novo, mas o mapa foi excluído e não pode ser recuperado.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'A corrida será salva de novo, mas o gráfico de frequência cardíaca foi excluído e não pode ser recuperado.';
 
   @override
   String get runDetailDeletedElsewhereBody =>

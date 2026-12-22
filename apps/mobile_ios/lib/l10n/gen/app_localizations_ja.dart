@@ -25530,6 +25530,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailDeletedElsewhereTitle => '別のデバイスで削除されました';
 
   @override
+  String get runDetailDeletedElsewhereUnread =>
+      'このランの記録を確認できませんでした。何も変更されていません。オンラインにして、もう一度「このランを残す」をタップしてください。';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'ランはもう一度保存されますが、地図は削除されているため元に戻せません。';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'ランはもう一度保存されますが、心拍数のグラフは削除されているため元に戻せません。';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'ここで行った変更がまだ保存されていなかったため、このスマートフォンにランを残しました。残すと、アカウントにもう一度保存されます。';
 

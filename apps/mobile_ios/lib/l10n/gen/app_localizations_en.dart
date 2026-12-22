@@ -27154,6 +27154,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailDeletedElsewhereTitle => 'Deleted on another device';
 
   @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Couldn\'t check this run\'s recording. Nothing has changed. Go online and tap Keep this run again.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'The run will be saved again, but its map was deleted and can\'t be brought back.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.';
 

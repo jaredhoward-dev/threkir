@@ -42293,6 +42293,24 @@ abstract class AppLocalizations {
   /// **'Deleted on another device'**
   String get runDetailDeletedElsewhereTitle;
 
+  /// Banner after Keep this run, when the phone does not hold the run's GPS trace or heart rate and could not reach the server to read them. The run stays as it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check this run\'s recording. Nothing has changed. Go online and tap Keep this run again.'**
+  String get runDetailDeletedElsewhereUnread;
+
+  /// Banner after Keep this run, when the GPS trace was deleted from the server with the run.
+  ///
+  /// In en, this message translates to:
+  /// **'The run will be saved again, but its map was deleted and can\'t be brought back.'**
+  String get runDetailDeletedElsewhereMapGone;
+
+  /// Banner after Keep this run on an indoor run, when its heart rate recording was deleted from the server with the run.
+  ///
+  /// In en, this message translates to:
+  /// **'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.'**
+  String get runDetailDeletedElsewhereHrGone;
+
   /// Body of that card. Says why the run is still on this phone and what the Keep button does.
   ///
   /// In en, this message translates to:

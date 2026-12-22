@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/local_run_store.dart';
 import '../lib/missing_run_pull.dart';
 import '../lib/preferences.dart';
+import '../lib/sync_service.dart' show drainPendingDeletes;
 
 const _me = 'me';
 final _at = DateTime.utc(2026, 12, 20, 9);
@@ -39,6 +40,10 @@ class _Server extends ApiClient {
   Future<void> Function()? onOwners;
   final List<DateTime?> asked = [];
   int ownerReads = 0;
+  Future<void> Function()? onDelete;
+
+  @override
+  Future<void> deleteRunById(String runId) async => onDelete?.call();
 
   @override
   String? get userId => session;
@@ -240,6 +245,29 @@ void main() {
     expect(prefs.runDeletionsCursor, isNull);
   });
 
+  test('a copy whose file cannot be removed stays known, and goes next time',
+      () async {
+    await store.saveManyFromRemote([_run('stuck'), _run('gone')]);
+    final remove = store.removeRunFile;
+    store.removeRunFile = (f) => f.path.contains('stuck')
+        ? throw const FileSystemException('busy')
+        : remove(f);
+    final api = _Server(deleted: {'stuck': _at, 'gone': _at});
+
+    await expectLater(dropRunsDeletedElsewhere(api, store, prefs),
+        throwsA(isA<FileSystemException>()));
+    expect(prefs.runDeletionsCursor, isNull);
+    expect(heldBy(store), {'stuck'});
+    final restarted = await open();
+    expect(restarted.unsyncedRuns, isEmpty,
+        reason: 'read back as never sent, it would be pushed again');
+
+    store.removeRunFile = remove;
+    await dropRunsDeletedElsewhere(api, store, prefs);
+    expect(heldBy(store), isEmpty);
+    expect(heldBy(await open()), isEmpty);
+  });
+
   test('a sign-out forgets the cursor with the runs cursor', () async {
     await prefs.setRunDeletionsCursor(_at);
     await prefs.resetAccountScopedPrefs();
@@ -305,6 +333,36 @@ void main() {
       expect(out.parked, {'bg'});
     });
 
+    test('goes without asking when this phone was told to delete it too',
+        () async {
+      await store.markPendingRemoteDelete('edited', ownerUserId: _me);
+      final out = await dropRunsDeletedElsewhere(
+          _Server(deleted: {'edited': _at}), store, prefs);
+      expect(out.dropped, {'edited'});
+      expect(heldBy(store), isEmpty);
+      expect(store.pendingRemoteDeleteIds, isEmpty);
+    });
+
+    test('Keep withdraws a delete queued on this phone', () async {
+      await store.parkDeletedElsewhere('edited');
+      await store.markPendingRemoteDelete('edited', ownerUserId: _me);
+      await store.keepDeletedElsewhere('edited');
+
+      final again = await open();
+      await drainPendingDeletes(_Server(), again);
+      expect(again.pendingRemoteDeleteIds, isEmpty);
+      expect(again.unsyncedRuns.single.id, 'edited');
+    });
+
+    test('Keep holds while that delete is already on its way', () async {
+      await store.parkDeletedElsewhere('edited');
+      await store.markPendingRemoteDelete('edited', ownerUserId: _me);
+      final api = _Server()
+        ..onDelete = () async => store.keepDeletedElsewhere('edited');
+      await drainPendingDeletes(api, store);
+      expect(store.unsyncedRuns.single.id, 'edited');
+    });
+
     test('editing it again does not answer for the runner', () async {
       await store.parkDeletedElsewhere('edited');
       await rename('edited');
@@ -317,7 +375,7 @@ void main() {
       await store.saveManyFromRemote(
           [_run('cloud', metadata: {MetadataKeys.trackUrl: 'me/cloud.json.gz'})]);
       await store.parkDeletedElsewhere('cloud');
-      await store.keepDeletedElsewhere('cloud', trackGone: true);
+      await store.keepDeletedElsewhere('cloud', filesGone: {MetadataKeys.trackUrl});
 
       final again = await open();
       expect(again.unsyncedRuns.single.id, 'cloud');

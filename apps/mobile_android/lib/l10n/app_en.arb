@@ -35282,6 +35282,18 @@
   "@runDetailDeletedElsewhereTitle": {
     "description": "Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row."
   },
+  "runDetailDeletedElsewhereUnread": "Couldn't check this run's recording. Nothing has changed. Go online and tap Keep this run again.",
+  "@runDetailDeletedElsewhereUnread": {
+    "description": "Banner after Keep this run, when the phone does not hold the run's GPS trace or heart rate and could not reach the server to read them. The run stays as it was."
+  },
+  "runDetailDeletedElsewhereMapGone": "The run will be saved again, but its map was deleted and can't be brought back.",
+  "@runDetailDeletedElsewhereMapGone": {
+    "description": "Banner after Keep this run, when the GPS trace was deleted from the server with the run."
+  },
+  "runDetailDeletedElsewhereHrGone": "The run will be saved again, but its heart rate chart was deleted and can't be brought back.",
+  "@runDetailDeletedElsewhereHrGone": {
+    "description": "Banner after Keep this run on an indoor run, when its heart rate recording was deleted from the server with the run."
+  },
   "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
   "@runDetailDeletedElsewhereBody": {
     "description": "Body of that card. Says why the run is still on this phone and what the Keep button does."

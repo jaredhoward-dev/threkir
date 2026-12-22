@@ -27541,6 +27541,18 @@ class AppLocalizationsFr extends AppLocalizations {
       'Supprimée sur un autre appareil';
 
   @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Impossible de vérifier l\'enregistrement de cette course. Rien n\'a changé. Connectez-vous à Internet et touchez à nouveau « Garder cette course ».';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'La course sera enregistrée à nouveau, mais sa carte a été supprimée et ne peut pas être récupérée.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'La course sera enregistrée à nouveau, mais son graphique de fréquence cardiaque a été supprimé et ne peut pas être récupéré.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Ce téléphone a gardé la course, car une modification faite ici n\'était pas encore enregistrée. Gardez-la pour l\'enregistrer à nouveau dans votre compte.';
 

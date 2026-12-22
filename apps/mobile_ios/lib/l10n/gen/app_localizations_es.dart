@@ -27455,6 +27455,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runDetailDeletedElsewhereTitle => 'Eliminada en otro dispositivo';
 
   @override
+  String get runDetailDeletedElsewhereUnread =>
+      'No se pudo comprobar la grabación de esta carrera. No ha cambiado nada. Conéctate y toca «Conservar esta carrera» de nuevo.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'La carrera se guardará de nuevo, pero su mapa se eliminó y no se puede recuperar.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'La carrera se guardará de nuevo, pero su gráfico de frecuencia cardíaca se eliminó y no se puede recuperar.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Este teléfono conservó la carrera porque un cambio que hiciste aquí aún no se había guardado. Consérvala para guardarla de nuevo en tu cuenta.';
 
