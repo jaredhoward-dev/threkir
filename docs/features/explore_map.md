@@ -133,14 +133,42 @@ its own measurements in `parks-map-first.spec.ts`.
 
 ### Web map pages (swept 2026-12-21, decisions § 3138)
 
-Every page that reaches a MapLibre map, read from each `+page.svelte`'s
-imports (dynamic ones too). `MAP_PAGES` in
-`apps/web/src/lib/map_control_stack_guard.test.ts` is this table: a page that
-shows a map and is not in it fails, as does an entry whose page no longer
-reaches the map it names, a stack with no seat spec and no reason, and a seat
-spec that stopped measuring. What a page still owes is the guard's `OWED`, each
-entry with the source line that shows it is still there, so a fix must drop
-its entry and nothing joins.
+Every page that reaches a MapLibre map. `MAP_PAGES` in
+`apps/web/src/lib/map_control_stack_guard.test.ts` is this table, and the
+guard derives it rather than trusting it:
+
+- **Which pages.** It starts at every `+page.svelte` and `+layout.svelte` and
+  follows their imports (static, dynamic, side-effect; `#lib/` and relative;
+  with or without the `.ts` / `.svelte.ts` ending) through components and
+  `.ts` modules alike, to every file that constructs a map; a type-only
+  import is not followed. A page or layout that reaches a map and is not in
+  the table fails, as does an entry that no longer reaches the map it names.
+  The one map no reader sees (the flyover video export's offscreen renderer)
+  is in `OFFSCREEN` with its reason.
+- **The seat.** A page with a stack names the spec that measures it, and the
+  rule is: one `test(` in that spec both opens the page (a `goto` whose path
+  matches the page's route, a `[param]` matching any one segment, the query
+  dropped, a constant path looked up) and measures that page's stack (the
+  stack's test id with `expectStackSeat(` or a measured foot), in its own
+  body or in a helper function it calls by name. The id and the call
+  appearing somewhere else in the spec do not count. A page reached only by
+  clicking through from another route needs its own `goto`, or says why it
+  is unmeasured.
+- **The corner.** No positioned block in a stack map's file is pinned into
+  the bottom end corner, the credit's and the stack's: a foot edge and an end
+  edge given any value but `auto` (a length, `0`, a custom property,
+  `calc()`), as `bottom` / `inset-block-end` / `right` / `inset-inline-end`
+  or through `inset`, `inset-block`, `inset-inline`. A block covering its
+  whole container, and one centred along the foot by `margin-inline: auto`,
+  are not in the corner. It reads one rule at a time, so a `position` set in
+  one rule and the edges in another (a media query) is not seen.
+- **What is owed.** `OWED` holds each remaining break with the source line
+  that shows it is still there, so a fix must drop its entry and nothing
+  joins.
+
+Each of the three has a self-test on constructed cases (a synthetic import
+graph, a synthetic spec, a list of declarations) beside the check on the
+tree.
 
 Columns: **On** is the shared part the page's map is built from. **Floats**
 is rule 3 (only the round stack over the map). **Seat** is rule 7 with the
@@ -151,7 +179,7 @@ that rule, so nothing is claimed.
 
 | Page | On | Floats (3) | Seat (7) | Bars (1) | Card / actions / primary (4-6) |
 |---|---|---|---|---|---|
-| `/explore` | `MapBrowsePage` template (`ParksMap` canvas) | met (guard): `MapSearchBar`, the stack and `MapSheet` only | met (e2e): `explore/map-first.spec.ts`, `explore/page.spec.ts`; under the Routes tab on a wide screen the map stands beside the list (issue #1642), where the sheet covers nothing | met (guard + e2e): `MapSheet` pads `--safe-area-bottom` | card and layers in the sheet; rules 5 and 6 not read |
+| `/explore` | `MapBrowsePage` template (`ParksMap` canvas) | met (guard): `MapSearchBar`, the stack and `MapSheet` only | met (e2e): `explore/page.spec.ts` (the guard's seat spec: it opens `/explore`), and `explore/map-first.spec.ts`, which reaches the Routes view from My routes; under the Routes tab on a wide screen the map stands beside the list (issue #1642), where the sheet covers nothing | met (guard + e2e): `MapSheet` pads `--safe-area-bottom` | card and layers in the sheet; rules 5 and 6 not read |
 | `/parks/[region]/[park]` | `ParkCoursesMap` on `MapControlStack` | met (e2e): only round buttons, Whole course in the stack once moved | met (e2e): `parks/parks-map-first.spec.ts`, its own measurement | met (guard): the picked card pads `--safe-area-bottom` | the picked card's two buttons and the website in the header's `ActionMenu` are issue #1631's first pass (`parks/parks-map-first.spec.ts`); not re-read |
 | `/parks/[region]/[park]/[course]` | `RunMap` given `courseJump`, the stack inside the map | met since this sweep: Whole course is the stack's round button, shown once the camera has left the whole course; the start and finish tags are markers on their points, not chrome | met (e2e): `parks/park-course-where-i-am.spec.ts`, and again with Whole course showing in `parks/park-course-pages.spec.ts` | n/a: the map is framed in the page, nothing fixed to the viewport foot | one filled button at a time (`class:btn-primary`, read in source); rule 5 not read |
 | `/routes/new` | `RouteBuilder` on the stack, `MapSearchBar` | met since this sweep for the corner: the keyboard hint is off the canvas (the panel's Tips & shortcuts list has the same shortcuts). Owed: the freehand status note and the routing note float over the canvas (kept, as the phone builder keeps its status pill) | met (e2e): `routes/builder.spec.ts`, which also checks nothing but the credit or the map is in the canvas's end corner | met (guard): no block is pinned to a stack map's bottom end corner | owed (rule 4): the "click anywhere to start" card and the routing error float over the canvas; rules 5 and 6 not read |
@@ -163,7 +191,7 @@ that rule, so nothing is claimed.
 | `/clubs/[slug]/events/[id]` | `CourseLinesMap` (course lines editor) | met (guard): the stack with its Whole course | met (e2e): `clubs/event-course-lines.spec.ts` | n/a: framed in the editor | not read |
 | `/clubs/[slug]/events/new`, `/clubs/[slug]` | `CourseLinesMap` through `EventEditor` | as above | not measured on these pages: the same editor is measured on the event page | n/a | not read |
 | `/routes/[id]` | `RunMap` (recorded track) and the `CoursePreview3D` dialog | the track map keeps MapLibre's group and `wholeViewControl` (a recorded track is not a tool map); no Replay, no chip | 3D dialog met (e2e): `routes/course-preview-3d.spec.ts`; the track map has no stack | n/a | owed (rule 6) in the 3D dialog: Play and Save video are both filled once a video is ready |
-| `/share/route/[id]` | the same two | as `/routes/[id]` | 3D dialog met (e2e), same spec | n/a | owed (rule 6): a signed-out reader sees two filled sign-up buttons (the ask under the stats and the card at the foot) |
+| `/share/route/[id]` | the same two | as `/routes/[id]` | 3D dialog not measured on this page: `routes/course-preview-3d.spec.ts` opens it here and never measures the stack (measured on `/routes/[id]`, in the one test that needs WebGL2); the track map has no stack | n/a | owed (rule 6): a signed-out reader sees two filled sign-up buttons (the ask under the stats and the card at the foot) |
 | `/runs/[id]` | `RunMap` (recorded track, `animatable`, pace colours) and the 3D dialog | owed: the labelled Replay button and the Pace colours chip float over the track | 3D dialog not measured on this page (measured on `/routes/[id]`); the track map has no stack | n/a | owed (rule 4), the worst left: the map-match pill with Re-match is pinned to the map's top start corner, where the Pace colours chip also sits, and the picked stretch's stats card to the bottom start corner, where Replay also sits, so each pair overlaps when both show (read from the CSS, not seen in a browser) |
 | `/races/[id]` | the `CoursePreview3D` dialog (the page's own course is a still `RouteTrackPreview`) | met (guard) in the dialog | not measured on this page (measured on `/routes/[id]`) | n/a | rule 6 as the dialog above; the page not read |
 | `/segments/[id]` | `RunMap` (recorded track) | MapLibre's group and `wholeViewControl`, kept; no Replay, no chip | no stack | n/a | not read |
