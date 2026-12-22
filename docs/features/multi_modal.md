@@ -1161,13 +1161,27 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > matched this — `showNutritionLogSheet` is a fullscreen dialog, never a
 > nav push.
 
+> **Status (meals first — web, 2026-12-22, #1694):** `/nutrition` shows the
+> rings, then all four meals whether or not they hold anything, then saved
+> meals and recipes, water, nutrients and the 7-day trend. Each meal has an
+> add button that opens the log panel on it. An empty meal offers up to two
+> **usual** foods (logged at that meal at least twice in 28 days) that add in
+> one tap to the viewed day. While its search is empty the panel lists foods
+> **eaten recently**, the chosen meal's first; one tap adds and the panel
+> stays open, with a count and Done. A repeat copies the last entry's figures,
+> its product and its "Estimate" mark (`repeatEntry`). Selecting a logged food
+> edits its name, meal and **amount**, a multiple of what was logged that
+> scales calories, macros and nutrients together (`foodEntryPatch`); deleting
+> keeps its undo. Both shortcuts read 28 days of the log and are left out when
+> that read fails.
+
 > **Status (meal templates — shipped web + mobile, 2026-06-20, migration
 > `20270219_001`, [decisions § 173](../architecture/decisions.md)):** the Nutrition mid-tier "saved meals
 > logged with one tap" item. A **`meal_templates` + `meal_template_items`**
 > pair (owner-scoped RLS; items mirror the `food_log` row shape) is the
 > nutrition twin of gym `gym_routines`. `/nutrition` gains a **"Save as meal"**
-> action (promotes the day's logged entries into a named template via
-> `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
+> action in each meal's menu (on web it promotes that one meal's logged
+> entries into a named template via `templateFromEntries`) + a **self-hiding Meal-templates section** (mirrors the
 > gym Routines section) that logs the whole meal with one tap
 > (`entriesFromTemplate` → `food_log` rows, slot resolving item → template-
 > default → log-time override) or deletes it behind `ConfirmDialog`. The
@@ -1183,7 +1197,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > the sum-into-one sibling of meal templates: logging a recipe writes a **single**
 > `food_log` row carrying each ingredient's macros × `quantity`, summed, ÷ a
 > `servings` count (so one serving = the per-serving macros under the recipe's
-> name). `/nutrition` gains a **"Save as recipe"** action (with a servings field) +
+> name). `/nutrition` gains a **"Save as recipe"** action (with a servings field; on web in
+> each meal's menu, taking that meal only) +
 > a self-hiding Recipes section. The `recipe.ts`↔`.dart` parity pair
 > (`recipeFromEntries` / `sumRecipe` / `logInputFromRecipe`) holds the arithmetic
 > (missing macro contributes 0, never poisons the sum; rounds to 0.1). Same
