@@ -19461,7 +19461,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String limitsServingsOutOfRange(String min, String max) {
-    return 'Introduza um número de doses entre $min e $max.';
+    return 'Introduza um número de porções entre $min e $max.';
   }
 
   @override

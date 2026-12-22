@@ -5421,11 +5421,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeDirectionReversed =>
-      'Dans l’autre sens. L’itinéraire enregistré ne change pas et la course compte toujours pour cet itinéraire.';
+      'Dans l\'autre sens. L\'itinéraire enregistré ne change pas et la course compte toujours pour cet itinéraire.';
 
   @override
   String get routeDirectionTimesLeftOut =>
-      'Les barrières et objectifs comptés depuis le départ sont omis, car ils valent pour le sens d’origine de l’itinéraire.';
+      'Les barrières et objectifs comptés depuis le départ sont omis, car ils valent pour le sens d\'origine de l\'itinéraire.';
 
   @override
   String routeDirectionReversedName(String name) {
@@ -16076,7 +16076,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeMarkerPendingHint =>
-      'Les repères venus du fichier pourront être modifiés une fois l’itinéraire synchronisé.';
+      'Les repères venus du fichier pourront être modifiés une fois l\'itinéraire synchronisé.';
 
   @override
   String get routeMarkerSnapToggle => 'Aligner sur le tracé de l\'itinéraire';
@@ -25624,7 +25624,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreLayerSegments => 'Segments';
 
   @override
-  String get exploreNothingShown => 'Rien d’affiché';
+  String get exploreNothingShown => 'Rien d\'affiché';
 
   @override
   String get exploreShowOnMap => 'Afficher sur la carte';
@@ -25700,7 +25700,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreEveryLayerOff =>
-      'Tous les calques sont désactivés. Activez-en un dans Filtres pour voir ce qu’il y a ici.';
+      'Tous les calques sont désactivés. Activez-en un dans Filtres pour voir ce qu\'il y a ici.';
 
   @override
   String get exploreLoadFailed => 'Impossible de charger ce qui est ici.';
