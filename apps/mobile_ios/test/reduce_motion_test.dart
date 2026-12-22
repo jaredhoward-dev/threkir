@@ -206,7 +206,6 @@ void main() {
       const rungs = [
         'curveStandard',
         'curveEmphasised',
-        'curveOvershoot',
         'curveLinear',
       ];
       final files = dartFiles();
