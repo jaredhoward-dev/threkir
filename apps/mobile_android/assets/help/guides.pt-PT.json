@@ -3751,7 +3751,11 @@
           },
           {
             "type": "p",
-            "text": "O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa-o e propõe **Abrir definições**. Se ainda não tiver dado acesso quando tocar em **INICIAR**, o telemóvel pode voltar a perguntar."
+            "text": "O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa-o e propõe **Abrir definições**. Se ainda não tiver respondido quando tocar em **INICIAR**, o telemóvel volta a perguntar."
+          },
+          {
+            "type": "p",
+            "text": "Se a localização estiver desligada ou bloqueada quando tocar em **INICIAR**, a app mostra **Começar sem GPS?** com três opções: **Gravar só o tempo** inicia uma corrida sem mapa, distância nem ritmo, **Abrir definições** permite resolver primeiro e **Cancelar** volta atrás. Enquanto o GPS ainda procura, pode começar de imediato, ou tocar em **Vai correr em interiores?** no ecrã de corrida para gravar uma corrida em interiores com o GPS desligado."
           }
         ]
       },
@@ -3766,23 +3770,23 @@
             "type": "steps",
             "items": [
               "No pedido, deixe **Precisa** selecionada e toque em **Enquanto estiver a utilizar a app**.",
-              "Antes da sua primeira corrida, a app mostra **Permitir sempre a localização**. Toque em **Abrir definições**.",
+              "No ecrã de corrida, toque na linha de aviso, que diz algo como **1 coisa limita esta corrida**. Por baixo de **Permitir sempre a localização**, toque em **Abrir definições**.",
               "Em **Autorizações**, toque em **Localização**, escolha **Permitir sempre** e depois volte à app."
             ]
           },
           {
             "type": "p",
-            "text": "Se tocar em **Iniciar mesmo assim**, a corrida é gravada normalmente enquanto a app estiver no ecrã. Com o ecrã desligado ou noutra app, o Android pode deixar de enviar a sua localização: o tempo continua a contar e nada do que já foi gravado se perde, mas a distância percorrida entretanto não é contabilizada. Quando isso acontece, ao voltar surge uma mensagem que começa por **A gravação da localização foi pausada enquanto esteve fora**, com um botão **Definições**."
+            "text": "Se saltar este passo, a corrida é gravada normalmente enquanto a app estiver no ecrã. Com o ecrã desligado ou noutra app, o Android pode deixar de enviar a sua localização: o tempo continua a contar e nada do que já foi gravado se perde, mas a distância percorrida entretanto não é contabilizada. Quando isso acontece, ao voltar surge uma mensagem que começa por **A gravação da localização foi pausada enquanto esteve fora**, com um botão **Definições**."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "O aviso antes de uma corrida aparece uma única vez. Só volta se tiver permitido o acesso sempre e esse acesso tiver sido retirado mais tarde, por exemplo quando o Android repõe as autorizações das apps que não abre há algum tempo."
+            "text": "Cada item dessa lista tem **Não voltar a lembrar**, que o esconde. O da localização sempre só volta se tiver permitido o acesso sempre e esse acesso tiver sido retirado mais tarde, por exemplo quando o Android repõe as autorizações das apps que não abre há algum tempo."
           },
           {
             "type": "list",
             "items": [
-              "Com **Aproximada**, a localização é demasiado imprecisa para medir uma corrida: verá **Localização aproximada — distância pausada** durante toda a corrida.",
+              "Com **Aproximada**, a localização é demasiado imprecisa para medir uma corrida: verá **Localização aproximada — distância pausada** durante toda a corrida. Antes de começar, o ecrã de corrida avisa que a localização exata está desativada, com **Permitir** ou **Abrir definições** para resolver.",
               "**Apenas desta vez** vale para a corrida que vai iniciar, e da próxima vez o telemóvel volta a perguntar.",
               "Com **Não permitir**, as corridas gravam apenas tempo e passos."
             ]
@@ -3815,7 +3819,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Alguns telemóveis Android (Samsung, Xiaomi, OnePlus e outros) põem as apps a dormir para poupar bateria, o que pode interromper a gravação de uma corrida longa com o ecrã desligado, mesmo com **Permitir sempre**. Antes da sua primeira corrida, a app mostra uma vez **Manter a gravação ativa em segundo plano**: toque em **Abrir definições** e exclua o Threkir da otimização da bateria. Se tocou em **Agora não**, abra a página da app nas definições do telemóvel, toque em **Bateria** e escolha **Sem restrições**. Os nomes variam um pouco de fabricante para fabricante."
+            "text": "Alguns telemóveis Android (Samsung, Xiaomi, OnePlus e outros) põem as apps a dormir para poupar bateria, o que pode interromper a gravação de uma corrida longa com o ecrã desligado, mesmo com **Permitir sempre**. A mesma lista no ecrã de corrida mostra **Manter a gravação ativa em segundo plano**: toque em **Abrir definições** e exclua o Threkir da otimização da bateria. Se tocou em **Não voltar a lembrar**, abra a página da app nas definições do telemóvel, toque em **Bateria** e escolha **Sem restrições**. Os nomes variam um pouco de fabricante para fabricante."
           }
         ]
       },
