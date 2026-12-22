@@ -23109,6 +23109,156 @@ abstract class AppLocalizations {
   /// **'Set a measured max heart rate, from a hard effort or a test, so your zones fit you.'**
   String get prefsHrMedicationSetMaxHr;
 
+  /// Tooltip on the date above the week strip; opens the month calendar
+  ///
+  /// In en, this message translates to:
+  /// **'Show the month'**
+  String get nutritionCalendarOpen;
+
+  /// Tooltip on the date while the month calendar is open
+  ///
+  /// In en, this message translates to:
+  /// **'Show the week'**
+  String get nutritionCalendarClose;
+
+  /// Line under the month calendar
+  ///
+  /// In en, this message translates to:
+  /// **'The bar under a day shows how much of your goal you ate.'**
+  String get nutritionCalendarKey;
+
+  /// Screen-reader name of a day with food in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, {n} kcal'**
+  String nutritionCalendarDayLogged(String date, String n);
+
+  /// Screen-reader name of a day with no food in the calendar
+  ///
+  /// In en, this message translates to:
+  /// **'{date}, nothing logged'**
+  String nutritionCalendarDayEmpty(String date);
+
+  /// Follows a large number: 1,600 kcal left
+  ///
+  /// In en, this message translates to:
+  /// **'kcal left'**
+  String get nutritionKcalLeftWord;
+
+  /// Follows a large number: 120 kcal over
+  ///
+  /// In en, this message translates to:
+  /// **'kcal over'**
+  String get nutritionKcalOverWord;
+
+  /// Follows a large number, when no goal is set: 1,050 kcal eaten
+  ///
+  /// In en, this message translates to:
+  /// **'kcal eaten'**
+  String get nutritionKcalEatenWord;
+
+  /// Button that shows or hides protein, carbs and fat
+  ///
+  /// In en, this message translates to:
+  /// **'Macros'**
+  String get nutritionMacrosToggle;
+
+  /// Label of the + button on a meal; meal is Breakfast, Lunch, Dinner or Snack
+  ///
+  /// In en, this message translates to:
+  /// **'Add food to {meal}'**
+  String nutritionAddToMeal(String meal);
+
+  /// Screen-reader label of a one-tap button for a food the runner often eats at this meal
+  ///
+  /// In en, this message translates to:
+  /// **'Add {item} to {meal}'**
+  String nutritionAddUsual(String item, String meal);
+
+  /// Message after a food is added in one tap; has an Undo button
+  ///
+  /// In en, this message translates to:
+  /// **'{item} added'**
+  String nutritionFoodAdded(String item);
+
+  /// Heading over the foods logged lately, in the add-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Eaten recently'**
+  String get nutritionRecentHeading;
+
+  /// Heading over saved meals and recipes, in the add-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Saved meals and recipes'**
+  String get nutritionSavedHeading;
+
+  /// Button that closes the add-food form after adding foods
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get nutritionAddDone;
+
+  /// Running count in the add-food form
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} food added} other{{n} foods added}}'**
+  String nutritionAddedCount(int n);
+
+  /// Title of the form that changes a logged food
+  ///
+  /// In en, this message translates to:
+  /// **'Edit food'**
+  String get nutritionEditTitle;
+
+  /// Button in the edit-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get nutritionEditSave;
+
+  /// Error in the edit-food form
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the change. Try again.'**
+  String get nutritionEditFailed;
+
+  /// Label of the control that scales a logged food's calories and macros
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get nutritionEditAmount;
+
+  /// Tooltip of the menu button on a meal card
+  ///
+  /// In en, this message translates to:
+  /// **'More for {meal}'**
+  String nutritionMealMenu(String meal);
+
+  /// Menu row that opens the meal's own page
+  ///
+  /// In en, this message translates to:
+  /// **'See details'**
+  String get nutritionMealSeeDetail;
+
+  /// Menu row that saves this meal's foods to log again in one tap
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a meal'**
+  String get nutritionMealSaveAsMeal;
+
+  /// Menu row that turns this meal's foods into a dish with servings
+  ///
+  /// In en, this message translates to:
+  /// **'Save as a recipe'**
+  String get nutritionMealSaveAsRecipe;
+
+  /// Heading of the part of the page under the meals
+  ///
+  /// In en, this message translates to:
+  /// **'Nutrients and trends'**
+  String get nutritionMoreHeading;
+
   /// No description provided for @nutritionEmptyTitle.
   ///
   /// In en, this message translates to:

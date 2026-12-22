@@ -18,6 +18,8 @@ class _FakeFoodApi extends ApiClient {
   Set<String> failedDeletes = const {};
 
   final productRefs = <String?>[];
+  final updates = <Map<String, Object?>>[];
+  final clears = <Set<String>>[];
   List<FoodLogRow> recent = const [];
 
   @override
@@ -39,6 +41,7 @@ class _FakeFoodApi extends ApiClient {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    bool isEstimate = false,
     bool isPublic = false,
     String? productRef,
     DateTime? lastModifiedAt,
@@ -46,7 +49,7 @@ class _FakeFoodApi extends ApiClient {
     calls.add('create:$id');
     productRefs.add(productRef);
     if (failedCreates.contains(id)) throw StateError('create failed');
-    return FoodLogRow(
+    final row = FoodLogRow(
       id: id ?? 'server-generated',
       userId: 'test-user',
       startedAt: startedAt,
@@ -56,13 +59,15 @@ class _FakeFoodApi extends ApiClient {
       proteinG: proteinG,
       carbsG: carbsG,
       fatG: fatG,
-      isEstimate: false,
+      isEstimate: isEstimate,
       loggedByConnector: false,
       isPublic: isPublic,
       productRef: productRef,
       lastModifiedAt: lastModifiedAt ?? DateTime.now().toUtc(),
       createdAt: DateTime.now().toUtc(),
     );
+    recent = [row, ...recent];
+    return row;
   }
 
   @override
@@ -71,9 +76,13 @@ class _FakeFoodApi extends ApiClient {
     String? itemName,
     String? mealSlot,
     double? calories,
+    bool clearCalories = false,
     double? proteinG,
+    bool clearProteinG = false,
     double? carbsG,
+    bool clearCarbsG = false,
     double? fatG,
+    bool clearFatG = false,
     double? fiberG,
     double? sugarG,
     double? sodiumMg,
@@ -83,6 +92,26 @@ class _FakeFoodApi extends ApiClient {
     DateTime? lastModifiedAt,
   }) async {
     calls.add('update:$id');
+    clears.add({
+      if (clearCalories) 'calories',
+      if (clearProteinG) 'protein_g',
+      if (clearCarbsG) 'carbs_g',
+      if (clearFatG) 'fat_g',
+    });
+    updates.add({
+      'item_name': itemName,
+      'meal_slot': mealSlot,
+      'calories': calories,
+      'protein_g': proteinG,
+      'carbs_g': carbsG,
+      'fat_g': fatG,
+      'fiber_g': fiberG,
+      'sugar_g': sugarG,
+      'sodium_mg': sodiumMg,
+      'saturated_fat_g': saturatedFatG,
+      'cholesterol_mg': cholesterolMg,
+      'is_public': isPublic,
+    });
     if (failedUpdates.contains(id)) throw StateError('update failed');
   }
 
@@ -113,6 +142,24 @@ Map<String, dynamic> _serverRow(
       'last_modified_at':
           (lastModifiedAt ?? DateTime.utc(2026, 6, 1)).toIso8601String(),
       'created_at': DateTime.utc(2026, 6, 1).toIso8601String(),
+    };
+
+Map<String, dynamic> _fullRow(String id) => {
+      ..._serverRow(id, itemName: 'Oats'),
+      'meal_slot': 'breakfast',
+      'calories': 350.0,
+      'protein_g': 12.0,
+      'carbs_g': 60.0,
+      'fat_g': 6.0,
+      'fiber_g': 8.0,
+      'sugar_g': 1.0,
+      'sodium_mg': 5.0,
+      'saturated_fat_g': 1.5,
+      'cholesterol_mg': 0.0,
+      'is_estimate': true,
+      'is_public': true,
+      'product_ref': 'off:111',
+      'external_id': 'mcp:req-1:1',
     };
 
 /// Tests for [LocalFoodStore] — the disk-backed offline food-log cache.
@@ -276,6 +323,153 @@ void main() {
       await store.updateLocal('abc-123', itemName: 'Edited');
       expect(store.hasPending, isTrue);
       expect(store.rows.first['item_name'], 'Edited');
+    });
+
+    test('an edit changes what it names, keeps the rest, and pushes it all',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      await store.updateLocal('f1',
+          itemName: 'Porridge',
+          mealSlot: 'snack',
+          calories: 0,
+          proteinG: 1,
+          carbsG: 2,
+          fatG: 3);
+      final row = store.rows.single;
+      final edited = {
+        'item_name': 'Porridge',
+        'meal_slot': 'snack',
+        'calories': 0.0,
+        'protein_g': 1.0,
+        'carbs_g': 2.0,
+        'fat_g': 3.0,
+      };
+      final expected = {..._fullRow('f1'), ...edited}
+        ..remove('last_modified_at');
+      expect({...row}..remove('last_modified_at'), expected);
+
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.updates.single, {
+        for (final key in api.updates.single.keys) key: expected[key],
+      });
+      expect(api.clears.single, isEmpty);
+    });
+
+    test('a cleared amount survives a restart and a failed push, then clears '
+        'on the server', () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      await store.updateLocal('f1',
+          clearCalories: true,
+          clearProteinG: true,
+          clearCarbsG: true,
+          clearFatG: true);
+      await store.updateLocal('f1', itemName: 'Porridge', carbsG: 0);
+
+      final reloaded = LocalFoodStore();
+      await reloaded.init(overrideDirectory: dir);
+      final entry = reloaded.rowsById['f1']!.entry;
+      expect([entry.calories, entry.proteinG, entry.fatG], everyElement(isNull));
+      expect(entry.carbsG, 0);
+      expect(entry.fiberG, 8);
+
+      final api = _FakeFoodApi()..failedUpdates = {'f1'};
+      await reloaded.syncWithServer(api);
+      api.failedUpdates = const {};
+      await reloaded.syncWithServer(api);
+      expect(api.clears, [
+        {'calories', 'protein_g', 'fat_g'},
+        {'calories', 'protein_g', 'fat_g'},
+      ]);
+      expect(api.updates.last['carbs_g'], 0);
+
+      await reloaded.updateLocal('f1', itemName: 'Oats');
+      await reloaded.syncWithServer(api);
+      expect(api.clears.last, isEmpty,
+          reason: 'a clear is sent once, not with every later edit');
+    });
+
+    test('an amount this device never knew is not cleared by an edit',
+        () async {
+      await store.replaceFromServer([_serverRow('f1')]);
+      await store.updateLocal('f1', itemName: 'Oats');
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.clears.single, isEmpty);
+    });
+
+    test('clearing an entry not yet pushed creates it without the amount',
+        () async {
+      final stored = await store.createLocal(
+          startedAt: DateTime.utc(2026, 6, 2),
+          itemName: 'Oats',
+          calories: 350,
+          fatG: 6);
+      await store.updateLocal(stored.id, clearCalories: true);
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      expect(api.calls, ['create:${stored.id}']);
+      expect(api.recent.single.calories, isNull);
+      expect(api.recent.single.fatG, 6);
+    });
+  });
+
+  group('logAgain', () {
+    test('copies the food into a new private entry at the new time and meal',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      final source = store.rowsById['f1']!.entry;
+      final at = DateTime(2026, 6, 9, 19);
+      final again =
+          await store.logAgain(source, startedAt: at, mealSlot: 'dinner');
+
+      expect(again.id, isNot('f1'));
+      expect(again.syncState, FoodSyncState.pendingCreate);
+      final stamps = ['id', 'created_at', 'last_modified_at'];
+      expect({...again.row}..removeWhere((k, _) => stamps.contains(k)), {
+        ..._fullRow('f1'),
+        'started_at': at.toUtc().toIso8601String(),
+        'meal_slot': 'dinner',
+        'is_public': false,
+        'external_id': null,
+      }..removeWhere((k, _) => stamps.contains(k)));
+      expect(store.rowsById['f1']!.row, _fullRow('f1'));
+    });
+
+    test('an estimate logged again is still marked after a push and a refresh',
+        () async {
+      await store.replaceFromServer([_fullRow('f1')]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'dinner');
+      final api = _FakeFoodApi();
+      await store.syncWithServer(api);
+      await store.refreshRecent(api);
+      expect(store.rowsById[again.id]!.syncState, FoodSyncState.synced);
+      expect(store.rowsById[again.id]!.row.containsKey('user_id'), isTrue,
+          reason: 'the row came back from the server');
+      expect(store.rowsById[again.id]!.entry.isEstimate, isTrue);
+    });
+
+    test('leaves an unknown amount unknown, and a plain entry unmarked',
+        () async {
+      await store.replaceFromServer([_serverRow('f1', itemName: 'Oats')]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+      expect(again.entry.calories, isNull);
+      expect(again.entry.fiberG, isNull);
+      expect(again.entry.productRef, isNull);
+      expect(again.entry.isEstimate, isFalse);
+    });
+
+    test('takes the product of an old row out of external_id, not the id',
+        () async {
+      await store.replaceFromServer([
+        {..._serverRow('f1'), 'external_id': 'usda:9'},
+      ]);
+      final again = await store.logAgain(store.rowsById['f1']!.entry,
+          startedAt: DateTime.utc(2026, 6, 9), mealSlot: 'snack');
+      expect(again.row['product_ref'], 'usda:9');
+      expect(again.row['external_id'], isNull);
     });
   });
 

@@ -120,4 +120,48 @@ void main() {
     expect(body.containsKey('external_id'), isFalse);
     expect(body['started_at'], at.toUtc().toIso8601String());
   });
+
+  Future<Map<String, dynamic>> sent(Future<void> Function() write) async {
+    try {
+      await write();
+    } catch (_) {
+      // The fake answers a list where .single() wants an object.
+    }
+    return jsonDecode((fake.requests.last as http.Request).body)
+        as Map<String, dynamic>;
+  }
+
+  test('a logged food says whether its amounts are an estimate', () async {
+    final at = DateTime(2026, 6, 1, 20);
+    final marked = await sent(
+        () => api.logFood(startedAt: at, itemName: 'Oats', isEstimate: true));
+    expect(marked['is_estimate'], isTrue);
+    final plain =
+        await sent(() => api.logFood(startedAt: at, itemName: 'Oats'));
+    expect(plain['is_estimate'], isFalse);
+  });
+
+  test('an update sends null only for a cleared amount', () async {
+    final body = await sent(() => api.updateFoodLog('f1',
+        itemName: 'Oats',
+        calories: 100,
+        clearCalories: true,
+        clearFatG: true,
+        proteinG: 0));
+    expect(body..remove('last_modified_at'), {
+      'item_name': 'Oats',
+      'calories': null,
+      'fat_g': null,
+      'protein_g': 0,
+    });
+    final all = await sent(() => api.updateFoodLog('f1',
+        clearCalories: true,
+        clearProteinG: true,
+        clearCarbsG: true,
+        clearFatG: true));
+    expect(all..remove('last_modified_at'),
+        {'calories': null, 'protein_g': null, 'carbs_g': null, 'fat_g': null});
+    final none = await sent(() => api.updateFoodLog('f1', itemName: 'Oats'));
+    expect(none..remove('last_modified_at'), {'item_name': 'Oats'});
+  });
 }

@@ -13907,6 +13907,102 @@ class AppLocalizationsJa extends AppLocalizations {
       'ゾーンを自分に合わせるため、きつい運動やテストで測った最大心拍数を入力してください。';
 
   @override
+  String get nutritionCalendarOpen => 'Show the month';
+
+  @override
+  String get nutritionCalendarClose => 'Show the week';
+
+  @override
+  String get nutritionCalendarKey =>
+      'The bar under a day shows how much of your goal you ate.';
+
+  @override
+  String nutritionCalendarDayLogged(String date, String n) {
+    return '$date, $n kcal';
+  }
+
+  @override
+  String nutritionCalendarDayEmpty(String date) {
+    return '$date, nothing logged';
+  }
+
+  @override
+  String get nutritionKcalLeftWord => 'kcal left';
+
+  @override
+  String get nutritionKcalOverWord => 'kcal over';
+
+  @override
+  String get nutritionKcalEatenWord => 'kcal eaten';
+
+  @override
+  String get nutritionMacrosToggle => 'Macros';
+
+  @override
+  String nutritionAddToMeal(String meal) {
+    return 'Add food to $meal';
+  }
+
+  @override
+  String nutritionAddUsual(String item, String meal) {
+    return 'Add $item to $meal';
+  }
+
+  @override
+  String nutritionFoodAdded(String item) {
+    return '$item added';
+  }
+
+  @override
+  String get nutritionRecentHeading => 'Eaten recently';
+
+  @override
+  String get nutritionSavedHeading => 'Saved meals and recipes';
+
+  @override
+  String get nutritionAddDone => 'Done';
+
+  @override
+  String nutritionAddedCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n foods added',
+      one: '$n food added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nutritionEditTitle => 'Edit food';
+
+  @override
+  String get nutritionEditSave => 'Save';
+
+  @override
+  String get nutritionEditFailed => 'Couldn\'t save the change. Try again.';
+
+  @override
+  String get nutritionEditAmount => 'Amount';
+
+  @override
+  String nutritionMealMenu(String meal) {
+    return 'More for $meal';
+  }
+
+  @override
+  String get nutritionMealSeeDetail => 'See details';
+
+  @override
+  String get nutritionMealSaveAsMeal => 'Save as a meal';
+
+  @override
+  String get nutritionMealSaveAsRecipe => 'Save as a recipe';
+
+  @override
+  String get nutritionMoreHeading => 'Nutrients and trends';
+
+  @override
   String get nutritionEmptyTitle => '今日はまだ何も記録していません';
 
   @override

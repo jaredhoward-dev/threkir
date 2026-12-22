@@ -72,6 +72,7 @@ final class ScreenName {
   static const messageThread = ScreenName._('messages/thread');
   static const nutrition = ScreenName._('nutrition');
   static const barcodeScan = ScreenName._('nutrition/barcode_scan');
+  static const nutritionEdit = ScreenName._('nutrition/edit');
   static const nutritionLog = ScreenName._('nutrition/log');
   static const nutritionMeal = ScreenName._('nutrition/meal');
   static const platePhoto = ScreenName._('nutrition/plate_photo');

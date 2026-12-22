@@ -10080,6 +10080,7 @@ class ApiClient {
     double? sodiumMg,
     double? saturatedFatG,
     double? cholesterolMg,
+    bool isEstimate = false,
     bool isPublic = false,
     String? productRef,
     DateTime? lastModifiedAt,
@@ -10103,6 +10104,7 @@ class ApiClient {
           FoodLogRow.colSodiumMg: sodiumMg,
           FoodLogRow.colSaturatedFatG: saturatedFatG,
           FoodLogRow.colCholesterolMg: cholesterolMg,
+          FoodLogRow.colIsEstimate: isEstimate,
           FoodLogRow.colIsPublic: isPublic,
           FoodLogRow.colProductRef: productRef,
           if (lastModifiedAt != null)
@@ -10113,15 +10115,20 @@ class ApiClient {
     return FoodLogRow.fromJson(row);
   }
 
-  /// Patch a food entry. Stamps `last_modified_at` for newer-wins sync.
+  /// Patch a food entry. Stamps `last_modified_at` for newer-wins sync. A null
+  /// field is left as it is; a `clear` flag sets its amount to unknown.
   Future<void> updateFoodLog(
     String id, {
     String? itemName,
     String? mealSlot,
     double? calories,
+    bool clearCalories = false,
     double? proteinG,
+    bool clearProteinG = false,
     double? carbsG,
+    bool clearCarbsG = false,
     double? fatG,
+    bool clearFatG = false,
     double? fiberG,
     double? sugarG,
     double? sodiumMg,
@@ -10136,10 +10143,26 @@ class ApiClient {
     };
     if (itemName != null) patch[FoodLogRow.colItemName] = itemName;
     if (mealSlot != null) patch[FoodLogRow.colMealSlot] = mealSlot;
-    if (calories != null) patch[FoodLogRow.colCalories] = calories;
-    if (proteinG != null) patch[FoodLogRow.colProteinG] = proteinG;
-    if (carbsG != null) patch[FoodLogRow.colCarbsG] = carbsG;
-    if (fatG != null) patch[FoodLogRow.colFatG] = fatG;
+    if (clearCalories) {
+      patch[FoodLogRow.colCalories] = null;
+    } else if (calories != null) {
+      patch[FoodLogRow.colCalories] = calories;
+    }
+    if (clearProteinG) {
+      patch[FoodLogRow.colProteinG] = null;
+    } else if (proteinG != null) {
+      patch[FoodLogRow.colProteinG] = proteinG;
+    }
+    if (clearCarbsG) {
+      patch[FoodLogRow.colCarbsG] = null;
+    } else if (carbsG != null) {
+      patch[FoodLogRow.colCarbsG] = carbsG;
+    }
+    if (clearFatG) {
+      patch[FoodLogRow.colFatG] = null;
+    } else if (fatG != null) {
+      patch[FoodLogRow.colFatG] = fatG;
+    }
     if (fiberG != null) patch[FoodLogRow.colFiberG] = fiberG;
     if (sugarG != null) patch[FoodLogRow.colSugarG] = sugarG;
     if (sodiumMg != null) patch[FoodLogRow.colSodiumMg] = sodiumMg;
