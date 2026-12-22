@@ -104,8 +104,14 @@ export interface StrictLoopDetail {
 }
 
 /// Why a `quiet_strict` ask was not served, as the sidecar reports it: no quiet
-/// street at the start, no loop within the crossing cap, or none near the length.
-export const SIDECAR_STRICT_REASONS = ['start_not_quiet', 'crossing_cap', 'distance'] as const;
+/// street at the start, no loop within the crossing cap, none near the length, or
+/// no time to tell which of the last two it was.
+export const SIDECAR_STRICT_REASONS = [
+	'start_not_quiet',
+	'crossing_cap',
+	'distance',
+	'undetermined',
+] as const;
 export type SidecarStrictReason = (typeof SIDECAR_STRICT_REASONS)[number];
 
 const DEFAULT_TIMEOUT_MS = 8000;
@@ -153,14 +159,23 @@ export function parsePreferenceApplied(json: unknown): GeneratePreference | null
 		: null;
 }
 
+/// OSM caps a tag value at 255 characters, so a longer one did not come from it.
+const MAX_ROAD_TEXT = 255;
+/// Far above the sidecar's cap of 2 crossings a loop: past it, the list is wrong.
+export const MAX_CROSSINGS = 50;
+
+function roadText(v: unknown): string | undefined {
+	return typeof v === 'string' && v.length > 0 && v.length <= MAX_ROAD_TEXT ? v : undefined;
+}
+
 function parseCrossing(json: unknown): RouteCrossing | null {
 	const c = json as
 		| { point?: unknown; roadName?: unknown; roadClass?: unknown; control?: unknown }
 		| null;
 	if (!c || !Array.isArray(c.point) || c.point.length < 2) return null;
 	const [lng, lat] = c.point as unknown[];
-	if (typeof lng !== 'number' || !Number.isFinite(lng)) return null;
-	if (typeof lat !== 'number' || !Number.isFinite(lat)) return null;
+	if (typeof lng !== 'number' || !(Math.abs(lng) <= 180)) return null;
+	if (typeof lat !== 'number' || !(Math.abs(lat) <= 90)) return null;
 	const out: RouteCrossing = {
 		point: [lng, lat],
 		// A control we can't read is one we don't know about.
@@ -168,20 +183,22 @@ function parseCrossing(json: unknown): RouteCrossing | null {
 			? (c.control as CrossingControl)
 			: 'none_mapped',
 	};
-	if (typeof c.roadName === 'string' && c.roadName) out.roadName = c.roadName;
-	if (typeof c.roadClass === 'string' && c.roadClass) out.roadClass = c.roadClass;
+	const roadName = roadText(c.roadName);
+	const roadClass = roadText(c.roadClass);
+	if (roadName) out.roadName = roadName;
+	if (roadClass) out.roadClass = roadClass;
 	return out;
 }
 
 /// Parse what the sidecar says about a served strict loop. Pure. One unreadable
 /// crossing drops the whole list: a list a crossing short would tell the runner
-/// about fewer busy roads than they will meet.
+/// about fewer busy roads than they will meet. So does a list past MAX_CROSSINGS.
 export function parseStrictLoop(json: unknown): StrictLoopDetail {
 	const j = json as
 		| { crossings?: unknown; runOnceShare?: unknown; turnArounds?: unknown }
 		| null;
 	const out: StrictLoopDetail = {};
-	if (Array.isArray(j?.crossings)) {
+	if (Array.isArray(j?.crossings) && j.crossings.length <= MAX_CROSSINGS) {
 		const crossings = j.crossings.map(parseCrossing);
 		if (crossings.every((c) => c !== null)) out.crossings = crossings;
 	}

@@ -5,6 +5,7 @@ import {
 	buildGraphCycleUrl,
 	fetchGraphCycle,
 	GraphCycleError,
+	MAX_CROSSINGS,
 	parseGraphCycle,
 	parseLargestCleanM,
 	parsePreferenceApplied,
@@ -253,9 +254,22 @@ test('parseStrictLoop keeps readable fields and leaves the rest absent', () => {
 });
 
 test('parseStrictLoop drops the whole list when one crossing is unreadable', () => {
-	for (const bad of [null, {}, { point: [1] }, { point: ['1', 2] }, { point: [null, 2] }]) {
+	for (const bad of [null, {}, { point: [1] }, { point: ['1', 2] }, { point: [null, 2] }, { point: [181, 2] }, { point: [1, -90.5] }, { point: [NaN, 2] }, { point: [1, Infinity] }]) {
 		assert.deepEqual(parseStrictLoop({ crossings: [CROSSING, bad] }), {}, JSON.stringify(bad));
 	}
+});
+
+test('parseStrictLoop bounds the list and the road text', () => {
+	const many = (n: number) => ({ crossings: Array.from({ length: n }, () => CROSSING) });
+	assert.equal(parseStrictLoop(many(MAX_CROSSINGS)).crossings?.length, MAX_CROSSINGS);
+	// Dropped whole, not cut short: a shortened list understates the roads.
+	assert.deepEqual(parseStrictLoop(many(MAX_CROSSINGS + 1)), {});
+
+	const edge = { point: [-180, 90], control: 'stop', roadName: 'n'.repeat(255), roadClass: 'c'.repeat(255) };
+	assert.deepEqual(parseStrictLoop({ crossings: [edge] }).crossings, [edge]);
+	// Text too long to be a map tag is left out; the crossing itself stays.
+	const long = { ...edge, roadName: 'n'.repeat(256), roadClass: 'c'.repeat(256) };
+	assert.deepEqual(parseStrictLoop({ crossings: [long] }).crossings, [{ point: [-180, 90], control: 'stop' }]);
 });
 
 test('parseStrictLoop reads an unknown control as none mapped and omits an unknown road', () => {
@@ -265,7 +279,7 @@ test('parseStrictLoop reads an unknown control as none mapped and omits an unkno
 });
 
 test('parseStrictFallbackReason accepts only the sidecar vocabulary', () => {
-	for (const r of ['start_not_quiet', 'crossing_cap', 'distance']) {
+	for (const r of ['start_not_quiet', 'crossing_cap', 'distance', 'undetermined']) {
 		assert.equal(parseStrictFallbackReason({ strictFallbackReason: r }), r);
 	}
 	for (const bad of [null, {}, { strictFallbackReason: 'unavailable' }, { strictFallbackReason: 3 }]) {
@@ -309,6 +323,7 @@ test('handleGenerate names why strict was not served, whichever engine served in
 		['a sidecar that dropped the ask', answer(plain), {}, 'unavailable'],
 		['a sidecar that refused the field', refuses, {}, 'unavailable'],
 		['sidecar down', async () => new Response('down', { status: 503 }), {}, 'unavailable'],
+		['sidecar too slow', async () => { throw new DOMException('aborted', 'AbortError'); }, {}, 'unavailable'],
 		['sidecar not configured', roundTrip, { graphCycleUrl: undefined }, 'unavailable'],
 	];
 	for (const [label, onCycle, cfg, want] of cases) {
