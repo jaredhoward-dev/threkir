@@ -7049,7 +7049,7 @@
   "groupRunPlaceFind": "地図で探す",
   "groupRunPlaceNotFound": "その場所が見つかりませんでした。地図をタップしてピンを置いてください。",
   "groupRunPinHint": "集合する場所の地図をタップしてピンを置き、ドラッグで調整します。",
-  "groupRunMeetPublicHint": "この集合場所は、ログインしていない人も含め誰でも見られます。",
+  "groupRunMeetPublicHint": "この集合場所は、サインインしていない人も含め誰でも見られます。",
   "groupRunPublicPlaceAck": "自宅ではなく公共の場所です",
   "groupRunPublicNote": "ランは「未検証」として、あなたの名前を主催者として表示され、誰でも報告できます。同時に投稿できるランは{n, plural, other{{n}件}}までです。",
   "groupRunPost": "投稿",
