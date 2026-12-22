@@ -200,7 +200,7 @@
 				<p class="signup-sub">
 					{m('shareRoute.ctaSub')}
 				</p>
-				<a class="btn btn-primary" href="/login?signup=1">{m('shareRoute.ctaButton')}</a>
+				<a class="btn btn-outline" href="/login?signup=1" data-testid="share-route-signup">{m('shareRoute.ctaButton')}</a>
 			</section>
 		{/if}
 	{/if}

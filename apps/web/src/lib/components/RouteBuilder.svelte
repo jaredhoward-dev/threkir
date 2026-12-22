@@ -2650,20 +2650,6 @@
 		</div>
 	</MapSearchBar>
 
-	{#if isRouting}
-		<div class="routing-indicator">
-			<div class="routing-spinner"></div>
-			{t('routeBuilder.calculatingRoute')}
-		</div>
-	{/if}
-
-	{#if drawing && !isRouting}
-		<div class="draw-hint" role="status" data-testid="draw-hint">
-			<span class="material-symbols" aria-hidden="true">edit</span>
-			{t('routeBuilder.drawHint')}
-		</div>
-	{/if}
-
 	{/if}
 
 	{#if mapConsented}
@@ -2846,59 +2832,6 @@
 
 	.search-results li + li {
 		border-top: 1px solid var(--color-border);
-	}
-
-	/* Routing indicator */
-	.draw-hint {
-		position: absolute;
-		bottom: 40px;
-		inset-inline: 0;
-		margin-inline: auto;
-		width: fit-content;
-		max-width: calc(100% - 32px);
-		z-index: 10;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 16px;
-		background: var(--color-surface);
-		border-radius: 20px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		font-size: 0.8rem;
-		font-weight: 500;
-		color: var(--color-text);
-		pointer-events: none;
-	}
-
-	.routing-indicator {
-		position: absolute;
-		top: calc(var(--space-sm) + var(--tap-target-min) + var(--space-md));
-		left: 50%;
-		transform: translateX(-50%);
-		z-index: 10;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 8px 16px;
-		background: var(--color-surface);
-		border-radius: 20px;
-		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-		font-size: 0.8rem;
-		font-weight: 500;
-		color: var(--color-primary);
-	}
-
-	.routing-spinner {
-		width: 14px;
-		height: 14px;
-		border: 2px solid var(--color-border);
-		border-top-color: var(--color-primary);
-		border-radius: 50%;
-		animation: spin 0.6s linear infinite;
-	}
-
-	@keyframes spin {
-		to { transform: rotate(360deg); }
 	}
 
 	/* Km markers */

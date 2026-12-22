@@ -87,6 +87,9 @@ test.describe('/routes/new — Draw mode', () => {
 		await toggle.click();
 		await expect(toggle).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('draw-hint')).toBeVisible();
+		await expect(page.getByTestId('route-builder-status').getByTestId('draw-hint')).toBeVisible();
+		await expect(page.getByTestId('route-builder-status')).toHaveAttribute('aria-live', 'polite');
+		await expect(page.locator('.map-area [data-testid="draw-hint"]')).toHaveCount(0);
 		await expect(page.locator('.canvas-empty')).toHaveCount(0);
 	});
 

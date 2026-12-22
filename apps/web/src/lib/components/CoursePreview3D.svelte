@@ -931,7 +931,7 @@
 							<p class="preview-video-status" role="status">{m('coursePreview.videoReady')}</p>
 							<button
 								type="button"
-								class="btn btn-primary btn-sm preview-video"
+								class="btn btn-secondary btn-sm preview-video"
 								data-testid="course-preview-save-video"
 								onclick={saveVideo}
 							>
