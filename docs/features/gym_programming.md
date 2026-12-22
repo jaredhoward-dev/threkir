@@ -223,12 +223,12 @@ alter table public.gym_routine_sets      enable row level security;
 - **`gym_routines`**: `select` / `insert` / `update` / `delete` all gated on `author_id = auth.uid()` in v1. A club-member SELECT branch was added for club-owned templates (`20270109_001`). The public-library read (`20270226_001`) moved OFF the base table in `20270319_001`: non-author reads of public templates go through the redacted `public_gym_routines` view, and the exercises/sets public-read policies answer via `private.is_public_gym_routine` (the parent row is RLS-hidden from non-authors).
 - **`gym_routine_exercises`** + **`gym_routine_sets`**: no own owner column — gate via `EXISTS` against the parent routine (`routine_id` / `routine_exercise_id` → `gym_routines.author_id = auth.uid()`), exactly how `gym_sets` is "visible via parent."
 
-### On-delete behaviour
+### On-delete and on-edit behaviour
 
 - `gym_routines.author_id → auth.users(id) ON DELETE CASCADE` (account-deletion erases routines — Art. 17).
 - `gym_routine_exercises.routine_id → gym_routines(id) ON DELETE CASCADE`.
 - `gym_routine_sets.routine_exercise_id → gym_routine_exercises(id) ON DELETE CASCADE`.
-- **Deleting a routine does NOT touch logged `gym_workouts` / `gym_sets`** — the link is a metadata string, not an FK, so prior executed sessions stay intact (the `metadata.routine_id` becomes a harmless dangling id, exactly like a deleted `plan_workout_id` on a run). History is immutable by design.
+- **Deleting a routine does NOT touch logged `gym_workouts` / `gym_sets`** — the link is a metadata string, not an FK, so prior executed sessions stay intact (the `metadata.routine_id` becomes a harmless dangling id, exactly like a deleted `plan_workout_id` on a run). History is immutable by design. The same holds for an edit that removes or changes an exercise ([Editing a saved routine](#editing-a-saved-routine)).
 
 ### Indexes (summary)
 
@@ -453,7 +453,7 @@ SvelteKit, the canonical feature surface. Everything **self-hides** until a rout
 - A **Routines** section on the existing `/gym` page, **above** the workout list. The whole section self-hides when the user has zero routines — no empty "create your first" placeholder (that would violate self-hide).
 - **Entry to create:** when routines exist → a `New routine` button in the section header. When none exist → routines are surfaced *only* via the `GymEditor` "Save as routine" affordance (§ low-friction entry) and via Coach.
 - **Rows:** title, exercise count, superset glyph, last-used date, progression-model chip. Actions: **Start** (→ session), **Edit**, **Duplicate**, **Delete** (via global `ConfirmDialog`). As shipped, the list lives at `/gym/routines/+page.svelte` rather than in dedicated `RoutineCard` / `RoutineLibrary` components.
-- **Routes:** the `/gym/routines` list (`/gym/routines/+page.svelte`), `/gym/routines/[id]` (detail/preview, mirrors `/plans/[id]`), and `/gym/routines/new` (thin wrapper around the builder, mirroring `/plans/new` ↔ `PlanEditor`). The only routine component that shipped is `RoutineEditor.svelte`.
+- **Routes:** the `/gym/routines` list (`/gym/routines/+page.svelte`), `/gym/routines/[id]` (detail/preview, mirrors `/plans/[id]`), `/gym/routines/[id]/edit` (the same builder over a saved routine, [Editing a saved routine](#editing-a-saved-routine)) and `/gym/routines/new` (thin wrapper around the builder, mirroring `/plans/new` ↔ `PlanEditor`). The only routine component that shipped is `RoutineEditor.svelte`.
 
 ### Routine builder — sibling of `GymEditor`
 
@@ -461,6 +461,18 @@ SvelteKit, the canonical feature surface. Everything **self-hides** until a rout
 - Modal-hosted (`.modal-backdrop` / `.modal` / `oncreated` / `oncancel`); the `/gym/routines/new` route is the thin page wrapper.
 - **Per exercise block:** target sets, per-set target reps (range), weight *or* `%1RM`, RPE (entry honours `weight_unit` via `format/weight.ts`), inter-set `rest_s`, a **superset toggle** that brackets adjacent blocks into a group, and drag-to-reorder.
 - **Progression attach:** a per-exercise selector driving `gym_progression`'s prescriber.
+
+### Editing a saved routine
+
+Web only so far; the phone still creates, shares and deletes (issue #1684 P4.5b). **Edit** on `/gym/routines/[id]` shows for the author and opens `RoutineEditor` with `existing` set, so everything the create form can set can be changed, plus the order of the exercises (Move up / Move down, in both modes). [decisions § 3161](../architecture/decisions.md).
+
+- **Saved whole, over the version that was opened.** `updateGymRoutine` calls `save_gym_routine` ([api_database.md](../backend/api_database.md)) with the `last_modified_at` the form was filled from. If another tab, the phone or a connected app saved meanwhile, nothing is written and the form keeps what was typed: save over it, or load the newer version. A routine deleted meanwhile can be saved as a new one. Saving an unchanged form writes nothing.
+- **Logged workouts keep their sets.** `gym_workouts` / `gym_sets` hold no key to a routine's exercises or sets, and a finished session froze its targets in `metadata.gym_step_results`, so an earlier workout, its plan-versus-actual and the routine's history read as before. Progression is matched by exercise name, not id: an edited rule or target applies from the next session, the next-target chip on an old workout follows the routine as it is now, and a renamed exercise starts a new history for the new name.
+- **An unfinished session is not replayed onto other exercises.** A `gym_session_draft` replays by step position, so after an edit a logged squat could have come back as a row and been saved that way. `/gym/session/[routineId]` checks the draft's own sets against today's steps (`draftFitsSteps`); when they no longer line up it offers **Save as is** instead of resuming. The phone's resume does not make this check yet (P4.5b).
+- **Ids and hidden values stay.** Exercises and sets that remain keep their ids, and values the form has no field for survive: exercise notes, tempo, a share of a max (shown as the empty weight field's placeholder) and unknown `progression_params` keys. Mapping is `gym/routine_edit.ts`, which also keeps the stored kilograms of any load nobody typed over, so 60 kg shown as 132.3 lbs does not drift.
+- **Who sees the edit.** Adopting or publishing makes a deep copy, so a copy never changes. The routine itself is what the public library, the club's Templates tab and a class that follows it read, so they show the edit at once; the form says so when the routine is shared. A routine published to a club is its own copy: editing the original does not change the club's.
+- **Who may edit.** The author, including of a club template they published. A club admin can still rename or remove someone else's template through the existing policies but has no write on its exercises, so is not offered Edit.
+- **Made by a connected app.** The edit changes the content hash `mcp_delete_gym_routine` compares, so that app can no longer delete the routine.
 
 ### Follow / execute mode — `/gym/session/[routineId]`
 
@@ -545,7 +557,7 @@ Fully offline by construction — no GPS/recorder stream. Instantiation reads lo
 
 ## Connected assistants (Claude)
 
-A connected assistant reads the gym log and the runner's own routines, and, behind `mcp_gym_write`, creates routines and deletes the ones it created (issue #1672, decisions § 3118; tools in `apps/backend/supabase/functions/mcp/gym_tools.ts`, functions in migration `20280315100000`, reference in [api_database.md](../backend/api_database.md)). A routine it creates is an ordinary personal routine, so every surface above shows and runs it unchanged. Loads go in each set's own field, converted to kg from the `kg` or `lb` the payload names; a load written into an exercise name, title or note is refused, so the guided runner always has a target to log against. `create_session_plan` refuses a lifting session with loads and names `create_gym_routine`.
+A connected assistant reads the gym log and the runner's own routines, and, behind `mcp_gym_write`, creates routines and deletes the ones it created (issue #1672, decisions § 3118; tools in `apps/backend/supabase/functions/mcp/gym_tools.ts`, functions in migration `20280315100000`, reference in [api_database.md](../backend/api_database.md)). A routine it creates is an ordinary personal routine, so every surface above shows, runs and edits it unchanged; once the runner edits it, the assistant may no longer delete it. Loads go in each set's own field, converted to kg from the `kg` or `lb` the payload names; a load written into an exercise name, title or note is refused, so the guided runner always has a target to log against. `create_session_plan` refuses a lifting session with loads and names `create_gym_routine`.
 
 ## Persistence
 
