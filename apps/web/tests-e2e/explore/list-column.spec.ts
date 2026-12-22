@@ -269,7 +269,7 @@ test.describe('Explore list at phone width is unchanged', () => {
 		await expect(results.locator('button.row')).toHaveCount(2, { timeout: 10_000 });
 		await expect(results.locator('.list-card')).toHaveCount(0);
 		await expect(results.locator('button[data-testid="explore-search-result"]')).toContainText('Richmond Canal Loop');
-		await expect(results.locator('button[data-testid="explore-place-result"]')).toHaveText(FOUND_PLACE);
+		await expect(results.locator('button[data-testid="explore-place-result"] .row-name')).toHaveText(FOUND_PLACE);
 	});
 
 	test('an empty view keeps the sheet’s closest rows, not the column’s empty state', async ({ page, mockRoute }) => {
