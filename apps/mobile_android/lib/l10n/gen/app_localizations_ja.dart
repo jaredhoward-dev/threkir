@@ -10372,7 +10372,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get prefsSectionFueling => 'レース補給';
+  String get prefsSectionFueling => 'レース中の補給';
 
   @override
   String get prefsCarbsPerHour => '1時間あたりの炭水化物';
@@ -13596,7 +13596,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get platePhotoReviewHint => 'これは推定値です。違っているものは編集し、写っていないものは削除してください。';
 
   @override
-  String get platePhotoMealSlot => '食事';
+  String get platePhotoMealSlot => '食事区分';
 
   @override
   String get platePhotoItemName => '食品';
@@ -13664,7 +13664,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionFiber => '食物繊維';
 
   @override
-  String get nutritionSugar => '糖質';
+  String get nutritionSugar => '糖類';
 
   @override
   String get nutritionSodium => 'ナトリウム';
@@ -13870,7 +13870,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionWeekProtein(int met, int total) {
-    return 'タンパク質 $met/$total日';
+    return 'たんぱく質 $met/$total日';
   }
 
   @override
@@ -14012,7 +14012,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionSlotSnack => '間食';
 
   @override
-  String get nutritionMealProtein => 'タンパク質';
+  String get nutritionMealProtein => 'たんぱく質';
 
   @override
   String get nutritionMealCarbs => '炭水化物';
@@ -14027,7 +14027,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionMealNoItems => 'この食事の記録はありません。';
 
   @override
-  String get nutritionMealTrendHeading => '過去7日間';
+  String get nutritionMealTrendHeading => '直近7日間';
 
   @override
   String get nutritionDelete => '削除';
@@ -14178,7 +14178,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionDeleteTemplateMessage(String name) {
-    return '$name を削除します。これまでに記録済みの食事は日記に残ります。';
+    return '$name を削除します。すでに記録した食事は食事記録に残ります。';
   }
 
   @override
@@ -14252,7 +14252,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String nutritionDeleteRecipeMessage(String name) {
-    return '$name を削除します。これまでに記録済みの食事は日記に残ります。';
+    return '$name を削除します。すでに記録した食事は食事記録に残ります。';
   }
 
   @override

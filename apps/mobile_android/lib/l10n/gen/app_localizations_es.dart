@@ -14982,7 +14982,7 @@ class AppLocalizationsEs extends AppLocalizations {
       other: '$total días',
       one: '$total día',
     );
-    return 'Proteína $met/$_temp0';
+    return 'Proteínas $met/$_temp0';
   }
 
   @override
@@ -19163,7 +19163,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item eliminado';
+    return 'Eliminado: $item';
   }
 
   @override

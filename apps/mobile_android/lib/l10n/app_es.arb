@@ -4030,7 +4030,7 @@
     }
   },
   "nutritionWeekOverGoal": "{n} sobre el objetivo/día",
-  "nutritionWeekProtein": "Proteína {met}/{total, plural, one{{total} día} other{{total} días}}",
+  "nutritionWeekProtein": "Proteínas {met}/{total, plural, one{{total} día} other{{total} días}}",
   "@nutritionWeekOverGoal": {
     "description": "Weekly trend chip: avg kcal over the daily goal",
     "placeholders": {
@@ -5177,7 +5177,7 @@
   "undoDismissed": "{count, plural, =1{Notificación descartada} other{{count} notificaciones descartadas}}",
   "routeConditionsRemoved": "Informe de estado eliminado",
   "gearWearLogRemoved": "Observación eliminada",
-  "nutritionEntryRemoved": "{item} eliminado",
+  "nutritionEntryRemoved": "Eliminado: {item}",
   "runSocialCommentRemoved": "Comentario eliminado",
   "routeDetailReviewRemoved": "Reseña eliminada",
   "routeMarkerRemoved": "Marcador eliminado",

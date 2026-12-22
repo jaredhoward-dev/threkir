@@ -14931,7 +14931,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le niveau d\'activité correspond à votre journée type hors entraînements — les courses et séances de muscu enregistrées sont ajoutées séparément. Les deux sont enregistrés dès que vous les modifiez.';
 
   @override
-  String get nutritionTargetsMetricsHeading => 'Mesures corporelles';
+  String get nutritionTargetsMetricsHeading => 'Données corporelles';
 
   @override
   String get nutritionTargetsMetricsHint =>
@@ -15198,7 +15198,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionMealItemsHeading => 'Aliments';
 
   @override
-  String get nutritionMealNoItems => 'Rien enregistré pour ce repas.';
+  String get nutritionMealNoItems => 'Rien d\'enregistré pour ce repas.';
 
   @override
   String get nutritionMealTrendHeading => '7 derniers jours';
@@ -19216,7 +19216,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item supprimé';
+    return 'Supprimé : $item';
   }
 
   @override

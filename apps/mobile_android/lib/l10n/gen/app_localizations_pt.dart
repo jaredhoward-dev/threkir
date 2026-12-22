@@ -11223,10 +11223,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get prefsSectionFueling => 'Reabastecimento de prova';
+  String get prefsSectionFueling => 'Abastecimento em prova';
 
   @override
-  String get prefsCarbsPerHour => 'Carboidratos por hora';
+  String get prefsCarbsPerHour => 'Hidratos de carbono por hora';
 
   @override
   String prefsCarbsPerHourValue(int grams) {
@@ -14676,7 +14676,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get platePhotoIntro =>
-      'Tire ou escolha uma fotografia da sua refeição. O Threkir estima o que está no prato, e verifica e edita cada entrada antes de guardar.';
+      'Tire ou escolha uma fotografia da sua refeição. O Threkir estima o que está no prato, e o utilizador verifica e edita cada entrada antes de guardar.';
 
   @override
   String get platePhotoTakePhoto => 'Tirar fotografia';
@@ -14734,7 +14734,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get platePhotoCarbs => 'Hidratos de carbono (g)';
 
   @override
-  String get platePhotoFat => 'Gordura (g)';
+  String get platePhotoFat => 'Gorduras (g)';
 
   @override
   String platePhotoSave(int count) {
@@ -14775,7 +14775,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionProtein => 'Proteínas';
 
   @override
-  String get nutritionCarbs => 'Carboidratos';
+  String get nutritionCarbs => 'Hidratos de carbono';
 
   @override
   String get nutritionFat => 'Gorduras';
@@ -15009,7 +15009,7 @@ class AppLocalizationsPt extends AppLocalizations {
       other: '$total dias',
       one: '$total dia',
     );
-    return 'Proteína $met/$_temp0';
+    return 'Proteínas $met/$_temp0';
   }
 
   @override
@@ -15161,13 +15161,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionSlotSnack => 'Lanche';
 
   @override
-  String get nutritionMealProtein => 'Proteína';
+  String get nutritionMealProtein => 'Proteínas';
 
   @override
-  String get nutritionMealCarbs => 'Carboidratos';
+  String get nutritionMealCarbs => 'Hidratos de carbono';
 
   @override
-  String get nutritionMealFat => 'Gordura';
+  String get nutritionMealFat => 'Gorduras';
 
   @override
   String get nutritionMealItemsHeading => 'Itens';
@@ -16353,7 +16353,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get roadbookHeat => 'Calor';
 
   @override
-  String get roadbookCarbs => 'Carboidratos';
+  String get roadbookCarbs => 'Hidratos de carbono';
 
   @override
   String get roadbookFluid => 'Líquido';
@@ -19194,7 +19194,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item removido';
+    return 'Removido: $item';
   }
 
   @override
@@ -38717,7 +38717,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get prefsSectionFueling => 'Reabastecimento na prova';
+  String get prefsSectionFueling => 'Abastecimento na prova';
 
   @override
   String get prefsCarbsPerHour => 'Carboidratos por hora';
@@ -42505,7 +42505,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other: '$total dias',
       one: '$total dia',
     );
-    return 'Proteína $met/$_temp0';
+    return 'Proteínas $met/$_temp0';
   }
 
   @override
@@ -42657,13 +42657,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nutritionSlotSnack => 'Lanche';
 
   @override
-  String get nutritionMealProtein => 'Proteína';
+  String get nutritionMealProtein => 'Proteínas';
 
   @override
   String get nutritionMealCarbs => 'Carboidratos';
 
   @override
-  String get nutritionMealFat => 'Gordura';
+  String get nutritionMealFat => 'Gorduras';
 
   @override
   String get nutritionMealItemsHeading => 'Itens';
@@ -46683,7 +46683,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String nutritionEntryRemoved(String item) {
-    return '$item removido';
+    return 'Removido: $item';
   }
 
   @override
