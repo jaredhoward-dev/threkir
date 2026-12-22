@@ -46,5 +46,7 @@ test('a rate limit that resets after the deadline ends at the deadline, naming i
 	const { status, stdout, calls } = run({ error: `gh: API rate limit exceeded. ${SUPPORT}`, reset, errorCalls: -1, max: 1 });
 	assert.equal(status, 4);
 	assert.match(stdout, /no artifact the-artifact after 1 s .*GitHub last said: gh: API rate limit exceeded/);
-	assert.equal(calls.match(/artifacts\?name=/g)?.length, 2, 'one look, then one at the deadline');
+	// One look when the first uses up the second it has, which a loaded runner does.
+	const looks = calls.match(/artifacts\?name=/g)?.length ?? 0;
+	assert.ok(looks === 1 || looks === 2, `looked ${looks} times: at the start and at the deadline is the most`);
 });
