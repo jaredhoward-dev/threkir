@@ -27,6 +27,8 @@ type Graph struct {
 	edgeAttr []uint8   // packed road class + green and strict flags, see attributes.go
 
 	grid *grid // spatial index for NearestNode
+
+	crossings crossingTable // where a strict loop can cross a busy road, see crossing.go
 }
 
 // NumNodes returns the node count.

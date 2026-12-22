@@ -58,6 +58,11 @@ type CycleResult struct {
 	// meaningful only alongside a set Applied.
 	Applied        Preference
 	PreferredShare float64
+
+	// Strict describes a served strict loop, and is nil for any other.
+	// StrictFallback is why a strict ask was not served.
+	Strict         *StrictReport
+	StrictFallback StrictFallback
 }
 
 // ShortestPath returns the foot-routing geometry and length between two
@@ -102,27 +107,21 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 // edges only, inside a busy-road crossing cap (strict.go). Neither can deny a
 // route: if the preferred search clears no candidate over the spur floor, the
 // whole search is repeated with no preference and that loop is served with
-// Applied left at PrefNone. Strict mode is also repeated when its best loop is
-// outside distanceBand: a hard mode has far fewer loops to choose from than a
-// soft one, so its nearest can be a fraction of the length asked for, and a
-// loop that misses the length has not honoured the ask.
+// Applied left at PrefNone. Strict mode also says which of its rules that loop
+// relaxes (searchStrict).
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
-	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
-	if pref == PrefQuietStrict && res.Best != nil && !inDistanceBand(res.Best.DistanceM, targetM) {
-		res = CycleResult{}
+	if pref == PrefQuietStrict {
+		return g.searchStrict(ctx, startLat, startLng, targetM)
 	}
+	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {
 		return res
 	}
 	return g.searchCycle(ctx, startLat, startLng, targetM, PrefNone)
 }
 
-func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
-	src, ok := g.NearestNode(startLat, startLng)
-	if !ok {
-		return CycleResult{}
-	}
-
+// searchRadii bounds the outbound and return searches, in true metres.
+func searchRadii(targetM float64) (outRadius, returnRadius float64) {
 	maxFar := farFractions[0]
 	for _, f := range farFractions {
 		if f > maxFar {
@@ -130,19 +129,21 @@ func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM flo
 		}
 	}
 	// Outbound tree: reach far-points up to maxFar·target, with slack.
-	outRadius := maxFar*targetM*1.25 + 200
+	outRadius = maxFar*targetM*1.25 + 200
 	// The return leg may legitimately detour well past the outbound length; cap
 	// generously (in TRUE metres — dijkstra bounds by real distance, not penalised
 	// cost) so a real but circuitous loop isn't pruned.
-	returnRadius := targetM * 2.0
+	returnRadius = targetM * 2.0
+	return outRadius, returnRadius
+}
 
-	var candidates []*Loop
-	if pref == PrefQuietStrict {
-		candidates = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
-	} else {
-		candidates = g.softCandidates(ctx, src, targetM, outRadius, returnRadius, pref)
+func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
+	src, ok := g.NearestNode(startLat, startLng)
+	if !ok {
+		return CycleResult{}
 	}
-
+	outRadius, returnRadius := searchRadii(targetM)
+	candidates := g.softCandidates(ctx, src, targetM, outRadius, returnRadius, pref)
 	for _, c := range candidates {
 		if pref == PrefCulDeSac {
 			g.augmentCulDeSac(c, targetM)
