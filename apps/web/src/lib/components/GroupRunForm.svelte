@@ -369,11 +369,12 @@
 		<span class="hint" id="group-run-pin-hint">{m('groupRun.pinHint')}</span>
 		<MapPointPicker bind:lat bind:lng center={mapCenter} idPrefix="group-run-pin" testid="group-run-map-consent" />
 		{#if show('point')}<span class="field-error" role="alert" data-testid="group-run-pin-error">{m(PROBLEM_COPY.point)}</span>{/if}
+		<span class="hint" id="group-run-meet-public-hint" data-testid="group-run-meet-public-hint">{m('groupRun.meetPublicHint')}</span>
 	</div>
 
 	{#if !existing}
 		<label class="toggle-row">
-			<input type="checkbox" bind:checked={ack} data-testid="group-run-ack" />
+			<input type="checkbox" bind:checked={ack} aria-describedby="group-run-meet-public-hint" data-testid="group-run-ack" />
 			<span><strong>{m('groupRun.publicPlaceAck')}</strong></span>
 		</label>
 		<p class="hint public-note" data-testid="group-run-public-note">{m('groupRun.publicNote', { n: GROUP_RUN_LIMIT })}</p>

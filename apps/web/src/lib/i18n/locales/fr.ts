@@ -601,6 +601,7 @@ export const messages = {
 	"groupRun.pinHint": "Touchez la carte à l'endroit du rendez-vous pour placer le repère, puis faites-le glisser pour l'ajuster.",
 	"groupRun.publicPlaceAck": "C'est un lieu public, pas un domicile",
 	"groupRun.publicNote": "Votre sortie apparaît comme « Non vérifié », avec votre nom comme organisateur, et tout le monde peut la signaler. Vous pouvez avoir {n, plural, one {# sortie publiée} other {# sorties publiées}} à la fois.",
+	"groupRun.meetPublicHint": "Tout le monde peut voir ce point de rendez-vous, connecté ou non.",
 	"groupRun.post": "Publier",
 	"groupRun.posting": "Publication…",
 	"groupRun.save": "Enregistrer",

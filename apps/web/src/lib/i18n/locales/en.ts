@@ -617,6 +617,7 @@ export const en = {
 	"groupRun.pinHint": "Tap the map where runners meet to drop the pin, then drag it to adjust.",
 	"groupRun.publicPlaceAck": "This is a public place, not a home",
 	"groupRun.publicNote": "Your run shows as Unverified, with your name as the host, and anyone can report it. You can have {n, plural, one {# posted run} other {# posted runs}} at a time.",
+	"groupRun.meetPublicHint": "Anyone can see this meeting point, signed in or not.",
 	"groupRun.post": "Post",
 	"groupRun.posting": "Posting…",
 	"groupRun.save": "Save",

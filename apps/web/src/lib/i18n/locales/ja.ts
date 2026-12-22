@@ -596,6 +596,7 @@ export const messages = {
 	"groupRun.pinHint": "集合する場所の地図をタップしてピンを置き、ドラッグで調整します。",
 	"groupRun.publicPlaceAck": "自宅ではなく公共の場所です",
 	"groupRun.publicNote": "ランは「未検証」として、あなたの名前を主催者として表示され、誰でも報告できます。同時に投稿できるランは{n, plural, other {#件}}までです。",
+	"groupRun.meetPublicHint": "この集合場所は、ログインしていない人も含め誰でも見られます。",
 	"groupRun.post": "投稿",
 	"groupRun.posting": "投稿中…",
 	"groupRun.save": "保存",
