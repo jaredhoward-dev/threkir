@@ -65,12 +65,11 @@
 		targets and what is left of them, but not the weight, height, age or sex they are worked out
 		from) and the check-in
 		scores you gave before a follow-along session, and only after
-		you approve it on Threkir's consent screen. Only once we switch it on, it can also read the
-		titles and notes of your runs; one that mentions heart rate is held back. It never
+		you approve it on Threkir's consent screen. It never
 		receives your heart rate, heart-rate targets, GPS tracks, runs imported from Strava or Garmin, or data
 		from Apple Health or Health Connect, beyond how many of those activities a week, a day or a
 		plan check left out, whether one holds a faster record, that one completed a planned workout
-		(so that one happened that day), and whether one overlaps a run it tries to log. Apart from the editing and deleting in the next paragraph, the only things it can change are your own session plans, your gym routines (it can create
+		(so that one happened that day), and whether one overlaps a run it tries to log. Apart from what the next two paragraphs describe, the only things it can change are your own session plans, your gym routines (it can create
 		one, and delete one it created), your gym workouts and follow-along sessions (it can log one you
 		tell it about, and remove one it logged if you have not changed it since), your training (a run you
 		tell it about, and your planned workouts, which it can move, edit, add, skip or bring back,
@@ -82,11 +81,24 @@
 		under Settings → Integrations → Connected apps; the
 		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.
 	</p>
+	<p data-testid="ai-connector-more">
+		Only once we switch each on, it can also read the titles and notes of your runs (one that mentions
+		heart rate is held back), your shoes and bikes, the name and distance of your saved routes, your
+		badges, streaks and challenges, and your units, first day of the week and default activity; and,
+		only with your health-data consent, your readiness and training load scores (not the heart rate they
+		may be worked out from) and your saved meals, recipes and nutrition plan. Those scores
+		and totals leave out the activities it cannot read. Only once we switch each on, it can also mark a
+		planned workout done or not done, pause, resume, rename or end a plan, add or change a race and its
+		goal time, add shoes and bikes, and, only with your health-data consent, add water, log a saved
+		meal or recipe and create a nutrition plan.
+	</p>
 	<p data-testid="ai-connector-edits">
 		Only once we switch it on, and only for an assistant you allow to do it, it can also edit or
 		delete what you entered yourself: your runs, gym workouts, gym routines, finished follow-along
-		sessions and, only with your health-data consent, your meals. An assistant you connected earlier
-		does not gain this unless you allow it. Threkir asks you before each of these changes. What an
+		sessions, shoes, bikes, saved routes and three settings (units, first day of the week and default
+		activity) and, only with your health-data consent, your meals, water, saved meals, recipes and
+		nutrition plan. An assistant you connected earlier gets nothing that its consent screen did not
+		list until you connect it again or allow it under Connected apps. Threkir asks you before each of these changes. What an
 		assistant deletes is kept for 30 days in Recently deleted, where you can restore it or delete it
 		for good without waiting. Until it is erased it is in your account archive, and deleting your
 		account erases it too. If you withdraw health-data consent, we erase at once the meals held there,

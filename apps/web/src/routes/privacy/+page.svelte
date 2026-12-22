@@ -392,6 +392,18 @@
 			<strong>Run titles and notes, only once we switch it on</strong>: the title and the notes you
 			write on a run. A title or note that mentions heart rate is held back.
 		</li>
+		<li data-testid="ai-connector-more-reads">
+			<strong>Other parts of your training and settings, only once we switch each on</strong>: your
+			shoes and bikes with the distance on them; the name and distance of your saved routes, never
+			their map or coordinates; your badges, streaks and progress in challenges; and your units,
+			first day of the week and default activity.
+		</li>
+		<li data-testid="ai-connector-more-health-reads">
+			<strong>More of your health data, only once we switch each on and only if you have given
+			health-data consent</strong>: your readiness and training load scores, but not the heart rate they
+			may be worked out from; and your saved meals, recipes and nutrition plan. Without that
+			consent, or once you withdraw it, the assistant cannot read them.
+		</li>
 		<li><strong>Weekly totals</strong> of your distance and time, and the planned workouts you marked
 			done without a run.</li>
 		<li data-testid="ai-connector-plan">
@@ -445,7 +457,9 @@
 		workouts is checked against; whether one of them holds a faster time at a record distance;
 		that one of them completed a planned workout, which tells it one happened that day; and,
 		when it tries to log a run, that one of them overlaps it, which stops the run being
-		logged. It is told nothing else about them.
+		logged. It is told nothing else about them. Once we switch on the scores, distances, badges, streaks
+		and challenges listed above, what it gets leaves those activities out too, so it can differ from
+		what you see in Threkir.
 	</p>
 	<p data-testid="ai-connector-writes">
 		It can change only the following, each only once we switch it on, and only when you ask it to:
@@ -483,11 +497,18 @@
 			a plan it overlaps once you agree. It cannot edit or delete a run, unless we switch on
 			editing and deleting (below) and you allow it.
 		</li>
+		<li data-testid="ai-connector-writes-plan-upkeep">
+			<strong>Your training plans and races</strong>, only once we switch it on: it can mark a
+			planned workout done or not done; pause, resume, rename or end a plan; and add or change a race
+			and its goal time, which is drafted and checked before it is saved, like the changes above. If
+			your coach gave you the plan, the same rule as above applies. It cannot delete a plan.
+		</li>
 		<li data-testid="ai-connector-writes-goals">
 			<strong>Your goals</strong>: after you say yes in the chat, it can set, change or remove your
 			weekly distance goal and your other run goals, and it is told how to undo each change. It
 			cannot change your plan's goal race or target time except by changing the plan. It cannot
-			change any other setting.
+			change any other setting, except the three named under editing and deleting (below), once we
+			switch that on and you allow it.
 		</li>
 		<li data-testid="ai-connector-food-writes">
 			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,
@@ -505,6 +526,16 @@
 			account. This is health data; without that consent, or once you withdraw it, it cannot save
 			one.
 		</li>
+		<li data-testid="ai-connector-writes-nutrition">
+			<strong>Water, saved meals and nutrition plans</strong>, only once we switch it on and only if
+			you have given health-data consent: it can add water you tell it you drank, log one of your
+			saved meals or recipes, and create a nutrition plan. Without that consent, or once you withdraw
+			it, it cannot.
+		</li>
+		<li data-testid="ai-connector-writes-gear">
+			<strong>Shoes and bikes</strong>, only once we switch it on: it can add a shoe or a bike you
+			tell it about.
+		</li>
 	</ul>
 	<p data-testid="ai-connector-writes-limits">
 		It cannot change club plans, a plan someone shared with you, or anything in your account that this
@@ -515,9 +546,15 @@
 		<strong>How much each assistant may change.</strong> Only once we switch it on, you can choose one
 		of three levels for each assistant you connect, on the consent screen or under Settings →
 		Integrations → Connected apps: read only; add, which lets it log new things and undo what it
-		added; or add, edit and delete. An assistant cannot change its own level. One you connected
-		earlier keeps what its consent screen described, and never gains editing and deleting unless you
-		choose that level for it.
+		added; or add, edit and delete. An assistant cannot change its own level. Connected
+		apps and the consent screen will say which level each change listed above needs.
+	</p>
+	<p data-testid="ai-connector-earlier">
+		<strong>Assistants you connected earlier.</strong> An assistant keeps what its consent screen
+		described when you connected it. Anything in this section that the screen did not list, to read or
+		to change, stays off for that assistant until you connect it again or allow it under Connected
+		apps. The editing and deleting described below, once we switch it on, always needs you to choose
+		that level for it.
 	</p>
 	<p data-testid="ai-connector-edits">
 		<strong>Editing and deleting what you entered.</strong> Only once we switch it on, and only for an
@@ -534,8 +571,17 @@
 			your own, but not a routine that is shared or belongs to a club or class.
 		</li>
 		<li>
-			<strong>Meals</strong>, only while you give health-data consent: edit or delete entries in your
-			food log, including the ones you logged yourself.
+			<strong>Meals and water</strong>, only while you give health-data consent: edit or delete
+			entries in your food log, including the ones you logged yourself; correct the water you logged;
+			and change your saved meals, recipes and nutrition plan.
+		</li>
+		<li>
+			<strong>Shoes, bikes and saved routes</strong>: retire a shoe or bike, set which one you used
+			for a run, rename a saved route, or link it to a run.
+		</li>
+		<li>
+			<strong>Three settings</strong>: your units, the first day of your week and your default
+			activity.
 		</li>
 	</ul>
 	<p data-testid="ai-connector-edits-limits">
@@ -572,7 +618,9 @@
 		worked, for 90 days. It holds the names of the options the assistant passed, never what it read
 		or what you asked it. The record is in your data export and is deleted with your account. Once we
 		switch on editing and deleting, we also keep what each of those changes replaced and which
-		assistant made it, so that you can see it and undo it.
+		assistant made it, so that you can see it and undo it. That record will be in your data export and
+		deleted with your account too, and any health data in it is erased if you withdraw health-data
+		consent.
 	</p>
 	<p data-testid="ai-connector-revoke">
 		To stop it, open <strong>Settings → Integrations → Connected apps</strong> and disconnect the assistant: its

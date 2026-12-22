@@ -187,7 +187,15 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'It can remove one it logged if you have not changed it since',
 		'it can save a weight you tell it. It is not sent the weights on your account',
 		'read only; add, which lets it log new things and undo what it added; or add, edit and delete',
-		'keeps what its consent screen described, and never gains editing and deleting unless you choose that level for it',
+		'An assistant keeps what its consent screen described when you connected it. Anything in this section that the screen did not list, to read or to change, stays off for that assistant until you connect it again or allow it under Connected apps',
+		'the name and distance of your saved routes, never their map or coordinates',
+		'only if you have given health-data consent</strong>: your readiness and training load scores, but not the heart rate they may be worked out from',
+		'what it gets leaves those activities out too, so it can differ from what you see in Threkir',
+		'pause, resume, rename or end a plan; and add or change a race and its goal time',
+		'It cannot delete a plan',
+		'It cannot change any other setting, except the three named under editing and deleting (below)',
+		'your units, the first day of your week and your default activity',
+		'That record will be in your data export and deleted with your account too, and any health data in it is erased if you withdraw health-data consent',
 		'correct the distance, time or start of a run you typed in by hand, but not of a recorded run',
 		'it cannot edit or delete an activity that came from Strava, Garmin, Apple Health or Health Connect',
 		'The assistant telling us that you agreed is not enough',
@@ -221,7 +229,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
 	assert.ok(
-		notice.includes('Apart from the editing and deleting in the next paragraph, the only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
+		notice.includes('Apart from what the next two paragraphs describe, the only things it can change are your own session plans,') && notice.includes('your food log (it can add entries, and change or delete the ones it added in the last 30 days)') && notice.includes('which it can move, edit, add, skip or bring back'),
 		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
 	);
 	assert.ok(
@@ -235,6 +243,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	assert.ok(
 		notice.includes('What an assistant deletes is kept for 30 days in Recently deleted') && notice.includes('If you withdraw health-data consent, we erase at once the meals held there'),
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
+	);
+	assert.ok(
+		notice.includes('An assistant you connected earlier gets nothing that its consent screen did not list until you connect it again or allow it under Connected apps'),
+		'/health-data-notice no longer says an earlier connection gains nothing new by itself',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(
