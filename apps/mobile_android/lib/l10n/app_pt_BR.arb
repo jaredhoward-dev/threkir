@@ -4169,7 +4169,7 @@
   "gymComposeDraftBody": "Você começou este treino, mas nunca o salvou.",
   "gymDraftResume": "Retomar",
   "gymDraftRoutineChangedTitle": "Esta rotina mudou desde que você começou",
-  "gymDraftRoutineChangedBody": "Se você retomar, essas séries vão parar nos exercícios errados. Salve como está e comece a rotina de novo.",
+  "gymDraftRoutineChangedBody": "Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.",
   "gymDraftSave": "Salvar como está",
   "gymSessionSaved": "Treino salvo",
   "gymSessionSaveFailed": "Não foi possível salvar o treino",

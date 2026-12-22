@@ -10,5 +10,5 @@ test('editing a routine is off unless the flag is truthy, on the button and on t
 	assert.match(read('src/routes/gym/routines/[id]/+page.svelte'), /\{#if isOwner && gymRoutineEditEnabled\(\)\}\s*<a[^>]*\/edit/);
 	const edit = read('src/routes/gym/routines/[id]/edit/+page.svelte');
 	const guard = edit.indexOf('if (!gymRoutineEditEnabled())');
-	assert.ok(guard > 0 && guard < edit.indexOf('await load();\n\t\tif (isOwner)'), 'the page leaves before it loads anything');
+	assert.ok(guard > 0 && guard < edit.indexOf('await load();'), 'the page leaves before it loads anything');
 });

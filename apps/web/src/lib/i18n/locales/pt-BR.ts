@@ -7213,7 +7213,7 @@ export const messages = {
 	"gym.draft.resume": "Retomar",
 	"gym.draft.saveAsIs": "Salvar como está",
 	"gym.draft.routineChangedTitle": "Esta rotina mudou desde que você começou",
-	"gym.draft.routineChangedBody": "Se você retomar, essas séries vão parar nos exercícios errados. Salve como está e comece a rotina de novo.",
+	"gym.draft.routineChangedBody": "Se você retomar, essas séries vão parar nos exercícios errados. Salve-as como estão e comece a rotina de novo.",
 	"gym.session.rest": "Descanso",
 	"gym.session.restRemaining": "{seconds}s",
 	"gym.session.restAnnounce": "Descanso, {seconds, plural, one {falta # segundo} other {faltam # segundos}}",

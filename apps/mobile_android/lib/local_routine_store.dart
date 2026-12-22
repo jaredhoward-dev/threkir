@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'gym_prs.dart';
 import 'offline_sync_store.dart';
@@ -187,6 +188,11 @@ class StoredRoutine implements SyncEntry {
 /// - `syncWithServer(api)` drains every non-synced routine in create → delete
 ///   order. P1 has no edit path (build / save / delete only), mirroring web.
 class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
+  /// Told of each routine the server refused to delete, once it is back in the
+  /// store. Static because several screens own an instance over the same files
+  /// and any of them may be the one whose sync gets the answer.
+  static void Function(StoredRoutine routine)? onDeleteRefused;
+
   @override
   String get storeSubdir => 'routines';
 
@@ -436,12 +442,18 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     } on GymRoutineDeleteRefused {
       // Retrying cannot succeed, and the tombstone would hide a routine that
       // still exists, so it comes back as it was.
-      await persist(StoredRoutine(
+      final kept = StoredRoutine(
         row: stored.row,
         exercises: stored.exercises,
         syncState: SyncState.synced,
         lastModifiedAt: storedClockOrEpoch(stored.row['last_modified_at']),
-      ));
+      );
+      await persist(kept);
+      try {
+        onDeleteRefused?.call(kept);
+      } catch (e) {
+        debugPrint('$debugLabel: delete-refused notice failed: $e');
+      }
       rethrow;
     }
   }

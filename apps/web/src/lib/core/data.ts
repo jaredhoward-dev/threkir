@@ -14610,6 +14610,9 @@ export async function fetchGymWorkoutWithSets(
 /// so this agrees with the resume card and the routine-history exclusion
 /// instead of adopting — and overwriting the sets of — a row they both count
 /// as a session performed.
+///
+/// A failed read throws: taken as "no draft" it starts a second one beside the
+/// first, and hides the unfinished-session warning before an edit.
 export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkout | null> {
 	const userId = auth.user?.id;
 	if (!userId || !routineId) return null;
@@ -14621,11 +14624,8 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 		.not(`metadata->${GYM_SESSION_DRAFT_KEY}`, 'is', null)
 		.order('started_at', { ascending: false })
 		.limit(1);
-	if (error) {
-		console.error('fetchGymSessionDraft failed', error);
-		return null;
-	}
-	const row = (data?.[0] as GymWorkout | undefined) ?? null;
+	if (error) throw dbError(error);
+	const row = (data[0] as GymWorkout | undefined) ?? null;
 	return row && hasSessionDraft(row.metadata) ? row : null;
 }
 

@@ -383,13 +383,12 @@ class _GymScreenState extends State<GymScreen>
   // break the gym list.
   _DraftOffer? _resumableDraft() {
     try {
-      if (!_routineStoreReady) return null;
       for (final w in widget.store.workouts) {
         final meta = w.row['metadata'];
         if (!hasGymSessionDraft(meta)) continue;
         final rid = (meta as Map)[MetadataKeys.routineId];
         if (rid is! String) continue;
-        final routine = _routineStore.byId(rid);
+        final routine = _routineStoreReady ? _routineStore.byId(rid) : null;
         if (gymDraftSteps(meta) != null) {
           return (
             draft: w,

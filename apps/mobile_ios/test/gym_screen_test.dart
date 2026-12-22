@@ -986,6 +986,18 @@ void main() {
       });
     }
 
+    testWidgets('a session with its own steps is offered though routines failed to load',
+        (tester) async {
+      final s = await _seedDraft(tester,
+          withRoutine: false, draftMarker: _draftWithSteps);
+      addTearDown(() => s.dir.deleteSync(recursive: true));
+
+      // Never initialised, which is what a failed init leaves behind.
+      await tester.pumpWidget(_gymScreen(s.store, LocalRoutineStore()));
+      await tester.pump();
+      expect(find.widgetWithText(FilledButton, 'Resume'), findsOneWidget);
+    });
+
     testWidgets(
         'a session saved by an older app is not resumed onto an edited routine',
         (tester) async {
