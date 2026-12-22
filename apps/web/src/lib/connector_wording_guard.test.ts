@@ -25,6 +25,11 @@ const ABILITIES = {
 	runNotes: null,
 	gymWorkouts: null,
 	bodyWeight: null,
+	moreReads: null,
+	moreHealthReads: null,
+	nutrition: null,
+	planUpkeep: null,
+	gear: null,
 	levels: null,
 	editOwn: null,
 	trash: null,
@@ -40,15 +45,20 @@ const APP_CONDITION: Record<Locale, RegExp> = {
 	'pt-PT': /quando o Threkir o ativar/,
 	'pt-BR': /quando o Threkir ativar/,
 };
-const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing and deleting) on|on editing and deleting)/i;
+const LEGAL_CONDITION = /(once|unless|until) we switch ((it|each|that|editing and deleting) on|on (editing and deleting|the scores))/i;
 
 const CONSENT_LINES: Record<string, Ability> = {
 	'oauthConsent.canRunNotes': 'runNotes',
+	'oauthConsent.canMore': 'moreReads',
+	'oauthConsent.canMoreHealth': 'moreHealthReads',
 	'oauthConsent.changeSessionPlans': 'sessionPlans',
 	'oauthConsent.changeGymRoutines': 'gymRoutines',
 	'oauthConsent.changeGymWorkouts': 'gymWorkouts',
 	'oauthConsent.changeFoodLog': 'food',
 	'oauthConsent.changeBodyWeight': 'bodyWeight',
+	'oauthConsent.changeNutrition': 'nutrition',
+	'oauthConsent.changePlanUpkeep': 'planUpkeep',
+	'oauthConsent.changeGear': 'gear',
 	'oauthConsent.changeTraining': 'training',
 	'oauthConsent.changeGoals': 'goals',
 	'oauthConsent.cannotEditOwn': 'editOwn',
@@ -56,15 +66,24 @@ const CONSENT_LINES: Record<string, Ability> = {
 
 const HELP_LINES: Record<string, Ability> = {
 	's1.b0.i5': 'runNotes',
+	's1.b0.i6': 'moreReads',
+	's1.b0.i7': 'moreHealthReads',
 	's2.b1.i5': 'gymWorkouts',
 	's2.b1.i6': 'bodyWeight',
+	's2.b1.i7': 'planUpkeep',
+	's2.b1.i8': 'nutrition',
 	's3.b0': 'editOwn',
 };
 
 const PRIVACY_BLOCKS: Record<string, Ability> = {
 	'ai-connector-run-notes': 'runNotes',
 	'ai-connector-writes-gym-workouts': 'gymWorkouts',
+	'ai-connector-more-reads': 'moreReads',
+	'ai-connector-more-health-reads': 'moreHealthReads',
 	'ai-connector-writes-weight': 'bodyWeight',
+	'ai-connector-writes-nutrition': 'nutrition',
+	'ai-connector-writes-plan-upkeep': 'planUpkeep',
+	'ai-connector-writes-gear': 'gear',
 	'ai-connector-levels': 'levels',
 	'ai-connector-edits': 'editOwn',
 	'ai-connector-approval': 'editOwn',
@@ -73,7 +92,7 @@ const PRIVACY_BLOCKS: Record<string, Ability> = {
 };
 
 const NEW_ABILITY_WORDS =
-	/log a gym workout|save a (body )?weight|titles? (and|or) (the )?notes|Recently deleted|editing and deleting|edit or delete (a run|routines you made|entries you|the ones you)|three levels/i;
+	/log a gym workout|save a (body )?weight|titles? (and|or) (the )?notes|Recently deleted|editing and deleting|edit or delete (a run|routines you made|entries you|the ones you)|three levels|readiness|training load score|shoes? (and|or) (a )?bikes?|your saved routes|badges, streaks|saved meals|recipes|nutrition plan\b(?! you follow)|add water|rename or end a plan/i;
 
 const repoRoot = resolve(import.meta.dirname, '..', '..', '..', '..');
 const read = (path: string) => readFileSync(resolve(repoRoot, path), 'utf-8');
@@ -98,7 +117,17 @@ function blocksOf(page: string): Block[] {
 	}));
 }
 
-const privacy = blocksOf(read('apps/web/src/routes/privacy/+page.svelte'));
+/** The editing list is one sentence with its lead-in, which carries the condition for every item. */
+function foldEditsList(page: string): string {
+	const folded = page.replace(
+		/(<p data-testid="ai-connector-edits">[\s\S]*?)<\/p>\s*<ul>([\s\S]*?)<\/ul>/,
+		(_, lead: string, list: string) => `${lead} ${list.replace(/<\/?li>/g, ' ')}</p>`,
+	);
+	assert.notEqual(folded, page, '/privacy: no list after the ai-connector-edits lead-in');
+	return folded;
+}
+
+const privacy = blocksOf(foldEditsList(read('apps/web/src/routes/privacy/+page.svelte')));
 const notice = blocksOf(read('apps/web/src/routes/health-data-notice/+page.svelte'));
 
 test('the Privacy Policy and health-data notice put each unreleased ability behind its switch', () => {
@@ -111,7 +140,12 @@ test('the Privacy Policy and health-data notice put each unreleased ability behi
 	assert.ok(edits, '/health-data-notice has no editing and deleting paragraph');
 	if (isOff('editOwn')) assert.match(edits.text, LEGAL_CONDITION);
 	const all = notice.map((b) => b.text).join(' ');
-	if (isOff('runNotes')) assert.match(all, /Only once we switch it on, it can also read the titles and notes of your runs/);
+	if (isOff('runNotes') || isOff('moreReads') || isOff('moreHealthReads')) {
+		assert.match(all, /Only once we switch each on, it can also read the titles and notes of your runs[^.]*badges, streaks and challenges[^.]*only with your health-data consent, your readiness and training load scores/);
+	}
+	if (isOff('planUpkeep') || isOff('gear') || isOff('nutrition')) {
+		assert.match(all, /Only once we switch each on, it can also mark a planned workout done[^.]*add shoes and bikes[^.]*only with your health-data consent, add water[^.]*create a nutrition plan/);
+	}
 	if (isOff('gymWorkouts') || isOff('bodyWeight')) {
 		assert.match(all, /the only things it can change are [^.]*gym workouts and follow-along sessions[^.]*your body weight[^.]*, once we switch each on\./);
 	}
