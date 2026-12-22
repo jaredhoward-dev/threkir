@@ -538,6 +538,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // spans it and averages fall back to the clock.
   bool _treadmillUsed = false;
   bool _treadmillPaired = false;
+
+  // The runner said on the idle page that the next run is indoors. Held
+  // from that tap to the end of the run it starts.
+  bool _indoorArmed = false;
   BleTreadmillStatus _treadmillStatus = BleTreadmillStatus.disconnected;
   double? _treadmillSpeedKmh;
 
@@ -2509,7 +2513,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// A failed check does not block: the recorder's own error path still
   /// reports it.
   Future<_GpsStartBlock?> _gpsStartBlock() async {
-    if (_treadmillMode) return null;
+    if (_treadmillMode || _indoorArmed) return null;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
         return _GpsStartBlock.servicesOff;
@@ -2533,7 +2537,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// only" starts a run that can get no fix. Everything else that costs a run
   /// something is said on the idle page's warning line, never here.
   Future<bool> _confirmStartWithoutGps() async {
-    _timeOnlyChosen = false;
+    // An indoor run was chosen before Start: no fix is expected or asked for.
+    _timeOnlyChosen = _indoorArmed;
     final block = await _gpsStartBlock();
     if (block == null) return true;
     if (block == _GpsStartBlock.permissionNeeded && !_locationAsked) {
@@ -2954,6 +2959,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       minMovementMetres: adv ? 1 : _activityType.minMovementMetres,
       maxSpeedMps: _activityType.maxSpeedMps,
       initialStrideM: _persistedStrideM(),
+      // A paired belt keeps today's treadmill mode, GPS fallback included.
+      indoor: _indoorArmed && !_treadmillPaired,
     )
         .catchError((Object e) {
       _prepareError = e;
@@ -3560,6 +3567,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _ghostAnchor.reset();
 
     _recorder!.begin();
+    // The belt is this indoor run's distance from its first second; the
+    // toggle guards itself (L4) and stays on screen to turn it off.
+    if (_indoorArmed && _treadmillPaired) unawaited(_toggleTreadmillMode(true));
 
     // Stable run id + wall-clock start time for incremental persistence.
     // If the user pre-minted the id (e.g. by tapping "Share live link"
@@ -5840,6 +5850,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _permissionLost = false;
     _everHadGpsFix = false;
     _timeOnlyChosen = false;
+    _indoorArmed = false;
     _elevationGain.reset();
     _elevationProcessedCount = 0;
     _raceFixOfferedAt = null;
@@ -6703,6 +6714,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,
+                      indoorArmed: _indoorArmed,
+                      indoorFromBelt: _treadmillPaired,
+                      onIndoorChanged: (on) =>
+                          setState(() => _indoorArmed = on),
                       bottomPadding: 8 + startArea,
                     ),
                   ),

@@ -40,7 +40,10 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 /// stopping it: approximate location on a line of its own, because it costs
 /// the track, and one line counting the rest (Physical activity,
 /// notifications, "Allow all the time", battery optimisation), which opens a
-/// sheet with each one's fix and "Don't remind me".
+/// sheet with each one's fix and "Don't remind me". Under those, while GPS is
+/// searching, "Running indoors?" makes the next run an indoor one; it never
+/// takes a warning's place, because Physical activity off is what an indoor
+/// run loses its distance to.
 ///
 /// Layering (run_recording.md § Layering): this is L2 and L4 around an L1
 /// question. Every platform call is caught on its own, an unreadable answer is
@@ -76,6 +79,9 @@ class PreRunStatusSliver extends StatefulWidget {
     this.onRunCourse,
     this.dismissedLimits = const {},
     this.onLimitDismissed,
+    this.indoorArmed = false,
+    this.indoorFromBelt = false,
+    this.onIndoorChanged,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
     this.clock = DateTime.now,
@@ -121,6 +127,17 @@ class PreRunStatusSliver extends StatefulWidget {
   /// seen fixed, so a later regression is said again.
   final Future<void> Function(PreRunExtra extra, bool dismissed)?
       onLimitDismissed;
+
+  /// The runner said the next run is indoors (#1662). The line saying so
+  /// stays, with its Undo, whatever GPS does afterwards.
+  final bool indoorArmed;
+
+  /// An armed indoor run takes its distance from a paired treadmill belt
+  /// instead of the step counter.
+  final bool indoorFromBelt;
+
+  /// Arms or undoes the indoor run; null offers neither.
+  final ValueChanged<bool>? onIndoorChanged;
 
   /// Space under the stage for whatever floats over the bottom of the page.
   final double bottomPadding;
@@ -404,6 +421,14 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     }
   }
 
+  /// The choice is made first and stands whatever the prompt answers.
+  Future<void> _armIndoor(ValueChanged<bool> setIndoor) async {
+    setIndoor(true);
+    if (widget.indoorFromBelt) return;
+    await requestActivityForStepDistance(widget.probe);
+    if (mounted && _running) await _refresh();
+  }
+
   IconData _limitIcon(PreRunExtra extra) => switch (extra) {
         PreRunExtra.activityRecognition => Icons.directions_walk,
         PreRunExtra.notifications => Icons.notifications_off_outlined,
@@ -628,6 +653,10 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         if (_limitRemedy(extra, gps) case final remedy?)
           (extra: extra, remedy: remedy),
     ];
+    final stepsRemedy = widget.indoorFromBelt
+        ? null
+        : preRunRemedy(PreRunExtra.activityRecognition,
+            _extras[PreRunExtra.activityRecognition]);
     final warnings = <Widget>[
       if (preRunWantsFixes(gps) && _precise == false)
         _Warning(
@@ -648,6 +677,48 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           chevron: true,
           onTap: () => _openLimits(limits),
         ),
+      if (widget.onIndoorChanged case final setIndoor?)
+        if (widget.indoorArmed)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: ListCard.row(
+              key: const ValueKey('pre-run-indoors-armed'),
+              margin: const EdgeInsets.only(bottom: AppSpace.sm),
+              dense: true,
+              leading: const Icon(Icons.roofing),
+              title: widget.indoorFromBelt
+                  ? l10n.runPreRunIndoorsArmedBelt
+                  : stepsRemedy != null
+                      ? l10n.runPreRunIndoorsArmedNoSteps
+                      : l10n.runPreRunIndoorsArmed,
+              titleMaxLines: 6,
+              actions: [
+                if (stepsRemedy != null)
+                  TextButton(
+                    onPressed: () => _fixExtra(
+                        PreRunExtra.activityRecognition, stepsRemedy),
+                    child: Text(stepsRemedy == PreRunRemedy.request
+                        ? l10n.runPreRunAllow
+                        : l10n.runOpenSettings),
+                  ),
+                TextButton(
+                  onPressed: () => setIndoor(false),
+                  child: Text(l10n.runPreRunIndoorsUndo),
+                ),
+              ],
+            ),
+          )
+        else if (gps == PreRunGps.searching)
+          ListCard.row(
+            key: const ValueKey('pre-run-indoors'),
+            margin: const EdgeInsets.only(bottom: AppSpace.sm),
+            dense: true,
+            leading: const Icon(Icons.roofing),
+            title: l10n.runPreRunIndoorsLink,
+            titleMaxLines: 4,
+            onTap: () => _armIndoor(setIndoor),
+          ),
     ];
     return SliverMainAxisGroup(
       slivers: [
@@ -764,7 +835,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           l10n.runPreRunGpsWeakA11y(distance),
           Icons.gps_not_fixed,
         ),
-      _ => (l10n.runPreRunSearching, null, Icons.gps_not_fixed),
+      _ => (l10n.runPreRunSearchingCanStart, null, Icons.gps_not_fixed),
     };
     final current = _fix != null && gps != PreRunGps.searching;
     // The visible "±" is read as an accuracy sentence instead.

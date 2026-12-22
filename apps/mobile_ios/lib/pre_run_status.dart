@@ -96,6 +96,25 @@ PreRunRemedy? preRunRemedy(PreRunExtra extra, ph.PermissionStatus? status) {
   };
 }
 
+/// Asks for Physical activity at the moment the runner chooses a run whose
+/// distance depends on it (an indoor run counts steps), while Android will
+/// still show the prompt. Returns the status afterwards, null when it could
+/// not be read. Fails soft: the choice stands whatever this returns.
+Future<ph.PermissionStatus?> requestActivityForStepDistance(
+    PreRunProbe probe) async {
+  try {
+    final status = await probe.extraStatus(PreRunExtra.activityRecognition);
+    if (preRunRemedy(PreRunExtra.activityRecognition, status) !=
+        PreRunRemedy.request) {
+      return status;
+    }
+    return await probe.requestExtra(PreRunExtra.activityRecognition);
+  } catch (e) {
+    debugPrint('Physical activity request for step distance failed: $e');
+    return null;
+  }
+}
+
 /// The platform calls the idle Run page makes. Tests pass a fake.
 abstract class PreRunProbe {
   Future<bool> locationServiceEnabled();

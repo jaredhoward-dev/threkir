@@ -124,6 +124,12 @@ class _BrokenTileProvider extends TileProvider {
       MemoryImage(Uint8List.fromList(utf8.encode('not a png')));
 }
 
+class _ThrowingProbe extends _FakeProbe {
+  @override
+  Future<ph.PermissionStatus?> extraStatus(PreRunExtra extra) =>
+      throw StateError('no plugin');
+}
+
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
 class _Clock {
@@ -144,6 +150,9 @@ Future<void> _pump(
   Future<void> Function(ParkCourseListing course)? onRunCourse,
   Set<PreRunExtra> dismissedLimits = const {},
   Future<void> Function(PreRunExtra extra, bool dismissed)? onLimitDismissed,
+  bool indoorArmed = false,
+  bool indoorFromBelt = false,
+  ValueChanged<bool>? onIndoorChanged,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -159,7 +168,10 @@ Future<void> _pump(
             nearbyCourses: nearbyCourses,
             onRunCourse: onRunCourse,
             dismissedLimits: dismissedLimits,
-            onLimitDismissed: onLimitDismissed)),
+            onLimitDismissed: onLimitDismissed,
+            indoorArmed: indoorArmed,
+            indoorFromBelt: indoorFromBelt,
+            onIndoorChanged: onIndoorChanged)),
   ));
   await _settleChecks(tester);
 }
@@ -175,7 +187,10 @@ Widget _host(_FakeProbe probe,
         Future<void> Function(ParkCourseListing course)? onRunCourse,
         Set<PreRunExtra> dismissedLimits = const {},
         Future<void> Function(PreRunExtra extra, bool dismissed)?
-            onLimitDismissed}) =>
+            onLimitDismissed,
+        bool indoorArmed = false,
+        bool indoorFromBelt = false,
+        ValueChanged<bool>? onIndoorChanged}) =>
     CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -193,6 +208,9 @@ Widget _host(_FakeProbe probe,
             onRunCourse: onRunCourse,
             dismissedLimits: dismissedLimits,
             onLimitDismissed: onLimitDismissed,
+            indoorArmed: indoorArmed,
+            indoorFromBelt: indoorFromBelt,
+            onIndoorChanged: onIndoorChanged,
             clock: (clock ?? _Clock()).call,
           ),
         ),
@@ -506,7 +524,7 @@ void main() {
           reason: 'a cached place is not a current fix');
       expect(map.interactive, isFalse,
           reason: 'a drag over the preview scrolls the page');
-      expect(find.text(_l10n.runPreRunSearching), findsOneWidget);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
     });
 
     testWidgets('a good fix reads GPS ready with its accuracy', (tester) async {
@@ -545,7 +563,7 @@ void main() {
       clock.now = clock.now.add(const Duration(seconds: 11));
       await tester.pump(kPreRunRecheckInterval);
       await _settleChecks(tester);
-      expect(find.text(_l10n.runPreRunSearching), findsOneWidget);
+      expect(find.text(_l10n.runPreRunSearchingCanStart), findsOneWidget);
     });
 
     testWidgets('Location switched off while the page shows is caught',
@@ -1018,6 +1036,181 @@ void main() {
     expect(find.byKey(const ValueKey('pre-run-limit-batteryOptimisation')),
         findsOneWidget);
   });
+
+  // #1662: an indoor run is chosen before Start, on the page, while GPS is
+  // still searching; the choice and its Undo then stay whatever GPS does.
+  group('Running indoors?', () {
+    final link = find.byKey(const ValueKey('pre-run-indoors'));
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    Future<ValueNotifier<bool>> pumpArmable(
+        WidgetTester tester, _FakeProbe probe,
+        {bool belt = false, _Clock? clock}) async {
+      final armed = ValueNotifier(false);
+      addTearDown(armed.dispose);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ValueListenableBuilder<bool>(
+            valueListenable: armed,
+            builder: (_, on, __) => _host(probe,
+                clock: clock,
+                indoorArmed: on,
+                indoorFromBelt: belt,
+                onIndoorChanged: (v) => armed.value = v),
+          ),
+        ),
+      ));
+      await _settleChecks(tester);
+      return armed;
+    }
+
+    testWidgets('the link shows only while GPS is searching', (tester) async {
+      final probe = _FakeProbe();
+      await pumpArmable(tester, probe);
+      expect(link, findsOneWidget);
+      expect(find.text(_l10n.runPreRunIndoorsLink), findsOneWidget);
+      expect(tester.getSize(link).height, greaterThanOrEqualTo(48));
+
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget);
+      expect(link, findsNothing);
+    });
+
+    for (final state in ['services off', 'permission blocked']) {
+      testWidgets('no link with $state: that page has its own fix',
+          (tester) async {
+        final probe = _FakeProbe();
+        if (state == 'services off') {
+          probe.servicesOn = false;
+        } else {
+          probe.permission = LocationPermission.deniedForever;
+        }
+        await pumpArmable(tester, probe);
+        expect(link, findsNothing);
+      });
+    }
+
+    testWidgets('no link where the page was given nothing to arm',
+        (tester) async {
+      await _pump(tester, _FakeProbe());
+      expect(link, findsNothing);
+    });
+
+    testWidgets('a tap arms the indoor run, and Undo takes it back',
+        (tester) async {
+      final probe = _FakeProbe();
+      final armed = await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(armed.value, isTrue);
+      expect(link, findsNothing);
+      expect(find.text(_l10n.runPreRunIndoorsArmed), findsOneWidget);
+      expect(probe.calls, isEmpty,
+          reason: 'Physical activity is already granted');
+      expect(
+          find.ancestor(
+              of: armedLine,
+              matching: find.byWidgetPredicate(
+                  (w) => w is Semantics && w.properties.liveRegion == true)),
+          findsOneWidget,
+          reason: 'a screen reader hears the change the tap made');
+
+      await tester.tap(find.text(_l10n.runPreRunIndoorsUndo));
+      await _settleChecks(tester);
+      expect(armed.value, isFalse);
+      expect(armedLine, findsNothing);
+      expect(link, findsOneWidget);
+    });
+
+    testWidgets('a fix arriving leaves the indoor choice and its Undo',
+        (tester) async {
+      final probe = _FakeProbe();
+      final armed = await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunGpsReady('5 m')), findsOneWidget);
+      expect(armed.value, isTrue);
+      expect(armedLine, findsOneWidget);
+      expect(find.text(_l10n.runPreRunIndoorsUndo), findsOneWidget);
+    });
+
+    testWidgets('a paired treadmill is named as the distance, and steps are '
+        'not asked for', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
+      await pumpArmable(tester, probe, belt: true);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(find.text(_l10n.runPreRunIndoorsArmedBelt), findsOneWidget);
+      expect(probe.calls, isEmpty);
+    });
+
+    testWidgets('arming asks for Physical activity when it is not granted',
+        (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied;
+      final armed = await pumpArmable(tester, probe);
+      expect(find.byKey(const ValueKey('pre-run-limits')), findsOneWidget,
+          reason: 'the link never takes a warning\'s place');
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(probe.calls, ['request:activityRecognition']);
+      expect(armed.value, isTrue);
+      expect(find.text(_l10n.runPreRunIndoorsArmed), findsOneWidget);
+      expect(find.byKey(const ValueKey('pre-run-limits')), findsNothing);
+    });
+
+    testWidgets('a refused Physical activity still arms, and says the run '
+        'is time only with the way to allow it', (tester) async {
+      final probe = _FakeProbe()
+        ..extras[PreRunExtra.activityRecognition] = ph.PermissionStatus.denied
+        ..extraAfterRequest = ph.PermissionStatus.permanentlyDenied;
+      final armed = await pumpArmable(tester, probe);
+      await tester.tap(link);
+      await _settleChecks(tester);
+      expect(armed.value, isTrue);
+      expect(find.text(_l10n.runPreRunIndoorsArmedNoSteps), findsOneWidget);
+      await tester.tap(find.descendant(
+          of: armedLine, matching: find.text(_l10n.runOpenSettings)));
+      await _settleChecks(tester);
+      expect(probe.calls, contains('openAppSettings'));
+    });
+
+    test('a request that throws is caught, and reads as unknown', () async {
+      expect(await requestActivityForStepDistance(_ThrowingProbe()), isNull);
+    });
+  });
+
+  for (final state in ['link', 'armed', 'armed, no steps']) {
+    worstCaseTestWidgets('The idle indoor line ($state)',
+        (tester, locale) async {
+      final probe = _FakeProbe()
+        ..precise = false
+        ..extras[PreRunExtra.notifications] =
+            ph.PermissionStatus.permanentlyDenied;
+      if (state == 'armed, no steps') {
+        probe.extras[PreRunExtra.activityRecognition] =
+            ph.PermissionStatus.denied;
+      }
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: Scaffold(
+            body: _host(probe,
+                indoorArmed: state != 'link', onIndoorChanged: (_) {})),
+      ));
+      await _settleChecks(tester);
+      expect(
+          find.byKey(ValueKey(
+              state == 'link' ? 'pre-run-indoors' : 'pre-run-indoors-armed')),
+          findsOneWidget);
+      await walkScrollable(tester, primaryScrollable(), 'idle indoor line');
+    });
+  }
 
   group('losses the run can start with', () {
     testWidgets('approximate location only offers settings', (tester) async {
