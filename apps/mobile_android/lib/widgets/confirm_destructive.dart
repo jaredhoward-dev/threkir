@@ -17,33 +17,43 @@ import '../l10n/gen/app_localizations.dart';
 /// colour-blind reader may not receive, so the verb has to carry the meaning
 /// on its own. Cancel comes first and stays unstyled so the safe action sits
 /// where a reflex tap lands.
+///
+/// With [untilClosed] it resolves once the dialog has faded out. Until then the
+/// page under it is hidden from a screen reader, so focus cannot be moved there.
 Future<bool> confirmDestructive(
   BuildContext context, {
   required String title,
   required String confirmLabel,
   String? body,
   String? cancelLabel,
+  bool untilClosed = false,
 }) async {
   final l10n = AppLocalizations.of(context);
-  return await showDialog<bool>(
+  ModalRoute<Object?>? dialog;
+  final ok = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(title),
-          content: body == null ? null : Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(cancelLabel ?? l10n.commonCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(ctx).colorScheme.error,
+        builder: (ctx) {
+          dialog = ModalRoute.of(ctx);
+          return AlertDialog(
+            title: Text(title),
+            content: body == null ? null : Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(cancelLabel ?? l10n.commonCancel),
               ),
-              child: Text(confirmLabel),
-            ),
-          ],
-        ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(ctx).colorScheme.error,
+                ),
+                child: Text(confirmLabel),
+              ),
+            ],
+          );
+        },
       ) ??
       false;
+  if (untilClosed) await dialog?.completed;
+  return ok;
 }

@@ -1237,6 +1237,18 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 >
 > Usual foods, recent foods and the day bars come from the `food_memory`
 > TS↔Dart parity pair. Home's nutrition card keeps its rings.
+>
+> For a screen reader: each day in the picker reads its calories and its goal,
+> amounts read "12 g of 120 g" rather than with the slash, a viewed day that
+> fails to load is said once per attempt the runner makes, and deleting a saved
+> food says so and moves focus to the next one. Above 1.3x text a food's name
+> wraps in full; at normal size it stops at two lines.
+>
+> **Accepted exception, day width.** Seven days at 48 dp need 336 dp. Between
+> the page's 16 dp gutters the picker's card is 328 dp on a 360 dp phone and
+> 288 dp on a 320 dp one, so a day there is 45.7 dp and 40 dp wide; from 376 dp
+> up it is 48 dp or more. Height is always at least 48 dp. WCAG 2.2's 24 px
+> minimum (2.5.8) is met at every width.
 
 > **Status (meal plans + day adherence — nutrition programming P1, shipped web
 > 2026-10-14, migration `20270815000001`, [decisions § 1922](../architecture/decisions.md)):**

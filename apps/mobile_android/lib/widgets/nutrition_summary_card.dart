@@ -250,9 +250,8 @@ class NutritionSummaryCard extends StatelessWidget {
     final danger = AppSemanticColors.of(context).danger;
     final small = theme.textTheme.bodySmall;
     final had = eaten == null ? '—' : formatInteger(eaten.toDouble(), tag);
-    final amount = goal == null
-        ? '$had $unit'
-        : '$had / ${formatInteger(goal.toDouble(), tag)} $unit';
+    final target = goal == null ? null : formatInteger(goal.toDouble(), tag);
+    final amount = target == null ? '$had $unit' : '$had / $target $unit';
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpace.xs),
       child: MergeSemantics(
@@ -276,7 +275,12 @@ class NutritionSummaryCard extends StatelessWidget {
                   _marked(Icons.check, theme.colorScheme.primary,
                       Text(l10n.nutritionMacroReached, style: small)),
                 Text(amount,
-                    semanticsLabel: eaten == null ? unknownMessage : null,
+                    semanticsLabel: eaten == null
+                        ? unknownMessage
+                        : target == null
+                            ? null
+                            : l10n.challengesGoalProgress(
+                                '$had $unit', '$target $unit'),
                     style: theme.textTheme.bodyMedium),
               ],
             ),

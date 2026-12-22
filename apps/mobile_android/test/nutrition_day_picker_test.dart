@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:ui_kit/ui_kit.dart' show AppTheme, ProgressBar;
+import 'package:ui_kit/ui_kit.dart' show AppInsets, AppTheme, ProgressBar;
 
 import '../lib/diary_day.dart' show trailingDates;
 import '../lib/l10n/gen/app_localizations.dart';
@@ -669,6 +669,49 @@ void main() {
       ),
     );
     handle.dispose();
+  });
+
+  testWidgets("a day's goal is read with it, and none is claimed without one", (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _app(
+        const _Host(
+          calories: {'2026-12-22': 1050},
+          goals: {'2026-12-22': 2560, '2026-12-21': 2000, '2026-12-20': 0},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    String goal(String day) => tester.getSemantics(_day(day)).value;
+    expect(goal('Today, Dec 22, 1,050 kcal'), 'Daily goal: 2,560 kcal');
+    expect(goal('Mon, Dec 21, nothing logged'), 'Daily goal: 2,000 kcal');
+    expect(goal('Sun, Dec 20, nothing logged'), isEmpty);
+    expect(goal('Wed, Dec 23, nothing logged'), isEmpty);
+    handle.dispose();
+  });
+
+  // Seven 48 dp days need 336 dp. The page's gutters leave the card 328 on a
+  // 360 dp phone and 288 on a 320 dp one, so neither can reach it.
+  testWidgets('a day is as wide as the page allows', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (phone, least) in [(320.0, 40.0), (360.0, 45.7), (376.0, 48.0)]) {
+      tester.view.physicalSize = Size(phone, 780);
+      await tester.pumpWidget(
+        _app(
+          const SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+            child: _Host(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final day = tester.getSize(_day('Today, Dec 22, nothing logged'));
+      expect(day.width, greaterThanOrEqualTo(least), reason: '$phone dp');
+      expect(day.height, greaterThanOrEqualTo(48), reason: '$phone dp');
+    }
   });
 
   group('screen reader', () {
