@@ -2653,6 +2653,25 @@ class SocialService extends ChangeNotifier {
   /// selectable in the picker and RSVP-able, with nothing telling the member
   /// it was called off. Fails closed to "none cancelled" — a read error must
   /// not hide a live occurrence.
+  /// Whether the viewer answered going to [instance] and it was not called
+  /// off. The event reads carry the answer for the next occurrence only;
+  /// this is the one that has already started.
+  Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
+    final uid = _uid;
+    if (uid == null) return false;
+    final (row, cancelled) = await (
+      _c
+          .from('event_attendees')
+          .select('status')
+          .eq('event_id', eventId)
+          .eq('user_id', uid)
+          .eq('instance_start', instanceStartKey(instance))
+          .maybeSingle(),
+      fetchCancelledInstances(eventId),
+    ).wait;
+    return row?['status'] == 'going' && !cancelled.contains(instance.toUtc());
+  }
+
   Future<Set<DateTime>> fetchCancelledInstances(String eventId) async {
     try {
       final rows = await _c
