@@ -36,9 +36,10 @@ type Loop struct {
 	DistanceM      float64
 	AreaEfficiency float64
 
-	path  []int32
-	share float64 // fraction of DistanceM on the active preference's edges
-	stubM float64 // credited cul-de-sac stub length, 0 outside that mode
+	path      []int32
+	share     float64 // fraction of DistanceM on the active preference's edges
+	stubM     float64 // credited cul-de-sac stub length, 0 outside that mode
+	crossings int     // busy-road crossings, counted in strict mode only
 }
 
 // CycleResult is what SearchCycle returns. Best is the chosen loop under the
@@ -97,9 +98,11 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 //     under the web contract.
 //
 // A preference biases steps 1-3 through soft per-edge multipliers and step 4
-// through a ranking term. It can never deny a route: if the weighted search
-// clears no candidate over the spur floor, the whole search is repeated
-// unweighted and that loop is served with Applied left at PrefNone.
+// through a ranking term. PrefQuietStrict instead runs steps 1-3 over quiet
+// edges only, inside a busy-road crossing cap (strict.go). Neither can deny a
+// route: if the preferred search clears no candidate over the spur floor, the
+// whole search is repeated with no preference and that loop is served with
+// Applied left at PrefNone.
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
 	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {
@@ -122,18 +125,48 @@ func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM flo
 	}
 	// Outbound tree: reach far-points up to maxFar·target, with slack.
 	outRadius := maxFar*targetM*1.25 + 200
-	_, outReal, outPrev := g.dijkstra(ctx, src, -1, outRadius, nil, pref)
-
-	if ctx.Err() != nil {
-		return CycleResult{}
-	}
-	fars := g.pickFarPoints(src, targetM, outReal)
-
-	var candidates []*Loop
 	// The return leg may legitimately detour well past the outbound length; cap
 	// generously (in TRUE metres — dijkstra bounds by real distance, not penalised
 	// cost) so a real but circuitous loop isn't pruned.
 	returnRadius := targetM * 2.0
+
+	var candidates []*Loop
+	if pref == PrefQuietStrict {
+		candidates = g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
+	} else {
+		candidates = g.softCandidates(ctx, src, targetM, outRadius, returnRadius, pref)
+	}
+
+	for _, c := range candidates {
+		if pref == PrefCulDeSac {
+			g.augmentCulDeSac(c, targetM)
+		}
+		c.share = g.preferredShare(c, pref)
+	}
+
+	res := selectLoops(candidates, targetM, pref)
+	// A cul-de-sac ask is binary and observable, so a loop carrying no spur did
+	// not honour it however the search was weighted. quiet and scenic are
+	// gradients — the search genuinely was biased and the share reports what it
+	// achieved — so any loop they returned honours the ask.
+	if res.Best != nil && (pref != PrefCulDeSac || res.Best.stubM > 0) {
+		res.Applied = pref
+		res.PreferredShare = res.Best.share
+	}
+	return res
+}
+
+// softCandidates is the far-point search over the whole foot graph, weighted by
+// a soft preference or by none.
+func (g *Graph) softCandidates(ctx context.Context, src int32, targetM, outRadius, returnRadius float64, pref Preference) []*Loop {
+	_, outReal, outPrev := g.dijkstra(ctx, src, -1, outRadius, nil, pref)
+
+	if ctx.Err() != nil {
+		return nil
+	}
+	fars := g.pickFarPoints(src, targetM, outReal)
+
+	var candidates []*Loop
 	for _, f := range fars {
 		// The 61 return searches are where the wall-clock actually goes, and the
 		// per-pop check inside dijkstra is scoped to ONE search — at realistic
@@ -158,24 +191,7 @@ func (g *Graph) searchCycle(ctx context.Context, startLat, startLng, targetM flo
 			candidates = append(candidates, loop)
 		}
 	}
-
-	for _, c := range candidates {
-		if pref == PrefCulDeSac {
-			g.augmentCulDeSac(c, targetM)
-		}
-		c.share = g.preferredShare(c, pref)
-	}
-
-	res := selectLoops(candidates, targetM, pref)
-	// A cul-de-sac ask is binary and observable, so a loop carrying no spur did
-	// not honour it however the search was weighted. quiet and scenic are
-	// gradients — the search genuinely was biased and the share reports what it
-	// achieved — so any loop they returned honours the ask.
-	if res.Best != nil && (pref != PrefCulDeSac || res.Best.stubM > 0) {
-		res.Applied = pref
-		res.PreferredShare = res.Best.share
-	}
-	return res
+	return candidates
 }
 
 // pickFarPoints buckets reached nodes into compass sectors and, for each

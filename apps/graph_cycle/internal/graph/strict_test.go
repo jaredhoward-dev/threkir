@@ -1,0 +1,331 @@
+package graph
+
+import (
+	"context"
+	"math"
+	"slices"
+	"testing"
+)
+
+// metreGraph builds a graph from nodes placed on a metre grid, so a fixture
+// reads as a street plan. Node ids are their index in pts.
+type metreGraph struct {
+	b *builder
+}
+
+func newMetreGraph(pts ...[2]float64) *metreGraph {
+	m := &metreGraph{b: newBuilder()}
+	for i, p := range pts {
+		m.b.addNode(int64(i), Coord{Lat: 40.0 + metresToDegLat(p[1]), Lng: -77.0 + metresToDegLng(p[0], 40.0)})
+	}
+	return m
+}
+
+func (m *metreGraph) seg(attr uint8, chain ...int64) *metreGraph {
+	for i := 1; i < len(chain); i++ {
+		m.b.addSegment(chain[i-1], chain[i], attr)
+	}
+	return m
+}
+
+func strictPath(g *Graph, src, dst int32, maxCrossings int) ([]int32, int) {
+	t := g.strictDijkstra(context.Background(), src, -1, dst, math.Inf(1), nil, maxCrossings)
+	k, ok := t.best(dst, maxCrossings)
+	if !ok {
+		return nil, 0
+	}
+	return t.path(k), int(k.used)
+}
+
+func softPath(g *Graph, src, dst int32, pref Preference) []int32 {
+	_, _, prev := g.dijkstra(context.Background(), src, dst, math.Inf(1), nil, pref)
+	return reconstruct(prev, src, dst)
+}
+
+func TestStrictNeverTravelsAlongABusyRoad(t *testing.T) {
+	// 0 and 1 are joined by 100 m of arterial and by a 300 m quiet street
+	// through 2.
+	g := newMetreGraph([2]float64{0, 0}, [2]float64{100, 0}, [2]float64{50, 141}).
+		seg(classArterial, 0, 1).
+		seg(classResidential, 0, 2, 1).
+		b.finalize()
+
+	path, crossings := strictPath(g, 0, 1, strictMaxCrossings)
+	if !slices.Equal(path, []int32{0, 2, 1}) {
+		t.Fatalf("strict path = %v, want the quiet street 0-2-1", path)
+	}
+	// Leaving a busy road's node at the start, and arriving at one, crosses
+	// nothing: the runner never went through.
+	if crossings != 0 {
+		t.Fatalf("crossings = %d, want 0", crossings)
+	}
+}
+
+func TestSoftQuietStillTakesTheArterialWhenItIsShorter(t *testing.T) {
+	// The same plan: 100 m of arterial at x1.8 beats 300 m of street, and the
+	// strict bits on the street change nothing for the soft modes.
+	for _, streetAttr := range []uint8{classResidential, classResidential | attrFast, classResidential | attrBarred} {
+		g := newMetreGraph([2]float64{0, 0}, [2]float64{100, 0}, [2]float64{50, 141}).
+			seg(classArterial, 0, 1).
+			seg(streetAttr, 0, 2, 1).
+			b.finalize()
+		for _, pref := range []Preference{PrefNone, PrefQuiet, PrefScenic, PrefCulDeSac} {
+			if path := softPath(g, 0, 1, pref); !slices.Equal(path, []int32{0, 1}) {
+				t.Fatalf("street attr %#b pref %d: path = %v, want the arterial 0-1", streetAttr, pref, path)
+			}
+		}
+		for e := int32(0); e < int32(g.NumEdges()); e++ {
+			plain := g.edgeAttr[e] & (classMask | attrGreen)
+			for _, pref := range []Preference{PrefQuiet, PrefScenic, PrefCulDeSac} {
+				if got, want := g.prefCost(e, pref), softCostOf(plain, pref); got != want {
+					t.Fatalf("street attr %#b pref %d edge %d: cost = %v, want %v", streetAttr, pref, e, got, want)
+				}
+			}
+		}
+	}
+}
+
+// softCostOf is the soft multiplier for a bare class + green attribution, read
+// off a one-edge graph so the expectation comes from prefCost on a byte with no
+// strict bits rather than from a second copy of its table.
+func softCostOf(attr uint8, pref Preference) float64 {
+	g := newMetreGraph([2]float64{0, 0}, [2]float64{100, 0}).seg(attr, 0, 1).b.finalize()
+	return g.prefCost(0, pref)
+}
+
+func TestStrictIsUnreachableWhenOnlyABusyRoadConnects(t *testing.T) {
+	g := newMetreGraph([2]float64{0, 0}, [2]float64{100, 0}, [2]float64{200, 0}).
+		seg(classResidential, 0, 1).
+		seg(classArterial, 1, 2).
+		b.finalize()
+	if path, _ := strictPath(g, 0, 2, strictMaxCrossings); path != nil {
+		t.Fatalf("strict path = %v, want none: the last 100 m is arterial", path)
+	}
+}
+
+// crossroads is a quiet street 0-1-2 running west to east over an arterial
+// 3-1-4 running south to north.
+func crossroads(busy uint8) *Graph {
+	return newMetreGraph([2]float64{-100, 0}, [2]float64{0, 0}, [2]float64{100, 0}, [2]float64{0, -100}, [2]float64{0, 100}).
+		seg(classResidential, 0, 1, 2).
+		seg(busy, 3, 1, 4).
+		b.finalize()
+}
+
+func TestStrictCrossesABusyRoadAndCountsIt(t *testing.T) {
+	g := crossroads(classArterial)
+	path, crossings := strictPath(g, 0, 2, strictMaxCrossings)
+	if !slices.Equal(path, []int32{0, 1, 2}) || crossings != 1 {
+		t.Fatalf("path = %v crossings = %d, want 0-1-2 with one crossing", path, crossings)
+	}
+	if got := g.countCrossings([]int32{0, 1, 2}); got != 1 {
+		t.Fatalf("countCrossings = %d, want 1", got)
+	}
+	// Running up to the kerb and turning back crosses nothing.
+	if got := g.countCrossings([]int32{0, 1, 0}); got != 0 {
+		t.Fatalf("countCrossings of a turn-back = %d, want 0", got)
+	}
+	if path, _ := strictPath(g, 0, 2, 0); path != nil {
+		t.Fatalf("path with no crossings allowed = %v, want none", path)
+	}
+}
+
+func TestStrictCountsTheStepThroughALoopsStart(t *testing.T) {
+	g := crossroads(classArterial)
+	// A closed walk from the junction: west and back, through to the east, and
+	// home. It goes through the junction mid-path, and again as a loop, since
+	// it left to the west and comes home from the east.
+	if got := g.countCrossings([]int32{1, 0, 1, 2, 1}); got != 2 {
+		t.Fatalf("countCrossings = %d, want 2", got)
+	}
+	// Out and back the same way never goes through.
+	if got := g.countCrossings([]int32{1, 0, 1}); got != 0 {
+		t.Fatalf("countCrossings of an out-and-back = %d, want 0", got)
+	}
+	// An open path through the same nodes has no closing step to count.
+	if got := g.countCrossings([]int32{1, 0, 1, 2}); got != 1 {
+		t.Fatalf("countCrossings of the open path = %d, want 1", got)
+	}
+}
+
+func TestStrictCrossingCapIsEnforced(t *testing.T) {
+	// A 400 m quiet street 0-1-2-3-4 crosses three arterials at 1, 2 and 3. A
+	// quiet bypass 0-8-9-4 goes round all of them and is longer.
+	pts := [][2]float64{
+		{0, 0}, {100, 0}, {200, 0}, {300, 0}, {400, 0},
+		{100, 100}, {200, 100}, {300, 100},
+		{0, -300}, {400, -300},
+	}
+	g := newMetreGraph(pts...).
+		seg(classResidential, 0, 1, 2, 3, 4).
+		seg(classArterial, 1, 5).seg(classArterial, 2, 6).seg(classArterial, 3, 7).
+		seg(classResidential, 0, 8, 9, 4).
+		b.finalize()
+
+	direct, bypass := []int32{0, 1, 2, 3, 4}, []int32{0, 8, 9, 4}
+	if path, n := strictPath(g, 0, 4, 3); !slices.Equal(path, direct) || n != 3 {
+		t.Fatalf("cap 3: path = %v crossings = %d, want the direct street with 3", path, n)
+	}
+	if path, n := strictPath(g, 0, 4, strictMaxCrossings); !slices.Equal(path, bypass) || n != 0 {
+		t.Fatalf("default cap: path = %v crossings = %d, want the bypass with 0", path, n)
+	}
+	if strictMaxCrossings != 2 {
+		t.Fatalf("default cap = %d, want 2", strictMaxCrossings)
+	}
+}
+
+func TestStrictKeepsADearerPathThatSavesACrossing(t *testing.T) {
+	// 0 to 3 has a short way over two arterials (at 1 and 2) and a long way
+	// over none (through 7). From 3 the only way on to 5 crosses a third at 4.
+	// A search that kept one label per node would hold only the short way at 3,
+	// find the budget spent, and report 5 unreachable.
+	pts := [][2]float64{
+		{0, 0}, {100, 0}, {200, 0}, {300, 0}, {400, 0}, {500, 0},
+		{100, 100}, {150, -300}, {200, 100}, {400, 100},
+	}
+	g := newMetreGraph(pts...).
+		seg(classResidential, 0, 1, 2, 3, 4, 5).
+		seg(classArterial, 1, 6).seg(classArterial, 2, 8).seg(classArterial, 4, 9).
+		seg(classResidential, 0, 7, 3).
+		b.finalize()
+
+	path, n := strictPath(g, 0, 5, strictMaxCrossings)
+	if !slices.Equal(path, []int32{0, 7, 3, 4, 5}) || n != 1 {
+		t.Fatalf("path = %v crossings = %d, want the long way round then one crossing", path, n)
+	}
+	if got := g.countCrossings(path); got != n {
+		t.Fatalf("countCrossings = %d, the search said %d", got, n)
+	}
+}
+
+func TestStrictReturnLegCountsTheStepThroughTheFarPoint(t *testing.T) {
+	g := crossroads(classArterial)
+	// Arriving at the junction from the west and carrying on east is a
+	// crossing even though the junction is the return search's source.
+	tree := g.strictDijkstra(context.Background(), 1, 0, 2, math.Inf(1), nil, strictMaxCrossings)
+	k, ok := tree.best(2, strictMaxCrossings)
+	if !ok || k.used != 1 {
+		t.Fatalf("east of the junction: reached=%v crossings=%d, want reached with 1", ok, k.used)
+	}
+	tree = g.strictDijkstra(context.Background(), 1, 0, 0, math.Inf(1), nil, strictMaxCrossings)
+	if k, ok := tree.best(0, strictMaxCrossings); !ok || k.used != 0 {
+		t.Fatalf("back west: reached=%v crossings=%d, want reached with 0", ok, k.used)
+	}
+}
+
+func TestStrictDropsBarredEdgesWithoutCallingThemBusy(t *testing.T) {
+	// The short way 0-1 is a private street; the quiet way round is 0-2-1.
+	g := newMetreGraph([2]float64{0, 0}, [2]float64{100, 0}, [2]float64{50, 141}, [2]float64{50, 241}).
+		seg(classResidential|attrBarred, 0, 1).
+		seg(classResidential, 0, 2, 1).
+		seg(classResidential|attrBarred, 2, 3).
+		b.finalize()
+
+	if path, _ := strictPath(g, 0, 1, strictMaxCrossings); !slices.Equal(path, []int32{0, 2, 1}) {
+		t.Fatalf("path = %v, want 0-2-1 round the private street", path)
+	}
+	if path, _ := strictPath(g, 0, 3, strictMaxCrossings); path != nil {
+		t.Fatalf("path = %v, want none: 3 is only reachable down a private drive", path)
+	}
+	// Passing the mouth of a driveway is not crossing a busy road.
+	if got := g.countCrossings([]int32{0, 2, 1}); got != 0 {
+		t.Fatalf("countCrossings = %d, want 0", got)
+	}
+}
+
+func TestStrictTreatsAFastStreetAsBusy(t *testing.T) {
+	// The same crossroads, with a residential road posted above the limit
+	// where the arterial was.
+	g := crossroads(classResidential | attrFast)
+	if path, n := strictPath(g, 0, 2, strictMaxCrossings); !slices.Equal(path, []int32{0, 1, 2}) || n != 1 {
+		t.Fatalf("path = %v crossings = %d, want across the fast street with one crossing", path, n)
+	}
+	if path, _ := strictPath(g, 0, 4, strictMaxCrossings); path != nil {
+		t.Fatalf("path = %v, want none: 4 is only reachable along the fast street", path)
+	}
+	// The soft search still sees an ordinary street.
+	if path := softPath(g, 0, 4, PrefQuiet); !slices.Equal(path, []int32{0, 1, 4}) {
+		t.Fatalf("soft quiet path = %v, want 0-1-4 along it", path)
+	}
+}
+
+// arterialGrid is the BuildTestGrid lattice with every north-south segment of
+// one column made arterial: a busy road down the map with quiet streets
+// crossing it at every row.
+func arterialGrid(rows, cols, busyCol int, spacingM float64) *Graph {
+	b := newBuilder()
+	id := func(r, c int) int64 { return int64(r*cols + c) }
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			b.addNode(id(r, c), Coord{
+				Lat: 40.0 + float64(r)*metresToDegLat(spacingM),
+				Lng: -77.0 + float64(c)*metresToDegLng(spacingM, 40.0),
+			})
+		}
+	}
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			if c+1 < cols {
+				b.addSegment(id(r, c), id(r, c+1), classResidential)
+			}
+			if r+1 < rows {
+				attr := classResidential
+				if c == busyCol {
+					attr = classArterial
+				}
+				b.addSegment(id(r, c), id(r+1, c), attr)
+			}
+		}
+	}
+	return b.finalize()
+}
+
+func TestSearchCycleStrictServesAQuietLoopInsideTheCap(t *testing.T) {
+	const rows, cols, busyCol = 9, 9, 5
+	g := arterialGrid(rows, cols, busyCol, 100)
+	lat := 40.0 + 4*metresToDegLat(100)
+	lng := -77.0 + 4*metresToDegLng(100, 40.0)
+
+	served := 0
+	for _, target := range []float64{400, 800, 1200, 1600, 2000, 2400} {
+		res := g.SearchCycle(context.Background(), lat, lng, target, PrefQuietStrict)
+		if res.Best == nil {
+			t.Fatalf("target %.0f: no loop on a grid whose quiet half alone is loop-rich", target)
+		}
+		if res.Applied != PrefQuietStrict {
+			continue
+		}
+		served++
+		if res.PreferredShare != 1 {
+			t.Fatalf("target %.0f: share = %v, want 1", target, res.PreferredShare)
+		}
+		for _, l := range []*Loop{res.Best, res.LargestClean} {
+			for i := 1; i < len(l.path); i++ {
+				attr, ok := g.attrBetween(l.path[i-1], l.path[i])
+				if !ok || !strictQuietAttr(attr) {
+					t.Fatalf("target %.0f: loop travels edge %d-%d (attr %#b)", target, l.path[i-1], l.path[i], attr)
+				}
+			}
+			if n := g.countCrossings(l.path); n > strictMaxCrossings || n != l.crossings {
+				t.Fatalf("target %.0f: crossings = %d (loop recorded %d), cap %d", target, n, l.crossings, strictMaxCrossings)
+			}
+		}
+	}
+	if served == 0 {
+		t.Fatal("strict mode honoured no target at all")
+	}
+}
+
+func TestSearchCycleStrictFallsBackUnreportedWhenNothingQuietLoops(t *testing.T) {
+	// The west half of the split grid is all arterial. From its far corner
+	// there is no quiet edge to leave by, so the strict search has nothing and
+	// the plain retry serves the loop, reported as no preference at all.
+	g, _ := BuildTestSplitGrid(9, 9, 100, 40.0, -77.0, true)
+	res := g.SearchCycle(context.Background(), 40.0, -77.0, 800, PrefQuietStrict)
+	if res.Best == nil {
+		t.Fatal("strict mode denied a loop the plain search finds")
+	}
+	if res.Applied != PrefNone || res.PreferredShare != 0 {
+		t.Fatalf("applied = %d share = %v, want an unhonoured ask to read as none", res.Applied, res.PreferredShare)
+	}
+}
