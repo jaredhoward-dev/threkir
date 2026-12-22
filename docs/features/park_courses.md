@@ -1782,7 +1782,8 @@ because a course is something you go and do, not a stretch you happen to run.
   has chosen the course and is timed,
   guided and boarded as one that did; ignoring the chip leaves a plain run,
   which is followed in silence as before. The read is `readNearbyCourses`
-  in `lib/nearby_courses.dart`, shared with the Look around map below. The
+  in `lib/nearby_courses.dart`, shared with the Look around map below and
+  with the recording's silent lookup (`_lookForNearbyCourse`). The
   same chip offers the course of a group run the runner is going to, named
   with the run's title in place of the distance, from 2 hours before its
   start until 2 hours after and wherever they stand (issue #1627, decisions

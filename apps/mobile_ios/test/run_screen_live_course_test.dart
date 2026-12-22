@@ -18,6 +18,7 @@ import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
 import '../lib/gate_crossing.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/backend_timeout.dart' show kBackendLoadTimeout;
 import '../lib/live_course_timing.dart';
 import '../lib/long_course_rate.dart';
 import '../lib/local_route_store.dart';
@@ -1503,6 +1504,34 @@ void main() {
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
     expect(s.runStore.captured.single.distanceMetres, greaterThan(300));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a nearby-course read that never answers is given up on, silently, and '
+      'the second look is still made', (tester) async {
+    var looks = 0;
+    final s = await pumpRunScreen(
+      tester,
+      followRoute: false,
+      nearby: (lat, lng) {
+        looks++;
+        return looks == 1
+            ? Completer<List<LiveCourseCandidate>>().future
+            : Future.value(const <LiveCourseCandidate>[]);
+      },
+    );
+    await startRecording(tester);
+    await runEast(tester, -20, 100);
+    expect(looks, 1);
+    await tester.pump(kBackendLoadTimeout);
+    await runEast(tester, 104, 320);
+    expect(looks, 2);
+    expect(find.byKey(const ValueKey('course-timing-cue')), findsNothing);
+    expect(s.cues.spoken, isEmpty);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured, hasLength(1));
     await unmount(tester);
   });
 

@@ -431,8 +431,8 @@ class RunScreen extends StatefulWidget {
 
   /// Reads the park courses whose start is near ([lat], [lng]) for a run
   /// that chose no course, to follow in silence (#1661). Defaults to
-  /// [ApiClient.fetchParkCoursesStartingIn] over a box around the point;
-  /// tests hand candidates in without a backend.
+  /// [readNearbyCourses], the read the idle page's course chip makes; tests
+  /// hand candidates in without a backend.
   @visibleForTesting
   final Future<List<LiveCourseCandidate>> Function(double lat, double lng)?
       liveCourseNearbyLookup;
@@ -1853,18 +1853,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     try {
       final List<LiveCourseCandidate> candidates;
       final lookup = widget.liveCourseNearbyLookup;
+      // Bounded as the idle page's read is, so a request that never answers
+      // still frees the second look.
       if (lookup != null) {
-        candidates = await lookup(lat, lng);
+        candidates = await lookup(lat, lng).timeout(kBackendLoadTimeout);
       } else {
         final api = widget.apiClient;
         if (api == null) return;
-        final box = courseSearchBox(lat, lng);
-        final listings = await api.fetchParkCoursesStartingIn(
-          minLat: box.minLat,
-          minLng: box.minLng,
-          maxLat: box.maxLat,
-          maxLng: box.maxLng,
-        );
+        final listings = await readNearbyCourses(api, lat, lng)
+            .timeout(kBackendLoadTimeout);
         candidates = nearbyCourseCandidates(listings, lat, lng);
       }
       if (!mounted || load != _liveCourseLoad || _liveCourse != null) return;
