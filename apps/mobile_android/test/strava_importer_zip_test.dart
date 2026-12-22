@@ -281,12 +281,13 @@ void main() {
       required String file,
       String? text,
       Uint8List? bytes,
+      String type = 'Run',
     }) async {
       final zip = await writeZip(
         tmpDir,
         csvContent: csv([
           _stravaHeader,
-          ['1', 'Apr 9, 2026, 7:30:00 AM', 'X', 'Run', distanceKm, '1800', file],
+          ['1', 'Apr 9, 2026, 7:30:00 AM', 'X', type, distanceKm, '1800', file],
         ]),
         gpxFiles: text == null ? null : {file: text},
         binaryFiles: bytes == null ? null : {file: bytes},
@@ -351,6 +352,23 @@ void main() {
       final outdoor = await onlyRun(
           distanceKm: '0', file: 'activities/1.tcx', text: _tcxOutdoor);
       expect(outdoor.metadata!.containsKey('indoor'), isFalse);
+    });
+
+    test('a row Strava names a virtual run is an indoor run', () async {
+      for (final type in ['Virtual Run', 'Virtueller Lauf']) {
+        final run = await onlyRun(
+            distanceKm: '0',
+            file: 'activities/1.tcx',
+            text: _tcxOutdoor,
+            type: type);
+        expect(run.metadata!['indoor'], true, reason: type);
+      }
+      final trail = await onlyRun(
+          distanceKm: '0',
+          file: 'activities/1.tcx',
+          text: _tcxOutdoor,
+          type: 'Trail Run');
+      expect(trail.metadata!.containsKey('indoor'), isFalse);
     });
 
     test('"distance (km)" header variant is recognised', () async {

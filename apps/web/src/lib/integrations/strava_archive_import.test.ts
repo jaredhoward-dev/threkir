@@ -358,6 +358,26 @@ test('a file with no positions and no indoor sub_sport is not marked indoor', as
 	for (const run of account.runs) assert.equal('indoor' in run.input.metadata, false);
 });
 
+test('a row Strava names a virtual run is an indoor run, with or without a file', async () => {
+	const account = new Account();
+	await importStravaZip(
+		await zipOf({
+			'activities.csv': csv([
+				{ id: '1', type: 'Virtual Run' },
+				{ id: '2', type: 'Virtueller Lauf', date: 'Mar 12, 2019, 1:15:00 AM', file: 'activities/2.geojson' },
+				{ id: '3', type: 'Trail Run', date: 'Mar 13, 2019, 1:15:00 AM' },
+			]),
+			'activities/2.geojson': TRACK,
+		}),
+		account,
+	);
+	assert.equal(account.runs.length, 3);
+	const indoorById = Object.fromEntries(
+		account.runs.map((r) => [r.input.metadata.strava_id, r.input.metadata.indoor === true]),
+	);
+	assert.deepEqual(indoorById, { '1': true, '2': true, '3': false });
+});
+
 test('an archive zipped again from its folder imports with its tracks', async () => {
 	const account = new Account();
 	const out = await importStravaZip(

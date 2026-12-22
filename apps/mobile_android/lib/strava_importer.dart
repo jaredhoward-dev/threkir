@@ -469,7 +469,9 @@ class StravaArchiveReader {
           MetadataKeys.importedFrom: 'strava',
           MetadataKeys.stravaActivityType: row.type,
           MetadataKeys.importedAt: DateTime.now().toUtc().toIso8601String(),
-          if (file?.indoor == true) MetadataKeys.indoor: true,
+          if (stravaActivityIndoor(
+              sport: row.type, fileIndoor: file?.indoor))
+            MetadataKeys.indoor: true,
           if (climb != null && climb > 0) MetadataKeys.elevationM: climb.round(),
           // Strava's cadence is of one foot.
           if (cadence != null)

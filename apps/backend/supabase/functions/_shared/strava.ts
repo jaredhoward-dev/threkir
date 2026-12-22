@@ -12,7 +12,7 @@
 import type { DbClient, Json, TablesUpdate } from './database.ts';
 import { type GpsEvent, smoothDistance } from './gps_distance.ts';
 import { type ImportAudience, OWNER_ONLY } from './privacy_default.ts';
-import { classifyStravaActivity } from './strava_activity_kind.ts';
+import { classifyStravaActivity, stravaActivityIndoor } from './strava_activity_kind.ts';
 import { KEYSET_WALK_PAGE_SIZE, type KeysetKey, walkKeyset } from './keyset_page.ts';
 
 export type StravaTokens = {
@@ -546,6 +546,7 @@ export async function ingestActivity(
 	};
 	const provenance = stravaImportProvenance(act);
 	if (provenance !== null) metadata.import_provenance = provenance;
+	if (stravaActivityIndoor({ sport, trainer: act.trainer })) metadata.indoor = true;
 	// Heart rate is special-category data kept only with health-data consent
 	// (decisions § 2514). The runs trigger strips it anyway; asking here also
 	// keeps the per-point bpm out of the track blob, which the database cannot

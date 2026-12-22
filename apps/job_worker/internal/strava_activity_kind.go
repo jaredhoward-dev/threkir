@@ -175,6 +175,25 @@ func classifyStravaActivity(raw string) (activityType, leftOut string) {
 	return "", kind
 }
 
+// stravaVirtualRunNames are the run names in stravaNames that say the run was
+// on a virtual course.
+var stravaVirtualRunNames = map[string]bool{
+	"carreravirtual": true, "corridavirtual": true, "corsavirtuale": true,
+	"courseàpiedvirtuelle": true, "larivirtual": true, "virtualrun": true,
+	"virtuelehardloopsessie": true, "virtuellerlauf": true, "виртуальныйзабег": true,
+	"バーチャルラン": true, "模拟跑步": true, "虛擬跑步活動": true,
+}
+
+// stravaActivityIndoor is whether a Strava activity was indoors, by the one
+// rule the archive importers and the Edge Function use: its own file says so,
+// Strava's trainer flag is set, or Strava names it a virtual run. A nil
+// signal is one the path does not have.
+func stravaActivityIndoor(sport string, fileIndoor, trainer *bool) bool {
+	isTrue := func(b *bool) bool { return b != nil && *b }
+	return isTrue(fileIndoor) || isTrue(trainer) ||
+		stravaVirtualRunNames[stravaNameNoise.Replace(strings.ToLower(sport))]
+}
+
 // stravaSport is what Strava calls an activity: the newer sport_type, or the
 // older type.
 func stravaSport(act *StravaActivity) string {
