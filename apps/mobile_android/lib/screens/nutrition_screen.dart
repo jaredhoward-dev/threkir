@@ -5,6 +5,7 @@ import 'package:core_models/core_models.dart' show FoodEntry;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../a11y_announce.dart';
 import '../health_consent_gate.dart';
 import '../adaptive_width.dart';
 import '../auth_change_aware.dart';
@@ -379,7 +380,31 @@ class _NutritionScreenState extends State<NutritionScreen>
   }
 
   void _onDaysChange() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _announceFailedDay();
+  }
+
+  /// The day a read is under way for, and the one whose failure has been said.
+  String? _loadingDate;
+  String? _failureSaid;
+
+  /// Only a read that ends in failure is news: a day can pass through "failed"
+  /// on its way to being asked for, and the picker asks again as weeks slide.
+  void _announceFailedDay() {
+    final day = _viewDate;
+    final read = _dayRead;
+    if (read == _DayRead.loading) {
+      _loadingDate = day;
+      return;
+    }
+    final ended = _loadingDate == day;
+    _loadingDate = null;
+    if (!ended || read != _DayRead.failed || _failureSaid == day) return;
+    _failureSaid = day;
+    if (!isOnScreen(context)) return;
+    announceForAccessibility(
+        context, AppLocalizations.of(context).nutritionDayLoadFailed);
   }
 
   /// The bag holds the day the picker's week starts on, and can load after
@@ -508,6 +533,7 @@ class _NutritionScreenState extends State<NutritionScreen>
   Future<void> _refresh({bool again = true}) async {
     final api = widget.api;
     final gen = ++_refreshGen;
+    _failureSaid = null;
     final account = api?.userId;
     bool leftAccount() => api?.userId != account;
     bool superseded() => gen != _refreshGen || leftAccount();
