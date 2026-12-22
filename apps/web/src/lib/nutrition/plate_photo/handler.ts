@@ -37,7 +37,7 @@ import { supabaseErrorFields } from '../../core/supabase_error';
 import { providerErrorFields } from '../../core/provider_error';
 import { refundRouteRateLimitSlot, spendRouteRateLimitSlot } from '../../routes/rate_limit';
 import { preparePlateImage } from './image';
-import { MAX_PLATE_NOTE_CHARS } from './upload';
+import { HEALTH_CONSENT_ERROR, MAX_PLATE_NOTE_CHARS } from './upload';
 import {
 	MAX_PLATE_ITEMS,
 	PLATE_ITEM_LIMITS,
@@ -237,8 +237,13 @@ export async function handlePlatePhoto(
 	// described, so this requires v5. The bypass flag is NOT honoured here: it
 	// skips billing checks in dev, not the lawful basis for sending a real
 	// person's photo to a real sub-processor.
+	let profile: unknown = null;
 	const disclosure = await gateAiDisclosure(
-		() => supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
+		async () => {
+			const res = await supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle();
+			profile = res.data;
+			return res;
+		},
 		AI_DISCLOSURE_VERSION_FOOD_PHOTO_AI,
 		'plate-photo',
 	);
@@ -249,6 +254,15 @@ export async function handlePlatePhoto(
 					...aiDisclosureDenialBody(AI_DISCLOSURE_VERSION_FOOD_PHOTO_AI),
 				})
 			: json(500, { error: 'consent check failed' });
+	}
+
+	// GDPR Art 9. What someone eats is health data, and `food_log` refuses a
+	// row without this consent, so the photo behind the row needs it too. Same
+	// row as the disclosure, whose failed read has already refused above.
+	const healthConsentAt = (profile as { health_data_consent_at?: string | null } | null)
+		?.health_data_consent_at;
+	if (healthConsentAt == null) {
+		return json(403, { error: 'health consent required', code: HEALTH_CONSENT_ERROR });
 	}
 
 	// Before the throttle, so an operator misconfiguration never spends a slot.

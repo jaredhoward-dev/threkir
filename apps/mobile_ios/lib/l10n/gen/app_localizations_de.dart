@@ -14626,6 +14626,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Das Essen für diesen Tag konnte nicht geladen werden.';
 
   @override
+  String get nutritionTotalsPartial =>
+      'Die Summen zählen nur das auf diesem Handy gespeicherte Essen.';
+
+  @override
+  String get nutritionWorkoutsLoadFailed =>
+      'Die Workouts dieses Tages konnten nicht geladen werden. Deine Kalorien- und Wasserziele berücksichtigen sie nicht.';
+
+  @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
     return 'Ziel $base + $exercise kcal an diesem Tag verbrannt';
   }

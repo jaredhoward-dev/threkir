@@ -944,7 +944,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   120 chars) before the client sees it. The runner edits or removes each
   proposed item, picks the meal slot, and only the kept items are written
   (web `createFoodEntry`, mobile the offline-first `LocalFoodStore`). Gates:
-  AI disclosure v5, `is_pro()`, a 20/hour `plate-photo` throttle. Web
+  AI disclosure v5, health-data consent read from the server at that moment
+  (on the phone and in the endpoint, decisions § 3166), `is_pro()`, a 20/hour `plate-photo` throttle. Web
   `PlatePhotoLogger.svelte` on `/nutrition/log`; mobile `plate_photo_screen.dart`
   from a camera action on the nutrition screen (a phone camera is the
   device-led half § 24 allows), shown when `/app-capabilities.json`
@@ -1040,6 +1041,13 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
     grading it would flag a bowl of fruit as an overshoot. **Cholesterol** is
     ungraded — the 300 mg/day cap left the Dietary Guidelines in 2015 and no
     numeric limit replaced it.
+- **A day the account has not answered for (mobile).** Food the phone holds
+  for it still shows and still adds up, under "Totals count only the food
+  saved on this phone", with no "left" or weekly-average figure, since those
+  would treat a part as the whole. When the read failed, the message and
+  Retry sit above the meals. What was read is one account's: an account
+  switch on the mounted tab drops the goal, the read days and the saved
+  meals and recipes.
 - **Dynamic TDEE ("base + exercise").** The daily calorie goal is the
   Mifflin-St Jeor base (activity level treated as your *non-exercise*
   baseline) **plus** the calories burned by today's logged runs + gym
@@ -1055,7 +1063,12 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   `session_discipline` (yoga 2.3, Pilates 2.8, stretching 2.3, power yoga
   4.0, ...; 3.5 when unknown), so an hour of yoga no longer adds a lifting
   session's calories to the goal (decisions § 3047,
-  [session_planner.md](session_planner.md)).
+  [session_planner.md](session_planner.md)). On mobile, when the day's
+  workouts cannot be read, `readDayExercise` (`exercise_day.dart`) answers
+  null rather than 0, and Nutrition and its Targets page say under the goal
+  that the calorie and water goals leave them out, with Retry. The phone's
+  own run and gym stores are not used instead: they do not hold a workout
+  logged elsewhere and not pulled yet, so their sum could be short too.
 
 ```
   Nutrition                              Wed 4 Jun
@@ -1441,7 +1454,7 @@ Data Safety disclosable). Plan:
 
 ### The food log needs health-data consent (decisions § 2514)
 
-`food_log` is special-category data and the database enforces it: `food_log_health_gate` refuses an insert or update without `health_data_consent_at` (42501), and a restrictive select policy hides the rows. Rows logged before the gate by a runner without consent are hidden, not deleted; consent shows them again and a withdrawal erases them. Web: `LogFoodPanel` and `/nutrition` show `HealthConsentNotice` (linking to `/settings/account#health-data-consent`) instead of the composer, and a template or recipe log refused for consent shows the same notice. Mobile: every food entry point (`_logFood`, `_logFromPhoto`, `_logTemplate`, `_logRecipe` on the Nutrition tab, `_openAddMeal` on the Train timeline) calls `ensureFoodLogConsent`, which asks first and opens Body metrics; nothing reaches the local store until consent is on record. With no signal it goes on the last yes the server gave this account, kept on the phone; an account with none is refused, and a withdrawal or sign-out clears it (decisions § 3166). Meal templates and recipes are plans, not intake, and stay ungated.
+`food_log` is special-category data and the database enforces it: `food_log_health_gate` refuses an insert or update without `health_data_consent_at` (42501), and a restrictive select policy hides the rows. Rows logged before the gate by a runner without consent are hidden, not deleted; consent shows them again and a withdrawal erases them. Web: `LogFoodPanel` and `/nutrition` show `HealthConsentNotice` (linking to `/settings/account#health-data-consent`) instead of the composer, and a template or recipe log refused for consent shows the same notice. Mobile: every food entry point (`_logFood`, `_logTemplate`, `_logRecipe` on the Nutrition tab, `_openAddMeal` on the Train timeline) calls `ensureFoodLogConsent`, which asks first and opens Body metrics; nothing reaches the local store until consent is on record. With no signal it goes on the last yes the server gave this account, kept on the phone; an account with none is refused, and a withdrawal or sign-out clears it (decisions § 3166). `_logFromPhoto` calls `ensureMealPhotoConsent` instead, which takes only a yes the server gives then, and `/api/coach/plate-photo` refuses without consent on its own. Meal templates and recipes are plans, not intake, and stay ungated.
 
 ## `activities` view at scale
 

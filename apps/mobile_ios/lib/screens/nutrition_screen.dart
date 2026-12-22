@@ -8,11 +8,11 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../health_consent_gate.dart';
 import '../adaptive_width.dart';
+import '../auth_change_aware.dart';
 import '../fab_clearance.dart';
 import '../auth_error.dart';
 import '../column_limits.dart';
 import '../diary_day.dart';
-import '../exercise_calories.dart';
 import '../exercise_day.dart';
 import '../extended_nutrients.dart';
 import '../food_search.dart' show FoodMacros;
@@ -28,6 +28,7 @@ import '../local_recipe_store.dart';
 import '../meal_template.dart';
 import '../nutrition_budget.dart';
 import '../nutrition_targets.dart';
+import '../offline_sync_store.dart';
 import '../preferences.dart';
 import '../typed_decimal.dart';
 import '../water_days.dart';
@@ -135,7 +136,10 @@ const _waterUnitMl = 250;
 const _kRefreshTimeout = Duration(seconds: 25);
 
 class _NutritionScreenState extends State<NutritionScreen>
-    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
+    with
+        AutomaticKeepAliveClientMixin,
+        WidgetsBindingObserver,
+        AuthChangeAware<NutritionScreen> {
   /// This screen is a tab body of `fitness_hub_screen`'s `TabBarView`,
   /// which disposes the tabs either side of the visible one. Without this
   /// the whole arrival refresh — seven round trips — reran on every return
@@ -148,8 +152,9 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// The goal and active minutes, each kept with the day it is about: a day's
   /// workouts raise its goal, so another day's figure is a wrong one.
-  ({String day, NutritionTargets? targets})? _dayTargets;
-  ({String day, int minutes})? _dayMinutes;
+  /// `workoutsRead` and a null `exercise` record that they could not be read.
+  ({String day, NutritionTargets? targets, bool workoutsRead})? _dayTargets;
+  ({String day, DayExercise? exercise})? _dayExercise;
 
   NutritionTargets? get _targets =>
       _targetsKnown ? _dayTargets!.targets : null;
@@ -197,11 +202,18 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// The viewed day's run + gym active minutes — feeds the hydration goal's
   /// sweat-replacement add (runs/gym without a duration contribute nothing).
   int get _exerciseMinutes =>
-      _dayMinutes?.day == _viewDate ? _dayMinutes!.minutes : 0;
+      _dayExercise?.day == _viewDate ? _dayExercise!.exercise?.minutes ?? 0 : 0;
+
+  /// Whether a goal on the page was worked out without the viewed day's
+  /// workouts because they could not be read.
+  bool get _workoutsMissing =>
+      (_dayExercise?.day == _viewDate && _dayExercise!.exercise == null) ||
+      (_targetsKnown && !_dayTargets!.workoutsRead);
 
   @override
   void initState() {
     super.initState();
+    _accountId = widget.api?.userId;
     WidgetsBinding.instance.addObserver(this);
     _armMidnightRoll();
     widget.store.addListener(_onStoreChange);
@@ -232,9 +244,20 @@ class _NutritionScreenState extends State<NutritionScreen>
       preferences: activePreferences);
 
   Future<void> _logFromPhoto() async {
-    if (!await _foodConsent() || !mounted) return;
+    final consented = await ensureMealPhotoConsent(context,
+        api: widget.api,
+        settingsSync: widget.settingsSync,
+        preferences: activePreferences);
+    if (!consented || !mounted) return;
     final saved = await showPlatePhotoScreen(
-        context: context, store: widget.store, diaryDate: _viewDate);
+      context: context,
+      store: widget.store,
+      diaryDate: _viewDate,
+      onGiveHealthConsent: () => openHealthConsent(context,
+          api: widget.api,
+          settingsSync: widget.settingsSync,
+          preferences: activePreferences),
+    );
     if (saved == true) await _maybeSync();
   }
 
@@ -274,10 +297,42 @@ class _NutritionScreenState extends State<NutritionScreen>
     if (identical(oldWidget.api, widget.api)) return;
     _water.removeListener(_onWaterChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
+    _accountId = widget.api?.userId;
+    _reloadForAccount();
+  }
+
+  @override
+  ApiClient? get authApi => widget.api;
+
+  /// The account the saved meals and recipes on screen belong to.
+  String? _accountId;
+
+  /// The client is one object for every account, and this tab outlives a
+  /// sign-out, so what one account answered must not stand for the next.
+  @override
+  void onAuthUserChanged(String? userId) {
+    final departing = _accountId;
+    _accountId = userId;
+    // Sign-out wipes their files through other instances; these hold copies in
+    // memory. Rows made signed out are kept for the account that signs in.
+    if (departing != null) {
+      for (final store in <OfflineSyncStore>[_templateStore, _recipeStore]) {
+        unawaited(store.clear().catchError((Object e) {
+          debugPrint('nutrition_screen: ${store.debugLabel} clear failed: $e');
+        }));
+      }
+    }
+    _reloadForAccount();
+  }
+
+  void _reloadForAccount() {
+    setState(() {
+      _answeredDays.clear();
+      _dayTargets = null;
+      _dayExercise = null;
+      _weightKg = null;
+    });
     _loadWater();
-    _answeredDays.clear();
-    _dayTargets = null;
-    _dayMinutes = null;
     _refresh();
   }
 
@@ -401,7 +456,9 @@ class _NutritionScreenState extends State<NutritionScreen>
   Future<void> _refresh() async {
     final api = widget.api;
     final gen = ++_refreshGen;
-    bool superseded() => gen != _refreshGen;
+    final account = api?.userId;
+    bool leftAccount() => api?.userId != account;
+    bool superseded() => gen != _refreshGen || leftAccount();
     if (api == null || api.userId == null) {
       _loadingDay = null;
       if (mounted) setState(() => _isOnline = false);
@@ -426,29 +483,37 @@ class _NutritionScreenState extends State<NutritionScreen>
           windowStart: trend.start,
           windowEnd: trend.end,
         );
+        if (leftAccount()) return;
         _answeredDays.addAll(trailingDates(day, 7));
         if (mounted) setState(() {});
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
         if (superseded()) return;
-        _weightKg = await api.fetchLatestBodyWeightKg();
-        final exercise = await _dayExercise(api, day, _weightKg);
+        final weightKg = await api.fetchLatestBodyWeightKg();
         if (superseded()) return;
-        _dayMinutes = (day: day, minutes: exercise.minutes);
+        _weightKg = weightKg;
+        final exercise = await readDayExercise(
+            api, diaryWindow(day) ?? _dayWindow, weightKg);
+        if (superseded()) return;
+        _dayExercise = (day: day, exercise: exercise);
         try {
           final targets = await readNutritionTargets(
             api,
             widget.settingsSync?.service,
-            exerciseKcal: exercise.kcal.toDouble(),
+            exerciseKcal: (exercise?.kcal ?? 0).toDouble(),
           );
           if (superseded()) return;
-          _dayTargets = (day: day, targets: targets);
+          _dayTargets = (
+            day: day,
+            targets: targets,
+            workoutsRead: exercise != null,
+          );
         } catch (e) {
           debugPrint('nutrition_screen: targets read failed: $e');
         }
         // The rings are what the page opens on, so the saved meals wait.
         if (mounted) setState(() {});
-        await _hydrateTemplates(api);
-        await _hydrateRecipes(api);
+        await _hydrateTemplates(api, leftAccount);
+        await _hydrateRecipes(api, leftAccount);
       }).timeout(_kRefreshTimeout);
       if (superseded()) return;
       _loadedDay = day;
@@ -495,32 +560,6 @@ class _NutritionScreenState extends State<NutritionScreen>
     await _refresh();
   }
 
-  /// The viewed day's run + gym exercise reduced to (a) whole active minutes
-  /// for the hydration goal's sweat-replacement add and (b) estimated burned
-  /// kcal for the dynamic-TDEE "base + exercise" calorie goal (decisions §134).
-  /// Both best-effort; a failure leaves them at 0 so the goal stays base-only.
-  Future<({int minutes, int kcal})> _dayExercise(
-    ApiClient api,
-    String isoDay,
-    double? weightKg,
-  ) async {
-    try {
-      final w = diaryWindow(isoDay) ?? _dayWindow;
-      final activities =
-          await api.fetchActivitiesBetween(from: w.start, to: w.end);
-      final day = exerciseInputsForDay(activities, w.start, w.end);
-      final kcal = exerciseCaloriesForDay(
-        runs: day.runs,
-        gymSessions: day.gym,
-        weightKg: weightKg,
-      );
-      return (minutes: (day.seconds / 60).round(), kcal: kcal);
-    } catch (e) {
-      debugPrint('nutrition_screen: exercise fetch failed: $e');
-      return (minutes: 0, kcal: 0);
-    }
-  }
-
   Future<void> _maybeSync() async {
     final api = widget.api;
     if (api == null || !_isOnline) return;
@@ -530,7 +569,8 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// Best-effort: pull saved meal templates (with their items) and overlay the
   /// offline cache. A failure leaves the cache as-is (offline-first).
-  Future<void> _hydrateTemplates(ApiClient api) async {
+  Future<void> _hydrateTemplates(
+      ApiClient api, bool Function() leftAccount) async {
     try {
       final summaries = await api.fetchMealTemplates();
       final detailed = <({
@@ -556,6 +596,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
         ));
       }
+      if (leftAccount()) return;
       await _templateStore.replaceFromServer(detailed);
       if (_templateStore.hasPending) await _templateStore.syncWithServer(api);
     } catch (e) {
@@ -761,7 +802,8 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// Best-effort: pull saved recipes (with their ingredients) and overlay the
   /// offline cache. A failure leaves the cache as-is (offline-first).
-  Future<void> _hydrateRecipes(ApiClient api) async {
+  Future<void> _hydrateRecipes(
+      ApiClient api, bool Function() leftAccount) async {
     try {
       final summaries = await api.fetchRecipes();
       final detailed = <({
@@ -787,6 +829,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
         ));
       }
+      if (leftAccount()) return;
       await _recipeStore.replaceFromServer(detailed);
       if (_recipeStore.hasPending) await _recipeStore.syncWithServer(api);
     } catch (e) {
@@ -1090,7 +1133,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           if (!_deferredDeleteIds.contains(r['id'])) FoodEntry.fromRow(r),
       ];
 
-  /// What the page may say about a day it holds no rows for. Signed out there
+  /// What the page may say about the viewed day's food. Signed out there
   /// is nothing to ask, so what the phone holds is the whole answer.
   _DayRead get _dayRead {
     if (_answeredDays.contains(_viewDate) || widget.api?.userId == null) {
@@ -1098,6 +1141,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     }
     return _loadingDay == _viewDate ? _DayRead.loading : _DayRead.failed;
   }
+
+  /// Whether the totals add up only what the phone holds of a day the account
+  /// has not answered for: a floor, which nothing may subtract from a goal.
+  bool get _totalsPartial => _dayRead != _DayRead.answered;
 
   bool get _anyPending =>
       widget.store.hasPending ||
@@ -1111,7 +1158,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     final theme = Theme.of(context);
     final today = _dayEntries;
     final groups = groupByMealSlot(today);
-    final dayRead = today.isEmpty ? _dayRead : _DayRead.answered;
+    final dayRead = _dayRead;
     return HubTabBody(
       title: l10n.fitnessTabNutrition,
       // None of these is gated on `_refreshing`: every one of them writes
@@ -1189,7 +1236,7 @@ class _NutritionScreenState extends State<NutritionScreen>
             _dayBar(theme, l10n),
             const SizedBox(height: 12),
             _ringsCard(theme, l10n,
-                dayRead == _DayRead.answered ? sumMacros(today) : null),
+                today.isEmpty && _totalsPartial ? null : sumMacros(today)),
             const SizedBox(height: 12),
             _waterCard(theme, l10n),
             const SizedBox(height: 12),
@@ -1210,13 +1257,16 @@ class _NutritionScreenState extends State<NutritionScreen>
               _recipesCard(theme, l10n),
               const SizedBox(height: 12),
             ],
-            if (dayRead == _DayRead.loading)
-              ListSkeleton.section(label: l10n.commonLoading, hasLeading: false)
-            else if (dayRead == _DayRead.failed) ...[
+            if (dayRead == _DayRead.failed)
               AppErrorState.inline(
                 message: l10n.nutritionDayLoadFailed,
                 onRetry: _refresh,
               ),
+            if (groups.isNotEmpty)
+              ...groups.map((g) => _mealGroup(theme, l10n, g))
+            else if (dayRead == _DayRead.loading)
+              ListSkeleton.section(label: l10n.commonLoading, hasLeading: false)
+            else if (dayRead == _DayRead.failed)
               // Logging needs no server, so a day that cannot be read keeps
               // the button an empty one has.
               Center(
@@ -1225,8 +1275,8 @@ class _NutritionScreenState extends State<NutritionScreen>
                   icon: const Icon(Icons.add),
                   label: Text(l10n.nutritionLogFood),
                 ),
-              ),
-            ] else if (groups.isEmpty)
+              )
+            else
               EmptyState(
                 icon: Icons.restaurant,
                 title: _viewingToday
@@ -1236,9 +1286,7 @@ class _NutritionScreenState extends State<NutritionScreen>
                 ctaLabel: l10n.nutritionLogFood,
                 ctaIcon: Icons.add,
                 onCta: _logFood,
-              )
-            else
-              ...groups.map((g) => _mealGroup(theme, l10n, g)),
+              ),
             if (today.isNotEmpty) ...[
               const SizedBox(height: 12),
               _trendCard(theme, l10n),
@@ -1456,7 +1504,17 @@ class _NutritionScreenState extends State<NutritionScreen>
       margin: EdgeInsets.zero,
       child: Column(
         children: [
-          if (budget != null) ...[
+          if (c != null && _totalsPartial) ...[
+            Text(
+              l10n.nutritionTotalsPartial,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (budget != null &&
+              (!_totalsPartial || budget.calories.exceeded)) ...[
             _calorieChip(theme, l10n, budget.calories),
             const SizedBox(height: 12),
           ],
@@ -1497,6 +1555,13 @@ class _NutritionScreenState extends State<NutritionScreen>
                   ),
                 ),
               ],
+            ),
+          ],
+          if (_workoutsMissing) ...[
+            const SizedBox(height: 10),
+            AppErrorState.inline(
+              message: l10n.nutritionWorkoutsLoadFailed,
+              onRetry: _refresh,
             ),
           ],
           if (_targets == null &&
@@ -1667,7 +1732,7 @@ class _NutritionScreenState extends State<NutritionScreen>
       NutrientBudget n) {
     final label = _nutrientLabel(l10n, n.labelKey);
     final amount = StringBuffer();
-    if (n.partial) amount.write('${l10n.nutritionNutrientAtLeast} ');
+    if (n.partial || _totalsPartial) amount.write('${l10n.nutritionNutrientAtLeast} ');
     amount.write(_nutrientAmount(n.consumed, n.unit, tag));
     if (n.target != null) {
       amount.write(' / ${_nutrientAmount(n.target!.toDouble(), n.unit, tag)}');
@@ -1722,6 +1787,8 @@ class _NutritionScreenState extends State<NutritionScreen>
       text = l10n.nutritionNutrientReached;
       bg = theme.colorScheme.secondaryContainer;
       fg = theme.colorScheme.onSecondaryContainer;
+    } else if (_totalsPartial) {
+      return const SizedBox.shrink();
     } else if (n.remaining != null) {
       text = l10n.nutritionNutrientLeft(
           _nutrientAmount(n.remaining!, n.unit, tag), n.unit);
@@ -2043,7 +2110,9 @@ class _NutritionScreenState extends State<NutritionScreen>
               style: theme.textTheme.titleSmall),
           // Under the title: beside it the two pills left a French reader
           // 66 dp for the words.
-          if (summary.deltaPerDay != null || protein.daysMetGoal != null) ...[
+          if (!_totalsPartial &&
+              (summary.deltaPerDay != null ||
+                  protein.daysMetGoal != null)) ...[
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,

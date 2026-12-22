@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,6 +53,29 @@ class _OfflineApi extends ApiClient {
     throw Exception('Failed host lookup');
   }
 }
+
+/// A signed-in account whose profile read answers as [profile] says.
+class _ProfileApi extends ApiClient {
+  _ProfileApi(this.profile);
+
+  final Future<UserProfileRow?> Function() profile;
+
+  @override
+  String? get userId => 'user-a';
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
+  Future<UserProfileRow?> fetchMyProfile() => profile();
+}
+
+UserProfileRow _profile({DateTime? consentAt}) => UserProfileRow(
+      id: 'user-a',
+      profilePrivate: false,
+      shadowHidden: false,
+      healthDataConsentAt: consentAt,
+    );
 
 Future<Preferences> _phoneRemembering(String? userId) async {
   SharedPreferences.setMockInitialValues(
@@ -243,6 +267,48 @@ void main() {
       registerActivePreferences(await _phoneRemembering('user-a'));
       addTearDown(resetActivePreferencesForTest);
       expect(await healthDataConsented(_OfflineApi('user-a')), isNull);
+    });
+  });
+
+  group('sending a meal photo', () {
+    final l10n = l10nFor(const Locale('en'));
+
+    Future<List<bool>> ask(WidgetTester tester, ApiClient api) async {
+      final answers = <bool>[];
+      final prefs = await _phoneRemembering('user-a');
+      await openSheetOverNavBar(tester, (context) async {
+        answers.add(await ensureMealPhotoConsent(context,
+            api: api, settingsSync: null, preferences: prefs));
+      });
+      return answers;
+    }
+
+    testWidgets('goes ahead on a yes the server gives now', (tester) async {
+      final answers = await ask(tester,
+          _ProfileApi(() async => _profile(consentAt: DateTime.utc(2026))));
+      expect(answers, [true]);
+    });
+
+    testWidgets('a consent withdrawn elsewhere is asked for again',
+        (tester) async {
+      final answers = await ask(tester, _ProfileApi(() async => _profile()));
+      expect(find.text(l10n.healthConsentFoodTitle), findsOneWidget);
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pumpAndSettle();
+      expect(answers, [false]);
+    });
+
+    testWidgets('a read that hangs is a no, and says a photo cannot be logged',
+        (tester) async {
+      final answers = await ask(
+          tester, _ProfileApi(() => Completer<UserProfileRow?>().future));
+      expect(answers, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump();
+      expect(answers, [false]);
+      expect(find.text(l10n.healthConsentFoodTitle), findsNothing);
+      expect(find.text(l10n.platePhotoErrorUnavailable), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
     });
   });
 

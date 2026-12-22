@@ -24,9 +24,10 @@ import 'worst_case_layout.dart';
 ///   exercise = round(1.036 * 70 * 10)           = 725
 ///   total    = 2560 + 725                       = 3285
 class _MetricsApi extends ApiClient {
-  _MetricsApi({this.runDistanceM = 10000});
+  _MetricsApi({this.runDistanceM = 10000, this.failActivities = false});
 
   final double runDistanceM;
+  bool failActivities;
   int profileCalls = 0;
 
   @override
@@ -56,14 +57,17 @@ class _MetricsApi extends ApiClient {
   Future<List<ActivityRow>> fetchActivitiesBetween({
     required DateTime from,
     required DateTime to,
-  }) async => [
-        ActivityRow(
-          id: 'r1',
-          kind: ActivityRow.kindRun,
-          startedAt: DateTime.now(),
-          summary: <String, dynamic>{'distance_m': runDistanceM},
-        ),
-      ];
+  }) async {
+    if (failActivities) throw StateError('timeline read failed');
+    return [
+      ActivityRow(
+        id: 'r1',
+        kind: ActivityRow.kindRun,
+        startedAt: DateTime.now(),
+        summary: <String, dynamic>{'distance_m': runDistanceM},
+      ),
+    ];
+  }
 
   @override
   Future<List<FoodLogRow>> fetchFoodLog({
@@ -222,6 +226,39 @@ void main() {
       expect(find.text('126 g'), findsOneWidget);
       expect(find.text('110 g'), findsOneWidget);
       expect(find.text('448 g'), findsOneWidget);
+    });
+
+    worstCaseTestWidgets('Nutrition targets without workouts',
+        (tester, locale) async {
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: NutritionTargetsScreen(
+            api: _MetricsApi(failActivities: true), settingsSync: null),
+      ));
+      await _settle(tester);
+      await walkScrollable(tester, primaryScrollable(),
+          'Nutrition targets without workouts');
+    });
+
+    testWidgets("a goal missing today's workouts says so, and Retry adds them",
+        (tester) async {
+      final api = _MetricsApi(failActivities: true);
+      await tester.pumpWidget(_app(NutritionTargetsScreen(
+        api: api,
+        settingsSync: null,
+      )));
+      await _settle(tester);
+
+      final missing = find.text("Couldn't load this day's workouts. "
+          "Your calorie and water goals don't count them.");
+      expect(missing, findsOneWidget);
+      expect(find.text('3285 kcal'), findsNothing);
+
+      api.failActivities = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(missing, findsNothing);
+      expect(find.text('3285 kcal'), findsOneWidget);
     });
 
     testWidgets('the exercise row is absent when nothing was logged today',

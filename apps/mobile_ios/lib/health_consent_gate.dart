@@ -9,6 +9,7 @@ import 'preferences.dart';
 import 'screens/settings_body_metrics_screen.dart';
 import 'settings_sync.dart';
 import 'widgets/single_flight.dart';
+import 'widgets/top_banner.dart';
 import 'screen_names.dart';
 
 /// Heart rate and the food log are kept only with health-data consent
@@ -65,6 +66,23 @@ Future<bool> _foodLogConsented(
   return answer ?? remembered();
 }
 
+/// How long a meal photo waits for the server's answer.
+const _liveConsentWait = Duration(seconds: 10);
+
+/// Whether the account has health-data consent as the server sees it now:
+/// true / false, or null when it could not be asked. Unlike
+/// [healthDataConsented] no earlier answer stands in, this session's included.
+Future<bool?> _healthDataConsentedNow(ApiClient? api) async {
+  if (api?.userId == null) return false;
+  try {
+    final profile = await api!.fetchMyProfile().timeout(_liveConsentWait);
+    return profile?.healthDataConsentAt != null;
+  } catch (e) {
+    debugPrint('live health consent read failed: $e');
+    return null;
+  }
+}
+
 /// Opens the screen where health-data consent is given (Body metrics).
 Future<void> openHealthConsent(
   BuildContext context, {
@@ -103,18 +121,53 @@ Future<bool> ensureFoodLogConsent(
   var ok = false;
   await _consentFlight.openOnce(() async {
     ok = await _askFoodLogConsent(context,
-        api: api, settingsSync: settingsSync, preferences: preferences);
+        consented: () => _foodLogConsented(api, preferences),
+        api: api,
+        settingsSync: settingsSync,
+        preferences: preferences);
   });
   return ok;
 }
 
-Future<bool> _askFoodLogConsent(
+/// [ensureFoodLogConsent] for a meal photo, which leaves the phone at once
+/// rather than waiting behind the database's own check: only a yes the server
+/// gives now will do (decisions § 3166). When it cannot be asked, says a photo
+/// cannot be logged and returns false.
+Future<bool> ensureMealPhotoConsent(
   BuildContext context, {
   required ApiClient? api,
   required SettingsSyncService? settingsSync,
   required Preferences? preferences,
 }) async {
-  if (await _foodLogConsented(api, preferences)) return true;
+  var ok = false;
+  await _consentFlight.openOnce(() async {
+    ok = await _askFoodLogConsent(context,
+        consented: () async {
+          final answer = await _healthDataConsentedNow(api);
+          if (answer == null && context.mounted) {
+            showTopBanner(context,
+                AppLocalizations.of(context).platePhotoErrorUnavailable);
+          }
+          return answer;
+        },
+        api: api,
+        settingsSync: settingsSync,
+        preferences: preferences);
+  });
+  return ok;
+}
+
+/// A null from [consented] is an answer that could not be had: it stops here,
+/// without asking for a consent the runner may have given.
+Future<bool> _askFoodLogConsent(
+  BuildContext context, {
+  required Future<bool?> Function() consented,
+  required ApiClient? api,
+  required SettingsSyncService? settingsSync,
+  required Preferences? preferences,
+}) async {
+  final answer = await consented();
+  if (answer != false) return answer ?? false;
   if (!context.mounted) return false;
   final l10n = AppLocalizations.of(context);
   final give = await showDialog<bool>(
@@ -141,7 +194,7 @@ Future<bool> _askFoodLogConsent(
   if (!give || !context.mounted) return false;
   await openHealthConsent(context,
       api: api, settingsSync: settingsSync, preferences: preferences);
-  return _foodLogConsented(api, preferences);
+  return await consented() == true;
 }
 
 /// The note under a finished run or an import whose heart rate was not kept,

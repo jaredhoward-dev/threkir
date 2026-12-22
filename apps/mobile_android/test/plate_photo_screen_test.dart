@@ -247,6 +247,33 @@ void main() {
     expect(pendingSettingsDestination.value, SettingsDestination.account);
   });
 
+  testWidgets('a health-consent refusal says why and offers the consent screen',
+      (tester) async {
+    var opened = 0;
+    await _pump(
+      tester,
+      PlatePhotoForm(
+        store: _FakeStore(),
+        picker: _picker,
+        estimator: (_, _) async =>
+            throw const PlatePhotoError(PlatePhotoErrorKind.healthConsent),
+        onGiveHealthConsent: () => opened++,
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('plate-photo-camera')));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('plate-photo-estimate')));
+    await tester.pump();
+    await tester.pump();
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(l10n.healthConsentFoodBody), findsOneWidget);
+    final link = find.byKey(const ValueKey('plate-photo-health-consent-link'));
+    await tester.ensureVisible(link);
+    await tester.pump();
+    await tester.tap(link);
+    expect(opened, 1);
+  });
+
   // Issue #1374 NS-14: Android killing the app while the camera ran lost
   // the photo; the picker keeps it, and the logger takes it back on open.
   testWidgets('a photo the camera kept across a kill is picked back up',

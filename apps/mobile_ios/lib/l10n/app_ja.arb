@@ -3875,6 +3875,8 @@
   "nutritionDayBackfillHint": "ここで記録した内容はこの日に追加されます。",
   "nutritionDayEmptyPast": "この日は何も記録されていません。",
   "nutritionDayLoadFailed": "この日の食事を読み込めませんでした。",
+  "nutritionTotalsPartial": "合計には、このスマートフォンに保存された食事だけが含まれています。",
+  "nutritionWorkoutsLoadFailed": "この日のワークアウトを読み込めませんでした。カロリーと水分の目標には含まれていません。",
   "nutritionDayGoalBreakdown": "目標 {base} + この日の消費 {exercise} kcal",
   "nutritionDayTrendEnding": "{date} までの7日間",
   "nutritionDayLogHeadingFor": "食事を記録 — {date}",
