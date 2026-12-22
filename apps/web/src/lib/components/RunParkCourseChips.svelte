@@ -6,6 +6,7 @@
 	import {
 		courseClaimCanRetry,
 		courseClaimRefusalKey,
+		courseTimeLabel,
 		groupCourseTimes,
 		withClaimOutcome,
 	} from '#lib/parks/course_claim.ts';
@@ -130,7 +131,7 @@
 					<li>
 						<a class="park-course-chip" href={href(t)} data-testid="run-park-course-chip">
 							<span class="material-symbols" aria-hidden="true">park</span>
-							<span class="name">{t.course_short_name ?? t.course_name}</span>
+							<span class="name">{courseTimeLabel(t)}</span>
 							<span class="time">{formatDuration(t.time_seconds)}</span>
 							{#if rank(t)}
 								<span class="rank">{rank(t)}</span>
@@ -148,7 +149,7 @@
 					<li data-testid="run-course-claim">
 						<div class="claim-row">
 							<span class="claim-text">
-								{m('courseClaim.line', { course: t.course_name, time: formatDuration(t.time_seconds) })}
+								{m('courseClaim.line', { course: courseTimeLabel(t), time: formatDuration(t.time_seconds) })}
 							</span>
 							{#if !refused || courseClaimCanRetry(refused)}
 								<button
@@ -156,7 +157,7 @@
 									class="btn btn-secondary claim-add"
 									disabled={claiming !== null}
 									aria-busy={claiming === t.effort_id}
-									aria-label={m('courseClaim.addAria', { course: t.course_name })}
+									aria-label={m('courseClaim.addAria', { course: courseTimeLabel(t) })}
 									data-testid="run-course-claim-add"
 									onclick={() => addToBoard(t)}
 								>{m('courseClaim.add')}</button>

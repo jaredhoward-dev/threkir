@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	courseClaimCanRetry,
 	courseClaimRefusalKey,
+	courseTimeLabel,
 	groupCourseTimes,
 	parseCourseClaimOutcome,
 	withClaimOutcome,
@@ -84,4 +85,9 @@ test('courseClaimCanRetry: only a refusal on the time itself ends the offer', ()
 	assert.equal(courseClaimCanRetry('courseClaim.gone'), false);
 	assert.equal(courseClaimCanRetry('courseClaim.closed'), true);
 	assert.equal(courseClaimCanRetry('courseClaim.failed'), true);
+});
+
+test('courseTimeLabel: the short name when the course has one, else the full name', () => {
+	assert.equal(courseTimeLabel({ course_name: 'Deep Run Park, 10 km (2 laps)', course_short_name: 'Deep Run 10K' }), 'Deep Run 10K');
+	assert.equal(courseTimeLabel({ course_name: 'Deep Run Park, 10 km (2 laps)', course_short_name: null }), 'Deep Run Park, 10 km (2 laps)');
 });

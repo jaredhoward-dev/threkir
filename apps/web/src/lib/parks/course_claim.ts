@@ -21,6 +21,12 @@ export function parseCourseClaimOutcome(raw: unknown): CourseClaimOutcome {
 	return raw === 'under_review' || raw === 'excluded' ? raw : 'ok';
 }
 
+/// What a run's course time is called on run detail, on a chip and on the
+/// "You also ran" line alike: the course's short name, else its full name.
+export function courseTimeLabel(t: Pick<RunParkCourseTime, 'course_name' | 'course_short_name'>): string {
+	return t.course_short_name ?? t.course_name;
+}
+
 export interface CourseTimeGroups<T> {
 	/** The times the chips list: every one that is not waiting on the runner. */
 	listed: T[];
