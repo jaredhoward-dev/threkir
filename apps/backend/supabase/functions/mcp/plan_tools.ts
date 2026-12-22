@@ -344,7 +344,7 @@ export function registerPlanTools(
         required: ['request_id'],
         additionalProperties: false,
       }),
-      annotations: WRITE,
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {
@@ -389,7 +389,7 @@ export function registerPlanTools(
         required: ['draft_id'],
         additionalProperties: false,
       }),
-      annotations: { ...WRITE, idempotentHint: true },
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
     },
     async (args, ctx) => {
       try {

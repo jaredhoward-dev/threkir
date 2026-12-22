@@ -91,13 +91,13 @@ Deno.test('the training write tools exist only while mcp_training_write is on', 
   assertEquals(await names({ writes: 'absent' }), []);
 });
 
-Deno.test('annotations: a log writes without destroying and is not idempotent', async () => {
+Deno.test('annotations: a log only adds, and a repeat adds nothing more', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
   for (const name of WRITE_TOOLS) {
     assertEquals(byName.get(name)?.readOnlyHint, false, name);
     assertEquals(byName.get(name)?.destructiveHint, false, name);
   }
-  assertEquals(byName.get('log_manual_run')?.idempotentHint, false);
+  assertEquals(byName.get('log_manual_run')?.idempotentHint, true);
 });
 
 Deno.test('the descriptions send Claude to the reads first', async () => {

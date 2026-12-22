@@ -1,0 +1,338 @@
+/// A connected app decides from a tool's hints whether to ask before running
+/// it, so each hint must say what the tool really does (decisions § 3159).
+///
+/// Every tool served with every flag on must be in TOOL_EFFECTS
+/// (test_tool_effects.ts) and carry the hints its entry calls for. The entry is
+/// then held to the source, with no database: each tool is called once with
+/// recording dependencies, index.ts says which SQL function each dependency
+/// calls, and the migrations say which tables that function, and everything it
+/// calls, writes.
+///
+/// What this cannot catch: a write a trigger makes, or one in SQL built as
+/// text for `execute`; a write a tool makes only for arguments not in
+/// ARGUMENTS; `change` entered where `delete` is true, which call for the same
+/// hints; a `change` that in fact only adds rows beside a bookkeeping update;
+/// and whether a repeated call changes something, beyond an `add` tool having a
+/// request_id its function reads.
+
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { makeMcpHandler, type McpDeps } from './handler.ts';
+import { testDeps, TEST_RESOURCE } from './test_deps.ts';
+import { connectorFunctions, liveFunctions, readMigrations, type SqlFunction, tableWrites } from './test_sql.ts';
+import { hintsFor, TOOL_EFFECTS } from './test_tool_effects.ts';
+import { TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
+
+const ID = '3c000000-0000-4000-8000-00000000a001';
+const REQUEST = 'hints-guard-1';
+const NOW = Date.parse('2026-12-22T12:00:00Z');
+
+/// The arguments each tool is called with, for tools that need any.
+const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
+  get_run: { run_id: ID },
+  get_session_plan: { plan_id: ID },
+  get_workout_session: { workout_id: ID },
+  create_gym_routine: {
+    request_id: REQUEST,
+    title: 'Legs',
+    unit: 'kg',
+    exercises: [{ name: 'Back squat', sets: [{ reps: 5, load: 60 }] }],
+  },
+  create_session_plan: {
+    request_id: REQUEST,
+    title: 'Hips',
+    blocks: [{ items: [{ movement_name: 'Pigeon', kind: 'hold', duration_s: 60 }] }],
+  },
+  log_food: { request_id: REQUEST, entries: [{ item_name: 'Oats', is_estimate: false }] },
+  log_manual_run: { request_id: REQUEST, started_at: '2026-12-21T07:30:00Z', distance_m: 5000, duration_s: 1800 },
+  draft_plan_change: { operations: [{ op: 'skip', workout_id: ID }] },
+  draft_training_plan: {
+    request_id: REQUEST,
+    generate: { goal_event: 'distance_10k', race_date: '2027-03-21', days_per_week: 4, recent_5k_s: 1500 },
+  },
+  save_plan_change: { draft_id: ID },
+  undo_plan_change: { change_id: ID },
+  set_goals: { request_id: REQUEST, runner_agreed: true, weekly_goal_m: 30000, expected_weekly_goal_m: null },
+  update_food_entry: { entry_id: ID, calories: 200 },
+  update_session_plan: { plan_id: ID, updated_at: '2026-12-20T10:00:00Z', title: 'Hips' },
+  delete_food_entry: { entry_id: ID },
+  delete_gym_routine: { routine_id: ID },
+  delete_session_plan: { plan_id: ID },
+  discard_training_plan_draft: { draft_id: ID },
+};
+
+/// Rows for the reads that stop early on nothing, so each read tool runs to
+/// its end and every read it makes is recorded.
+const RUN = {
+  id: ID,
+  started_at: '2026-12-21T07:30:00Z',
+  activity_type: 'run',
+  distance_m: 5000,
+  duration_s: 1800,
+  elevation_gain_m: null,
+  is_dnf: false,
+  source: 'app',
+};
+const PLAN = {
+  id: ID,
+  title: 'Hips',
+  discipline: null,
+  equipment: null,
+  wait_between_steps: true,
+  updated_at: '2026-12-20T10:00:00Z',
+  created_at: '2026-12-20T10:00:00Z',
+  last_followed_at: null,
+  times_followed: 0,
+  is_public: false,
+  club_id: null,
+  from_club_template: false,
+  blocks: [],
+  items: [],
+};
+const SESSION = {
+  id: ID,
+  started_at: '2026-12-21T07:30:00Z',
+  title: 'Hips',
+  duration_s: 600,
+  plan_id: ID,
+  adherence: null,
+  step_results: null,
+  checkin: null,
+};
+const READS: Readonly<Record<string, unknown>> = {
+  getRun: RUN,
+  listRecentRuns: [RUN],
+  getSessionPlan: PLAN,
+  getWorkoutSession: SESSION,
+  listWorkoutSessions: [SESSION],
+  'nutrition.readHealthConsent': true,
+  'nutrition.listFoodLog': [],
+  'nutrition.readNutritionTargets': {
+    date: '2026-12-22',
+    time_zone: 'UTC',
+    source: null,
+    targets: null,
+    unknown: [],
+    hidden_activities: 0,
+    entry_count: 0,
+    estimated_entries: 0,
+  },
+  'nutrition.readWaterIntake': null,
+  'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
+};
+
+type Tool = {
+  name: string;
+  title?: string;
+  annotations?: Record<string, unknown>;
+  inputSchema: { properties?: Record<string, unknown> };
+};
+
+/// `group.method`, or `method` alone, for each dependency index.ts gives the
+/// handler, with the SQL functions it calls and whether it writes a table itself.
+function dependencies(index: string): Map<string, { functions: string[]; writesTable: boolean }> {
+  const out = new Map<string, { functions: string[]; writesTable: boolean }>();
+  let group = '';
+  let current: { functions: string[]; writesTable: boolean } | null = null;
+  const body = index.slice(index.indexOf('makeMcpHandler({'));
+  for (const m of body.matchAll(
+    /^ {2}(?<group>\w+): \{$|^(?<end> {2}\},)$|^(?<pad> {2}| {4})(?<method>\w+): (?:async )?\(|\.rpc\(\s*'(?<rpc>\w+)'|(?<write>\.(?:insert|update|upsert|delete)\()/gm,
+  )) {
+    const g = m.groups!;
+    if (g.group) group = `${g.group}.`;
+    else if (g.end) group = '';
+    else if (g.method) {
+      current = { functions: [], writesTable: false };
+      out.set((g.pad.length === 4 ? group : '') + g.method, current);
+    } else if (g.rpc) current?.functions.push(g.rpc);
+    else if (current) current.writesTable = true;
+  }
+  return out;
+}
+
+function jwt(payload: Record<string, unknown>): string {
+  const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
+}
+
+/// A server with every flag on whose dependencies note that they were called.
+/// One with an answer in READS or testDeps gives it; any other is a write, and
+/// throws once noted.
+function recordingServer(names: Iterable<string>) {
+  const called = new Set<string>();
+  const answers = testDeps() as unknown as Record<string, unknown>;
+  const note = (name: string, fallback: unknown) => (...args: unknown[]) => {
+    called.add(name);
+    if (name in READS) return Promise.resolve(READS[name]);
+    if (typeof fallback === 'function') return fallback(...args);
+    return Promise.reject(new Error(`${name} was reached`));
+  };
+  const over: Record<string, unknown> = {};
+  for (const name of names) {
+    const [group, method] = name.split('.');
+    if (method === undefined) over[group] = note(name, answers[group]);
+    else {
+      over[group] ??= {};
+      (over[group] as Record<string, unknown>)[method] = note(name, (answers[group] as Record<string, unknown>)?.[method]);
+    }
+  }
+  const handler = makeMcpHandler(
+    testDeps({
+      ...(over as Partial<McpDeps>),
+      now: () => NOW,
+      readToolFlags: () => Promise.resolve(Object.fromEntries(TOOL_FLAGS.map((f) => [f, true])) as ToolFlags),
+      // The connector's own plumbing around every call, not what a tool does.
+      spendToolCall: () => Promise.resolve({ allowed: true }),
+      recordToolCall: () => Promise.resolve(),
+      reportFailure: () => Promise.resolve(),
+      readAgeState: undefined,
+    }),
+  );
+  const token = jwt({ sub: 'user-a', client_id: 'client-a', exp: 4_000_000_000, role: 'mcp_connector' });
+  // deno-lint-ignore no-explicit-any
+  const rpc = async (method: string, params?: unknown): Promise<any> => {
+    const res = await handler(
+      new Request(TEST_RESOURCE, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          'MCP-Protocol-Version': '2025-06-18',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, ...(params ? { params } : {}) }),
+      }),
+    );
+    const text = await res.text();
+    const data = text.split('\n').find((l) => l.startsWith('data: '));
+    return JSON.parse(data ? data.slice(6) : text);
+  };
+  return {
+    list: async () => (await rpc('tools/list')).result.tools as Tool[],
+    call: async (name: string) => {
+      called.clear();
+      const body = await rpc('tools/call', { name, arguments: ARGUMENTS[name] ?? {} });
+      const failed = body.error !== undefined || body.result.isError === true;
+      return { failed, reply: JSON.stringify(body).slice(0, 300), called: [...called] };
+    },
+  };
+}
+
+const readIndex = () => Deno.readTextFile(new URL('./index.ts', import.meta.url));
+
+Deno.test('every tool served with every flag on is in TOOL_EFFECTS, with the hints its entry calls for', async () => {
+  const tools = await recordingServer(dependencies(await readIndex()).keys()).list();
+  assertEquals(
+    tools.map((t) => t.name).sort(),
+    Object.keys(TOOL_EFFECTS).sort(),
+    'a new tool needs an entry in test_tool_effects.ts saying what it does; an entry for a tool no longer served goes',
+  );
+  for (const t of tools) {
+    assertEquals(t.annotations, hintsFor(TOOL_EFFECTS[t.name]), t.name);
+    assert(t.title, `${t.name} has no title`);
+  }
+});
+
+/// How an entry disagrees with the functions its tool reaches.
+function effectProblems(
+  name: string,
+  effect: (typeof TOOL_EFFECTS)[string],
+  reached: Map<string, SqlFunction[]>,
+  entryPoints: string[],
+): string[] {
+  const problems: string[] = [];
+  const writes = [...reached].flatMap(([fn, defs]) =>
+    defs.flatMap(({ text }) => tableWrites(text).map((w) => ({ ...w, by: fn })))
+  );
+  if (effect.does === 'read') {
+    for (const w of writes) problems.push(`${name} is entered as a read, but ${w.by} can ${w.verb} ${w.table}`);
+    // Postgres itself refuses a write in a function declared stable.
+    for (const fn of entryPoints) {
+      for (const { text } of reached.get(fn) ?? []) {
+        if (!/\b(stable|immutable)\b/i.test(text.split(/\bas\s+\$/i)[0])) {
+          problems.push(`${name} is entered as a read, but ${fn} is not declared stable`);
+        }
+      }
+    }
+    return problems;
+  }
+  // The runner's own data: not the connector's private bookkeeping, nor the
+  // counters behind the daily limits.
+  const theirs = writes.filter((w) => w.table.startsWith('public.') && w.table !== 'public.rate_limits');
+  if (theirs.length === 0) return [`${name} is entered as ${effect.does}, but it writes none of the runner's data`];
+  const overwrites = theirs.filter((w) => w.verb !== 'insert');
+  if (effect.does === 'add') {
+    if (overwrites.length > 0 && !effect.adds_only_because) {
+      const w = overwrites[0];
+      problems.push(`${name} is entered as only adding, but ${w.by} can ${w.verb} ${w.table}`);
+    }
+    if (overwrites.length === 0 && effect.adds_only_because) {
+      problems.push(`${name} reaches no update or delete, so its adds_only_because excuses nothing`);
+    }
+  } else if (overwrites.length === 0) {
+    problems.push(`${name} is entered as ${effect.does}, but it only adds rows`);
+  }
+  return problems;
+}
+
+Deno.test('what each tool is entered as doing is what the SQL functions it reaches do', async () => {
+  const deps = dependencies(await readIndex());
+  const live = liveFunctions(await readMigrations());
+  const server = recordingServer(deps.keys());
+  const problems: string[] = [];
+  for (const tool of await server.list()) {
+    const effect = TOOL_EFFECTS[tool.name];
+    if (!effect) continue;
+    const { failed, reply, called } = await server.call(tool.name);
+    // A read that stopped early may have a call left to make.
+    if (effect.does === 'read' && failed) problems.push(`${tool.name} did not run to its end: ${reply}`);
+    if (called.length === 0) problems.push(`${tool.name} reached no dependency: ${reply}`);
+    for (const dep of called) {
+      if (deps.get(dep)!.writesTable) problems.push(`${tool.name} writes a table directly through ${dep}`);
+    }
+    const functions = called.flatMap((dep) => deps.get(dep)!.functions);
+    const reached = connectorFunctions(live, functions, { prefix: false });
+    for (const fn of functions) if (!reached.has(`public.${fn}`)) problems.push(`no migration defines ${fn}`);
+    problems.push(...effectProblems(tool.name, effect, reached, functions.map((f) => `public.${f}`)));
+    if (effect.does === 'add' && effect.repeatable) {
+      const sql = functions.flatMap((f) => reached.get(`public.${f}`) ?? []).some(({ text }) => /'request_id'/.test(text));
+      if (!tool.inputSchema.properties?.request_id || !sql) {
+        problems.push(`${tool.name} is entered as repeatable, but nothing tells a repeat from a second add`);
+      }
+    }
+  }
+  assertEquals(problems, []);
+});
+
+Deno.test('a wrong entry is caught for what its function does', () => {
+  const fn = (volatility: string, body: string) =>
+    connectorFunctions(
+      liveFunctions([{
+        name: '1.sql',
+        sql: `create function public.f() returns void language plpgsql ${volatility} as $$ begin ${body} end; $$;` +
+          'create function private.helper() returns void language sql as $$ delete from runs where false; $$;',
+      }]),
+      ['f'],
+      { prefix: false },
+    );
+  const problems = (does: 'read' | 'add' | 'change', body: string, volatility = '') =>
+    effectProblems('t', { does, repeatable: true }, fn(volatility, body), ['public.f']);
+
+  assertEquals(problems('read', 'perform 1;', 'stable'), []);
+  assertEquals(problems('read', 'perform 1;'), ['t is entered as a read, but public.f is not declared stable']);
+  assertEquals(problems('read', 'perform private.helper();', 'stable'), [
+    't is entered as a read, but private.helper can delete public.runs',
+  ]);
+  assertEquals(problems('add', 'insert into public.runs (id) values (1);'), []);
+  assertEquals(problems('add', 'update only public.runs r set id = 1;'), [
+    't is entered as only adding, but public.f can update public.runs',
+  ]);
+  assertEquals(problems('add', 'insert into runs (id) values (1) on conflict (id) do update set id = 2;'), [
+    't is entered as only adding, but public.f can update public.runs',
+  ]);
+  assertEquals(problems('change', 'insert into public.runs (id) values (1); delete from private.log;'), [
+    't is entered as change, but it only adds rows',
+  ]);
+  assertEquals(problems('change', "perform 1 from runs for update; raise notice 'delete from runs'; -- update runs set id = 1\n"), [
+    "t is entered as change, but it writes none of the runner's data",
+  ]);
+});
