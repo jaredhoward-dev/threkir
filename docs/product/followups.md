@@ -2423,3 +2423,4 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] **The help guide "Build a gym routine" does not mention editing (decisions § 3161).** It is shared with the phone, so it goes with P4.5b.
 - [ ] **First CI run:** migrations `20280328100000`, `20280329100000` and `20280330100000`, their pgTAP files, and `tests-e2e/gym/routine-edit.spec.ts` have never run.
 - [ ] **Turn on editing a saved gym routine (decisions § 3161).** After the phone release that carries self-contained sessions, raise `app_versions` minimums past the older versions, then set `PUBLIC_GYM_ROUTINE_EDIT_ENABLED` under `web_env` in `prod_config.json`.
+- [ ] **Starting a routine from its own page on the phone while a session of it is unfinished makes a second draft (issue #1684 P4.5b).** The Resume card then shows only the newer one until it is finished. No sets are lost.
