@@ -187,7 +187,7 @@ select is((select count(*)::int from gym_routine_exercises
               and id <> '3f200000-0000-4000-8000-0000000000e1'), 1, 'as a new exercise of the caller''s own');
 reset role;
 select set_eq(
-  $$ select x.id, x.exercise_name, x.position, x.notes, t.id, t.set_index, t.target_reps_min, t.target_weight_kg
+  $$ select x.id as exercise_id, x.exercise_name, x.position, x.notes, t.id as set_id, t.set_index, t.target_reps_min, t.target_weight_kg
        from gym_routine_exercises x left join gym_routine_sets t on t.routine_exercise_id = x.id
       where x.routine_id = '3f200000-0000-4000-8000-000000000001' $$,
   'select * from theirs', 'and the other runner''s routine is untouched');
