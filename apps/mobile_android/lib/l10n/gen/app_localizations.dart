@@ -40823,6 +40823,12 @@ abstract class AppLocalizations {
   /// **'Tap the map where runners meet to drop the pin, then drag it to adjust.'**
   String get groupRunPinHint;
 
+  /// Group run posted without a club (#1623): web groupRun.meetPublicHint
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can see this meeting point, signed in or not.'**
+  String get groupRunMeetPublicHint;
+
   /// Group run posted without a club (#1623): web groupRun.publicPlaceAck
   ///
   /// In en, this message translates to:

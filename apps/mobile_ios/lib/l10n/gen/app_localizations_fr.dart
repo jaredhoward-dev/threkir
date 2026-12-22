@@ -26533,6 +26533,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Touchez la carte à l\'endroit du rendez-vous pour placer le repère, puis faites-le glisser pour l\'ajuster.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Tout le monde peut voir ce point de rendez-vous, connecté ou non.';
+
+  @override
   String get groupRunPublicPlaceAck => 'C\'est un lieu public, pas un domicile';
 
   @override

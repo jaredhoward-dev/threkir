@@ -26162,6 +26162,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap the map where runners meet to drop the pin, then drag it to adjust.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Anyone can see this meeting point, signed in or not.';
+
+  @override
   String get groupRunPublicPlaceAck => 'This is a public place, not a home';
 
   @override

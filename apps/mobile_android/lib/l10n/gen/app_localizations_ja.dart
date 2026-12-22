@@ -24591,6 +24591,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get groupRunPinHint => '集合する場所の地図をタップしてピンを置き、ドラッグで調整します。';
 
   @override
+  String get groupRunMeetPublicHint => 'この集合場所は、ログインしていない人も含め誰でも見られます。';
+
+  @override
   String get groupRunPublicPlaceAck => '自宅ではなく公共の場所です';
 
   @override

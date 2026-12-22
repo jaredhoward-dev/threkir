@@ -74,6 +74,7 @@ import '../widgets/map_pin_dot.dart';
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
+import 'group_run_form_screen.dart' show showGroupRunForm;
 import 'club_detail_screen.dart' show ClubDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
 import 'parks_screen.dart' show ParksListScreen;
@@ -271,6 +272,7 @@ class ExploreScreen extends StatefulWidget {
     this.lastRunStart,
     this.memory = const MapViewMemory(kExploreViewKey),
     this.geocodingFetcher,
+    this.social,
   });
 
   final ApiClient? apiClient;
@@ -304,6 +306,9 @@ class ExploreScreen extends StatefulWidget {
 
   /// Test seam for the search's place lookup.
   final GeocodingFetcher? geocodingFetcher;
+
+  /// Test seam; production reads the posting flag through [SocialService].
+  final SocialService? social;
 
   /// A cluster this small opens as a list; a bigger one zooms in.
   static const pickClusterMax = 6;
@@ -397,9 +402,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   bool get _signedIn => widget.apiClient?.userId != null;
 
+  late final SocialService _social = widget.social ?? SocialService();
+
+  /// "Post a group run" shows only while posting is open (decisions § 2982);
+  /// a failed read keeps it hidden.
+  bool _canPostRun = false;
+
   @override
   void initState() {
     super.initState();
+    _social.fetchClublessGroupRunsEnabled().then((on) {
+      if (mounted && on) setState(() => _canPostRun = true);
+    });
     _fixes = widget.quietFixes().listen((pos) {
       _placeReader(pos);
       _open(LatLng(pos.latitude, pos.longitude), _openZoom, MapOpening.here);
@@ -1267,6 +1281,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  Future<void> _postGroupRun() async {
+    final id = await showGroupRunForm(context, social: _social);
+    if (id == null || !mounted) return;
+    await openEventPath(context, eventPath(id, hostRun: true),
+        social: _social, api: widget.apiClient);
+  }
+
   /// "Sat, Dec 19 8:00 AM" on the reader's clock.
   String _eventWhen(ClubEvent e) {
     final tag = localeToTag(Localizations.localeOf(context));
@@ -1786,6 +1807,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }
       }
     }
+    final actions = [
+      if (widget.onBuildRoute != null)
+        FilledButton.tonalIcon(
+          key: const ValueKey('explore-build-route'),
+          onPressed: widget.onBuildRoute,
+          icon: const Icon(Icons.edit_road),
+          label: Text(l10n.exploreBuildRouteHere),
+        ),
+      if (_canPostRun && _layers.contains(MapLayerId.events))
+        OutlinedButton.icon(
+          key: const ValueKey('explore-post-group-run'),
+          onPressed: _postGroupRun,
+          icon: const Icon(Icons.event),
+          label: Text(l10n.groupRunPostCta),
+        ),
+    ];
     return [
       SliverToBoxAdapter(
         child: SheetNote(
@@ -1793,13 +1830,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
           icon: Icons.explore_off_outlined,
           title: l10n.exploreNothingHere,
           body: l10n.exploreNothingHereHint,
-          action: widget.onBuildRoute == null
+          action: actions.isEmpty
               ? null
-              : FilledButton.tonalIcon(
-                  key: const ValueKey('explore-build-route'),
-                  onPressed: widget.onBuildRoute,
-                  icon: const Icon(Icons.edit_road),
-                  label: Text(l10n.exploreBuildRouteHere),
+              : Wrap(
+                  spacing: AppSpace.xs,
+                  runSpacing: AppSpace.xs,
+                  children: actions,
                 ),
         ),
       ),

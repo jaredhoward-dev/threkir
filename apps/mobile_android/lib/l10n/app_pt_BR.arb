@@ -7043,6 +7043,7 @@
   "groupRunPlaceFind": "Buscar no mapa",
   "groupRunPlaceNotFound": "Não encontramos esse lugar. Toque no mapa para colocar o marcador.",
   "groupRunPinHint": "Toque no mapa onde o grupo se encontra para colocar o marcador e arraste para ajustar.",
+  "groupRunMeetPublicHint": "Qualquer pessoa pode ver este ponto de encontro, com ou sem login.",
   "groupRunPublicPlaceAck": "É um lugar público, não uma casa",
   "groupRunPublicNote": "Sua corrida aparece como “Não verificado”, com seu nome como organizador, e qualquer pessoa pode denunciá-la. Você pode ter {n, plural, one{{n} corrida publicada} other{{n} corridas publicadas}} ao mesmo tempo.",
   "groupRunPost": "Publicar",

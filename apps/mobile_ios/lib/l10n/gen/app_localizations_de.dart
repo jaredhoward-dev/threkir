@@ -26461,6 +26461,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tippe auf der Karte auf den Treffpunkt, um die Markierung zu setzen, und ziehe sie zum Anpassen.';
 
   @override
+  String get groupRunMeetPublicHint =>
+      'Alle können diesen Treffpunkt sehen, auch ohne Anmeldung.';
+
+  @override
   String get groupRunPublicPlaceAck =>
       'Das ist ein öffentlicher Ort, keine Wohnadresse';
 

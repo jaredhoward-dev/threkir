@@ -7043,6 +7043,7 @@
   "groupRunPlaceFind": "Auf der Karte suchen",
   "groupRunPlaceNotFound": "Ort nicht gefunden. Tippe auf die Karte, um die Markierung zu setzen.",
   "groupRunPinHint": "Tippe auf der Karte auf den Treffpunkt, um die Markierung zu setzen, und ziehe sie zum Anpassen.",
+  "groupRunMeetPublicHint": "Alle können diesen Treffpunkt sehen, auch ohne Anmeldung.",
   "groupRunPublicPlaceAck": "Das ist ein öffentlicher Ort, keine Wohnadresse",
   "groupRunPublicNote": "Dein Lauf wird als „Nicht verifiziert“ angezeigt, mit deinem Namen als Veranstalter, und alle können ihn melden. Du kannst {n, plural, one{{n} eingetragenen Lauf} other{{n} eingetragene Läufe}} gleichzeitig haben.",
   "groupRunPost": "Eintragen",
