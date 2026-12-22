@@ -350,6 +350,7 @@ test('an approved app is let go only while the list of connected apps is as it w
 	assert.equal(await checkBeforeLeaving(now(['Claude', 'My bot', 'Third']), request), 'changed', 'one added');
 	assert.equal(await checkBeforeLeaving(now(null), request), 'unread');
 	assert.equal(await checkBeforeLeaving(now(['Claude']), await open(null)), 'changed', 'nothing to compare with');
+	assert.equal(await checkBeforeLeaving(now([]), await open([])), 'changed', 'removed before the page read the list');
 });
 
 test('an app approved before is not named when the runner has several, or the list cannot be read', async (t) => {

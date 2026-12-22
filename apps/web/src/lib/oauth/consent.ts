@@ -264,12 +264,13 @@ const unsafeRedirect = () => Object.assign(new Error('unsafe redirect'), { conse
 
 /// The runner's grants as one comparable value, and the name of the app when
 /// there is only one. Auth answers a request itself only for an app on that
-/// list, so a single name is the asking app's.
-async function readGrants(client: OAuthServerClient): Promise<{ grants: string; onlyApp: string | null }> {
+/// list, so a single name is the asking app's, and an empty list (`grants` is
+/// null) means it was removed since.
+async function readGrants(client: OAuthServerClient): Promise<{ grants: string | null; onlyApp: string | null }> {
 	const list = await listConnectedApps(client);
 	const apps = groupConnectedApps(list);
 	return {
-		grants: JSON.stringify(list.map((g) => [g.client.id, g.granted_at]).sort()),
+		grants: list.length > 0 ? JSON.stringify(list.map((g) => [g.client.id, g.granted_at]).sort()) : null,
 		onlyApp: apps.length === 1 ? apps[0].name : null,
 	};
 }
@@ -278,9 +279,9 @@ export type ConfirmCheck = 'leave' | 'changed' | 'unread';
 
 /// Asked when the runner allows an app approved before: it may have been
 /// removed in another tab since the page opened, and Auth's answer does not
-/// say which app it is, so any change to the list refuses. A list that could
-/// not be read when the page opened leaves nothing to compare with and refuses
-/// too; one that cannot be read now is `unread`, and the runner can try again.
+/// say which app it is, so any change to the list refuses. A list that was
+/// empty or could not be read when the page opened leaves nothing to compare
+/// with and refuses too; one that cannot be read now is `unread`, and the runner can try again.
 export async function checkBeforeLeaving(
 	client: OAuthServerClient,
 	request: Extract<ConsentRequest, { kind: 'confirm' }>,
