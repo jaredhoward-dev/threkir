@@ -19060,6 +19060,147 @@
       }
     }
   },
+  "nutritionCalendarOpen": "Show the month",
+  "@nutritionCalendarOpen": {
+    "description": "Tooltip on the date above the week strip; opens the month calendar"
+  },
+  "nutritionCalendarClose": "Show the week",
+  "@nutritionCalendarClose": {
+    "description": "Tooltip on the date while the month calendar is open"
+  },
+  "nutritionCalendarKey": "The bar under a day shows how much of your goal you ate.",
+  "@nutritionCalendarKey": {
+    "description": "Line under the month calendar"
+  },
+  "nutritionCalendarDayLogged": "{date}, {n} kcal",
+  "@nutritionCalendarDayLogged": {
+    "description": "Screen-reader name of a day with food in the calendar",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionCalendarDayEmpty": "{date}, nothing logged",
+  "@nutritionCalendarDayEmpty": {
+    "description": "Screen-reader name of a day with no food in the calendar",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionKcalLeftWord": "kcal left",
+  "@nutritionKcalLeftWord": {
+    "description": "Follows a large number: 1,600 kcal left"
+  },
+  "nutritionKcalOverWord": "kcal over",
+  "@nutritionKcalOverWord": {
+    "description": "Follows a large number: 120 kcal over"
+  },
+  "nutritionKcalEatenWord": "kcal eaten",
+  "@nutritionKcalEatenWord": {
+    "description": "Follows a large number, when no goal is set: 1,050 kcal eaten"
+  },
+  "nutritionMacrosToggle": "Macros",
+  "@nutritionMacrosToggle": {
+    "description": "Button that shows or hides protein, carbs and fat"
+  },
+  "nutritionAddToMeal": "Add food to {meal}",
+  "@nutritionAddToMeal": {
+    "description": "Label of the + button on a meal; meal is Breakfast, Lunch, Dinner or Snack",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionAddUsual": "Add {item} to {meal}",
+  "@nutritionAddUsual": {
+    "description": "Screen-reader label of a one-tap button for a food the runner often eats at this meal",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionFoodAdded": "{item} added",
+  "@nutritionFoodAdded": {
+    "description": "Message after a food is added in one tap; has an Undo button",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionRecentHeading": "Eaten recently",
+  "@nutritionRecentHeading": {
+    "description": "Heading over the foods logged lately, in the add-food form"
+  },
+  "nutritionSavedHeading": "Saved meals and recipes",
+  "@nutritionSavedHeading": {
+    "description": "Heading over saved meals and recipes, in the add-food form"
+  },
+  "nutritionAddDone": "Done",
+  "@nutritionAddDone": {
+    "description": "Button that closes the add-food form after adding foods"
+  },
+  "nutritionAddedCount": "{n, plural, one{{n} food added} other{{n} foods added}}",
+  "@nutritionAddedCount": {
+    "description": "Running count in the add-food form",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionEditTitle": "Edit food",
+  "@nutritionEditTitle": {
+    "description": "Title of the form that changes a logged food"
+  },
+  "nutritionEditSave": "Save",
+  "@nutritionEditSave": {
+    "description": "Button in the edit-food form"
+  },
+  "nutritionEditFailed": "Couldn't save the change. Try again.",
+  "@nutritionEditFailed": {
+    "description": "Error in the edit-food form"
+  },
+  "nutritionEditAmount": "Amount",
+  "@nutritionEditAmount": {
+    "description": "Label of the control that scales a logged food's calories and macros"
+  },
+  "nutritionMealMenu": "More for {meal}",
+  "@nutritionMealMenu": {
+    "description": "Tooltip of the menu button on a meal card",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionMealSeeDetail": "See details",
+  "@nutritionMealSeeDetail": {
+    "description": "Menu row that opens the meal's own page"
+  },
+  "nutritionMealSaveAsMeal": "Save as a meal",
+  "@nutritionMealSaveAsMeal": {
+    "description": "Menu row that saves this meal's foods to log again in one tap"
+  },
+  "nutritionMealSaveAsRecipe": "Save as a recipe",
+  "@nutritionMealSaveAsRecipe": {
+    "description": "Menu row that turns this meal's foods into a dish with servings"
+  },
+  "nutritionMoreHeading": "Nutrients and trends",
+  "@nutritionMoreHeading": {
+    "description": "Heading of the part of the page under the meals"
+  },
   "nutritionEmptyTitle": "No food logged today",
   "nutritionEmptyBody": "Log a meal to track your calories and macros.",
   "nutritionSlotBreakfast": "Breakfast",
