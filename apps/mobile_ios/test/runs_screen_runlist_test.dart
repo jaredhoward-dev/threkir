@@ -47,7 +47,7 @@ class _SlowDeleteApi extends _FakeApi {
   int deleteCalls = 0;
 
   @override
-  Future<void> deleteRun(Run run) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     deleteCalls++;
     await gate.future;
   }

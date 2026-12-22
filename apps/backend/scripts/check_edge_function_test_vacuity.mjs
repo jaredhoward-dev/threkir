@@ -121,11 +121,6 @@ export const EXPECTED_SURVIVORS = [
   },
   {
     file: './supabase/functions/mcp/tool_text_guard.test.ts',
-    name: 'the SQL reading follows calls, replacements and every way of raising',
-    reason: "its subject is the guard's own SQL reader, run on planted migrations; the case that reads the real connector functions is the one the blanked migrations kill",
-  },
-  {
-    file: './supabase/functions/mcp/tool_text_guard.test.ts',
     name: 'the guard catches what it is for',
     reason: "its subject is the guard's own word lists, run on planted strings; the cases that read the served tools and the function sources are the ones that test the modules",
   },

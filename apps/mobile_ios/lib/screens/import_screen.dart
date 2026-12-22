@@ -29,6 +29,7 @@ import '../fitness_surface_requests.dart';
 import '../strava_import_service.dart';
 import '../widgets/import_failure_report.dart';
 import '../widgets/strava_import_status.dart';
+import 'run_screen.dart' show runSessionBusy;
 
 /// Build the post-import status line. Appends a no-route note when the batch
 /// came in without any GPS geometry, so a map-less run detail reads as
@@ -596,7 +597,8 @@ class _ImportScreenState extends State<ImportScreen> {
     final api = widget.apiClient;
     if (api != null && api.userId != null) {
       try {
-        await pullMissingRuns(api, widget.runStore);
+        await pullMissingRuns(api, widget.runStore,
+            mayApply: () => !runSessionBusy.value);
       } catch (e) {
         debugPrint('[ImportScreen] reading the account\'s runs failed: $e');
       }

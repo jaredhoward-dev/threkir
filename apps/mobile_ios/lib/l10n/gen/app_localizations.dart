@@ -22095,6 +22095,12 @@ abstract class AppLocalizations {
   /// **'Routine deleted'**
   String get gymRoutineDeleted;
 
+  /// Banner when the server kept a gym routine it was asked to delete
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t delete this routine.'**
+  String get gymRoutineDeleteFailed;
+
   /// No description provided for @gymRoutineCreated.
   ///
   /// In en, this message translates to:
@@ -23762,6 +23768,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resume'**
   String get gymDraftResume;
+
+  /// Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed
+  ///
+  /// In en, this message translates to:
+  /// **'This routine changed since you started'**
+  String get gymDraftRoutineChangedTitle;
+
+  /// Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave
+  ///
+  /// In en, this message translates to:
+  /// **'Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.'**
+  String get gymDraftRoutineChangedBody;
 
   /// Resume-card action keeping the draft's logged sets as a finished workout without resuming
   ///
@@ -42017,6 +42035,18 @@ abstract class AppLocalizations {
   /// **'Your run summaries: date, activity type, distance, time, pace, moving time and moving pace, climb, splits per kilometre and mile, laps, whether you typed the run in and whether you finished'**
   String get connectedAppsCanRuns;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back'**
+  String get connectedAppsCanRunNotes;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity'**
+  String get connectedAppsCanMore;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly
   ///
   /// In en, this message translates to:
@@ -42071,6 +42101,12 @@ abstract class AppLocalizations {
   /// **'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight'**
   String get connectedAppsCanFoodLog;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMoreHealth
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan'**
+  String get connectedAppsCanMoreHealth;
+
   /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading
   ///
   /// In en, this message translates to:
@@ -42080,20 +42116,38 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeSessionPlans
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.'**
+  /// **'Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans stay as they are.'**
   String get connectedAppsChangeSessionPlans;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created. Routines you made stay as they are.'**
+  /// **'Only once Threkir switches it on: create gym routines with their exercises, sets, reps and loads, and delete the ones it created.'**
   String get connectedAppsChangeGymRoutines;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymWorkouts
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven\'t changed it since. What it logs is private unless you share it.'**
+  String get connectedAppsChangeGymWorkouts;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog
   ///
   /// In en, this message translates to:
-  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days. It cannot change entries you logged yourself.'**
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.'**
   String get connectedAppsChangeFoodLog;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.'**
+  String get connectedAppsChangeBodyWeight;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.'**
+  String get connectedAppsChangeNutrition;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
   ///
@@ -42101,11 +42155,23 @@ abstract class AppLocalizations {
   /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
   String get connectedAppsChangeTraining;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.'**
+  String get connectedAppsChangePlanUpkeep;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals
   ///
   /// In en, this message translates to:
   /// **'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.'**
   String get connectedAppsChangeGoals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: add a shoe or a bike you tell it about.'**
+  String get connectedAppsChangeGear;
 
   /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.cannotHeading
   ///
@@ -42130,6 +42196,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log'**
   String get connectedAppsCannotHealth;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
+  ///
+  /// In en, this message translates to:
+  /// **'Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.'**
+  String get connectedAppsCannotEditOwn;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange
   ///
@@ -42196,6 +42268,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Courses starting here'**
   String get runNearbyCoursesTitle;
+
+  /// Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on another device'**
+  String get runDetailDeletedElsewhereTitle;
+
+  /// Banner after Keep this run, when the phone does not hold the run's GPS trace or heart rate and could not reach the server to read them. The run stays as it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check this run\'s recording. Nothing has changed. Go online and tap Keep this run again.'**
+  String get runDetailDeletedElsewhereUnread;
+
+  /// Banner after Keep this run, when the GPS trace was deleted from the server with the run.
+  ///
+  /// In en, this message translates to:
+  /// **'The run will be saved again, but its map was deleted and can\'t be brought back.'**
+  String get runDetailDeletedElsewhereMapGone;
+
+  /// Banner after Keep this run on an indoor run, when its heart rate recording was deleted from the server with the run.
+  ///
+  /// In en, this message translates to:
+  /// **'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.'**
+  String get runDetailDeletedElsewhereHrGone;
+
+  /// Body of the delete dialog on a run that was already deleted on another device. Offline, a copy restored to the account is not reached and comes back.
+  ///
+  /// In en, this message translates to:
+  /// **'The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you\'re online.'**
+  String get runDetailDeletedElsewhereDeleteBody;
+
+  /// Body of History's bulk delete dialog when some of the chosen runs were already deleted on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.'**
+  String get historyDeleteElsewhereBody;
+
+  /// Banner after Keep this run, when a delete the runner had asked for earlier finished first.
+  ///
+  /// In en, this message translates to:
+  /// **'This run has already been deleted, so it can\'t be kept.'**
+  String get runDetailDeletedElsewhereTooLate;
+
+  /// Body of that card. Says why the run is still on this phone and what the Keep button does.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.'**
+  String get runDetailDeletedElsewhereBody;
+
+  /// Button on that card: puts the run back in the account, with the edit. The other button is Delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this run'**
+  String get runDetailDeletedElsewhereKeep;
+
+  /// History's sync message and the sync banner, when runs deleted elsewhere are waiting for the runner to choose.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was deleted on another device, but has a change you made here. Open it to keep or delete it.} other{{count} runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.}}'**
+  String historyDeletedElsewhere(int count);
 }
 
 class _AppLocalizationsDelegate

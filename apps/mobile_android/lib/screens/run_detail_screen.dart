@@ -48,6 +48,7 @@ import '../local_run_store.dart';
 import '../manual_duration_input.dart';
 import '../metrics.dart';
 import '../missing_object.dart';
+import '../run_deletion.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
 import '../preferences.dart';
@@ -1183,7 +1184,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     // server — a phantom server update while the local copy stays stale would
     // leave mobile and server disagreeing.
     try {
-      await widget.runStore.update(updated);
+      await _saveEdit(updated);
     } catch (e) {
       debugPrint('run update failed for ${run.id}: $e');
       if (!mounted) return;
@@ -1202,6 +1203,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api != null) {
       await pushPendingRunEdit(api, widget.runStore, updated.id);
+    }
+  }
+
+  /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
+  /// happens when this page stayed open while the run was deleted elsewhere. The
+  /// runner is told the edit was not saved rather than shown it as if it was.
+  Future<void> _saveEdit(Run updated) async {
+    await widget.runStore.update(updated);
+    if (!widget.runStore.hasRun(updated.id)) {
+      throw StateError('the run is no longer on this phone');
     }
   }
 
@@ -1225,7 +1236,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       createdAt: run.createdAt,
     );
     try {
-      await widget.runStore.update(updated);
+      await _saveEdit(updated);
     } catch (e) {
       debugPrint('activity type change failed for ${run.id}: $e');
       return false;
@@ -1655,9 +1666,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           child: _BlockedPushCard(
             reason: blockedReason,
             waypoints: run.track.length,
-            busy: _droppingTrack,
+            busy: _droppingTrack || _keeping || _deleting,
             onExport: _exportBeforeDrop,
             onDropTrack: _confirmDropTrack,
+            onKeep: _keepDeletedElsewhere,
+            onDelete: () => _confirmDelete(context),
             onEdit: run.track.isEmpty ? _editDetails : null,
           ),
         ),
@@ -3575,6 +3588,113 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  bool _keeping = false;
+
+  /// Save a run deleted elsewhere to the account again.
+  ///
+  /// Its files are settled first. The server deletes them with the run, so a
+  /// trace the phone does not hold is read now: read, it goes back with the
+  /// run; gone, the run is kept without it and the runner told; unreadable for
+  /// any other reason, nothing is decided and the run waits as it was.
+  Future<void> _keepDeletedElsewhere() async {
+    if (_keeping) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _keeping = true);
+    try {
+      if (!widget.runStore.chooseKeep(run.id)) {
+        showTopBanner(context, l10n.runDetailDeletedElsewhereTooLate,
+            duration: const Duration(seconds: 6));
+        await widget.runStore.syncDeletes();
+        return;
+      }
+      final held = (await widget.runStore.runById(run.id))?.track ?? const [];
+      final source = held.isNotEmpty ? held : _recordedTrack();
+      final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
+      if (files == null) {
+        if (mounted) {
+          showTopBanner(context, l10n.runDetailDeletedElsewhereUnread,
+              duration: const Duration(seconds: 6));
+        }
+        return;
+      }
+      final kept = await widget.runStore.keepDeletedElsewhere(run.id,
+          withTrack: source.isNotEmpty ? source : files.track,
+          filesGone: files.gone);
+      if (!mounted) return;
+      if (kept == null) {
+        showTopBanner(context, l10n.runDetailDeletedElsewhereTooLate,
+            duration: const Duration(seconds: 6));
+        return;
+      }
+      setState(() => run = kept);
+      final lost = files.gone.contains(MetadataKeys.trackUrl)
+          ? l10n.runDetailDeletedElsewhereMapGone
+          : files.gone.contains(MetadataKeys.hrSeriesUrl)
+              ? l10n.runDetailDeletedElsewhereHrGone
+              : null;
+      if (lost != null) {
+        showTopBanner(context, lost, duration: const Duration(seconds: 6));
+      }
+    } catch (e) {
+      debugPrint('keepDeletedElsewhere failed for ${run.id}: $e');
+      if (mounted) showTopBanner(context, l10n.runDetailEditFailed);
+    } finally {
+      if (mounted) setState(() => _keeping = false);
+    }
+  }
+
+  /// The shown track as it was recorded. For a run whose metadata names a
+  /// smoothed-position sidecar, [ApiClient.fetchTrack] merged those positions
+  /// in for the map; stored, they would become part of the recording.
+  List<Waypoint> _recordedTrack() =>
+      run.metadata?[MetadataKeys.smoothedSidecarSha256] is String
+          ? [for (final w in run.track) w.withSmoothedPosition(null, null)]
+          : run.track;
+
+  /// What is left on the server of a deleted run's files: the trace, when
+  /// [needTrack] and it is still there, and the metadata keys naming files that
+  /// are gone. Null when that could not be found out.
+  Future<({List<Waypoint>? track, Set<String> gone})?> _filesOfDeletedRun(
+      {required bool needTrack}) async {
+    bool names(String key) {
+      final url = run.metadata?[key];
+      return url is String && url.isNotEmpty;
+    }
+
+    final wantTrack = needTrack && names(MetadataKeys.trackUrl);
+    final wantHr = names(MetadataKeys.hrSeriesUrl);
+    final gone = <String>{};
+    List<Waypoint>? track;
+    if (!wantTrack && !wantHr) return (track: track, gone: gone);
+    final api = widget.apiClient;
+    if (api == null || api.userId == null) return null;
+    Future<bool> settle(String key, Future<void> Function() read) async {
+      try {
+        await read().timeout(kBackendLoadTimeout);
+      } catch (e) {
+        debugPrint('keeping ${run.id}: $key could not be read: $e');
+        // Bytes that came back but do not decode are still there.
+        if (e is FormatException) return true;
+        if (!isMissingStorageObject(e)) return false;
+        gone.add(key);
+      }
+      return true;
+    }
+
+    if (wantTrack &&
+        !await settle(MetadataKeys.trackUrl,
+            () async => track = await api.fetchTrackByPath(
+                run.metadata![MetadataKeys.trackUrl] as String))) {
+      return null;
+    }
+    if (wantHr &&
+        !await settle(MetadataKeys.hrSeriesUrl,
+            () async => await api.fetchHrSeries(run))) {
+      return null;
+    }
+    return (track: track, gone: gone);
+  }
+
   /// Flip the run back to private. The undo for any public flip — a
   /// Share here, a `public` privacy default, or an explicit "Keep
   /// public" at the end of a live-shared run (run_screen's post-stop
@@ -3709,7 +3829,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.runDetailDeleteTitle),
-        content: Text(l10n.runDetailDeleteBody),
+        content: Text(widget.runStore.blockedReason(run.id) ==
+                RunPushBlockReason.deletedElsewhere
+            ? l10n.runDetailDeletedElsewhereDeleteBody
+            : l10n.runDetailDeleteBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -3737,32 +3860,21 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Future<void> _deleteConfirmed(
       BuildContext context, AppLocalizations l10n) async {
-    final api = widget.apiClient;
-    if (api != null && api.userId != null) {
-      try {
-        // A delete is idempotent, so it may carry the load timeout: a
-        // network that never answers falls into the queued-retry path
-        // below rather than holding the screen for minutes.
-        await api.deleteRun(run).timeout(kBackendLoadTimeout);
-      } catch (e) {
-        debugPrint('run_detail: remote delete failed, queued for retry: $e');
-        // Keep the local copy — deleting it while the cloud row survives
-        // makes the run resurrect on the next resync (and keeps a shared
-        // public link alive). Queue the delete for SyncService to retry;
-        // on success the retry also removes the local copy. Mirrors the
-        // runs_screen bulk-delete path (data-sync audit P0-1).
-        await widget.runStore.markPendingRemoteDelete(
-          run.id,
-          ownerUserId: api.userId,
-        );
-        if (context.mounted) {
-          showTopBanner(context, l10n.runDetailDeleteQueued);
-        }
-        return;
-      }
+    final RunDeletionOutcome outcome;
+    try {
+      outcome = await deleteRunsEverywhere(
+          widget.apiClient, widget.runStore, [run.id]);
+    } catch (e) {
+      debugPrint('run_detail: delete of ${run.id} failed: $e');
+      if (context.mounted) showTopBanner(context, l10n.groupRunDeleteFailed);
+      return;
     }
-    await widget.runStore.delete(run.id);
-    if (context.mounted) Navigator.pop(context);
+    if (!context.mounted) return;
+    if (outcome.queued.isNotEmpty) {
+      showTopBanner(context, l10n.runDetailDeleteQueued);
+    }
+    if (outcome.deleted.isEmpty) return;
+    Navigator.pop(context);
   }
 
 
@@ -4177,6 +4289,10 @@ class _BlockedPushCard extends StatelessWidget {
   final Future<void> Function() onExport;
   final Future<void> Function() onDropTrack;
 
+  /// The two answers to a run deleted elsewhere.
+  final Future<void> Function() onKeep;
+  final Future<void> Function() onDelete;
+
   /// Null when the run's duration is not editable here (it has a GPS track,
   /// which the duration is derived from).
   final Future<void> Function()? onEdit;
@@ -4187,6 +4303,8 @@ class _BlockedPushCard extends StatelessWidget {
     required this.busy,
     required this.onExport,
     required this.onDropTrack,
+    required this.onKeep,
+    required this.onDelete,
     required this.onEdit,
   });
 
@@ -4199,7 +4317,9 @@ class _BlockedPushCard extends StatelessWidget {
         l10n.runDetailBlockedTrackTooLarge(waypoints),
       RunPushBlockReason.durationOutOfRange =>
         l10n.runDetailBlockedDurationTooLong(kMaxRunDurationS ~/ 3600),
+      RunPushBlockReason.deletedElsewhere => l10n.runDetailDeletedElsewhereBody,
     };
+    final deletedElsewhere = reason == RunPushBlockReason.deletedElsewhere;
     final edit = onEdit;
     return ListCard(
       color: theme.colorScheme.errorContainer,
@@ -4213,7 +4333,9 @@ class _BlockedPushCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.runDetailBlockedTitle,
+                  deletedElsewhere
+                      ? l10n.runDetailDeletedElsewhereTitle
+                      : l10n.runDetailBlockedTitle,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onErrorContainer,
                     fontWeight: FontWeight.w700,
@@ -4233,7 +4355,17 @@ class _BlockedPushCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (waypoints > 0)
+              if (deletedElsewhere) ...[
+                FilledButton(
+                  onPressed: busy ? null : () => onKeep(),
+                  child: Text(l10n.runDetailDeletedElsewhereKeep),
+                ),
+                OutlinedButton(
+                  onPressed: busy ? null : () => onDelete(),
+                  child: Text(l10n.runDetailDelete),
+                ),
+              ],
+              if (waypoints > 0 && !deletedElsewhere)
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => onExport(),
                   icon: const Icon(Icons.download_outlined),

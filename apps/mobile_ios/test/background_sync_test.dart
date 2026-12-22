@@ -54,7 +54,7 @@ class _FakeApiClient extends ApiClient {
   }
 
   @override
-  Future<void> deleteRunById(String runId) async {
+  Future<void> deleteRunById(String runId, {bool Function()? stillWanted}) async {
     if (deleteFailFor.contains(runId)) throw Exception('rls denied $runId');
     deletedIds.add(runId);
   }

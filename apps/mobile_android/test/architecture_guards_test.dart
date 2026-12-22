@@ -1766,29 +1766,28 @@ void main() {
       );
     });
 
-    test('runs_screen passes the current user id when queuing pending '
-        'deletes', () {
+    test('the shared run delete passes the current user id when queuing '
+        'pending deletes', () {
       // Reason: pairs with the drain guard above. Tagging at queue
       // time is what makes the filter useful — without the tag,
       // every entry is "untagged" and the filter degrades to "drain
       // by any user", which is exactly the bug the tag was added to
       // prevent.
-      final source =
-          File('lib/screens/runs_screen.dart').readAsStringSync();
+      final source = File('lib/run_deletion.dart').readAsStringSync();
+      expect(source, contains('final owner = api?.userId;'));
       expect(
         source,
-        contains('markManyPendingRemoteDelete('),
-        reason: 'runs_screen must queue failed deletes through '
-            'markManyPendingRemoteDelete.',
+        contains('ownerUserId: owner'),
+        reason: 'deleteRunsEverywhere MUST pass the user the delete began '
+            'under as ownerUserId, so the queued delete carries their tag — '
+            'without it, the entry is untagged and a different user\'s drain '
+            'would attempt it (and fail under RLS).',
       );
-      expect(
-        source,
-        contains('ownerUserId: api?.userId'),
-        reason: 'runs_screen MUST pass api?.userId as ownerUserId so '
-            'the queued delete carries the current user\'s tag — '
-            'without it, the entry is untagged and a different '
-            'user\'s drain would attempt it (and fail under RLS).',
-      );
+      for (final screen in ['runs_screen', 'run_detail_screen']) {
+        expect(File('lib/screens/$screen.dart').readAsStringSync(),
+            contains('deleteRunsEverywhere('),
+            reason: '$screen deletes runs through the shared path');
+      }
     });
 
     test('SyncService accepts signin as a backoff-bypass reason', () {

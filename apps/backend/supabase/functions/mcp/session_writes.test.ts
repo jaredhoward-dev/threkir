@@ -97,13 +97,13 @@ Deno.test('the write tools exist only while mcp_plan_write is on', async () => {
   assertEquals(await names({ writes: 'absent' }), []);
 });
 
-Deno.test('annotations: create and update write without destroying, update is idempotent, delete is destructive', async () => {
+Deno.test('annotations: create only adds, update and delete are destructive, and repeating any changes nothing more', async () => {
   const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
   assertEquals(byName.get('create_session_plan')?.readOnlyHint, false);
   assertEquals(byName.get('create_session_plan')?.destructiveHint, false);
-  assertEquals(byName.get('create_session_plan')?.idempotentHint, false);
+  assertEquals(byName.get('create_session_plan')?.idempotentHint, true);
   assertEquals(byName.get('update_session_plan')?.readOnlyHint, false);
-  assertEquals(byName.get('update_session_plan')?.destructiveHint, false);
+  assertEquals(byName.get('update_session_plan')?.destructiveHint, true);
   assertEquals(byName.get('update_session_plan')?.idempotentHint, true);
   assertEquals(byName.get('delete_session_plan')?.readOnlyHint, false);
   assertEquals(byName.get('delete_session_plan')?.destructiveHint, true);

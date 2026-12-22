@@ -24,6 +24,7 @@ package schema
 const (
 	TableRuns                     = "runs"
 	TableRunMotion                = "run_motion"
+	TableRunDeletions             = "run_deletions"
 	TableRunMatchedTracks         = "run_matched_tracks"
 	TableRunPhotos                = "run_photos"
 	TableRunGear                  = "run_gear"
