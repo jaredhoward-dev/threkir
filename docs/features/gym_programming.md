@@ -527,8 +527,8 @@ Flutter (byte-identical twin) mirrors the web surfaces — strictly **downstream
 
 | New / extended | Mirrors web | Notes |
 |---|---|---|
-| `screens/gym_screen.dart` (extend) | `/gym` list | Add a Routines section that **self-hides** with zero routines. Primary action stays "Log workout"; "Start routine" appears only once a routine exists. |
-| `screens/routine_library_screen.dart` (new) | `/gym/routines` | Authored routines; pull-to-refresh drains the routine sync; tap → detail. |
+| `screens/gym_screen.dart` (extend) | `/gym` list | Gym routines is one of the tab's views, on the chip row (decisions § 3162). Log workout is in the tab's ⋮. |
+| `screens/routine_library_screen.dart` (new) | `/gym/routines` | Authored routines; New routine and Library in the ⋮; pull-to-refresh drains the routine sync; tap → detail. |
 | `screens/routine_detail_screen.dart` (new) | `/gym/routines/[id]` | Planned targets, supersets shown grouped/indented. Primary **Start**; secondary edit/duplicate/delete (delete behind `ConfirmDialog`). |
 | `widgets/routine_builder_sheet.dart` (new) | `RoutineEditor` | Reuse the `gym_compose_sheet.dart` block model; add target fields (sets, rep range, weight or %1RM, RPE), drag-reorder, superset toggle; `gym_exercise_names` autocomplete; `normaliseExerciseName` key binds plan → log. |
 | `screens/routine_execute_screen.dart` (new) | `/gym/session/[routineId]` | The "dwell-in capture page" — owns the foreground for the session; set checklist + rest sheet. |

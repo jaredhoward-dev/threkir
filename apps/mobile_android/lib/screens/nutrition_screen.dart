@@ -1067,13 +1067,14 @@ class _NutritionScreenState extends State<NutritionScreen>
       // refresh, and Log food is the only way into the composer. Disabling
       // them for the refresh made the surface's whole point unavailable for
       // its slowest seven seconds (issue #921).
-      primary: PrimaryAction(
-        label: l10n.nutritionLogFood,
-        icon: Icons.add,
-        tooltip: l10n.nutritionLogFood,
-        onPressed: _logFood,
-      ),
       menu: [
+        HubMenuItem(
+          itemKey: const Key('nutritionMenuLogFood'),
+          label: l10n.nutritionLogFood,
+          description: l10n.nutritionLogFoodDescription,
+          icon: Icons.add,
+          onSelected: _logFood,
+        ),
         if (_platePhotoAvailable)
           HubMenuItem(
             label: l10n.nutritionLogFromPhoto,
@@ -1131,7 +1132,7 @@ class _NutritionScreenState extends State<NutritionScreen>
         ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppInsets.pageTop,
-              AppInsets.gutter, fabScrollClearance(context)),
+              AppInsets.gutter, listEndClearance(context)),
           children: [
             _dayBar(theme, l10n),
             const SizedBox(height: 12),
@@ -1163,6 +1164,9 @@ class _NutritionScreenState extends State<NutritionScreen>
                     ? l10n.nutritionEmptyTitle
                     : l10n.nutritionDayEmptyPast,
                 body: l10n.nutritionEmptyBody,
+                ctaLabel: l10n.nutritionLogFood,
+                ctaIcon: Icons.add,
+                onCta: _logFood,
               )
             else
               ...groups.map((g) => _mealGroup(theme, l10n, g)),

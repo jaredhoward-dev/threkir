@@ -25,7 +25,6 @@ import '../lib/screens/group_run_form_screen.dart' show GroupRunForm;
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
 import '../lib/social_service.dart' show SocialService;
-import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
 import 'pump_until.dart';
 import 'shell_harness.dart';
 import 'store_write_watch.dart';
@@ -353,13 +352,6 @@ Future<void> _pump(
       quietFixes: quietFixes ?? () => const Stream.empty(),
       geocodingFetcher: geocodingFetcher ?? (_) async => '[]',
       social: social,
-      chrome: RoutesExploreChrome(
-        menu: RoutesViewMenu(
-          show: RoutesShow.routes,
-          onSelected: (_) {},
-          floating: true,
-        ),
-      ),
     ),
   ));
 }
@@ -1213,10 +1205,9 @@ void main() {
     await _unmount(tester);
   });
 
-  // Decisions § 2971: beside the Routes view menu a kept query stays readable.
   for (final scale in [1.0, 2.0]) {
     testWidgets('at 320 dp and ${scale}x the bar keeps room to read a kept '
-        'query beside the view menu, and every control keeps 48 dp',
+        'query, and every control keeps 48 dp',
         (tester) async {
       await _pump(tester, _Api(),
           query: 'pocahontas',
@@ -1227,14 +1218,7 @@ void main() {
       expect(
           tester.getSize(find.byKey(const ValueKey('map-browse-query'))).width,
           greaterThanOrEqualTo(68));
-      final menu = find.byKey(const ValueKey('routes-view-menu'));
-      expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
-          'Explore routes, change view');
-      expect(find.descendant(of: menu, matching: find.byType(Text)),
-          findsNothing,
-          reason: "the menu is the view's icon; its name is the tooltip");
       for (final control in [
-        menu,
         find.byKey(const ValueKey('map-browse-clear')),
         find.byKey(const ValueKey('explore-filters')),
       ]) {

@@ -1358,12 +1358,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navSettings => 'Einstellungen';
 
   @override
-  String get navLog => 'Erfassen';
-
-  @override
-  String get logA11yLabel => 'Aktivität erfassen';
-
-  @override
   String get navStartRun => 'Laufen';
 
   @override
@@ -1395,9 +1389,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'Gym wird jetzt angezeigt';
-
-  @override
-  String get logModalityShownNutrition => 'Ernährung wird jetzt angezeigt';
 
   @override
   String get navRecording => 'Aufnahme';
@@ -1556,29 +1547,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get editProfileSaveFailed =>
       'Dein Profil konnte nicht gespeichert werden. Bitte versuche es erneut.';
-
-  @override
-  String get logSheetTitle => 'Erfassen';
-
-  @override
-  String get logRun => 'Lauf erfassen';
-
-  @override
-  String get logLift => 'Training erfassen';
-
-  @override
-  String get logFood => 'Essen erfassen';
-
-  @override
-  String get prefsKeepRunPrimary => 'Lauf als primäre Aktion';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Tippe auf die mittlere Schaltfläche, um einen Lauf zu starten. Solange Gym und Ernährung ausgeblendet sind, ist das ohnehin aktiv; langes Drücken öffnet immer das Log-Menü';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'Aktiv, solange Gym und Ernährung ausgeblendet sind. Blende eins davon ein, um selbst zu wählen';
 
   @override
   String get prefsSectionModalities => 'Gym & Ernährung';
@@ -3299,9 +3267,6 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'Lauf, Training oder Mahlzeit erfassen';
-
-  @override
   String historyLoadMore(int count) {
     return '$count weitere laden';
   }
@@ -3359,10 +3324,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'Noch keine Läufe';
-
-  @override
-  String get historyEmptyBody =>
-      'Tippe auf Erfassen, um einen Lauf aufzuzeichnen, oder füge einen bereits absolvierten hinzu';
 
   @override
   String get historyFilterAll => 'Alle';
@@ -4371,6 +4332,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routesBuild => 'Erstellen';
+
+  @override
+  String get routesBuildDescription => 'Zeichne eine Route auf der Karte';
 
   @override
   String get routesImport => 'Importieren';
@@ -7382,6 +7346,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get plansNewPlan => 'Neuer Plan';
+
+  @override
+  String get plansNewPlanDescription => 'Training für ein Rennen oder ein Ziel';
 
   @override
   String plansDeleteTitle(String name) {
@@ -13927,6 +13894,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymLog => 'Training erfassen';
 
   @override
+  String get gymLogDescription => 'Deine Übungen, Sätze und Gewichte';
+
+  @override
   String get gymUntitled => 'Unbenanntes Training';
 
   @override
@@ -14293,6 +14263,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymRoutineNew => 'Neue Routine';
 
   @override
+  String get gymRoutineNewDescription =>
+      'Ein Training, das du wiederverwenden kannst';
+
+  @override
   String get gymRoutineBack => 'Zurück zu Routinen';
 
   @override
@@ -14390,6 +14364,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get gymLibraryLink => 'Bibliothek';
+
+  @override
+  String get gymLibraryLinkDescription => 'Routinen, die andere geteilt haben';
 
   @override
   String get gymLibraryTitle => 'Öffentliche Routine-Bibliothek';
@@ -14665,6 +14642,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionLogFood => 'Essen erfassen';
+
+  @override
+  String get nutritionLogFoodDescription =>
+      'Etwas, das du gegessen oder getrunken hast';
 
   @override
   String get nutritionLogFromPhoto => 'Aus einem Foto eintragen';
@@ -19271,6 +19252,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get segmentCatalogueMap => 'Karte';
 
   @override
+  String get segmentCatalogueMapDescription => 'Segmente auf der Karte ansehen';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Alle ansehen';
 
   @override
@@ -23836,6 +23820,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksBrowseLink => 'Parkstrecken';
 
   @override
+  String get parksBrowseLinkDescription =>
+      'Strecken, die du jederzeit laufen kannst';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -25738,18 +25726,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreWhichPark => 'Welcher Park?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, Ansicht wechseln';
-  }
-
-  @override
   String get exploreMapViewMine => 'Meine Routen';
 
   @override
   String get exploreMapViewRoutes => 'Routen entdecken';
-
-  @override
-  String get exploreMapViewSegments => 'Segmente entdecken';
 
   @override
   String get exploreMapBackToMap => 'Zurück zur Karte';

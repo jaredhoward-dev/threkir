@@ -46,6 +46,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../nutrition_targets.dart' show NutritionTargets;
 import '../nutrition_totals.dart' show sumMacros;
+import '../modality_log.dart';
 import '../preferences.dart';
 import '../pro_sellable.dart' show ProPerks, fetchProPerks;
 import '../settings_sync.dart';
@@ -111,7 +112,7 @@ class TodayScreen extends StatefulWidget {
   final SettingsSyncService? settingsSync;
 
   /// Starts a run from the zero-runs welcome empty state, wired by the host
-  /// (`home_screen`) to the same page jump the centre Log FAB performs
+  /// (`home_screen`) to the same page jump the centre button performs
   /// (`_pageRun`). Null when there's no host able to reach the recorder, in
   /// which case the "Start a run" affordance is hidden rather than dead.
   final VoidCallback? onStartRun;
@@ -1161,8 +1162,8 @@ class _TodayScreenState extends State<TodayScreen>
       // jobs, so they sit in the overflow rather than on the week lead, where
       // they took the lead's whole bottom row on every visit (decisions
       // § 2281). Neither needs a session: both work offline and signed out.
-      // The title row has no room for labelled buttons, so these two stay
-      // a menu here where the Runs tab shows them as buttons (issue #1561).
+      // Log workout and Log food are here because the centre button only
+      // starts a run (decisions § 3163).
       AppMenuButton(
         key: const Key('dashboardMoreMenu'),
         tooltip: l10n.commonMore,
@@ -1181,6 +1182,31 @@ class _TodayScreenState extends State<TodayScreen>
             description: l10n.dashboardImportRunsDescription,
             onPressed: _openImport,
           ),
+          if (widget.preferences.gymShown(
+              hasData: widget.gymStore.workouts.isNotEmpty))
+            AppBarAction(
+              key: const Key('dashboardMenuLogWorkout'),
+              icon: const Icon(Icons.fitness_center),
+              label: l10n.gymLog,
+              description: l10n.gymLogDescription,
+              onPressed: () => logWorkoutFrom(context,
+                  api: widget.apiClient, store: widget.gymStore),
+            ),
+          if (widget.preferences
+              .nutritionShown(hasData: widget.foodStore.rows.isNotEmpty))
+            AppBarAction(
+              key: const Key('dashboardMenuLogFood'),
+              icon: const Icon(Icons.restaurant),
+              label: l10n.nutritionLogFood,
+              description: l10n.nutritionLogFoodDescription,
+              onPressed: () => logFoodFrom(
+                context,
+                api: widget.apiClient,
+                store: widget.foodStore,
+                preferences: widget.preferences,
+                settingsSync: widget.settingsSync,
+              ),
+            ),
         ],
       ),
     ];

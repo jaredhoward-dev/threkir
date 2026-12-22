@@ -114,43 +114,6 @@ void main() {
   });
 
   group('rows that only mean something with a modality shown', () {
-    SwitchListTile keyed(WidgetTester tester, String key) =>
-        tester.widget<SwitchListTile>(find.descendant(
-          of: find.byKey(Key(key)),
-          matching: find.byType(SwitchListTile),
-        ));
-
-    testWidgets('Run as primary action reads on, and cannot be turned off, '
-        'while both are hidden', (tester) async {
-      // It read Off for a behaviour the runner could see was on: with both
-      // hidden a tap on the centre button already starts a run.
-      final s = await stores(tester);
-      await pump(tester, s.prefs,
-          gym: s.gym, food: s.food, page: PreferencesPage.recording);
-      final primary = keyed(tester, 'prefsKeepRunPrimary');
-      expect(primary.value, isTrue);
-      expect(primary.onChanged, isNull);
-      expect(
-          find.text(
-              'On while Gym and Nutrition are hidden. Show either one to choose'),
-          findsOneWidget);
-      expect(s.prefs.keepRunPrimary, isFalse,
-          reason: 'showing the derived state stores nothing');
-    });
-
-    testWidgets('showing a modality gives the switch back', (tester) async {
-      final s = await stores(tester);
-      await pump(tester, s.prefs,
-          gym: s.gym, food: s.food, page: PreferencesPage.recording);
-
-      await s.prefs.setShowNutrition(true);
-      await tester.pumpAndSettle();
-
-      final primary = keyed(tester, 'prefsKeepRunPrimary');
-      expect(primary.value, isFalse);
-      expect(primary.onChanged, isNotNull);
-    });
-
     testWidgets('the gym readiness switch is hidden with Gym hidden and no '
         'lift, and back once there is either', (tester) async {
       final s = await stores(tester);
@@ -179,13 +142,9 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('a mount without the stores keeps both rows as they were',
+    testWidgets('a mount without the stores keeps the gym readiness switch',
         (tester) async {
       final s = await stores(tester);
-      await pump(tester, s.prefs, page: PreferencesPage.recording);
-      final primary = keyed(tester, 'prefsKeepRunPrimary');
-      expect(primary.value, isFalse);
-      expect(primary.onChanged, isNotNull);
       await pump(tester, s.prefs, page: PreferencesPage.training);
       expect(find.byKey(const Key('prefsExcludeGymFromReadiness')),
           findsOneWidget);

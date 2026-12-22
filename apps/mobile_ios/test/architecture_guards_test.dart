@@ -5996,7 +5996,7 @@ void main() {
           .where((f) => f.path.endsWith('.dart'))) {
         final src = f.readAsStringSync();
         if (!src.contains('HubTabBody(') || mapFirst.contains(f.path)) continue;
-        final hasPrimary = RegExp(r'\bprimary:').hasMatch(src);
+        final hasPrimary = RegExp(r'\bprimary:(?!\s*(?:true|false)\b)').hasMatch(src);
         final fab = src.contains('fabScrollClearance(');
         final end = src.contains('listEndClearance(');
         if (hasPrimary ? !fab : !(fab || end)) offenders.add(f.path);

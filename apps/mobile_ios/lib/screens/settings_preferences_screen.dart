@@ -1759,10 +1759,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
 
   /// Recording & voice: what a recording starts as, how the phone behaves
   /// while it runs, and what it says out loud. Web: `/settings/recording`.
-  List<SettingsSection> _recordingSections(
-    AppLocalizations l10n, {
-    required bool runPrimaryForced,
-  }) {
+  List<SettingsSection> _recordingSections(AppLocalizations l10n) {
     final prefs = widget.preferences;
     return [
       SettingsSection(
@@ -1777,19 +1774,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             ),
             enabled: _bagReady,
             onTap: _editDefaultActivityType,
-          ),
-          // multi_modal.md § "Protect the core runner": a pure runner can
-          // keep the centre Log button as a one-tap run start (long-press
-          // still opens the full capture sheet).
-          ListRow.toggle(
-            key: const Key('prefsKeepRunPrimary'),
-            title: l10n.prefsKeepRunPrimary,
-            anchor: PreferencesRow.keepRunPrimary.name,
-            subtitle: runPrimaryForced
-                ? l10n.prefsKeepRunPrimaryForcedSubtitle
-                : l10n.prefsKeepRunPrimarySubtitle,
-            value: runPrimaryForced || prefs.keepRunPrimary,
-            onChanged: runPrimaryForced ? null : prefs.setKeepRunPrimary,
           ),
           ListRow.toggle(
             title: l10n.prefsKeepScreenOn,
@@ -2398,14 +2382,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       final gym? => prefs.gymShown(hasData: gym.workouts.isNotEmpty),
       null => null,
     };
-    final nutritionShown = switch (widget.foodStore) {
-      final food? => prefs.nutritionShown(hasData: food.rows.isNotEmpty),
-      null => null,
-    };
-    // With both hidden a tap on the centre button already starts a run, so
-    // the switch reading Off described a behaviour the runner could see was
-    // on. It shows the truth and says why it can't be changed here.
-    final runPrimaryForced = gymShown == false && nutritionShown == false;
     // Nothing to exclude for a runner who neither shows Gym nor has a lift.
     final hideGymReadiness =
         gymShown == false && (widget.gymStore?.workouts.isEmpty ?? false);
@@ -2413,8 +2389,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
         widget.settingsSync?.service?.isServerHydrated == false;
     final sections = switch (widget.page) {
       PreferencesPage.display => _displaySections(l10n),
-      PreferencesPage.recording =>
-        _recordingSections(l10n, runPrimaryForced: runPrimaryForced),
+      PreferencesPage.recording => _recordingSections(l10n),
       PreferencesPage.training =>
         _trainingSections(l10n, hideGymReadiness: hideGymReadiness),
       PreferencesPage.privacy => _privacySections(l10n),
@@ -2531,7 +2506,6 @@ String preferencesRowTitle(AppLocalizations l10n, PreferencesRow row) =>
       PreferencesRow.showGym => l10n.prefsShowGym,
       PreferencesRow.showNutrition => l10n.prefsShowNutrition,
       PreferencesRow.defaultActivity => l10n.prefsDefaultActivity,
-      PreferencesRow.keepRunPrimary => l10n.prefsKeepRunPrimary,
       PreferencesRow.keepScreenOn => l10n.prefsKeepScreenOn,
       PreferencesRow.dimScreenWhileRecording => l10n.prefsDimScreenWhileRecording,
       PreferencesRow.advancedGps => l10n.prefsAdvancedGps,

@@ -103,14 +103,13 @@ void main() {
     // (issue #1186). With no plans it is labelled, under the starters; over a
     // list it is an icon with its tooltip at the end of the status chips'
     // line, the owner's call over a labelled button alone on a row (issue
-    // #1374; plans_screen_test pins that half). New plan is the page's one
-    // primary action, its FAB.
+    // #1374; plans_screen_test pins that half). New plan is in the ⋮.
     expect(
         find.descendant(
             of: find.byKey(const ValueKey('plans-empty-browse-library')),
             matching: find.text('Browse library')),
         findsOneWidget);
-    expect(find.widgetWithText(FloatingActionButton, 'New plan'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byType(SurfacePeerStrip), findsNothing);
   });
 
@@ -124,14 +123,12 @@ void main() {
         gymStore: LocalGymStore(),
       ),
     );
-    expect(_peerLabels(tester), ['Routines', 'Library']);
-    expect(find.byIcon(Icons.public), findsNothing);
-    // The create action stays an icon: `+` is a conventional glyph for a
-    // create affordance, not the sole name of a destination.
-    expect(
-      find.descendant(of: find.byType(AppBar), matching: find.byIcon(Icons.add)),
-      findsOneWidget,
-    );
+    await tester.tap(find.byKey(const Key('hub-menu')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Library'), findsOneWidget);
+    expect(find.text('Routines other people have shared'), findsOneWidget);
+    expect(find.text('New routine'), findsWidgets);
     await tester.pump(const Duration(seconds: 1));
   });
 

@@ -14,6 +14,7 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         FilterBar,
         ListCard,
+        HubMenuItem,
         HubTabBody,
         IdentityAvatar,
         ListSkeleton,
@@ -66,7 +67,7 @@ class GlobalSegmentsScreen extends StatefulWidget {
   /// What the Explore map reads units from; absent, the registered instance.
   final Preferences? preferences;
 
-  /// The Routes tab's view menu. Null on its own.
+  /// The Routes tab's view chips. Null on its own.
   final RoutesExploreChrome? chrome;
 
   const GlobalSegmentsScreen({
@@ -336,41 +337,28 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
     );
   }
 
-  /// The view menu at the row's start and the catalogue's two doors at its
-  /// end, the row Mine seats the menu on, so the control stays where it was
-  /// when the view changes.
-  FilterBar _viewBar(AppLocalizations l10n, {required bool last}) {
+  /// The catalogue's two ways out, behind the hub's ⋮ with every other tab's
+  /// actions.
+  List<HubMenuItem> _menu(AppLocalizations l10n) {
+    if (widget.chrome?.showing == false) return const [];
     final preferences = widget.preferences ?? activePreferences;
-    return FilterBar(
-      key: const ValueKey('segments-view-bar'),
-      padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
-          AppInsets.gutter, last ? AppSpace.xs : 0),
-      views: Row(
-        children: [
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: widget.chrome?.menu,
-            ),
-          ),
-          if (preferences != null)
-            IconButton(
-              key: const ValueKey('segments-map'),
-              icon: const Icon(Icons.map_outlined),
-              tooltip: l10n.segmentCatalogueMap,
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: () => _openMap(preferences),
-            ),
-          IconButton(
-            key: const ValueKey('segments-parks-link'),
-            icon: const Icon(Icons.park_outlined),
-            tooltip: l10n.parksBrowseLink,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: _openParks,
-          ),
-        ],
+    return [
+      if (preferences != null)
+        HubMenuItem(
+          itemKey: const ValueKey('segments-map'),
+          label: l10n.segmentCatalogueMap,
+          description: l10n.segmentCatalogueMapDescription,
+          icon: Icons.map_outlined,
+          onSelected: () => _openMap(preferences),
+        ),
+      HubMenuItem(
+        itemKey: const ValueKey('segments-parks-link'),
+        label: l10n.parksBrowseLink,
+        description: l10n.parksBrowseLinkDescription,
+        icon: Icons.park_outlined,
+        onSelected: _openParks,
       ),
-    );
+    ];
   }
 
   FilterBar _filterBar(AppLocalizations l10n) {
@@ -492,10 +480,11 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _viewBar(l10n, last: !browsable),
+          ?widget.chrome?.views(last: !browsable),
           if (browsable) _filterBar(l10n),
         ],
       ),
+      menu: _menu(l10n),
       onRefresh: _load,
       body: _body(l10n),
     );

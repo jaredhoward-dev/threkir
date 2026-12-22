@@ -14,111 +14,14 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../geocoding.dart' show PlaceResult, PlaceSearchOutcome;
 import '../l10n/gen/app_localizations.dart';
-import '../routes_views.dart';
 import 'error_state.dart';
 import 'place_search_panel.dart';
 import 'unverified_tag.dart';
 
 
 /// The pieces Explore routes, Explore segments and Mine share (decisions
-/// § 2611): one menu for the three views, the card a tapped route opens,
+/// § 2611): the card a tapped route opens,
 /// "Which route?", the search sheet and the roomier list card.
-
-String routesShowLabel(AppLocalizations l10n, RoutesShow show) =>
-    switch (show) {
-      RoutesShow.mine => l10n.exploreMapViewMine,
-      RoutesShow.routes => l10n.exploreMapViewRoutes,
-      RoutesShow.segments => l10n.exploreMapViewSegments,
-    };
-
-/// One button naming the view on screen; it opens My routes, Explore routes
-/// and Explore segments. It replaced the `Mine · Explore` switch and the
-/// `Routes · Segments` chips, two rows the map paid for.
-class RoutesViewMenu extends StatelessWidget {
-  const RoutesViewMenu({
-    super.key,
-    required this.show,
-    required this.onSelected,
-    this.floating = false,
-  });
-
-  final RoutesShow show;
-  final ValueChanged<RoutesShow> onSelected;
-
-  /// Raised over a map, at the start of its search bar. The row is the
-  /// search's, so the menu shows the view's icon alone and its name is the
-  /// tooltip, which leaves a kept query room to be read on a narrow phone.
-  final bool floating;
-
-  static IconData _icon(RoutesShow v) => switch (v) {
-    RoutesShow.mine => Icons.bookmarks_outlined,
-    RoutesShow.routes => Icons.route,
-    RoutesShow.segments => Icons.timeline,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final label = routesShowLabel(l10n, show);
-    return PopupMenuButton<RoutesShow>(
-      key: const ValueKey('routes-view-menu'),
-      tooltip: l10n.exploreMapViewMenuLabel(label),
-      onSelected: onSelected,
-      itemBuilder: (_) => [
-        for (final v in RoutesShow.values)
-          PopupMenuItem<RoutesShow>(
-            key: ValueKey('routes-view-menu-${v.name}'),
-            value: v,
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(_icon(v)),
-              title: Text(routesShowLabel(l10n, v)),
-              trailing: v == show ? const Icon(Icons.check) : null,
-            ),
-          ),
-      ],
-      child: Material(
-        color: theme.colorScheme.surface,
-        elevation: floating ? 2 : 0,
-        shape: StadiumBorder(
-          side: floating
-              ? BorderSide.none
-              : BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: EdgeInsetsDirectional.fromSTEB(
-              floating ? AppSpace.smPlus : AppSpace.md,
-              AppSpace.xs,
-              floating ? AppSpace.xs : AppSpace.sm,
-              AppSpace.xs,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (floating)
-                  Icon(_icon(show))
-                else
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: AppSpace.xs),
-                const Icon(Icons.expand_more),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// The card a tapped route or segment opens over the map's foot: the whole
 /// name, wrapping, an "Official course" line under it rather than a badge on

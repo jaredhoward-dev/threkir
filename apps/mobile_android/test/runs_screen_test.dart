@@ -154,7 +154,6 @@ Future<void> _pump(
   required LocalRouteStore routeStore,
   required Preferences prefs,
   double textScale = 1.0,
-  bool centreOpensRecorder = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -170,7 +169,6 @@ Future<void> _pump(
         runStore: runStore,
         routeStore: routeStore,
         preferences: prefs,
-        centreOpensRecorder: centreOpensRecorder,
       ),
     ),
   );
@@ -217,7 +215,6 @@ void main() {
       await _pump(tester, runStore: s.runStore, routeStore: s.routeStore, prefs: s.prefs);
       final empty = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(empty.body, isNot(contains('Run tab')));
-      expect(empty.body, contains('Log'));
       expect(empty.onCta, isNotNull);
       await tester.tap(find.descendant(
           of: find.byType(EmptyState), matching: find.text('Add past run')));
@@ -225,14 +222,13 @@ void main() {
       expect(find.byType(AddRunScreen), findsOneWidget);
     });
 
-    testWidgets('the empty state names the centre button by its caption '
-        'when a tap on it opens the recorder', (tester) async {
+    testWidgets('the empty state names the centre button by its '
+        'caption', (tester) async {
       final s = await _makeStores();
       await _pump(tester,
           runStore: s.runStore,
           routeStore: s.routeStore,
-          prefs: s.prefs,
-          centreOpensRecorder: true);
+          prefs: s.prefs);
       final empty = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(empty.body, contains('Tap Run to record one'));
       expect(empty.body, isNot(contains('Log')));
@@ -249,8 +245,7 @@ void main() {
       await _pump(tester,
           runStore: s.runStore,
           routeStore: s.routeStore,
-          prefs: s.prefs,
-          centreOpensRecorder: true);
+          prefs: s.prefs);
       final empty = tester.widget<EmptyState>(find.byType(EmptyState));
       expect(empty.body, contains('Tap Trail run'));
     });

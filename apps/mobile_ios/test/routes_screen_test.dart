@@ -11,6 +11,7 @@ import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/global_segments_screen.dart';
+import '../lib/screens/route_builder_screen.dart';
 import '../lib/screens/routes_screen.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
@@ -195,13 +196,10 @@ final _routeList = find.byElementPredicate(
       !isNestedScrollOuter(e),
 );
 
-/// Opens the view menu and picks [view] (decisions § 2611).
+/// Picks [view]'s chip (decisions § 3162).
 Future<void> _pickView(WidgetTester tester, RoutesShow view) async {
   await tester.tap(
-      find.byKey(const ValueKey('routes-view-menu')).hitTestable().first);
-  await tester.pump();
-  await tester.pump(const Duration(milliseconds: 400));
-  await tester.tap(find.byKey(ValueKey('routes-view-menu-${view.name}')));
+      find.byKey(ValueKey('tab-view-${view.name}')).hitTestable().first);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
 }
@@ -247,18 +245,17 @@ void main() {
       await tester.pump();
       expect(show.value, RoutesShow.routes);
       expect(find.byType(ExploreScreen), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsNothing,
+      expect(find.byKey(const Key('hub-menu')), findsNothing,
           reason: 'Build belongs to My routes, not to Explore');
     });
 
     testWidgets(
-        'with no api client the empty state names Import, the FAB, not Build',
+        'with no api client the empty state offers Import, not Build',
         (tester) async {
       final prefs = await _makePrefs();
       await _pump(tester, prefs: prefs);
       await tester.pump();
-      expect(find.widgetWithText(FloatingActionButton, 'Import'),
-          findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Import'), findsOneWidget);
       expect(
           find.text('Tap Import to add a GPX, KML, KMZ, GeoJSON, or TCX file.'),
           findsOneWidget);
@@ -320,22 +317,10 @@ void main() {
       expect(find.byIcon(Icons.cloud_download), findsNothing);
     });
 
-    testWidgets('renders the Import FAB with the upload icon',
-        (tester) async {
-      final prefs = await _makePrefs();
-      await _pump(tester, prefs: prefs);
-      await tester.pump();
-      expect(find.byType(FloatingActionButton), findsOneWidget);
-      // The empty state's copy names Import; the FAB is the one button
-      // carrying it (issue #1509: the state has no button of its own).
-      expect(find.text('Import'), findsAtLeastNWidgets(1));
-      expect(find.byIcon(Icons.upload_file), findsAtLeastNWidgets(1));
-    });
-
     testWidgets('shows the empty state when there are no routes',
         (tester) async {
-      // With an api client the empty-state copy names BOTH Build (the
-      // FAB) and Import (the view row) so a first-time user finds both.
+      // With an api client the empty-state copy names BOTH Build (its
+      // button) and Import (the ⋮) so a first-time user finds both.
       // Without one Build is absent and the copy names Import alone (the
       // no-api-client case below).
       final prefs = await _makePrefs();
@@ -900,8 +885,8 @@ void main() {
     }
 
     for (final scale in [1.3, 2.0]) {
-      testWidgets('at ${scale}x the view menu, Search and Filters sit on the '
-          'map\'s top edge, on screen', (tester) async {
+      testWidgets('at ${scale}x Search and Filters sit on the '
+          'map, on screen', (tester) async {
         usePhone(tester);
         final prefs = await _makePrefs();
         await _pump(tester,
@@ -911,7 +896,7 @@ void main() {
             textScale: scale);
         await tester.pump();
         expect(tester.takeException(), isNull, reason: 'no overflow stripe');
-        for (final key in ['routes-view-menu', 'explore-search', 'explore-filters']) {
+        for (final key in ['explore-search', 'explore-filters']) {
           final f = find.byKey(ValueKey(key)).hitTestable().first;
           final r = tester.getRect(f);
           expect(r.left, greaterThanOrEqualTo(0), reason: key);
@@ -919,17 +904,10 @@ void main() {
           expect(r.height, greaterThanOrEqualTo(kMinInteractiveDimension),
               reason: '$key keeps a 48 dp target');
         }
-        // Over the map the menu is the view's icon; its name is the tooltip.
-        final menu =
-            find.byKey(const ValueKey('routes-view-menu')).hitTestable().first;
-        expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
-            'Explore routes, change view');
-        expect(find.descendant(of: menu, matching: find.byType(Text)),
-            findsNothing);
       });
 
       testWidgets('at ${scale}x Starred and Filters sit in the search row, '
-          'under the view menu',
+          'under the view chips',
           (tester) async {
         usePhone(tester);
         final prefs = await _makePrefs();
@@ -954,7 +932,11 @@ void main() {
                 of: find.byKey(const ValueKey('routes-view-bar')),
                 matching: find.byTooltip('Starred')),
             findsNothing);
-        expect(find.byKey(const Key('filter-bar-chips')), findsNothing,
+        expect(
+            find.descendant(
+                of: find.byKey(const ValueKey('routes-filter-bar')),
+                matching: find.byKey(const Key('filter-bar-chips'))),
+            findsNothing,
             reason: 'no chip line is left holding Starred alone');
         expect(tester.getCenter(starred).dy,
             closeTo(tester.getCenter(find.byType(TextField)).dy, 1),
@@ -962,7 +944,7 @@ void main() {
         expect(
             tester.getRect(starred).top,
             greaterThanOrEqualTo(tester
-                .getRect(find.byKey(const ValueKey('routes-view-menu')))
+                .getRect(find.byKey(const ValueKey('routes-view-bar')))
                 .bottom));
         expectInsideScreen(tester, filters, 'Filters');
         expectInsideScreen(tester, starred, 'Starred');
@@ -974,7 +956,7 @@ void main() {
       });
 
       testWidgets(
-          'at ${scale}x the last route scrolls clear of the FABs and the '
+          'at ${scale}x the last route scrolls clear of the '
           'navigation bar', (tester) async {
         const navBar = 48.0;
         usePhone(tester, bottomInset: navBar);
@@ -995,10 +977,7 @@ void main() {
         expect(list.pixels, list.maxScrollExtent);
         final last = find.byType(Card).last;
         final lastBottom = tester.getRect(last).bottom;
-        final fab = find.byType(FloatingActionButton);
-        expect(fab, findsOneWidget);
-        expect(lastBottom, lessThanOrEqualTo(tester.getRect(fab).top),
-            reason: 'the Build FAB must not cover the last card');
+        expect(find.byType(FloatingActionButton), findsNothing);
         expect(lastBottom, lessThanOrEqualTo(phone.height - navBar));
       });
     }
@@ -1069,19 +1048,34 @@ void main() {
           greaterThanOrEqualTo(tester.getRect(find.text(name)).bottom));
     });
 
-    testWidgets('Build is the one FAB; Import sits in the control row',
+    testWidgets('Build in the ⋮ opens the builder over a list of routes',
+        (tester) async {
+      usePhone(tester);
+      final prefs = await _makePrefs();
+      // ignore: invalid_use_of_visible_for_testing_member
+      final store = LocalRouteStore()..debugSeed(plainRoutes(1));
+      await _pump(tester, prefs: prefs, api: _FakeApi(), routeStore: store);
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('routes-build-action')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(RouteBuilderScreen), findsOneWidget);
+    });
+
+    testWidgets('Build and Import are both in the ⋮, with no FAB',
         (tester) async {
       usePhone(tester);
       final prefs = await _makePrefs();
       await _pump(tester, prefs: prefs, api: _FakeApi(), textScale: 1.3);
       await tester.pump();
-      expect(find.byType(FloatingActionButton), findsOneWidget,
-          reason: 'a second FAB stacked above Build covered the star and '
-              'title of every card that scrolled under the pair');
-      expect(find.widgetWithText(FloatingActionButton, 'Build'),
-          findsOneWidget);
-      expect(find.byTooltip('Import'), findsNothing,
-          reason: 'Import is behind the ⋮');
+      expect(find.byType(FloatingActionButton), findsNothing);
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('routes-build-action')), findsOneWidget);
+      expect(find.text('Draw a route on the map'), findsOneWidget);
+      expect(find.byKey(const ValueKey('routes-import-action')), findsOneWidget);
     });
 
     testWidgets('pulling down on an empty library syncs it', (tester) async {
@@ -1104,8 +1098,8 @@ void main() {
     // Races; a pull syncs, so there is no Sync button (decisions § 3001).
     for (final scale in [1.0, 2.0]) {
       testWidgets(
-          'at ${scale}x with no routes, Import is in the menu and Build shows '
-          'once', (tester) async {
+          'at ${scale}x with no routes, Import is in the menu and Build is the '
+          'empty state\'s button', (tester) async {
         usePhone(tester);
         final prefs = await _makePrefs();
         await _pump(tester,
@@ -1118,11 +1112,8 @@ void main() {
         expect(find.byType(FilterBar), findsOneWidget,
             reason: 'the view row alone, with nothing to filter');
         expect(find.byIcon(Icons.cloud_download), findsNothing);
-        expect(find.text('Build'), findsOneWidget,
-            reason: 'Build is the FAB alone, not also the empty state\'s '
-                'button');
-        expect(find.widgetWithText(FloatingActionButton, 'Build'),
-            findsOneWidget);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.widgetWithText(FilledButton, 'Build'), findsOneWidget);
         expect(find.byKey(const ValueKey('routes-empty-explore')),
             findsOneWidget);
 
@@ -1166,7 +1157,7 @@ void main() {
         }
         expect(tester.getRect(field).top,
             greaterThanOrEqualTo(tester
-                .getRect(find.byKey(const ValueKey('routes-view-menu')))
+                .getRect(find.byKey(const ValueKey('routes-view-bar')))
                 .bottom),
             reason: 'the search row is under the view row');
         expect(tester.getRect(starred).left,
@@ -1180,23 +1171,20 @@ void main() {
   // Owner decision 1 on issue #1374: Routes is My routes · Explore, and the
   // segment catalogue is Explore's Segments chip rather than a Fitness tab.
   group('RoutesScreen — My routes · Explore', () {
-    testWidgets('the view menu switches between My routes, Explore routes and '
-        'Explore segments',
+    testWidgets('the chips switch between My routes, Explore and Segments',
         (tester) async {
       final prefs = await _makePrefs();
       final show = ValueNotifier(RoutesShow.mine);
       addTearDown(show.dispose);
       await _pump(tester, prefs: prefs, api: _FakeApi(), show: show);
       await tester.pump();
-      expect(find.widgetWithText(FloatingActionButton, 'Build'),
-          findsOneWidget);
+      expect(find.byKey(const Key('hub-menu')), findsOneWidget);
       expect(find.byType(GlobalSegmentsScreen), findsNothing,
           reason: 'Explore is built the first time it is shown');
 
       await _pickView(tester, RoutesShow.routes);
       expect(show.value, RoutesShow.routes);
       expect(find.byType(ExploreScreen), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsNothing);
 
       await _pickView(tester, RoutesShow.segments);
       expect(show.value, RoutesShow.segments);
@@ -1205,13 +1193,8 @@ void main() {
           reason: 'one Explore view on screen at a time');
 
       await _pickView(tester, RoutesShow.mine);
-      // Past the Scaffold's FAB entrance, which draws the old and new FAB.
-      await tester.pump(const Duration(seconds: 1));
       expect(show.value, RoutesShow.mine);
-      expect(find.widgetWithText(FloatingActionButton, 'Build'),
-          findsOneWidget);
-      expect(find.text('My routes'), findsWidgets,
-          reason: 'the menu names the view on screen');
+      expect(find.widgetWithText(FilledButton, 'Build'), findsOneWidget);
     });
 
     // Each view is its own body in an IndexedStack (decisions § 2490), so a
@@ -1268,11 +1251,6 @@ void main() {
       show.value = RoutesShow.segments;
       await tester.pump();
       expect(find.byType(GlobalSegmentsScreen), findsOneWidget);
-      expect(
-          find.descendant(
-              of: find.byType(GlobalSegmentsScreen),
-              matching: find.text('Explore segments')),
-          findsOneWidget);
       expect(navigator.canPop(), isFalse, reason: 'selected, not pushed');
     });
   });
@@ -1331,9 +1309,7 @@ void main() {
 
       await _pump(tester, prefs: prefs, routeStore: store);
       await tester.pump();
-      // The view menu: a text control at the top of the rail, like the
-      // chips that were here.
-      final chip = find.byKey(const ValueKey('routes-view-menu'));
+      final chip = find.byKey(const ValueKey('routes-view-bar'));
       final small = tester.getSize(chip).height;
       // A 48 dp tap target; the old 40 px lane squeezed it.
       expect(small, greaterThanOrEqualTo(48));

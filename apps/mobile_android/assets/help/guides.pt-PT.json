@@ -1010,7 +1010,7 @@
           },
           {
             "type": "p",
-            "text": "Na app do telemóvel, abra o ecrã do ginásio e toque em **Rotinas** e depois em **Nova rotina**."
+            "text": "Na app do telemóvel, abra **Fitness**, escolha o separador **Ginásio**, toque em **Rotinas de ginásio** e depois escolha **Nova rotina** no menu ⋮."
           }
         ]
       },
@@ -3965,7 +3965,7 @@
           {
             "type": "steps",
             "items": [
-              "Abra **Fitness**, escolha o separador **Nutrição** e toque no botão da câmara, **Registar a partir de uma fotografia**.",
+              "Abra **Fitness**, escolha o separador **Nutrição**, abra o menu ⋮ e toque em **Registar a partir de uma fotografia**.",
               "Toque em **Tirar fotografia** ou **Escolher fotografia**.",
               "Acrescente uma **Nota (opcional)** se ajudar e toque em **Estimar**."
             ]
@@ -4388,7 +4388,7 @@
           {
             "type": "steps",
             "items": [
-              "Toque no botão grande no meio da barra inferior. Diz **Correr**, ou **Registar** se tiver ativado o ginásio ou a nutrição; nesse caso, escolha **Registar corrida**.",
+              "Toque no botão grande no meio da barra inferior. Tem o nome da sua atividade predefinida, por exemplo **Corrida**, e abre a página de corrida.",
               "Toque em **INICIAR**. Da primeira vez, o telemóvel pede acesso à localização: permita-o, caso contrário a corrida grava apenas o tempo, sem distância nem mapa.",
               "Uma contagem decrescente de três segundos decorre enquanto o GPS aquece e, depois, o relógio começa a contar."
             ]

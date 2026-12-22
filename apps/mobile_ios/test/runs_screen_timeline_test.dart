@@ -9,7 +9,6 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/adaptive_width.dart';
-import '../lib/fab_clearance.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
@@ -245,67 +244,21 @@ void main() {
     }
   });
 
-  testWidgets('add follows the active chip: All picker, a run in the ⋮, then '
-      'per-modality FABs',
+  testWidgets('the timeline draws no FAB, and a run is added from the ⋮',
       (tester) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
     await pump(tester,
         runs: [runRow('r1')],
         lifts: [liftRow('l1', 'Leg day')],
         meals: [mealRow('m1', 'Rice bowl')]);
-
-    // All view → a generic "Log" FAB (mirrors web's run/lift/meal picker).
-    final fab = find.byType(FloatingActionButton);
-    expect(find.descendant(of: fab, matching: find.text(l10n.logSheetTitle)),
-        findsOneWidget);
-
-    // Tapping it opens the run/lift/meal picker sheet.
-    await tester.tap(fab);
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.logRun), findsOneWidget);
-    expect(find.text(l10n.logLift), findsOneWidget);
-    expect(find.text(l10n.logFood), findsOneWidget);
-    // Dismiss the sheet without picking.
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
-
-    // Runs chip → no FAB: adding a past run is in the ⋮.
-    await tester.tap(find.text('Runs'));
-    await tester.pumpAndSettle();
-    expect(fab, findsNothing);
+    for (final chip in ['Lifts', 'Meals', 'Runs']) {
+      await tester.tap(find.text(chip));
+      await tester.pumpAndSettle();
+      expect(find.byType(FloatingActionButton), findsNothing, reason: chip);
+    }
     await tester.tap(find.byKey(const Key('hub-menu')));
     await tester.pumpAndSettle();
     expect(find.text(l10n.historyAddPastRun), findsOneWidget);
-    await tester.tapAt(const Offset(20, 20));
-    await tester.pumpAndSettle();
-
-    // Lifts chip → adds a lift straight away.
-    await tester.tap(find.text('Lifts'));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: fab, matching: find.text(l10n.logLift)),
-        findsOneWidget);
-
-    // Meals chip → logs food.
-    await tester.tap(find.text('Meals'));
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: fab, matching: find.text(l10n.logFood)),
-        findsOneWidget);
-  });
-
-  testWidgets('the timeline ends past the Log FAB that floats over it',
-      (tester) async {
-    await pump(tester,
-        runs: [runRow('r1')],
-        lifts: [liftRow('l1', 'Leg day')],
-        meals: [mealRow('m1', 'Rice bowl')]);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
-    final list = find.descendant(
-        of: find.byType(ActivityTimelineList),
-        matching: find.byType(ListView));
-    final context = tester.element(list);
-    expect(
-        tester.widget<ListView>(list).padding!.resolve(TextDirection.ltr).bottom,
-        fabScrollClearance(context));
   });
 
   testWidgets('run-only history adds a past run from the ⋮, not a FAB',
