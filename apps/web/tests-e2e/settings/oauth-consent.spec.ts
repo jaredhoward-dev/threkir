@@ -49,14 +49,14 @@ async function skipOnboarding(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'Skip onboarding' }).click();
 }
 
-async function registerClient(name = 'Consent e2e client'): Promise<string> {
+async function registerClient(name = 'Consent e2e client', redirectUris = [CALLBACK]): Promise<string> {
 	const { url, anonKey } = loadSupabaseEnv();
 	const res = await fetch(`${url}/auth/v1/oauth/clients/register`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', apikey: anonKey },
 		body: JSON.stringify({
 			client_name: name,
-			redirect_uris: [CALLBACK],
+			redirect_uris: redirectUris,
 			grant_types: ['authorization_code', 'refresh_token'],
 			response_types: ['code'],
 			token_endpoint_auth_method: 'none',
@@ -66,13 +66,13 @@ async function registerClient(name = 'Consent e2e client'): Promise<string> {
 	return ((await res.json()) as { client_id: string }).client_id;
 }
 
-async function startAuthorization(client = clientId): Promise<string> {
+async function startAuthorization(client = clientId, redirectUri = CALLBACK): Promise<string> {
 	const { url, anonKey } = loadSupabaseEnv();
 	const verifier = b64url(randomBytes(32));
 	const q = new URLSearchParams({
 		response_type: 'code',
 		client_id: client,
-		redirect_uri: CALLBACK,
+		redirect_uri: redirectUri,
 		code_challenge: b64url(createHash('sha256').update(verifier).digest()),
 		code_challenge_method: 'S256',
 		state: b64url(randomBytes(16)),
@@ -179,6 +179,48 @@ test.describe('OAuth consent and connected apps', () => {
 		await expect(cardAccess.locator('ul.change')).toContainText('your own session plans');
 
 		await row.getByTestId('connected-app-revoke').click();
+		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
+		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await ctx.close();
+	});
+
+	test('an app must be confirmed each time it returns to an address', async ({ browser }) => {
+		const second = 'https://second.example/callback';
+		const app = await registerClient('ChatGPT', [CALLBACK, second]);
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		const visits: URL[] = [];
+		for (const callback of [CALLBACK, second]) {
+			await page.route(`${callback}**`, async (route) => {
+				visits.push(new URL(route.request().url()));
+				await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>back at the client</p>' });
+			});
+		}
+		const open = async (redirectUri: string) =>
+			page.goto(`/oauth/consent?authorization_id=${await startAuthorization(app, redirectUri)}`);
+
+		await open(CALLBACK);
+		await page.getByTestId('oauth-consent-approve').click();
+		await page.waitForURL(`${CALLBACK}**`);
+		expect(visits.map((u) => u.hostname)).toEqual(['connector.example']);
+
+		for (const [redirectUri, host] of [[second, 'second.example'], [CALLBACK, 'connector.example']] as const) {
+			await open(redirectUri);
+			await expect(page.getByTestId('oauth-consent-host')).toContainText(host);
+			await expect(page.getByTestId('oauth-consent-mismatch')).toContainText(host);
+			await page.getByTestId('oauth-consent-deny').click();
+			await expect(page.getByTestId('oauth-consent-stopped')).toContainText(host);
+		}
+		expect(visits, 'the page went nowhere without a yes').toHaveLength(1);
+
+		await open(second);
+		await page.getByTestId('oauth-consent-approve').click();
+		await page.waitForURL(`${second}**`);
+		expect(visits.at(-1)?.searchParams.get('code')).toBeTruthy();
+
+		await page.goto('/settings/integrations');
+		await page.getByTestId('connected-app-revoke').click();
 		await page.getByTestId('connected-app-revoke-confirm').getByRole('button', { name: 'Remove access' }).click();
 		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
 		await ctx.close();
