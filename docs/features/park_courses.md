@@ -2133,8 +2133,9 @@ platforms:
   shared box) are buttons, named "Show the start on the map" and so on, and
   so are the Start and Finish entries in the map key under it (padded to a
   44 px (web) / 48 dp (mobile) hit area without looking bigger). A **Whole
-  course** icon button sits in the map's controls: under zoom and the compass
-  on web (with a tooltip), in the top corner on Android/iOS. There is no
+  course** icon button sits in the map's controls: on web the round button at
+  the top of the control stack, there once the camera has left the whole
+  course (decisions § 3138); in the top corner on Android/iOS. There is no
   separate row of buttons. A start or finish jump fits its box with at least
   120 m of ground across and never past zoom 18; Whole course fits the line as
   the map does when it opens. A course without its stored lines has no tags,
