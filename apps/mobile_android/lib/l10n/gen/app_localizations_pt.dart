@@ -14662,6 +14662,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String nutritionDayTodayDate(String date) {
+    return 'Hoje, $date';
+  }
+
+  @override
   String get nutritionTotalsPartial =>
       'Os totais contam apenas a comida guardada neste telemóvel.';
 
@@ -42340,6 +42345,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       one: '$n alimento encontrado',
     );
     return '$_temp0';
+  }
+
+  @override
+  String nutritionDayTodayDate(String date) {
+    return 'Hoje, $date';
   }
 
   @override

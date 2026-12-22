@@ -18613,6 +18613,15 @@
       }
     }
   },
+  "nutritionDayTodayDate": "Today, {date}",
+  "@nutritionDayTodayDate": {
+    "description": "Nutrition day picker: the chosen day when it is today, with its short date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "nutritionTotalsPartial": "Totals count only the food saved on this phone.",
   "@nutritionTotalsPartial": {
     "description": "Nutrition diary: shown above the calorie and macro rings when the viewed day's food could not be read from the account yet, so the totals add up only the entries this phone holds"

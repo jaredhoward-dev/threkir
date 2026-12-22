@@ -14494,6 +14494,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String nutritionDayTodayDate(String date) {
+    return 'Today, $date';
+  }
+
+  @override
   String get nutritionTotalsPartial =>
       'Totals count only the food saved on this phone.';
 

@@ -22479,6 +22479,12 @@ abstract class AppLocalizations {
   /// **'{n, plural, one{{n} food found} other{{n} foods found}}'**
   String nutritionSearchFound(int n);
 
+  /// Nutrition day picker: the chosen day when it is today, with its short date
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {date}'**
+  String nutritionDayTodayDate(String date);
+
   /// Nutrition diary: shown above the calorie and macro rings when the viewed day's food could not be read from the account yet, so the totals add up only the entries this phone holds
   ///
   /// In en, this message translates to:

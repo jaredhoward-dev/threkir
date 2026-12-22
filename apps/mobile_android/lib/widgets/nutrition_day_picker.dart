@@ -269,7 +269,7 @@ class _NutritionDayPickerState extends State<NutritionDayPicker> {
   String _dayName(String iso, AppLocalizations l10n, String tag) {
     final day = _dayOf(iso);
     if (isDiaryToday(iso, widget.now)) {
-      return '${l10n.nutritionDayToday}, ${formatDateShort(day, tag)}';
+      return l10n.nutritionDayTodayDate(formatDateShort(day, tag));
     }
     return day.year == _dayOf(_todayIso).year
         ? formatDowDateShort(day, tag)

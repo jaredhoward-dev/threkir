@@ -3877,6 +3877,7 @@
   "nutritionItemNameRequired": "Escribe el nombre del alimento.",
   "nutritionRecentMoreHeading": "Más alimentos recientes",
   "nutritionSearchFound": "{n, plural, one{{n} alimento encontrado} other{{n} alimentos encontrados}}",
+  "nutritionDayTodayDate": "Hoy, {date}",
   "nutritionTotalsPartial": "Los totales solo cuentan la comida guardada en este teléfono.",
   "nutritionWorkoutsLoadFailed": "No se pudieron cargar los entrenamientos de este día. Tus objetivos de calorías y agua no los incluyen.",
   "nutritionDayGoalBreakdown": "Objetivo {base} + {exercise} kcal quemadas ese día",

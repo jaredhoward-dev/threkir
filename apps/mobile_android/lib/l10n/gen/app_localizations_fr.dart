@@ -14689,6 +14689,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String nutritionDayTodayDate(String date) {
+    return 'Aujourd\'hui, $date';
+  }
+
+  @override
   String get nutritionTotalsPartial =>
       'Les totaux ne comptent que les repas enregistrés sur ce téléphone.';
 

@@ -3877,6 +3877,7 @@
   "nutritionItemNameRequired": "食品の名称を入力してください。",
   "nutritionRecentMoreHeading": "最近食べたもの（続き）",
   "nutritionSearchFound": "{n}件の食品が見つかりました",
+  "nutritionDayTodayDate": "今日（{date}）",
   "nutritionTotalsPartial": "合計には、このスマートフォンに保存された食事だけが含まれています。",
   "nutritionWorkoutsLoadFailed": "この日のワークアウトを読み込めませんでした。カロリーと水分の目標には含まれていません。",
   "nutritionDayGoalBreakdown": "目標 {base} + この日の消費 {exercise} kcal",

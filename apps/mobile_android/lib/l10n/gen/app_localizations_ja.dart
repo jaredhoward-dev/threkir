@@ -13543,6 +13543,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String nutritionDayTodayDate(String date) {
+    return '今日（$date）';
+  }
+
+  @override
   String get nutritionTotalsPartial => '合計には、このスマートフォンに保存された食事だけが含まれています。';
 
   @override

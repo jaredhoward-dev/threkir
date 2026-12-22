@@ -3877,6 +3877,7 @@
   "nutritionItemNameRequired": "Saisissez le nom de l'aliment.",
   "nutritionRecentMoreHeading": "Autres aliments récents",
   "nutritionSearchFound": "{n, plural, one{{n} aliment trouvé} other{{n} aliments trouvés}}",
+  "nutritionDayTodayDate": "Aujourd'hui, {date}",
   "nutritionTotalsPartial": "Les totaux ne comptent que les repas enregistrés sur ce téléphone.",
   "nutritionWorkoutsLoadFailed": "Impossible de charger les entraînements de ce jour. Vos objectifs de calories et d'eau n'en tiennent pas compte.",
   "nutritionDayGoalBreakdown": "Objectif {base} + {exercise} kcal brûlées ce jour-là",
