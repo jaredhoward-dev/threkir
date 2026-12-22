@@ -2388,6 +2388,8 @@ void main() {
       });
       await pumpUntil(tester, () => !store.hasRun(run.id),
           describe: 'the parked run to go');
+      // The screen closes once the store has settled the delete.
+      await pumpUntilStoreWritesSettle(tester);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
