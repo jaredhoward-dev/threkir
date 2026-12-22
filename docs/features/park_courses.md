@@ -1653,13 +1653,24 @@ because a course is something you go and do, not a stretch you happen to run.
 - **Segment page**: a catalogue segment a park course is built on links to
   that course (`fetchParkCourseForSegment` on both platforms, one read that
   also carries the course credit; no migration).
+- **The idle Run page's course chip** (mobile, issues #1661 and #1662,
+  decisions § 3131): with nothing chosen and a current fix in a course's
+  start box or within 100 m of its start line, the map preview draws that
+  course's boxes and offers it by its short name with **Run it**; two or
+  more read "2 courses" and open a picker (name, distance, laps, how far).
+  A tap is Run this course, so the run has chosen the course and is timed,
+  guided and boarded as one that did; ignoring the chip leaves a plain run,
+  which is followed in silence as before. The read is `readNearbyCourses`
+  in `lib/nearby_courses.dart`, shared with the Look around map below. See
+  [run_recording.md § Before the run](run_recording.md#before-the-run-the-idle-pages-gps-status).
 - **The Run page's Look around map** (mobile, issue #1630, decisions
   § 2988): the full-screen map the idle Run page's glance opens
   (`run_glance_map_screen.dart`) shows the courses whose start lies within
   3 km of the runner (`kGlanceCourseRadiusM`, `glanceCoursesNear` in
   `lib/glance_courses.dart`). The read is the one live timing makes,
-  `fetchParkCoursesStartingIn`, over a wider box (`courseSearchBox`'s
-  `radiusM`); closed courses are left out. The starts are Explore's Park
+  `fetchParkCoursesStartingIn`, over a wider box (`readNearbyCourses` in
+  `lib/nearby_courses.dart` with `courseSearchBox`'s `radiusM`); closed
+  courses are left out. The starts are Explore's Park
   courses pins (`MapPinDot` in the layer's colour, grouped as Explore groups
   them, a done tick where the runner has a time) and the map frames the
   nearest one, or the picked one, with the runner. A sheet on
