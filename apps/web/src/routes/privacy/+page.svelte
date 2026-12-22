@@ -550,11 +550,11 @@
 		apps and the consent screen will say which level each change listed above needs.
 	</p>
 	<p data-testid="ai-connector-earlier">
-		<strong>Assistants you connected earlier.</strong> An assistant keeps what its consent screen
-		described when you connected it. Anything in this section that the screen did not list, to read or
-		to change, stays off for that assistant until you connect it again or allow it under Connected
-		apps. The editing and deleting described below, once we switch it on, always needs you to choose
-		that level for it.
+		<strong>Assistants you connected earlier.</strong> Once we switch the levels on, an assistant
+		that is already connected gains nothing new by itself. If we then switch on something its consent
+		screen did not list, to read or to change, it stays off for that assistant until you connect it
+		again or allow it under Connected apps. The editing and deleting described below needs you to
+		choose that level for it.
 	</p>
 	<p data-testid="ai-connector-edits">
 		<strong>Editing and deleting what you entered.</strong> Only once we switch it on, and only for an

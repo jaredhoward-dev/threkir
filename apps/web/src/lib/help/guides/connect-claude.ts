@@ -79,7 +79,7 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'A connected app cannot edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself unless you allow it. You can do that only once Threkir switches it on. This is how it works from then on:',
+					text: 'A connected app cannot edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself unless you allow it. You can do that only once Threkir switches it on. This is how it works from then on:',
 				},
 				{
 					type: 'list',

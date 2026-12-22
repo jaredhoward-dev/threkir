@@ -74,7 +74,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Um app conectado não pode editar nem excluir as corridas, treinos de academia, rotinas, sessões guiadas e refeições que você registrou por conta própria, a menos que você permita. Você só pode fazer isso quando o Threkir ativar. A partir daí, funciona assim:',
+					text: 'Um app conectado não pode editar nem excluir as corridas, treinos de academia, rotinas, sessões guiadas concluídas e refeições que você registrou por conta própria, a menos que você permita. Você só pode fazer isso quando o Threkir ativar. A partir daí, funciona assim:',
 				},
 				{
 					type: 'list',
@@ -155,7 +155,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i7': '9c280ca51b110889',
 		's2.b1.i8': '2a05e6164a4b3b79',
 		's3.heading': 'cc8afd6e855b7d29',
-		's3.b0': 'f4b1a42fe7da0291',
+		's3.b0': '7de1ebcaa92433c0',
 		's3.b1.i0': 'ca70f5eb90ae97c1',
 		's3.b1.i1': '801b8c9838ad2480',
 		's3.b1.i2': 'fad0b8562462e31d',

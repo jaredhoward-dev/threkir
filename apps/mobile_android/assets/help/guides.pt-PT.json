@@ -86,7 +86,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Uma app ligada não pode editar nem eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas e refeições registadas por si, a não ser que o permita. Só o pode fazer quando o Threkir o ativar. A partir daí, funciona assim:"
+            "text": "Uma app ligada não pode editar nem eliminar as corridas, treinos de ginásio, rotinas, sessões guiadas terminadas e refeições registadas por si, a não ser que o permita. Só o pode fazer quando o Threkir o ativar. A partir daí, funciona assim:"
           },
           {
             "type": "list",

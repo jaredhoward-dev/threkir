@@ -27352,11 +27352,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsChangeGymRoutines =>
-      'Erst wenn Threkir es freischaltet: Gym-Routinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die selbst angelegten wieder löschen.';
+      'Erst wenn Threkir es freischaltet: Gym-Routinen mit Übungen, Sätzen, Wiederholungen und Gewichten anlegen und die wieder löschen, die sie selbst angelegt hat.';
 
   @override
   String get connectedAppsChangeGymWorkouts =>
-      'Erst wenn Threkir es freischaltet: ein Krafttraining eintragen, von dem du ihr erzählst, mit Übungen, Sätzen, Wiederholungen, Gewichten, Anstrengung und Zeit, oder eine Mitmach-Einheit, die du abgeschlossen hast. Einen selbst angelegten Eintrag kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Was sie einträgt, ist privat, solange du es nicht teilst.';
+      'Erst wenn Threkir es freischaltet: ein Krafttraining eintragen, von dem du ihr erzählst, mit Übungen, Sätzen, Wiederholungen, Gewichten, Anstrengung und Zeit, oder eine Mitmach-Einheit, die du abgeschlossen hast. Einen Eintrag, den sie selbst angelegt hat, kann sie entfernen, wenn du ihn seitdem nicht geändert hast. Was sie einträgt, ist privat, solange du es nicht teilst.';
 
   @override
   String get connectedAppsChangeFoodLog =>
@@ -27402,7 +27402,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Läufe, Krafttrainings, Routinen, Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das in den Einstellungen für jede App einzeln erlauben; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 30 Tage lang wiederherstellen.';
+      'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten bearbeiten oder löschen, die du selbst eingetragen hast, oder deine Schuhe, Räder, gespeicherten Routen, Wassermengen, gespeicherten Mahlzeiten, Rezepte, deinen Ernährungsplan oder deine Einstellungen ändern. Erst wenn Threkir es freischaltet, kannst du das für jede App einzeln erlauben, beim Verbinden oder später in den Einstellungen; keine App bekommt es von selbst. Threkir fragt dich dann vor jeder Änderung, und was die App löscht, lässt sich 30 Tage lang wiederherstellen.';
 
   @override
   String get connectedAppsCannotChange =>
