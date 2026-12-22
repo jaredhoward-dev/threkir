@@ -13,6 +13,7 @@
 // Pure — no Svelte, no Supabase — so it runs under `npx tsx --test`.
 
 import type { JsonObject } from '../types';
+import { normaliseExerciseName } from './gym_prs';
 import type { EnteredSet, StepOutcome } from './gym_session_types';
 
 export const GYM_SESSION_DRAFT_KEY = 'gym_session_draft';
@@ -168,6 +169,35 @@ export function restoreSessionDraft(metadata: unknown, stepCount: number): Resto
 		i++;
 	}
 	return { outcomes, currentIndex: i };
+}
+
+/// Whether a draft can be replayed onto today's steps without putting a logged
+/// set under another exercise. The replay is positional, so once the routine is
+/// edited a set logged as a squat would come back as whatever now sits at that
+/// step, and the next durable save would write it there. The draft row's own
+/// sets say which exercise each completed step was: the runner writes them in
+/// step order, leaving out a step with no value a set row can hold (decisions
+/// § 3161). Sets past the ones the snapshot covers (a rewind leaves them) are
+/// ignored, and a row with fewer sets has nothing left to misplace.
+export function draftFitsSteps(
+	metadata: unknown,
+	loggedSets: readonly { exercise_name: string }[],
+	steps: readonly { exerciseKey: string }[],
+): boolean {
+	const snap = draftOf(metadata);
+	if (!snap || !Array.isArray(snap.results)) return true;
+	let logged = 0;
+	for (const [i, raw] of snap.results.entries()) {
+		if (!raw || typeof raw !== 'object') break;
+		const r = raw as Record<string, unknown>;
+		if (r.status !== 'completed') continue;
+		if (i >= steps.length) return false;
+		if (num(r.reps) == null && num(r.weight_kg) == null && num(r.duration_s) == null) continue;
+		const set = loggedSets[logged++];
+		if (!set) return true;
+		if (normaliseExerciseName(set.exercise_name) !== steps[i].exerciseKey) return false;
+	}
+	return true;
 }
 
 /// Re-anchor elapsed to `now − saved duration_s` so resuming continues from the
