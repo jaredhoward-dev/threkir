@@ -70,7 +70,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Tus recorridos GPS ni por dónde corriste.',
 						'Tu frecuencia cardíaca.',
-						'Nada de cuatro fuentes: Apple Health, Health Connect, Strava y Garmin. Una app conectada solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.',
+						'Nada de cuatro fuentes: Salud de Apple, Salud conectada, Strava y Garmin. Una app conectada solo sabe algunos datos sobre ellas, como cuántas actividades quedaron fuera de una semana, para poder avisarte cuando falten algunas.',
 						'Tu peso, tu altura, tu edad y tu sexo.',
 					],
 				},

@@ -54,7 +54,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'Os seus próprios planos de sessão: criá-los, editá-los e eliminá-los.',
-						'O seu registo alimentar, se tiver dado consentimento para dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ela adicionou nos últimos 30 dias.',
+						'O seu registo alimentar, se tiver dado o consentimento de dados de saúde: adicionar refeições, e alterar ou eliminar refeições que ela adicionou nos últimos 30 dias.',
 						'O seu treino: registar uma corrida de que lhe fale, e mover, editar, adicionar ou ignorar treinos planeados. Uma alteração pode ser desfeita até o treino estar feito ou ser alterado de novo, e uma alteração a um plano do seu treinador vai primeiro para o seu treinador, a não ser que escolha outra coisa. Também pode preparar um plano novo completo, que só começa quando o iniciar na app.',
 						'A sua meta de distância semanal e as suas outras metas de corrida, só depois de dizer que sim: defini-las, alterá-las ou removê-las. Cada alteração pode ser desfeita.',
 						'As suas rotinas de ginásio: criar novas e eliminar as que ela criou. As rotinas que fez ficam como estão.',
@@ -70,7 +70,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Os seus percursos GPS ou por onde correu.',
 						'A sua frequência cardíaca.',
-						'Nada de quatro fontes: Apple Health, Health Connect, Strava e Garmin. Uma app ligada só fica a saber alguns factos sobre elas, como quantas atividades ficaram de fora numa semana, para lhe poder dizer quando faltam algumas.',
+						'Nada de quatro fontes: Saúde da Apple, Conexão Saúde, Strava e Garmin. Uma app ligada só fica a saber alguns factos sobre elas, como quantas atividades ficaram de fora numa semana, para lhe poder dizer quando faltam algumas.',
 						'O seu peso, altura, idade e sexo.',
 					],
 				},

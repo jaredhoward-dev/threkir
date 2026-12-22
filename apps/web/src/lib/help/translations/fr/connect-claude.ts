@@ -54,7 +54,7 @@ export const translation: GuideTranslation = {
 					type: 'list',
 					items: [
 						'Vos propres plans de séance : les créer, les modifier et les supprimer.',
-						'Votre journal alimentaire, si vous avez donné votre consentement pour les données de santé : ajouter des repas, et modifier ou supprimer les repas qu\'elle a ajoutés au cours des 30 derniers jours.',
+						'Votre journal alimentaire, si vous avez donné votre consentement aux données de santé : ajouter des repas, et modifier ou supprimer les repas qu\'elle a ajoutés au cours des 30 derniers jours.',
 						'Votre entraînement : enregistrer une course dont vous lui parlez, et déplacer, modifier, ajouter ou ignorer des séances prévues. Une modification peut être annulée tant que la séance n\'est pas faite ou modifiée à nouveau, et une modification d\'un plan de votre coach lui est d\'abord envoyée, sauf si vous en décidez autrement. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app.',
 						'Votre objectif de distance hebdomadaire et vos autres objectifs de course, seulement après votre accord : les définir, les modifier ou les supprimer. Chaque modification peut être annulée.',
 						'Vos routines de musculation : en créer de nouvelles et supprimer celles qu\'elle a créées. Les routines que vous avez faites restent inchangées.',
@@ -70,7 +70,7 @@ export const translation: GuideTranslation = {
 					items: [
 						'Vos traces GPS ou les endroits où vous avez couru.',
 						'Votre fréquence cardiaque.',
-						'Tout ce qui vient de quatre sources : Apple Health, Health Connect, Strava et Garmin. Une application connectée n\'en apprend que quelques faits, comme le nombre d\'activités laissées de côté dans une semaine, pour pouvoir vous dire quand il en manque.',
+						'Tout ce qui vient de quatre sources : Apple Santé, Santé Connect, Strava et Garmin. Une application connectée n\'en apprend que quelques faits, comme le nombre d\'activités laissées de côté dans une semaine, pour pouvoir vous dire quand il en manque.',
 						'Votre poids, votre taille, votre âge et votre sexe.',
 					],
 				},
