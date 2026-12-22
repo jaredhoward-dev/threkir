@@ -601,6 +601,7 @@ export const messages = {
 	"groupRun.pinHint": "Tippe auf der Karte auf den Treffpunkt, um die Markierung zu setzen, und ziehe sie zum Anpassen.",
 	"groupRun.publicPlaceAck": "Das ist ein öffentlicher Ort, keine Wohnadresse",
 	"groupRun.publicNote": "Dein Lauf wird als „Nicht verifiziert“ angezeigt, mit deinem Namen als Veranstalter, und alle können ihn melden. Du kannst {n, plural, one {# eingetragenen Lauf} other {# eingetragene Läufe}} gleichzeitig haben.",
+	"groupRun.meetPublicHint": "Alle können diesen Treffpunkt sehen, auch ohne Anmeldung.",
 	"groupRun.post": "Eintragen",
 	"groupRun.posting": "Wird eingetragen…",
 	"groupRun.save": "Speichern",

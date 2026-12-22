@@ -601,6 +601,7 @@ export const messages = {
 	"groupRun.pinHint": "Toca el mapa donde se reúne el grupo para colocar el marcador y arrástralo para ajustarlo.",
 	"groupRun.publicPlaceAck": "Es un lugar público, no una vivienda",
 	"groupRun.publicNote": "Tu quedada aparece como «Sin verificar», con tu nombre como organizador, y cualquiera puede denunciarla. Puedes tener {n, plural, one {# quedada publicada} other {# quedadas publicadas}} a la vez.",
+	"groupRun.meetPublicHint": "Cualquiera puede ver este punto de encuentro, con sesión iniciada o sin ella.",
 	"groupRun.post": "Publicar",
 	"groupRun.posting": "Publicando…",
 	"groupRun.save": "Guardar",

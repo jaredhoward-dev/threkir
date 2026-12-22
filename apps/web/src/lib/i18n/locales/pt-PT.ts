@@ -600,6 +600,7 @@ export const messages = {
 	"groupRun.pinHint": "Toque no mapa onde o grupo se encontra para colocar o marcador e arraste-o para o ajustar.",
 	"groupRun.publicPlaceAck": "É um local público, não uma casa",
 	"groupRun.publicNote": "A sua corrida aparece como «Não verificado», com o seu nome como organizador, e qualquer pessoa a pode denunciar. Pode ter {n, plural, one {# corrida publicada} other {# corridas publicadas}} de cada vez.",
+	"groupRun.meetPublicHint": "Qualquer pessoa pode ver este ponto de encontro, com ou sem sessão iniciada.",
 	"groupRun.post": "Publicar",
 	"groupRun.posting": "A publicar…",
 	"groupRun.save": "Guardar",
