@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:core_models/core_models.dart' show FoodEntry;
+import 'package:core_models/core_models.dart'
+    show FoodEntry, serialiseStoreWrite;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
@@ -11,12 +13,6 @@ import '../lib/widgets/food_estimate_badge.dart';
 import '../lib/widgets/nutrition_edit_sheet.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
-
-class _ThrowingStore extends LocalFoodStore {
-  @override
-  Future<void> persist(StoredFood entry) async =>
-      throw const FileSystemException('disk full');
-}
 
 Map<String, dynamic> _row({
   double? fat = 8,
@@ -45,6 +41,7 @@ Future<LocalFoodStore> _open(
   Locale locale = const Locale('en'),
   bool worstCase = false,
   void Function(NutritionEditResult?)? onResult,
+  void Function(Directory)? onDir,
 }) async {
   final store = into ?? LocalFoodStore();
   final data = row ?? _row();
@@ -52,6 +49,7 @@ Future<LocalFoodStore> _open(
     final dir = Directory.systemTemp.createTempSync('nutrition_edit');
     addTearDown(() => dir.deleteSync(recursive: true));
     await store.init(overrideDirectory: dir);
+    onDir?.call(dir);
   });
   store.rowsById['a'] = StoredFood(row: data, syncState: FoodSyncState.synced);
   final home = Scaffold(
@@ -103,7 +101,7 @@ void main() {
       closed = true;
     });
 
-    await tester.tap(find.byTooltip('Amount 1.5'));
+    await tester.tap(find.byTooltip('More'));
     await tester.pump();
     expect(_textOf(tester, 'Amount'), '1.5');
     expect(_textOf(tester, 'Calories'), '585');
@@ -175,7 +173,7 @@ void main() {
     var closed = false;
     final store = await _open(tester, onResult: (_) => closed = true);
     await _type(tester, 'Fat (g)', '');
-    await tester.tap(find.byTooltip('Amount 1.5'));
+    await tester.tap(find.byTooltip('More'));
     await tester.pump();
     expect(_textOf(tester, 'Fat (g)'), '');
     await tester.tap(find.text('Save'));
@@ -258,13 +256,100 @@ void main() {
     expect(find.byType(NutritionEditSheet), findsOneWidget);
   });
 
-  testWidgets('a failed write says so and keeps the form', (tester) async {
-    await _open(tester, into: _ThrowingStore());
+  testWidgets('a failed write says so, keeps the form and changes nothing',
+      (tester) async {
+    late Directory disk;
+    var closed = false;
+    final store = await _open(tester,
+        onDir: (d) => disk = d, onResult: (_) => closed = true);
+    final blocker = Directory('${disk.path}/a.json')..createSync();
     await _type(tester, 'Calories', '400');
     await tester.tap(find.text('Save'));
+    const failed = "Couldn't save the change. Try again.";
+    await pumpUntil(tester, () => tester.any(find.text(failed)),
+        describe: 'the failure to be said');
+    expect(tester.takeAnnouncements().single.message, failed);
+    expect(store.rows.single['calories'], 390);
+    expect(store.rowsById['a']!.syncState, FoodSyncState.synced);
+    expect(store.hasPending, isFalse);
+
+    blocker.deleteSync();
+    await tester.tap(find.text('Save'));
+    await pumpUntil(tester, () => closed, describe: 'the retry to land');
+    expect(store.rows.single['calories'], 400);
+  });
+
+  testWidgets('the form cannot be closed while a save is in flight',
+      (tester) async {
+    late Directory disk;
+    var closed = false;
+    await _open(tester,
+        onDir: (d) => disk = d, onResult: (_) => closed = true);
+    final gate = Completer<void>();
+    unawaited(serialiseStoreWrite(disk.path, () => gate.future));
+    await _type(tester, 'Calories', '400');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.tap(find.byType(CloseButton));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(NutritionEditSheet), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    gate.complete();
+    await pumpUntil(tester, () => closed, describe: 'the save to land');
+  });
+
+  testWidgets('the amount says what it multiplies, and is selected on focus',
+      (tester) async {
+    await _open(tester);
+    expect(find.text('1 is what you logged. 2 is twice as much.'),
+        findsOneWidget);
+    await tester.tap(_field('Amount'));
     await tester.pumpAndSettle();
-    expect(find.text("Couldn't save the change. Try again."), findsOneWidget);
-    expect(_saveButton(tester).onPressed, isNotNull);
+    expect(tester.widget<TextField>(_field('Amount')).controller!.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 1));
+  });
+
+  testWidgets('the stepper keeps its names, says the amount, and stops at '
+      'both ends', (tester) async {
+    await _open(tester);
+    IconButton button(IconData icon) =>
+        tester.widget(find.widgetWithIcon(IconButton, icon));
+    await tester.tap(find.byTooltip('Less'));
+    await tester.pump();
+    expect(_textOf(tester, 'Amount'), '0.5');
+    expect(tester.takeAnnouncements().single.message, 'Amount 0.5');
+    expect(button(Icons.remove).onPressed, isNull);
+    await _type(tester, 'Amount', '0.2');
+    expect(button(Icons.remove).onPressed, isNull,
+        reason: 'less must never raise the amount');
+    await _type(tester, 'Amount', '99.8');
+    await tester.tap(find.byTooltip('More'));
+    await tester.pump();
+    expect(_textOf(tester, 'Amount'), '100');
+    expect(button(Icons.add).onPressed, isNull);
+    expect(find.byTooltip('More'), findsOneWidget);
+  });
+
+  testWidgets('a scaled nutrient stops at what its column holds',
+      (tester) async {
+    var closed = false;
+    final store = await _open(tester,
+        row: {..._row(), 'fiber_g': 2000, 'sodium_mg': 20000},
+        onResult: (_) => closed = true);
+    await _type(tester, 'Amount', '100');
+    await tester.tap(find.text('Save'));
+    await pumpUntil(tester, () => closed, describe: 'the form to close');
+    expect(store.rows.single['fiber_g'], 99999);
+    expect(store.rows.single['sodium_mg'], 999999);
+  });
+
+  testWidgets('an empty name says why Save is off', (tester) async {
+    await _open(tester);
+    await _type(tester, 'Item name', ' ');
+    expect(find.text('Enter a name for the food.'), findsOneWidget);
+    expect(_saveButton(tester).onPressed, isNull);
+    await _type(tester, 'Item name', 'Oats');
+    expect(find.text('Enter a name for the food.'), findsNothing);
   });
 
   testWidgets('an entry deleted meanwhile is not reported saved or revived',
@@ -285,7 +370,7 @@ void main() {
     final store = await _open(tester,
         row: _row(estimate: true), onResult: (_) => closed = true);
     expect(find.byType(FoodEstimateBadge), findsOneWidget);
-    await tester.tap(find.byTooltip('Amount 0.5'));
+    await tester.tap(find.byTooltip('Less'));
     await tester.pump();
     await tester.tap(find.text('Save'));
     await pumpUntil(tester, () => closed, describe: 'the form to close');
