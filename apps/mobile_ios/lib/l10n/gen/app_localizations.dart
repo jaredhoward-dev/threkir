@@ -42329,6 +42329,18 @@ abstract class AppLocalizations {
   /// **'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.'**
   String get runDetailDeletedElsewhereHrGone;
 
+  /// Body of the delete dialog on a run that was already deleted on another device. Offline, a copy restored to the account is not reached and comes back.
+  ///
+  /// In en, this message translates to:
+  /// **'The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you\'re online.'**
+  String get runDetailDeletedElsewhereDeleteBody;
+
+  /// Body of History's bulk delete dialog when some of the chosen runs were already deleted on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.'**
+  String get historyDeleteElsewhereBody;
+
   /// Body of that card. Says why the run is still on this phone and what the Keep button does.
   ///
   /// In en, this message translates to:

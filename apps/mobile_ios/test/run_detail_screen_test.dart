@@ -438,7 +438,10 @@ Run _cloudOnly({String key = MetadataKeys.trackUrl}) => Run(
       duration: const Duration(minutes: 25),
       distanceMetres: 5000,
       source: RunSource.app,
-      metadata: {key: 'user-1/run-1.json.gz'},
+      metadata: {
+        key: 'user-1/run-1.json.gz',
+        MetadataKeys.smoothedSidecarSha256: 'abc',
+      },
     );
 
 /// What the server still has of a deleted run's files: [track], or [error].
@@ -458,8 +461,19 @@ class _DeletedFilesApi extends ApiClient {
     return track;
   }
 
+  /// The line the map shows: the recording with smoothed positions merged in.
   @override
-  Future<List<Waypoint>> fetchTrack(Run run) => _read();
+  Future<List<Waypoint>> fetchTrack(Run run) async => [
+        for (final w in await _read())
+          w.withSmoothedPosition(w.lat + 0.1, w.lng + 0.1),
+      ];
+
+  @override
+  Future<List<Waypoint>> fetchTrackByPath(String path) => _read();
+
+  @override
+  Future<Map<String, String>> fetchRunOwners(Iterable<String> ids) async =>
+      const {};
 
   @override
   Future<List<Waypoint>> fetchHrSeries(Run run) => _read();
@@ -468,6 +482,20 @@ class _DeletedFilesApi extends ApiClient {
   Future<void> deleteRun(Run run) async {
     deletes++;
     throw const SocketException('offline');
+  }
+}
+
+/// The map's own read fails; the recorded trace comes when [trace] says.
+class _SlowTraceApi extends _DeletedFilesApi {
+  _SlowTraceApi() : super(error: const SocketException('offline'));
+
+  final trace = Completer<List<Waypoint>>();
+  bool reading = false;
+
+  @override
+  Future<List<Waypoint>> fetchTrackByPath(String path) {
+    reading = true;
+    return trace.future;
   }
 }
 
@@ -2159,7 +2187,37 @@ void main() {
           track: [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.001, lng: 2)]);
       final store = await keepParked(tester, _cloudOnly(), api,
           (s) => s.blockedRuns.isEmpty && s.unsyncedRuns.isNotEmpty);
-      expect(store.unsyncedRuns.single.track, hasLength(2));
+      final track = store.unsyncedRuns.single.track;
+      expect(track, hasLength(2));
+      expect(track.any((w) => w.hasSmoothedPosition), isFalse,
+          reason: 'the map line is not what was recorded');
+    });
+
+    testWidgets('Keep holds from the tap, and stores the trace as recorded',
+        (tester) async {
+      final api = _SlowTraceApi();
+      late RunDeletionOutcome earlier;
+      await _pump(tester, _cloudOnly(),
+          blocked: RunPushBlockReason.deletedElsewhere, apiClient: api);
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() => tester.tap(keep));
+      await pumpUntil(tester, () => api.reading,
+          describe: 'the recorded trace to be read');
+      await tester.runAsync(() async {
+        // A delete begun before the tap settles while the trace is read.
+        earlier = await store.finishDelete({'run-1'}, since: 0);
+        api.trace.complete([Waypoint(lat: 1, lng: 2)]);
+      });
+      await pumpUntil(tester, () => store.unsyncedRuns.isNotEmpty,
+          describe: 'the run to be kept');
+      await pumpUntilStoreWritesSettle(tester);
+      expect(earlier.kept, {'run-1'});
+      expect(store.unsyncedRuns.single.track, hasLength(1));
     });
 
     testWidgets('Keep says so when the map was deleted with the run',
@@ -2255,6 +2313,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       return runStore;
     }
+
+    testWidgets('Delete, leave, Keep: the first request does not take the run',
+        (tester) async {
+      final run = _run();
+      final api = _DeleteGatedApi();
+      final store = await pumpForDelete(tester, run, apiClient: api);
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('More'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Delete run'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      });
+      await pumpUntil(tester, () => api.calls == 1,
+          describe: 'the delete to be sent');
+      await tester.pump(const Duration(milliseconds: 300));
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.runAsync(() async {
+        await store.parkDeletedElsewhere(run.id);
+        await store.keepDeletedElsewhere(run.id);
+        api.gate.complete();
+        await pumpEventQueue();
+      });
+      await pumpUntilStoreWritesSettle(tester);
+      expect(store.unsyncedRuns.single.id, run.id);
+    });
 
     testWidgets('Delete on a run deleted elsewhere finishes, offline too',
         (tester) async {

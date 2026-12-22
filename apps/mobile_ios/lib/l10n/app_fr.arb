@@ -7294,6 +7294,8 @@
   "runDetailDeletedElsewhereUnread": "Impossible de vérifier l'enregistrement de cette course. Rien n'a changé. Connectez-vous à Internet et touchez à nouveau « Garder cette course ».",
   "runDetailDeletedElsewhereMapGone": "La course sera enregistrée à nouveau, mais sa carte a été supprimée et ne peut pas être récupérée.",
   "runDetailDeletedElsewhereHrGone": "La course sera enregistrée à nouveau, mais son graphique de fréquence cardiaque a été supprimé et ne peut pas être récupéré.",
+  "runDetailDeletedElsewhereDeleteBody": "La course est retirée de ce téléphone. Si elle a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.",
+  "historyDeleteElsewhereBody": "Cette action est irréversible. Les courses déjà supprimées sur un autre appareil sont retirées de ce téléphone. Si l'une d'elles a été restaurée dans votre compte, elle y est aussi supprimée, mais seulement si vous êtes en ligne.",
   "runDetailDeletedElsewhereBody": "Ce téléphone a gardé la course, car une modification faite ici n'était pas encore enregistrée. Gardez-la pour l'enregistrer à nouveau dans votre compte.",
   "runDetailDeletedElsewhereKeep": "Garder cette course",
   "historyDeletedElsewhere": "{count, plural, one{{count} course a été supprimée sur un autre appareil, mais contient une modification faite ici. Ouvrez-la pour la garder ou la supprimer.} other{{count} courses ont été supprimées sur un autre appareil, mais contiennent des modifications faites ici. Ouvrez chacune d'elles pour la garder ou la supprimer.}}"

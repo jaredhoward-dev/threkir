@@ -35306,6 +35306,14 @@
   "@runDetailDeletedElsewhereHrGone": {
     "description": "Banner after Keep this run on an indoor run, when its heart rate recording was deleted from the server with the run."
   },
+  "runDetailDeletedElsewhereDeleteBody": "The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you're online.",
+  "@runDetailDeletedElsewhereDeleteBody": {
+    "description": "Body of the delete dialog on a run that was already deleted on another device. Offline, a copy restored to the account is not reached and comes back."
+  },
+  "historyDeleteElsewhereBody": "This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you're online.",
+  "@historyDeleteElsewhereBody": {
+    "description": "Body of History's bulk delete dialog when some of the chosen runs were already deleted on another device."
+  },
   "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
   "@runDetailDeletedElsewhereBody": {
     "description": "Body of that card. Says why the run is still on this phone and what the Keep button does."

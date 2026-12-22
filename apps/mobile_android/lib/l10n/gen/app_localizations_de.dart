@@ -27487,6 +27487,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Lauf wird wieder gespeichert, aber sein Herzfrequenzdiagramm wurde gelöscht und lässt sich nicht wiederherstellen.';
 
   @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'Der Lauf wird von diesem Handy entfernt. Wurde er in deinem Konto wiederhergestellt, wird er auch dort gelöscht, aber nur, wenn du online bist.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'Dies kann nicht rückgängig gemacht werden. Läufe, die schon auf einem anderen Gerät gelöscht wurden, werden von diesem Handy entfernt. Wurde einer in deinem Konto wiederhergestellt, wird er auch dort gelöscht, aber nur, wenn du online bist.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.';
 

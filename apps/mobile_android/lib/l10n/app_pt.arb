@@ -7294,6 +7294,8 @@
   "runDetailDeletedElsewhereUnread": "Não foi possível verificar a gravação desta corrida. Nada mudou. Ligue-se à Internet e toque novamente em «Manter esta corrida».",
   "runDetailDeletedElsewhereMapGone": "A corrida será guardada novamente, mas o mapa foi eliminado e não pode ser recuperado.",
   "runDetailDeletedElsewhereHrGone": "A corrida será guardada novamente, mas o gráfico de frequência cardíaca foi eliminado e não pode ser recuperado.",
+  "runDetailDeletedElsewhereDeleteBody": "A corrida é removida deste telemóvel. Se tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.",
+  "historyDeleteElsewhereBody": "Isto não pode ser desfeito. As corridas já eliminadas noutro dispositivo são removidas deste telemóvel. Se alguma tiver sido restaurada na sua conta, também é eliminada lá, mas só se estiver online.",
   "runDetailDeletedElsewhereBody": "Este telemóvel manteve a corrida porque uma alteração feita aqui ainda não tinha sido guardada. Mantenha-a para a guardar novamente na sua conta.",
   "runDetailDeletedElsewhereKeep": "Manter esta corrida",
   "historyDeletedElsewhere": "{count, plural, one{{count} corrida foi eliminada noutro dispositivo, mas tem uma alteração feita aqui. Abra-a para a manter ou eliminar.} other{{count} corridas foram eliminadas noutro dispositivo, mas têm alterações feitas aqui. Abra cada uma para a manter ou eliminar.}}"

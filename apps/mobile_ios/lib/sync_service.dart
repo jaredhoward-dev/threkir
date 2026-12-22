@@ -508,7 +508,8 @@ Future<bool> drainPendingDeletes(
   var failed = 0;
   for (final id in ids) {
     try {
-      await api.deleteRunById(id);
+      if (!await runStore.remoteDeleteStands(id)) continue;
+      await runStore.trackRemoteDelete(id, api.deleteRunById(id));
       await runStore.settleRemoteDelete(id);
       ok++;
     } catch (e) {

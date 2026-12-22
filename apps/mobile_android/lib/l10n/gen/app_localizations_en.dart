@@ -27177,6 +27177,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The run will be saved again, but its heart rate chart was deleted and can\'t be brought back.';
 
   @override
+  String get runDetailDeletedElsewhereDeleteBody =>
+      'The run is removed from this phone. If it was restored to your account, it is deleted there too, but only while you\'re online.';
+
+  @override
+  String get historyDeleteElsewhereBody =>
+      'This cannot be undone. Runs already deleted on another device are removed from this phone. If one was restored to your account, it is deleted there too, but only while you\'re online.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.';
 

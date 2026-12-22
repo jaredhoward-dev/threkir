@@ -45,6 +45,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
 import '../preferences.dart';
+import '../run_deletion.dart';
 import '../server_refresh.dart';
 import '../runs_history_items.dart';
 import '../social_service.dart';
@@ -739,7 +740,10 @@ class _RunsScreenState extends State<RunsScreen>
       // delta that already landed.
       var reconciled = false;
       try {
-        final pulled = await pullMissingRuns(api, widget.runStore);
+        final pulled = await pullMissingRuns(api, widget.runStore,
+            mayApply: _mayApplyRemote);
+        // Stopped part way, it proves nothing about what is still missing.
+        if (!_mayApplyRemote()) return;
         if (pulled > 0) debugPrint('RunsScreen: pulled $pulled missing runs');
         reconciled = true;
       } catch (e) {
@@ -822,6 +826,7 @@ class _RunsScreenState extends State<RunsScreen>
       final cursor = all.isEmpty ? DateTime.now() : all.last.startedAt;
       final remote =
           await api.getRuns(limit: _kRunsPageSize, before: cursor);
+      if (!_mayApplyRemote()) return;
       await widget.runStore.saveManyFromRemote(remote);
       if (!mounted) return;
       setState(() {
@@ -958,11 +963,16 @@ class _RunsScreenState extends State<RunsScreen>
     final l10n = AppLocalizations.of(context);
     final count = _selected.length;
     if (count == 0) return;
+    final someDeletedElsewhere = _selected.any((id) =>
+        widget.runStore.blockedReason(id) ==
+        RunPushBlockReason.deletedElsewhere);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.historyDeleteConfirmTitle(count)),
-        content: Text(l10n.historyDeleteConfirmBody),
+        content: Text(someDeletedElsewhere
+            ? l10n.historyDeleteElsewhereBody
+            : l10n.historyDeleteConfirmBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -983,53 +993,14 @@ class _RunsScreenState extends State<RunsScreen>
     if (!mounted) return;
     setState(() => _deleting = true);
     final ids = Set<String>.from(_selected);
-    final failedIds = <String>{};
-    final api = widget.apiClient;
+    final RunDeletionOutcome outcome;
     // The store calls below can throw (disk, corrupt sidecar). Without the
     // finally a throw would strand `_deleting` true, permanently disabling
     // both the delete AND the close action and trapping the user in
     // selection mode — worse than the double-fire this guard exists to stop.
     try {
-      if (api != null && api.userId != null) {
-        // Hydrate the selected runs (some may be outside the resident window) —
-        // deleteRun reads metadata.track_url to clean up the Storage track, so a
-        // track-less summary wouldn't remove the blob.
-        final runsToDelete = <Run>[];
-        for (final id in ids) {
-          // Only on this phone already; see run detail's delete.
-          if (widget.runStore.blockedReason(id) ==
-              RunPushBlockReason.deletedElsewhere) {
-            continue;
-          }
-          final run = await widget.runStore.runById(id);
-          if (run != null) runsToDelete.add(run);
-        }
-        for (final run in runsToDelete) {
-          try {
-            await api.deleteRun(run);
-          } catch (e) {
-            debugPrint('deleteRun failed for ${run.id}: $e');
-            failedIds.add(run.id);
-          }
-        }
-      }
-      // Only delete locally the runs whose remote delete succeeded.
-      // Runs whose remote delete failed are kept locally so they don't
-      // silently resurface on the next sync, and queued for SyncService
-      // to retry on its usual triggers (foreground, connectivity-on,
-      // startup) — see data-sync audit P0-1.
-      await widget.runStore.deleteMany(ids.difference(failedIds));
-      if (failedIds.isNotEmpty) {
-        // Stamp the queued failures with the current user so a sign-out
-        // → other user sign-in cycle doesn't drain User A's pending
-        // deletes under User B's session (RLS would reject every one
-        // and the queue would get stuck). See `docs/architecture/decisions.md § 67`
-        // for the parallel run owner-tag design.
-        await widget.runStore.markManyPendingRemoteDelete(
-          failedIds,
-          ownerUserId: api?.userId,
-        );
-      }
+      outcome =
+          await deleteRunsEverywhere(widget.apiClient, widget.runStore, ids);
     } finally {
       if (mounted) setState(() => _deleting = false);
     }
@@ -1038,13 +1009,12 @@ class _RunsScreenState extends State<RunsScreen>
       _selecting = false;
       _selected.clear();
     });
-    if (failedIds.isNotEmpty) {
+    final waiting = outcome.queued.length + outcome.left.length;
+    if (waiting > 0) {
       showTopBanner(
-          context,
-          l10n.historyDeletePartial(
-              ids.length - failedIds.length, failedIds.length));
-    } else {
-      showTopBanner(context, l10n.historyDeleteDone(count));
+          context, l10n.historyDeletePartial(outcome.deleted.length, waiting));
+    } else if (outcome.deleted.isNotEmpty) {
+      showTopBanner(context, l10n.historyDeleteDone(outcome.deleted.length));
     }
   }
 

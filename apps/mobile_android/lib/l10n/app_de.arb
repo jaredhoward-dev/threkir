@@ -7294,6 +7294,8 @@
   "runDetailDeletedElsewhereUnread": "Die Aufzeichnung dieses Laufs konnte nicht geprüft werden. Es wurde nichts geändert. Geh online und tippe noch einmal auf „Lauf behalten“.",
   "runDetailDeletedElsewhereMapGone": "Der Lauf wird wieder gespeichert, aber seine Karte wurde gelöscht und lässt sich nicht wiederherstellen.",
   "runDetailDeletedElsewhereHrGone": "Der Lauf wird wieder gespeichert, aber sein Herzfrequenzdiagramm wurde gelöscht und lässt sich nicht wiederherstellen.",
+  "runDetailDeletedElsewhereDeleteBody": "Der Lauf wird von diesem Handy entfernt. Wurde er in deinem Konto wiederhergestellt, wird er auch dort gelöscht, aber nur, wenn du online bist.",
+  "historyDeleteElsewhereBody": "Dies kann nicht rückgängig gemacht werden. Läufe, die schon auf einem anderen Gerät gelöscht wurden, werden von diesem Handy entfernt. Wurde einer in deinem Konto wiederhergestellt, wird er auch dort gelöscht, aber nur, wenn du online bist.",
   "runDetailDeletedElsewhereBody": "Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.",
   "runDetailDeletedElsewhereKeep": "Lauf behalten",
   "historyDeletedElsewhere": "{count, plural, one{{count} Lauf wurde auf einem anderen Gerät gelöscht, enthält aber eine Änderung von hier. Öffne ihn, um ihn zu behalten oder zu löschen.} other{{count} Läufe wurden auf einem anderen Gerät gelöscht, enthalten aber Änderungen von hier. Öffne jeden davon, um ihn zu behalten oder zu löschen.}}"
