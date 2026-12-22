@@ -27535,4 +27535,28 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Parcours au départ d\'ici';
+
+  @override
+  String get runDetailDeletedElsewhereTitle =>
+      'Supprimée sur un autre appareil';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Ce téléphone a gardé la course, car une modification faite ici n\'était pas encore enregistrée. Gardez-la pour l\'enregistrer à nouveau dans votre compte.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Garder cette course';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count courses ont été supprimées sur un autre appareil, mais contiennent des modifications faites ici. Ouvrez chacune d\'elles pour la garder ou la supprimer.',
+      one:
+          '$count course a été supprimée sur un autre appareil, mais contient une modification faite ici. Ouvrez-la pour la garder ou la supprimer.',
+    );
+    return '$_temp0';
+  }
 }

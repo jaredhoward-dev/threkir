@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import 'local_run_store.dart';
 import 'preferences.dart';
@@ -125,7 +126,60 @@ Future<bool> _pullChangedRuns(
   ]);
   final cursor = delta.cursor;
   if (cursor != null) await preferences.setRunsSyncCursor(cursor);
+  // After the rows, so one read just before its run was deleted is caught
+  // here. Its own catch: a failed read of the deletions must not undo or
+  // mislabel the pull that landed, and leaves its cursor for the next one.
+  try {
+    await dropRunsDeletedElsewhere(api, store, preferences,
+        mayApply: mayApply);
+  } catch (e) {
+    debugPrint('runs deleted elsewhere: not applied: $e');
+  }
   return since == null;
+}
+
+/// Remove the phone's copies of runs deleted from the account elsewhere: on
+/// web, on another phone, by the server. Returns the ids removed, and those
+/// kept for the runner to decide because they carry an edit not sent yet.
+///
+/// Driven by the server's record of deleted ids, never by a run being absent:
+/// absent also describes a run not uploaded yet (decisions § 3160). Before
+/// anything is removed the server is asked whether it holds the run after all,
+/// so one restored or saved again since is kept. The record goes back a year;
+/// a phone away longer keeps its copies. What is never removed is
+/// [LocalRunStore.deletableElsewhere]'s to say.
+///
+/// The saved cursor moves only once every id read has been dealt with. Throws
+/// on a failed read, with nothing changed.
+Future<({Set<String> dropped, Set<String> parked})> dropRunsDeletedElsewhere(
+  ApiClient api,
+  LocalRunStore store,
+  Preferences preferences, {
+  bool Function()? mayApply,
+}) async {
+  const nothing = (dropped: <String>{}, parked: <String>{});
+  final userId = api.userId;
+  if (userId == null || userId.isEmpty) return nothing;
+  bool stopped() =>
+      api.userId != userId || (mayApply != null && !mayApply());
+
+  final deletions = await api.getRunDeletionsSince(
+    preferences.runDeletionsCursor,
+  );
+  if (stopped()) return nothing;
+  var outcome = nothing;
+  final held = store.deletableElsewhere(deletions.ids);
+  if (held.isNotEmpty) {
+    final stillThere = await api.fetchRunOwners(held);
+    if (stopped()) return nothing;
+    outcome = await store.applyDeletedElsewhere(
+      held.difference(stillThere.keys.toSet()),
+    );
+    if (api.userId != userId) return outcome;
+  }
+  final cursor = deletions.cursor;
+  if (cursor != null) await preferences.setRunDeletionsCursor(cursor);
+  return outcome;
 }
 
 /// Fetch every owned run [store] lacks and fold it in through

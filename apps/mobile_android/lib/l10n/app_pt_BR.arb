@@ -7286,5 +7286,9 @@
   "runCourseOffersTitle": "Escolha um percurso",
   "runNearbyCoursesCount": "{count, plural, one{{count} percurso} other{{count} percursos}}",
   "runNearbyCoursesA11y": "{count, plural, one{{count} percurso começa aqui} other{{count} percursos começam aqui}}. Escolha um para correr.",
-  "runNearbyCoursesTitle": "Percursos que começam aqui"
+  "runNearbyCoursesTitle": "Percursos que começam aqui",
+  "runDetailDeletedElsewhereTitle": "Excluída em outro dispositivo",
+  "runDetailDeletedElsewhereBody": "Este celular manteve a corrida porque uma alteração feita aqui ainda não tinha sido salva. Mantenha a corrida para salvá-la de novo na sua conta.",
+  "runDetailDeletedElsewhereKeep": "Manter esta corrida",
+  "historyDeletedElsewhere": "{count, plural, one{{count} corrida foi excluída em outro dispositivo, mas tem uma alteração feita aqui. Abra para manter ou excluir.} other{{count} corridas foram excluídas em outro dispositivo, mas têm alterações feitas aqui. Abra cada uma para manter ou excluir.}}"
 }

@@ -5937,6 +5937,24 @@ export type Database = {
           },
         ]
       }
+      run_deletions: {
+        Row: {
+          deleted_at: string
+          run_id: string
+          user_id: string
+        }
+        Insert: {
+          deleted_at?: string
+          run_id: string
+          user_id: string
+        }
+        Update: {
+          deleted_at?: string
+          run_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       run_gear: {
         Row: {
           created_at: string

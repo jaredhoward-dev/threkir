@@ -551,8 +551,9 @@ Future<bool> pushPendingRunEdits(
 /// (decisions § 2147). A swap that finds the row moved reads it again,
 /// re-bases the edit onto it — the server's changes to other fields kept,
 /// this edit's fields laid on top, since it is the later arrival — and tries
-/// once more. A row the server no longer has takes the local copy and the
-/// edit with it, as a server-side delete does everywhere else.
+/// once more. A row the server no longer has is parked with its edit, and the
+/// runner says whether to keep it
+/// ([LocalRunStore.parkDeletedElsewhere], decisions § 3160).
 ///
 /// A link to a route the server does not have yet waits on its own while
 /// [routeStore] still has to push that route: the edit's other fields go up
@@ -589,7 +590,7 @@ Future<bool> _pushRunEdit(
       if (reread) {
         final rows = await api.getRunsByIds([runId]);
         if (rows.isEmpty) {
-          await runStore.delete(runId);
+          await runStore.parkDeletedElsewhere(runId);
           return true;
         }
         await runStore.rebasePendingEdit(rows.first);

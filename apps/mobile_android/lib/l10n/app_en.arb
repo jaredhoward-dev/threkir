@@ -35277,5 +35277,26 @@
   "runNearbyCoursesTitle": "Courses starting here",
   "@runNearbyCoursesTitle": {
     "description": "Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip."
+  },
+  "runDetailDeletedElsewhereTitle": "Deleted on another device",
+  "@runDetailDeletedElsewhereTitle": {
+    "description": "Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row."
+  },
+  "runDetailDeletedElsewhereBody": "This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.",
+  "@runDetailDeletedElsewhereBody": {
+    "description": "Body of that card. Says why the run is still on this phone and what the Keep button does."
+  },
+  "runDetailDeletedElsewhereKeep": "Keep this run",
+  "@runDetailDeletedElsewhereKeep": {
+    "description": "Button on that card: puts the run back in the account, with the edit. The other button is Delete."
+  },
+  "historyDeletedElsewhere": "{count, plural, one{{count} run was deleted on another device, but has a change you made here. Open it to keep or delete it.} other{{count} runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.}}",
+  "@historyDeletedElsewhere": {
+    "description": "History's sync message and the sync banner, when runs deleted elsewhere are waiting for the runner to choose.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

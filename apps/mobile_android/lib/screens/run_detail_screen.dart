@@ -1183,7 +1183,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     // server — a phantom server update while the local copy stays stale would
     // leave mobile and server disagreeing.
     try {
-      await widget.runStore.update(updated);
+      await _saveEdit(updated);
     } catch (e) {
       debugPrint('run update failed for ${run.id}: $e');
       if (!mounted) return;
@@ -1202,6 +1202,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api != null) {
       await pushPendingRunEdit(api, widget.runStore, updated.id);
+    }
+  }
+
+  /// [LocalRunStore.update] writes nothing for a run it no longer holds, which
+  /// happens when this page stayed open while the run was deleted elsewhere. The
+  /// runner is told the edit was not saved rather than shown it as if it was.
+  Future<void> _saveEdit(Run updated) async {
+    await widget.runStore.update(updated);
+    if (!widget.runStore.hasRun(updated.id)) {
+      throw StateError('the run is no longer on this phone');
     }
   }
 
@@ -1225,7 +1235,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       createdAt: run.createdAt,
     );
     try {
-      await widget.runStore.update(updated);
+      await _saveEdit(updated);
     } catch (e) {
       debugPrint('activity type change failed for ${run.id}: $e');
       return false;
@@ -1655,9 +1665,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           child: _BlockedPushCard(
             reason: blockedReason,
             waypoints: run.track.length,
-            busy: _droppingTrack,
+            busy: _droppingTrack || _keeping || _deleting,
             onExport: _exportBeforeDrop,
             onDropTrack: _confirmDropTrack,
+            onKeep: _keepDeletedElsewhere,
+            onDelete: () => _confirmDelete(context),
             onEdit: run.track.isEmpty ? _editDetails : null,
           ),
         ),
@@ -3575,6 +3587,38 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
   }
 
+  bool _keeping = false;
+
+  /// Save a run deleted elsewhere to the account again. A trace the phone does
+  /// not hold is read first: the server may have deleted it with the run, and
+  /// a run must not go back up naming a file that is gone.
+  Future<void> _keepDeletedElsewhere() async {
+    if (_keeping) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _keeping = true);
+    try {
+      var trackGone = false;
+      List<Waypoint>? track = run.track.isEmpty ? null : run.track;
+      final api = widget.apiClient;
+      if (track == null && api != null) {
+        try {
+          track = await api.fetchTrack(run).timeout(kBackendLoadTimeout);
+        } catch (e) {
+          trackGone = isMissingStorageObject(e);
+          debugPrint('keeping ${run.id}: its trace could not be read: $e');
+        }
+      }
+      final kept = await widget.runStore.keepDeletedElsewhere(run.id,
+          withTrack: track, trackGone: trackGone);
+      if (mounted && kept != null) setState(() => run = kept);
+    } catch (e) {
+      debugPrint('keepDeletedElsewhere failed for ${run.id}: $e');
+      if (mounted) showTopBanner(context, l10n.runDetailEditFailed);
+    } finally {
+      if (mounted) setState(() => _keeping = false);
+    }
+  }
+
   /// Flip the run back to private. The undo for any public flip — a
   /// Share here, a `public` privacy default, or an explicit "Keep
   /// public" at the end of a live-shared run (run_screen's post-stop
@@ -4177,6 +4221,10 @@ class _BlockedPushCard extends StatelessWidget {
   final Future<void> Function() onExport;
   final Future<void> Function() onDropTrack;
 
+  /// The two answers to a run deleted elsewhere.
+  final Future<void> Function() onKeep;
+  final Future<void> Function() onDelete;
+
   /// Null when the run's duration is not editable here (it has a GPS track,
   /// which the duration is derived from).
   final Future<void> Function()? onEdit;
@@ -4187,6 +4235,8 @@ class _BlockedPushCard extends StatelessWidget {
     required this.busy,
     required this.onExport,
     required this.onDropTrack,
+    required this.onKeep,
+    required this.onDelete,
     required this.onEdit,
   });
 
@@ -4199,7 +4249,9 @@ class _BlockedPushCard extends StatelessWidget {
         l10n.runDetailBlockedTrackTooLarge(waypoints),
       RunPushBlockReason.durationOutOfRange =>
         l10n.runDetailBlockedDurationTooLong(kMaxRunDurationS ~/ 3600),
+      RunPushBlockReason.deletedElsewhere => l10n.runDetailDeletedElsewhereBody,
     };
+    final deletedElsewhere = reason == RunPushBlockReason.deletedElsewhere;
     final edit = onEdit;
     return ListCard(
       color: theme.colorScheme.errorContainer,
@@ -4213,7 +4265,9 @@ class _BlockedPushCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.runDetailBlockedTitle,
+                  deletedElsewhere
+                      ? l10n.runDetailDeletedElsewhereTitle
+                      : l10n.runDetailBlockedTitle,
                   style: theme.textTheme.titleSmall?.copyWith(
                     color: theme.colorScheme.onErrorContainer,
                     fontWeight: FontWeight.w700,
@@ -4233,7 +4287,17 @@ class _BlockedPushCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (waypoints > 0)
+              if (deletedElsewhere) ...[
+                FilledButton(
+                  onPressed: busy ? null : () => onKeep(),
+                  child: Text(l10n.runDetailDeletedElsewhereKeep),
+                ),
+                OutlinedButton(
+                  onPressed: busy ? null : () => onDelete(),
+                  child: Text(l10n.runDetailDelete),
+                ),
+              ],
+              if (waypoints > 0 && !deletedElsewhere)
                 OutlinedButton.icon(
                   onPressed: busy ? null : () => onExport(),
                   icon: const Icon(Icons.download_outlined),

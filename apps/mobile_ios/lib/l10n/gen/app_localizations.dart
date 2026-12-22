@@ -42286,6 +42286,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Courses starting here'**
   String get runNearbyCoursesTitle;
+
+  /// Title of the card on a run that was deleted from the account on web or another device while this phone still held an edit it had not sent. Also the tooltip and screen reader text of the mark on that run's row.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted on another device'**
+  String get runDetailDeletedElsewhereTitle;
+
+  /// Body of that card. Says why the run is still on this phone and what the Keep button does.
+  ///
+  /// In en, this message translates to:
+  /// **'This phone kept the run because a change you made here was not saved yet. Keep it to save it to your account again.'**
+  String get runDetailDeletedElsewhereBody;
+
+  /// Button on that card: puts the run back in the account, with the edit. The other button is Delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this run'**
+  String get runDetailDeletedElsewhereKeep;
+
+  /// History's sync message and the sync banner, when runs deleted elsewhere are waiting for the runner to choose.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was deleted on another device, but has a change you made here. Open it to keep or delete it.} other{{count} runs were deleted on another device, but have changes you made here. Open each one to keep or delete it.}}'**
+  String historyDeletedElsewhere(int count);
 }
 
 class _AppLocalizationsDelegate

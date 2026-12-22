@@ -27450,4 +27450,27 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Recorridos que empiezan aquí';
+
+  @override
+  String get runDetailDeletedElsewhereTitle => 'Eliminada en otro dispositivo';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Este teléfono conservó la carrera porque un cambio que hiciste aquí aún no se había guardado. Consérvala para guardarla de nuevo en tu cuenta.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Conservar esta carrera';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras se eliminaron en otro dispositivo, pero tienen cambios que hiciste aquí. Abre cada una para conservarla o eliminarla.',
+      one:
+          '$count carrera se eliminó en otro dispositivo, pero tiene un cambio que hiciste aquí. Ábrela para conservarla o eliminarla.',
+    );
+    return '$_temp0';
+  }
 }

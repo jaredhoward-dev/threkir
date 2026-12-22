@@ -341,13 +341,17 @@ void main() {
       },
     );
 
-    test('a row gone from the server drops the copy and the edit', () async {
+    test('a row gone from the server keeps the copy and its edit, parked',
+        () async {
       final store = await withEdit();
       final api = _CasApi(null);
 
       expect(await pushPendingRunEdit(api, store, 'run-1'), isTrue);
 
-      expect(await store.runById('run-1'), isNull);
+      expect((await store.runById('run-1'))!.metadata?['title'], 'Phone title');
+      expect(store.blockedReason('run-1'), RunPushBlockReason.deletedElsewhere);
+      expect(store.pushableRuns, isEmpty,
+          reason: 'sending it would bring a deleted run back unasked');
       expect(store.pendingEdit('run-1'), isNull);
     });
 

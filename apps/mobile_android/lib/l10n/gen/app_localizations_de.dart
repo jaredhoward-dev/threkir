@@ -27457,4 +27457,28 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get runNearbyCoursesTitle => 'Strecken, die hier starten';
+
+  @override
+  String get runDetailDeletedElsewhereTitle =>
+      'Auf einem anderen Gerät gelöscht';
+
+  @override
+  String get runDetailDeletedElsewhereBody =>
+      'Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.';
+
+  @override
+  String get runDetailDeletedElsewhereKeep => 'Lauf behalten';
+
+  @override
+  String historyDeletedElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count Läufe wurden auf einem anderen Gerät gelöscht, enthalten aber Änderungen von hier. Öffne jeden davon, um ihn zu behalten oder zu löschen.',
+      one:
+          '$count Lauf wurde auf einem anderen Gerät gelöscht, enthält aber eine Änderung von hier. Öffne ihn, um ihn zu behalten oder zu löschen.',
+    );
+    return '$_temp0';
+  }
 }

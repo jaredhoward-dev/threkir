@@ -335,6 +335,12 @@ class LocalRunStore extends ChangeNotifier {
 
   int get blockedCount => blockedSummaries.length;
 
+  /// How many of [blockedSummaries] wait on a run deleted elsewhere rather
+  /// than on an upload the server refused; the two are told differently.
+  int get deletedElsewhereCount => blockedSummaries
+      .where((s) => _blocked[s.id] == RunPushBlockReason.deletedElsewhere)
+      .length;
+
   /// Default count of newest full [Run]s held resident once the store windows.
   /// The resident set is this newest slice UNION all unsynced runs (which must
   /// always be reachable for the sync drain — see [unsyncedRuns]).
@@ -841,7 +847,11 @@ class LocalRunStore extends ChangeNotifier {
       _runs.add(stored);
       _runs.sort((a, b) => b.startedAt.compareTo(a.startedAt));
     }
-    final wasBlocked = _clearBlockedInMemory([stored.id]);
+    // An edit cannot answer whether a run deleted elsewhere comes back; only
+    // [keepDeletedElsewhere] can.
+    final wasBlocked =
+        _blocked[stored.id] != RunPushBlockReason.deletedElsewhere &&
+            _clearBlockedInMemory([stored.id]);
     if (_clearQueuedInMemory([stored.id])) await _persistImportQueue();
     _upsertSummary(stored, synced: asFieldEdit);
     if (asFieldEdit) {
@@ -1189,6 +1199,129 @@ class LocalRunStore extends ChangeNotifier {
     if (_clearPendingEditsInMemory(ids)) await _persistPendingEdits();
     await _persistIndex();
     notifyListeners();
+  }
+
+  /// Those of [ids] this phone holds a copy of that a delete made elsewhere
+  /// may touch: known, this account's, confirmed uploaded, and not being
+  /// recorded. A run the server has never confirmed is not among them.
+  Set<String> deletableElsewhere(Iterable<String> ids) {
+    final wanted = ids.toSet();
+    return {
+      for (final s in _summaries)
+        if (wanted.contains(s.id) &&
+            _summaryVisible(s) &&
+            _syncedIds.contains(s.id) &&
+            !_importQueue.contains(s.id) &&
+            !_blocked.containsKey(s.id) &&
+            s.id != _inProgressRunId)
+          s.id,
+    };
+  }
+
+  /// Apply [ids], runs the server says were deleted from the account: remove
+  /// the phone's copies, and park the ones with an edit not sent yet
+  /// ([parkDeletedElsewhere]). [deletableElsewhere] is asked again here, on
+  /// the store's own chain, so an edit or a new recording made while the ids
+  /// were being read still counts. Throws when a copy could not be removed, so
+  /// the caller asks for the same ids again.
+  Future<({Set<String> dropped, Set<String> parked})> applyDeletedElsewhere(
+          Iterable<String> ids) =>
+      _serialised(() => _applyDeletedElsewhere(ids));
+
+  Future<({Set<String> dropped, Set<String> parked})> _applyDeletedElsewhere(
+      Iterable<String> ids) async {
+    final deletable = deletableElsewhere(ids);
+    if (deletable.isEmpty) return (dropped: <String>{}, parked: <String>{});
+    // The WorkManager isolate keeps its own store over this directory, so an
+    // edit it queued is in the sidecar and not in this memory.
+    final onDisk = await _readPendingEdits() ?? const <String, PendingRunEdit>{};
+    final parked = {
+      for (final id in deletable)
+        if (_pendingEdits.containsKey(id) ||
+            (onDisk.containsKey(id) && !_clearedPendingEdits.contains(id)))
+          id,
+    };
+    for (final id in parked) {
+      await _parkDeletedElsewhere(id);
+    }
+    final dropped = deletable.difference(parked);
+    await _deleteMany(dropped);
+    for (final id in dropped) {
+      if (File('${_dir.path}/$id.json').existsSync()) {
+        throw FileSystemException('run copy not removed', '$id.json');
+      }
+    }
+    // The delete took any plan tick the run had, so the plan's readers (Today,
+    // the widget, both watches) read again as they do for a run that landed.
+    if (dropped.isNotEmpty) landed.fire();
+    return (dropped: dropped, parked: parked);
+  }
+
+  /// Hold [runId], deleted from the account while it had an edit here that was
+  /// never sent. It becomes a run only this phone has, with the edit in it,
+  /// and is not pushed: that would bring a deleted run back unasked. The
+  /// runner answers with [keepDeletedElsewhere] or a delete.
+  Future<void> parkDeletedElsewhere(String runId) =>
+      _serialised(() => _parkDeletedElsewhere(runId));
+
+  Future<void> _parkDeletedElsewhere(String runId) async {
+    final run = await _runByIdRaw(runId);
+    if (run == null) {
+      // The index names it but its file cannot be read: leave everything.
+      return;
+    }
+    // Parked before it is unsynced: a crash between the two leaves a parked
+    // run, never an unsynced one the next cycle would push.
+    await _markBlocked({runId: RunPushBlockReason.deletedElsewhere});
+    await writeJsonAtomic(File('${_dir.path}/$runId.json'), {
+      kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+      'run': run.toJson(),
+      'synced': false,
+    });
+    _syncedIds.remove(runId);
+    _upsertSummary(run, synced: false);
+    await _persistSyncedIds();
+    _pendingEdits.remove(runId);
+    _clearedPendingEdits.add(runId);
+    await _persistPendingEdits();
+    await _persistIndex();
+    notifyListeners();
+  }
+
+  /// The runner's answer to a run parked by [parkDeletedElsewhere]: put it
+  /// back in the queue, so the next push saves it to the account again.
+  /// [withTrack] is the trace when the phone did not hold it. [trackGone] says
+  /// the server deleted it too, so the run must not name a file that is not
+  /// there. Returns the run as stored, or null when it is not one of these.
+  Future<Run?> keepDeletedElsewhere(String runId,
+          {List<Waypoint>? withTrack, bool trackGone = false}) =>
+      _serialised(() => _keepDeletedElsewhere(runId, withTrack, trackGone));
+
+  Future<Run?> _keepDeletedElsewhere(
+      String runId, List<Waypoint>? withTrack, bool trackGone) async {
+    if (_blocked[runId] != RunPushBlockReason.deletedElsewhere) return null;
+    final existing = await _runByIdRaw(runId);
+    if (existing == null) return null;
+    final metadata = Map<String, dynamic>.from(existing.metadata ?? const {})
+      ..remove(MetadataKeys.serverUpdatedAt);
+    if (trackGone) metadata.remove(MetadataKeys.trackUrl);
+    final kept = Run(
+      id: existing.id,
+      startedAt: existing.startedAt,
+      duration: existing.duration,
+      distanceMetres: existing.distanceMetres,
+      track: existing.track.isEmpty
+          ? withTrack ?? const []
+          : existing.track,
+      routeId: existing.routeId,
+      source: existing.source,
+      externalId: existing.externalId,
+      metadata: metadata.isEmpty ? null : metadata,
+      createdAt: existing.createdAt,
+    );
+    await _update(kept);
+    await _clearBlocked([runId]);
+    return kept;
   }
 
   /// Persist the current state of an in-progress recording. Called

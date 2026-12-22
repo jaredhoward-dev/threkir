@@ -2048,6 +2048,50 @@ void main() {
           .setMockStreamHandler(connectivityChannel, null);
     });
 
+    testWidgets('a run deleted elsewhere says why it is here, and Keep queues it',
+        (tester) async {
+      final run = _run();
+      await _pump(tester, run,
+          blocked: RunPushBlockReason.deletedElsewhere, textScale: 1.5);
+
+      expect(find.text('Deleted on another device'), findsOneWidget);
+      expect(find.textContaining('a change you made here was not saved'),
+          findsOneWidget);
+      expect(find.text("This run can't be uploaded"), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Delete'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      expect(store.unsyncedRuns, isEmpty);
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.tap(keep);
+        await store.debugWritesSettled();
+      });
+      await pumpUntil(tester, () => store.blockedRuns.isEmpty,
+          describe: 'the kept run to leave the parked set');
+      await tester.pump();
+
+      expect(store.unsyncedRuns.single.id, run.id);
+      expect(find.text('Deleted on another device'), findsNothing);
+    });
+
+    testWidgets('Delete on a run deleted elsewhere asks first', (tester) async {
+      await _pump(tester, _run(),
+          blocked: RunPushBlockReason.deletedElsewhere);
+      final delete = find.widgetWithText(OutlinedButton, 'Delete');
+      await tester.ensureVisible(delete);
+      await tester.pump();
+      await tester.tap(delete);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
     Future<LocalRunStore> pumpForDelete(
       WidgetTester tester,
       Run run, {
@@ -2380,6 +2424,25 @@ void main() {
       expect(runStore.unsyncedRuns, isEmpty,
           reason: 'nothing is left for the whole-row drain');
       await pumpUntilStoreWritesSettle(tester);
+    });
+
+    testWidgets('an edit to a run deleted elsewhere while the page was open says '
+        'it was not saved', (tester) async {
+      final run = _run(title: 'Morning Tempo');
+      final api = _EditOkApi();
+      final runStore = await pumpForEdit(tester, run, api);
+      await tester.runAsync(() => runStore.applyDeletedElsewhere([run.id]));
+      expect(runStore.hasRun(run.id), isFalse, reason: 'precondition');
+
+      final notSaved =
+          find.text("Couldn't save your changes. Please try again.");
+      await saveViaEditDialog(tester,
+          until: () => notSaved.evaluate().isNotEmpty,
+          describe: 'the page to say the edit was not saved');
+
+      expect(api.attempts, 0);
+      // The banner's own timer.
+      await tester.pump(const Duration(seconds: 10));
     });
 
     testWidgets('a failed edit push leaves the edit pending for the next sync',
