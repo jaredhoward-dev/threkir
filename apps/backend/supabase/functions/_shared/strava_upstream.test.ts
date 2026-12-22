@@ -20,6 +20,7 @@ import {
 	gzipBytes,
 	isAlreadyImported,
 	narrowRunOnStravaUpdate,
+	recordStravaAudienceAtSync,
 	audienceAfterStravaUpdate,
 	stravaAudience,
 	stravaGrantFromRead,
@@ -252,6 +253,70 @@ Deno.test('with no Strava audience recorded, an update caps the run and records 
 		assertEquals(writes, want === null ? [] : [{ is_public: want[0], followers_only: want[1] }]);
 		assertEquals(row!.metadata, { strava_id: '5', title: 'Long run', strava_audience: seen });
 	}
+});
+
+Deno.test('a sync records the Strava audience of a held run that has none, and changes nobody\'s view', async () => {
+	const cases: Array<[[boolean, boolean], Partial<StravaActivity>, string]> = [
+		[[false, false], EVERYONE, 'everyone'],
+		[[false, true], EVERYONE, 'everyone'],
+		[[true, false], EVERYONE, 'everyone'],
+		[[false, true], FOLLOWERS, 'followers'],
+		[[false, false], FOLLOWERS, 'followers'],
+		[[false, false], ONLY_ME, 'only_me'],
+	];
+	for (const [have, act, seen] of cases) {
+		const { client, writes, row } = heldRun(have, { strava_id: '5', title: 'Long run' });
+		assertEquals(await recordStravaAudienceAtSync(client, 'u', { id: 5, ...act }), true, JSON.stringify([have, act]));
+		assertEquals(writes, []);
+		assertEquals([row!.is_public, row!.followers_only], have);
+		assertEquals(row!.metadata, { strava_id: '5', title: 'Long run', strava_audience: seen });
+	}
+});
+
+Deno.test('a sync records nothing for a run wider here than on Strava, so its first update still caps it', async () => {
+	for (const [have, act] of [
+		[[true, false], FOLLOWERS],
+		[[true, false], ONLY_ME],
+		[[false, true], ONLY_ME],
+	] as Array<[[boolean, boolean], Partial<StravaActivity>]>) {
+		const { client, row } = heldRun(have, { strava_id: '5' });
+		assertEquals(await recordStravaAudienceAtSync(client, 'u', { id: 5, ...act }), false);
+		assertEquals([row!.metadata, row!.updated_at], [{ strava_id: '5' }, 't0']);
+		assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(act).fetchActivity), 'narrowed');
+	}
+});
+
+Deno.test('a sync records nothing from a list entry that does not say which audience it is', async () => {
+	for (const act of [{ private: false }, {}, { visibility: 'only_me' }] as Partial<StravaActivity>[]) {
+		const { client, row } = heldRun([false, false], { strava_id: '5' });
+		assertEquals(await recordStravaAudienceAtSync(client, 'u', { id: 5, ...act }), false, JSON.stringify(act));
+		assertEquals(row!.metadata, { strava_id: '5' });
+	}
+});
+
+Deno.test('a sync never replaces a recorded audience, and finds no run to write when none is held', async () => {
+	const recorded = heldRun([true, false], { strava_audience: 'everyone' });
+	assertEquals(await recordStravaAudienceAtSync(recorded.client, 'u', { id: 5, ...FOLLOWERS }), false);
+	assertEquals(recorded.row!.metadata, { strava_audience: 'everyone' });
+	assertEquals(await narrowRunOnStravaUpdate(recorded.client, 'u', 5, stravaSays(FOLLOWERS).fetchActivity), 'narrowed');
+	const none = heldRun(null);
+	assertEquals(await recordStravaAudienceAtSync(none.client, 'u', { id: 5, ...EVERYONE }), false);
+});
+
+Deno.test('a sync that lost a race with the runner writes nothing and leaves their change', async () => {
+	const { client, row, raceNextWrite, touch } = heldRun([true, false], { strava_id: '5' });
+	raceNextWrite(() => touch({ is_public: false }));
+	assertEquals(await recordStravaAudienceAtSync(client, 'u', { id: 5, ...EVERYONE }), false);
+	assertEquals([row!.is_public, row!.metadata], [false, { strava_id: '5' }]);
+});
+
+Deno.test('a run recorded at sync survives a title edit, and is still capped when Strava narrows', async () => {
+	const { client, writes, row } = heldRun([true, false], { strava_id: '5' });
+	assertEquals(await recordStravaAudienceAtSync(client, 'u', { id: 5, ...EVERYONE }), true);
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(EVERYONE).fetchActivity), 'unchanged');
+	assertEquals(await narrowRunOnStravaUpdate(client, 'u', 5, stravaSays(FOLLOWERS).fetchActivity), 'narrowed');
+	assertEquals(writes, [{ is_public: false, followers_only: true }]);
+	assertEquals(row!.metadata, { strava_id: '5', strava_audience: 'followers' });
 });
 
 Deno.test('a run published here on purpose survives a title edit on Strava', async () => {

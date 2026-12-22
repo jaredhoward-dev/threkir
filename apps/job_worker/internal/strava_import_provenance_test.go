@@ -102,6 +102,31 @@ func TestInsertStravaRunWritesNoProvenanceWhenStravaGaveNone(t *testing.T) {
 	}
 }
 
+func TestInsertStravaRunMarksTrainerAndVirtualRunsIndoor(t *testing.T) {
+	cases := []struct {
+		name      string
+		sportType string
+		legacy    string
+		trainer   *bool
+		want      bool
+	}{
+		{"trainer", "Run", "Run", boolPtr(true), true},
+		{"trainer walk", "Walk", "Walk", boolPtr(true), true},
+		{"virtual run", "VirtualRun", "Run", boolPtr(false), true},
+		{"legacy type only", "", "VirtualRun", nil, true},
+		{"outdoor", "Run", "Run", boolPtr(false), false},
+		{"no flag", "TrailRun", "Run", nil, false},
+	}
+	for _, tc := range cases {
+		act := &StravaActivity{ID: 9, Type: tc.legacy, SportType: tc.sportType, Distance: 5000,
+			MovingTime: 1500, StartDate: "2026-11-01T08:00:00Z", Trainer: tc.trainer}
+		got, present := insertedStravaMetadata(t, act)["indoor"]
+		if present != tc.want || (tc.want && got != true) {
+			t.Errorf("%s: metadata.indoor = %v (present %v); want %v", tc.name, got, present, tc.want)
+		}
+	}
+}
+
 // The row itself: the elevation column the vert challenges sum, the mark that
 // the track is still to come, and an audience no wider than Strava's.
 func TestInsertStravaRunRow(t *testing.T) {

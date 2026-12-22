@@ -12,7 +12,7 @@
 import type { DbClient, Json, TablesUpdate } from './database.ts';
 import { type GpsEvent, smoothDistance } from './gps_distance.ts';
 import { type ImportAudience, OWNER_ONLY } from './privacy_default.ts';
-import { classifyStravaActivity } from './strava_activity_kind.ts';
+import { classifyStravaActivity, stravaActivityIndoor } from './strava_activity_kind.ts';
 import { KEYSET_WALK_PAGE_SIZE, type KeysetKey, walkKeyset } from './keyset_page.ts';
 
 export type StravaTokens = {
@@ -262,6 +262,35 @@ export async function narrowRunOnStravaUpdate(
 		if (await writeRunAsRead(supabase, run, patch)) return narrowed ? 'narrowed' : 'unchanged';
 	}
 	throw new Error('strava: run kept changing while its audience was narrowed');
+}
+
+/// Whether a sync's list entry may fill in the audience of a run held with
+/// none recorded. Not when the entry does not say which audience it is
+/// (`private: false` with no `visibility` reads as Followers, and recording
+/// that for an Everyone activity would hide its next narrowing), and not when
+/// the run is open to more people here than on Strava: that run stays
+/// unrecorded, so its first update still caps it (decisions § 3130).
+export function stravaAudienceRecordableAtSync(
+	run: { is_public: boolean | null; followers_only: boolean | null },
+	act: Pick<StravaActivity, 'private' | 'visibility'>,
+): boolean {
+	const stated = act.private === true || act.visibility === 'everyone' || act.visibility === 'followers_only';
+	return stated && !runExceedsStravaAudience(run, act);
+}
+
+/// Record the Strava audience a sync saw for a run already held that has
+/// none, so its first update event is judged against it and does not cap the
+/// run outright (decisions § 3149). Never changes who can see the run and
+/// never replaces a recorded audience. Answers whether it wrote.
+export async function recordStravaAudienceAtSync(
+	supabase: DbClient,
+	userId: string,
+	act: Pick<StravaActivity, 'id' | 'private' | 'visibility'>,
+): Promise<boolean> {
+	const run = await readStravaRun(supabase, userId, act.id);
+	if (!run || storedStravaAudience(run.metadata) !== null) return false;
+	if (!stravaAudienceRecordableAtSync(run, act)) return false;
+	return writeRunAsRead(supabase, run, { metadata: metadataWith(run.metadata, stravaAudience(act)) });
 }
 
 /// The stored grant from a `get_integration_tokens` read, or null when there
@@ -546,6 +575,7 @@ export async function ingestActivity(
 	};
 	const provenance = stravaImportProvenance(act);
 	if (provenance !== null) metadata.import_provenance = provenance;
+	if (stravaActivityIndoor({ sport, trainer: act.trainer })) metadata.indoor = true;
 	// Heart rate is special-category data kept only with health-data consent
 	// (decisions § 2514). The runs trigger strips it anyway; asking here also
 	// keeps the per-point bpm out of the track blob, which the database cannot
