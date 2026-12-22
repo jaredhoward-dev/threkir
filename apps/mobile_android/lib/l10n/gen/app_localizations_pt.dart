@@ -14644,6 +14644,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nutritionDayEmptyPast => 'Nada registado neste dia.';
 
   @override
+  String get nutritionDayLoadFailed =>
+      'Não foi possível carregar a comida deste dia.';
+
+  @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
     return 'Meta $base + $exercise kcal queimadas nesse dia';
   }
@@ -42045,6 +42049,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nutritionDayEmptyPast => 'Nada registrado neste dia.';
+
+  @override
+  String get nutritionDayLoadFailed =>
+      'Não foi possível carregar a comida deste dia.';
 
   @override
   String nutritionDayGoalBreakdown(int base, int exercise) {

@@ -10,8 +10,8 @@ import 'exercise_calories.dart';
 /// day by pushing the window down to PostgREST as `fetchRuns` /
 /// `fetchGymWorkouts` bounds and feeding the two results straight into
 /// `exerciseCaloriesForDay`. This bucketing exists only because mobile reads
-/// one merged view and narrows it client-side, so there is no TS twin for it
-/// to drift from.
+/// the day from one merged view (`fetchActivitiesBetween`) and splits it by
+/// kind client-side, so there is no TS twin for it to drift from.
 ///
 /// Match on [ActivityRow.kindRun] / [ActivityRow.kindLift], never on a bare
 /// string: the view's gym branch emits `lift`, so a filter written against

@@ -105,6 +105,7 @@ bool modalityShown({required bool? explicit, required bool hasData}) =>
 /// App-wide user preferences (units, audio cues, etc.).
 class Preferences extends ChangeNotifier {
   static const _kUseMiles = 'use_miles';
+  static const _kHealthConsentOnRecordFor = 'health_consent_on_record_for';
   static const _kAudioCues = 'audio_cues';
   static const _kTurnByTurnCues = 'turn_by_turn_cues';
   // Per-cue voice toggles as a JSON map of cue id → bool (see [VoiceCue]).
@@ -624,6 +625,7 @@ class Preferences extends ChangeNotifier {
   /// estimates). Genuinely device-scoped state (theme, locale, onboarded,
   /// sentryOptOut, one-time hints) stays.
   Future<void> resetAccountScopedPrefs() async {
+    await _prefs.remove(_kHealthConsentOnRecordFor);
     await setUseMiles(false);
     await setDefaultActivityType('run');
     await setVoiceFeedbackVerbosity('full');
@@ -656,6 +658,25 @@ class Preferences extends ChangeNotifier {
     _voiceKnown = {};
     await _prefs.remove(_kVoiceKnown);
     notifyListeners();
+  }
+
+  /// Whether the last answer read from the server said [userId] has
+  /// health-data consent. For the food log only, and only when the server
+  /// cannot be asked (decisions § 3166): never a substitute for asking.
+  bool healthConsentOnRecord(String userId) =>
+      userId.isNotEmpty &&
+      _prefs.getString(_kHealthConsentOnRecordFor) == userId;
+
+  /// Keep the server's answer for [userId]. Only a yes is stored, as the one
+  /// account it is about; a no, and an answer that stopped standing (null),
+  /// remove whatever is there.
+  Future<void> recordHealthConsentAnswer(
+      String userId, bool? consented) async {
+    if (consented == true) {
+      await _prefs.setString(_kHealthConsentOnRecordFor, userId);
+    } else {
+      await _prefs.remove(_kHealthConsentOnRecordFor);
+    }
   }
 
   /// The stride the GPS distance estimator last learned for [userId] doing

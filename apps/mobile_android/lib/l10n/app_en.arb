@@ -18581,6 +18581,10 @@
   "nutritionDayYesterday": "Yesterday",
   "nutritionDayBackfillHint": "Anything you log here is added to this day.",
   "nutritionDayEmptyPast": "Nothing logged on this day.",
+  "nutritionDayLoadFailed": "Couldn't load this day's food.",
+  "@nutritionDayLoadFailed": {
+    "description": "Nutrition diary: shown with a Retry button in place of the meals when the viewed day's food could not be read"
+  },
   "nutritionDayGoalBreakdown": "Goal {base} + {exercise} kcal burned that day",
   "@nutritionDayGoalBreakdown": {
     "description": "Calorie goal breakdown on a past diary day: base goal + exercise kcal burned that day",

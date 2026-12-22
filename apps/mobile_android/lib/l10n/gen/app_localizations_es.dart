@@ -14618,6 +14618,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nutritionDayEmptyPast => 'Nada registrado en este día.';
 
   @override
+  String get nutritionDayLoadFailed =>
+      'No se pudo cargar la comida de este día.';
+
+  @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
     return 'Objetivo $base + $exercise kcal quemadas ese día';
   }
