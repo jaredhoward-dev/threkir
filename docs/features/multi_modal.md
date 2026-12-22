@@ -1156,7 +1156,8 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > on the viewed day; it stays in place, ticked and marked "Added", and does
 > nothing more. While its search is empty the panel lists foods **eaten
 > recently**, the chosen meal's first; one tap adds and the panel stays open,
-> with a count and Done, which asks first when a food is half typed. A repeat
+> with a count and Done. Done, the close button, Escape and the backdrop all
+> ask first when a food is half typed or a portion is open. A repeat
 > copies the last entry's figures, its product and its "Estimate" mark
 > (`repeatEntry`). Selecting a logged food edits its name, meal, **amount**
 > (1 is what was logged; 0.01 to 100) and each of calories, protein, carbs and
@@ -1164,7 +1165,11 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
 > nutrients the form does not show (`foodEntryPatch`). The form asks before
 > dropping a change and stays open while it saves; deleting keeps its undo. An
 > amount nobody recorded is left out of the row and the meal total; a recorded
-> 0 shows. A failed history read only drops the shortcuts.
+> 0 shows. A failed history read only drops the shortcuts. Focus follows the
+> work: picking a search result goes to its grams and Back returns to it, Undo
+> goes to the food it restores, and deleting a saved meal or recipe goes to the
+> next one. A search says how many foods it found, and the 7-day chart is read
+> as one line per day.
 >
 > **Saved meals and recipes stay on the page on web.** Mobile moved them into
 > its add-food form, where the diary's length on a phone is the constraint. On

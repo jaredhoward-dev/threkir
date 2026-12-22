@@ -1070,7 +1070,7 @@ One rule per platform (issue #1561, [decisions § 2879](decisions.md), [§ 2910]
 
 **Mobile:** every overflow is ui_kit's `AppMenuButton` over `AppBarAction`s (give each a `description:`), reached directly for a row menu, through `ToolbarActions` / `PushedPage.actions` for a toolbar, or through `HubTabBody.menu` (`HubMenuItem.description`) for a hub tab. `apps/mobile_android/test/app_menu_guard_test.dart` fails a hand-built `PopupMenuButton`, `MenuAnchor` or `showMenu` outside four menus that pick one value from a set (a checked range, role, view or sort, and the share card's file format); those keep their check marks and need no description.
 
-**Web:** every action menu is `ActionMenu.svelte` with `ActionMenuItem`s (`description` per item), which keeps `MenuButton`'s keyboard and focus contract and names each row by its label with the description as its accessible description. A menu that repeats down a page (one per meal on `/nutrition`) passes `iconOnly`: the trigger is the icon, named by `label`, and it is a menu however few items it holds. A filter or view picker that selects a value (`ChipDropdown`, `RoutesViewMenu`) and the account popover are not action menus.
+**Web:** every action menu is `ActionMenu.svelte` with `ActionMenuItem`s (`description` per item), which keeps `MenuButton`'s keyboard and focus contract and names each row by its label with the description as its accessible description. A menu that repeats down a page (one per meal on `/nutrition`) passes `iconOnly`: the trigger is the icon, named by `label`, and it is a menu however few items it holds. Picking a row puts focus back on the trigger before the action runs, so a dialog the action opens returns focus there when it closes. A filter or view picker that selects a value (`ChipDropdown`, `RoutesViewMenu`) and the account popover are not action menus.
 
 ## Every screen — page actions in the overflow, one filled primary (issue #1631)
 
@@ -1720,6 +1720,13 @@ snapshot back. The queue's one-slot rule is about *separate* intents (a second
 destruction commits the first); it is not a per-row rule and needs no widening
 for bulk. Don't coalesce two separate intents into one bar — "Undo" would then
 have to mean "undo both", which the user never asked for.
+
+**A dialog opened from inside another is drawn at the end of the body.**
+`Modal.svelte` moves itself there when its parent sits in a `.modal`, whose
+transform would otherwise hang the inner dialog from its own top edge, inside
+its clipping, with a backdrop that covers the outer dialog alone.
+Write the nested `ConfirmDialog` where it belongs in the markup and scope a test
+to its own `data-testid`, never to the outer dialog.
 
 **A delete inside a modal may use undo, but the bar has to be in the trap.**
 `Modal.svelte` traps Tab (the page behind is still in the DOM, there is no
