@@ -47,7 +47,21 @@ Play wants 1:1, at least 384x384, app UI only: no watch frame, no added text, no
 heavy bash assets/store/wear/gen-wear-screenshots.sh
 ```
 
-`WearStoreScreenshotTest` (`app/src/test/.../ui/store/`) renders pre-run, running, a workout step and post-run under Robolectric on a large round Wear device (227 dp at xhdpi, 454x454) with a made-up route, a pinned clock and map tiles off, and the script flattens each onto opaque black into `assets/store/wear/en-US/`. Two runs are byte-identical. Upload them to Store presence → Store listings → default listing → **Wear OS** screenshots. The map draws without tiles (route and track on the night background), which is also what a watch with no MapTiler key shows.
+`WearStoreScreenshotTest` (`app/src/test/.../ui/store/`) renders five under Robolectric on a large round Wear device (227 dp at xhdpi, 454x454) with a made-up route and a pinned clock, and the script flattens each onto opaque black into `assets/store/wear/en-US/`. Two runs are byte-identical. Upload them to Store presence → Store listings → default listing → **Wear OS** screenshots.
+
+Each file is a different surface, so no two slots show the same face (#1378):
+
+| File | Surface | Shows |
+|---|---|---|
+| `01-running.png` | Running screen, following a route | 32:14, 6.42 km, 5:01 /km, 3.60 km to go, heart rate and zone, the route ring |
+| `02-start.png` | Start screen | Activity, target pace and the picked route above Start |
+| `03-tile.png` | Active-run tile | The same run, as `ActiveRunTileService` lays it out |
+| `04-complication.png` | Run complication on a plain digital face | `ActiveRunComplicationService`'s own preview data |
+| `05-summary.png` | Summary | 10.02 km in 50:21, average heart rate, calories, steps, synced |
+
+The three app screens tell one run: the route on the start screen is the one the running screen is 6.42 km into with 3.60 km to go, and the summary is that 10.02 km finished at the same 5:01 /km. Keep that when a value changes. A second running-screen state (a workout step, a paused run) is not a different screen and does not take a slot. `01-running.png`, `03-tile.png` and `04-complication.png` are also the three watches on Play's phone panel (`assets/store/panels.json`), so renaming one means changing it there.
+
+The running screen draws no map: the earlier set's yellow line through the time and pace was the followed route on the map the screen then drew behind its stats, which a runner saw on the wrist too. The stats-first screen (decisions § 2884) removed it, `RouteMiniMapWiringTest` fails if a map comes back and `RoundFaceFitTest` holds every stat line clear of the route ring.
 
 ### Wear OS-specific store metadata
 
