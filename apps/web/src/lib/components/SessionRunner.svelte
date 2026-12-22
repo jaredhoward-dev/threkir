@@ -20,10 +20,15 @@
 </script>
 
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
+	import SessionProgressStrip from '#lib/components/SessionProgressStrip.svelte';
+	import SessionSummary from '#lib/components/SessionSummary.svelte';
+	import { sessionProgress, type SessionOutlineBlock } from '#lib/social/session_outline.ts';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 	import {
 		computeSessionAdherence,
 		type SessionStep,
@@ -56,6 +61,11 @@
 	interface Props {
 		plan: SessionPlanWithItems;
 		steps: SessionStep[];
+		outline: SessionOutlineBlock[];
+		/** The score given before starting, null when it may not be shown. */
+		checkinScore?: number | null;
+		/** How a movement goes, drawn above its name when there is one. */
+		demonstration?: Snippet<[SessionStep]>;
 		resumeFrom?: RunnerResume | null;
 		onprogress?: (progress: RunnerProgress) => void;
 		onfinish: (
@@ -73,7 +83,18 @@
 		oncancel: () => void;
 	}
 
-	let { plan, steps, resumeFrom = null, onprogress, onfinish, onendearly, oncancel }: Props = $props();
+	let {
+		plan,
+		steps,
+		outline,
+		checkinScore = null,
+		demonstration,
+		resumeFrom = null,
+		onprogress,
+		onfinish,
+		onendearly,
+		oncancel
+	}: Props = $props();
 
 	// Pacing runs on the monotonic clock, so a wall-clock jump (NTP, a manual
 	// change, a DST-confused device) can't stretch or skip a step; only the
@@ -98,12 +119,19 @@
 	);
 	let nowMs = $state(clock());
 	const startedAtMs = untrack(() => resumeFrom?.startedAtMs ?? Date.now());
-	let activeMs = untrack(() => resumeFrom?.activeMs ?? 0);
+	let activeMs = $state(untrack(() => resumeFrom?.activeMs ?? 0));
 	let sampleMs = untrack(() => nowMs);
 	let savedMs = untrack(() => nowMs);
 	let confirmEnd = $state(false);
+	let confirmDiscard = $state(false);
 	let heldForDialog = false;
+	/// The run is over for this player: logged or thrown away.
 	let finished = false;
+	/// The summary is up, after the last step or from End session. Nothing is
+	/// logged until Save session.
+	let summary = $state<'complete' | 'early' | null>(null);
+	let saving = $state(false);
+	let summaryHeading = $state<HTMLHeadingElement | null>(null);
 
 	let runnerEl = $state<HTMLDivElement | null>(null);
 	let prevFocus: HTMLElement | null = null;
@@ -113,7 +141,6 @@
 	const phase = $derived(pacing.phase);
 	const shownPhase = $derived(phase === 'paused' ? pacing.pausedFrom : phase);
 	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
-	const stepRemainingS = $derived(shownPhase === 'running' ? remainingS : null);
 	// Spoken once per phase change by the always-mounted status region; the
 	// countdown itself is a silent role="timer" (decisions § 736).
 	const leadInLabel = $derived(
@@ -123,6 +150,56 @@
 				? m('session.run.getReady')
 				: ''
 	);
+	const progress = $derived(
+		sessionProgress(outline, steps, pacing.outcomes, summary === null ? currentIndex : null)
+	);
+	/// The same counts with nothing current, for the choice to end here.
+	const soFar = $derived(sessionProgress(outline, steps, pacing.outcomes, null));
+	const stripLabel = $derived(
+		[
+			summary === null
+				? m('session.run.progressAria', {
+						index: progress.currentNumber,
+						total: progress.total,
+						done: progress.done,
+						skipped: progress.skipped
+					})
+				: m('session.run.summaryAria', {
+						done: progress.done,
+						skipped: progress.skipped,
+						left: progress.notReached
+					}),
+			progress.partial > 0 ? m('session.run.partialAria', { n: progress.partial }) : ''
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
+	const menuItems = $derived<ActionMenuItem[]>([
+		{
+			id: 'restart',
+			label: m('session.run.restart'),
+			description: m('session.run.restartHint'),
+			icon: 'replay',
+			onSelect: () => tap('restart'),
+			testid: 'session-restart'
+		},
+		{
+			id: 'back',
+			label: m('session.run.back'),
+			description: m('session.run.backHint'),
+			icon: 'undo',
+			onSelect: () => tap('back'),
+			testid: 'session-back'
+		},
+		{
+			id: 'end',
+			label: m('session.run.abandon'),
+			description: m('session.run.endHint'),
+			icon: 'close',
+			onSelect: askEnd,
+			testid: 'session-end'
+		}
+	]);
 	const canPause = $derived(
 		phase === 'paused' ||
 			phase === 'lead_in' ||
@@ -134,6 +211,7 @@
 	// which places each phase boundary exactly, so a throttled background tab
 	// can't stretch or shorten a step.
 	const ticker = setInterval(() => {
+		if (summary !== null) return;
 		try {
 			const before = pacing;
 			advance(clock());
@@ -188,16 +266,34 @@
 	}
 
 	$effect(() => {
-		if (pacing.phase === 'done' && !finished) {
-			finished = true;
-			clearInterval(ticker);
-			finish();
-		}
+		if (pacing.phase === 'done' && !finished && summary === null) void showSummary('complete');
 	});
 
-	function finish() {
+	async function showSummary(kind: 'complete' | 'early') {
+		confirmEnd = false;
+		summary = kind;
+		await tick();
+		summaryHeading?.focus();
+	}
+
+	/// Back from an early summary: the time spent reading it is not counted.
+	function returnToRun() {
+		summary = null;
+		nowMs = clock();
+		sampleMs = nowMs;
+		keepGoing();
+		runnerEl?.focus();
+	}
+
+	/// The host logs the session and closes the player, whether or not the
+	/// save lands: a failed one is retried from the plan page.
+	async function save() {
+		if (saving) return;
+		saving = true;
+		finished = true;
 		const results = resumeResults(steps, pacing.outcomes);
-		onfinish(results, computeSessionAdherence(steps, results), measured(), startedAtMs);
+		if (summary === 'early') await onendearly(results, measured(), startedAtMs);
+		else onfinish(results, computeSessionAdherence(steps, results), measured(), startedAtMs);
 	}
 
 	const measured = () =>
@@ -215,7 +311,7 @@
 	// Held while the dialog is up: a step running out behind it would log
 	// time nobody spent.
 	function askEnd() {
-		if (confirmEnd || finished) return;
+		if (confirmEnd || finished || summary !== null) return;
 		if (canPause && phase !== 'paused') {
 			togglePauseUnguarded();
 			heldForDialog = pacing.phase === 'paused';
@@ -229,16 +325,11 @@
 		heldForDialog = false;
 	}
 
-	async function endEarly() {
-		finished = true;
-		clearInterval(ticker);
-		await onendearly(resumeResults(steps, pacing.outcomes), measured(), startedAtMs);
-	}
-
 	function discard() {
 		finished = true;
 		clearInterval(ticker);
 		confirmEnd = false;
+		confirmDiscard = false;
 		oncancel();
 	}
 
@@ -248,7 +339,7 @@
 	// record is written the moment the page is hidden or unloaded.
 	$effect(() => {
 		const saveNow = () => {
-			if (finished) return;
+			if (finished || summary !== null) return;
 			advance(clock());
 			report();
 		};
@@ -275,10 +366,14 @@
 		const onKey = (e: KeyboardEvent) => {
 			// While the end dialog is open its own Modal owns focus + Escape;
 			// stand down so the two traps don't fight over the active element.
-			if (confirmEnd) return;
+			if (confirmEnd || confirmDiscard) return;
 			if (e.key === 'Escape') {
+				// An open menu takes Escape itself.
+				if (runnerEl?.querySelector('[role="menu"]')) return;
 				e.stopPropagation();
-				askEnd();
+				if (summary === 'early') returnToRun();
+				else if (summary === 'complete') confirmDiscard = true;
+				else askEnd();
 				return;
 			}
 			if (e.key !== 'Tab' || !runnerEl) return;
@@ -307,12 +402,13 @@
 				first.focus();
 			}
 		};
-		window.addEventListener('keydown', onKey);
+		// Captured, so it still sees an open menu that is about to close.
+		window.addEventListener('keydown', onKey, true);
 
 		queueMicrotask(() => runnerEl?.focus());
 
 		return () => {
-			window.removeEventListener('keydown', onKey);
+			window.removeEventListener('keydown', onKey, true);
 			document.body.style.overflow = prevOverflow;
 			if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus();
 		};
@@ -330,60 +426,113 @@
 >
 	<div class="runner-body">
 		<span class="visually-hidden" role="status" data-testid="session-phase-status">{leadInLabel}</span>
-		{#if current}
-			<SessionExecutionBand
-				step={current}
-				next={currentIndex + 1 < steps.length ? steps[currentIndex + 1] : null}
-				index={currentIndex}
-				total={steps.length}
-				remainingS={stepRemainingS}
-				waiting={shownPhase === 'waiting'}
-				onDone={() => tap('done')}
-				onSkip={() => tap('skip')}
-				onEnd={askEnd}
-			/>
-
-			{#if shownPhase === 'waiting'}
-				<button
-					type="button"
-					class="btn btn-primary start-step"
-					onclick={() => tap('start')}
-					data-testid="session-start-step"
-				>
-					{m('session.run.startStep')}
-				</button>
-			{:else if shownPhase === 'lead_in' || shownPhase === 'switching'}
-				<div class="lead-in" role="timer" data-testid="session-lead-in" data-phase={shownPhase}>
-					<p class="lead-in-label">{leadInLabel}</p>
-					<p class="lead-in-count" data-testid="session-lead-in-count">{remainingS}</p>
-				</div>
-			{/if}
-
-			<div class="transport">
-				<button type="button" class="btn btn-secondary" onclick={() => tap('back')} data-testid="session-back">
-					{m('session.run.back')}
-				</button>
-				<button type="button" class="btn btn-secondary" onclick={() => tap('restart')} data-testid="session-restart">
-					{m('session.run.restart')}
-				</button>
-				{#if canPause}
-					<button type="button" class="btn btn-secondary" onclick={() => tap('pause')} data-testid="session-pause">
-						{phase === 'paused' ? m('session.run.resume') : m('session.run.pause')}
+		{#if summary !== null}
+			<header class="bar">
+				{#if summary === 'early'}
+					<button
+						type="button"
+						class="bar-btn"
+						aria-label={m('session.run.keepGoing')}
+						title={m('session.run.keepGoing')}
+						onclick={returnToRun}
+						data-testid="session-summary-back"
+					>
+						<span class="material-symbols" aria-hidden="true">arrow_back</span>
 					</button>
 				{/if}
+				<h2 class="summary-title" tabindex="-1" bind:this={summaryHeading}>
+					{progress.done === progress.total
+						? m('session.run.complete')
+						: m('session.run.statusPartial')}
+				</h2>
+			</header>
+		{:else}
+			<header class="bar">
+				<button
+					type="button"
+					class="bar-btn"
+					aria-label={m('session.run.abandon')}
+					title={m('session.run.abandon')}
+					onclick={askEnd}
+					data-testid="session-abandon"
+				>
+					<span class="material-symbols" aria-hidden="true">close</span>
+				</button>
+				<p class="count" data-testid="session-movement-count">
+					{m('session.run.movementCount', {
+						index: progress.currentNumber,
+						total: progress.total
+					})}
+				</p>
+				<ActionMenu
+					items={menuItems}
+					label={m('session.run.menu')}
+					icon="more_vert"
+					buttonClass="bar-btn"
+					iconOnly
+					testid="session-menu"
+				/>
+			</header>
+		{/if}
+		<div class="strip"><SessionProgressStrip {progress} label={stripLabel} /></div>
+
+		{#if summary !== null}
+			<SessionSummary
+				{progress}
+				activeS={measured() ?? 0}
+				plannedS={steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0}
+				{checkinScore}
+			/>
+			<div class="summary-actions">
+				<button
+					type="button"
+					class="btn btn-outline"
+					onclick={() => (confirmDiscard = true)}
+					disabled={saving}
+					data-testid="session-summary-discard"
+				>
+					{m('session.run.discardConfirm')}
+				</button>
+				<button
+					type="button"
+					class="btn btn-primary"
+					onclick={save}
+					disabled={saving}
+					data-testid="session-summary-save"
+				>
+					{m('session.run.save')}
+				</button>
 			</div>
+		{:else if current}
+			<SessionExecutionBand
+				step={current}
+				next={steps[currentIndex + 1] ?? null}
+				afterNext={steps[currentIndex + 2] ?? null}
+				index={currentIndex}
+				phase={shownPhase ?? 'running'}
+				paused={phase === 'paused'}
+				{remainingS}
+				{canPause}
+				{demonstration}
+				onStart={() => tap('start')}
+				onDone={() => tap('done')}
+				onSkip={() => tap('skip')}
+				onPause={() => tap('pause')}
+			/>
 		{/if}
 	</div>
 </div>
 
 <ConfirmDialog
 	open={confirmEnd}
-	title={canSave ? m('session.run.endTitle') : m('session.run.discardTitle')}
-	message={canSave ? m('session.run.endBody') : m('session.run.discardBody')}
-	cancelLabel={m('session.run.resume')}
-	confirmLabel={canSave ? m('session.resume.savePartial') : m('session.run.discardConfirm')}
+	title={m('session.run.endTitle')}
+	message={canSave
+		? m('session.run.endBody', { done: soFar.done + soFar.partial, total: soFar.total })
+		: m('session.run.nothingDone')}
+	cancelLabel={m('session.run.keepGoing')}
+	confirmLabel={canSave ? m('session.run.reviewAndSave') : m('session.run.discardConfirm')}
 	danger={!canSave}
-	onconfirm={canSave ? endEarly : discard}
+	onconfirm={canSave ? () => showSummary('early') : discard}
 	altLabel={canSave ? m('session.run.discardConfirm') : undefined}
 	altDanger
 	onalt={discard}
@@ -391,47 +540,86 @@
 	data-testid="session-abandon-dialog"
 />
 
+<ConfirmDialog
+	open={confirmDiscard}
+	title={m('session.run.discardTitle')}
+	message={m('session.run.discardBody')}
+	confirmLabel={m('session.run.discardConfirm')}
+	danger
+	onconfirm={discard}
+	oncancel={() => (confirmDiscard = false)}
+	data-testid="session-discard-dialog"
+/>
+
 <style>
 	.runner-overlay {
 		position: fixed;
 		inset: 0;
 		z-index: 50;
-		background: var(--color-bg);
 		display: flex;
-		align-items: center;
 		justify-content: center;
-		padding: var(--space-xl);
+		background: var(--color-bg);
+	}
+	.runner-overlay:focus:not(:focus-visible) {
+		outline: none;
 	}
 	.runner-body {
 		display: flex;
 		flex-direction: column;
-		align-items: center;
-		gap: var(--space-lg);
 		width: 100%;
 		max-width: 36rem;
+		height: 100%;
 	}
-	.transport {
+	.bar {
 		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-sm);
-		justify-content: center;
-	}
-	.start-step {
-		min-width: 12rem;
+		align-items: center;
+		gap: var(--space-xs);
 		min-height: 3.5rem;
-		font-size: 1.25rem;
+		padding: var(--space-xs) var(--space-sm);
 	}
-	.lead-in {
+	.bar :global(.bar-btn) {
+		display: grid;
+		place-items: center;
+		width: var(--tap-target-min);
+		height: var(--tap-target-min);
+		padding: 0;
+		border: none;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--color-text);
+		cursor: pointer;
+	}
+	.bar :global(.bar-btn:hover) {
+		background: var(--color-bg-tertiary);
+	}
+	.bar :global(.bar-btn:focus-visible) {
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
+	}
+	.count {
+		flex: 1;
+		margin: 0;
+		font-weight: 700;
 		text-align: center;
 	}
-	.lead-in-label {
+	.summary-title {
 		margin: 0;
-		color: var(--color-text-secondary);
+		padding: 0 var(--space-sm);
+		font-size: 1.3rem;
 	}
-	.lead-in-count {
-		margin: 0;
-		font-size: 3rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
+	.strip {
+		padding: 0 var(--space-md);
+	}
+	.summary-actions {
+		display: flex;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
+		border-top: 1px solid var(--color-border);
+	}
+	.summary-actions .btn {
+		min-height: 3.25rem;
+	}
+	.summary-actions .btn-primary {
+		flex: 1;
 	}
 </style>

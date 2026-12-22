@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 import { readRow, readRows } from '../fixtures/db-read';
 
 /**
@@ -130,7 +130,7 @@ test('a consenting runner is asked, sees last time, and the score is logged', as
 		const runner = page.getByTestId('session-runner');
 		await expect(runner).toBeVisible();
 		await pressDone(runner);
-		await expect(runner).toBeHidden({ timeout: 10_000 });
+		await saveSession(runner);
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
 		const logged = await readRow(
@@ -165,7 +165,7 @@ test('a runner without health-data consent is never asked and nothing is stored'
 		await expect(runner).toBeVisible();
 		await expect(page.getByTestId('session-checkin')).toHaveCount(0);
 		await pressDone(runner);
-		await expect(runner).toBeHidden({ timeout: 10_000 });
+		await saveSession(runner);
 
 		const workout = await loggedWorkout(withheld.id, plan.id);
 		expect(workout.metadata).not.toHaveProperty('session_checkin');

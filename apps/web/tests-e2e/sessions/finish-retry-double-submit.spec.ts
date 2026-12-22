@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * /sessions/[id] — the "couldn't save your session" retry must log the session
@@ -95,6 +95,7 @@ test.describe('/sessions/[id] — save-retry double submit', () => {
 		await page.getByTestId('session-start').click();
 		await expect(page.getByTestId('session-runner')).toBeVisible();
 		await pressDone(page.getByTestId('session-runner'));
+		await saveSession(page.getByTestId('session-runner'));
 
 		const banner = page.getByTestId('session-save-failed');
 		await expect(banner).toBeVisible({ timeout: 10_000 });

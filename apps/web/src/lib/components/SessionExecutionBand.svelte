@@ -1,168 +1,296 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import type { PacingPhase } from '#lib/social/session_pacing.ts';
 	import type { SessionStep } from '#lib/social/session_steps.ts';
-	import { sessionStepLabel, sessionStepName } from '#lib/social/session_step_label.ts';
+	import { sessionAmount } from '#lib/social/session_step_label.ts';
 
 	interface Props {
 		step: SessionStep;
-		/** The step after this one, previewed while a rest runs. */
 		next?: SessionStep | null;
+		/** The step after `next`: what a coming rest leads to. */
+		afterNext?: SessionStep | null;
 		index: number;
-		total: number;
+		/** The phase on screen: while paused, the one the pause froze. */
+		phase: PacingPhase;
+		paused?: boolean;
+		/** Seconds left on whatever is counting, else null. */
 		remainingS: number | null;
-		/** The step waits on Start: its length shows, and Done does not. */
-		waiting?: boolean;
+		canPause?: boolean;
+		/** Shows how a movement goes, above its name. The player is laid out to
+		    look right without one. */
+		demonstration?: Snippet<[SessionStep]>;
+		onStart: () => void;
 		onDone: () => void;
 		onSkip: () => void;
-		onEnd: () => void;
+		onPause: () => void;
 	}
 
-	let { step, next = null, index, total, remainingS, waiting = false, onDone, onSkip, onEnd }: Props = $props();
+	let {
+		step,
+		next = null,
+		afterNext = null,
+		index,
+		phase,
+		paused = false,
+		remainingS,
+		canPause = false,
+		demonstration,
+		onStart,
+		onDone,
+		onSkip,
+		onPause
+	}: Props = $props();
 
+	const isRest = $derived(step.kind === 'rest');
+	const counting = $derived(phase === 'lead_in' || phase === 'switching');
 	const isTimed = $derived(step.kind !== 'reps' && (step.durationS ?? 0) > 0);
+	const waiting = $derived(phase === 'waiting');
 
-	const movementName = $derived(sessionStepName(m, step));
+	const nameOf = (s: SessionStep) => s.movementName || m('session.rest');
+	const sideOf = (s: SessionStep) =>
+		s.side === 'left' ? m('session.run.leftSide') : s.side === 'right' ? m('session.run.rightSide') : '';
+	const amountOf = (s: SessionStep) => sessionAmount(m, { ...s, perSide: false });
+
+	const pill = $derived.by((): { icon: string; label: string; tone: string } => {
+		if (paused) return { icon: 'pause', label: m('session.run.paused'), tone: '' };
+		if (waiting) return { icon: 'pause', label: m('session.run.ready'), tone: '' };
+		if (phase === 'lead_in') return { icon: 'timer', label: m('session.run.getReady'), tone: 'go' };
+		if (phase === 'switching') {
+			return { icon: 'swap_horiz', label: m('session.run.switchSides'), tone: 'switch' };
+		}
+		if (isRest) return { icon: 'hourglass_empty', label: m('session.rest'), tone: 'rest' };
+		return {
+			icon: 'play_arrow',
+			label: step.kind === 'hold' ? m('session.run.hold') : m('session.run.go'),
+			tone: 'go'
+		};
+	});
+
+	/// The one number on screen: what is counting down, or how much of the
+	/// movement there is to do before it starts.
+	const clock = $derived.by((): { value: number; unit: string; testid: string } | null => {
+		if (step.kind === 'reps') {
+			const n = step.reps ?? 0;
+			return n > 0 ? { value: n, unit: m('session.run.repsUnit', { n }), testid: 'session-target' } : null;
+		}
+		const value = remainingS ?? (isTimed ? step.durationS : null);
+		if (value === null) return null;
+		return {
+			value,
+			unit: m('session.run.secondsUnit', { n: value }),
+			testid: counting ? 'session-lead-in-count' : waiting ? 'session-target' : 'session-remaining'
+		};
+	});
 
 	// It ends this movement, not the workout, so it says which.
 	const doneLabel = $derived(
-		index + 1 === total
-			? m('session.run.finish')
-			: step.kind === 'rest'
-				? m('session.run.endRest')
-				: m('session.run.done')
+		!next ? m('session.run.finish') : isRest ? m('session.run.endRest') : m('session.run.done')
 	);
 
-	const progress = $derived.by(() => {
-		if (!isTimed || remainingS === null) return 0;
-		const total = step.durationS ?? 0;
-		if (total <= 0) return 1;
-		return Math.min(1, Math.max(0, (total - remainingS) / total));
+	const nextLine = $derived.by(() => {
+		if (!next) return m('session.run.summary');
+		// The number and its unit stay on one line.
+		const amount = amountOf(next).replaceAll(' ', '\u00a0');
+		const parts = [nameOf(next), sideOf(next), amount];
+		if (next.kind === 'rest' && afterNext) {
+			parts.push(m('session.run.then', { step: nameOf(afterNext) }));
+		}
+		return parts.filter(Boolean).join(' · ');
 	});
 </script>
 
 <div class="band" data-testid="session-execution-band" data-step={index}>
-	<p class="counter">{m('session.run.stepCount', { index: index + 1, total })}</p>
-	{#if step.roundCount > 1}
-		<p class="counter" data-testid="session-round">
-			{m('session.run.round', { round: step.round, total: step.roundCount })}
-		</p>
-	{/if}
-	<h2 class="movement" data-testid="session-step-name">{movementName}</h2>
-
-	{#if isTimed && remainingS !== null}
-		<div
-			class="countdown"
-			role="timer"
-			aria-live="off"
-			aria-label={m('session.run.remaining', { seconds: remainingS })}
-		>
-			<span class="remaining" data-testid="session-remaining">{remainingS}</span>
-			<div class="bar" aria-hidden="true">
-				<div class="bar-fill" style="width: {progress * 100}%"></div>
+	<div class="scroll">
+		{#if demonstration}
+			<div class="figure" data-testid="session-demonstration">
+				{@render demonstration(isRest && next ? next : step)}
 			</div>
-		</div>
-	{:else if isTimed}
-		<p class="target" data-testid="session-target">
-			{m('session.run.remaining', { seconds: step.durationS ?? 0 })}
+		{/if}
+		<h2 class="movement" data-testid="session-step-name">{nameOf(step)}</h2>
+		{#if step.side}
+			<p class="under" data-testid="session-side">{sideOf(step)}</p>
+		{/if}
+		{#if isRest && next}
+			<p class="under">{m('session.run.then', { step: nameOf(next) })}</p>
+		{/if}
+		{#if step.roundCount > 1}
+			<p class="round" data-testid="session-round">
+				{m('session.run.round', { round: step.round, total: step.roundCount })}
+			</p>
+		{/if}
+
+		<p class="phase {paused ? '' : pill.tone}" data-testid="session-phase">
+			<span class="material-symbols" aria-hidden="true">{pill.icon}</span>{pill.label}
 		</p>
-	{/if}
 
-	{#if step.kind === 'rest' && next}
-		<p class="next" data-testid="session-next">
-			{m('session.run.next', { step: sessionStepLabel(m, next) })}
-		</p>
-	{/if}
+		{#if clock}
+			<div
+				class="clock"
+				role={waiting || step.kind === 'reps' ? undefined : 'timer'}
+				aria-live="off"
+				data-phase={phase}
+				data-testid={counting ? 'session-lead-in' : 'session-clock'}
+			>
+				<span class="value" data-testid={clock.testid}>{clock.value}</span>
+				<span class="unit">{clock.unit}</span>
+			</div>
+		{/if}
 
-	{#if step.cue}
-		<p class="cue">{step.cue}</p>
-	{/if}
-	{#if step.tempo}
-		<p class="tempo">{step.tempo}</p>
-	{/if}
+		{#if step.cue}<p class="cue">{step.cue}</p>{/if}
+		{#if step.tempo}<p class="cue">{step.tempo}</p>{/if}
 
-	<div class="actions">
-		<!-- Start is the one filled button while the step waits; a Done before
-		     it has run would only record a skip. -->
-		{#if !waiting}
-			<button type="button" class="btn btn-primary" onclick={onDone} data-testid="session-done">
-				{doneLabel}
+		{#if canPause}
+			<button type="button" class="btn btn-outline pause" onclick={onPause} data-testid="session-pause">
+				{paused ? m('session.run.resume') : m('session.run.pause')}
 			</button>
 		{/if}
-		<button type="button" class="btn btn-secondary" onclick={onSkip} data-testid="session-skip">
-			{m('session.run.skip')}
-		</button>
-		<button type="button" class="btn btn-secondary" onclick={onEnd} data-testid="session-abandon">
-			{m('session.run.abandon')}
-		</button>
+	</div>
+
+	<div class="controls">
+		<div class="actions">
+			<!-- Start is the one filled button while the step waits; a Done before
+			     it has run would only record a skip. -->
+			{#if waiting}
+				<button type="button" class="btn btn-primary" onclick={onStart} data-testid="session-start-step">
+					{m('session.run.startStep')}
+				</button>
+			{:else}
+				<button type="button" class="btn btn-primary" onclick={onDone} data-testid="session-done">
+					{doneLabel}
+				</button>
+			{/if}
+			{#if !isRest}
+				<button type="button" class="btn btn-outline" onclick={onSkip} data-testid="session-skip">
+					{m('session.run.skip')}
+				</button>
+			{/if}
+		</div>
+		<div class="next" data-testid="session-next">
+			<span class="material-symbols" aria-hidden="true">skip_next</span>
+			<span><small>{m('session.run.nextLabel')}</small>{nextLine}</span>
+		</div>
 	</div>
 </div>
 
 <style>
 	.band {
 		display: flex;
+		flex: 1;
+		flex-direction: column;
+		width: 100%;
+		min-height: 0;
+	}
+	/* Centred while it fits, scrolling when it does not. */
+	.scroll {
+		display: flex;
+		flex: 1;
 		flex-direction: column;
 		align-items: center;
-		gap: var(--space-md);
+		gap: var(--space-sm);
+		min-height: 0;
+		padding: var(--space-md) var(--space-md);
+		overflow-y: auto;
 		text-align: center;
 	}
-	.counter {
-		color: var(--color-text-secondary);
-		font-size: 0.85rem;
-		margin: 0;
+	.scroll::before,
+	.scroll::after {
+		content: '';
+		margin: auto;
+	}
+	.figure {
+		display: grid;
+		place-items: center;
+		width: 100%;
+		max-height: 13rem;
 	}
 	.movement {
 		margin: 0;
 		font-size: 1.6rem;
+		line-height: 1.2;
+		overflow-wrap: anywhere;
 	}
-	.countdown {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: var(--space-sm);
-		width: 100%;
-		max-width: 22rem;
-	}
-	.remaining {
-		font-size: 3rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-	.bar {
-		width: 100%;
-		height: 0.5rem;
-		border-radius: var(--radius-md);
-		background: var(--color-fill-subtle);
-		overflow: hidden;
-	}
-	.bar-fill {
-		height: 100%;
-		background: var(--color-primary);
-		transition: width 0.25s linear;
-	}
-	.target {
+	.under,
+	.round,
+	.cue {
 		margin: 0;
-		font-weight: 600;
 		color: var(--color-text-secondary);
-		font-variant-numeric: tabular-nums;
 	}
-	.next {
-		margin: 0;
-		font-weight: 600;
+	.under {
+		font-size: 1.125rem;
 	}
 	.cue {
-		color: var(--color-text-secondary);
-		margin: 0;
 		max-width: 28rem;
 	}
-	.tempo {
+	.phase {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-sm);
+		margin: var(--space-xs) 0 0;
+		padding: var(--space-xs) var(--space-md);
+		border: 1.5px solid var(--color-border);
+		border-radius: 999px;
+		font-size: 1.125rem;
+		font-weight: 700;
+	}
+	.phase.go {
+		border-color: var(--color-primary);
+		background: var(--color-primary-light);
+	}
+	.phase.rest {
+		background: var(--color-bg-tertiary);
+	}
+	.phase.switch {
+		border-color: var(--color-text);
+		background: var(--color-text);
+		color: var(--color-bg);
+	}
+	.clock {
+		display: flex;
+		flex-direction: column;
+	}
+	.value {
+		font-size: 5rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+		line-height: 1.05;
+	}
+	.unit {
 		color: var(--color-text-secondary);
-		font-size: 0.85rem;
-		margin: 0;
+	}
+	.pause {
+		min-height: var(--tap-target-min);
+		margin-top: var(--space-xs);
+	}
+	.controls {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
 	}
 	.actions {
 		display: flex;
 		gap: var(--space-sm);
-		flex-wrap: wrap;
-		justify-content: center;
+	}
+	.actions .btn {
+		min-height: 3.6rem;
+		font-size: 1.15rem;
+	}
+	.actions .btn-primary {
+		flex: 1;
+	}
+	.next {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		font-size: 0.95rem;
+	}
+	.next small {
+		display: block;
+		color: var(--color-text-secondary);
+		font-size: 0.875rem;
 	}
 </style>
