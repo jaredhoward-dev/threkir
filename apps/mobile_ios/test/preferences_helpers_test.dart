@@ -4,38 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/preferences.dart';
 
 void main() {
-  group('runIsPrimaryLogAction', () {
-    test('a pure runner gets the one-tap run start with no preference set', () {
-      expect(
-        runIsPrimaryLogAction(
-            keepRunPrimary: false, gymShown: false, nutritionShown: false),
-        isTrue,
-        reason: 'the fan has nothing to choose between, so it is pure cost',
-      );
-    });
-
-    test('either other modality being shown brings the fan back', () {
-      expect(
-        runIsPrimaryLogAction(
-            keepRunPrimary: false, gymShown: true, nutritionShown: false),
-        isFalse,
-      );
-      expect(
-        runIsPrimaryLogAction(
-            keepRunPrimary: false, gymShown: false, nutritionShown: true),
-        isFalse,
-      );
-    });
-
-    test('the explicit preference pins the run start over the data', () {
-      expect(
-        runIsPrimaryLogAction(
-            keepRunPrimary: true, gymShown: true, nutritionShown: true),
-        isTrue,
-      );
-    });
-  });
-
   group('modalityShown', () {
     test('unset: hidden for a runner with no data, shown once there is some',
         () {

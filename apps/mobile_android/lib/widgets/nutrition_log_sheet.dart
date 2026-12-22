@@ -1,13 +1,23 @@
 import 'dart:async';
 
+import 'package:core_models/core_models.dart' show FoodEntry;
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:ui_kit/ui_kit.dart'
-    show FieldColumn, FieldPair, ListCard, PageHeading;
+    show
+        AppSpace,
+        FieldColumn,
+        FieldPair,
+        ListCard,
+        PageHeading,
+        SectionHeader;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../a11y_announce.dart';
+import '../auth_error.dart' show friendlyError;
 import '../diary_day.dart';
 import '../food_composer.dart';
 import '../food_search.dart';
@@ -16,13 +26,46 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../local_food_store.dart';
 import '../nutrition_totals.dart';
+import '../offline_sync_store.dart' show SyncState;
 import '../typed_decimal.dart';
+import 'confirm_destructive.dart';
 import 'full_screen_form.dart';
 import '../screen_names.dart';
 
-/// Open the nutrition log composer as a fullscreen dialog. Resolves `true`
-/// when a food entry was logged (so the caller can kick a sync), null when
-/// the user backed out.
+/// A saved meal or recipe the composer offers under the recent foods.
+///
+/// [onLog] writes the entries to the composer's own [LocalFoodStore] and
+/// resolves false when it could not; the composer says what was added, offers
+/// the undo and leaves the sync to its caller. [onDelete] runs after the
+/// composer has confirmed, and throws when the delete failed.
+class SavedFoodOption {
+  const SavedFoodOption({
+    required this.name,
+    required this.detail,
+    required this.isRecipe,
+    required this.onLog,
+    this.kcal,
+    this.onDelete,
+  });
+
+  final String name;
+  final String detail;
+  final double? kcal;
+  final bool isRecipe;
+  final Future<bool> Function(String slot, DateTime startedAt) onLog;
+  final Future<void> Function()? onDelete;
+}
+
+String _slotLabel(AppLocalizations l10n, String slot) => switch (slot) {
+      'breakfast' => l10n.nutritionSlotBreakfast,
+      'lunch' => l10n.nutritionSlotLunch,
+      'dinner' => l10n.nutritionSlotDinner,
+      _ => l10n.nutritionSlotSnack,
+    };
+
+/// Open the nutrition log composer as a fullscreen dialog. It stays open after
+/// each food, and resolves `true` once it closes, by any way out, if anything
+/// was logged (so the caller can kick a sync); null otherwise.
 ///
 /// Flutter twin of web `/nutrition/log`: search Open Food Facts -> tap a
 /// result -> confirm portion, with manual macro entry as the no-match
@@ -32,27 +75,45 @@ import '../screen_names.dart';
 /// stamped inside that day rather than at now, so a forgotten yesterday can be
 /// back-filled. Null (the quick-log entry points, which are always about today)
 /// stamps now.
+///
+/// [initialSlot] opens the form on one meal, named in its title; without it
+/// the meal is a field, preset from the clock. [recentFor] lists the foods to
+/// offer for a meal in one tap, and [saved] the saved meals and recipes.
 Future<bool?> showNutritionLogSheet({
   required BuildContext context,
   required LocalFoodStore store,
   String? diaryDate,
-}) {
+  String? initialSlot,
+  List<FoodEntry> Function(String slot)? recentFor,
+  List<SavedFoodOption> saved = const [],
+}) async {
   final l10n = AppLocalizations.of(context);
   final formKey = GlobalKey<_NutritionLogSheetState>();
   final day = diaryDate == null ? null : diaryWindow(diaryDate)?.start;
-  final title = day == null || isDiaryToday(diaryDate!, DateTime.now())
-      ? l10n.nutritionLogTitle
-      : l10n.nutritionDayLogHeadingFor(
-          formatDateMed(day, localeToTag(Localizations.localeOf(context))));
-  return showFullScreenForm<bool>(
+  final title = initialSlot != null
+      ? l10n.nutritionAddToMeal(_slotLabel(l10n, initialSlot))
+      : day == null || isDiaryToday(diaryDate!, DateTime.now())
+          ? l10n.nutritionLogTitle
+          : l10n.nutritionDayLogHeadingFor(formatDateMed(
+              day, localeToTag(Localizations.localeOf(context))));
+  var added = false;
+  await showFullScreenForm<void>(
     context,
     name: ScreenName.nutritionLog,
     title: title,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
-    builder: (ctx) =>
-        NutritionLogSheet(key: formKey, store: store, diaryDate: diaryDate),
+    builder: (ctx) => NutritionLogSheet(
+      key: formKey,
+      store: store,
+      diaryDate: diaryDate,
+      initialSlot: initialSlot,
+      recentFor: recentFor,
+      saved: saved,
+      onAdded: () => added = true,
+    ),
   );
+  return added ? true : null;
 }
 
 /// Returns a raw scanned barcode string, or null if the scan was cancelled.
@@ -82,6 +143,17 @@ class NutritionLogSheet extends StatefulWidget {
 
   /// `YYYY-MM-DD` day the entry belongs to; null stamps now.
   final String? diaryDate;
+
+  /// The meal the form is for; null asks, starting from the clock.
+  final String? initialSlot;
+
+  /// The foods to offer for a meal in one tap, best first.
+  final List<FoodEntry> Function(String slot)? recentFor;
+
+  final List<SavedFoodOption> saved;
+
+  /// Called on every write to [store].
+  final VoidCallback? onAdded;
   const NutritionLogSheet({
     super.key,
     required this.store,
@@ -89,6 +161,10 @@ class NutritionLogSheet extends StatefulWidget {
     this.scanner,
     this.usdaApiKey,
     this.diaryDate,
+    this.initialSlot,
+    this.recentFor,
+    this.saved = const [],
+    this.onAdded,
   });
 
   @override
@@ -103,8 +179,11 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   /// unprompted dropdown away from being filed in the morning.
   late String _mealSlot;
 
-  /// Distinct foods this runner has logged before, newest first. Read once —
-  /// the store cannot change under an open composer, and logging pops it.
+  /// Read once per meal, not per build: a list that reordered itself after
+  /// each add would put another food under the next tap.
+  late List<FoodEntry> _recent;
+  final _deleted = <SavedFoodOption>{};
+
   bool _searching = false;
   bool _searched = false;
   bool _searchFailed = false;
@@ -115,6 +194,15 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   bool _scanning = false;
   String? _scanError;
   String? _error;
+
+  int _addedCount = 0;
+  String? _message;
+  String? _lastItem;
+  List<String> _lastIds = const [];
+
+  /// Holds off the second tap of a double tap, which can land on a control
+  /// that has just moved under it (Done, or a row behind the portion dialog).
+  Timer? _settling;
 
   final _manualName = TextEditingController();
   final _manualKcal = TextEditingController();
@@ -127,13 +215,17 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   final _manualSatFat = TextEditingController();
   final _manualCholesterol = TextEditingController();
 
+  bool get _blocked => _saving || (_settling?.isActive ?? false);
+
   /// A save in flight; the form cannot be closed until it lands.
   bool get isBusy => _saving;
 
   // Only the manual-entry composer holds loseable work: a search query /
   // its results and the meal-slot pick are one tap to recreate, and a
   // search pick logs immediately through the portion dialog.
-  bool get isDirty => [
+  bool get isDirty => _manualFields.any((c) => c.text.trim().isNotEmpty);
+
+  List<TextEditingController> get _manualFields => [
         _manualName,
         _manualKcal,
         _manualProtein,
@@ -144,35 +236,46 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
         _manualSodium,
         _manualSatFat,
         _manualCholesterol,
-      ].any((c) => c.text.trim().isNotEmpty);
+      ];
 
   @override
   void initState() {
     super.initState();
-    _mealSlot = mealSlotForTime(
-        entryTimestampFor(widget.diaryDate ?? '', DateTime.now()));
+    _mealSlot = widget.initialSlot ?? mealSlotForTime(_startedAt());
+    _recent = _recentFoods();
   }
+
+  DateTime _startedAt() =>
+      entryTimestampFor(widget.diaryDate ?? '', DateTime.now());
+
+  List<FoodEntry> _recentFoods() =>
+      widget.recentFor?.call(_mealSlot) ?? const [];
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _settling?.cancel();
     _queryCtl.dispose();
-    _manualName.dispose();
-    _manualKcal.dispose();
-    _manualProtein.dispose();
-    _manualCarbs.dispose();
-    _manualFat.dispose();
-    _manualFiber.dispose();
-    _manualSugar.dispose();
-    _manualSodium.dispose();
-    _manualSatFat.dispose();
-    _manualCholesterol.dispose();
+    for (final c in _manualFields) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   void _onQuery(String _) {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 350), _runSearch);
+    setState(() {});
+  }
+
+  void _resetSearch() {
+    _debounce?.cancel();
+    _queryCtl.clear();
+    _results = const [];
+    _searching = false;
+    _searched = false;
+    _searchFailed = false;
+    _scanError = null;
   }
 
   Future<void> _runSearch() async {
@@ -180,6 +283,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     if (q.isEmpty) {
       setState(() {
         _results = const [];
+        _searching = false;
         _searched = false;
         _searchFailed = false;
       });
@@ -196,7 +300,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
         usdaApiKey: widget.usdaApiKey ?? _usdaKeyFromEnv(),
         lang: activeLocaleTag,
       );
-      if (!mounted) return;
+      if (!mounted || _queryCtl.text.trim() != q) return;
       setState(() {
         _results = res;
         _searching = false;
@@ -205,7 +309,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     } catch (_) {
       // Distinguish a failed search from a genuinely empty one so the user
       // sees a retry affordance, not a misleading "no matches".
-      if (!mounted) return;
+      if (!mounted || _queryCtl.text.trim() != q) return;
       setState(() {
         _results = const [];
         _searching = false;
@@ -262,6 +366,7 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
   }
 
   Future<void> _pick(FoodSearchResult r) async {
+    if (_blocked) return;
     final l10n = AppLocalizations.of(context);
     final grams = await showDialog<int>(
       context: context,
@@ -282,6 +387,49 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
       cholesterolMg: m.cholesterolMg?.toDouble(),
       productRef: '${r.source.name}:${r.code}',
     );
+  }
+
+  Future<void> _logRecent(FoodEntry e) => _add(e.itemName, () async {
+        await widget.store
+            .logAgain(e, startedAt: _startedAt(), mealSlot: _mealSlot);
+        return true;
+      });
+
+  Future<void> _logSaved(SavedFoodOption o) =>
+      _add(o.name, () => o.onLog(_mealSlot, _startedAt()));
+
+  Future<void> _deleteSaved(SavedFoodOption o) async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await confirmDestructive(
+      context,
+      title: o.isRecipe
+          ? l10n.nutritionDeleteRecipeTitle
+          : l10n.nutritionDeleteTemplateTitle,
+      body: o.isRecipe
+          ? l10n.nutritionDeleteRecipeMessage(o.name)
+          : l10n.nutritionDeleteTemplateMessage(o.name),
+      confirmLabel: o.isRecipe
+          ? l10n.nutritionDeleteRecipe
+          : l10n.nutritionDeleteTemplate,
+    );
+    if (!ok || !mounted) return;
+    setState(() {
+      _deleted.add(o);
+      _error = null;
+    });
+    try {
+      await o.onDelete!();
+    } catch (e) {
+      debugPrint('nutrition_log_sheet: saved delete failed: $e');
+      if (!mounted) return;
+      final reason = friendlyError(l10n, e);
+      setState(() {
+        _deleted.remove(o);
+        _error = o.isRecipe
+            ? l10n.nutritionRecipeDeleteFailed(reason)
+            : l10n.nutritionTemplateDeleteFailed(reason);
+      });
+    }
   }
 
   Future<void> _saveManual() async {
@@ -313,105 +461,237 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
     double? saturatedFatG,
     double? cholesterolMg,
     String? productRef,
-  }) async {
+  }) =>
+      _add(itemName, () async {
+        await widget.store.createLocal(
+          startedAt: _startedAt(),
+          itemName: itemName,
+          mealSlot: _mealSlot,
+          calories: calories,
+          proteinG: proteinG,
+          carbsG: carbsG,
+          fatG: fatG,
+          fiberG: fiberG,
+          sugarG: sugarG,
+          sodiumMg: sodiumMg,
+          saturatedFatG: saturatedFatG,
+          cholesterolMg: cholesterolMg,
+          productRef: productRef,
+        );
+        return true;
+      });
+
+  /// Runs [write] and keeps the ids it created, which is what Undo removes. A
+  /// saved meal writes several rows, and one that stops partway is taken back
+  /// so that trying again cannot log its first foods twice.
+  Future<void> _add(String name, Future<bool> Function() write) async {
+    if (_blocked) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _saving = true;
       _error = null;
     });
+    final store = widget.store;
+    final before = store.rowsById.keys.toSet();
+    final ids = <String>{};
+    void collect() {
+      for (final f in store.rowsById.values) {
+        if (f.syncState == SyncState.pendingCreate && !before.contains(f.id)) {
+          ids.add(f.id);
+        }
+      }
+    }
+
+    var ok = false;
+    store.addListener(collect);
     try {
-      final day = widget.diaryDate;
-      await widget.store.createLocal(
-        startedAt:
-            day == null ? DateTime.now() : entryTimestampFor(day, DateTime.now()),
-        itemName: itemName,
-        mealSlot: _mealSlot,
-        calories: calories,
-        proteinG: proteinG,
-        carbsG: carbsG,
-        fatG: fatG,
-        fiberG: fiberG,
-        sugarG: sugarG,
-        sodiumMg: sodiumMg,
-        saturatedFatG: saturatedFatG,
-        cholesterolMg: cholesterolMg,
-        productRef: productRef,
-      );
-      if (mounted) Navigator.of(context).pop(true);
+      ok = await write();
     } catch (e) {
       debugPrint('nutrition_log_sheet: save failed: $e');
-      if (mounted) {
-        setState(() {
-          _error = AppLocalizations.of(context).nutritionSaveFailed;
-          _saving = false;
-        });
-      }
     } finally {
-      if (mounted && _saving) setState(() => _saving = false);
+      store.removeListener(collect);
+      // A failed disk write leaves its row in memory without notifying.
+      collect();
     }
+    if (ids.isNotEmpty) widget.onAdded?.call();
+    if (!ok) {
+      try {
+        for (final id in ids) {
+          await store.deleteLocal(id);
+        }
+      } catch (e) {
+        debugPrint('nutrition_log_sheet: rollback failed: $e');
+      }
+    }
+    if (!mounted) return;
+    _settling = Timer(kDoubleTapTimeout, () {});
+    setState(() {
+      _saving = false;
+      if (!ok) {
+        _error = l10n.nutritionSaveFailed;
+        return;
+      }
+      _addedCount += ids.length;
+      _lastIds = ids.toList();
+      _lastItem = name;
+      _message = l10n.nutritionFoodAdded(name);
+      _manualOpen = false;
+      for (final c in _manualFields) {
+        c.clear();
+      }
+      _resetSearch();
+    });
+    announceForAccessibility(context, _error ?? _message!);
+  }
+
+  Future<void> _undo() async {
+    if (_blocked) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      for (final id in _lastIds) {
+        await widget.store.deleteLocal(id);
+      }
+    } catch (e) {
+      debugPrint('nutrition_log_sheet: undo failed: $e');
+      error = l10n.nutritionDeleteFailed(friendlyError(l10n, e));
+    }
+    if (!mounted) return;
+    _settling = Timer(kDoubleTapTimeout, () {});
+    setState(() {
+      _saving = false;
+      _error = error;
+      if (error != null) return;
+      _addedCount -= _lastIds.length;
+      _lastIds = const [];
+      _message = l10n.nutritionEntryRemoved(_lastItem!);
+    });
+    announceForAccessibility(context, _error ?? _message!);
+  }
+
+  void _done() {
+    if (_blocked) return;
+    Navigator.of(context).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // Picking a search result logs it at once; only a manual entry has a
-    // Save to press.
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final day = widget.initialSlot == null || widget.diaryDate == null
+        ? null
+        : diaryWindow(widget.diaryDate!)?.start;
+    // The bar and the keyboard share a small phone's height, and the field
+    // being typed in has to stay in view between them.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final browsing = _queryCtl.text.trim().isEmpty;
+    final saved = [
+      for (final o in widget.saved)
+        if (!_deleted.contains(o)) o,
+    ];
+    // A typed manual entry is the one thing here with a Save to press; every
+    // other way in logs at once, and leaves Done.
+    final EditorSave? save;
+    if (_manualOpen && (_message == null || isDirty)) {
+      save = EditorSave(
+        label: l10n.nutritionAdd,
+        busy: _saving,
+        onPressed: _manualName.text.trim().isEmpty ? null : _saveManual,
+      );
+    } else if (_message != null) {
+      save = EditorSave(
+        label: l10n.nutritionAddDone,
+        busy: _saving,
+        onPressed: _done,
+      );
+    } else {
+      save = null;
+    }
     return FullScreenFormBody(
-      save: _manualOpen
-          ? EditorSave(
-              label: l10n.nutritionAdd,
-              busy: _saving,
-              onPressed:
-                  _manualName.text.trim().isEmpty ? null : _saveManual,
-            )
-          : null,
+      save: save,
+      secondary: _lastIds.isEmpty
+          ? null
+          : TextButton(
+              onPressed: _saving ? null : _undo,
+              child: Text(l10n.undoAction),
+            ),
+      status: _error == null && _message == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_error case final error?)
+                  Text(
+                    error,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(color: theme.colorScheme.error),
+                  )
+                else
+                  Text(
+                    _message!,
+                    maxLines: typing ? 1 : 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                if (_addedCount > 0 && !typing)
+                  Text(l10n.nutritionAddedCount(_addedCount), style: muted),
+              ],
+            ),
       children: [
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: _mealSlot,
-          decoration: InputDecoration(labelText: l10n.nutritionMealSlot),
-          items: [
-            for (final s in mealSlots)
-              DropdownMenuItem(value: s, child: Text(_slotLabel(l10n, s))),
-          ],
-          onChanged: (v) => setState(() => _mealSlot = v ?? _mealSlot),
-        ),
-        if (_error != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            _error!,
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _queryCtl,
-                onChanged: _onQuery,
-                decoration: InputDecoration(
-                  labelText: l10n.nutritionSearchHint,
-                  prefixIcon: const Icon(Icons.search),
+        FieldColumn(children: [
+          if (widget.initialSlot == null)
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _mealSlot,
+              decoration: InputDecoration(labelText: l10n.nutritionMealSlot),
+              items: [
+                for (final s in mealSlots)
+                  DropdownMenuItem(value: s, child: Text(_slotLabel(l10n, s))),
+              ],
+              onChanged: (v) => setState(() {
+                _mealSlot = v ?? _mealSlot;
+                _recent = _recentFoods();
+              }),
+            )
+          else if (day != null && !isDiaryToday(widget.diaryDate!, DateTime.now()))
+            Text(
+              formatDateMed(day, localeToTag(Localizations.localeOf(context))),
+              style: muted,
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _queryCtl,
+                  onChanged: _onQuery,
+                  decoration: InputDecoration(
+                    labelText: l10n.nutritionSearchHint,
+                    prefixIcon: const Icon(Icons.search),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: l10n.nutritionScanBarcode,
-              icon: _scanning
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.qr_code_scanner),
-              onPressed: _scanning || _saving ? null : _scan,
-            ),
-          ],
-        ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: l10n.nutritionScanBarcode,
+                icon: _scanning
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.qr_code_scanner),
+                onPressed: _scanning || _saving ? null : _scan,
+              ),
+            ],
+          ),
+        ]),
         if (_scanning)
           Padding(
             padding: const EdgeInsets.all(8),
@@ -429,7 +709,30 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
             ),
           ),
         const SizedBox(height: 8),
-        if (_searching)
+        if (browsing) ...[
+          if (_recent.isNotEmpty) ...[
+            _heading(l10n.nutritionRecentHeading),
+            for (final e in _recent)
+              _addRow(
+                l10n,
+                name: e.itemName,
+                kcal: e.calories,
+                onAdd: () => _logRecent(e),
+              ),
+          ],
+          if (saved.isNotEmpty) ...[
+            _heading(l10n.nutritionSavedHeading),
+            for (final o in saved)
+              _addRow(
+                l10n,
+                name: o.name,
+                detail: o.detail,
+                kcal: o.kcal,
+                onAdd: () => _logSaved(o),
+                onDelete: o.onDelete == null ? null : () => _deleteSaved(o),
+              ),
+          ],
+        ] else if (_searching)
           Padding(
             padding: const EdgeInsets.all(8),
             child: Text(l10n.nutritionSearching),
@@ -509,12 +812,52 @@ class _NutritionLogSheetState extends State<NutritionLogSheet> {
         onChanged: (_) => setState(() {}),
       );
 
-  String _slotLabel(AppLocalizations l10n, String slot) => switch (slot) {
-        'breakfast' => l10n.nutritionSlotBreakfast,
-        'lunch' => l10n.nutritionSlotLunch,
-        'dinner' => l10n.nutritionSlotDinner,
-        _ => l10n.nutritionSlotSnack,
-      };
+  Widget _heading(String label) => Padding(
+        padding: const EdgeInsets.only(top: AppSpace.sm, bottom: AppSpace.xs),
+        child: SectionHeader.title(label: label),
+      );
+
+  Widget _addRow(
+    AppLocalizations l10n, {
+    required String name,
+    required VoidCallback onAdd,
+    String? detail,
+    double? kcal,
+    VoidCallback? onDelete,
+  }) {
+    final action = l10n.nutritionAddUsual(name, _slotLabel(l10n, _mealSlot));
+    final facts = [
+      if (detail != null && detail.isNotEmpty) detail,
+      if (kcal != null) '${kcal.round()} kcal',
+    ].join(' · ');
+    return ListCard.row(
+      title: name,
+      subtitle: facts.isEmpty ? null : facts,
+      semanticHint: action,
+      enabled: !_saving,
+      onTap: onAdd,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (onDelete != null)
+            IconButton(
+              tooltip: l10n.platePhotoRemoveItem(name),
+              icon: const Icon(Icons.delete_outline),
+              onPressed: _saving ? null : onDelete,
+            ),
+          // The row itself says and does the same.
+          ExcludeSemantics(
+            child: IconButton(
+              tooltip: action,
+              icon: const Icon(Icons.add),
+              color: Theme.of(context).colorScheme.primary,
+              onPressed: _saving ? null : onAdd,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _SourceTag extends StatelessWidget {
@@ -559,7 +902,10 @@ class _PortionDialog extends StatefulWidget {
 }
 
 class _PortionDialogState extends State<_PortionDialog> {
-  final _grams = TextEditingController(text: '100');
+  final _grams = TextEditingController.fromValue(const TextEditingValue(
+    text: '100',
+    selection: TextSelection(baseOffset: 0, extentOffset: 3),
+  ));
 
   @override
   void dispose() {

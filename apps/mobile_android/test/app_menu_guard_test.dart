@@ -16,8 +16,6 @@ const _choiceMenus = <String, int>{
   'lib/screens/runs_screen.dart': 1,
   // A club member's role: one role is checked, with Remove under it.
   'lib/screens/club_detail_screen.dart': 1,
-  // Which of the three Routes views shows.
-  'lib/widgets/explore_map_chrome.dart': 1,
   // The file format under the share card's labelled Export button.
   'lib/widgets/run_share_card.dart': 1,
 };

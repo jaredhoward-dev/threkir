@@ -158,7 +158,7 @@ Per `decisions.md §39`, every Dart change lands **byte-identical** in `apps/mob
 
 - **Service** `apps/mobile_android/lib/social_service.dart` (+ iOS twin) — add `fetchFundraiserForRun/Event`, `fetchFundraiserById`, `fetchFundraiserTotals`, `fetchFundraiserFeed`. (No `createFundraiser` on mobile in this slice — authoring is web-canonical; mobile can come in a follow-up.)
 - **Screen** `apps/mobile_android/lib/screens/run_detail_screen.dart` + `event_detail_screen.dart` (+ iOS twins) — render a read-only fundraiser card (Dart `_FundraiserCard` widget: thermometer + donor feed + a "Donate on web" button that `url_launcher`-opens `/fundraisers/[id]` in a Custom Tab, the existing handoff pattern).
-- **Nav placement**: none. Fundraisers are sub-surfaces of existing run-detail / event-detail screens — **no new bottom-nav destination** (the mobile shell has a hard ceiling of 4 nav tabs + the centre Log FAB = 5 slots; see `apps/mobile_android/CLAUDE.md` and `decisions.md §63` — clubs is a sub-tab of Social, not its own slot, so it does not count against the ceiling).
+- **Nav placement**: none. Fundraisers are sub-surfaces of existing run-detail / event-detail screens — **no new bottom-nav destination** (the mobile shell has a hard ceiling of 4 nav tabs + the centre button = 5 slots; see `apps/mobile_android/CLAUDE.md` and `decisions.md §63` — clubs is a sub-tab of Social, not its own slot, so it does not count against the ceiling).
 
 ## TS↔Dart parity helpers
 

@@ -125,7 +125,8 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
     try {
       final w = diaryWindow(isoDateOf(DateTime.now()));
       if (w == null) return 0;
-      final activities = await api.fetchActivities(limit: 50);
+      final activities =
+          await api.fetchActivitiesBetween(from: w.start, to: w.end);
       final day = exerciseInputsForDay(activities, w.start, w.end);
       return exerciseCaloriesForDay(
         runs: day.runs,

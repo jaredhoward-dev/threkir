@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { AI_CONSENT_HREF } from '#lib/core/ai_disclosure.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { createFoodEntry } from '#lib/core/data.ts';
@@ -19,8 +20,10 @@
 	interface Props {
 		oncreated: () => void;
 		diaryDate?: string;
+		/// The meal the host opened on; the photo's own guess never replaces it.
+		initialSlot?: MealSlot;
 	}
-	let { oncreated, diaryDate }: Props = $props();
+	let { oncreated, diaryDate, initialSlot }: Props = $props();
 
 	// The macro fields are bound to `type="number"` inputs, which Svelte binds
 	// as a number, or null once emptied, so an emptied field saves as null
@@ -42,7 +45,7 @@
 	let estimating = $state(false);
 	let saving = $state(false);
 	let drafts = $state<Draft[] | null>(null);
-	let mealSlot = $state<MealSlot>('lunch');
+	let mealSlot = $state<MealSlot>(untrack(() => initialSlot) ?? 'lunch');
 	let error = $state<PlatePhotoErrorKind | null>(null);
 	let saveError = $state<string | null>(null);
 	let fileInput = $state<HTMLInputElement | null>(null);
@@ -100,7 +103,7 @@
 		try {
 			const result = await requestPlateEstimate(file, note.trim());
 			drafts = result.items.map(toDraft);
-			if (result.meal_slot) mealSlot = result.meal_slot;
+			if (result.meal_slot && !initialSlot) mealSlot = result.meal_slot;
 		} catch (e) {
 			error = e instanceof PlatePhotoError ? e.kind : 'unavailable';
 			if (!(e instanceof PlatePhotoError)) console.error('plate photo failed', thrownMessage(e));

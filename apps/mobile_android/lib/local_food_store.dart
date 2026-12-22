@@ -14,10 +14,15 @@ class StoredFood implements SyncEntry {
   StoredFood({
     required this.row,
     required this.syncState,
+    this.cleared = const {},
     DateTime? lastModifiedAt,
   }) : lastModifiedAt = lastModifiedAt ?? DateTime.now().toUtc();
 
   final Map<String, dynamic> row;
+
+  /// Columns an edit not yet pushed set to null. The row alone cannot tell the
+  /// push an amount the runner removed from one this device never knew.
+  final Set<String> cleared;
   @override
   final SyncState syncState;
   @override
@@ -39,12 +44,14 @@ class StoredFood implements SyncEntry {
         kLocalStoreVersionKey: kLocalStoreSchemaVersion,
         'row': row,
         'sync_state': syncState.wire,
+        if (cleared.isNotEmpty) 'cleared': cleared.toList(),
         'last_modified_at': lastModifiedAt.toIso8601String(),
       };
 
   factory StoredFood.fromJson(Map<String, dynamic> json) => StoredFood(
         row: Map<String, dynamic>.from(json['row'] as Map),
         syncState: syncStateFromWire(json['sync_state'] as String?),
+        cleared: {...?(json['cleared'] as List?)?.cast<String>()},
         lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
       );
 }
@@ -165,6 +172,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     double? saturatedFatG,
     double? cholesterolMg,
     String? productRef,
+    bool isEstimate = false,
     bool isPublic = false,
   }) async {
     final id = OfflineSyncStore.newUuid();
@@ -183,6 +191,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
       'sodium_mg': sodiumMg,
       'saturated_fat_g': saturatedFatG,
       'cholesterol_mg': cholesterolMg,
+      'is_estimate': isEstimate,
       'is_public': isPublic,
       'product_ref': productRef,
       'external_id': null,
@@ -198,17 +207,47 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     return stored;
   }
 
-  /// Patch an existing entry. Preserves `pendingCreate` if the entry
-  /// hasn't been pushed yet — the next sync replays the full insert with
-  /// the merged values.
+  /// Log [source]'s food again as a new entry. The product and the estimate
+  /// mark come along because the amounts do. `external_id` names one write and
+  /// sharing was a choice about the old entry, so neither is copied.
+  Future<StoredFood> logAgain(
+    FoodEntry source, {
+    required DateTime startedAt,
+    required String mealSlot,
+  }) =>
+      createLocal(
+        startedAt: startedAt,
+        itemName: source.itemName,
+        mealSlot: mealSlot,
+        calories: source.calories,
+        proteinG: source.proteinG,
+        carbsG: source.carbsG,
+        fatG: source.fatG,
+        fiberG: source.fiberG,
+        sugarG: source.sugarG,
+        sodiumMg: source.sodiumMg,
+        saturatedFatG: source.saturatedFatG,
+        cholesterolMg: source.cholesterolMg,
+        productRef: source.productRef,
+        isEstimate: source.isEstimate,
+      );
+
+  /// Patch an existing entry. A null field keeps its value; a `clear` flag
+  /// sets its amount to unknown and wins over a value. Preserves
+  /// `pendingCreate` if the entry hasn't been pushed yet — the next sync
+  /// replays the full insert with the merged values.
   Future<void> updateLocal(
     String id, {
     String? itemName,
     String? mealSlot,
     double? calories,
+    bool clearCalories = false,
     double? proteinG,
+    bool clearProteinG = false,
     double? carbsG,
+    bool clearCarbsG = false,
     double? fatG,
+    bool clearFatG = false,
     double? fiberG,
     double? sugarG,
     double? sodiumMg,
@@ -232,12 +271,25 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
     if (saturatedFatG != null) next['saturated_fat_g'] = saturatedFatG;
     if (cholesterolMg != null) next['cholesterol_mg'] = cholesterolMg;
     if (isPublic != null) next['is_public'] = isPublic;
+    final clearing = {
+      if (clearCalories) 'calories',
+      if (clearProteinG) 'protein_g',
+      if (clearCarbsG) 'carbs_g',
+      if (clearFatG) 'fat_g',
+    };
+    for (final column in clearing) {
+      next[column] = null;
+    }
     next['last_modified_at'] = now.toIso8601String();
     final stored = StoredFood(
       row: next,
       syncState: existing.syncState == SyncState.pendingCreate
           ? SyncState.pendingCreate
           : SyncState.pendingUpdate,
+      cleared: {
+        for (final column in {...existing.cleared, ...clearing})
+          if (next[column] == null) column,
+      },
       lastModifiedAt: now,
     );
     await persist(stored);
@@ -365,6 +417,7 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         sodiumMg: (stored.row['sodium_mg'] as num?)?.toDouble(),
         saturatedFatG: (stored.row['saturated_fat_g'] as num?)?.toDouble(),
         cholesterolMg: (stored.row['cholesterol_mg'] as num?)?.toDouble(),
+        isEstimate: stored.entry.isEstimate,
         isPublic: (stored.row['is_public'] as bool?) ?? false,
         productRef: stored.entry.productRef,
         lastModifiedAt: stored.lastModifiedAt,
@@ -377,9 +430,13 @@ class LocalFoodStore extends OfflineSyncStore<StoredFood> {
         itemName: stored.row['item_name'] as String?,
         mealSlot: stored.row['meal_slot'] as String?,
         calories: (stored.row['calories'] as num?)?.toDouble(),
+        clearCalories: stored.cleared.contains('calories'),
         proteinG: (stored.row['protein_g'] as num?)?.toDouble(),
+        clearProteinG: stored.cleared.contains('protein_g'),
         carbsG: (stored.row['carbs_g'] as num?)?.toDouble(),
+        clearCarbsG: stored.cleared.contains('carbs_g'),
         fatG: (stored.row['fat_g'] as num?)?.toDouble(),
+        clearFatG: stored.cleared.contains('fat_g'),
         fiberG: (stored.row['fiber_g'] as num?)?.toDouble(),
         sugarG: (stored.row['sugar_g'] as num?)?.toDouble(),
         sodiumMg: (stored.row['sodium_mg'] as num?)?.toDouble(),

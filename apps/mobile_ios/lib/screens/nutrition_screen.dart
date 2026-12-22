@@ -37,6 +37,7 @@ import '../nutrition_totals.dart';
 import '../nutrition_week.dart';
 import '../settings_sync.dart';
 import '../widgets/nutrition_log_sheet.dart';
+import '../widgets/error_state.dart';
 import '../widgets/food_estimate_badge.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/text_measure.dart';
@@ -144,12 +145,32 @@ class _NutritionScreenState extends State<NutritionScreen>
   bool get wantKeepAlive => true;
 
   bool _isOnline = true;
-  NutritionTargets? _targets;
+
+  /// The goal and active minutes, each kept with the day it is about: a day's
+  /// workouts raise its goal, so another day's figure is a wrong one.
+  ({String day, NutritionTargets? targets})? _dayTargets;
+  ({String day, int minutes})? _dayMinutes;
+
+  NutritionTargets? get _targets =>
+      _targetsKnown ? _dayTargets!.targets : null;
 
   /// Whether [_targets] is an answer. Until a read lands (and for as long as
   /// the phone is offline) null means "not known", and asking for body
   /// metrics the runner may have given already would be wrong.
-  bool _targetsKnown = false;
+  bool get _targetsKnown => _dayTargets?.day == _viewDate;
+
+  /// Days whose food the account has answered for since this tab opened. Only
+  /// these can be called empty; any other day with no rows is one the phone
+  /// does not know about.
+  final Set<String> _answeredDays = {};
+
+  /// The day the refresh in flight is for, or null when none is.
+  String? _loadingDay;
+
+  /// Only the newest refresh may write what the page shows, or a slow answer
+  /// repaints the day with one the runner has left.
+  int _refreshGen = 0;
+
   late WaterDays _water;
   double? _weightKg;
 
@@ -175,7 +196,8 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   /// The viewed day's run + gym active minutes — feeds the hydration goal's
   /// sweat-replacement add (runs/gym without a duration contribute nothing).
-  int _exerciseMinutes = 0;
+  int get _exerciseMinutes =>
+      _dayMinutes?.day == _viewDate ? _dayMinutes!.minutes : 0;
 
   @override
   void initState() {
@@ -253,6 +275,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     _water.removeListener(_onWaterChange);
     _water = WaterDays.of(widget.api)..addListener(_onWaterChange);
     _loadWater();
+    _answeredDays.clear();
+    _dayTargets = null;
+    _dayMinutes = null;
+    _refresh();
   }
 
   void _onStoreChange() {
@@ -374,11 +400,16 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   Future<void> _refresh() async {
     final api = widget.api;
+    final gen = ++_refreshGen;
+    bool superseded() => gen != _refreshGen;
     if (api == null || api.userId == null) {
+      _loadingDay = null;
       if (mounted) setState(() => _isOnline = false);
       return;
     }
     final day = _viewDate;
+    _loadingDay = day;
+    if (mounted) setState(() {});
     try {
       // Seven sequential round trips against a deadline. Without one a stalled
       // socket left the spinner up for the OS connect timeout (minutes on a
@@ -389,22 +420,28 @@ class _NutritionScreenState extends State<NutritionScreen>
         // preserved rather than pruned, so stepping back does not evict today.
         final trend = diaryWindow(day, 7) ?? _dayWindow;
         final fresh = await api.fetchFoodLog(from: trend.start, to: trend.end);
+        if (superseded()) return;
         await widget.store.replaceFromServer(
           [for (final r in fresh) r.toJson()],
           windowStart: trend.start,
           windowEnd: trend.end,
         );
+        _answeredDays.addAll(trailingDates(day, 7));
+        if (mounted) setState(() {});
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
+        if (superseded()) return;
         _weightKg = await api.fetchLatestBodyWeightKg();
-        final exercise = await _dayExercise(api, _weightKg);
-        _exerciseMinutes = exercise.minutes;
+        final exercise = await _dayExercise(api, day, _weightKg);
+        if (superseded()) return;
+        _dayMinutes = (day: day, minutes: exercise.minutes);
         try {
-          _targets = await readNutritionTargets(
+          final targets = await readNutritionTargets(
             api,
             widget.settingsSync?.service,
             exerciseKcal: exercise.kcal.toDouble(),
           );
-          _targetsKnown = true;
+          if (superseded()) return;
+          _dayTargets = (day: day, targets: targets);
         } catch (e) {
           debugPrint('nutrition_screen: targets read failed: $e');
         }
@@ -413,12 +450,15 @@ class _NutritionScreenState extends State<NutritionScreen>
         await _hydrateTemplates(api);
         await _hydrateRecipes(api);
       }).timeout(_kRefreshTimeout);
+      if (superseded()) return;
       _loadedDay = day;
       _isOnline = true;
     } catch (e) {
-      _isOnline = false;
       debugPrint('nutrition_screen: refresh failed, using cache: $e');
+      if (superseded()) return;
+      _isOnline = false;
     } finally {
+      if (!superseded()) _loadingDay = null;
       if (mounted) setState(() {});
     }
   }
@@ -461,11 +501,13 @@ class _NutritionScreenState extends State<NutritionScreen>
   /// Both best-effort; a failure leaves them at 0 so the goal stays base-only.
   Future<({int minutes, int kcal})> _dayExercise(
     ApiClient api,
+    String isoDay,
     double? weightKg,
   ) async {
     try {
-      final activities = await api.fetchActivities(limit: 50);
-      final w = _dayWindow;
+      final w = diaryWindow(isoDay) ?? _dayWindow;
+      final activities =
+          await api.fetchActivitiesBetween(from: w.start, to: w.end);
       final day = exerciseInputsForDay(activities, w.start, w.end);
       final kcal = exerciseCaloriesForDay(
         runs: day.runs,
@@ -1048,6 +1090,15 @@ class _NutritionScreenState extends State<NutritionScreen>
           if (!_deferredDeleteIds.contains(r['id'])) FoodEntry.fromRow(r),
       ];
 
+  /// What the page may say about a day it holds no rows for. Signed out there
+  /// is nothing to ask, so what the phone holds is the whole answer.
+  _DayRead get _dayRead {
+    if (_answeredDays.contains(_viewDate) || widget.api?.userId == null) {
+      return _DayRead.answered;
+    }
+    return _loadingDay == _viewDate ? _DayRead.loading : _DayRead.failed;
+  }
+
   bool get _anyPending =>
       widget.store.hasPending ||
       _templateStore.hasPending ||
@@ -1060,6 +1111,7 @@ class _NutritionScreenState extends State<NutritionScreen>
     final theme = Theme.of(context);
     final today = _dayEntries;
     final groups = groupByMealSlot(today);
+    final dayRead = today.isEmpty ? _dayRead : _DayRead.answered;
     return HubTabBody(
       title: l10n.fitnessTabNutrition,
       // None of these is gated on `_refreshing`: every one of them writes
@@ -1067,13 +1119,14 @@ class _NutritionScreenState extends State<NutritionScreen>
       // refresh, and Log food is the only way into the composer. Disabling
       // them for the refresh made the surface's whole point unavailable for
       // its slowest seven seconds (issue #921).
-      primary: PrimaryAction(
-        label: l10n.nutritionLogFood,
-        icon: Icons.add,
-        tooltip: l10n.nutritionLogFood,
-        onPressed: _logFood,
-      ),
       menu: [
+        HubMenuItem(
+          itemKey: const Key('nutritionMenuLogFood'),
+          label: l10n.nutritionLogFood,
+          description: l10n.nutritionLogFoodDescription,
+          icon: Icons.add,
+          onSelected: _logFood,
+        ),
         if (_platePhotoAvailable)
           HubMenuItem(
             label: l10n.nutritionLogFromPhoto,
@@ -1131,11 +1184,12 @@ class _NutritionScreenState extends State<NutritionScreen>
         ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppInsets.pageTop,
-              AppInsets.gutter, fabScrollClearance(context)),
+              AppInsets.gutter, listEndClearance(context)),
           children: [
             _dayBar(theme, l10n),
             const SizedBox(height: 12),
-            _ringsCard(theme, l10n, sumMacros(today)),
+            _ringsCard(theme, l10n,
+                dayRead == _DayRead.answered ? sumMacros(today) : null),
             const SizedBox(height: 12),
             _waterCard(theme, l10n),
             const SizedBox(height: 12),
@@ -1156,13 +1210,32 @@ class _NutritionScreenState extends State<NutritionScreen>
               _recipesCard(theme, l10n),
               const SizedBox(height: 12),
             ],
-            if (groups.isEmpty)
+            if (dayRead == _DayRead.loading)
+              ListSkeleton.section(label: l10n.commonLoading, hasLeading: false)
+            else if (dayRead == _DayRead.failed) ...[
+              AppErrorState.inline(
+                message: l10n.nutritionDayLoadFailed,
+                onRetry: _refresh,
+              ),
+              // Logging needs no server, so a day that cannot be read keeps
+              // the button an empty one has.
+              Center(
+                child: FilledButton.icon(
+                  onPressed: _logFood,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.nutritionLogFood),
+                ),
+              ),
+            ] else if (groups.isEmpty)
               EmptyState(
                 icon: Icons.restaurant,
                 title: _viewingToday
                     ? l10n.nutritionEmptyTitle
                     : l10n.nutritionDayEmptyPast,
                 body: l10n.nutritionEmptyBody,
+                ctaLabel: l10n.nutritionLogFood,
+                ctaIcon: Icons.add,
+                onCta: _logFood,
               )
             else
               ...groups.map((g) => _mealGroup(theme, l10n, g)),
@@ -1357,23 +1430,27 @@ class _NutritionScreenState extends State<NutritionScreen>
     );
   }
 
-  Widget _ringsCard(ThemeData theme, AppLocalizations l10n, MacroTotals c) {
-    final budget = computeDayBudget(
-      FoodMacros(
-        calories: c.calories,
-        proteinG: c.proteinG,
-        carbsG: c.carbsG,
-        fatG: c.fatG,
-      ),
-      _targets,
-    );
+  /// [c] is null when the day's food is not known, which is not a 0.
+  Widget _ringsCard(ThemeData theme, AppLocalizations l10n, MacroTotals? c) {
+    final budget = c == null
+        ? null
+        : computeDayBudget(
+            FoodMacros(
+              calories: c.calories,
+              proteinG: c.proteinG,
+              carbsG: c.carbsG,
+              fatG: c.fatG,
+            ),
+            _targets,
+          );
     final rings = <_Ring>[
-      _Ring(l10n.nutritionCalories, c.calories, _targets?.calories, 'kcal',
+      _Ring(l10n.nutritionCalories, c?.calories, _targets?.calories, 'kcal',
           budget?.calories),
-      _Ring(l10n.nutritionProtein, c.proteinG, _targets?.proteinG, 'g',
+      _Ring(l10n.nutritionProtein, c?.proteinG, _targets?.proteinG, 'g',
           budget?.protein),
-      _Ring(l10n.nutritionCarbs, c.carbsG, _targets?.carbsG, 'g', budget?.carbs),
-      _Ring(l10n.nutritionFat, c.fatG, _targets?.fatG, 'g', budget?.fat),
+      _Ring(
+          l10n.nutritionCarbs, c?.carbsG, _targets?.carbsG, 'g', budget?.carbs),
+      _Ring(l10n.nutritionFat, c?.fatG, _targets?.fatG, 'g', budget?.fat),
     ];
     return ListCard(
       margin: EdgeInsets.zero,
@@ -1476,7 +1553,8 @@ class _NutritionScreenState extends State<NutritionScreen>
   }
 
   Widget _ringWidget(ThemeData theme, _Ring r) {
-    final frac = ringFraction(r.consumed, r.target);
+    final frac = ringFraction(r.consumed ?? 0, r.target);
+    final consumed = r.consumed?.toString() ?? '—';
     // Ceiling rings (calories/fat) gone over recolour to the danger tone, so an
     // over day reads at a glance even though the arc clamps full.
     final over = r.budget?.exceeded ?? false;
@@ -1517,7 +1595,7 @@ class _NutritionScreenState extends State<NutritionScreen>
               else
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('${r.consumed}',
+                  child: Text(consumed,
                       style: theme.textTheme.labelMedium),
                 ),
             ],
@@ -1535,7 +1613,7 @@ class _NutritionScreenState extends State<NutritionScreen>
         // overshoot.
         if (r.target != null)
           Text(
-            '${r.consumed} / ${r.target} ${r.unit}',
+            '$consumed / ${r.target} ${r.unit}',
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -2091,9 +2169,11 @@ class _NutritionScreenState extends State<NutritionScreen>
       };
 }
 
+enum _DayRead { loading, failed, answered }
+
 class _Ring {
   final String label;
-  final int consumed;
+  final int? consumed;
   final int? target;
   final String unit;
   final MacroBudget? budget;

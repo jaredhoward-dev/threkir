@@ -1337,12 +1337,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navSettings => 'Settings';
 
   @override
-  String get navLog => 'Log';
-
-  @override
-  String get logA11yLabel => 'Log an activity';
-
-  @override
   String get navStartRun => 'Start run';
 
   @override
@@ -1374,9 +1368,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logModalityShownGym => 'Gym is now shown';
-
-  @override
-  String get logModalityShownNutrition => 'Nutrition is now shown';
 
   @override
   String get navRecording => 'Recording';
@@ -1536,29 +1527,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save your profile. Please try again.';
 
   @override
-  String get logSheetTitle => 'Log';
-
-  @override
-  String get logRun => 'Log run';
-
-  @override
-  String get logLift => 'Log lift';
-
-  @override
-  String get logFood => 'Log food';
-
-  @override
-  String get prefsKeepRunPrimary => 'Run as primary action';
-
-  @override
-  String get prefsKeepRunPrimarySubtitle =>
-      'Tap the centre button to start a run. Already on while Gym and Nutrition are hidden; long-press always opens the log menu';
-
-  @override
-  String get prefsKeepRunPrimaryForcedSubtitle =>
-      'On while Gym and Nutrition are hidden. Show either one to choose';
-
-  @override
   String get prefsSectionModalities => 'Gym & nutrition';
 
   @override
@@ -1566,7 +1534,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsShowGymSubtitle =>
-      'Adds the Gym tab, Log lift and your lifts on Home';
+      'Adds the Gym tab, Log workout and your lifts on Home';
 
   @override
   String get prefsShowNutrition => 'Show Nutrition';
@@ -3259,9 +3227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get historyLogTooltip => 'Log a run, lift or meal';
-
-  @override
   String historyLoadMore(int count) {
     return 'Load $count more';
   }
@@ -3317,10 +3282,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyEmptyTitle => 'No runs yet';
-
-  @override
-  String get historyEmptyBody =>
-      'Tap Log to record a run, or add one you have already finished';
 
   @override
   String get historyFilterAll => 'All';
@@ -4315,6 +4276,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routesBuild => 'Build';
+
+  @override
+  String get routesBuildDescription => 'Draw a route on the map';
 
   @override
   String get routesImport => 'Import';
@@ -7299,6 +7263,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plansNewPlan => 'New plan';
+
+  @override
+  String get plansNewPlanDescription => 'Training for a race or a goal';
 
   @override
   String plansDeleteTitle(String name) {
@@ -13791,6 +13758,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymLog => 'Log workout';
 
   @override
+  String get gymLogDescription => 'Your exercises, sets and weights';
+
+  @override
   String get gymUntitled => 'Untitled workout';
 
   @override
@@ -14154,6 +14124,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymRoutineNew => 'New routine';
 
   @override
+  String get gymRoutineNewDescription => 'A workout you can reuse';
+
+  @override
   String get gymRoutineBack => 'Back to routines';
 
   @override
@@ -14248,6 +14221,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gymLibraryLink => 'Library';
+
+  @override
+  String get gymLibraryLinkDescription => 'Routines other people have shared';
 
   @override
   String get gymLibraryTitle => 'Public routine library';
@@ -14501,6 +14477,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionDayEmptyPast => 'Nothing logged on this day.';
 
   @override
+  String get nutritionDayLoadFailed => 'Couldn\'t load this day\'s food.';
+
+  @override
   String nutritionDayGoalBreakdown(int base, int exercise) {
     return 'Goal $base + $exercise kcal burned that day';
   }
@@ -14517,6 +14496,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutritionLogFood => 'Log food';
+
+  @override
+  String get nutritionLogFoodDescription => 'Something you ate or drank';
 
   @override
   String get nutritionLogFromPhoto => 'Log from a photo';
@@ -19084,6 +19066,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get segmentCatalogueMap => 'Map';
 
   @override
+  String get segmentCatalogueMapDescription => 'See segments on the map';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Browse all';
 
   @override
@@ -23586,6 +23571,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksBrowseLink => 'Park courses';
 
   @override
+  String get parksBrowseLinkDescription => 'Courses you can run any time';
+
+  @override
   String parksCourseLaps(int n) {
     String _temp0 = intl.Intl.pluralLogic(
       n,
@@ -25460,18 +25448,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreWhichPark => 'Which park?';
 
   @override
-  String exploreMapViewMenuLabel(String view) {
-    return '$view, change view';
-  }
-
-  @override
   String get exploreMapViewMine => 'My routes';
 
   @override
   String get exploreMapViewRoutes => 'Explore routes';
-
-  @override
-  String get exploreMapViewSegments => 'Explore segments';
 
   @override
   String get exploreMapBackToMap => 'Back to the map';

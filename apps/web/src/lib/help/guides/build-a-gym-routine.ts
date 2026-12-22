@@ -22,7 +22,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'On the phone app, open the gym screen and tap **Routines**, then **New routine**.'
+					text: 'On the phone app, open **Fitness**, choose the **Gym** tab and tap **Gym routines**, then choose **New routine** from the ⋮ menu.'
 				}
 			]
 		},

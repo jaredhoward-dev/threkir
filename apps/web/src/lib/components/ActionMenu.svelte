@@ -18,21 +18,13 @@
 		icon?: string;
 		/// Classes for the trigger and for each labelled button.
 		buttonClass?: string;
-		/// Shows the trigger as its icon alone, named by `label`: for a bar with
-		/// no room for words, like the session player's. Always a menu, however
-		/// few the actions.
+		/// Draw the trigger as its icon alone, named by `label`: a menu that
+		/// repeats down a page (one per meal). Always a menu, however few items.
 		iconOnly?: boolean;
 		testid?: string;
 	}
 
-	let {
-		items,
-		label,
-		icon = 'add',
-		buttonClass = 'btn btn-outline',
-		iconOnly = false,
-		testid,
-	}: Props = $props();
+	let { items, label, icon = 'add', buttonClass = 'btn btn-outline', iconOnly = false, testid }: Props = $props();
 
 	const menu = new MenuButton();
 	const uid = $props.id();
@@ -74,10 +66,10 @@
 		<button
 			bind:this={menu.trigger}
 			type="button"
-			class="{buttonClass} action-menu-trigger"
+			class="{iconOnly ? 'icon-trigger' : buttonClass} action-menu-trigger"
 			class:open={menu.open}
-			aria-haspopup="menu"
 			aria-label={iconOnly ? label : undefined}
+			aria-haspopup="menu"
 			aria-expanded={menu.open}
 			onmousedown={menu.onTriggerMousedown}
 			onclick={() => void menu.toggle()}
@@ -159,6 +151,21 @@
 	.action-menu {
 		position: relative;
 		display: inline-flex;
+	}
+	.icon-trigger {
+		display: grid;
+		place-items: center;
+		width: 2.5rem;
+		height: 2.5rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-md);
+		background: none;
+		color: var(--color-text-secondary);
+		cursor: pointer;
+	}
+	.icon-trigger:hover {
+		background: var(--color-bg-secondary);
+		color: var(--color-text);
 	}
 	.action-menu-trigger .caret {
 		transition: transform var(--transition-fast);

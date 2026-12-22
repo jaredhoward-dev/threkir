@@ -15496,6 +15496,7 @@ export interface FoodEntryInput {
 	cholesterol_mg?: number | null;
 	started_at?: string;
 	product_ref?: string | null;
+	is_estimate?: boolean;
 }
 
 /// Food entries whose `started_at` falls in the half-open window
@@ -15526,6 +15527,22 @@ export async function fetchFoodLogWithError(
 /// Owner-scoped by RLS.
 export async function fetchFoodLog(fromIso: string, toIso: string): Promise<FoodEntry[]> {
 	return (await fetchFoodLogWithError(fromIso, toIso)).entries;
+}
+
+/// Everything logged since `fromIso`, newest first, for the "usual" and
+/// "eaten recently" shortcuts. Newest first so a cap drops the oldest rows.
+export async function fetchFoodHistory(fromIso: string): Promise<FoodEntry[]> {
+	const userId = auth.user?.id;
+	if (!userId) return [];
+	const { data, error } = await supabase
+		.from(TABLES.food_log)
+		.select('*')
+		.eq('user_id', userId)
+		.gte('started_at', fromIso)
+		.order('started_at', { ascending: false })
+		.limit(1000);
+	if (error) throw dbError(error);
+	return (data ?? []) as FoodEntry[];
 }
 
 /// Millilitres of water logged on `day` (YYYY-MM-DD), or null when none was.
@@ -15590,6 +15607,7 @@ export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntry>
 		cholesterol_mg: input.cholesterol_mg ?? null,
 		started_at: input.started_at ?? now,
 		product_ref: input.product_ref ?? null,
+		is_estimate: input.is_estimate ?? false,
 		last_modified_at: now,
 	};
 	markListsStale('history');

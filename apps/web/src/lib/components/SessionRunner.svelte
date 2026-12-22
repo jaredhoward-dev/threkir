@@ -468,7 +468,6 @@
 					items={menuItems}
 					label={m('session.run.menu')}
 					icon="more_vert"
-					buttonClass="bar-btn"
 					iconOnly
 					testid="session-menu"
 				/>
@@ -577,7 +576,8 @@
 		min-height: 3.5rem;
 		padding: var(--space-xs) var(--space-sm);
 	}
-	.bar :global(.bar-btn) {
+	/* The menu's trigger is the shared icon button, at this bar's tap size. */
+	.bar :global(:is(.bar-btn, .icon-trigger)) {
 		display: grid;
 		place-items: center;
 		width: var(--tap-target-min);
@@ -589,10 +589,10 @@
 		color: var(--color-text);
 		cursor: pointer;
 	}
-	.bar :global(.bar-btn:hover) {
+	.bar :global(:is(.bar-btn, .icon-trigger):hover) {
 		background: var(--color-bg-tertiary);
 	}
-	.bar :global(.bar-btn:focus-visible) {
+	.bar :global(:is(.bar-btn, .icon-trigger):focus-visible) {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 1px;
 	}
