@@ -54599,7 +54599,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsChangeTraining =>
-      'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você mesmo o iniciar no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
+      'Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e alterar seus treinos planejados: mover, editar, adicionar ou ignorar. Também pode preparar um plano novo inteiro, que só começa quando você o iniciar por conta própria no app. Uma alteração pode ser desfeita até o treino ser concluído ou alterado de novo e, se o plano for do seu treinador, ela vai primeiro para o seu treinador, a menos que você decida o contrário. Uma corrida registrada por ele fica com sua visibilidade padrão para novas corridas: se for pública, qualquer pessoa pode vê-la e seus seguidores são notificados.';
 
   @override
   String get connectedAppsChangeGoals =>
