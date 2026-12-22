@@ -26985,6 +26985,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back';
 
   @override
+  String get connectedAppsCanMore =>
+      'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity';
+
+  @override
   String get connectedAppsCanWeekly => 'Your weekly totals';
 
   @override
@@ -27017,6 +27021,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan';
+
+  @override
   String get connectedAppsChangeHeading => 'It can change';
 
   @override
@@ -27040,12 +27048,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.';
 
   @override
+  String get connectedAppsChangeNutrition =>
+      'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.';
+
+  @override
   String get connectedAppsChangeTraining =>
       'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.';
+
+  @override
   String get connectedAppsChangeGoals =>
       'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Only once Threkir switches it on: add a shoe or a bike you tell it about.';
 
   @override
   String get connectedAppsCannotHeading => 'It cannot see or do';
@@ -27062,7 +27082,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself. Only once Threkir switches it on, you can choose to allow this in Settings, for one app at a time; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.';
+      'Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this in Settings, for one app at a time; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.';
 
   @override
   String get connectedAppsCannotChange =>

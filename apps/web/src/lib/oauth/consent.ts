@@ -202,11 +202,12 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// with `mcp_food_log` and health-data consent, decisions § 3044) and the
 /// training writes (`mcp_training_write`, decisions § 3045), the goals
 /// (`mcp_goal_write`, decisions § 3119) and the gym routine writes
-/// (`mcp_gym_write`, decisions § 3118). Run titles and notes, gym workout and
-/// session logging and body weight are named before they are built (decisions
-/// § 3157), and `cannotEditOwn` says this grant does not carry editing and
-/// deleting what the runner entered. A runner approves the whole of it
-/// once, so a flag switched on later reaches nothing they were not shown.
+/// (`mcp_gym_write`, decisions § 3118). The lines with no flag here (run notes,
+/// `canMore*`, gym workout logging, body weight, nutrition, plan upkeep and
+/// gear) are named before they are built (decisions § 3157), and
+/// `cannotEditOwn` says this grant does not carry editing and deleting what the
+/// runner entered. A runner approves the whole of it once, so a flag switched on
+/// later reaches nothing they were not shown.
 export type AccessLine = {
 	heading: MessageKey;
 	can: readonly MessageKey[];
@@ -219,6 +220,7 @@ export const TRAINING_READ: AccessLine = {
 	can: [
 		'oauthConsent.canRuns',
 		'oauthConsent.canRunNotes',
+		'oauthConsent.canMore',
 		'oauthConsent.canWeekly',
 		'oauthConsent.canPlan',
 		'oauthConsent.canRaces',
@@ -228,6 +230,7 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.canGym',
 		'oauthConsent.canSessionCheckin',
 		'oauthConsent.canFoodLog',
+		'oauthConsent.canMoreHealth',
 	],
 	change: [
 		'oauthConsent.changeSessionPlans',
@@ -235,8 +238,11 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.changeGymWorkouts',
 		'oauthConsent.changeFoodLog',
 		'oauthConsent.changeBodyWeight',
+		'oauthConsent.changeNutrition',
 		'oauthConsent.changeTraining',
+		'oauthConsent.changePlanUpkeep',
 		'oauthConsent.changeGoals',
+		'oauthConsent.changeGear',
 	],
 	cannot: [
 		'oauthConsent.cannotTracks',

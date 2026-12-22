@@ -25367,6 +25367,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'Threkirが有効にした場合のみ：ランのタイトルとメモ。心拍数に触れているタイトルやメモは送信されません';
 
   @override
+  String get connectedAppsCanMore =>
+      'Threkirが有効にした場合のみ：シューズとバイク、保存したルートの名前と距離（地図は送信されません）、バッジ、連続記録、チャレンジ、および単位、週の始まりの曜日、デフォルトのアクティビティ';
+
+  @override
   String get connectedAppsCanWeekly => '週ごとの合計';
 
   @override
@@ -25398,6 +25402,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '健康データの利用に同意している場合のみ：食事記録（各食事の食品・カロリー・栄養素と、1日ごとの合計）、毎日記録した水分量、毎日の栄養目標およびその残り。体重・身長・年齢・性別は送信されませんが、たんぱく質の目標は体重に応じて決まります';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：準備度とトレーニング負荷のスコア（心拍数は送信されません）、および保存した食事、レシピ、栄養プラン';
+
+  @override
   String get connectedAppsChangeHeading => '変更できるもの';
 
   @override
@@ -25421,12 +25429,23 @@ class AppLocalizationsJa extends AppLocalizations {
       'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが伝えた体重の保存。すでにアカウントにある体重は送信されません。';
 
   @override
+  String get connectedAppsChangeNutrition =>
+      'Threkirが有効にした場合で、健康データの利用に同意している場合のみ：あなたが飲んだと伝えた水分の追加、保存した食事やレシピの記録、栄養プランの作成。';
+
+  @override
   String get connectedAppsChangeTraining =>
       'Threkirが有効にした場合のみ：トレーニング。あなたが伝えたランの記録（GPSや心拍数なし）と、予定したワークアウトの変更（移動、編集、追加、スキップ）。新しいプラン全体の下書きも作成できますが、そのプランはあなたがアプリで開始するまで始まりません。変更は、そのワークアウトを実施するか再度変更するまで元に戻せます。コーチが作成したプランの場合は、あなたが別の方法を選ばない限り、まずコーチに送られます。このアプリが記録したランには新しいランのデフォルトの公開範囲が適用されます。公開の場合は誰でも見ることができ、フォロワーに通知されます。';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Threkirが有効にした場合のみ：予定したワークアウトを完了または未完了にすること、プランの一時停止、再開、名前の変更、終了、レースとその目標タイムの追加や変更。プランの削除はできません。';
+
+  @override
   String get connectedAppsChangeGoals =>
       'Threkirが有効にした場合のみ、かつあなたが同意した後のみ：週間距離の目標とその他のランの目標の設定、変更、削除。変更はすべて元に戻せます。プランの目標レースと目標タイムは、プランを通してのみ変更されます。';
+
+  @override
+  String get connectedAppsChangeGear => 'Threkirが有効にした場合のみ：あなたが伝えたシューズやバイクの追加。';
 
   @override
   String get connectedAppsCannotHeading => '閲覧・操作できないもの';
@@ -25443,7 +25462,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、フォローアロングのセッション、食事の編集や削除。Threkirが有効にした場合のみ、設定でアプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
+      'あなた自身が記録したラン、ジムのワークアウト、ルーティン、フォローアロングのセッション、食事の編集や削除、およびシューズ、バイク、保存したルート、水分量、保存した食事、レシピ、栄養プラン、設定の変更。Threkirが有効にした場合のみ、設定でアプリごとに許可できます。アプリが自動的にこの権限を得ることはありません。許可した場合は、変更のたびにThrekirがあなたに確認し、アプリが削除したものは30日間復元できます。';
 
   @override
   String get connectedAppsCannotChange => '「変更できるもの」に挙げたもの以外のデータの変更、追加、削除';

@@ -42059,6 +42059,12 @@ abstract class AppLocalizations {
   /// **'Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back'**
   String get connectedAppsCanRunNotes;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity'**
+  String get connectedAppsCanMore;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly
   ///
   /// In en, this message translates to:
@@ -42113,6 +42119,12 @@ abstract class AppLocalizations {
   /// **'Only if you\'ve given health-data consent: your food log (each meal\'s food, calories and nutrients, and each day\'s totals), the water you logged each day, and your daily nutrition targets with what is left of them. Your weight, height, age and sex are not sent, though your protein target follows your weight'**
   String get connectedAppsCanFoodLog;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMoreHealth
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan'**
+  String get connectedAppsCanMoreHealth;
+
   /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading
   ///
   /// In en, this message translates to:
@@ -42149,17 +42161,35 @@ abstract class AppLocalizations {
   /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: save a body weight you tell it. The weights already on your account are not sent.'**
   String get connectedAppsChangeBodyWeight;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on, and only if you\'ve given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.'**
+  String get connectedAppsChangeNutrition;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining
   ///
   /// In en, this message translates to:
   /// **'Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.'**
   String get connectedAppsChangeTraining;
 
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.'**
+  String get connectedAppsChangePlanUpkeep;
+
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals
   ///
   /// In en, this message translates to:
   /// **'Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan\'s goal race and target time change only through your plan.'**
   String get connectedAppsChangeGoals;
+
+  /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear
+  ///
+  /// In en, this message translates to:
+  /// **'Only once Threkir switches it on: add a shoe or a bike you tell it about.'**
+  String get connectedAppsChangeGear;
 
   /// Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.cannotHeading
   ///
@@ -42188,7 +42218,7 @@ abstract class AppLocalizations {
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn
   ///
   /// In en, this message translates to:
-  /// **'Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself. Only once Threkir switches it on, you can choose to allow this in Settings, for one app at a time; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.'**
+  /// **'Edit or delete the runs, gym workouts, routines, follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this in Settings, for one app at a time; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.'**
   String get connectedAppsCannotEditOwn;
 
   /// Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotChange

@@ -27285,6 +27285,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo cuando Threkir lo active: los títulos y las notas de tus carreras. Un título o una nota que menciona la frecuencia cardíaca no se envía';
 
   @override
+  String get connectedAppsCanMore =>
+      'Solo cuando Threkir lo active: tus zapatillas y bicicletas, el nombre y la distancia de tus rutas guardadas (nunca el mapa), tus insignias, rachas y desafíos, y tus unidades, el primer día de tu semana y tu actividad predeterminada';
+
+  @override
   String get connectedAppsCanWeekly => 'Tus totales semanales';
 
   @override
@@ -27317,6 +27321,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo si has dado tu consentimiento de datos de salud: tu registro de comidas (los alimentos, calorías y nutrientes de cada comida, y los totales de cada día), el agua que registraste cada día y tus objetivos diarios de nutrición con lo que te queda de ellos. No se envían tu peso, altura, edad ni sexo, aunque tu objetivo de proteínas depende de tu peso';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: tus puntuaciones de preparación y de carga de entrenamiento (no tu frecuencia cardíaca), y tus comidas guardadas, recetas y plan de nutrición';
+
+  @override
   String get connectedAppsChangeHeading => 'Puede cambiar';
 
   @override
@@ -27340,12 +27348,24 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: guardar un peso corporal que le digas. Los pesos que ya están en tu cuenta no se envían.';
 
   @override
+  String get connectedAppsChangeNutrition =>
+      'Solo cuando Threkir lo active, y solo si has dado tu consentimiento de datos de salud: añadir el agua que le digas que bebiste, registrar una de tus comidas guardadas o recetas y crear un plan de nutrición.';
+
+  @override
   String get connectedAppsChangeTraining =>
       'Solo cuando Threkir lo active: tu entrenamiento, donde puede registrar una carrera que le digas que hiciste (sin GPS ni frecuencia cardíaca) y cambiar tus entrenamientos planificados: moverlos, editarlos, añadirlos u omitirlos. También puede preparar un plan nuevo completo, que solo empieza cuando tú lo inicias en la app. Un cambio se puede deshacer hasta que el entrenamiento se haga o se vuelva a cambiar y, si el plan es de tu entrenador, el cambio va primero a tu entrenador salvo que tú decidas otra cosa. Una carrera que registre toma tu visibilidad predeterminada para nuevas carreras: si es pública, cualquiera puede verla y tus seguidores reciben un aviso.';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Solo cuando Threkir lo active: marcar un entrenamiento planificado como hecho o no hecho; pausar, reanudar, renombrar o terminar un plan; y añadir o cambiar una prueba y su tiempo objetivo. No puede eliminar un plan.';
+
+  @override
   String get connectedAppsChangeGoals =>
       'Solo cuando Threkir lo active, y solo después de que digas que sí: tu objetivo de distancia semanal y tus otros objetivos de carrera, que puede fijar, cambiar o eliminar. Cada cambio se puede deshacer. La carrera objetivo y el tiempo objetivo de tu plan solo cambian a través del plan.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Solo cuando Threkir lo active: añadir unas zapatillas o una bicicleta que le digas.';
 
   @override
   String get connectedAppsCannotHeading => 'No puede ver ni hacer';
@@ -27363,7 +27383,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas y comidas que registraste tú. Solo cuando Threkir lo active, podrás permitirlo en Ajustes, app por app; ninguna app lo obtiene por sí sola. Threkir te pregunta entonces antes de cada cambio, y lo que la app elimine se puede restaurar durante 30 días.';
+      'Editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas y comidas que registraste tú, ni cambiar tus zapatillas, bicicletas, rutas guardadas, agua registrada, comidas guardadas, recetas, plan de nutrición o ajustes. Solo cuando Threkir lo active, podrás permitirlo en Ajustes, app por app; ninguna app lo obtiene por sí sola. Threkir te pregunta entonces antes de cada cambio, y lo que la app elimine se puede restaurar durante 30 días.';
 
   @override
   String get connectedAppsCannotChange =>

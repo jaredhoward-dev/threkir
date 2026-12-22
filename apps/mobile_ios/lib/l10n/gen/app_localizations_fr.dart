@@ -27370,6 +27370,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Uniquement quand Threkir l\'active : les titres et les notes de vos courses. Un titre ou une note qui mentionne la fréquence cardiaque n\'est pas transmis';
 
   @override
+  String get connectedAppsCanMore =>
+      'Uniquement quand Threkir l\'active : vos chaussures et vélos, le nom et la distance de vos itinéraires enregistrés (jamais la carte), vos badges, séries et défis, ainsi que vos unités, le premier jour de votre semaine et votre activité par défaut';
+
+  @override
   String get connectedAppsCanWeekly => 'Vos totaux hebdomadaires';
 
   @override
@@ -27402,6 +27406,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Uniquement si vous avez donné votre consentement aux données de santé : votre journal alimentaire (les aliments, calories et nutriments de chaque repas, et les totaux de chaque jour), l\'eau que vous avez notée chaque jour et vos objectifs nutritionnels quotidiens avec ce qu\'il en reste. Votre poids, votre taille, votre âge et votre sexe ne sont pas transmis, mais votre objectif de protéines dépend de votre poids';
 
   @override
+  String get connectedAppsCanMoreHealth =>
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : vos scores d\'état de forme et de charge d\'entraînement (pas votre fréquence cardiaque), ainsi que vos repas enregistrés, vos recettes et votre plan nutritionnel';
+
+  @override
   String get connectedAppsChangeHeading => 'Elle peut modifier';
 
   @override
@@ -27425,12 +27433,24 @@ class AppLocalizationsFr extends AppLocalizations {
       'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : enregistrer un poids que vous lui indiquez. Les poids déjà présents dans votre compte ne sont pas transmis.';
 
   @override
+  String get connectedAppsChangeNutrition =>
+      'Uniquement quand Threkir l\'active, et seulement si vous avez donné votre consentement aux données de santé : ajouter l\'eau que vous lui dites avoir bue, noter un de vos repas enregistrés ou une de vos recettes, et créer un plan nutritionnel.';
+
+  @override
   String get connectedAppsChangeTraining =>
       'Uniquement quand Threkir l\'active : votre entraînement, où elle peut enregistrer une course que vous lui dites avoir faite (sans GPS ni fréquence cardiaque) et modifier vos séances prévues : les déplacer, les changer, en ajouter ou les ignorer. Elle peut aussi préparer un tout nouveau plan, qui ne démarre que lorsque vous le lancez vous-même dans l\'app. Une modification peut être annulée tant que la séance n\'a pas été faite ou modifiée à nouveau et, si le plan vient de votre coach, elle lui est d\'abord envoyée, sauf si vous en décidez autrement. Une course qu\'elle enregistre prend votre visibilité par défaut des nouvelles courses : si elle est publique, tout le monde peut la voir et vos abonnés sont prévenus.';
 
   @override
+  String get connectedAppsChangePlanUpkeep =>
+      'Uniquement quand Threkir l\'active : marquer une séance prévue comme faite ou non faite ; mettre un plan en pause, le reprendre, le renommer ou y mettre fin ; et ajouter ou modifier une épreuve et son temps visé. Elle ne peut pas supprimer un plan.';
+
+  @override
   String get connectedAppsChangeGoals =>
       'Uniquement quand Threkir l\'active, et seulement après votre accord : votre objectif de distance hebdomadaire et vos autres objectifs de course, qu\'elle peut définir, modifier ou supprimer. Chaque modification peut être annulée. L\'épreuve visée et le temps visé de votre plan ne changent que par le plan.';
+
+  @override
+  String get connectedAppsChangeGear =>
+      'Uniquement quand Threkir l\'active : ajouter une paire de chaussures ou un vélo dont vous lui parlez.';
 
   @override
   String get connectedAppsCannotHeading => 'Elle ne peut ni voir ni faire';
@@ -27448,7 +27468,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connectedAppsCannotEditOwn =>
-      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser dans les Réglages, une app à la fois ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 30 jours.';
+      'Modifier ou supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même, ni modifier vos chaussures, vélos, itinéraires enregistrés, eau notée, repas enregistrés, recettes, plan nutritionnel ou réglages. Uniquement quand Threkir l\'active, vous pouvez choisir de l\'autoriser dans les Réglages, une app à la fois ; aucune app ne l\'obtient d\'elle-même. Threkir vous demande alors votre accord avant chaque modification, et ce que l\'app supprime peut être restauré pendant 30 jours.';
 
   @override
   String get connectedAppsCannotChange =>

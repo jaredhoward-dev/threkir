@@ -576,3 +576,12 @@ test('the screen names gym and session logging and body weight, each with its li
 	assert.ok(TRAINING_READ.can.includes('oauthConsent.canRunNotes'));
 	assert.match(en['oauthConsent.canRunNotes'], /mentions heart rate is held back/);
 });
+
+test('the screen names the rest of the plan: scores, gear, routes, water, saved meals, plan upkeep and settings', () => {
+	assert.match(en['oauthConsent.canMore'], /saved routes \(never the map\)/);
+	assert.match(en['oauthConsent.canMoreHealth'], /only if you've given health-data consent: your readiness and training load scores \(not your heart rate\)/);
+	assert.match(en['oauthConsent.changeNutrition'], /only if you've given health-data consent: add water/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /pause, resume, rename or end a plan/);
+	assert.match(en['oauthConsent.changePlanUpkeep'], /cannot delete a plan/);
+	assert.match(en['oauthConsent.cannotEditOwn'], /or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings/);
+});
