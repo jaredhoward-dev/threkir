@@ -10,10 +10,11 @@
 --      a club admin who did not write it, read as gone. anon cannot call it.
 --   4. A workout logged from the routine is byte for byte what it was, and a
 --      copy someone adopted keeps the content it was copied with.
+--      Ids of another routine's rows in a payload never reach those rows.
 --   5. A routine a connected app made and the runner then edited is no longer
 --      one the connector may delete.
 begin;
-select plan(24);
+select plan(27);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -168,6 +169,28 @@ set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3f200000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3f200000-0000-4000-8000-00000000005a","client_id":"c1"}';
 select throws_like($$ select mcp_delete_gym_routine((select v from ids where k = 'made')) $$,
   'This routine was edited since a connected app made it%', 'and the connector may no longer delete it');
+
+-- ── Ids that belong to another runner's routine ──
+reset role;
+create temporary table theirs on commit drop as
+  select x.id as exercise_id, x.exercise_name, x.position, x.notes, t.id as set_id, t.set_index, t.target_reps_min, t.target_weight_kg
+    from gym_routine_exercises x left join gym_routine_sets t on t.routine_exercise_id = x.id
+   where x.routine_id = '3f200000-0000-4000-8000-000000000001';
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"3f200000-0000-4000-8000-0000000000b2","role":"authenticated"}';
+select is((select status from save_gym_routine((select v from ids where k = 'copy'),
+            (select last_modified_at from gym_routines where id = (select v from ids where k = 'copy')),
+            (select jsonb_set(jsonb_set(v, '{exercises,1,exercise_name}', '"Taken"'), '{exercises,1,sets,0,target_weight_kg}', '1') from body))),
+  'saved', 'a payload naming another routine''s exercise and set ids saves');
+select is((select count(*)::int from gym_routine_exercises
+            where routine_id = (select v from ids where k = 'copy') and exercise_name = 'Taken'
+              and id <> '3f200000-0000-4000-8000-0000000000e1'), 1, 'as a new exercise of the caller''s own');
+reset role;
+select set_eq(
+  $$ select x.id, x.exercise_name, x.position, x.notes, t.id, t.set_index, t.target_reps_min, t.target_weight_kg
+       from gym_routine_exercises x left join gym_routine_sets t on t.routine_exercise_id = x.id
+      where x.routine_id = '3f200000-0000-4000-8000-000000000001' $$,
+  'select * from theirs', 'and the other runner''s routine is untouched');
 
 -- ── Deleted, and anon ──
 reset role;

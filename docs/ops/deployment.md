@@ -1002,6 +1002,7 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 2. **Turn it on.** Change `"mcp_goal_write": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on, the `backend@*` release carrying `20280316100000` and the new `mcp` function are live, and at least 30 days after the wording is published.
 
 Rollback: the same entry with `"enabled": false`; `set_goals` disappears from the next request and the function refuses at once. Goals already saved stay; the runner edits them in the app.
+
 **Wording written ahead of the connector's edits and deletes (issue #1684, decisions § 3157).** The Privacy Policy, the health-data notice, the consent screen and the `connect-claude` help guide describe abilities that are not built: reading run titles and notes, readiness and training load scores, shoes and bikes, saved routes by name and distance, badges, streaks and challenges, saved meals, recipes and nutrition plans, water, three settings, logging gym workouts and follow-along sessions, saving a body weight, plan and race upkeep, the three levels per app, editing and deleting what the runner entered, and the 30-day Recently deleted. Each says "only once we switch it on".
 
 - The text is a draft until the owner approves it and a web release carries it. Set `lastUpdated` on both pages to that release's day. No notice of it has been sent.
