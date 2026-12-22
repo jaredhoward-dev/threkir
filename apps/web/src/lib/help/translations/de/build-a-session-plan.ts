@@ -65,7 +65,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Öffne den Plan und drücke **Einheit starten**. Zeitgesteuerte Haltepositionen und Flows gehen von selbst weiter; bei Wiederholungen drückst du **Fertig**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen**, einen Schritt **Überspringen** oder **Abbrechen**. Wenn du fertig bist, wird die Einheit als Training in deinem Gym-Log gespeichert.',
+					text: 'Öffne den Plan und drücke **Einheit starten**. Drücke bei jeder Bewegung auf Zeit **Start**, außer du hast **Zwischen den Schritten auf mich warten** ausgeschaltet. Bei Wiederholungen drückst du **Bewegung abschließen**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen** oder einen Schritt **Überspringen**. Willst du früher aufhören, drücke **Einheit beenden** und wähle **Als Teil-Training speichern**, um das Geschaffte zu behalten. Wenn du fertig bist, wird die Einheit als Training in deinem Gym-Log gespeichert.',
 				},
 				{
 					type: 'p',
@@ -108,7 +108,7 @@ export const translation: GuideTranslation = {
 		's2.b0.i1': '91f068b693756ac2',
 		's2.b1': '9021887b2281f1ca',
 		's3.heading': '273869c12606c741',
-		's3.b0': 'bfc8888c6226cf77',
+		's3.b0': '7b66e0170e0b3c6e',
 		's3.b1': '4c67ea01c09f80f8',
 		's4.heading': '692991f8b622c079',
 		's4.b0.i0': '548fec5550dfaa6b',

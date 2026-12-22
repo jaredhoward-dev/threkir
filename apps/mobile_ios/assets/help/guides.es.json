@@ -1127,7 +1127,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Abre el plan y pulsa **Iniciar sesión**. Las posturas y los flujos cronometrados avanzan solos; en las repeticiones, pulsa **Hecho** al terminar. Puedes **Pausar**, **Reanudar**, **Saltar** un paso o **Abandonar**. Cuando terminas, se guarda en tu registro de gimnasio como entrenamiento."
+            "text": "Abre el plan y pulsa **Iniciar sesión**. Pulsa **Empezar** en cada movimiento cronometrado, salvo que hayas desactivado **Esperarme entre pasos**. En las repeticiones, pulsa **Completar movimiento** al terminar. Puedes **Pausar**, **Reanudar** o **Saltar** un paso. Para parar antes, pulsa **Terminar sesión** y elige **Guardar como parcial** para conservar lo que has hecho. Cuando terminas, la sesión se guarda en tu registro de gimnasio como entrenamiento."
           },
           {
             "type": "p",

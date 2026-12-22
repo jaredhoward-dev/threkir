@@ -1127,7 +1127,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Öffne den Plan und drücke **Einheit starten**. Zeitgesteuerte Haltepositionen und Flows gehen von selbst weiter; bei Wiederholungen drückst du **Fertig**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen**, einen Schritt **Überspringen** oder **Abbrechen**. Wenn du fertig bist, wird die Einheit als Training in deinem Gym-Log gespeichert."
+            "text": "Öffne den Plan und drücke **Einheit starten**. Drücke bei jeder Bewegung auf Zeit **Start**, außer du hast **Zwischen den Schritten auf mich warten** ausgeschaltet. Bei Wiederholungen drückst du **Bewegung abschließen**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen** oder einen Schritt **Überspringen**. Willst du früher aufhören, drücke **Einheit beenden** und wähle **Als Teil-Training speichern**, um das Geschaffte zu behalten. Wenn du fertig bist, wird die Einheit als Training in deinem Gym-Log gespeichert."
           },
           {
             "type": "p",
