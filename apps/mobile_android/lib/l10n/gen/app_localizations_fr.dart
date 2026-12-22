@@ -2900,9 +2900,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runSettings => 'Réglages';
 
   @override
-  String get runStartAnyway => 'Démarrer quand même';
-
-  @override
   String get runOpenSettings => 'Ouvrir les réglages';
 
   @override

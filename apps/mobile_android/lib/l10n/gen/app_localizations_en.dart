@@ -2857,9 +2857,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runSettings => 'Settings';
 
   @override
-  String get runStartAnyway => 'Start anyway';
-
-  @override
   String get runOpenSettings => 'Open settings';
 
   @override

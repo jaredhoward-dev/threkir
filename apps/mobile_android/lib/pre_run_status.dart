@@ -96,6 +96,20 @@ PreRunRemedy? preRunRemedy(PreRunExtra extra, ph.PermissionStatus? status) {
   };
 }
 
+/// Asks for Physical activity when the runner chooses a run that leans on the
+/// step counter for its distance: time only, or indoors. Asked then rather
+/// than at every Start, because a GPS run records without it. Android only,
+/// and it never throws: the run starts whatever the answer.
+Future<void> ensureActivityRecognitionForIndoorRun() async {
+  if (defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    if (await ph.Permission.activityRecognition.isGranted) return;
+    await ph.Permission.activityRecognition.request();
+  } catch (e) {
+    debugPrint('Physical activity request for an indoor run failed: $e');
+  }
+}
+
 /// The platform calls the idle Run page makes. Tests pass a fake.
 abstract class PreRunProbe {
   Future<bool> locationServiceEnabled();
@@ -104,6 +118,12 @@ abstract class PreRunProbe {
 
   /// False when the grant is approximate only.
   Future<bool> preciseLocation();
+
+  /// Whether the system has a prompt that upgrades an approximate grant.
+  bool get promptsForPrecise;
+
+  /// Raises that prompt; it shows nothing once the system has stopped asking.
+  Future<void> requestPreciseLocation();
 
   Future<Position?> lastKnownPosition();
   Stream<Position> positions();
@@ -148,6 +168,17 @@ class PlatformPreRunProbe implements PreRunProbe {
   @override
   Future<bool> preciseLocation() async =>
       await Geolocator.getLocationAccuracy() != LocationAccuracyStatus.reduced;
+
+  /// Android 12+ answers a FINE + COARSE request over an approximate grant
+  /// with its "use precise location" prompt. iOS has no such request short
+  /// of the recorder's temporary full accuracy.
+  @override
+  bool get promptsForPrecise => _android;
+
+  @override
+  Future<void> requestPreciseLocation() async {
+    await Geolocator.requestPermission();
+  }
 
   @override
   Future<Position?> lastKnownPosition() =>

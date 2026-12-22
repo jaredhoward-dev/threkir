@@ -12,7 +12,12 @@ import 'package:core_models/core_models.dart'
         PlanWorkoutRow,
         RunElevationGainAccumulator;
 import 'package:flutter/foundation.dart'
-    show ValueListenable, kDebugMode, visibleForTesting;
+    show
+        TargetPlatform,
+        ValueListenable,
+        defaultTargetPlatform,
+        kDebugMode,
+        visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
@@ -82,7 +87,11 @@ import '../live_cutoff_eta.dart';
 import '../off_route_flag.dart';
 import '../preferences.dart';
 import '../pre_run_status.dart'
-    show PlatformPreRunProbe, PreRunExtra, PreRunProbe;
+    show
+        PlatformPreRunProbe,
+        PreRunExtra,
+        PreRunProbe,
+        ensureActivityRecognitionForIndoorRun;
 import '../privacy.dart';
 import '../off_route_alert.dart';
 import '../orphaned_recording.dart';
@@ -2527,11 +2536,24 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return null;
   }
 
+  /// Whether Android would explain a location request, which it does only
+  /// between a first refusal and a second. Null when that cannot be read.
+  Future<bool?> _locationRationale() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return await Permission.location.shouldShowRequestRationale;
+    } catch (e) {
+      debugPrint('Location rationale check failed: $e');
+      return null;
+    }
+  }
+
   /// The one question a Start may ask. Location not yet answered gets the
-  /// system prompt, once per visit to the page; refusing it holds the start.
-  /// Location off or blocked gets this dialog, and only its "Record time
-  /// only" starts a run that can get no fix. Everything else that costs a run
-  /// something is said on the idle page's warning line, never here.
+  /// system prompt, once per app session (the shell keeps this page alive);
+  /// any answer but a grant holds the start, and the next Start reaches the
+  /// dialog. Location off or blocked gets this dialog, and only its "Record
+  /// time only" starts a run that can get no fix. Everything else that costs
+  /// a run something is said on the idle page's warning line, never here.
   Future<bool> _confirmStartWithoutGps() async {
     _timeOnlyChosen = false;
     final block = await _gpsStartBlock();
@@ -2539,14 +2561,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (block == _GpsStartBlock.permissionNeeded && !_locationAsked) {
       _locationAsked = true;
       try {
+        final explainedBefore = await _locationRationale();
         final answer = await Geolocator.requestPermission();
         if (answer == LocationPermission.whileInUse ||
             answer == LocationPermission.always) {
           return true;
         }
-        // Android answers "denied forever" without a prompt once it has
-        // stopped showing one, and a press that asked nothing has to.
-        if (answer != LocationPermission.deniedForever) return false;
+        // The answer cannot say whether a prompt was shown: a second refusal
+        // and a request Android no longer prompts for both come back
+        // "denied forever". Android's rationale flag is false on both sides
+        // of the request only when no refusal moved it, and only that press,
+        // which asked nothing, goes on to the dialog.
+        final prompted =
+            explainedBefore != false || await _locationRationale() != false;
+        if (prompted) return false;
       } catch (e) {
         debugPrint('Location request at Start failed: $e');
       }
@@ -2583,6 +2611,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     switch (choice) {
       case _NoGpsStartChoice.timeOnly:
         _timeOnlyChosen = true;
+        await ensureActivityRecognitionForIndoorRun();
         return true;
       case _NoGpsStartChoice.openSettings:
         try {
@@ -5133,8 +5162,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// approximate only), so the map and GPS distance will be missing or far
   /// off while the clock still records. The in-app remedy has already been
   /// offered by the time this shows — the recorder asked iOS for temporary
-  /// full accuracy, and the FINE + COARSE location request is Android 12+'s
-  /// upgrade-to-precise prompt — so Settings is what is left.
+  /// full accuracy, and the idle page's precise-location row raises Android
+  /// 12+'s upgrade-to-precise prompt — so Settings is what is left.
   void _notifyPreciseLocationOff() {
     if (!mounted) return;
     _showTopBanner(

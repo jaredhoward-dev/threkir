@@ -4535,12 +4535,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get runSettings;
 
-  /// Dismiss action on the background-location nudge dialog — start the run without granting all-time location
-  ///
-  /// In en, this message translates to:
-  /// **'Start anyway'**
-  String get runStartAnyway;
-
   /// Confirm action on dialogs that deep-link to app settings
   ///
   /// In en, this message translates to:

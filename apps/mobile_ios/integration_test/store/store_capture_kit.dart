@@ -367,11 +367,12 @@ class SeedPushRetry {
 /// permissions; assets/store/capture.sh grants them when it reads it.
 const kGrantRunPermissionsLine = 'THREKIR_GRANT_RUN_PERMISSIONS';
 
-/// The Android runtime permissions START asks for (RunScreen's
-/// `_maybeRequestPermission`), by their manifest names, which capture.sh
-/// grants with `pm grant`. Ungranted, each request raises a system dialog the
-/// test cannot see or answer, and START never reaches its countdown: the
-/// capture on b4fc9ae8b waited 90 s on a Run screen that logged nothing.
+/// The Android runtime permissions a recording leans on, by their manifest
+/// names, which capture.sh grants with `pm grant`. START asks for location
+/// alone (RunScreen's `_confirmStartWithoutGps`), in a system dialog the test
+/// cannot see or answer: the capture on b4fc9ae8b waited 90 s on a Run screen
+/// that logged nothing. The other two, ungranted, put the warning line on the
+/// idle page the shots photograph.
 const kRunPermissions = [
   'ACCESS_FINE_LOCATION',
   'ACCESS_COARSE_LOCATION',
@@ -381,12 +382,14 @@ const kRunPermissions = [
 
 /// The iOS notification permission, answered granted without asking.
 ///
-/// START asks for it (RunScreen's `_maybeRequestPermission`), and on iOS the
-/// request raises the system "Would Like to Send You Notifications" alert:
+/// START asked for it until issue #1662 moved that request to the idle
+/// page's warning line, which iOS does not show. A request raises the system
+/// "Would Like to Send You Notifications" alert:
 /// permission_handler compiles every permission in unless the Podfile sets
 /// its PERMISSION_ macro to 0, and this app's sets none. Neither the suite
 /// nor `simctl privacy` can answer it (simctl has no notifications service),
-/// so START waited behind it until the capture timed out. Every other
+/// so START waited behind it until the capture timed out, and any request
+/// that returns to the capture's path would again. Every other
 /// permission goes to the real platform, which capture.sh's `simctl privacy`
 /// grants before launch answer.
 class StoreNotificationsGranted extends PermissionHandlerPlatform {
