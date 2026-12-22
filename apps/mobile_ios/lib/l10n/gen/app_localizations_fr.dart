@@ -4338,7 +4338,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routesImportDescription =>
-      'Depuis un fichier GPX, KML ou un autre fichier d’itinéraire';
+      'Depuis un fichier GPX, KML ou un autre fichier d\'itinéraire';
 
   @override
   String get routesNoMatch => 'Aucun itinéraire ne correspond à ces filtres';
@@ -7921,7 +7921,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get plansBrowseLibraryDescription =>
-      'Des plans partagés par d’autres coureurs';
+      'Des plans partagés par d\'autres coureurs';
 
   @override
   String get planNewStarterTitle => 'Partir d\'un plan intégré';
@@ -10211,7 +10211,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get proTitle => 'Pro et soutien';
 
   @override
-  String get proSubscribeButton => 'S’abonner';
+  String get proSubscribeButton => 'S\'abonner';
 
   @override
   String get proUpsellAction => 'Voir Pro';
@@ -11308,7 +11308,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsSyncNotReady =>
-      'Chargement de vos réglages synchronisés. S’ils restent grisés, vérifiez votre connexion.';
+      'Chargement de vos réglages synchronisés. S\'ils restent grisés, vérifiez votre connexion.';
 
   @override
   String get prefsUseMiles => 'Utiliser les miles';

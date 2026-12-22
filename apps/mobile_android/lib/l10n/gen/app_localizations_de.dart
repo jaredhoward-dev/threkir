@@ -15353,7 +15353,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String gymSessionStep(int set, int sets, int position, int total) {
-    return 'Satz $set von $sets · $position von $total im Training';
+    return 'Satz $set von $sets · $position von $total in der Einheit';
   }
 
   @override
