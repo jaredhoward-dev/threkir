@@ -5,6 +5,11 @@ name: Release Backend
 # that depends on a new column doesn't deploy ahead of the schema it
 # reads.
 #
+# First, scripts/prod_sync/check_released_worker.mjs refuses the release while
+# the deployed job worker has no handler for a job kind these migrations can
+# queue: release `worker@*` first (docs/ops/releasing.md § The worker goes
+# first, decisions § 3162).
+#
 # Secrets read (production environment):
 #   SUPABASE_ACCESS_TOKEN         personal access token for the CLI (link + functions)
 #   SUPABASE_PROJECT_REF          target project's ref (e.g. `abcd1234xyz`)
@@ -67,8 +72,10 @@ on:
 # Least-privilege default. This workflow only deploys (migrations + Edge
 # Functions); it writes nothing back to the triggering Release, so the job
 # needs no `contents: write` — checkout's `contents: read` is enough.
+# `actions: read` lets the worker check read which worker release last deployed.
 permissions:
   contents: read
+  actions: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -103,6 +110,34 @@ jobs:
           TAG="${GITHUB_REF#refs/tags/}"
           VERSION="${TAG#backend@}"
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+          # setup-node turns its npm cache on by itself when package.json
+          # names a packageManager. A release must not restore a cache any
+          # default-branch run can write; the worker check and the sync need no install.
+          package-manager-cache: false
+
+      # Before anything touches production, a re-run included: the triggers and
+      # ops tasks of this release may queue a job kind only a newer worker
+      # handles, and an older one fails each such job for good, as
+      # backend@1.0.57 did against worker@1.0.20 (decisions § 3162). A committing
+      # dispatch is held to it only when it would run an ops task newer than
+      # the deployed backend; without one, a flag can be turned off whatever
+      # the worker's state.
+      - name: Check the deployed worker handles every job kind
+        if: github.event_name == 'release' || !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          args=()
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            args+=(--sync)
+          fi
+          node scripts/prod_sync/check_released_worker.mjs "${args[@]}"
 
       # A dispatch needs the CLI too: the sync's Edge Function env stage
       # sets toggles with `supabase secrets set`.
@@ -165,14 +200,6 @@ jobs:
             echo "::error::no edge functions found to deploy — the glob is wrong"
             exit 1
           fi
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.20.0
-          # setup-node turns its npm cache on by itself when package.json
-          # names a packageManager. A release must not restore a cache any
-          # default-branch run can write; the sync needs no install.
-          package-manager-cache: false
 
       # Last, after the functions: a sync failure must never leave a release
       # with its migrations applied and its functions not deployed. It still
