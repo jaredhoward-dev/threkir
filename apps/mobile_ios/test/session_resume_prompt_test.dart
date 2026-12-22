@@ -16,6 +16,7 @@ import '../lib/session_resume_store.dart';
 import '../lib/session_steps.dart';
 import '../lib/widgets/undo_bar.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart';
 
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
   bool _on = false;
@@ -297,6 +298,7 @@ void main() {
       describe: 'the record to be cleared',
     );
     expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+    await pumpUntilStoreWritesSettle(tester);
   });
 
   testWidgets('an expired record offers Save as partial and Discard only', (
@@ -431,6 +433,7 @@ void main() {
         hasLength(1),
         reason: 'a retry under the same id is not a second workout',
       );
+      await pumpUntilStoreWritesSettle(tester);
     },
   );
 
@@ -499,6 +502,7 @@ void main() {
       () => resume.records.isEmpty,
       describe: 'the record to be cleared',
     );
+    await pumpUntilStoreWritesSettle(tester);
   });
 
   testWidgets('with nothing completed there is nothing to save', (
@@ -703,6 +707,7 @@ void main() {
         'label': 'How is your back?',
         'score': 7,
       });
+      await pumpUntilStoreWritesSettle(tester);
     });
 
     testWidgets('without consent: no picker and no check-in key', (
@@ -715,6 +720,7 @@ void main() {
       await runThrough(tester);
       final metadata = gym.workouts.single.row['metadata'] as Map;
       expect(metadata.containsKey('session_checkin'), isFalse);
+      await pumpUntilStoreWritesSettle(tester);
     });
   });
   // The discipline is copied onto the workout when it is logged, because the
@@ -748,11 +754,13 @@ void main() {
       final metadata = await finish(tester, '  Yin yoga ');
       expect(metadata[MetadataKeys.sessionDiscipline], 'Yin yoga');
       expect(metadata[MetadataKeys.sessionPlanId], 'p1');
+      await pumpUntilStoreWritesSettle(tester);
     });
 
     testWidgets('a blank discipline logs no key', (tester) async {
       final metadata = await finish(tester, '   ');
       expect(metadata.containsKey(MetadataKeys.sessionDiscipline), isFalse);
+      await pumpUntilStoreWritesSettle(tester);
     });
   });
 }

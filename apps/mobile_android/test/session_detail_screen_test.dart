@@ -18,6 +18,7 @@ import '../lib/session_outline.dart';
 import '../lib/widgets/session_progress_strip.dart';
 
 import 'pump_until.dart';
+import 'store_write_watch.dart';
 
 /// The real channel throws under flutter_test once a test runs real async work.
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
@@ -721,6 +722,7 @@ void main() {
         describe: 'the session to be saved',
       );
       expect(gym.workouts, hasLength(1));
+      await pumpUntilStoreWritesSettle(tester);
     });
 
     testWidgets(
@@ -944,6 +946,7 @@ void main() {
       final metadata = gym.workouts.single.row['metadata'] as Map;
       expect(metadata['session_adherence'], 'partial');
       expect(gym.workouts.single.row['duration_s'], 60);
+      await pumpUntilStoreWritesSettle(tester);
     });
 
     testWidgets('leaving a finished run asks before it is thrown away',
