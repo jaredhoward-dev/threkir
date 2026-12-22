@@ -2466,6 +2466,7 @@ test('a sentence the data layer throws for the reader is an AppError, not Englis
 		'Source plan not found',
 		'Source session plan not found',
 		'Plan not found.',
+		'food entry not found',
 		'Only the plan owner can publish',
 		'No onboarding URL returned',
 		'No checkout URL returned',

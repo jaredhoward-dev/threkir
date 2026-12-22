@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { FoodEntry } from '#lib/core/data.ts';
-import { foodEntryPatch, isValidAmount, repeatEntry, scaleNutrients } from './food_entry_edit';
+import {
+	figureAt,
+	figureBase,
+	foodEntryPatch,
+	foodNameKey,
+	isValidAmount,
+	isValidFigure,
+	repeatEntry,
+	type FigureBases,
+} from './food_entry_edit';
 
 const entry: FoodEntry = {
 	id: 'e1',
@@ -26,30 +35,17 @@ const entry: FoodEntry = {
 	created_at: '2026-12-22T08:00:00Z',
 };
 
-test('an amount scales calories, macros and nutrients together', () => {
-	assert.deepEqual(scaleNutrients(entry, 0.5), {
-		calories: 167,
-		protein_g: 6.3,
-		carbs_g: 34,
-		fat_g: null,
-		fiber_g: 3.5,
-		sugar_g: null,
-		sodium_mg: 45.5,
-		saturated_fat_g: 0,
-		cholesterol_mg: null,
-	});
-});
+const figures: FigureBases = { calories: 333, protein_g: 12.5, carbs_g: 68, fat_g: null };
+const same = { name: 'Porridge', slot: 'breakfast', amount: 1, figures } as const;
 
-test('an amount of 1 leaves stored figures as they are, decimals included', () => {
-	assert.equal(scaleNutrients({ ...entry, calories: 100.4 }, 1).calories, 100.4);
-});
-
-test('an unchanged edit writes nothing', () => {
-	assert.deepEqual(foodEntryPatch(entry, { name: ' Porridge ', slot: 'breakfast', amount: 1 }), {});
+test('an unchanged edit writes nothing, stored decimals included', () => {
+	assert.deepEqual(foodEntryPatch(entry, { ...same, name: ' Porridge ' }), {});
+	const odd = { ...entry, calories: 100.44 };
+	assert.deepEqual(foodEntryPatch(odd, { ...same, figures: { ...figures, calories: 100.44 } }), {});
 });
 
 test('a rename or a move leaves the figures out of the write', () => {
-	assert.deepEqual(foodEntryPatch(entry, { name: 'Oats', slot: 'snack', amount: 1 }), {
+	assert.deepEqual(foodEntryPatch(entry, { ...same, name: 'Oats', slot: 'snack' }), {
 		item_name: 'Oats',
 		meal_slot: 'snack',
 	});
@@ -57,22 +53,57 @@ test('a rename or a move leaves the figures out of the write', () => {
 
 test('an entry with no meal is a snack already', () => {
 	const loose = { ...entry, meal_slot: null };
-	assert.deepEqual(foodEntryPatch(loose, { name: 'Porridge', slot: 'snack', amount: 1 }), {});
-	assert.deepEqual(foodEntryPatch(loose, { name: 'Porridge', slot: 'lunch', amount: 1 }), {
-		meal_slot: 'lunch',
+	assert.deepEqual(foodEntryPatch(loose, { ...same, slot: 'snack' }), {});
+	assert.deepEqual(foodEntryPatch(loose, { ...same, slot: 'lunch' }), { meal_slot: 'lunch' });
+});
+
+test('an amount scales every known nutrient and leaves unknown ones unknown', () => {
+	assert.deepEqual(foodEntryPatch(entry, { ...same, amount: 0.5 }), {
+		calories: 166.5,
+		protein_g: 6.3,
+		carbs_g: 34,
+		fiber_g: 3.5,
+		sodium_mg: 45.5,
+		saturated_fat_g: 0,
 	});
 });
 
-test('a new amount writes every nutrient', () => {
+test('a corrected figure is written alone, and an emptied one as unknown', () => {
 	assert.deepEqual(
-		foodEntryPatch(entry, { name: 'Porridge', slot: 'breakfast', amount: 2 }),
-		scaleNutrients(entry, 2),
+		foodEntryPatch(entry, { ...same, figures: { ...figures, calories: 250, carbs_g: null } }),
+		{ calories: 250, carbs_g: null },
 	);
+	assert.deepEqual(foodEntryPatch(entry, { ...same, figures: { ...figures, fat_g: 0 } }), {
+		fat_g: 0,
+	});
 });
 
-test('a blank, zero, negative or absurd amount is refused', () => {
-	for (const bad of [null, 0, -1, 21, Number.NaN]) assert.equal(isValidAmount(bad), false);
-	for (const good of [0.05, 0.5, 1, 20]) assert.equal(isValidAmount(good), true);
+test('a figure typed at an amount survives a change of amount in either order', () => {
+	assert.equal(figureAt(figureBase(300, 2), 2), 300);
+	assert.equal(figureAt(figureBase(300, 2), 1), 150);
+	assert.equal(figureAt(figureBase(10, 3), 3), 10);
+	assert.equal(figureBase(null, 2), null);
+});
+
+test('a scaled nutrient nobody sees stops at what its column holds', () => {
+	const salty = { ...entry, sodium_mg: 900000 };
+	assert.equal(foodEntryPatch(salty, { ...same, amount: 2 }).sodium_mg, 999999);
+});
+
+test('an amount outside the range is refused', () => {
+	for (const bad of [null, 0, -1, 0.001, 101, Number.NaN]) assert.equal(isValidAmount(bad), false);
+	for (const good of [0.01, 0.5, 1, 25, 100]) assert.equal(isValidAmount(good), true);
+});
+
+test('a figure may be blank or 0, not negative or past its column', () => {
+	for (const good of [null, 0, 999999]) assert.equal(isValidFigure('calories', good), true);
+	assert.equal(isValidFigure('calories', -1), false);
+	assert.equal(isValidFigure('protein_g', 100000), false);
+});
+
+test('one food is one key whatever the case, accents or spacing', () => {
+	assert.equal(foodNameKey(' Crème  Brûlée '), foodNameKey('creme brulee'));
+	assert.notEqual(foodNameKey('Oats'), foodNameKey('Oat milk'));
 });
 
 test('eating it again keeps the product and the estimate, not the row it came from', () => {

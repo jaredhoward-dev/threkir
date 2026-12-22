@@ -3,6 +3,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { onMount, tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -70,7 +71,7 @@
 		type MealSlot,
 	} from '#lib/nutrition/nutrition_totals.ts';
 	import { usualFoods } from '#lib/nutrition/food_memory.ts';
-	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
+	import { foodNameKey, repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
 	import { macroBudget, type MacroKind } from '#lib/nutrition/nutrition_budget.ts';
 	import { hydrationTargetMl, hydrationBudget } from '#lib/nutrition/hydration.ts';
 	import {
@@ -137,8 +138,12 @@
 	let removedIds = $state<string[]>([]);
 	const entries = $derived(dayEntries.filter((e) => !removedIds.includes(e.id)));
 	let editing = $state<FoodEntry | null>(null);
-	let foodHistory = $state<FoodEntry[] | null>(null);
-	let addingUsual = $state(false);
+	let editor = $state<ReturnType<typeof FoodEntryEditor> | null>(null);
+	// The food logged in the four weeks before `day`, kept with the day it is
+	// for so one day's usual foods never show on another.
+	let foodHistory = $state.raw<{ day: string; rows: FoodEntry[] } | null>(null);
+	const USUAL_LIMIT = 4;
+	const addingUsual = new SvelteSet<string>();
 	let targets = $state<NutritionTargets | null>(null);
 	let exerciseKcal = $state(0);
 	let weekDays = $state<{ iso: string; label: string; calories: number; protein: number }[]>([]);
@@ -159,9 +164,9 @@
 
 	let templates = $state<MealTemplateSummary[]>([]);
 	let templatesError = $state(false);
-	// The meal a save dialog is about: a template or recipe is one meal, not
-	// the day.
-	let savingSlot = $state<MealSlot | null>(null);
+	// What a save dialog is about: one meal, as it stood when the dialog opened,
+	// so a day that changes underneath cannot swap in another one's food.
+	let mealEntries = $state.raw<FoodEntry[]>([]);
 	let showSaveMeal = $state(false);
 	let mealName = $state('');
 	let savingMeal = $state(false);
@@ -189,22 +194,27 @@
 	const TREND_DAYS = 7;
 
 	const consumed = $derived<FoodMacros>(sumMacros(entries));
-	const mealEntries = $derived(
-		entries.filter((e) => savingSlot !== null && (e.meal_slot ?? 'snack') === savingSlot),
-	);
 	const meals = $derived.by(() => {
 		const logged = new Map(groupByMealSlot(entries).map((g) => [g.slot, g]));
-		const now = new Date();
+		const past = foodHistory?.day === viewDate ? foodHistory.rows : [];
+		// From the days before this one, so adding a food here reorders nothing.
+		const dayBefore = new Date(`${stepDiaryDate(viewDate, -1, new Date())}T12:00:00`);
 		return MEAL_SLOTS.map((slot) => {
-			const g = logged.get(slot);
+			const rows = logged.get(slot)?.entries ?? [];
 			return {
 				slot,
-				entries: g?.entries ?? [],
-				calories: g?.calories ?? 0,
-				usual: g || !foodHistory ? [] : usualFoods(foodHistory, slot, now),
+				entries: rows,
+				calories: knownCalories(rows),
+				eaten: new Set(rows.map((e) => foodNameKey(e.item_name))),
+				usual: usualFoods(past, slot, dayBefore, { limit: USUAL_LIMIT }),
 			};
 		});
 	});
+
+	/// Null when no entry says how many calories it has: unknown, not 0.
+	function knownCalories(rows: FoodEntry[]): number | null {
+		return rows.some((e) => e.calories !== null) ? sumMacros(rows).calories : null;
+	}
 
 	function litres(ml: number): string {
 		return formatDecimal(ml / 1000, 2, currentLocale()).replace(/[.,]?0+$/, '');
@@ -253,6 +263,8 @@
 		viewDate = next;
 		if (!authReady || next === loadedDate) return;
 		loadedDate = next;
+		showSaveMeal = false;
+		showSaveRecipe = false;
 		// The fetch is a side effect of the URL changing, not a dependency of it:
 		// untracked so `load`'s own synchronous reads (`viewDate`, the auth store)
 		// cannot re-arm the effect that just wrote them.
@@ -359,7 +371,7 @@
 				return;
 			}
 			dayEntries = dayFood.entries;
-			if (quiet || foodHistory === null) void loadFoodHistory();
+			if (foodHistory?.day !== day) void loadFoodHistory(day);
 
 			// Targets: assemble body metrics + activity/goal prefs, plus the
 			// viewed day's runs + gym sessions for the "base + exercise" goal.
@@ -475,11 +487,12 @@
 	}
 
 	/// The one-tap usual foods are a shortcut, so a failed read leaves them out.
-	async function loadFoodHistory() {
-		const since = diaryWindow(isoDateOf(new Date()), 28);
-		if (!since) return;
+	async function loadFoodHistory(day: string) {
+		const before = diaryWindow(stepDiaryDate(day, -1, new Date()), 28);
+		if (!before) return;
 		try {
-			foodHistory = await fetchFoodHistory(since.startIso);
+			const rows = await fetchFoodHistory(before.startIso, before.endIso);
+			if (day === viewDate) foodHistory = { day, rows };
 		} catch (e) {
 			console.warn('usual foods not read', e);
 		}
@@ -507,37 +520,47 @@
 		void load({ quiet: true });
 	}
 
-	/// Focus falls to the body when the pressed control left the page (a usual
-	/// food once its meal has one, a row that moved to another meal).
+	/// Focus falls to the body when the control it was on has left the page: a
+	/// deleted row, or one that moved to another meal.
 	async function keepFocus(id: string) {
 		await tick();
 		if (document.activeElement === document.body) document.getElementById(id)?.focus();
 	}
 
 	async function addUsual(entry: FoodEntry, slot: MealSlot) {
-		if (addingUsual) return;
-		addingUsual = true;
+		const key = `${slot}:${foodNameKey(entry.item_name)}`;
+		if (addingUsual.has(key)) return;
+		addingUsual.add(key);
+		const day = viewDate;
 		try {
-			await createFoodEntry({
+			const created = await createFoodEntry({
 				...repeatEntry(entry, slot),
-				started_at: entryTimestampFor(viewDate, new Date()),
+				started_at: entryTimestampFor(day, new Date()),
 			});
 			noteModalityData('nutrition');
 			showToast(m('nutrition.foodAdded', { item: entry.item_name }), 'success');
-			await load({ quiet: true });
-			await keepFocus(`add-to-${slot}`);
+			// Shown before the reload answers, so the button is ticked by the time
+			// it can be pressed again.
+			if (day === viewDate) {
+				dayEntries = [...dayEntries, created];
+				void load({ quiet: true });
+			}
 		} catch (e) {
 			if (isFoodConsentRequiredError(e)) foodConsentAbsent = true;
 			else showToast(m('nutrition.addFailed', { error: errorCopy(e, m, 'nutrition.addFailed') }), 'error');
 		} finally {
-			addingUsual = false;
+			addingUsual.delete(key);
 		}
 	}
 
 	async function onEdited(id: string) {
-		editing = null;
+		if (editing?.id === id) editing = null;
 		await load({ quiet: true });
 		await keepFocus(`food-${id}`);
+	}
+
+	function entriesAt(slot: MealSlot): FoodEntry[] {
+		return entries.filter((e) => (e.meal_slot ?? 'snack') === slot);
 	}
 
 	function mealActions(slot: MealSlot): ActionMenuItem[] {
@@ -549,7 +572,7 @@
 				icon: 'bookmark_add',
 				testid: 'save-as-meal',
 				onSelect: () => {
-					savingSlot = slot;
+					mealEntries = entriesAt(slot);
 					mealName = '';
 					showSaveMeal = true;
 				},
@@ -561,7 +584,7 @@
 				icon: 'restaurant',
 				testid: 'save-as-recipe',
 				onSelect: () => {
-					savingSlot = slot;
+					mealEntries = entriesAt(slot);
 					recipeName = '';
 					recipeServings = servingsBounds.min;
 					showSaveRecipe = true;
@@ -833,7 +856,12 @@
 	// deletes below keep their confirms — those are authored, reusable
 	// artefacts, deleted rarely.
 	function removeEntry(entry: FoodEntry) {
+		const slot = entry.meal_slot ?? 'snack';
+		const rows = entriesAt(slot);
+		const at = rows.findIndex((e) => e.id === entry.id);
+		const neighbour = rows[at + 1] ?? rows[at - 1];
 		removedIds = [...removedIds, entry.id];
+		void keepFocus(neighbour ? `food-${neighbour.id}` : `add-to-${slot}`);
 		deferDestructive({
 			message: m('nutrition.entryRemoved', { item: entry.item_name }),
 			commit: () => deleteFoodEntry(entry.id),
@@ -1155,7 +1183,7 @@
 		<section class="card-elevated meals-card">
 			<SectionHeader label={dayLabel} class="nutrition-card-head">
 				{#snippet trailing()}
-					<span class="card-meta">{consumed.calories} kcal</span>
+					{#if entries.length === 0 || knownCalories(entries) !== null}<span class="card-meta">{consumed.calories} kcal</span>{/if}
 				{/snippet}
 			</SectionHeader>
 			{#if entries.length === 0}
@@ -1168,7 +1196,7 @@
 						<div class="meal-head">
 							<a class="meal-head-link" href={`/nutrition/${viewDate}/${g.slot}`}>
 								<h3>{slotName}</h3>
-								<span class="meal-kcal">{#if g.entries.length > 0}{g.calories} kcal{/if}<span class="material-symbols meal-chevron" aria-hidden="true">chevron_right</span></span>
+								<span class="meal-kcal">{#if g.calories !== null}{g.calories} kcal{/if}<span class="material-symbols meal-chevron" aria-hidden="true">chevron_right</span></span>
 							</a>
 							{#if g.entries.length > 0}
 								<ActionMenu
@@ -1193,14 +1221,32 @@
 						{#if g.usual.length > 0}
 							<div class="usual-foods" data-testid={`usual-${g.slot}`}>
 								{#each g.usual as u (u.id)}
+									{@const added = g.eaten.has(foodNameKey(u.item_name))}
+									{@const busy = addingUsual.has(`${g.slot}:${foodNameKey(u.item_name)}`)}
+									{@const facts = [
+										u.calories === null ? null : `${Math.round(u.calories)} kcal`,
+										u.is_estimate ? m('nutrition.estimate') : null,
+										added ? m('nutrition.usualAdded') : null,
+									].filter((f) => f !== null)}
 									<button
 										class="btn btn-outline btn-sm usual-food"
+										class:usual-food-added={added}
 										type="button"
-										onclick={() => void addUsual(u, g.slot)}
-										aria-label={m('nutrition.addUsual', { item: u.item_name, meal: slotName })}
+										aria-disabled={added}
+										aria-busy={busy}
+										onclick={() => {
+											if (!added) void addUsual(u, g.slot);
+										}}
+										aria-label={added
+											? m('nutrition.foodAdded', { item: u.item_name })
+											: m('nutrition.addUsual', { item: u.item_name, meal: slotName })}
+										aria-describedby={facts.length > 0 ? `usual-${g.slot}-${u.id}` : undefined}
 									>
-										<span class="material-symbols" aria-hidden="true">add</span>
-										<span class="usual-name">{u.item_name}</span>
+										<span class="material-symbols" aria-hidden="true">{added ? 'check' : 'add'}</span>
+										<span class="usual-text">
+											<span class="usual-name">{u.item_name}</span>
+											{#if facts.length > 0}<span class="usual-facts" id={`usual-${g.slot}-${u.id}`}>{facts.join(' · ')}</span>{/if}
+										</span>
 									</button>
 								{/each}
 							</div>
@@ -1225,7 +1271,7 @@
 													{#if e.carbs_g}<span class="macro-chip macro-c">{e.carbs_g}g C</span>{/if}
 													{#if e.fat_g}<span class="macro-chip macro-f">{e.fat_g}g F</span>{/if}
 												</span>
-												<span class="item-kcal-wrap"><span class="item-kcal">{e.calories ?? 0}</span><span class="item-kcal-unit">kcal</span></span>
+												{#if e.calories !== null}<span class="item-kcal-wrap"><span class="item-kcal">{Math.round(e.calories)}</span><span class="item-kcal-unit">kcal</span></span>{/if}
 											</span>
 										</button>
 										<button class="icon-btn" type="button" onclick={() => removeEntry(e)} aria-label={`${m('nutrition.delete')} ${e.item_name}`}>
@@ -1507,10 +1553,10 @@
 	/>
 </Modal>
 
-<Modal open={editing !== null} title={m('nutrition.editTitle')} narrow onclose={() => (editing = null)}>
+<Modal open={editing !== null} title={m('nutrition.editTitle')} narrow onclose={() => editor?.requestClose()}>
 	{#if editing}
 		{@const id = editing.id}
-		<FoodEntryEditor entry={editing} onsaved={() => void onEdited(id)} oncancel={() => (editing = null)} />
+		<FoodEntryEditor bind:this={editor} entry={editing} onsaved={() => void onEdited(id)} oncancel={() => (editing = null)} />
 	{/if}
 </Modal>
 
@@ -1648,6 +1694,23 @@
 		gap: var(--space-xs);
 		flex-wrap: wrap;
 	}
+	/* Ahead of .day-step and .meal-add, which win on order alone. */
+	.icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 2rem;
+		height: 2rem;
+		flex-shrink: 0;
+		background: none;
+		border: none;
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+		color: var(--color-text-tertiary);
+		transition: background var(--transition-fast), color var(--transition-fast);
+	}
+	.icon-btn .material-symbols { font-size: 1.15rem; }
+	.icon-btn:hover { background: var(--color-danger-light); color: var(--color-danger-text); }
 	.day-step {
 		width: 2.5rem;
 		height: 2.5rem;
@@ -2046,11 +2109,25 @@
 		min-height: 2.5rem;
 	}
 	.usual-food .material-symbols { font-size: 1.1rem; }
-	.usual-name {
+	.usual-food-added,
+	.usual-food-added:hover {
+		background: none;
+		border-color: var(--color-border);
+		color: var(--color-text-secondary);
+		cursor: default;
+	}
+	.usual-text {
+		display: flex;
+		flex-direction: column;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		text-align: start;
+		white-space: normal;
+	}
+	.usual-name { overflow-wrap: anywhere; }
+	.usual-facts {
+		font-size: 0.75rem;
+		font-weight: 500;
+		color: var(--color-text-secondary);
 	}
 	.meal-list {
 		list-style: none;
@@ -2125,23 +2202,6 @@
 		color: var(--color-text);
 	}
 	.item-kcal-unit { font-weight: 500; font-size: 0.8rem; color: var(--color-text-tertiary); }
-	.icon-btn {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		flex-shrink: 0;
-		background: none;
-		border: none;
-		border-radius: var(--radius-sm);
-		cursor: pointer;
-		color: var(--color-text-tertiary);
-		transition: background var(--transition-fast), color var(--transition-fast);
-	}
-	.icon-btn .material-symbols { font-size: 1.15rem; }
-	.icon-btn:hover { background: var(--color-danger-light); color: var(--color-danger-text); }
-
 	.load-error-banner {
 		display: flex;
 		align-items: center;

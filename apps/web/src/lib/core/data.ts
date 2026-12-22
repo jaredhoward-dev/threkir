@@ -15531,16 +15531,16 @@ export async function fetchFoodLog(fromIso: string, toIso: string): Promise<Food
 
 /// Everything logged since `fromIso`, newest first, for the "usual" and
 /// "eaten recently" shortcuts. Newest first so a cap drops the oldest rows.
-export async function fetchFoodHistory(fromIso: string): Promise<FoodEntry[]> {
+export async function fetchFoodHistory(fromIso: string, beforeIso?: string): Promise<FoodEntry[]> {
 	const userId = auth.user?.id;
 	if (!userId) return [];
-	const { data, error } = await supabase
+	let query = supabase
 		.from(TABLES.food_log)
 		.select('*')
 		.eq('user_id', userId)
-		.gte('started_at', fromIso)
-		.order('started_at', { ascending: false })
-		.limit(1000);
+		.gte('started_at', fromIso);
+	if (beforeIso) query = query.lt('started_at', beforeIso);
+	const { data, error } = await query.order('started_at', { ascending: false }).limit(1000);
 	if (error) throw dbError(error);
 	return (data ?? []) as FoodEntry[];
 }
@@ -15620,16 +15620,20 @@ export async function createFoodEntry(input: FoodEntryInput): Promise<FoodEntry>
 	return data as FoodEntry;
 }
 
+/// Throws when no row matched: PostgREST answers an update of an entry deleted
+/// elsewhere with success and nothing changed.
 export async function updateFoodEntry(
 	id: string,
 	patch: Partial<FoodEntryInput>,
 ): Promise<void> {
 	markListsStale('history');
-	const { error } = await supabase
+	const { data, error } = await supabase
 		.from(TABLES.food_log)
 		.update({ ...patch, last_modified_at: new Date().toISOString() })
-		.eq('id', id);
+		.eq('id', id)
+		.select('id');
 	if (error) throw dbError(error);
+	if (data.length === 0) throw new Error('food entry not found');
 }
 
 export async function deleteFoodEntry(id: string): Promise<void> {
