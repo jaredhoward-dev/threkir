@@ -27386,6 +27386,30 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Correr $name, o percurso de $event, a corrida de grupo em que vai participar.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0 à escolha. Escolha um para correr.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Escolha um percurso';
+
+  @override
   String runNearbyCoursesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -54766,6 +54790,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String runNearbyCourseA11y(String name, String distance) {
     return 'Correr $name. A largada fica a $distance.';
   }
+
+  @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Correr $name, o percurso de $event, a corrida em grupo de que você vai participar.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count percursos',
+      one: '$count percurso',
+    );
+    return '$_temp0 para escolher. Escolha um para correr.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Escolha um percurso';
 
   @override
   String runNearbyCoursesCount(int count) {

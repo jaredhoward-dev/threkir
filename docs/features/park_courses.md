@@ -1535,11 +1535,17 @@ course from the run* below).
   going, or a next occurrence called off, shows the block without the
   button; the "Runs <course>" row still opens the course page, whose own
   button is unchanged. Ignoring the action changes nothing. No new string:
-  `parksRunThisCourse` and the existing closure and failure lines. Not
-  built: the idle Run page does not itself know about the run. It has no
-  read of the runner's events (Home's Today card does, through
-  `fetchNextRsvpedEvent`, and already says "Runs <course>" and opens the
-  event), so surfacing the course there needs a new read on that page. Tests:
+  `parksRunThisCourse` and the existing closure and failure lines. The idle
+  Run page offers it too (decisions § 3145): its course chip names the
+  course and the group run, wherever the runner stands, from 2 hours before
+  the start (`eventCourseRunIdleLead`; the event page's "any time before"
+  is the runner's own act, the Run page's offer is unasked, so it waits
+  until the next run started is plausibly this one) until the same 2 hours
+  after. One read each time the page comes on screen
+  (`SocialService.fetchGoingOccurrences`, the read `fetchNextRsvpedEvent`
+  is now the first row of, then the course by id), never per fix, silent on
+  failure; a course starting where the runner stands shares the chip's
+  picker with it. Tests:
   `event_course_run_offer_test.dart` (the rule),
   `event_park_course_block_test.dart`, `event_detail_screen_test.dart`,
   `group_run_screens_test.dart`, `park_courses_screen_test.dart`.
@@ -1766,14 +1772,24 @@ because a course is something you go and do, not a stretch you happen to run.
 - **The idle Run page's course chip** (mobile, issues #1661 and #1662,
   decisions § 3131): with nothing chosen and a current fix in a course's
   start box or within 100 m of its start line, the map preview draws that
-  course's boxes and offers it by its short name with **Run it**; two or
-  more read "2 courses" and open a picker (name, distance, laps, how far).
+  course's start box and offers it by its short name with **Run it**; two or
+  more read "2 courses" and open a picker (name, distance, laps, how far),
+  and every offered course's start box is on the map (#1661 § 1, decisions
+  § 3145). A finish box standing apart from its start is drawn only for the
+  course the runner picks.
   A tap follows the course's route as Run this course does (the chip shows
   it loading; a run started meanwhile follows it when it lands), so the run
   has chosen the course and is timed,
   guided and boarded as one that did; ignoring the chip leaves a plain run,
   which is followed in silence as before. The read is `readNearbyCourses`
-  in `lib/nearby_courses.dart`, shared with the Look around map below. See
+  in `lib/nearby_courses.dart`, shared with the Look around map below and
+  with the recording's silent lookup (`_lookForNearbyCourse`). The
+  same chip offers the course of a group run the runner is going to, named
+  with the run's title in place of the distance, from 2 hours before its
+  start until 2 hours after and wherever they stand (issue #1627, decisions
+  § 3145; `eventCourseOfferedOnIdleRun`, `preRunCourseOffers`); with a
+  course starting here as well the chip reads "2 courses" and the picker's
+  title becomes "Choose a course". See
   [run_recording.md § Before the run](run_recording.md#before-the-run-the-idle-pages-gps-status).
 - **The Run page's Look around map** (mobile, issue #1630, decisions
   § 2988): the full-screen map the idle Run page's glance opens

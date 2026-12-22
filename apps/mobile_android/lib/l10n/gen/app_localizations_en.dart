@@ -27060,6 +27060,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Run $name, the course of $event, the group run you are going to.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '$count course',
+    );
+    return '$_temp0 to choose from. Choose one to run.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Choose a course';
+
+  @override
   String runNearbyCoursesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

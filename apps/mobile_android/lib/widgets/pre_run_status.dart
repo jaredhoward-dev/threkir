@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../background_location_nudge.dart';
 import '../backend_timeout.dart';
 import '../battery_optimisation_hint.dart';
+import '../event_course_run_offer.dart' show eventCourseOfferedOnIdleRun;
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../live_course_timing.dart'
@@ -76,6 +77,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.courseWalkIn,
     this.glanceCourses,
     this.nearbyCourses,
+    this.groupRunCourse,
     this.onRunCourse,
     this.dismissedLimits = const {},
     this.onLimitDismissed,
@@ -116,6 +118,11 @@ class PreRunStatusSliver extends StatefulWidget {
   /// Reads the courses starting near the runner, for the course chip a page
   /// with no route chosen offers (#1661); null offers none.
   final NearbyCourseRead? nearbyCourses;
+
+  /// Reads the course of a group run the runner is going to and could be
+  /// starting now (#1627), once each time the page comes on screen; null
+  /// offers none.
+  final GroupRunCourseRead? groupRunCourse;
 
   /// Run this course: attaches the course the chip or its picker named.
   final Future<void> Function(ParkCourseListing course)? onRunCourse;
@@ -181,6 +188,8 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
 
   /// Run it is loading its course: the chip shows it and takes no more taps.
   bool _courseLoading = false;
+  ({NearbyCourseStart course, String title, DateTime startsAt})? _groupRun;
+  bool _groupRunReading = false;
 
   BasemapHealth _tiles = BasemapHealth();
   int _mapGeneration = 0;
@@ -254,6 +263,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
       _running = true;
       _recheck = Timer.periodic(kPreRunRecheckInterval, (_) => _refresh());
       unawaited(_refresh());
+      unawaited(_readGroupRun());
     } else {
       _stop();
     }
@@ -485,13 +495,53 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     if (last != null && mounted) setState(() => _lastKnown = last);
   }
 
-  /// Being near a start line is not choosing a course (#1661): the chip is
-  /// offered only while nothing is chosen.
-  bool get _offersCourses =>
-      widget.nearbyCourses != null &&
+  /// Being near a start line, or going to a group run, is not choosing a
+  /// course (#1661, #1627): the chip is offered only while nothing is chosen.
+  bool get _nothingChosen =>
       widget.onRunCourse != null &&
       widget.plannedRoute == null &&
       widget.courseBoxes == null;
+
+  bool get _offersCourses => widget.nearbyCourses != null && _nothingChosen;
+
+  /// L4: a failed read leaves the page without the group run's course and
+  /// nothing else.
+  Future<void> _readGroupRun() async {
+    final read = widget.groupRunCourse;
+    if (read == null || _groupRunReading) return;
+    _groupRunReading = true;
+    try {
+      final found = await read();
+      final starts =
+          found == null ? null : nearbyCourseStarts([found.listing]);
+      final next = found == null || starts == null || starts.isEmpty
+          ? null
+          : (
+              course: starts.single,
+              title: found.eventTitle,
+              startsAt: found.startsAt,
+            );
+      if (mounted) setState(() => _groupRun = next);
+    } catch (e) {
+      debugPrint('pre-run group run course read failed: $e');
+    } finally {
+      _groupRunReading = false;
+    }
+  }
+
+  /// The held group run course while its window is still open.
+  ({NearbyCourseStart course, String title, DateTime startsAt})?
+      get _groupRunOffered {
+    final held = _groupRun;
+    if (held == null || !_nothingChosen) return null;
+    return eventCourseOfferedOnIdleRun(
+      start: held.startsAt,
+      courseStatus: held.course.listing.course.status,
+      now: widget.clock(),
+    )
+        ? held
+        : null;
+  }
 
   /// Reads the courses near a current fix: once, again after
   /// [kPreRunCourseRereadM] of movement, and after a failure once
@@ -544,8 +594,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     }
   }
 
-  Future<void> _pickCourse(
-      List<({NearbyCourseStart course, double distanceM})> nearby) async {
+  Future<void> _pickCourse(List<PreRunCourseOffer> offers) async {
     if (_courseLoading) return;
     try {
       final l10n = AppLocalizations.of(context);
@@ -557,12 +606,14 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           padding: EdgeInsets.zero,
           title: Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
-            child: Text(l10n.runNearbyCoursesTitle),
+            child: Text(offers.any((o) => o.groupRun != null)
+                ? l10n.runCourseOffersTitle
+                : l10n.runNearbyCoursesTitle),
           ),
           body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (final n in nearby)
+              for (final n in offers)
                 InkWell(
                   key: ValueKey('pre-run-nearby-course-${n.course.id}'),
                   onTap: () => Navigator.of(ctx).pop(n.course),
@@ -578,8 +629,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
                           UnitFormat.distance(n.course.distanceM, widget.unit),
                           if (n.course.laps case final laps? when laps > 1)
                             l10n.parksCourseLaps(laps),
-                          l10n.glanceCourseAway(UnitFormat.shortDistance(
-                              n.distanceM, widget.unit)),
+                          if (n.groupRun case final groupRun?)
+                            groupRun
+                          else if (n.distanceM case final away?)
+                            l10n.glanceCourseAway(
+                                UnitFormat.shortDistance(away, widget.unit)),
                         ].join(' · '),
                       ),
                     ),
@@ -868,11 +922,12 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
         ? coursesStartingAt(
             _courseStarts, position.latitude, position.longitude)
         : const <({NearbyCourseStart course, double distanceM})>[];
-    final offered = nearby.isEmpty ? null : nearby.first.course;
-    final mapBoxes = boxes ??
-        (offered == null
-            ? null
-            : (start: offered.start, finish: offered.finish));
+    final groupRun = _groupRunOffered;
+    final offers = preRunCourseOffers(
+      groupRunCourse: groupRun?.course,
+      groupRun: groupRun?.title,
+      nearby: nearby,
+    );
     final RunGlanceView view = (
       lat: position.latitude,
       lng: position.longitude,
@@ -895,7 +950,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               showRouteEnds: true,
               routeArrows: true,
               offlinePackRouteId: widget.offlinePackRouteId,
-              courseBoxes: mapBoxes,
+              courseBoxes: boxes,
+              offeredCourseBoxes: [
+                for (final o in offers)
+                  (start: o.course.start, finish: o.course.finish),
+              ],
               courseWalkIn: widget.courseWalkIn,
               keepInView: startInView
                   ? Waypoint(lat: boxes!.start.lat, lng: boxes.start.lng)
@@ -953,17 +1012,17 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
                     ),
                   ),
                 ],
-                if (nearby.isNotEmpty) ...[
+                if (offers.isNotEmpty) ...[
                   const SizedBox(height: AppSpace.xs),
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
                     child: _NearbyCourseChip(
-                      nearby: nearby,
+                      offers: offers,
                       unit: widget.unit,
                       loading: _courseLoading,
-                      onTap: nearby.length == 1
-                          ? () => _runCourse(nearby.single.course)
-                          : () => _pickCourse(nearby),
+                      onTap: offers.length == 1
+                          ? () => _runCourse(offers.single.course)
+                          : () => _pickCourse(offers),
                     ),
                   ),
                 ],
@@ -1005,10 +1064,11 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
 }
 
 /// The course suggestion on the idle map: one course by name with how far
-/// its start is and "Run it", or how many start here. One button, 48 dp tall.
+/// its start is, or the group run it belongs to, and "Run it"; or how many
+/// there are to choose from. One button, 48 dp tall.
 class _NearbyCourseChip extends StatelessWidget {
   const _NearbyCourseChip({
-    required this.nearby,
+    required this.offers,
     required this.unit,
     required this.loading,
     required this.onTap,
@@ -1016,7 +1076,7 @@ class _NearbyCourseChip extends StatelessWidget {
 
   /// The picked course is loading: a spinner, and no tap is taken.
   final bool loading;
-  final List<({NearbyCourseStart course, double distanceM})> nearby;
+  final List<PreRunCourseOffer> offers;
   final DistanceUnit unit;
   final VoidCallback onTap;
 
@@ -1024,9 +1084,28 @@ class _NearbyCourseChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final one = nearby.length == 1 ? nearby.single : null;
-    final distance =
-        one == null ? null : UnitFormat.shortDistance(one.distanceM, unit);
+    final one = offers.length == 1 ? offers.single : null;
+    final groupRun = one?.groupRun;
+    final distance = switch (one?.distanceM) {
+      final away? => UnitFormat.shortDistance(away, unit),
+      null => null,
+    };
+    final (String label, String a11y) = one == null
+        ? (
+            l10n.runNearbyCoursesCount(offers.length),
+            offers.any((o) => o.groupRun != null)
+                ? l10n.runCourseOffersA11y(offers.length)
+                : l10n.runNearbyCoursesA11y(offers.length),
+          )
+        : groupRun != null
+            ? (
+                l10n.runGroupRunCourseLabel(one.course.name, groupRun),
+                l10n.runGroupRunCourseA11y(one.course.name, groupRun),
+              )
+            : (
+                l10n.runNearbyCourseLabel(one.course.name, distance!),
+                l10n.runNearbyCourseA11y(one.course.name, distance),
+              );
     final actionStyle = theme.textTheme.labelLarge?.copyWith(
       color: theme.colorScheme.primary,
       fontWeight: FontWeight.w700,
@@ -1037,11 +1116,7 @@ class _NearbyCourseChip extends StatelessWidget {
       button: true,
       enabled: !loading,
       liveRegion: loading,
-      label: loading
-          ? l10n.commonLoading
-          : one == null
-          ? l10n.runNearbyCoursesA11y(nearby.length)
-          : l10n.runNearbyCourseA11y(one.course.name, distance!),
+      label: loading ? l10n.commonLoading : a11y,
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
@@ -1055,9 +1130,7 @@ class _NearbyCourseChip extends StatelessWidget {
             widthFactor: 1,
             heightFactor: 1,
             child: MapOverlayChip(
-              label: one == null
-                  ? l10n.runNearbyCoursesCount(nearby.length)
-                  : l10n.runNearbyCourseLabel(one.course.name, distance!),
+              label: label,
               leading: loading
                   ? const SizedBox.square(
                       key: ValueKey('pre-run-nearby-loading'),

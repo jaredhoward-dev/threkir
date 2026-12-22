@@ -42179,6 +42179,30 @@ abstract class AppLocalizations {
   /// **'Run {name}. Its start is {distance} away.'**
   String runNearbyCourseA11y(String name, String distance);
 
+  /// Idle Run page, the chip on the map preview offering the park course of a group run the runner is going to that starts soon or has just started: the course's short name and the group run's title.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {event}'**
+  String runGroupRunCourseLabel(String name, String event);
+
+  /// Screen reader label of the idle Run page's course chip, a button, when it offers the park course of a group run the runner is going to: the course it attaches and the group run's title.
+  ///
+  /// In en, this message translates to:
+  /// **'Run {name}, the course of {event}, the group run you are going to.'**
+  String runGroupRunCourseA11y(String name, String event);
+
+  /// Screen reader label of the idle Run page's course chip, a button, when it offers two or more courses and one of them is the course of a group run the runner is going to rather than one that starts where they stand; it opens a list to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} course} other{{count} courses}} to choose from. Choose one to run.'**
+  String runCourseOffersA11y(int count);
+
+  /// Title of the sheet listing the courses the idle Run page offers when one of them is the course of a group run the runner is going to; the other rows are park courses that start where the runner stands.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a course'**
+  String get runCourseOffersTitle;
+
   /// Idle Run page, the chip on the map preview when two or more park courses start where the runner stands; it opens a list to choose from.
   ///
   /// In en, this message translates to:

@@ -91,7 +91,7 @@ import '../pre_run_status.dart'
         PlatformPreRunProbe,
         PreRunExtra,
         PreRunProbe,
-        ensureActivityRecognitionForIndoorRun;
+        requestActivityForStepDistance;
 import '../privacy.dart';
 import '../off_route_alert.dart';
 import '../orphaned_recording.dart';
@@ -133,7 +133,17 @@ import '../widgets/course_timing_cue.dart';
 import '../widgets/finished_course_claims.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
-import '../nearby_courses.dart' show NearbyCourseRead, readNearbyCourses;
+import '../event_course_run_offer.dart'
+    show
+        eventCourseOfferedOnIdleRun,
+        eventCourseRunAfter,
+        eventCourseRunIdleLead;
+import '../nearby_courses.dart'
+    show
+        GroupRunCourse,
+        GroupRunCourseRead,
+        NearbyCourseRead,
+        readNearbyCourses;
 import '../walk_in.dart' show DirectionsEnd;
 import '../long_course_rate.dart';
 import '../widgets/route_picker_sheet.dart';
@@ -421,8 +431,8 @@ class RunScreen extends StatefulWidget {
 
   /// Reads the park courses whose start is near ([lat], [lng]) for a run
   /// that chose no course, to follow in silence (#1661). Defaults to
-  /// [ApiClient.fetchParkCoursesStartingIn] over a box around the point;
-  /// tests hand candidates in without a backend.
+  /// [readNearbyCourses], the read the idle page's course chip makes; tests
+  /// hand candidates in without a backend.
   @visibleForTesting
   final Future<List<LiveCourseCandidate>> Function(double lat, double lng)?
       liveCourseNearbyLookup;
@@ -1652,6 +1662,45 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     return (lat, lng) => readNearbyCourses(api, lat, lng);
   }
 
+  /// The read behind the idle page's group run course (#1627): the soonest
+  /// group run on an open course the runner is going to and could be
+  /// starting now. None without a backend, or with a race loaded.
+  GroupRunCourseRead? get _preRunGroupRunRead {
+    final api = widget.apiClient;
+    if (api == null || _raceCourse != null) return null;
+    return () async {
+      final going = await widget.social
+          .fetchGoingOccurrences(
+            window: eventCourseRunIdleLead,
+            startedWithin: eventCourseRunAfter,
+          )
+          .timeout(kBackendLoadTimeout);
+      final now = DateTime.now();
+      for (final event in going) {
+        final course = event.parkCourse;
+        if (course == null ||
+            !eventCourseOfferedOnIdleRun(
+              start: event.nextInstanceStart,
+              courseStatus: course.status,
+              now: now,
+            )) {
+          continue;
+        }
+        // The event carries the course's name and status, not its route.
+        final found = await api
+            .fetchParkCourseById(course.id)
+            .timeout(kBackendLoadTimeout);
+        if (found == null) return null;
+        return GroupRunCourse(
+          listing: found.course,
+          eventTitle: event.row.title,
+          startsAt: event.nextInstanceStart,
+        );
+      }
+      return null;
+    };
+  }
+
   bool _nearbyCourseLoading = false;
 
   /// The chip's "Run it": reads the course's route as the course page's Run
@@ -1804,18 +1853,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     try {
       final List<LiveCourseCandidate> candidates;
       final lookup = widget.liveCourseNearbyLookup;
+      // Bounded as the idle page's read is, so a request that never answers
+      // still frees the second look.
       if (lookup != null) {
-        candidates = await lookup(lat, lng);
+        candidates = await lookup(lat, lng).timeout(kBackendLoadTimeout);
       } else {
         final api = widget.apiClient;
         if (api == null) return;
-        final box = courseSearchBox(lat, lng);
-        final listings = await api.fetchParkCoursesStartingIn(
-          minLat: box.minLat,
-          minLng: box.minLng,
-          maxLat: box.maxLat,
-          maxLng: box.maxLng,
-        );
+        final listings = await readNearbyCourses(api, lat, lng)
+            .timeout(kBackendLoadTimeout);
         candidates = nearbyCourseCandidates(listings, lat, lng);
       }
       if (!mounted || load != _liveCourseLoad || _liveCourse != null) return;
@@ -2616,7 +2662,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     switch (choice) {
       case _NoGpsStartChoice.timeOnly:
         _timeOnlyChosen = true;
-        await ensureActivityRecognitionForIndoorRun();
+        await requestActivityForStepDistance(widget.preRunProbe);
         return true;
       case _NoGpsStartChoice.openSettings:
         try {
@@ -6740,6 +6786,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       courseWalkIn: _courseWalkIn,
                       glanceCourses: _glanceCourses,
                       nearbyCourses: _preRunCourseRead,
+                      groupRunCourse: _preRunGroupRunRead,
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,

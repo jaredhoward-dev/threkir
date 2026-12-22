@@ -118,4 +118,24 @@ void main() {
       expect(offered(goingStarted: true), isFalse);
     });
   });
+
+  group('eventCourseOfferedOnIdleRun', () {
+    final start = DateTime.utc(2026, 12, 21, 18);
+    bool offered(Duration fromStart, {String status = 'open'}) =>
+        eventCourseOfferedOnIdleRun(
+            start: start, courseStatus: status, now: start.add(fromStart));
+
+    test('from two hours before the start until two hours after', () {
+      expect(offered(const Duration(hours: -2, minutes: -1)), isFalse);
+      expect(offered(const Duration(hours: -2)), isTrue);
+      expect(offered(Duration.zero), isTrue);
+      expect(offered(const Duration(hours: 1, minutes: 59)), isTrue);
+      expect(offered(const Duration(hours: 2)), isFalse);
+    });
+
+    test('an open course only', () {
+      expect(offered(Duration.zero, status: 'seasonal'), isFalse);
+      expect(offered(Duration.zero, status: 'closed'), isFalse);
+    });
+  });
 }

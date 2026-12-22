@@ -33,3 +33,23 @@ bool eventCourseRunOffered({
       nextLive != null &&
       now.isBefore(nextLive.add(eventCourseRunAfter));
 }
+
+/// The idle Run page offers a going runner the group run's course from this
+/// long before the start. The event page offers it any time before, because
+/// loading it there is the runner's own act, often the day before; the Run
+/// page offers it unasked, so only once the next run started is plausibly
+/// this one: the travel and warm-up before it, and not a solo run earlier in
+/// the day.
+const Duration eventCourseRunIdleLead = Duration(hours: 2);
+
+/// Whether the idle Run page offers the course of the occurrence at [start]
+/// that the runner is going to: an open course, from [eventCourseRunIdleLead]
+/// before the start until the server's window closes after it.
+bool eventCourseOfferedOnIdleRun({
+  required DateTime start,
+  required String courseStatus,
+  required DateTime now,
+}) =>
+    courseStatus == 'open' &&
+    !now.isBefore(start.subtract(eventCourseRunIdleLead)) &&
+    now.isBefore(start.add(eventCourseRunAfter));

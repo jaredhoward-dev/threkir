@@ -168,6 +168,7 @@ Future<void> _pump(
   List<({double lat, double lng})>? courseWalkIn,
   List<Waypoint>? plannedRoute,
   NearbyCourseRead? nearbyCourses,
+  GroupRunCourseRead? groupRunCourse,
   Future<void> Function(ParkCourseListing course)? onRunCourse,
   Set<PreRunExtra> dismissedLimits = const {},
   Future<void> Function(PreRunExtra extra, bool dismissed)? onLimitDismissed,
@@ -187,6 +188,7 @@ Future<void> _pump(
             courseWalkIn: courseWalkIn,
             plannedRoute: plannedRoute,
             nearbyCourses: nearbyCourses,
+            groupRunCourse: groupRunCourse,
             onRunCourse: onRunCourse,
             dismissedLimits: dismissedLimits,
             onLimitDismissed: onLimitDismissed,
@@ -205,6 +207,7 @@ Widget _host(_FakeProbe probe,
         List<({double lat, double lng})>? courseWalkIn,
         List<Waypoint>? plannedRoute,
         NearbyCourseRead? nearbyCourses,
+        GroupRunCourseRead? groupRunCourse,
         Future<void> Function(ParkCourseListing course)? onRunCourse,
         Set<PreRunExtra> dismissedLimits = const {},
         Future<void> Function(PreRunExtra extra, bool dismissed)?
@@ -226,6 +229,7 @@ Widget _host(_FakeProbe probe,
             courseWalkIn: courseWalkIn,
             plannedRoute: plannedRoute,
             nearbyCourses: nearbyCourses,
+            groupRunCourse: groupRunCourse,
             onRunCourse: onRunCourse,
             dismissedLimits: dismissedLimits,
             onLimitDismissed: onLimitDismissed,
@@ -752,7 +756,11 @@ void main() {
       expect(find.bySemanticsLabel('Run Deep Run 10K. Its start is 56 m away.'),
           findsOneWidget);
       expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
-      expect(map(tester).courseBoxes?.start.lat, 37.4205);
+      expect(map(tester).courseBoxes, isNull,
+          reason: 'a finish box is drawn for a chosen course only');
+      expect(map(tester).offeredCourseBoxes.single.start.lat, 37.4205);
+      expect(find.byKey(const ValueKey('course-start-boxes')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-boxes')), findsNothing);
       expect(map(tester).keepInView, isNull);
       expect(find.byKey(const ValueKey('pre-run-course-chip')), findsNothing);
       expect(ran, isEmpty);
@@ -782,7 +790,13 @@ void main() {
       expect(
           find.bySemanticsLabel('2 courses start here. Choose one to run.'),
           findsOneWidget);
-      expect(map(tester).courseBoxes?.start.lat, 37.4205);
+      expect(map(tester).courseBoxes, isNull);
+      expect([for (final b in map(tester).offeredCourseBoxes) b.start.lat],
+          [37.4205, 37.4207],
+          reason: 'every offered course has its start box on the map');
+      final drawn = tester.widget<PolygonLayer>(
+          find.byKey(const ValueKey('course-start-boxes')));
+      expect(drawn.polygons, hasLength(2));
 
       await tester.tap(find.byKey(chip));
       await tester.pump();
@@ -987,6 +1001,168 @@ void main() {
       await _settleChecks(tester);
       expect(reads, 2);
     });
+  });
+
+  group('the course of a group run the runner is going to (#1627)', () {
+    const chip = ValueKey('pre-run-nearby-chip');
+    final startsAt = DateTime.utc(2026, 11, 13, 7, 30);
+
+    GroupRunCourse groupRun(ParkCourseListing listing) => GroupRunCourse(
+        listing: listing, eventTitle: 'Tuesday tempo', startsAt: startsAt);
+
+    // Its start is 11 km from the fixes.
+    ParkCourseListing away() =>
+        _course('g1', 'Far Park, 10 km', shortName: 'Far Park 10K', startLat: 37.52);
+
+    testWidgets('offered away from its start, naming the run, read once',
+        (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      var reads = 0;
+      await _pump(tester, probe,
+          groupRunCourse: () async {
+            reads++;
+            return groupRun(away());
+          },
+          onRunCourse: (c) async => ran.add(c.course.id));
+      probe.emit(_position());
+      await _settleChecks(tester);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(reads, 1);
+      expect(
+          find.descendant(
+              of: find.byKey(chip),
+              matching: find.text('Far Park 10K · Tuesday tempo')),
+          findsOneWidget);
+      expect(
+          find.bySemanticsLabel('Run Far Park 10K, the course of Tuesday '
+              'tempo, the group run you are going to.'),
+          findsOneWidget);
+      expect(tester.getSize(find.byKey(chip)).height, greaterThanOrEqualTo(48));
+      expect(ran, isEmpty);
+
+      await tester.tap(find.byKey(chip));
+      await _settleChecks(tester);
+      expect(ran, ['g1']);
+    });
+
+    testWidgets('shares the picker with the courses starting here, and a '
+        'course is listed once', (tester) async {
+      final probe = _FakeProbe();
+      final ran = <String>[];
+      await _pump(tester, probe,
+          groupRunCourse: () async =>
+              groupRun(_course('c10', 'Deep Run Park, 10 km (2 laps)', laps: 2)),
+          nearbyCourses: (lat, lng) async => [
+                _course('c5', 'Deep Run Park, 5 km', startLat: 37.4207),
+                _course('c10', 'Deep Run Park, 10 km (2 laps)', laps: 2),
+              ],
+          onRunCourse: (c) async => ran.add(c.course.id));
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(
+          find.descendant(
+              of: find.byKey(chip), matching: find.text('2 courses')),
+          findsOneWidget);
+      expect(
+          find.bySemanticsLabel(
+              '2 courses to choose from. Choose one to run.'),
+          findsOneWidget);
+
+      await tester.tap(find.byKey(chip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Choose a course'), findsOneWidget);
+      expect(find.text('10.00 km · 2 laps · Tuesday tempo'), findsOneWidget);
+      expect(find.text('10.00 km · 78 m away'), findsOneWidget);
+
+      await tester
+          .tap(find.byKey(const ValueKey('pre-run-nearby-course-c10')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(ran, ['c10']);
+    });
+
+    testWidgets('not offered once its window has closed, when the read '
+        'fails, for a closed course, or with a route chosen', (tester) async {
+      Future<void> expectNoChip(
+        GroupRunCourseRead read, {
+        _Clock? clock,
+        List<Waypoint>? plannedRoute,
+      }) async {
+        final probe = _FakeProbe();
+        await _pump(tester, probe,
+            clock: clock,
+            plannedRoute: plannedRoute,
+            groupRunCourse: read,
+            onRunCourse: (_) async {});
+        probe.emit(_position());
+        await _settleChecks(tester);
+        expect(find.byKey(chip), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
+
+      await expectNoChip(() async => groupRun(away()),
+          clock: _Clock()..now = startsAt.add(const Duration(hours: 2)));
+      await expectNoChip(() async => groupRun(away()),
+          clock: _Clock()
+            ..now = startsAt.subtract(const Duration(hours: 2, minutes: 1)));
+      await expectNoChip(() => throw StateError('offline'));
+      await expectNoChip(() async => null);
+      await expectNoChip(
+          () async => groupRun(_course('g1', 'Far Park', status: 'closed')));
+      await expectNoChip(() async => groupRun(away()), plannedRoute: const [
+        Waypoint(lat: 37.42, lng: -122.08),
+        Waypoint(lat: 37.43, lng: -122.08),
+      ]);
+    });
+
+    testWidgets('read again each time the page comes back on screen',
+        (tester) async {
+      final probe = _FakeProbe();
+      final shown = ValueNotifier(true);
+      var reads = 0;
+      await _pump(tester, probe,
+          shown: shown,
+          groupRunCourse: () async {
+            reads++;
+            return null;
+          },
+          onRunCourse: (_) async {});
+      expect(reads, 1);
+      shown.value = false;
+      await _settleChecks(tester);
+      shown.value = true;
+      await _settleChecks(tester);
+      expect(reads, 2);
+    });
+  });
+
+  worstCaseTestWidgets('The idle group run course chip', (tester, locale) async {
+    final probe = _FakeProbe();
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: _host(probe,
+            groupRunCourse: () async => GroupRunCourse(
+                  listing: _course('c1',
+                      'Shenandoah River Raymond R. Guest Jr. State Park, 10 km (2 laps)',
+                      startLat: 37.52),
+                  eventTitle:
+                      'Shenandoah Valley Runners Saturday morning long run',
+                  startsAt: DateTime.utc(2026, 11, 13, 7, 30),
+                ),
+            onRunCourse: (_) async {}),
+      ),
+    ));
+    await _settleChecks(tester);
+    probe.emit(_position());
+    await _settleChecks(tester);
+    expect(find.byKey(const ValueKey('pre-run-nearby-chip')), findsOneWidget);
   });
 
   worstCaseTestWidgets('The idle nearby course chip', (tester, locale) async {
@@ -1204,6 +1380,20 @@ void main() {
 
     test('a request that throws is caught, and reads as unknown', () async {
       expect(await requestActivityForStepDistance(_ThrowingProbe()), isNull);
+    });
+
+    test('nothing is asked once Android will not prompt, or where the '
+        'status is not read', () async {
+      for (final status in [
+        ph.PermissionStatus.granted,
+        ph.PermissionStatus.permanentlyDenied,
+        null,
+      ]) {
+        final probe = _FakeProbe()
+          ..extras[PreRunExtra.activityRecognition] = status;
+        expect(await requestActivityForStepDistance(probe), status);
+        expect(probe.calls, isEmpty);
+      }
     });
   });
 

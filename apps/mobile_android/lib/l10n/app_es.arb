@@ -7269,6 +7269,10 @@
   "runNearbyCourseLabel": "{name} · {distance}",
   "runNearbyCourseRun": "Correr",
   "runNearbyCourseA11y": "Correr {name}. La salida está a {distance}.",
+  "runGroupRunCourseLabel": "{name} · {event}",
+  "runGroupRunCourseA11y": "Correr {name}, el recorrido de {event}, la quedada a la que vas.",
+  "runCourseOffersA11y": "{count, plural, one{{count} recorrido} other{{count} recorridos}} para elegir. Elige uno para correr.",
+  "runCourseOffersTitle": "Elige un recorrido",
   "runNearbyCoursesCount": "{count, plural, one{{count} recorrido} other{{count} recorridos}}",
   "runNearbyCoursesA11y": "{count, plural, one{{count} recorrido empieza aquí} other{{count} recorridos empiezan aquí}}. Elige uno para correr.",
   "runNearbyCoursesTitle": "Recorridos que empiezan aquí"

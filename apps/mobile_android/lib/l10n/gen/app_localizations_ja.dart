@@ -25440,6 +25440,29 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return '$nameを走る。参加予定のグループラン「$event」のコースです。';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'コースが$count件あります',
+    );
+    return '$_temp0。走るコースを選んでください。';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'コースを選ぶ';
+
+  @override
   String runNearbyCoursesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

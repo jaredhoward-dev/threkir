@@ -7269,6 +7269,10 @@
   "runNearbyCourseLabel": "{name} · {distance}",
   "runNearbyCourseRun": "走る",
   "runNearbyCourseA11y": "{name}を走る。スタートまで{distance}。",
+  "runGroupRunCourseLabel": "{name} · {event}",
+  "runGroupRunCourseA11y": "{name}を走る。参加予定のグループラン「{event}」のコースです。",
+  "runCourseOffersA11y": "{count, plural, other{コースが{count}件あります}}。走るコースを選んでください。",
+  "runCourseOffersTitle": "コースを選ぶ",
   "runNearbyCoursesCount": "{count, plural, other{コース{count}件}}",
   "runNearbyCoursesA11y": "{count, plural, other{ここから始まるコースが{count}件あります}}。走るコースを選んでください。",
   "runNearbyCoursesTitle": "ここから始まるコース"

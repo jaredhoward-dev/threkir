@@ -27445,6 +27445,30 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String runGroupRunCourseLabel(String name, String event) {
+    return '$name · $event';
+  }
+
+  @override
+  String runGroupRunCourseA11y(String name, String event) {
+    return 'Courir $name, le parcours de $event, la sortie de groupe à laquelle vous participez.';
+  }
+
+  @override
+  String runCourseOffersA11y(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count parcours',
+      one: '$count parcours',
+    );
+    return '$_temp0 au choix. Choisissez-en un à courir.';
+  }
+
+  @override
+  String get runCourseOffersTitle => 'Choisissez un parcours';
+
+  @override
   String runNearbyCoursesCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
