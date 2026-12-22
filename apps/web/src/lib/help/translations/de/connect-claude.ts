@@ -60,8 +60,8 @@ export const translation: GuideTranslation = {
 						'Dein Ernährungstagebuch, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Mahlzeiten hinzufügen und Mahlzeiten ändern oder löschen, die sie in den letzten 30 Tagen hinzugefügt hat.',
 						'Dein Training: einen Lauf eintragen, von dem du ihr erzählst, und geplante Workouts verschieben, bearbeiten, hinzufügen oder auslassen. Eine Änderung lässt sich rückgängig machen, bis das Workout erledigt oder erneut geändert ist, und eine Änderung an einem Plan deines Coachs geht zuerst an deinen Coach, außer du entscheidest anders. Sie kann auch einen ganz neuen Plan entwerfen, der erst beginnt, wenn du ihn selbst in der App startest.',
 						'Dein wöchentliches Distanzziel und deine anderen Laufziele, erst nachdem du Ja gesagt hast: sie festlegen, ändern oder entfernen. Jede Änderung lässt sich rückgängig machen.',
-						'Deine Gym-Routinen: neue anlegen und die selbst angelegten wieder löschen.',
-						'Erst wenn Threkir es freischaltet: ein Krafttraining oder eine Mitmach-Einheit eintragen, von der du ihr erzählst, und einen selbst angelegten Eintrag entfernen, wenn du ihn seitdem nicht geändert hast.',
+						'Deine Gym-Routinen: neue anlegen und die wieder löschen, die sie selbst angelegt hat.',
+						'Erst wenn Threkir es freischaltet: ein Krafttraining oder eine Mitmach-Einheit eintragen, von der du ihr erzählst, und einen Eintrag entfernen, den sie selbst angelegt hat, wenn du ihn seitdem nicht geändert hast.',
 						'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: ein Körpergewicht speichern, das du ihr nennst.',
 						'Erst wenn Threkir es freischaltet: ein geplantes Workout als erledigt oder nicht erledigt markieren; einen Plan pausieren, fortsetzen, umbenennen oder beenden; ein Rennen mit seiner Zielzeit hinzufügen oder ändern; und Schuhe und Räder hinzufügen.',
 						'Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Wasser eintragen, eine gespeicherte Mahlzeit oder ein Rezept protokollieren und einen Ernährungsplan anlegen.',
@@ -74,7 +74,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Läufe, Krafttrainings, Routinen, Mitmach-Einheiten und Mahlzeiten, die du selbst eingetragen hast, kann eine verbundene App nicht bearbeiten oder löschen, außer du erlaubst es. Das geht erst, wenn Threkir es freischaltet. Ab dann funktioniert es so:',
+					text: 'Läufe, Krafttrainings, Routinen, abgeschlossene Mitmach-Einheiten und Mahlzeiten, die du selbst eingetragen hast, kann eine verbundene App nicht bearbeiten oder löschen, außer du erlaubst es. Das geht erst, wenn Threkir es freischaltet. Ab dann funktioniert es so:',
 				},
 				{
 					type: 'list',
@@ -155,7 +155,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i7': '9c280ca51b110889',
 		's2.b1.i8': '2a05e6164a4b3b79',
 		's3.heading': 'cc8afd6e855b7d29',
-		's3.b0': 'f4b1a42fe7da0291',
+		's3.b0': '7de1ebcaa92433c0',
 		's3.b1.i0': 'ca70f5eb90ae97c1',
 		's3.b1.i1': '801b8c9838ad2480',
 		's3.b1.i2': 'fad0b8562462e31d',

@@ -74,7 +74,7 @@ export const translation: GuideTranslation = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'Une application connectée ne peut pas modifier ni supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même, sauf si vous l\'autorisez. Vous ne pouvez le faire que quand Threkir l\'active. Voici comment cela fonctionne à partir de ce moment :',
+					text: 'Une application connectée ne peut pas modifier ni supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, sauf si vous l\'autorisez. Vous ne pouvez le faire que quand Threkir l\'active. Voici comment cela fonctionne à partir de ce moment :',
 				},
 				{
 					type: 'list',
@@ -155,7 +155,7 @@ export const translation: GuideTranslation = {
 		's2.b1.i7': '9c280ca51b110889',
 		's2.b1.i8': '2a05e6164a4b3b79',
 		's3.heading': 'cc8afd6e855b7d29',
-		's3.b0': 'f4b1a42fe7da0291',
+		's3.b0': '7de1ebcaa92433c0',
 		's3.b1.i0': 'ca70f5eb90ae97c1',
 		's3.b1.i1': '801b8c9838ad2480',
 		's3.b1.i2': 'fad0b8562462e31d',

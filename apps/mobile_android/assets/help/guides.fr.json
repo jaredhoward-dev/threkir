@@ -86,7 +86,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Une application connectée ne peut pas modifier ni supprimer les courses, séances de musculation, routines, séances guidées et repas que vous avez saisis vous-même, sauf si vous l'autorisez. Vous ne pouvez le faire que quand Threkir l'active. Voici comment cela fonctionne à partir de ce moment :"
+            "text": "Une application connectée ne peut pas modifier ni supprimer les courses, séances de musculation, routines, séances guidées terminées et repas que vous avez saisis vous-même, sauf si vous l'autorisez. Vous ne pouvez le faire que quand Threkir l'active. Voici comment cela fonctionne à partir de ce moment :"
           },
           {
             "type": "list",

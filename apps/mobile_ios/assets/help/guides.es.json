@@ -86,7 +86,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Una app conectada no puede editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas y comidas que registraste tú, salvo que lo permitas. Podrás hacerlo solo cuando Threkir lo active. A partir de entonces funciona así:"
+            "text": "Una app conectada no puede editar ni eliminar las carreras, entrenamientos de gimnasio, rutinas, sesiones guiadas terminadas y comidas que registraste tú, salvo que lo permitas. Podrás hacerlo solo cuando Threkir lo active. A partir de entonces funciona así:"
           },
           {
             "type": "list",
