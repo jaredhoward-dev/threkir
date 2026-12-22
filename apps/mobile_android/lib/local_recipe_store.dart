@@ -202,24 +202,18 @@ class LocalRecipeStore extends OfflineSyncStore<StoredRecipe> {
     return stored;
   }
 
-  /// Delete a recipe. A recipe that was only ever local (pendingCreate)
+  /// Delete a recipe. A recipe that was never sent (pendingCreate)
   /// disappears immediately; a synced recipe becomes a pendingDelete tombstone
   /// so the next sync issues the server DELETE (which cascades the
   /// ingredients). Logged food_log entries are untouched.
-  Future<void> deleteLocal(String id) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    if (existing.syncState == SyncState.pendingCreate) {
-      await dropRow(id);
-      return;
-    }
-    final tombstone = StoredRecipe(
-      row: existing.row,
-      ingredients: existing.ingredients,
-      syncState: SyncState.pendingDelete,
-    );
-    await persist(tombstone);
-  }
+  Future<void> deleteLocal(String id) => deleteRow(
+        id,
+        (existing) => StoredRecipe(
+          row: existing.row,
+          ingredients: existing.ingredients,
+          syncState: SyncState.pendingDelete,
+        ),
+      );
 
   /// Replace the in-memory state from a fresh server fetch (each recipe with
   /// its ingredients). Pending-* recipes are preserved — only `synced` rows are
