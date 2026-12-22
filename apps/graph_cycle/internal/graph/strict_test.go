@@ -329,3 +329,84 @@ func TestSearchCycleStrictFallsBackUnreportedWhenNothingQuietLoops(t *testing.T)
 		t.Fatalf("applied = %d share = %v, want an unhonoured ask to read as none", res.Applied, res.PreferredShare)
 	}
 }
+
+// quietIsland is the BuildTestGrid lattice with every segment arterial except
+// those wholly inside the block of rows and columns [lo, hi]: a small quiet
+// neighbourhood in a town of busy roads.
+func quietIsland(rows, cols, lo, hi int, spacingM float64) *Graph {
+	b := newBuilder()
+	id := func(r, c int) int64 { return int64(r*cols + c) }
+	inside := func(v int) bool { return v >= lo && v <= hi }
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			b.addNode(id(r, c), Coord{
+				Lat: 40.0 + float64(r)*metresToDegLat(spacingM),
+				Lng: -77.0 + float64(c)*metresToDegLng(spacingM, 40.0),
+			})
+		}
+	}
+	attrFor := func(r1, c1, r2, c2 int) uint8 {
+		if inside(r1) && inside(c1) && inside(r2) && inside(c2) {
+			return classResidential
+		}
+		return classArterial
+	}
+	for r := 0; r < rows; r++ {
+		for c := 0; c < cols; c++ {
+			if c+1 < cols {
+				b.addSegment(id(r, c), id(r, c+1), attrFor(r, c, r, c+1))
+			}
+			if r+1 < rows {
+				b.addSegment(id(r, c), id(r+1, c), attrFor(r, c, r+1, c))
+			}
+		}
+	}
+	return b.finalize()
+}
+
+func TestSearchCycleStrictDoesNotClaimAnOffLengthLoop(t *testing.T) {
+	// The quiet island is 300 m square, so its longest loop is 1.2 km. The
+	// town around it serves 4 km easily. A strict ask for 4 km must not come
+	// back as a 1.2 km loop called strict.
+	g := quietIsland(41, 41, 19, 22, 100)
+	lat := 40.0 + 20*metresToDegLat(100)
+	lng := -77.0 + 20*metresToDegLng(100, 40.0)
+	const target = 4000.0
+
+	plain := g.SearchCycle(context.Background(), lat, lng, target, PrefNone)
+	if plain.Best == nil || !inDistanceBand(plain.Best.DistanceM, target) {
+		t.Fatalf("fixture: the plain search must serve an in-band loop for %.0f m", target)
+	}
+	res := g.SearchCycle(context.Background(), lat, lng, target, PrefQuietStrict)
+	if res.Best == nil {
+		t.Fatal("strict mode denied a loop the plain search finds")
+	}
+	if res.Applied != PrefNone {
+		t.Fatalf("applied = %d for a %.0f m loop against a %.0f m ask", res.Applied, res.Best.DistanceM, target)
+	}
+	if res.Best.DistanceM != plain.Best.DistanceM {
+		t.Fatalf("served %.0f m, want the plain search's %.0f m loop", res.Best.DistanceM, plain.Best.DistanceM)
+	}
+
+	// Inside the island's reach the same start is served strictly.
+	small := g.SearchCycle(context.Background(), lat, lng, 800, PrefQuietStrict)
+	if small.Applied != PrefQuietStrict || !inDistanceBand(small.Best.DistanceM, 800) {
+		t.Fatalf("800 m ask: applied = %d best = %+v, want an in-band strict loop", small.Applied, small.Best)
+	}
+}
+
+func TestSearchCycleStrictOffLengthIsNotClaimedWhenNothingFits(t *testing.T) {
+	// The whole map is the 300 m square, all of it quiet. No search reaches
+	// 4 km here; the runner still gets the nearest loop, not called strict.
+	g, _ := BuildTestGrid(4, 4, 100, 40.0, -77.0)
+	res := g.SearchCycle(context.Background(), 40.0, -77.0, 4000, PrefQuietStrict)
+	if res.Best == nil {
+		t.Fatal("strict mode denied a loop the plain search finds")
+	}
+	if inDistanceBand(res.Best.DistanceM, 4000) {
+		t.Fatalf("fixture: %.0f m is in band for a 4000 m ask", res.Best.DistanceM)
+	}
+	if res.Applied != PrefNone || res.PreferredShare != 0 {
+		t.Fatalf("applied = %d share = %v for a %.0f m loop against a 4000 m ask", res.Applied, res.PreferredShare, res.Best.DistanceM)
+	}
+}

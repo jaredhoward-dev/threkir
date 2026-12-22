@@ -102,9 +102,15 @@ func (g *Graph) ShortestPath(ctx context.Context, fromLat, fromLng, toLat, toLng
 // edges only, inside a busy-road crossing cap (strict.go). Neither can deny a
 // route: if the preferred search clears no candidate over the spur floor, the
 // whole search is repeated with no preference and that loop is served with
-// Applied left at PrefNone.
+// Applied left at PrefNone. Strict mode is also repeated when its best loop is
+// outside distanceBand: a hard mode has far fewer loops to choose from than a
+// soft one, so its nearest can be a fraction of the length asked for, and a
+// loop that misses the length has not honoured the ask.
 func (g *Graph) SearchCycle(ctx context.Context, startLat, startLng, targetM float64, pref Preference) CycleResult {
 	res := g.searchCycle(ctx, startLat, startLng, targetM, pref)
+	if pref == PrefQuietStrict && res.Best != nil && !inDistanceBand(res.Best.DistanceM, targetM) {
+		res = CycleResult{}
+	}
 	if res.Best != nil || pref == PrefNone || ctx.Err() != nil {
 		return res
 	}
@@ -331,9 +337,8 @@ const (
 // deltas still yield an identical quotient.
 func scoreLoop(c *Loop, targetM float64, pref Preference) float64 {
 	delta := math.Abs(c.DistanceM - targetM)
-	band := distanceBand * targetM
-	if delta <= band {
-		s := snapToQuantum(c.AreaEfficiency) - scoreTieWeight*(delta/band)
+	if inDistanceBand(c.DistanceM, targetM) {
+		s := snapToQuantum(c.AreaEfficiency) - scoreTieWeight*(delta/(distanceBand*targetM))
 		if pref != PrefNone {
 			s += shareWeightFor(pref) * c.share
 		}
@@ -344,6 +349,12 @@ func scoreLoop(c *Loop, targetM float64, pref Preference) float64 {
 		s += scoreShareDistance * c.share
 	}
 	return s
+}
+
+// inDistanceBand is whether a loop is close enough to the length asked for that
+// it is judged on shape rather than on distance.
+func inDistanceBand(distanceM, targetM float64) bool {
+	return math.Abs(distanceM-targetM) <= distanceBand*targetM
 }
 
 // shareWeightFor is what a fully preferred loop may buy while the field is
