@@ -27475,6 +27475,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Auf einem anderen Gerät gelöscht';
 
   @override
+  String get runDetailDeletedElsewhereUnread =>
+      'Die Aufzeichnung dieses Laufs konnte nicht geprüft werden. Es wurde nichts geändert. Geh online und tippe noch einmal auf „Lauf behalten“.';
+
+  @override
+  String get runDetailDeletedElsewhereMapGone =>
+      'Der Lauf wird wieder gespeichert, aber seine Karte wurde gelöscht und lässt sich nicht wiederherstellen.';
+
+  @override
+  String get runDetailDeletedElsewhereHrGone =>
+      'Der Lauf wird wieder gespeichert, aber sein Herzfrequenzdiagramm wurde gelöscht und lässt sich nicht wiederherstellen.';
+
+  @override
   String get runDetailDeletedElsewhereBody =>
       'Dieses Handy hat den Lauf behalten, weil eine Änderung von hier noch nicht gespeichert war. Behalte ihn, um ihn wieder in deinem Konto zu speichern.';
 

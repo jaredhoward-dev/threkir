@@ -7291,6 +7291,9 @@
   "runNearbyCoursesA11y": "{count, plural, one{{count} percurso começa aqui} other{{count} percursos começam aqui}}. Escolha um para correr.",
   "runNearbyCoursesTitle": "Percursos que começam aqui",
   "runDetailDeletedElsewhereTitle": "Excluída em outro dispositivo",
+  "runDetailDeletedElsewhereUnread": "Não foi possível verificar a gravação desta corrida. Nada mudou. Conecte-se à internet e toque de novo em “Manter esta corrida”.",
+  "runDetailDeletedElsewhereMapGone": "A corrida será salva de novo, mas o mapa foi excluído e não pode ser recuperado.",
+  "runDetailDeletedElsewhereHrGone": "A corrida será salva de novo, mas o gráfico de frequência cardíaca foi excluído e não pode ser recuperado.",
   "runDetailDeletedElsewhereBody": "Este celular manteve a corrida porque uma alteração feita aqui ainda não tinha sido salva. Mantenha a corrida para salvá-la de novo na sua conta.",
   "runDetailDeletedElsewhereKeep": "Manter esta corrida",
   "historyDeletedElsewhere": "{count, plural, one{{count} corrida foi excluída em outro dispositivo, mas tem uma alteração feita aqui. Abra para manter ou excluir.} other{{count} corridas foram excluídas em outro dispositivo, mas têm alterações feitas aqui. Abra cada uma para manter ou excluir.}}"

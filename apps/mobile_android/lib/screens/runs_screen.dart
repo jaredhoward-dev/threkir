@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -56,6 +57,7 @@ import '../widgets/nutrition_log_sheet.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/single_flight.dart';
 import 'add_run_screen.dart';
+import 'run_screen.dart' show runSessionBusy;
 import 'gym_detail_screen.dart';
 import 'gym_screen.dart';
 import 'import_screen.dart';
@@ -711,15 +713,25 @@ class _RunsScreenState extends State<RunsScreen>
         : formatDateMed(d, tag);
   }
 
+  /// Nothing the server sends is laid over the store while a run is going, as
+  /// for the app-wide refresh, which is asked to read again once it ends.
+  bool _mayApplyRemote() {
+    if (!runSessionBusy.value) return true;
+    unawaited(refreshAfterServerChange());
+    return false;
+  }
+
   Future<void> _fetchRemote() async {
     final api = widget.apiClient;
     if (api == null || api.userId == null) return;
+    if (!_mayApplyRemote()) return;
     setState(() => _fetching = true);
     try {
       final userId = api.userId;
-      final walkedAll =
-          await pullChangedRuns(api, widget.runStore, widget.preferences);
-      if (api.userId != userId) return;
+      final walkedAll = await pullChangedRuns(
+          api, widget.runStore, widget.preferences,
+          mayApply: _mayApplyRemote);
+      if (api.userId != userId || !_mayApplyRemote()) return;
       // The membership reconcile stays as the net under the delta: a run the
       // phone does not hold whose `updated_at` is already behind the cursor
       // is never returned by it again.
@@ -984,6 +996,11 @@ class _RunsScreenState extends State<RunsScreen>
         // track-less summary wouldn't remove the blob.
         final runsToDelete = <Run>[];
         for (final id in ids) {
+          // Only on this phone already; see run detail's delete.
+          if (widget.runStore.blockedReason(id) ==
+              RunPushBlockReason.deletedElsewhere) {
+            continue;
+          }
           final run = await widget.runStore.runById(id);
           if (run != null) runsToDelete.add(run);
         }

@@ -509,8 +509,7 @@ Future<bool> drainPendingDeletes(
   for (final id in ids) {
     try {
       await api.deleteRunById(id);
-      await runStore.delete(id);
-      await runStore.clearPendingRemoteDelete(id);
+      await runStore.settleRemoteDelete(id);
       ok++;
     } catch (e) {
       debugPrint('Sync: retry delete failed for $id: $e');

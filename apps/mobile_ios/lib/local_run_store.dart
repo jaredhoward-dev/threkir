@@ -1176,21 +1176,32 @@ class LocalRunStore extends ChangeNotifier {
   /// Delete a batch of runs in one shot. Removes each run's file from disk,
   /// updates the in-memory list, and notifies listeners exactly **once** at
   /// the end — so a bulk delete of N runs doesn't trigger N UI rebuilds.
-  Future<void> deleteMany(Iterable<String> runIds) =>
+  ///
+  /// A run whose file could not be removed stays, whole, and is returned: with
+  /// the file left and the rest forgotten, the next cold start would read it
+  /// back as a run never sent and push it to the account again.
+  Future<Set<String>> deleteMany(Iterable<String> runIds) =>
       _serialised(() => _deleteMany(runIds));
 
-  Future<void> _deleteMany(Iterable<String> runIds) async {
+  /// How a bulk delete removes one run file.
+  @visibleForTesting
+  Future<void> Function(File file) removeRunFile = (file) => file.delete();
+
+  Future<Set<String>> _deleteMany(Iterable<String> runIds) async {
     final ids = runIds.toSet();
-    if (ids.isEmpty) return;
+    final left = <String>{};
     for (final id in ids) {
       final file = File('${_dir.path}/$id.json');
       if (!file.existsSync()) continue;
       try {
-        await file.delete();
+        await removeRunFile(file);
       } catch (e) {
         debugPrint('Failed to delete run $id: $e');
+        left.add(id);
       }
     }
+    ids.removeAll(left);
+    if (ids.isEmpty) return left;
     _runs.removeWhere((r) => ids.contains(r.id));
     _summaries.removeWhere((s) => ids.contains(s.id));
     _syncedIds.removeAll(ids);
@@ -1199,6 +1210,7 @@ class LocalRunStore extends ChangeNotifier {
     if (_clearPendingEditsInMemory(ids)) await _persistPendingEdits();
     await _persistIndex();
     notifyListeners();
+    return left;
   }
 
   /// Those of [ids] this phone holds a copy of that a delete made elsewhere
@@ -1220,10 +1232,11 @@ class LocalRunStore extends ChangeNotifier {
 
   /// Apply [ids], runs the server says were deleted from the account: remove
   /// the phone's copies, and park the ones with an edit not sent yet
-  /// ([parkDeletedElsewhere]). [deletableElsewhere] is asked again here, on
+  /// ([parkDeletedElsewhere]), unless the runner asked this phone to delete the
+  /// run too, which answers the question already. [deletableElsewhere] is asked again here, on
   /// the store's own chain, so an edit or a new recording made while the ids
-  /// were being read still counts. Throws when a copy could not be removed, so
-  /// the caller asks for the same ids again.
+  /// were being read still counts. Throws when a copy could not be removed;
+  /// that run stays in the store, so asking for the same ids again finds it.
   Future<({Set<String> dropped, Set<String> parked})> applyDeletedElsewhere(
           Iterable<String> ids) =>
       _serialised(() => _applyDeletedElsewhere(ids));
@@ -1235,25 +1248,36 @@ class LocalRunStore extends ChangeNotifier {
     // The WorkManager isolate keeps its own store over this directory, so an
     // edit it queued is in the sidecar and not in this memory.
     final onDisk = await _readPendingEdits() ?? const <String, PendingRunEdit>{};
+    final queued = {
+      for (final id in deletable)
+        if (_pendingRemoteDeletes.containsKey(id) &&
+            _ownerTagVisible(_pendingRemoteDeletes[id]))
+          id,
+    };
     final parked = {
       for (final id in deletable)
-        if (_pendingEdits.containsKey(id) ||
-            (onDisk.containsKey(id) && !_clearedPendingEdits.contains(id)))
+        if (!queued.contains(id) &&
+            (_pendingEdits.containsKey(id) ||
+                (onDisk.containsKey(id) && !_clearedPendingEdits.contains(id))))
           id,
     };
     for (final id in parked) {
       await _parkDeletedElsewhere(id);
     }
-    final dropped = deletable.difference(parked);
-    await _deleteMany(dropped);
-    for (final id in dropped) {
-      if (File('${_dir.path}/$id.json').existsSync()) {
-        throw FileSystemException('run copy not removed', '$id.json');
-      }
+    final going = deletable.difference(parked);
+    final left = await _deleteMany(going);
+    final dropped = going.difference(left);
+    // Already gone from the server. Sent later, a queued delete could only
+    // reach a run someone has restored since.
+    for (final id in queued.intersection(dropped)) {
+      await _clearPendingRemoteDelete(id);
     }
     // The delete took any plan tick the run had, so the plan's readers (Today,
     // the widget, both watches) read again as they do for a run that landed.
     if (dropped.isNotEmpty) landed.fire();
+    if (left.isNotEmpty) {
+      throw FileSystemException('run copies not removed', left.join(', '));
+    }
     return (dropped: dropped, parked: parked);
   }
 
@@ -1289,22 +1313,24 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   /// The runner's answer to a run parked by [parkDeletedElsewhere]: put it
-  /// back in the queue, so the next push saves it to the account again.
-  /// [withTrack] is the trace when the phone did not hold it. [trackGone] says
-  /// the server deleted it too, so the run must not name a file that is not
-  /// there. Returns the run as stored, or null when it is not one of these.
+  /// back in the queue, so the next push saves it to the account again. A
+  /// delete queued on this phone before is withdrawn; it would otherwise take
+  /// the only copy. [withTrack] is the trace when the phone did not hold it.
+  /// [filesGone] are the metadata keys naming files the server deleted too,
+  /// which the run must not go back up with. Returns the run as stored, or null
+  /// when it is not one of these.
   Future<Run?> keepDeletedElsewhere(String runId,
-          {List<Waypoint>? withTrack, bool trackGone = false}) =>
-      _serialised(() => _keepDeletedElsewhere(runId, withTrack, trackGone));
+          {List<Waypoint>? withTrack, Set<String> filesGone = const {}}) =>
+      _serialised(() => _keepDeletedElsewhere(runId, withTrack, filesGone));
 
   Future<Run?> _keepDeletedElsewhere(
-      String runId, List<Waypoint>? withTrack, bool trackGone) async {
+      String runId, List<Waypoint>? withTrack, Set<String> filesGone) async {
     if (_blocked[runId] != RunPushBlockReason.deletedElsewhere) return null;
     final existing = await _runByIdRaw(runId);
     if (existing == null) return null;
     final metadata = Map<String, dynamic>.from(existing.metadata ?? const {})
-      ..remove(MetadataKeys.serverUpdatedAt);
-    if (trackGone) metadata.remove(MetadataKeys.trackUrl);
+      ..remove(MetadataKeys.serverUpdatedAt)
+      ..removeWhere((key, _) => filesGone.contains(key));
     final kept = Run(
       id: existing.id,
       startedAt: existing.startedAt,
@@ -1319,6 +1345,8 @@ class LocalRunStore extends ChangeNotifier {
       metadata: metadata.isEmpty ? null : metadata,
       createdAt: existing.createdAt,
     );
+    // While the run is still parked: stopped here, nothing pushes or deletes it.
+    await _clearPendingRemoteDelete(runId);
     await _update(kept);
     await _clearBlocked([runId]);
     return kept;
@@ -2125,6 +2153,15 @@ class LocalRunStore extends ChangeNotifier {
   /// Drop a run id from the retry queue. Called by the SyncService
   /// after a successful retry, or by the user if they purge the
   /// orphan locally.
+  /// Finish a queued delete the server has carried out: the local copy goes,
+  /// then the queue entry. Nothing goes when the entry was withdrawn while the
+  /// request was out ([keepDeletedElsewhere]).
+  Future<void> settleRemoteDelete(String runId) => _serialised(() async {
+        if (!_pendingRemoteDeletes.containsKey(runId)) return;
+        await _delete(runId);
+        await _clearPendingRemoteDelete(runId);
+      });
+
   Future<void> clearPendingRemoteDelete(String runId) =>
       _serialised(() => _clearPendingRemoteDelete(runId));
 

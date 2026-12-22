@@ -3589,34 +3589,89 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   bool _keeping = false;
 
-  /// Save a run deleted elsewhere to the account again. A trace the phone does
-  /// not hold is read first: the server may have deleted it with the run, and
-  /// a run must not go back up naming a file that is gone.
+  /// Save a run deleted elsewhere to the account again.
+  ///
+  /// Its files are settled first. The server deletes them with the run, so a
+  /// trace the phone does not hold is read now: read, it goes back with the
+  /// run; gone, the run is kept without it and the runner told; unreadable for
+  /// any other reason, nothing is decided and the run waits as it was.
   Future<void> _keepDeletedElsewhere() async {
     if (_keeping) return;
     final l10n = AppLocalizations.of(context);
     setState(() => _keeping = true);
     try {
-      var trackGone = false;
-      List<Waypoint>? track = run.track.isEmpty ? null : run.track;
-      final api = widget.apiClient;
-      if (track == null && api != null) {
-        try {
-          track = await api.fetchTrack(run).timeout(kBackendLoadTimeout);
-        } catch (e) {
-          trackGone = isMissingStorageObject(e);
-          debugPrint('keeping ${run.id}: its trace could not be read: $e');
+      final held = (await widget.runStore.runById(run.id))?.track ?? const [];
+      final source = held.isNotEmpty ? held : run.track;
+      final files = await _filesOfDeletedRun(needTrack: source.isEmpty);
+      if (files == null) {
+        if (mounted) {
+          showTopBanner(context, l10n.runDetailDeletedElsewhereUnread,
+              duration: const Duration(seconds: 6));
         }
+        return;
       }
       final kept = await widget.runStore.keepDeletedElsewhere(run.id,
-          withTrack: track, trackGone: trackGone);
-      if (mounted && kept != null) setState(() => run = kept);
+          withTrack: source.isNotEmpty ? source : files.track,
+          filesGone: files.gone);
+      if (!mounted || kept == null) return;
+      setState(() => run = kept);
+      final lost = files.gone.contains(MetadataKeys.trackUrl)
+          ? l10n.runDetailDeletedElsewhereMapGone
+          : files.gone.contains(MetadataKeys.hrSeriesUrl)
+              ? l10n.runDetailDeletedElsewhereHrGone
+              : null;
+      if (lost != null) {
+        showTopBanner(context, lost, duration: const Duration(seconds: 6));
+      }
     } catch (e) {
       debugPrint('keepDeletedElsewhere failed for ${run.id}: $e');
       if (mounted) showTopBanner(context, l10n.runDetailEditFailed);
     } finally {
       if (mounted) setState(() => _keeping = false);
     }
+  }
+
+  /// What is left on the server of a deleted run's files: the trace, when
+  /// [needTrack] and it is still there, and the metadata keys naming files that
+  /// are gone. Null when that could not be found out.
+  Future<({List<Waypoint>? track, Set<String> gone})?> _filesOfDeletedRun(
+      {required bool needTrack}) async {
+    bool names(String key) {
+      final url = run.metadata?[key];
+      return url is String && url.isNotEmpty;
+    }
+
+    final wantTrack = needTrack && names(MetadataKeys.trackUrl);
+    final wantHr = names(MetadataKeys.hrSeriesUrl);
+    final gone = <String>{};
+    List<Waypoint>? track;
+    if (!wantTrack && !wantHr) return (track: track, gone: gone);
+    final api = widget.apiClient;
+    if (api == null || api.userId == null) return null;
+    Future<bool> settle(String key, Future<void> Function() read) async {
+      try {
+        await read().timeout(kBackendLoadTimeout);
+      } catch (e) {
+        debugPrint('keeping ${run.id}: $key could not be read: $e');
+        // Bytes that came back but do not decode are still there.
+        if (e is FormatException) return true;
+        if (!isMissingStorageObject(e)) return false;
+        gone.add(key);
+      }
+      return true;
+    }
+
+    if (wantTrack &&
+        !await settle(MetadataKeys.trackUrl,
+            () async => track = await api.fetchTrack(run))) {
+      return null;
+    }
+    if (wantHr &&
+        !await settle(MetadataKeys.hrSeriesUrl,
+            () async => await api.fetchHrSeries(run))) {
+      return null;
+    }
+    return (track: track, gone: gone);
   }
 
   /// Flip the run back to private. The undo for any public flip — a
@@ -3782,7 +3837,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   Future<void> _deleteConfirmed(
       BuildContext context, AppLocalizations l10n) async {
     final api = widget.apiClient;
-    if (api != null && api.userId != null) {
+    // A run deleted elsewhere is only on this phone. There is nothing to ask
+    // the server for, and a queued delete could only reach a restored run.
+    final onlyHere = widget.runStore.blockedReason(run.id) ==
+        RunPushBlockReason.deletedElsewhere;
+    if (!onlyHere && api != null && api.userId != null) {
       try {
         // A delete is idempotent, so it may carry the load timeout: a
         // network that never answers falls into the queued-retry path

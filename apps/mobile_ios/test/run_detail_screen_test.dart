@@ -431,6 +431,46 @@ class _CloudTrackApi extends ApiClient {
       const RunMatchInfo(status: MatchStatus.skipped);
 }
 
+/// A run the phone holds without its trace or heart rate.
+Run _cloudOnly({String key = MetadataKeys.trackUrl}) => Run(
+      id: 'run-1',
+      startedAt: DateTime(2026, 4, 10, 8),
+      duration: const Duration(minutes: 25),
+      distanceMetres: 5000,
+      source: RunSource.app,
+      metadata: {key: 'user-1/run-1.json.gz'},
+    );
+
+/// What the server still has of a deleted run's files: [track], or [error].
+class _DeletedFilesApi extends ApiClient {
+  _DeletedFilesApi({this.track = const [], this.error});
+
+  final List<Waypoint> track;
+  final Exception? error;
+  int deletes = 0;
+
+  @override
+  String? get userId => 'user-1';
+
+  Future<List<Waypoint>> _read() async {
+    final e = error;
+    if (e != null) throw e;
+    return track;
+  }
+
+  @override
+  Future<List<Waypoint>> fetchTrack(Run run) => _read();
+
+  @override
+  Future<List<Waypoint>> fetchHrSeries(Run run) => _read();
+
+  @override
+  Future<void> deleteRun(Run run) async {
+    deletes++;
+    throw const SocketException('offline');
+  }
+}
+
 /// Signed-in fake whose `deleteRun` succeeds.
 class _DeleteOkApi extends ApiClient {
   int calls = 0;
@@ -2092,6 +2132,81 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
     });
 
+    /// Taps Keep on a parked run and waits for [until].
+    Future<LocalRunStore> keepParked(WidgetTester tester, Run run, ApiClient api,
+        bool Function(LocalRunStore) until) async {
+      await _pump(tester, run,
+          blocked: RunPushBlockReason.deletedElsewhere, apiClient: api);
+      final store = tester
+          .widget<RunDetailScreen>(find.byType(RunDetailScreen))
+          .runStore;
+      final keep = find.text('Keep this run');
+      await tester.ensureVisible(keep);
+      await tester.pump();
+      await tester.runAsync(() => tester.tap(keep));
+      await pumpUntil(tester, () => until(store),
+          describe: 'Keep to settle');
+      return store;
+    }
+
+    Future<void> letBannerGo(WidgetTester tester) =>
+        tester.pump(const Duration(seconds: 10));
+
+    testWidgets('Keep puts back the trace only the cloud still held',
+        (tester) async {
+      final api = _DeletedFilesApi(
+          track: [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.001, lng: 2)]);
+      final store = await keepParked(tester, _cloudOnly(), api,
+          (s) => s.blockedRuns.isEmpty && s.unsyncedRuns.isNotEmpty);
+      expect(store.unsyncedRuns.single.track, hasLength(2));
+    });
+
+    testWidgets('Keep says so when the map was deleted with the run',
+        (tester) async {
+      final said = find.textContaining('its map was deleted');
+      final store = await keepParked(
+          tester,
+          _cloudOnly(),
+          _DeletedFilesApi(
+              error: const StorageException('Object not found',
+                  statusCode: '404')),
+          (_) => said.evaluate().isNotEmpty);
+      final kept = store.unsyncedRuns.single;
+      expect(kept.metadata?.containsKey(MetadataKeys.trackUrl), isFalse);
+      await letBannerGo(tester);
+    });
+
+    testWidgets('Keep waits when the trace cannot be read, and says why',
+        (tester) async {
+      final said = find.textContaining("Couldn't check this run's recording");
+      final store = await keepParked(
+          tester,
+          _cloudOnly(),
+          _DeletedFilesApi(error: const SocketException('offline')),
+          (_) => said.evaluate().isNotEmpty);
+      expect(store.unsyncedRuns, isEmpty);
+      expect(store.blockedReason('run-1'), RunPushBlockReason.deletedElsewhere);
+      expect(find.text('Keep this run'), findsOneWidget);
+      await letBannerGo(tester);
+    });
+
+    testWidgets('Keep says so when an indoor run lost its heart rate',
+        (tester) async {
+      final said = find.textContaining('its heart rate chart was deleted');
+      final store = await keepParked(
+          tester,
+          _cloudOnly(key: MetadataKeys.hrSeriesUrl),
+          _DeletedFilesApi(
+              error: const StorageException('Object not found',
+                  statusCode: '404')),
+          (_) => said.evaluate().isNotEmpty);
+      expect(
+          store.unsyncedRuns.single.metadata
+              ?.containsKey(MetadataKeys.hrSeriesUrl),
+          isFalse);
+      await letBannerGo(tester);
+    });
+
     Future<LocalRunStore> pumpForDelete(
       WidgetTester tester,
       Run run, {
@@ -2139,6 +2254,34 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       return runStore;
     }
+
+    testWidgets('Delete on a run deleted elsewhere finishes, offline too',
+        (tester) async {
+      final run = _run();
+      final api = _DeletedFilesApi(error: const SocketException('offline'));
+      final store = await pumpForDelete(tester, run, apiClient: api);
+      await tester.runAsync(() => store.parkDeletedElsewhere(run.id));
+      await tester.pump();
+
+      final delete = find.byTooltip('More');
+      await tester.runAsync(() async {
+        await tester.tap(delete);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Delete run'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      });
+      await pumpUntil(tester, () => !store.hasRun(run.id),
+          describe: 'the parked run to go');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(store.pendingRemoteDeleteIds, isEmpty);
+      expect(api.deletes, 0);
+      expect(find.byType(RunDetailScreen), findsNothing);
+    });
 
     Future<void> deleteViaMenu(
       WidgetTester tester, {
