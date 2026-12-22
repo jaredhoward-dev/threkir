@@ -12,6 +12,7 @@ import 'package:core_models/core_models.dart'
         Waypoint;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,6 +125,16 @@ class _FakeProbe implements PreRunProbe {
 
   @override
   Future<void> openBatterySettings() async => calls.add('openBatterySettings');
+}
+
+class _CountingGeolocator extends GeolocatorPlatform {
+  int requests = 0;
+
+  @override
+  Future<LocationPermission> requestPermission() async {
+    requests++;
+    return LocationPermission.whileInUse;
+  }
 }
 
 /// A tile provider whose every tile fails to decode, as a dead tile server's
@@ -1514,6 +1525,32 @@ void main() {
       await walkScrollable(tester, primaryScrollable(), 'idle GPS status');
     });
   }
+
+  test('the precise upgrade asks permission_handler for location, never '
+      'geolocator, whose request adds background location', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    final requested = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'requestPermissions') return null;
+      requested.add(call.arguments);
+      return {for (final p in call.arguments as List) p: 1};
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final geolocator = _CountingGeolocator();
+    final before = GeolocatorPlatform.instance;
+    GeolocatorPlatform.instance = geolocator;
+    addTearDown(() => GeolocatorPlatform.instance = before);
+
+    await const PlatformPreRunProbe().requestPreciseLocation();
+
+    expect(requested, [
+      [ph.Permission.location.value]
+    ]);
+    expect(geolocator.requests, 0);
+  });
 
   test('every fix the page reads goes through LocationManager', () {
     final src = File('lib/pre_run_status.dart').readAsStringSync();
