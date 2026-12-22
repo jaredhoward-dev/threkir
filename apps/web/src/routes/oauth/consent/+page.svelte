@@ -12,7 +12,7 @@
 	import {
 		CONNECTOR_AGE_COPY,
 		CONSENT_FAILURE_COPY,
-		checkNameHost,
+		hostNotice,
 		TRAINING_READ,
 		answerConsentRequest,
 		connectorAge,
@@ -27,9 +27,11 @@
 	} from '#lib/oauth/consent.ts';
 
 	type Ask = Extract<ConsentRequest, { kind: 'ask' }>;
+	type Confirm = Extract<ConsentRequest, { kind: 'confirm' }>;
 	type View =
 		| { kind: 'loading' }
-		| { kind: 'ask'; request: Ask }
+		| { kind: 'ask'; request: Ask | Confirm }
+		| { kind: 'stopped'; host: string }
 		| { kind: 'ageBlocked'; request: Ask; age: Exclude<ConnectorAge, 'ok'> }
 		| { kind: 'leaving'; host: string }
 		| { kind: 'failed'; failure: ConsentFailure };
@@ -57,8 +59,8 @@
 		view = { kind: 'loading' };
 		try {
 			const request = await loadConsentRequest(supabase, authorizationId);
-			if (request.kind === 'redirect') {
-				leave(request.url);
+			if (request.kind === 'confirm') {
+				view = { kind: 'ask', request };
 				return;
 			}
 			const age = await connectorAge(() =>
@@ -80,6 +82,11 @@
 	async function answer(approve: boolean) {
 		if (answering || (view.kind !== 'ask' && view.kind !== 'ageBlocked')) return;
 		if (approve && view.kind !== 'ask') return;
+		if (view.request.kind === 'confirm') {
+			if (approve) leave(view.request.url);
+			else view = { kind: 'stopped', host: view.request.host };
+			return;
+		}
 		answering = approve ? 'approve' : 'deny';
 		try {
 			leave(await answerConsentRequest(supabase, view.request.authorizationId, approve));
@@ -106,6 +113,9 @@
 			<p class="muted" role="status" data-testid="oauth-consent-leaving">
 				{m('oauthConsent.redirecting', { host: view.host })}
 			</p>
+		{:else if view.kind === 'stopped'}
+			<PageHeader title={m('oauthConsent.title')} />
+			<p role="status" data-testid="oauth-consent-stopped">{m('oauthConsent.stopped', { host: view.host })}</p>
 		{:else if view.kind === 'failed'}
 			<PageHeader title={m('oauthConsent.errorTitle')} />
 			<p class="error" role="alert" data-testid="oauth-consent-error" data-failure={view.failure}>
@@ -131,19 +141,24 @@
 			</button>
 		{:else}
 			{@const req = view.request}
-			{@const nameHost = checkNameHost(req.clientName, req.host)}
-			<PageHeader kicker={m('oauthConsent.title')} title={m('oauthConsent.heading', { name: req.clientName })} />
+			{@const notice = hostNotice(req.clientName, req.host)}
+			{@const name = req.clientName ?? ''}
+			<PageHeader kicker={m('oauthConsent.title')} title={req.clientName === null ? m('oauthConsent.headingAgain') : m('oauthConsent.heading', { name })} />
 			<p class="host" data-testid="oauth-consent-host">
 				<span class="material-symbols" aria-hidden="true">open_in_new</span>
 				<span>{m('oauthConsent.sendsTo', { host: req.host })}</span>
 			</p>
-			{#if nameHost === 'mismatch'}
+			{#if notice === 'mismatch'}
 				<p class="warning" role="alert" data-testid="oauth-consent-mismatch">
-					{m('oauthConsent.mismatch', { name: req.clientName, host: req.host })}
+					{m('oauthConsent.mismatch', { name, host: req.host })}
 				</p>
-			{:else if nameHost === 'unconfirmed'}
+			{:else if notice === 'unconfirmed'}
 				<p class="caution" data-testid="oauth-consent-unconfirmed">
-					{m('oauthConsent.unconfirmed', { name: req.clientName, host: req.host })}
+					{m('oauthConsent.unconfirmed', { name, host: req.host })}
+				</p>
+			{:else if notice === 'unknownApp'}
+				<p class="caution" data-testid="oauth-consent-unknown-app">
+					{m('oauthConsent.unknownApp', { host: req.host })}
 				</p>
 			{:else}
 				<p class="muted">{m('oauthConsent.checkHost', { host: req.host })}</p>
@@ -155,7 +170,9 @@
 			</div>
 
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>
-			<p class="muted">{m('oauthConsent.signedInAs', { email: req.email })}</p>
+			{#if req.kind === 'ask'}
+				<p class="muted">{m('oauthConsent.signedInAs', { email: req.email })}</p>
+			{/if}
 
 			<div class="actions">
 				<button

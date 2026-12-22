@@ -14,6 +14,7 @@ import {
 	isFollowableRedirect,
 	listConnectedApps,
 	groupConnectedApps,
+	hostNotice,
 	revokeConnectedAppGroup,
 	loadConsentRequest,
 	redirectHost,
@@ -149,8 +150,43 @@ test('a brand name is read as the eye reads it: case, spacing, accents and looka
 		['OpenAl', E, 'unconfirmed'],
 		['0pen AI', E, 'unconfirmed'],
 		['Gr0k', E, 'unconfirmed'],
+		['C1aude', E, 'mismatch'],
+		['Claude1', E, 'mismatch'],
+		['OpenA1', E, 'unconfirmed'],
+		['Cla\u3164ude', E, 'mismatch'],
+		['\u115FClaude\uFFA0', E, 'mismatch'],
+		['A\u039DTHROPIC', E, 'mismatch'],
+		['\u050Crok', E, 'unconfirmed'],
+		['C\u0142aude', E, 'mismatch'],
+		['Gr\u00F8k', E, 'unconfirmed'],
 		['SuperGrok', E, 'unconfirmed'],
 		['G r o k', E, 'unconfirmed'],
+	]);
+});
+
+test('a word an app adds to a brand name does not hide the brand', () => {
+	const E = 'evil.example';
+	checkAll([
+		['OpenAIBot', E, 'unconfirmed'],
+		['openaibot', E, 'unconfirmed'],
+		['xAIbot', E, 'unconfirmed'],
+		['xAI Assistant', E, 'unconfirmed'],
+		['ClaudeBot', E, 'mismatch'],
+		['claudecode', E, 'mismatch'],
+		['ClaudeAI', E, 'mismatch'],
+		['MyClaude', E, 'mismatch'],
+		['MyAnthropic', E, 'mismatch'],
+	]);
+});
+
+test('a client named for Threkir is trusted only at our own hosts', () => {
+	checkAll([
+		['Threkir Support', 'threkir.com', 'ok'],
+		['Threkir', 'www.threkir.com', 'ok'],
+		['Threkir Support', 'support.example', 'mismatch'],
+		['Thr\u0435kir', 'support.example', 'mismatch'],
+		['Threkir', 'threkir.com.evil.example', 'mismatch'],
+		['Claude for Threkir', 'claude.ai', 'ok'],
 	]);
 });
 
@@ -162,6 +198,15 @@ test('an ordinary name that only contains a brand by accident is not judged', ()
 		['Max AI Coach', 'club.example', 'ok'],
 		['Big Rokka', 'club.example', 'ok'],
 		['Taxaid', 'club.example', 'ok'],
+		['Philanthropic Miles', 'club.example', 'ok'],
+		['Misanthropic Runners', 'club.example', 'ok'],
+		['Claudette Coach', 'club.example', 'ok'],
+		['Jean-Claude Running', 'club.example', 'ok'],
+		['Marie Claude', 'club.example', 'ok'],
+		['Saint-Claude Trail', 'club.example', 'ok'],
+		['Xalapa Runners', 'club.example', 'ok'],
+		// The words together still claim the brand.
+		['Jean-Claude and Claude', 'club.example', 'mismatch'],
 	]);
 });
 
@@ -200,11 +245,62 @@ test('a pending request loads as a question with the redirect host', async () =>
 	});
 });
 
-test('an already-consented request loads as a redirect', async () => {
-	const client = fakeClient({
-		getAuthorizationDetails: async () => ({ data: { redirect_url: 'https://claude.ai/cb?code=x' }, error: null }),
+test('the line under the host: a warning, a caution, or the usual advice', () => {
+	assert.equal(hostNotice('Claude', 'claude.ai'), 'checkHost');
+	assert.equal(hostNotice('My bot', 'bot.example'), 'checkHost');
+	assert.equal(hostNotice('Claude', 'other.example'), 'mismatch');
+	assert.equal(hostNotice('Grok', 'other.example'), 'unconfirmed');
+	for (const host of ['claude.ai', 'other.example', 'localhost:8787']) assert.equal(hostNotice(null, host), 'unknownApp');
+});
+
+const answeredClient = (redirectUrl: string, names: string[] | null) =>
+	fakeClient({
+		getAuthorizationDetails: async () => ({ data: { redirect_url: redirectUrl }, error: null }),
+		listGrants: async () =>
+			names === null
+				? { data: null, error: { name: 'AuthRetryableFetchError', status: 0 } as never }
+				: {
+						data: names.map((name, i) => ({
+							client: { id: `c${i}`, name, uri: '', logo_uri: '' },
+							scopes: [],
+							granted_at: '2026-12-01T00:00:00Z',
+						})),
+						error: null,
+					},
 	});
-	assert.deepEqual(await loadConsentRequest(client, 'a1'), { kind: 'redirect', url: 'https://claude.ai/cb?code=x' });
+
+test('an app approved before is confirmed again, at the address it returns to now', async () => {
+	const url = 'https://other.example/cb?code=x';
+	const load = (names: string[] | null) => loadConsentRequest(answeredClient(url, names), 'a1');
+	const confirm = (clientName: string | null) => ({ kind: 'confirm', url, host: 'other.example', clientName });
+	assert.deepEqual(await load(['Claude']), confirm('Claude'));
+	assert.deepEqual(await load(['Claude', 'claude ']), confirm('Claude'), 'one app connected twice is one name');
+});
+
+test('an app approved before is not named when the runner has several, or the list cannot be read', async (t) => {
+	t.mock.method(console, 'error', () => {});
+	for (const names of [['Claude', 'My bot'], ['Claude', '\u0421laude'], [], null]) {
+		const request = await loadConsentRequest(answeredClient('https://other.example/cb?code=x', names), 'a1');
+		assert.equal(request.kind, 'confirm');
+		assert.equal(request.clientName, null, String(names));
+	}
+});
+
+test('an approved request whose redirect the page will not follow is refused', async () => {
+	await assert.rejects(
+		loadConsentRequest(answeredClient('http://other.example/cb?code=x', ['Claude']), 'a1'),
+		(e) => consentFailureOf(e) === 'unsafeRedirect',
+	);
+});
+
+test('the page leaves only from the answer the runner gives', () => {
+	const page = readFileSync(new URL('../../routes/oauth/consent/+page.svelte', import.meta.url), 'utf-8');
+	const load = page.slice(page.indexOf('async function load()'), page.indexOf('$effect('));
+	const answer = page.slice(page.indexOf('async function answer('), page.indexOf('</script>'));
+	assert.ok(load.length > 0 && answer.length > 0);
+	assert.doesNotMatch(load, /leave\(|location/);
+	assert.match(answer, /if \(approve\) leave\(view\.request\.url\);/);
+	assert.equal(page.match(/window\.location\.assign/g)?.length, 1);
 });
 
 test('a request whose redirect the page will not follow is refused before it is shown', async () => {
