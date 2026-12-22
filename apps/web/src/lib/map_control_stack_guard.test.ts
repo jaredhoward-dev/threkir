@@ -96,7 +96,7 @@ const RECORDED_TRACK =
 const EVENT_EDITOR =
 	'the course lines editor inside EventEditor; the same component is measured on /clubs/[slug]/events/[id] (clubs/event-course-lines.spec.ts)';
 const PREVIEW_DIALOG =
-	'the 3D preview dialog opened from this page; the same dialog is measured on /routes/[id] and /share/route/[id] (routes/course-preview-3d.spec.ts)';
+	'the 3D preview dialog opened from this page; the same dialog is measured on /routes/[id] (routes/course-preview-3d.spec.ts), in the one test of that spec that needs WebGL2';
 
 type MapPage = {
 	/// The files constructing a MapLibre map this page reaches, read from its imports.
@@ -111,7 +111,7 @@ type MapPage = {
 const MAP_PAGES: Record<string, MapPage> = {
 	'routes/explore/+page.svelte': {
 		hosts: ['lib/components/parks/ParksMap.svelte'],
-		seat: { spec: 'explore/map-first.spec.ts', stack: 'explore-controls' },
+		seat: { spec: 'explore/page.spec.ts', stack: 'explore-controls' },
 	},
 	'routes/parks/[region]/[park]/+page.svelte': {
 		hosts: ['lib/components/parks/ParkCoursesMap.svelte'],
@@ -159,8 +159,7 @@ const MAP_PAGES: Record<string, MapPage> = {
 	},
 	'routes/share/route/[id]/+page.svelte': {
 		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
-		seat: { spec: 'routes/course-preview-3d.spec.ts', stack: 'course-preview-controls' },
-		unmeasured: RECORDED_TRACK,
+		unmeasured: `${PREVIEW_DIALOG}; and ${RECORDED_TRACK}`,
 	},
 	'routes/runs/[id]/+page.svelte': {
 		hosts: ['lib/components/CoursePreview3D.svelte', 'lib/components/RunMap.svelte'],
@@ -489,31 +488,96 @@ test('a stack map goes back to its frame through the stack\'s round button (rule
 	}
 });
 
-function mapsReached(page: string): string[] {
+/// Maps no reader sees, so no page hosts them, each with the reason.
+const OFFSCREEN: Record<string, string> = {
+	'lib/components/course_preview/flyover_video_export.ts':
+		'the offscreen renderer the flyover video export records frame by frame (map_baseline_guard.test.ts registers it as still)',
+};
+
+function walkModules(dir: string, out: string[] = []): string[] {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isDirectory()) walkModules(full, out);
+		else if (/\.(svelte|ts)$/.test(entry.name) && !/\.(test|d)\.ts$/.test(entry.name)) out.push(full);
+	}
+	return out;
+}
+
+const modules = new Map(walkModules(SRC).map((f) => [relative(SRC, f), readFileSync(f, 'utf8')] as const));
+
+/// The module a specifier names, among the paths `graph` holds: `#lib/x`, or
+/// a relative path, with or without its `.ts` / `.svelte.ts` ending.
+function resolveImport(graph: ReadonlyMap<string, string>, from: string, spec: string): string | null {
+	const base = spec.startsWith('#lib/')
+		? `lib/${spec.slice(5)}`
+		: spec.startsWith('$lib/')
+			? `lib/${spec.slice(5)}`
+			: spec.startsWith('.')
+				? normalize(join(dirname(from), spec))
+				: null;
+	if (base === null) return null;
+	for (const path of [base, `${base}.ts`, `${base}.svelte.ts`, `${base}.svelte`, `${base}/index.ts`]) {
+		if (graph.has(path)) return path;
+	}
+	return null;
+}
+
+/// Every file constructing a MapLibre map that `start` reaches through its
+/// imports: static, dynamic and side-effect ones, through Svelte components
+/// and `.ts` / `.svelte.ts` modules alike. A type-only import loads nothing.
+function mapsReached(graph: ReadonlyMap<string, string>, start: string): string[] {
 	const seen = new Set<string>();
-	const queue = [page];
+	const queue = [start];
 	while (queue.length > 0) {
 		const path = queue.pop()!;
 		if (seen.has(path)) continue;
 		seen.add(path);
-		const source = byPath.get(path)!;
-		for (const [, spec] of source.matchAll(/(?:from|import\()\s*['"]([^'"]+\.svelte)['"]/g)) {
-			const target = spec.startsWith('#lib/')
-				? `lib/${spec.slice(5)}`
-				: spec.startsWith('.')
-					? normalize(join(dirname(path), spec))
-					: null;
-			if (target && byPath.has(target)) queue.push(target);
+		const source = graph.get(path)!.replace(/\bimport\s+type\b[^;]*;/g, '');
+		for (const [, spec] of source.matchAll(/(?:\bfrom|\bimport\(|\bimport)\s*['"]([^'"]+)['"]/g)) {
+			const target = resolveImport(graph, path, spec);
+			if (target) queue.push(target);
 		}
 	}
-	return [...seen].filter((path) => /maplibregl\.Map\(/.test(byPath.get(path)!)).sort();
+	return [...seen].filter((path) => /maplibregl\.Map\(/.test(graph.get(path)!)).sort();
 }
 
-test('every page that reaches a map is in MAP_PAGES with the maps it hosts, and every entry is live (issue #1631)', () => {
+const isRoot = (path: string) => /(^|\/)\+(page|layout)\.svelte$/.test(path);
+
+test('mapsReached follows layouts, .ts helpers, dynamic and extensionless imports, and no type-only import', () => {
+	const MAP = 'new maplibregl.Map({ container });';
+	const graph = new Map([
+		['routes/a/+page.svelte', "<script>import Card from '#lib/components/Card.svelte';</script>"],
+		['lib/components/Card.svelte', "<script>import { build } from '#lib/maps/build.ts';</script>"],
+		['lib/maps/build.ts', `import './side.ts';\nexport const build = () => ${MAP}`],
+		['lib/maps/side.ts', 'export {};'],
+		['routes/b/+layout.svelte', "<script>import { mount } from './mount';</script>"],
+		['routes/b/mount.svelte.ts', `export const mount = () => ${MAP}`],
+		['routes/b/+page.svelte', '<p>no map of its own</p>'],
+		['routes/c/+page.svelte', "<script>const load = () => import('../../lib/components/Lazy.svelte');</script>"],
+		['lib/components/Lazy.svelte', `<script>${MAP}</script>`],
+		['routes/d/+page.svelte', "<script lang=\"ts\">import type { Built } from '#lib/maps/build.ts';</script>"],
+		['routes/e/+page.svelte', "<script>import maplibregl from 'maplibre-gl';</script>"],
+	]);
+	assert.deepEqual(mapsReached(graph, 'routes/a/+page.svelte'), ['lib/maps/build.ts'], 'a map built by a .ts helper a component imports');
+	assert.deepEqual(mapsReached(graph, 'routes/b/+layout.svelte'), ['routes/b/mount.svelte.ts'], 'a layout, through an extensionless .svelte.ts import');
+	assert.deepEqual(mapsReached(graph, 'routes/c/+page.svelte'), ['lib/components/Lazy.svelte'], 'a dynamic import by relative path');
+	assert.deepEqual(mapsReached(graph, 'routes/d/+page.svelte'), [], 'a type-only import loads no map');
+	assert.deepEqual(mapsReached(graph, 'routes/e/+page.svelte'), [], 'a package import is no file in the tree');
+	assert.deepEqual([...graph.keys()].filter(isRoot).sort(), [
+		'routes/a/+page.svelte',
+		'routes/b/+layout.svelte',
+		'routes/b/+page.svelte',
+		'routes/c/+page.svelte',
+		'routes/d/+page.svelte',
+		'routes/e/+page.svelte',
+	]);
+});
+
+test('every page or layout that reaches a map is in MAP_PAGES with the maps it hosts, and every entry is live (issue #1631)', () => {
 	const reached = new Map<string, string[]>();
-	for (const [path] of files) {
-		if (!/(^|\/)\+page\.svelte$/.test(path)) continue;
-		const hosts = mapsReached(path);
+	for (const path of modules.keys()) {
+		if (!isRoot(path)) continue;
+		const hosts = mapsReached(modules, path).filter((host) => !OFFSCREEN[host]);
 		if (hosts.length > 0) reached.set(path, hosts);
 	}
 	for (const [path, hosts] of reached) {
@@ -525,6 +589,10 @@ test('every page that reaches a map is in MAP_PAGES with the maps it hosts, and 
 	}
 	for (const path of Object.keys(MAP_PAGES)) {
 		assert.ok(reached.has(path), `${path} reaches no map any more; drop it from MAP_PAGES`);
+	}
+	for (const [path, why] of Object.entries(OFFSCREEN)) {
+		assert.match(modules.get(path) ?? '', /maplibregl\.Map\(/, `${path} builds no map any more; drop it from OFFSCREEN`);
+		assert.ok(why.length > 40, `${path} needs a reason`);
 	}
 });
 
@@ -542,7 +610,100 @@ test('every map a page hosts is on the stack or keeps MapLibre\'s group for a li
 	}
 });
 
-test("a map page's stack has its seat measured by an e2e spec, or says why not", () => {
+type SpecUnit = { kind: 'test' | 'helper' | 'other'; name: string; text: string };
+
+/// A spec cut into its tests and its helper functions, comments dropped. A
+/// unit runs from its opening line to the closing line at the same indent;
+/// while it is open nothing indented deeper opens another, so a
+/// `test.skip(...)` or an arrow helper inside a test stays that test's. A
+/// `test.describe` holds nothing: its tests and helpers are units of their own.
+function specUnits(text: string): SpecUnit[] {
+	const units: SpecUnit[] = [];
+	let indent = -1;
+	for (const raw of text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n')) {
+		const line = raw.replace(/(^|\s)\/\/.*$/, '');
+		const depth = /^\s*/.exec(line)![0].length;
+		const helper = /^\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)/.exec(line) ?? /^\s*const\s+(\w+)\s*=\s*(?:async\s*)?\(/.exec(line);
+		const isTest = /^\s*test(?:\.(?:only|fail|slow))?\(/.test(line);
+		const other = /^\s*test\.\w+/.test(line);
+		if ((helper || isTest || other) && (indent < 0 || depth <= indent)) {
+			units.push({ kind: isTest ? 'test' : helper ? 'helper' : 'other', name: helper?.[1] ?? '', text: '' });
+			indent = /^\s*test\.describe\b/.test(line) || /[;]\s*$/.test(line) ? -1 : depth;
+			units[units.length - 1].text += `${line}\n`;
+			continue;
+		}
+		if (indent < 0) continue;
+		units[units.length - 1].text += `${line}\n`;
+		if (depth === indent && /^\s*\}\)?;?\s*$/.test(line)) indent = -1;
+	}
+	return units;
+}
+
+/// Whether a `goto` in `text` opens `route` (`/parks/[region]/[park]`): a
+/// quoted or template path, or a constant the spec declares as one, read
+/// without its query, a `${...}` standing for one `[param]` segment.
+function opensRoute(text: string, spec: string, route: string): boolean {
+	const want = route.split('/');
+	for (const [, quote, literal, name] of text.matchAll(/\.goto\(\s*(?:(['"`])((?:(?!\1).)*)\1|([A-Za-z_]\w*)\s*[,)])/g)) {
+		let path: string | undefined = literal;
+		if (quote === undefined) {
+			path = new RegExp(`const ${name} = (['"\`])((?:(?!\\1).)*)\\1`).exec(spec)?.[2];
+		}
+		if (path === undefined) continue;
+		const got = path
+			.replace(/\$\{[^{}]*\}/g, '\u0000')
+			.replace(/[?#].*$/, '')
+			.split('/');
+		if (got.length !== want.length) continue;
+		if (got.every((part, n) => (/^\[.+\]$/.test(want[n]) ? part.length > 0 : part === want[n]))) return true;
+	}
+	return false;
+}
+
+/// The seat rule: one test both opens the page (a `goto` of its route) and
+/// measures that page's stack (the stack's test id, and `expectStackSeat(`
+/// or a measured foot), in its own body or in a helper function it calls by
+/// name. The id and the call appearing somewhere in the spec is not enough.
+function measuresSeatOn(spec: string, route: string, stack: string): boolean {
+	const units = specUnits(spec);
+	const helpers = units.filter((unit) => unit.kind === 'helper');
+	return units
+		.filter((unit) => unit.kind === 'test')
+		.some((unit) => {
+			const body = unit.text + helpers.filter((h) => new RegExp(`\\b${h.name}\\(`).test(unit.text)).map((h) => h.text).join('');
+			return (
+				opensRoute(body, spec, route) &&
+				body.includes(`'${stack}'`) &&
+				/expectStackSeat\(|getBoundingClientRect\(\)\.bottom/.test(body)
+			);
+		});
+}
+
+const routeOf = (page: string) => `/${page.replace(/^routes\//, '').replace(/\/?\+page\.svelte$/, '')}`;
+
+test('the seat rule wants the measurement in a test that opens the page, through a helper too', () => {
+	const measure = "await expectStackSeat(page.getByTestId('x-controls'));";
+	const inTest = `test('seat', async ({\n\tpage,\n}) => {\n\tawait page.goto(\`/things/\${id}?tab=map\`);\n\ttest.skip(!ok, 'needs webgl');\n\t${measure}\n});\n`;
+	assert.ok(measuresSeatOn(inTest, '/things/[id]', 'x-controls'), 'a test that opens the page and measures');
+	assert.ok(!measuresSeatOn(inTest, '/things/[id]/edit', 'x-controls'), 'a deeper route is another page');
+	assert.ok(!measuresSeatOn(inTest, '/things/[id]', 'y-controls'), "another stack's id");
+
+	const apart = `test('opens', async ({ page }) => {\n\tawait page.goto('/things/1');\n});\ntest('measures another page', async ({ page }) => {\n\tawait page.goto('/other');\n\t${measure}\n});\n`;
+	assert.ok(!measuresSeatOn(apart, '/things/[id]', 'x-controls'), 'the goto in one test and the measurement in another');
+
+	const mention = `test('opens', async ({ page }) => {\n\tawait page.goto('/things/1');\n\tawait expect(page.getByTestId('x-controls')).toBeVisible();\n});\n// expectStackSeat( is mentioned here\n`;
+	assert.ok(!measuresSeatOn(mention, '/things/[id]', 'x-controls'), 'the id in a test that never measures');
+
+	const helper = `async function fill(page: Page) {\n\t${measure}\n}\ntest('posts', async ({ page }) => {\n\tawait page.goto('/things/new');\n\tawait fill(page);\n});\n`;
+	assert.ok(measuresSeatOn(helper, '/things/new', 'x-controls'), 'the measurement in a helper the test calls');
+	assert.ok(!measuresSeatOn(helper.replace('await fill(page);', ''), '/things/new', 'x-controls'), 'a helper no test calls');
+
+	const opener = `const PATH = \`/things/\${ID}\`;\ntest.describe('x', () => {\n\tasync function open(page: Page) {\n\t\tawait page.goto(PATH);\n\t}\n\ttest('seat', async ({ page }) => {\n\t\tawait open(page);\n\t\t${measure}\n\t});\n});\n`;
+	assert.ok(measuresSeatOn(opener, '/things/[id]', 'x-controls'), 'the goto in a helper, by a constant path');
+	assert.equal(routeOf('routes/parks/[region]/[park]/+page.svelte'), '/parks/[region]/[park]');
+});
+
+test("a map page's stack has its seat measured by an e2e test that opens that page, or says why not", () => {
 	const E2E = resolve(SRC, '..', 'tests-e2e');
 	for (const [path, page] of Object.entries(MAP_PAGES)) {
 		const onStack =
@@ -557,9 +718,10 @@ test("a map page's stack has its seat measured by an e2e spec, or says why not",
 		if (!page.seat) continue;
 		const spec = join(E2E, page.seat.spec);
 		assert.ok(existsSync(spec), `${path}: tests-e2e/${page.seat.spec} is gone`);
-		const text = readFileSync(spec, 'utf8');
-		assert.ok(text.includes(`'${page.seat.stack}'`), `${page.seat.spec} no longer finds ${page.seat.stack}`);
-		assert.match(text, /expectStackSeat\(|getBoundingClientRect\(\)\.bottom/, `${page.seat.spec} no longer measures the stack's seat`);
+		assert.ok(
+			measuresSeatOn(readFileSync(spec, 'utf8'), routeOf(path), page.seat.stack),
+			`${page.seat.spec} has no test that opens ${routeOf(path)} and measures ${page.seat.stack}'s seat (expectStackSeat in that test or a helper it calls)`,
+		);
 	}
 });
 
@@ -599,15 +761,89 @@ test("run detail keeps the map-match status and the picked stretch's card in its
 	assert.doesNotMatch(style, /\.(match-status|segment-card)\s*\{[^{}]*position:\s*(absolute|fixed)/, 'neither is positioned over the page');
 });
 
+/// A CSS value's parts, split on spaces outside brackets.
+function cssParts(value: string): string[] {
+	const parts: string[] = [];
+	let depth = 0;
+	let part = '';
+	for (const ch of value.trim()) {
+		if (ch === '(') depth++;
+		if (ch === ')') depth--;
+		if (/\s/.test(ch) && depth === 0) {
+			if (part) parts.push(part);
+			part = '';
+		} else part += ch;
+	}
+	if (part) parts.push(part);
+	return parts;
+}
+
+/// Whether a rule's declarations pin a positioned block into its container's
+/// bottom end corner: a foot edge and an end edge given any value but `auto`
+/// (a length, `0`, a custom property, `calc()`), longhand or through `inset`,
+/// `inset-block` or `inset-inline`. Not a block that covers its whole
+/// container (all four edges: the map itself, a veil), and not one centred
+/// along the foot by `margin-inline: auto` between both inline edges.
+function pinsBottomEndCorner(block: string): boolean {
+	const edges: Record<'top' | 'foot' | 'start' | 'end', string | undefined> = { top: undefined, foot: undefined, start: undefined, end: undefined };
+	let positioned = false;
+	let centred = false;
+	for (const declaration of block.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[^{]*\{|\}\s*$/g, '').split(';')) {
+		const at = declaration.indexOf(':');
+		if (at < 0) continue;
+		const prop = declaration.slice(0, at).trim().toLowerCase();
+		const value = declaration.slice(at + 1).replace(/!important/, '').trim();
+		const [a, b, c, d] = cssParts(value);
+		if (prop === 'position') positioned = /^(absolute|fixed)$/.test(value);
+		else if (prop === 'top' || prop === 'inset-block-start') edges.top = value;
+		else if (prop === 'bottom' || prop === 'inset-block-end') edges.foot = value;
+		else if (prop === 'left' || prop === 'inset-inline-start') edges.start = value;
+		else if (prop === 'right' || prop === 'inset-inline-end') edges.end = value;
+		else if (prop === 'inset-block') [edges.top, edges.foot] = [a, b ?? a];
+		else if (prop === 'inset-inline') [edges.start, edges.end] = [a, b ?? a];
+		else if (prop === 'inset') [edges.top, edges.end, edges.foot, edges.start] = [a, b ?? a, c ?? a, d ?? b ?? a];
+		else if (prop === 'margin-inline' || prop === 'margin') centred ||= cssParts(value).slice(prop === 'margin' ? 1 : 0).includes('auto');
+	}
+	const set = (value: string | undefined) => value !== undefined && value !== '' && value !== 'auto';
+	if (!positioned || !set(edges.foot) || !set(edges.end)) return false;
+	if (set(edges.top) && set(edges.start)) return false;
+	return !(centred && set(edges.start));
+}
+
+test('the corner matcher reads any value and every way to name the two edges', () => {
+	const pinned = [
+		'position: absolute; bottom: 12px; inset-inline-end: 12px;',
+		'position: absolute; bottom: var(--space-md); inset-inline-end: var(--space-md);',
+		'position: absolute; bottom: 0; right: 0;',
+		'position: fixed; inset-block-end: calc(var(--sheet-cover) + 1rem); right: 1rem;',
+		'position: absolute; inset: auto 0 0 auto;',
+		'position: absolute; inset: auto var(--space-sm) var(--space-sm) auto;',
+		'position: absolute; inset-block: auto 0.5rem; inset-inline: auto 0.5rem;',
+		'position: absolute; inset-inline: 0; bottom: 0;',
+		'position: absolute; /* note: here */ bottom: 0 !important; right: env(safe-area-inset-right, 0px);',
+	];
+	for (const css of pinned) assert.ok(pinsBottomEndCorner(`.hint { ${css} }`), `not read as the bottom end corner: ${css}`);
+	const clear = [
+		'bottom: 0; right: 0;',
+		'position: relative; bottom: 0; right: 0;',
+		'position: absolute; inset: 0;',
+		'position: absolute; top: 0; left: 0; right: 0; bottom: 0;',
+		'position: absolute; bottom: 12px; inset-inline-start: 12px;',
+		'position: absolute; top: 1rem; inset-inline-end: 1rem;',
+		'position: absolute; bottom: auto; right: 0;',
+		'position: absolute; inset: 0 0 auto auto;',
+		'position: absolute; bottom: 40px; inset-inline: 0; margin-inline: auto; width: fit-content;',
+		'position: absolute; padding-bottom: 1rem; margin-right: 1rem; border-bottom: 0; top: 0;',
+	];
+	for (const css of clear) assert.ok(!pinsBottomEndCorner(`.note { ${css} }`), `read as the bottom end corner: ${css}`);
+});
+
 test('no keyboard hint or other block is pinned to a tool map\'s bottom end corner, the credit\'s and the stack\'s (rules 1 and 7)', () => {
-	const corner = /\{[^{}]*position:\s*absolute;[^{}]*\}/g;
 	for (const path of ON_THE_STACK) {
 		const source = byPath.get(path)!;
 		const style = source.slice(source.lastIndexOf('<style'));
-		for (const block of style.match(corner) ?? []) {
-			const foot = /(?<![-\w])(bottom|inset-block-end):\s*[\d.]+(px|rem)/.test(block);
-			const end = /(?<![-\w])(right|inset-inline-end):\s*[\d.]+(px|rem)/.test(block);
-			assert.ok(!(foot && end), `${path} pins a block to the map's bottom end corner:\n${block}`);
+		for (const block of style.match(/[^{}]*\{[^{}]*\}/g) ?? []) {
+			assert.ok(!pinsBottomEndCorner(block), `${path} pins a block to the map's bottom end corner:\n${block.trim()}`);
 		}
 	}
 });
