@@ -117,6 +117,7 @@ import '../widgets/race_strategy_sheet.dart';
 import '../widgets/cutoff_card.dart';
 import '../widgets/course_loaded_note.dart';
 import '../widgets/course_timing_cue.dart';
+import '../widgets/finished_course_claims.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
 import '../walk_in.dart' show DirectionsEnd;
@@ -1573,6 +1574,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// finished summary can know a time offline ([LiveCourseDetector.times]).
   /// Kept after Stop, until the summary is left.
   LiveCourseDetector? _courseDetector;
+
+  /// The courses [_courseDetector] timed, read once as the recording stops:
+  /// the finished summary's "You also ran" lines.
+  List<CoveredCourse> _coveredCourses = const [];
   int _courseLooks = 0;
   bool _courseLookInFlight = false;
 
@@ -2150,6 +2155,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _liveCourseName = null;
     _liveCourseSettled = false;
     _courseDetector = null;
+    _coveredCourses = const [];
     _courseLooks = 0;
     _courseLookInFlight = false;
     _restoreFullFixRate();
@@ -5369,7 +5375,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       debugPrint('course stopped-short check failed: $e');
     }
     try {
-      _courseDetector?.settle(raw.track);
+      _coveredCourses = const [];
+      final detector = _courseDetector;
+      detector?.settle(raw.track);
+      _coveredCourses = _liveCourse != null || detector == null
+          ? const []
+          : [
+              for (final t in detector.times)
+                (name: t.candidate.name, timeSeconds: t.timeSeconds),
+            ];
     } catch (e) {
       debugPrint('silent course settle failed: $e');
     }
@@ -7514,6 +7528,16 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                     ? l10n.runCourseFinished(
                         formatEffortTime(_courseSettledSeconds!))
                     : null,
+            courseClaims: finished == null || _coveredCourses.isEmpty
+                ? null
+                : FinishedCourseClaims(
+                    key: ValueKey('course-claims-${finished.id}'),
+                    api: widget.apiClient,
+                    runId: finished.id,
+                    covered: _coveredCourses,
+                    synced: _synced,
+                    syncFailed: _syncError != null,
+                  ),
             onGiveHealthConsent: _heartRateNotSaved
                 ? () => openHealthConsent(context,
                     api: widget.apiClient,
@@ -7548,7 +7572,12 @@ class FinishedSummary extends StatelessWidget {
     this.milestone,
     this.onGiveHealthConsent,
     this.courseNote,
+    this.courseClaims,
   });
+
+  /// The "You also ran <course>" lines of a plain run that covered a park
+  /// course (#1661). Null shows nothing.
+  final Widget? courseClaims;
 
   /// One line when the runner stopped a park course short (#1446): no
   /// course time, the run kept. Null shows nothing.
@@ -7600,6 +7629,7 @@ class FinishedSummary extends StatelessWidget {
                   const SizedBox(height: 12),
                   CourseStoppedShortNote(message: courseNote!),
                 ],
+                ?courseClaims,
                 // A sync that fails after the summary opened takes him away.
                 if (milestone != null && syncError == null) ...[
                   const SizedBox(height: 12),
