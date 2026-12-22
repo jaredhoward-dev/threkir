@@ -7359,7 +7359,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get plansNewPlanDescription =>
-      'Un entraînement pour une course ou un objectif';
+      'Un entraînement pour une épreuve ou un objectif';
 
   @override
   String plansDeleteTitle(String name) {

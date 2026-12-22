@@ -1916,7 +1916,7 @@
   "liveCutoffRequiredPaceStale": "Il faut {pace} depuis le dernier point",
   "plansTitle": "Plans d'entraînement",
   "plansNewPlan": "Nouveau plan",
-  "plansNewPlanDescription": "Un entraînement pour une course ou un objectif",
+  "plansNewPlanDescription": "Un entraînement pour une épreuve ou un objectif",
   "plansDeleteTitle": "Supprimer « {name} » ?",
   "plansDeleteBody": "Toutes les semaines et séances seront supprimées.",
   "plansCancel": "Annuler",

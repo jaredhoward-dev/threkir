@@ -1125,7 +1125,7 @@
   "routesEmptyBody": "Toque em Criar para desenhar uma rota no mapa ou importe um arquivo GPX, KML, KMZ, GeoJSON ou TCX.",
   "routesEmptyBodyImportOnly": "Toque em Importar para adicionar um arquivo GPX, KML, KMZ, GeoJSON ou TCX.",
   "routesBuild": "Criar",
-  "routesBuildDescription": "Desenhe uma rota no mapa",
+  "routesBuildDescription": "Desenhar uma rota no mapa",
   "routesImport": "Importar",
   "routesImportDescription": "De um arquivo GPX, KML ou outro arquivo de rota",
   "routesNoMatch": "Nenhuma rota corresponde a esses filtros",

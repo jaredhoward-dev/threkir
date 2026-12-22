@@ -4336,7 +4336,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routesBuild => 'Criar';
 
   @override
-  String get routesBuildDescription => 'Desenhe uma rota no mapa';
+  String get routesBuildDescription => 'Desenhar uma rota no mapa';
 
   @override
   String get routesImport => 'Importar';
@@ -31751,7 +31751,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get routesBuild => 'Criar';
 
   @override
-  String get routesBuildDescription => 'Desenhe uma rota no mapa';
+  String get routesBuildDescription => 'Desenhar uma rota no mapa';
 
   @override
   String get routesImport => 'Importar';
