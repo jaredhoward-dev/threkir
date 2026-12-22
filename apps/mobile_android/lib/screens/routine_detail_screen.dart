@@ -290,11 +290,9 @@ class _RoutineDetailScreenState extends State<RoutineDetailScreen> {
     await widget.store.deleteLocal(r.id);
     final synced = await _maybeSync(r.id);
     if (!mounted) return;
-    // The server refused it, and the store put it back.
-    if (widget.store.byId(r.id) != null) {
-      showTopBanner(context, l10n.gymRoutineDeleteFailed);
-      return;
-    }
+    // The server refused it: the store put it back and has said so itself
+    // (LocalRoutineStore.onDeleteRefused).
+    if (widget.store.byId(r.id) != null) return;
     showTopBanner(context,
         synced ? l10n.gymRoutineDeleted : l10n.commonDeletedOnPhone);
     Navigator.pop(context);
