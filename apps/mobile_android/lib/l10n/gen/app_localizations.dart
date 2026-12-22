@@ -22461,6 +22461,12 @@ abstract class AppLocalizations {
   /// **'Nothing logged on this day.'**
   String get nutritionDayEmptyPast;
 
+  /// Nutrition diary: shown with a Retry button in place of the meals when the viewed day's food could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this day\'s food.'**
+  String get nutritionDayLoadFailed;
+
   /// Calorie goal breakdown on a past diary day: base goal + exercise kcal burned that day
   ///
   /// In en, this message translates to:

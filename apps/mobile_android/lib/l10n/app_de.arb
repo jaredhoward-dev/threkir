@@ -3874,6 +3874,7 @@
   "nutritionDayYesterday": "Gestern",
   "nutritionDayBackfillHint": "Alles, was du hier erfasst, wird diesem Tag zugeordnet.",
   "nutritionDayEmptyPast": "An diesem Tag nichts erfasst.",
+  "nutritionDayLoadFailed": "Das Essen für diesen Tag konnte nicht geladen werden.",
   "nutritionDayGoalBreakdown": "Ziel {base} + {exercise} kcal an diesem Tag verbrannt",
   "nutritionDayTrendEnding": "7 Tage bis {date}",
   "nutritionDayLogHeadingFor": "Essen erfassen — {date}",
