@@ -26,6 +26,8 @@ import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/race_finish.dart';
 import '../lib/review_prompt.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
@@ -2226,6 +2228,109 @@ void main() {
         find.text('No GPS — tracking will start when Location is on.'),
         findsNothing,
       );
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    // The choice is for a Start pressed over its line, and nothing else.
+    Future<ValueNotifier<bool>> pumpShown(WidgetTester tester) async {
+      final shown = ValueNotifier(true);
+      addTearDown(shown.dispose);
+      final runStore = _CapturingRunStore();
+      await runStore.init(overrideDirectory: runsDir);
+      final s = await makeStores();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+            shown: shown,
+          ),
+        ),
+      );
+      await tester.pump();
+      return shown;
+    }
+
+    final armedLine = find.byKey(const ValueKey('pre-run-indoors-armed'));
+
+    recordingWidgetTest('leaving the Run page drops the indoor choice, so a '
+        'Start from Home is a GPS run', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      final shown = await pumpShown(tester);
+      await armIndoor(tester);
+
+      shown.value = false;
+      await tester.pump();
+      runStartRequests.request(RunStartRequest.start);
+      shown.value = true;
+      await tester.pump();
+      expect(armedLine, findsNothing);
+      await countIntoRecording(tester);
+      expect(find.text('Indoor run: GPS is off, so there is no map'),
+          findsNothing);
+      expect(find.text('Waiting for GPS…'), findsOneWidget);
+
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('backgrounding the app drops the indoor choice',
+        (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpShown(tester);
+      await armIndoor(tester);
+
+      for (final state in const [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pump();
+      }
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(armedLine, findsNothing);
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsOneWidget);
+
+      // The resume restarted Supabase's session refresh timer.
+      Supabase.instance.client.auth.stopAutoRefresh();
+      await unmountScreen(tester);
+      await gps.dispose();
+    });
+
+    recordingWidgetTest('a route asked for drops the indoor choice and the '
+        'link, and its run takes fixes', (tester) async {
+      final gps = _FakeGeolocatorPlatform();
+      GeolocatorPlatform.instance = gps;
+      await pumpShown(tester);
+      await armIndoor(tester);
+
+      runRouteRequests.request(_testRoute('indoor-then-route'));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(armedLine, findsNothing);
+      expect(find.byKey(const ValueKey('pre-run-indoors')), findsNothing,
+          reason: 'a run with a route on it is not offered as indoor');
 
       await unmountScreen(tester);
       await gps.dispose();

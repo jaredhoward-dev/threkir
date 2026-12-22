@@ -1251,6 +1251,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } else if (state != AppLifecycleState.inactive) {
       _recorder?.setAppForeground(false);
     }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      _disarmIndoor();
+    }
     // L4 auxiliary: this only ever decides whether to show a disclosure.
     // Nothing in here may touch recording state, so it carries its own
     // catch rather than riding any recording path's.
@@ -2493,6 +2497,28 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   void _onShownChange() {
     if (widget.shown?.value == true) _onTrainingChange();
+    if (widget.shown?.value == false) _disarmIndoor();
+  }
+
+  /// Nothing but a plain run carries the indoor choice.
+  bool get _plainRun =>
+      _selectedRoute == null &&
+      _workoutRunner == null &&
+      widget.raceController?.active == null;
+
+  /// The indoor choice applies only to a Start pressed while its line is on
+  /// screen: it is dropped when the page or the app leaves the screen and
+  /// when the next run is given a route, course or workout. Once a Start has
+  /// been pressed the choice is that run's.
+  void _disarmIndoor() {
+    if (!_indoorArmed || _state != _ScreenState.idle || _startRequested) {
+      return;
+    }
+    if (mounted) {
+      setState(() => _indoorArmed = false);
+    } else {
+      _indoorArmed = false;
+    }
   }
 
   @override
@@ -2744,6 +2770,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // "No route" on a resumed run whose line was lost still drops its link.
     final dropsLostLink = _selectedRoute == null && _resumedRouteId != null;
     if (!changed && _state == _ScreenState.recording && !dropsLostLink) return;
+    if (route != null) _disarmIndoor();
     setState(() => _selectedRoute = route);
     _resumedRouteId = null;
     _rebuildRouteVoice();
@@ -2881,6 +2908,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         return;
       }
     }
+    // A Start from another page, or one with a route, workout or race on
+    // it, was not pressed over the indoor line.
+    if (widget.shown?.value == false || !_plainRun) _indoorArmed = false;
     final proceedWithoutGps = await _confirmStartWithoutGps();
     if (!mounted || !proceedWithoutGps) {
       _startRequested = false;
@@ -6743,10 +6773,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       onRunCourse: _runNearbyCourse,
                       dismissedLimits: _dismissedPreRunLimits(),
                       onLimitDismissed: _setPreRunLimitDismissed,
-                      indoorArmed: _indoorArmed,
+                      indoorArmed: _indoorArmed && _plainRun,
                       indoorFromBelt: _treadmillPaired,
-                      onIndoorChanged: (on) =>
-                          setState(() => _indoorArmed = on),
+                      onIndoorChanged: _plainRun
+                          ? (on) => setState(() => _indoorArmed = on)
+                          : null,
                       bottomPadding: 8 + startArea,
                     ),
                   ),
