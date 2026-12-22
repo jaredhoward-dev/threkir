@@ -14,6 +14,9 @@ import 'package:mobile_android/nutrition_targets.dart';
 
 const _week = (from: '2026-08-10', to: '2026-08-16');
 
+/// The 7 days ending today.
+const _viewed = (from: '2026-08-07', to: '2026-08-13');
+
 /// 10 km at 70 kg.
 const _runKcal = 725;
 
@@ -65,9 +68,13 @@ class _Api extends ApiClient {
   bool failFood = false;
   bool failActivities = false;
 
+  /// A food read that covers one of these days fails.
+  final failDays = <String>{};
+
   /// While set, a food read waits here and then answers what the account held
   /// when it was asked.
   Completer<void>? hold;
+  Completer<void>? holdActivities;
   final foodReads = <String>[];
   final activityReads = <String>[];
 
@@ -86,6 +93,9 @@ class _Api extends ApiClient {
     if (failFood) throw StateError('offline');
     final answer = _page(food, (r) => r.startedAt, from, to);
     await hold?.future;
+    if (failDays.any((d) => isWithinWindow('${d}T12:00', DiaryWindow(from, to)))) {
+      throw StateError('offline');
+    }
     return answer;
   }
 
@@ -94,6 +104,7 @@ class _Api extends ApiClient {
     required DateTime to,
   }) async {
     activityReads.add(_span(from, to));
+    await holdActivities?.future;
     if (failActivities) throw StateError('offline');
     return _page(activities, (r) => r.startedAt, from, to);
   }
@@ -433,5 +444,152 @@ void main() {
     await range.show((from: '2026-08-16', to: '2026-08-10'));
     await range.show((from: 'x', to: '2026-08-10'));
     expect(api.foodReads, isEmpty);
+  });
+
+  test('a day is loading from the ask to the answer, whatever that is',
+      () async {
+    final told = <bool>[];
+    range.addListener(() => told.add(range.isLoading('2026-08-11')));
+    api.hold = Completer();
+    var reading = range.show(_week);
+    expect(range.isLoading('2026-08-11'), isTrue);
+    expect(range.isLoading('2026-08-15'), isFalse, reason: 'not asked for');
+    api.hold!.complete();
+    await reading;
+    expect(range.isLoading('2026-08-11'), isFalse);
+    expect(told.first, isTrue);
+    expect(told.last, isFalse);
+
+    told.clear();
+    api.hold = Completer();
+    api.failDays.add('2026-08-11');
+    reading = range.refresh();
+    expect(range.isLoading('2026-08-11'), isTrue);
+    api.hold!.complete();
+    await reading;
+    expect(range.isLoading('2026-08-11'), isFalse);
+    expect(told.last, isFalse);
+  });
+
+  test('a reset stops the last account\'s read counting as loading', () async {
+    api.hold = Completer();
+    final old = range.view(_viewed);
+    api.uid = null;
+    await range.reset();
+    expect(range.isLoading('2026-08-11'), isFalse);
+    api.hold!.complete();
+    await old;
+    expect(range.isLoading('2026-08-11'), isFalse);
+  });
+
+  test('a view answers whether its food was read, and again reads it again',
+      () async {
+    expect(await range.view(_viewed), isTrue);
+    expect(await range.view(_viewed), isTrue);
+    expect(api.foodReads, hasLength(1));
+    expect(await range.view(_viewed, again: true), isTrue);
+    expect(api.foodReads, hasLength(2));
+    api.failFood = true;
+    expect(await range.view(_viewed, again: true), isFalse);
+    expect(range.knownDays, contains('2026-08-11'),
+        reason: 'the earlier answer stands');
+  });
+
+  test('a view is answered without its exercise', () async {
+    api.holdActivities = Completer();
+    expect(await range.view(_viewed), isTrue);
+    api.failActivities = true;
+    api.holdActivities!.complete();
+    await range.show(_week);
+    expect(await range.view(_viewed, again: true), isTrue);
+  });
+
+  for (final fails in [false, true]) {
+    test('a view waits for a read of its days already out and '
+        '${fails ? 'fails' : 'succeeds'} with it', () async {
+      api.hold = Completer();
+      if (fails) api.failDays.add('2026-08-11');
+      final showing = range.show((from: '2026-08-01', to: '2026-08-31'));
+      bool? read;
+      final viewing = range.view(_viewed).then((ok) => read = ok);
+      await pumpEventQueue();
+      expect(read, isNull, reason: 'the read is still out');
+      expect(api.foodReads, hasLength(1), reason: 'not asked for twice');
+      api.hold!.complete();
+      await Future.wait([showing, viewing]);
+      expect(read, !fails);
+    });
+  }
+
+  test("the picker's days neither delay a view nor fail it", () async {
+    await range.view(_viewed);
+    api.hold = Completer();
+    final showing = range.show((from: '2026-07-01', to: '2026-07-31'));
+    api.failDays.add('2026-07-15');
+    expect(await range.view(_viewed), isTrue, reason: 'their read is still out');
+    api.hold!.complete();
+    await showing;
+    expect(range.knownDays, isNot(contains('2026-07-15')));
+    expect(await range.view(_viewed, again: true), isTrue);
+    expect(api.foodReads.where((r) => r.startsWith('2026-07-01')),
+        hasLength(greaterThan(1)),
+        reason: "the picker's days were asked for again too");
+  });
+
+  test('viewed and shown days are both kept and refreshed, shared ones once',
+      () async {
+    await range.view(_viewed);
+    await range.show(_week);
+    expect(api.foodReads, ['2026-08-07..2026-08-13', '2026-08-14..2026-08-14']);
+    api.foodReads.clear();
+    expect(await range.refresh(), isTrue);
+    expect(api.foodReads, ['2026-08-07..2026-08-13', '2026-08-14..2026-08-14']);
+    expect(range.knownDays, trailingDates('2026-08-14', 8).toSet());
+    for (final day in ['2026-08-08', '2026-08-14']) {
+      api.failDays
+        ..clear()
+        ..add(day);
+      expect(await range.refresh(), isFalse, reason: day);
+    }
+    api.failDays.clear();
+    api.failActivities = true;
+    expect(await range.refresh(), isTrue, reason: 'only exercise failed');
+  });
+
+  test('the usual foods are read once, and again after a failure', () async {
+    api.failFood = true;
+    await range.loadUsualFoodDays(endingOn: '2026-07-10');
+    expect(api.foodReads, ['2026-06-13..2026-07-10']);
+    api.failFood = false;
+    await range.loadUsualFoodDays(endingOn: '2026-07-10');
+    expect(api.foodReads.skip(1), ['2026-06-13..2026-07-10']);
+    await range.loadUsualFoodDays(endingOn: '2026-07-10');
+    expect(api.foodReads, hasLength(2));
+    // A refresh forgets days no longer on the page; these are not asked again.
+    await range.view(_viewed, again: true);
+    api.foodReads.clear();
+    await range.loadUsualFoodDays(endingOn: '2026-07-10');
+    expect(api.foodReads, isEmpty);
+    await range.loadUsualFoodDays(endingOn: '2026-07-12');
+    expect(api.foodReads, ['2026-07-11..2026-07-12']);
+  });
+
+  test('the usual foods are read again for another account', () async {
+    await range.loadUsualFoodDays();
+    api.uid = 'u2';
+    await range.loadUsualFoodDays();
+    expect(api.foodReads, hasLength(2));
+    // One left in flight by the last account does not count for the next.
+    api.uid = 'u3';
+    api.hold = Completer();
+    final old = range.loadUsualFoodDays();
+    api.uid = 'u4';
+    await range.reset();
+    api.hold!.complete();
+    api.hold = null;
+    await old;
+    api.foodReads.clear();
+    await range.loadUsualFoodDays();
+    expect(api.foodReads, ['2026-07-17..2026-08-13']);
   });
 }
