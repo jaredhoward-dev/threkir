@@ -105,7 +105,8 @@ Phone, measured so far: the recording map with its stats panel open and
 collapsed (the full-screen map), upright and on its side
 (`run_screen_recording_flow_test.dart`); the spectator map over a 3-button
 bar, beside one and over a gesture bar (`live_spectator_screen_test.dart`);
-route detail, the public route page and the route builder in their own tests.
+route detail, the public route page, run detail, the public run page and the
+route builder in their own tests.
 The recording page reads no bottom inset on its side: the shell's body hands
 it a zero one, and no test yet measures it inside the shell.
 
@@ -184,6 +185,63 @@ Re-centre, so the viewer's own place needs a seat or goes); and the three
 rule 6 pairs above, each a choice of which button leads. A recorded track's
 `RunMap` staying off the stack is the recorded exemption in § Page list, not
 an item.
+
+### Phone map pages (swept 2026-12-21, decisions § 3141)
+
+Every phone screen that shows a map, read from the source: a file under
+`apps/mobile_android/lib` that builds `MapBrowsePage` or `MapFirstPage`, a
+`FlutterMap` in a screen, or one of the map widgets the baseline guard
+registers (`LiveRunMap`, `ParkCourseMap`, `ParkCoursesOverviewMap`,
+`CourseLinesMap`). `_mapPages` in
+`apps/mobile_android/test/map_baseline_guard_test.dart` is this table: a
+screen that shows a map and is not in it fails, as does an entry that no
+longer shows one, an entry not built on what it says, a stack with no seat
+test and no reason, and a seat test that stopped measuring
+`MapControlSeat.end`. What a page still owes is the guard's `_owed`, each
+entry with the source text that shows it is still there, so a fix must drop
+its entry and nothing joins. The counted allowances in
+`map_first_page_guard_test.dart` (`_handPlaced`, `_barWithoutTitle`,
+`_readsInset`, `_unseated`) stay where they are and are named below.
+
+Columns as the web table, with **Title** for rule 2. "met (guard)" is held by
+a source guard, "met (test)" by a widget test that measures it; "not read"
+means this sweep did not open the page against that rule, so nothing is
+claimed. Nothing here was seen on a device.
+
+| Screen | On | Floats (3) | Seat (7) | Bars (1) | Title (2) | Card / actions / primary (4-6) |
+|---|---|---|---|---|---|---|
+| Explore (`explore_screen.dart`) | `MapBrowsePage` | met (guard): no labelled button in `controls`, `footer` or `overlays` | the template's `controls`; not measured on this page | met (guard): the template owns the inset, the screen reads none | met (guard): `MapBarTitle` | the card and the layers are the sheet's (the template contract); not re-read |
+| Park page (`park_courses_screen.dart`, `ParkScreen`) | `MapFirstPage` + `MapFirstSheet` | met (guard) | met (test): `park_courses_screen_test.dart` | met (guard); the file's one inset read is `ParkCourseScreen`'s action bar (`_readsInset`) | met (guard) | issue #1631's first pass (two buttons on the picked card, the website in the ⋮ menu); not re-read |
+| Course page (`park_courses_screen.dart`, `ParkCourseScreen` → `ParkCourseMap`) | a still map in a scrolling page | owed: the labelled Look around chip, the baseline's opener (a product choice) | no stack | not read | not read | not read |
+| Full-screen course map (`park_course_map_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `park_course_map_screen_test.dart` | met (guard) | met (guard) | not read |
+| Full-screen course lines (`course_lines_map_screen.dart`) | `MapFirstPage` | met (guard) | met (test): `course_lines_map_test.dart` | met (guard) | met (guard) | not read |
+| Event page (`event_detail_screen.dart` → `CourseLinesMap`, 160 dp) | a still glance in a scrolling page | owed: the labelled Look around chip (a product choice) | no stack | n/a: framed in the page | n/a | not read |
+| Route builder (`route_builder_screen.dart`) | `MapFirstPage` | owed: the distance and climb status pill, with its drag actions, over the canvas; no labelled button (guard) | met (test): `route_builder_screen_test.dart`; owed: the draw toggle is seated by hand in the tools row (`_unseated`) | met (guard) | owed: the bar holds the place search field (`_barWithoutTitle`) | not read |
+| Group run meeting point (`group_run_pin_screen.dart`) | `MapFirstPage` | met (guard) | the template's `controls`; not measured on this page | met (guard) | met (guard) | not read |
+| Privacy zones (`privacy_zones_screen.dart`) | `MapFirstPage` | met (guard) | the template's `controls`; not measured on this page | met (guard) | met (guard) | not read |
+| Spectator (`live_spectator_screen.dart`) | `MapFirstPage` + `LiveRunMap(controlStack: true)` | met (guard); the status badge in the top start corner is a note, not a button | met (test): `live_spectator_screen_test.dart`, over a 3-button bar, beside one and over a gesture bar | met (guard + test) | met (guard) | not read |
+| Full-screen Run page map (`run_glance_map_screen.dart`) | `MapFirstPage` + `MapFirstSheet` | met (guard) | met (test): `run_glance_map_insets_test.dart` | met (guard) | met (guard) | Show course markers and Open in Explore are in the ⋮ menu (decisions § 2988); not re-read |
+| Route detail (`route_detail_screen.dart`) | `LiveRunMap`, framed in the scrolling page, seated through `MapChromeInsets` | not read | met (test): `route_detail_screen_test.dart` | met (test), same test | the name is the hero under the map | not read |
+| Public route (`public_route_screen.dart`) | the same | not read | met (test): `public_route_screen_test.dart` | met (test): Start run is pinned above the navigation bar | the hero under the map | not read |
+| Run detail (`run_detail_screen.dart`) | the same, since this sweep | owed: the labelled Pace colours chip over the track, and Replay as a small FAB under the stack instead of one of its round buttons | met since this sweep (test): `run_detail_map_controls_test.dart`; the stack, Replay and the chip were 12 dp in | met (test): the page's last line ends above a 3-button bar | the hero under the map | owed (rule 4): on a tall map the map-match status, a sentence with a Re-match button, sits in the map's top end corner (a short map already puts it under the map) |
+| Public run (`public_run_screen.dart`) | the same, since this sweep | met: nothing but the stack over the map (read in source) | met since this sweep (test): `public_run_screen_test.dart`; the stack was 12 dp in | met (test): the page's last line ends above the navigation bar | the hero under the map | not read |
+| Run page idle glance (`pre_run_status.dart`) | a still `LiveRunMap` in the Run page; not touched this sweep | owed: the labelled Look around chip (a product choice) | no stack | not read | n/a | not read |
+| Recording page (`run_screen.dart`) | `LiveRunMap(controlStack: !isCountdown)`, placed by the page itself; not touched this sweep | not read | recording map met (test): `run_screen_recording_flow_test.dart`; owed: the finished run's map (`LiveRunMap(track: track, followRunner: false)`) is given no map-page insets, so its stack is 12 dp in (read in source, not measured) | owed: six bottom controls placed by hand (`_handPlaced`); measured with the stats panel open and collapsed, not inside the shell | not read | not read |
+
+Not map pages: the share cards (`RouteShareCard`, `RunShareCard`) are
+rasterised to a PNG, and list thumbnails are drawings with no map behind them.
+
+Left for the next round, worst first: run detail's map-match status over the
+map; the Pace colours chip and the Replay FAB (Replay can be the stack's round
+button, the chip a ⋮ action or a row under the map); the recording page's
+hand-placed bottom controls and its finished-run map's seat; the route
+builder's status pill, search-field bar and draw toggle; and the Look around
+chip on the three still maps, which is the baseline's one-tap opener and so a
+choice for the owner (keep it as the recorded exception to rule 3, or let the
+tap on the map be the only opener). Seating every framed `LiveRunMap` in the
+widget itself (it already knows it draws a stack), so no page has to wrap it
+in `MapChromeInsets`, is the durable form of this sweep's two seat fixes; it
+waits for the recording page, whose finished-run map it would move.
 
 ## The "Every map" baseline
 

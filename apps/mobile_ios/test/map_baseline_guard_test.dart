@@ -22,6 +22,18 @@
 // The baseline's other items (back to the framed view, where I am, the camera
 // latch) are behaviours, pinned in each map's own suite and listed per map in
 // the doc's inventory table.
+//
+// And the sweep of every phone screen that shows a map against the seven
+// layout rules (issue #1631, explore_map.md § Phone map pages):
+//
+//   * `_mapPages` is derived: a file under lib/ that builds one of the map
+//     templates, a `FlutterMap(` in a screen, or one of the map widgets this
+//     guard already registers is a map page, so a new one fails until it is
+//     listed with what it is built on and the test that measures its stack's
+//     seat (or why it has none);
+//   * `_owed` is what a page still breaks, each entry with the source text
+//     that shows it is still there, so a fix must drop its entry and nothing
+//     joins.
 
 import 'dart:io';
 
@@ -100,6 +112,184 @@ const _maps = <String, _MapSite>{
     ),
   ),
 };
+
+/// What a map page is built on.
+enum _On {
+  /// ui_kit's `MapBrowsePage` or `MapFirstPage`: the template owns the
+  /// insets and the seat.
+  template,
+
+  /// A `LiveRunMap` framed in a scrolling page, which takes the seat through
+  /// `MapChromeInsets`.
+  framed,
+
+  /// A map that takes no gestures, with its opener (`_maps`' still entries).
+  glance,
+
+  /// The recording page, which places its map itself (its own contract).
+  recording,
+}
+
+/// [seat] is the test that measures the stack's seat on this page;
+/// [noSeat] says why none does. Exactly one.
+typedef _Page = ({_On on, String? seat, String? noSeat});
+
+const _mapPages = <String, _Page>{
+  'lib/screens/explore_screen.dart': (
+    on: _On.template,
+    seat: null,
+    noSeat: "the template's own controls slot; not measured on this page",
+  ),
+  'lib/screens/park_courses_screen.dart': (
+    on: _On.template,
+    seat: 'test/park_courses_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/park_course_map_screen.dart': (
+    on: _On.template,
+    seat: 'test/park_course_map_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/course_lines_map_screen.dart': (
+    on: _On.template,
+    seat: 'test/course_lines_map_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/route_builder_screen.dart': (
+    on: _On.template,
+    seat: 'test/route_builder_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/group_run_pin_screen.dart': (
+    on: _On.template,
+    seat: null,
+    noSeat: "the template's own controls slot; not measured on this page",
+  ),
+  'lib/screens/privacy_zones_screen.dart': (
+    on: _On.template,
+    seat: null,
+    noSeat: "the template's own controls slot; not measured on this page",
+  ),
+  'lib/screens/live_spectator_screen.dart': (
+    on: _On.template,
+    seat: 'test/live_spectator_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/run_glance_map_screen.dart': (
+    on: _On.template,
+    seat: 'test/run_glance_map_insets_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/route_detail_screen.dart': (
+    on: _On.framed,
+    seat: 'test/route_detail_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/public_route_screen.dart': (
+    on: _On.framed,
+    seat: 'test/public_route_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/run_detail_screen.dart': (
+    on: _On.framed,
+    seat: 'test/run_detail_map_controls_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/public_run_screen.dart': (
+    on: _On.framed,
+    seat: 'test/public_run_screen_test.dart',
+    noSeat: null,
+  ),
+  'lib/screens/event_detail_screen.dart': (
+    on: _On.glance,
+    seat: null,
+    noSeat: 'a still glance with no stack; its full-screen map is '
+        'course_lines_map_screen.dart',
+  ),
+  'lib/widgets/pre_run_status.dart': (
+    on: _On.glance,
+    seat: null,
+    noSeat: 'a still glance with no stack; its full-screen map is '
+        'run_glance_map_screen.dart',
+  ),
+  'lib/screens/run_screen.dart': (
+    on: _On.recording,
+    seat: 'test/run_screen_recording_flow_test.dart',
+    noSeat: null,
+  ),
+};
+
+/// Map widgets whose hosts are not pages: the reader never sees the map.
+const _neverOnScreen = <String, String>{
+  'RouteShareCard': 'rasterised to a PNG by the share sheet',
+  'RunShareCard': 'rasterised to a PNG by the share sheet',
+};
+
+/// What a page still breaks, worst first. [needle] is source text in [file]
+/// that is there while the violation is; the entry fails once it is gone.
+typedef _Owed = ({String file, int rule, String needle, String what});
+
+const _owed = <_Owed>[
+  (
+    file: 'lib/screens/run_detail_screen.dart',
+    rule: 4,
+    needle: 'final match = matchOnMap ? _buildMatchStatus() : null;',
+    what: 'the map-match status, a sentence with a Re-match button, sits in '
+        "the map's top end corner on a tall map; it belongs under the map, "
+        'where a short map already puts it',
+  ),
+  (
+    file: 'lib/screens/run_detail_screen.dart',
+    rule: 3,
+    needle: 'label: Text(l10n.runDetailMapPaceColours)',
+    what: 'the labelled Pace colours chip floats over the track',
+  ),
+  (
+    file: 'lib/screens/run_detail_screen.dart',
+    rule: 3,
+    needle: "heroTag: 'run-trace-replay'",
+    what: 'Replay is a small FAB under the stack, not one of its round '
+        'buttons',
+  ),
+  (
+    file: 'lib/screens/route_builder_screen.dart',
+    rule: 3,
+    needle: 'child: _StatusPill(',
+    what: 'the distance and climb status pill, with its drag actions, floats '
+        "over the canvas (map_first_page_guard_test.dart holds the builder's "
+        'rule 2 and rule 7 exemptions)',
+  ),
+  (
+    file: 'lib/screens/run_screen.dart',
+    rule: 7,
+    needle: 'LiveRunMap(track: track, followRunner: false)',
+    what: "the finished run's map is given no map-page insets, so its stack "
+        'sits 12 dp in, not MapControlSeat.end; the recording page also '
+        'places six bottom controls by hand '
+        '(map_first_page_guard_test.dart, _handPlaced)',
+  ),
+  (
+    file: 'lib/widgets/course_lines_map.dart',
+    rule: 3,
+    needle: "ValueKey('course-lines-look-around')",
+    what: "the labelled Look around chip on the event page's still glance "
+        '(the baseline\'s opener; a product choice)',
+  ),
+  (
+    file: 'lib/widgets/park_course_map.dart',
+    rule: 3,
+    needle: 'label: Text(l10n.parksMapLookAround)',
+    what: "the labelled Look around chip on the course page's still map "
+        '(the baseline\'s opener; a product choice)',
+  ),
+  (
+    file: 'lib/widgets/pre_run_status.dart',
+    rule: 3,
+    needle: 'label: Text(l10n.parksMapLookAround)',
+    what: "the labelled Look around chip on the Run page's idle glance "
+        '(the baseline\'s opener; a product choice)',
+  ),
+];
 
 /// Masked-out drag or pinch, or no flags at all.
 final _gesturesOff = RegExp(
@@ -250,6 +440,93 @@ void main() {
         isFalse);
     expect(byKey['lib/widgets/run_share_card.dart::RunShareCard'], isTrue,
         reason: 'options built before the call are read from the class body');
+  });
+
+  test('every screen that shows a map is in the rules inventory, and every '
+      'entry still shows one', () {
+    final widgets = <String>{
+      'MapFirstPage',
+      'MapBrowsePage',
+      for (final s in sites)
+        if (s.key.startsWith('lib/widgets/'))
+          s.key
+              .split('::')
+              .last
+              .replaceFirst(RegExp(r'^_'), '')
+              .replaceFirst(RegExp(r'State$'), ''),
+    }..removeAll(_neverOnScreen.keys);
+    final builds = RegExp('\\b(?:${widgets.join('|')})\\((?!\\{)');
+    final shown = <String>{};
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart') && !f.path.contains('/l10n/gen/'));
+    for (final f in files) {
+      final path = f.path.replaceAll(r'\', '/');
+      final code = _code(f.readAsStringSync());
+      if (builds.hasMatch(code) ||
+          (path.startsWith('lib/screens/') && code.contains('FlutterMap('))) {
+        shown.add(path);
+      }
+    }
+    expect(shown.difference(_mapPages.keys.toSet()), isEmpty,
+        reason: 'a screen that shows a map is read against the seven rules '
+            '(conventions § Map pages) on the day it is written: add it to '
+            '_mapPages and a row to explore_map.md § Phone map pages');
+    expect(_mapPages.keys.toSet().difference(shown), isEmpty,
+        reason: 'no map is shown here any more; drop the entry');
+    for (final name in _neverOnScreen.keys) {
+      expect(sites.any((s) => s.key.endsWith('::$name')), isTrue,
+          reason: '$name builds no FlutterMap any more; drop it');
+    }
+  });
+
+  test('a map page is built on what its entry says, and its seat is measured '
+      'or the entry says why not', () {
+    final problems = <String>[];
+    for (final MapEntry(key: path, value: page) in _mapPages.entries) {
+      final f = File(path);
+      if (!f.existsSync()) continue;
+      final code = _code(f.readAsStringSync());
+      if ((page.seat == null) == (page.noSeat == null)) {
+        problems.add('$path: exactly one of seat or noSeat');
+      }
+      if (page.seat case final seat?) {
+        final t = File(seat);
+        if (!t.existsSync()) {
+          problems.add('$path: $seat is gone');
+        } else if (!t.readAsStringSync().contains('MapControlSeat.end')) {
+          problems.add('$path: $seat no longer measures MapControlSeat.end');
+        }
+      }
+      final ok = switch (page.on) {
+        _On.template =>
+          RegExp(r'\b(?:MapFirstPage|MapBrowsePage)\(').hasMatch(code),
+        _On.framed => code.contains('MapChromeInsets(') &&
+            code.contains('followRunner: false'),
+        _On.glance => !code.contains('MapFirstPage('),
+        _On.recording => code.contains('controlStack: !isCountdown'),
+      };
+      if (!ok) problems.add('$path: not built on ${page.on.name} any more');
+    }
+    expect(problems, isEmpty, reason: problems.join('\n'));
+  });
+
+  test('what a map page still owes is still there, on a page in the '
+      'inventory', () {
+    final problems = <String>[];
+    for (final o in _owed) {
+      final f = File(o.file);
+      if (!f.existsSync() || !_code(f.readAsStringSync()).contains(o.needle)) {
+        problems.add('${o.file} (rule ${o.rule}): fixed or moved, drop or '
+            'repoint the entry: ${o.what}');
+      }
+      if (o.rule < 1 || o.rule > 7) problems.add('${o.file}: no rule ${o.rule}');
+      if (!_mapPages.containsKey(o.file) && !_maps.keys.any((k) => k.startsWith('${o.file}::'))) {
+        problems.add('${o.file}: neither a map page nor a registered map');
+      }
+    }
+    expect(problems, isEmpty, reason: problems.join('\n'));
   });
 
   // The tool maps that have adopted the shared parts (issue #1558,
