@@ -168,7 +168,7 @@ test('the floating search bar and the sheet frame are MapSearchBar and MapSheet 
 	}
 });
 
-test("a park course's RunMap is on the stack: the stack inside the map, no NavigationControl, north-up", () => {
+test("a park course's RunMap is on the stack: the stack inside the map with its Whole course, no NavigationControl, north-up", () => {
 	const source = byPath.get('lib/components/RunMap.svelte');
 	assert.ok(source);
 	assert.match(
@@ -178,6 +178,12 @@ test("a park course's RunMap is on the stack: the stack inside the map, no Navig
 	);
 	assert.match(source, /if \(jumpControl\) lockNorthUp\(map\);\s*else map\.addControl\(new maplibregl\.NavigationControl\(\)/);
 	assert.doesNotMatch(source, /iconControl\('map-where-i-am'/, 'locate is the stack\'s round button, not a MapLibre one');
+	assert.match(
+		source,
+		/<MapControlStack\s+idPrefix="run-map"[\s\S]{0,300}?onwhole=\{[\s\S]{0,200}?wholeShown=\{awayFromCourse\}/,
+		'Whole course is the stack\'s round button, shown once the camera has left the whole course (rule 3)',
+	);
+	assert.match(source, /if \(!jumpControl\) \{\s*const wholeView = wholeViewControl\(/, 'a course map adds no whole-view button in a MapLibre corner');
 });
 
 test('a map on the sheet renders MapSheet and lifts the stack and the credit by what it covers', () => {
