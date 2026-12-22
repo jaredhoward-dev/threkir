@@ -188,6 +188,28 @@ func loopToJSON(l *graph.Loop) *loopJSON {
 	}
 }
 
+// crossingJSON is one busy-road crossing of a strict loop. The name and class are
+// omitted when the map does not carry them.
+type crossingJSON struct {
+	Point     [2]float64 `json:"point"`
+	RoadName  string     `json:"roadName,omitempty"`
+	RoadClass string     `json:"roadClass,omitempty"`
+	Control   string     `json:"control"`
+}
+
+func crossingsJSON(cs []graph.Crossing) []crossingJSON {
+	out := make([]crossingJSON, len(cs))
+	for i, c := range cs {
+		out[i] = crossingJSON{
+			Point:     [2]float64{c.Point.Lng, c.Point.Lat},
+			RoadName:  c.RoadName,
+			RoadClass: c.RoadClass,
+			Control:   c.Control.String(),
+		}
+	}
+	return out
+}
+
 func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 	var req cycleRequest
 	if !decodeBody(w, r, &req) {
@@ -233,6 +255,17 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 			resp["preferenceApplied"] = res.Applied.String()
 			resp["preferenceShare"] = res.PreferredShare
 		}
+	}
+	if res.Strict != nil {
+		resp["crossings"] = crossingsJSON(res.Strict.Crossings)
+		resp["runOnceShare"] = res.Strict.RunOnceShare
+		resp["turnArounds"] = res.Strict.TurnArounds
+	}
+	// Strict is the one mode that explains itself when it is not served: the
+	// runner asked never to be sent along a busy road, and the loop above may do
+	// exactly that. Said even when no loop was found at all.
+	if res.StrictFallback != graph.StrictServed {
+		resp["strictFallbackReason"] = res.StrictFallback.String()
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

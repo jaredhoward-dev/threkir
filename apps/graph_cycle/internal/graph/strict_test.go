@@ -249,35 +249,9 @@ func TestStrictTreatsAFastStreetAsBusy(t *testing.T) {
 	}
 }
 
-// arterialGrid is the BuildTestGrid lattice with every north-south segment of
-// one column made arterial: a busy road down the map with quiet streets
-// crossing it at every row.
 func arterialGrid(rows, cols, busyCol int, spacingM float64) *Graph {
-	b := newBuilder()
-	id := func(r, c int) int64 { return int64(r*cols + c) }
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			b.addNode(id(r, c), Coord{
-				Lat: 40.0 + float64(r)*metresToDegLat(spacingM),
-				Lng: -77.0 + float64(c)*metresToDegLng(spacingM, 40.0),
-			})
-		}
-	}
-	for r := 0; r < rows; r++ {
-		for c := 0; c < cols; c++ {
-			if c+1 < cols {
-				b.addSegment(id(r, c), id(r, c+1), classResidential)
-			}
-			if r+1 < rows {
-				attr := classResidential
-				if c == busyCol {
-					attr = classArterial
-				}
-				b.addSegment(id(r, c), id(r+1, c), attr)
-			}
-		}
-	}
-	return b.finalize()
+	g, _ := BuildTestArterialGrid(rows, cols, busyCol, spacingM, 40.0, -77.0)
+	return g
 }
 
 func TestSearchCycleStrictServesAQuietLoopInsideTheCap(t *testing.T) {
@@ -461,7 +435,7 @@ func TestStrictReSearchesALoopThatOnlyTheClosingStepPutOverTheCap(t *testing.T) 
 		seg(classArterial, 8, 0, 9).
 		b.finalize()
 
-	loops := g.strictCandidates(context.Background(), 0, 1400, 1215, 2800, 0)
+	loops, _ := g.strictCandidates(context.Background(), 0, 1400, 1215, 2800, 0)
 	found := false
 	for _, l := range loops {
 		if n := g.countCrossings(l.path); n != 0 || l.crossings != 0 {

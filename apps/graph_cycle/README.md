@@ -52,6 +52,15 @@ When — and only when — a preference was actually honoured, the response adds
 | `preferenceApplied` | the preference the served loop honours (`quiet` / `scenic` / `cul_de_sac` / `quiet_strict`). **Omitted** when none was applied, including when one was asked for and the unweighted retry served the loop. |
 | `preferenceShare` | 0..1, the share of the served loop's LENGTH on preferred edges — non-arterial for `quiet`, park/water/forest-adjacent for `scenic`, credited dead-end stubs for `cul_de_sac`, always 1 for `quiet_strict`. Omitted alongside an omitted `preferenceApplied`. |
 
+A `quiet_strict` request adds the following, and no other request does:
+
+| Field | Meaning |
+|---|---|
+| `crossings` | strict loop served: each busy-road crossing in running order, `{"point":[lng,lat],"roadName"?,"roadClass"?,"control"}`. `control` is `signal`, `stop`, `marked` or `none_mapped` (no data, not "no control"). `[]` when there are none. |
+| `runOnceShare` | strict loop served: 0..1, share of its length run once |
+| `turnArounds` | strict loop served: times the runner doubles back on the spot |
+| `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings) or `distance` (none near the length asked for) |
+
 `cul_de_sac` is the opt-in exception: it splices short quiet dead-end
 out-and-backs into a loop running short of target (at most 4, 250 m one way, a
 fifth of the target in total) and credits them in the ranking instead of letting
@@ -127,8 +136,10 @@ over and back is four crossings and no loop spans one under the cap of two.
 
 It reports itself applied only for a loop wholly on quiet edges, inside the cap
 and within 15% of the length asked for. When there is none it falls back to the
-unpreferenced search and reports nothing; saying which rule was relaxed, the crossing
-list and the search built for small quiet networks are later work on
+unpreferenced search and names the reason in `strictFallbackReason`. Crossing
+controls and road names come from the same two PBF passes and cost one 10-byte
+row per crossable node (`internal/graph/crossing.go`). A search built for small
+quiet networks is later work on
 [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646). The
 wording for runners is "quiet streets", never "safe": the map has sidewalk data
 on about 3% of residential ways.
@@ -136,15 +147,17 @@ on about 3% of residential ways.
 ## Tests
 
 ```bash
-go test ./...   # pure unit tests, no PBF, no network
+go test ./...   # pure unit tests, no extract, no network
 ```
 
 The graph build, Dijkstra, penalty rerouting, cycle search, the preference
-layer, the strict quiet search, the guard, and the HTTP handlers are all covered. Synthetic graphs stand
+layer, the strict quiet search, crossing controls, the guard, and the HTTP handlers are all covered. Synthetic graphs stand
 in for a PBF: `graph.BuildTestGrid` / `BuildTestLine` for the loop-rich and
 loop-poor cases, `BuildTestSplitGrid` for an attributed map with a preferred
 half (mirrorable, so a test can watch the chosen loop follow it), and
-`BuildTestStubGrid` for the cul-de-sac fixture.
+`BuildTestStubGrid` for the cul-de-sac fixture, and `BuildTestArterialGrid` for
+a named, signalled busy road with quiet streets over it. `crossing_test.go` also
+writes a few-node PBF by hand to run `Build` end to end.
 
 ## Deploying to production
 

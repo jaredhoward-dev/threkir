@@ -3,12 +3,49 @@ package graph
 import (
 	"container/heap"
 	"context"
+	"math"
+	"slices"
 )
 
 // strictMaxCrossings is the default cap on busy-road crossings in one strict
 // loop: enough to get over one road and back, which is what the worked
 // examples behind the mode needed, and no licence to weave across it.
 const strictMaxCrossings = 2
+
+// strictNoCap in place of a cap counts no crossings at all, so the state is the
+// node alone. Only strictFallback searches this way, to ask whether the cap is
+// what cost the runner a loop; what it finds is never served.
+const strictNoCap = math.MaxInt32
+
+// StrictFallback is why a strict ask was not served. Each value names the rule
+// the served loop, if there is one, relaxes.
+type StrictFallback uint8
+
+const (
+	// StrictServed is the zero value: strict was served, or was not asked for.
+	StrictServed StrictFallback = iota
+	// StrictStartNotQuiet: no quiet street or path touches the start.
+	StrictStartNotQuiet
+	// StrictCrossingCap: a quiet loop near the asked length exists, but every
+	// one found crosses busy roads more often than the cap allows.
+	StrictCrossingCap
+	// StrictDistance: no quiet loop near the asked length, however many
+	// crossings are allowed.
+	StrictDistance
+)
+
+// String is the wire token.
+func (f StrictFallback) String() string {
+	switch f {
+	case StrictStartNotQuiet:
+		return "start_not_quiet"
+	case StrictCrossingCap:
+		return "crossing_cap"
+	case StrictDistance:
+		return "distance"
+	}
+	return ""
+}
 
 // strictKey is one search state: a node, and how many busy-road crossings the
 // path that reached it has spent. The crossing count has to be part of the
@@ -30,10 +67,14 @@ type strictLabel struct {
 // state it was reached from.
 type strictTree struct {
 	labels map[strictKey]strictLabel
+	capped bool // the cap refused a step the radius would have allowed
 }
 
 // best is the cheapest state at a node, the fewer crossings on a tie.
 func (t *strictTree) best(node int32, maxCrossings int) (strictKey, bool) {
+	if maxCrossings == strictNoCap {
+		maxCrossings = 0 // every label was spent nothing
+	}
 	var out strictKey
 	found := false
 	for used := int32(0); used <= int32(maxCrossings); used++ {
@@ -79,22 +120,24 @@ func (g *Graph) isCrossing(prev, at, next int32) bool {
 	return prev >= 0 && next != prev && g.busyNode(at)
 }
 
-// countCrossings is the number of busy-road crossings along a node path. A
-// closed path (first node == last) also counts the step through the shared
+// crossingNodes lists the node of every busy-road crossing along a path, in
+// running order. A closed path (first node == last) also counts the step through the shared
 // node: a runner who leaves a busy road's node on one side and comes home on
 // the other has the road between them and where they set off.
-func (g *Graph) countCrossings(path []int32) int {
-	n := 0
+func (g *Graph) crossingNodes(path []int32) []int32 {
+	var out []int32
 	for i := 1; i+1 < len(path); i++ {
 		if g.isCrossing(path[i-1], path[i], path[i+1]) {
-			n++
+			out = append(out, path[i])
 		}
 	}
 	if len(path) > 2 && path[0] == path[len(path)-1] && g.isCrossing(path[len(path)-2], path[0], path[1]) {
-		n++
+		out = append(out, path[0])
 	}
-	return n
+	return out
 }
+
+func (g *Graph) countCrossings(path []int32) int { return len(g.crossingNodes(path)) }
 
 // strictDijkstra is the strict-quiet counterpart of dijkstra. It travels only
 // edges strictQuietAttr allows, so a busy road is never run along, and it keeps
@@ -153,18 +196,21 @@ func (g *Graph) strictDijkstra(ctx context.Context, src, from, target, leftBy in
 			}
 			v := g.edgeTo[e]
 			used := u.used
-			if busy && arrivedFrom >= 0 && v != arrivedFrom {
-				used++
-			}
-			if v == target && leftBy >= 0 && g.isCrossing(u.node, v, leftBy) {
-				used++
-			}
-			if used > int32(maxCrossings) {
-				continue
+			if maxCrossings != strictNoCap {
+				if busy && arrivedFrom >= 0 && v != arrivedFrom {
+					used++
+				}
+				if v == target && leftBy >= 0 && g.isCrossing(u.node, v, leftBy) {
+					used++
+				}
 			}
 			realW := float64(g.edgeLen[e])
 			nReal := top.real + realW
 			if nReal > maxRadiusM {
+				continue
+			}
+			if used > int32(maxCrossings) {
+				t.capped = true
 				continue
 			}
 			w := realW
@@ -197,12 +243,14 @@ func (g *Graph) strictDijkstra(ctx context.Context, src, from, target, leftBy in
 // edges only and inside one crossing budget for the whole loop. The return leg
 // is given what the outbound leg left, and pays for the step through the start.
 // The assembled loop is counted again from its path, so what is recorded does
-// not rest on the search's own tally.
-func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRadius, returnRadius float64, maxCrossings int) []*Loop {
+// not rest on the search's own tally. capped is whether the cap ever turned the
+// search back; when it did not, lifting it would change nothing.
+func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRadius, returnRadius float64, maxCrossings int) (candidates []*Loop, capped bool) {
 	out := g.strictDijkstra(ctx, src, -1, -1, -1, outRadius, nil, maxCrossings)
 	if ctx.Err() != nil {
-		return nil
+		return nil, false
 	}
+	capped = out.capped
 	outKey := map[int32]strictKey{}
 	outReal := map[int32]float64{}
 	for k := range out.labels {
@@ -214,7 +262,6 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 		outReal[k.node] = out.labels[b].real
 	}
 
-	var candidates []*Loop
 	for _, f := range g.pickFarPoints(src, targetM, outReal) {
 		if ctx.Err() != nil {
 			break
@@ -223,8 +270,12 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 		if len(outPath) < 2 {
 			continue
 		}
-		left := maxCrossings - int(outKey[f].used)
+		left := maxCrossings
+		if left != strictNoCap {
+			left -= int(outKey[f].used)
+		}
 		ret := g.strictDijkstra(ctx, f, outPath[len(outPath)-2], src, outPath[1], returnRadius, pathEdgeKeys(outPath), left)
+		capped = capped || ret.capped
 		home, ok := ret.best(src, left)
 		if !ok {
 			continue
@@ -238,11 +289,65 @@ func (g *Graph) strictCandidates(ctx context.Context, src int32, targetM, outRad
 			continue
 		}
 		loop.crossings = g.countCrossings(loop.path)
-		if loop.crossings <= maxCrossings {
-			candidates = append(candidates, loop)
+		if loop.crossings > maxCrossings {
+			capped = true
+			continue
+		}
+		candidates = append(candidates, loop)
+	}
+	return candidates, capped
+}
+
+// searchStrict answers a strict ask: a strict loop with its report, or the
+// unpreferenced search's loop with the reason strict could not be served.
+//
+// A strict loop outside distanceBand is not served. A hard mode has far fewer
+// loops to choose from than a soft one, so its nearest can be a fraction of the
+// length asked for, and a loop that misses the length has not honoured the ask.
+func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM float64) CycleResult {
+	why := StrictStartNotQuiet
+	if src, ok := g.NearestNode(startLat, startLng); ok && g.touchesQuiet(src) {
+		outRadius, returnRadius := searchRadii(targetM)
+		candidates, capped := g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictMaxCrossings)
+		for _, c := range candidates {
+			c.share = g.preferredShare(c, PrefQuietStrict)
+		}
+		res := selectLoops(candidates, targetM, PrefQuietStrict)
+		if res.Best != nil && inDistanceBand(res.Best.DistanceM, targetM) {
+			res.Applied = PrefQuietStrict
+			res.PreferredShare = res.Best.share
+			res.Strict = g.strictReport(res.Best.path)
+			return res
+		}
+		why = StrictDistance
+		if capped && g.loopsWithoutCap(ctx, src, targetM, outRadius, returnRadius) {
+			why = StrictCrossingCap
 		}
 	}
-	return candidates
+	if ctx.Err() != nil {
+		return CycleResult{}
+	}
+	res := g.searchCycle(ctx, startLat, startLng, targetM, PrefNone)
+	res.StrictFallback = why
+	return res
+}
+
+// loopsWithoutCap is whether the same search finds a clean quiet loop near the
+// asked length once crossings are free.
+func (g *Graph) loopsWithoutCap(ctx context.Context, src int32, targetM, outRadius, returnRadius float64) bool {
+	candidates, _ := g.strictCandidates(ctx, src, targetM, outRadius, returnRadius, strictNoCap)
+	return slices.ContainsFunc(candidates, func(c *Loop) bool {
+		return c.AreaEfficiency >= spurFloor && inDistanceBand(c.DistanceM, targetM)
+	})
+}
+
+func (g *Graph) touchesQuiet(n int32) bool {
+	for e := g.edgeHead[n]; e < g.edgeHead[n+1]; e++ {
+		if strictQuietAttr(g.edgeAttr[e]) {
+			return true
+		}
+	}
+	return false
 }
 
 type strictItem struct {

@@ -125,3 +125,39 @@ func BuildTestStubGrid(rows, cols int, spacingM, originLat, originLng, stubFrac 
 	g := b.finalize()
 	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: rows*(cols-1) + (rows-1)*cols + rows*cols}
 }
+
+// BuildTestArterialGrid builds the BuildTestGrid lattice with every north-south
+// segment of one column made a secondary road called Mill Road, signalled where
+// each street crosses it: a busy road down the map with quiet streets over it.
+// It goes through assemble, so its crossings carry a name, a class and a control
+// the way a PBF's do.
+func BuildTestArterialGrid(rows, cols, busyCol int, spacingM, originLat, originLng float64) (*Graph, Stats) {
+	id := func(r, c int) int64 { return int64(r*cols + c) }
+	coords := make(map[int64]Coord, rows*cols)
+	notes := crossingNotes{controls: map[int64]uint8{}, names: []string{"", "Mill Road"}}
+	var ways []footWay
+	for r := 0; r < rows; r++ {
+		street := footWay{class: classResidential}
+		for c := 0; c < cols; c++ {
+			coords[id(r, c)] = Coord{
+				Lat: originLat + float64(r)*metresToDegLat(spacingM),
+				Lng: originLng + float64(c)*metresToDegLng(spacingM, originLat),
+			}
+			street.nodes = append(street.nodes, id(r, c))
+		}
+		ways = append(ways, street)
+		notes.controls[id(r, busyCol)] = ctlSignal
+	}
+	for c := 0; c < cols; c++ {
+		w := footWay{class: classResidential}
+		if c == busyCol {
+			w = footWay{class: classArterial, road: busyClassRank("secondary"), name: 1}
+		}
+		for r := 0; r < rows; r++ {
+			w.nodes = append(w.nodes, id(r, c))
+		}
+		ways = append(ways, w)
+	}
+	g := assemble(ways, coords, newGreenGrid(nil), notes)
+	return g, Stats{Nodes: g.NumNodes(), Edges: g.NumEdges(), Ways: len(ways)}
+}

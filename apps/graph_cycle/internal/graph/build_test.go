@@ -111,7 +111,7 @@ func TestAssembleAttributesEachSegment(t *testing.T) {
 	g := assemble([]footWay{
 		{nodes: []int64{1, 2}, class: classFootFirst},
 		{nodes: []int64{3, 4}, class: classArterial},
-	}, coords, gg)
+	}, coords, gg, crossingNotes{})
 
 	through, ok := g.attrBetween(0, 1)
 	if !ok {
@@ -137,7 +137,7 @@ func TestAssembleBreaksAWayAtAMissingNode(t *testing.T) {
 		1: {Lat: 40.0, Lng: -77.0},
 		3: {Lat: 40.0, Lng: -77.0 + metresToDegLng(2000, 40.0)},
 	}
-	g := assemble([]footWay{{nodes: []int64{1, 2, 3}, class: classResidential}}, coords, newGreenGrid(nil))
+	g := assemble([]footWay{{nodes: []int64{1, 2, 3}, class: classResidential}}, coords, newGreenGrid(nil), crossingNotes{})
 	if g.NumNodes() != 2 {
 		t.Fatalf("nodes = %d, want the two the extract had coordinates for", g.NumNodes())
 	}
@@ -460,7 +460,7 @@ func TestAssembleCarriesStrictBits(t *testing.T) {
 		1: {Lat: 40.0, Lng: -77.0},
 		2: {Lat: 40.0, Lng: -77.0 + metresToDegLng(100, 40.0)},
 	}
-	g := assemble([]footWay{{nodes: []int64{1, 2}, class: classResidential, strict: attrFast}}, coords, newGreenGrid(nil))
+	g := assemble([]footWay{{nodes: []int64{1, 2}, class: classResidential, strict: attrFast}}, coords, newGreenGrid(nil), crossingNotes{})
 	attr, ok := g.attrBetween(0, 1)
 	if !ok || attr != classResidential|attrFast {
 		t.Fatalf("edge attr = %#b (ok=%v), want residential + fast", attr, ok)

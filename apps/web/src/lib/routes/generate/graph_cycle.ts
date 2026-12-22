@@ -17,7 +17,7 @@
  * `X-Engine-Key` header is forwarded when configured (decisions §45 / §575).
  */
 
-import { ROUTE_PREFERENCES, type Fetcher, type LoopCandidate, type RoutePreference } from './graphhopper';
+import { GENERATE_PREFERENCES, type Fetcher, type GeneratePreference, type LoopCandidate } from './graphhopper';
 import { thrownMessage } from '../../core/supabase_error';
 
 /// Typed transport failure so the handler can distinguish "URL not set" from
@@ -51,7 +51,7 @@ export interface GraphCycleRequest {
 	/// sidecar weights its own search edges with it and reports back what it
 	/// actually managed to apply; an unrecognised value there means no preference,
 	/// never a refusal.
-	preference?: RoutePreference;
+	preference?: GeneratePreference;
 	/// Shared secret sent as `X-Engine-Key`. The sidecar fails closed when its
 	/// own key is set and the header is missing/wrong, so omit only in dev where
 	/// the guard is permissive.
@@ -69,11 +69,44 @@ export interface GraphCycleRequest {
 /// served loop — null both when none was asked for and when one was asked for
 /// but its own unweighted retry is what found the loop, so a caller can be honest
 /// about an ask it couldn't meet.
+/// `strictLoop` describes a served `quiet_strict` loop, field by field;
+/// `strictFallbackReason` is the sidecar's word on why it could not serve one.
 export interface GraphCycleResult {
 	loop: LoopCandidate | null;
 	largestCleanM: number | null;
-	preferenceApplied: RoutePreference | null;
+	preferenceApplied: GeneratePreference | null;
+	strictLoop: StrictLoopDetail;
+	strictFallbackReason: SidecarStrictReason | null;
 }
+
+/// What the map says helps a runner over a busy road. `none_mapped` is no data,
+/// never evidence that there is no signal: say "none mapped", not "none".
+export const CROSSING_CONTROLS = ['signal', 'stop', 'marked', 'none_mapped'] as const;
+export type CrossingControl = (typeof CROSSING_CONTROLS)[number];
+
+/// One busy-road crossing on a strict loop, in running order.
+export interface RouteCrossing {
+	/// GeoJSON `[lng, lat]`, like the loop's own coordinates.
+	point: [number, number];
+	roadName?: string;
+	/// The OSM `highway=` value of the road crossed (`secondary`, `tertiary`, …).
+	roadClass?: string;
+	control: CrossingControl;
+}
+
+/// Each field is absent when the sidecar did not report it readably. An absent
+/// `crossings` means "not known" and is not the same as an empty one.
+export interface StrictLoopDetail {
+	crossings?: RouteCrossing[];
+	/// 0..1, the share of the loop's length run only once.
+	runOnceShare?: number;
+	turnArounds?: number;
+}
+
+/// Why a `quiet_strict` ask was not served, as the sidecar reports it: no quiet
+/// street at the start, no loop within the crossing cap, or none near the length.
+export const SIDECAR_STRICT_REASONS = ['start_not_quiet', 'crossing_cap', 'distance'] as const;
+export type SidecarStrictReason = (typeof SIDECAR_STRICT_REASONS)[number];
 
 const DEFAULT_TIMEOUT_MS = 8000;
 
@@ -113,10 +146,58 @@ export function parseGraphCycle(json: unknown): LoopCandidate | null {
 /// Fail-closed: absent, null, or outside the shared vocabulary all read as "not
 /// applied" — a surface must never tell the runner an ask was honoured on the
 /// strength of a field it couldn't understand.
-export function parsePreferenceApplied(json: unknown): RoutePreference | null {
+export function parsePreferenceApplied(json: unknown): GeneratePreference | null {
 	const v = (json as { preferenceApplied?: unknown } | null)?.preferenceApplied;
-	return typeof v === 'string' && (ROUTE_PREFERENCES as readonly string[]).includes(v)
-		? (v as RoutePreference)
+	return typeof v === 'string' && (GENERATE_PREFERENCES as readonly string[]).includes(v)
+		? (v as GeneratePreference)
+		: null;
+}
+
+function parseCrossing(json: unknown): RouteCrossing | null {
+	const c = json as
+		| { point?: unknown; roadName?: unknown; roadClass?: unknown; control?: unknown }
+		| null;
+	if (!c || !Array.isArray(c.point) || c.point.length < 2) return null;
+	const [lng, lat] = c.point as unknown[];
+	if (typeof lng !== 'number' || !Number.isFinite(lng)) return null;
+	if (typeof lat !== 'number' || !Number.isFinite(lat)) return null;
+	const out: RouteCrossing = {
+		point: [lng, lat],
+		// A control we can't read is one we don't know about.
+		control: (CROSSING_CONTROLS as readonly unknown[]).includes(c.control)
+			? (c.control as CrossingControl)
+			: 'none_mapped',
+	};
+	if (typeof c.roadName === 'string' && c.roadName) out.roadName = c.roadName;
+	if (typeof c.roadClass === 'string' && c.roadClass) out.roadClass = c.roadClass;
+	return out;
+}
+
+/// Parse what the sidecar says about a served strict loop. Pure. One unreadable
+/// crossing drops the whole list: a list a crossing short would tell the runner
+/// about fewer busy roads than they will meet.
+export function parseStrictLoop(json: unknown): StrictLoopDetail {
+	const j = json as
+		| { crossings?: unknown; runOnceShare?: unknown; turnArounds?: unknown }
+		| null;
+	const out: StrictLoopDetail = {};
+	if (Array.isArray(j?.crossings)) {
+		const crossings = j.crossings.map(parseCrossing);
+		if (crossings.every((c) => c !== null)) out.crossings = crossings;
+	}
+	const share = j?.runOnceShare;
+	if (typeof share === 'number' && share >= 0 && share <= 1) out.runOnceShare = share;
+	const turns = j?.turnArounds;
+	if (typeof turns === 'number' && Number.isInteger(turns) && turns >= 0) out.turnArounds = turns;
+	return out;
+}
+
+/// Parse the sidecar's reason for not serving a strict ask. Pure. Null for
+/// absent or unknown.
+export function parseStrictFallbackReason(json: unknown): SidecarStrictReason | null {
+	const v = (json as { strictFallbackReason?: unknown } | null)?.strictFallbackReason;
+	return (SIDECAR_STRICT_REASONS as readonly unknown[]).includes(v)
+		? (v as SidecarStrictReason)
 		: null;
 }
 
@@ -191,5 +272,7 @@ export async function fetchGraphCycle(
 		loop: parseGraphCycle(json),
 		largestCleanM: parseLargestCleanM(json),
 		preferenceApplied: parsePreferenceApplied(json),
+		strictLoop: parseStrictLoop(json),
+		strictFallbackReason: parseStrictFallbackReason(json),
 	};
 }

@@ -158,6 +158,108 @@ func TestCycleQuietStrictIsReported(t *testing.T) {
 	}
 }
 
+func cycleRaw(t *testing.T, s *Server, lat, lng, target float64, pref string) map[string]any {
+	t.Helper()
+	body, err := json.Marshal(map[string]any{
+		"start": map[string]float64{"lat": lat, "lng": lng}, "targetDistanceM": target, "preference": pref,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := do(t, s, http.MethodPost, "/cycle", string(body))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%s: status = %d body=%s", pref, rec.Code, rec.Body.String())
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func quietServer(g *graph.Graph, stats graph.Stats) *Server {
+	return New(g, stats, slog.New(slog.NewTextHandler(io.Discard, nil)))
+}
+
+func TestCycleQuietStrictListsItsCrossings(t *testing.T) {
+	s := quietServer(graph.BuildTestArterialGrid(9, 9, 5, 100, 40.0, -77.0))
+	listed := 0
+	for _, target := range []float64{400, 800, 1200, 1600, 2000, 2400} {
+		raw := cycleRaw(t, s, 40.0+4*0.000898, -77.0+4*0.001173, target, "quiet_strict")
+		if raw["preferenceApplied"] != "quiet_strict" {
+			continue
+		}
+		crossings, ok := raw["crossings"].([]any)
+		if !ok {
+			t.Fatalf("target %.0f: crossings = %v, want an array even when empty", target, raw["crossings"])
+		}
+		for _, c := range crossings {
+			m := c.(map[string]any)
+			p := m["point"].([]any)
+			if m["roadName"] != "Mill Road" || m["roadClass"] != "secondary" || m["control"] != "signal" || p[0].(float64) > 0 {
+				t.Fatalf("target %.0f: crossing = %v, want the signalled one on Mill Road at [lng, lat]", target, m)
+			}
+			listed++
+		}
+		if share, ok := raw["runOnceShare"].(float64); !ok || share < 0 || share > 1 {
+			t.Fatalf("target %.0f: runOnceShare = %v", target, raw["runOnceShare"])
+		}
+		if _, ok := raw["turnArounds"].(float64); !ok {
+			t.Fatalf("target %.0f: turnArounds = %v", target, raw["turnArounds"])
+		}
+		if _, ok := raw["strictFallbackReason"]; ok {
+			t.Fatalf("target %.0f: a served strict loop names a fallback reason", target)
+		}
+	}
+	if listed == 0 {
+		t.Fatal("no served loop listed a crossing")
+	}
+}
+
+func TestCycleQuietStrictNamesWhyItFellBack(t *testing.T) {
+	split := quietServer(graph.BuildTestSplitGrid(9, 9, 100, 40.0, -77.0, true))
+	line := quietServer(graph.BuildTestLine(30, 100, 40.0, -77.0))
+	for _, c := range []struct {
+		name   string
+		s      *Server
+		found  bool
+		reason string
+	}{
+		{"start among arterials", split, true, "start_not_quiet"},
+		// Said even when there is no loop of any kind to serve.
+		{"no loop at all", line, false, "distance"},
+	} {
+		raw := cycleRaw(t, c.s, 40.0, -77.0, 800, "quiet_strict")
+		if raw["found"] != c.found || raw["strictFallbackReason"] != c.reason {
+			t.Fatalf("%s: found=%v reason=%v, want %v %q", c.name, raw["found"], raw["strictFallbackReason"], c.found, c.reason)
+		}
+		for _, f := range []string{"crossings", "runOnceShare", "turnArounds", "preferenceApplied"} {
+			if _, ok := raw[f]; ok {
+				t.Fatalf("%s: %s present on a loop that is not strict", c.name, f)
+			}
+		}
+	}
+}
+
+func TestCycleSoftModesCarryNoStrictFields(t *testing.T) {
+	arterial := quietServer(graph.BuildTestArterialGrid(9, 9, 5, 100, 40.0, -77.0))
+	line := quietServer(graph.BuildTestLine(30, 100, 40.0, -77.0))
+	allowed := map[string]bool{
+		"found": true, "largestClean": true, "coordinates": true, "distanceM": true,
+		"areaEfficiency": true, "preferenceApplied": true, "preferenceShare": true,
+	}
+	for _, s := range []*Server{arterial, line} {
+		for _, pref := range []string{"", "quiet", "scenic", "cul_de_sac"} {
+			raw := cycleRaw(t, s, 40.0, -77.0, 800, pref)
+			for k := range raw {
+				if !allowed[k] {
+					t.Errorf("preference %q: response gained %q", pref, k)
+				}
+			}
+		}
+	}
+}
+
 func TestCycleCulDeSacIsReported(t *testing.T) {
 	g, stats := graph.BuildTestStubGrid(9, 9, 100, 40.0, -77.0, 0.4)
 	s := New(g, stats, slog.New(slog.NewTextHandler(io.Discard, nil)))
