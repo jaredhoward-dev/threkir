@@ -76,6 +76,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	user_settings: 'user_id',
 	water_intake: 'user_id,day',
 	run_deletions: 'user_id,run_id',
+	deleted_items: 'user_id,item_kind,item_id',
 };
 
 export function orderForTable(table: string): string {
@@ -563,6 +564,9 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		// run_deletions — ids of the runs deleted from the account in the last
 		// year and when (migration 20280329100000).
 		{ entry: 'run_deletions.json', table: 'run_deletions', filter: uidEq, select: '*' },
+		// deleted_items — what is in Recently deleted, whole, for the 28 days it
+		// is kept (migration 20280410110000).
+		{ entry: 'deleted_items.json', table: 'deleted_items', filter: uidEq, select: '*' },
 		// meal_templates (+ their items via a nested embed). Saved meals the
 		// user logs with one tap (multi_modal.md Nutrition mid tier, migration
 		// 20270218_001). Owner-scoped (user_id); meal_template_items have no
