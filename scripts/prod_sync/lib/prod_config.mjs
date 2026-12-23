@@ -471,6 +471,8 @@ export function flagNamesFromMigrations(migrationSources) {
  * The flags that can be on for testers: those whose
  * `private.<flag>_enabled()` gate, in its newest definition, asks
  * `private.feature_flag_on_for` about that flag.
+ * Only a `create function` defines the gate: a `revoke` or `grant` that names
+ * it would otherwise be read up to the end of the next function's body.
  *
  * @param {string[]} migrationSources oldest first
  */
@@ -479,7 +481,7 @@ export function testerFlagNamesFromMigrations(migrationSources) {
 	const asks = new Map();
 	for (const raw of migrationSources) {
 		const src = raw.replace(/--[^\n]*/g, '');
-		for (const m of src.matchAll(/function\s+private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)([\s\S]*?)\$\$\s*;/gi)) {
+		for (const m of src.matchAll(/create\s+(?:or\s+replace\s+)?function\s+private\.([a-z][a-z0-9_]*)_enabled\s*\(\s*\)([\s\S]*?)\$\$\s*;/gi)) {
 			asks.set(m[1], m[2].includes(`private.feature_flag_on_for('${m[1]}', auth.uid())`));
 		}
 	}
