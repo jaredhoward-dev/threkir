@@ -9330,6 +9330,8 @@ export type Database = {
       export_connected_apps: {
         Args: { p_user_id: string }
         Returns: {
+          change_level: string
+          change_level_set_at: string
           client_id: string
           client_name: string
           consent_page_approved_at: string
@@ -10028,6 +10030,15 @@ export type Database = {
           p_strava_gear_id: string
         }
         Returns: boolean
+      }
+      list_connector_levels: {
+        Args: never
+        Returns: {
+          client_id: string
+          level: string
+          page_is_current: boolean
+          page_version: number
+        }[]
       }
       list_deleted_items: {
         Args: { p_before?: string; p_limit?: number }
@@ -11608,6 +11619,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_connector_level: {
+        Args: { p_client_id: string; p_level: string }
+        Returns: string
       }
       set_conversation_archived: {
         Args: { p_archived: boolean; p_conversation_id: string }
