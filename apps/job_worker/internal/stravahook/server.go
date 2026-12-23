@@ -463,8 +463,8 @@ func (s *Server) ipLimiter() *ipRateLimiter {
 }
 
 // maxIPBuckets bounds the limiter's table. The key comes from clientIP, which
-// trusts caller-supplied forwarding headers, and the throttle runs BEFORE the
-// shared-secret compare — so an unauthenticated caller mints one bucket per
+// trusts caller-supplied forwarding headers, and the throttle counts callers
+// without the secret — so an unauthenticated caller mints one bucket per
 // fabricated header value. Retained for the process lifetime that is an OOM,
 // and the process is the one the job-drain loop runs in (500k fabricated IPs
 // held ~88 MB and were never released).

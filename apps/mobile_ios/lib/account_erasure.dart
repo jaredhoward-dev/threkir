@@ -235,8 +235,7 @@ void registerActiveAccountErasure(AccountErasure? erasure) =>
     _active = erasure;
 
 /// What the signed-out listener in `main.dart` empties, done here in order and
-/// waited for, plus the unfinished gym form, which sign-out leaves. The rest
-/// is in [settingsErasureSteps].
+/// waited for. The rest is in [settingsErasureSteps].
 Map<String, Future<void> Function(String userId)> deviceWideErasureSteps({
   required LocalRunStore runStore,
   required List<OfflineSyncStore> singletonStores,
