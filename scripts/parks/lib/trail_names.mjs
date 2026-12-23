@@ -1,4 +1,4 @@
-// The names of the ways a course walks (issue #1647, decisions § DEC-CLOSURES),
+// The names of the ways a course walks (issue #1647, decisions § 3191),
 // so the closures sweep can tell which courses an alert about a named trail
 // touches. Read from the OSM `name` tags of the ways the traced line really
 // uses, never from the spec's list: a listed way the trace prunes is not

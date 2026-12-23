@@ -1,5 +1,5 @@
 /// Whether an alert closes a trail a course walks (issue #1647, decisions
-/// § DEC-CLOSURES): the course's `trail_names` (the OSM names of the ways its
+/// § 3191): the course's `trail_names` (the OSM names of the ways its
 /// line uses) looked up in the alert's own words. A hit only puts the course
 /// in front of an operator, with the trail and the words that matched.
 ///

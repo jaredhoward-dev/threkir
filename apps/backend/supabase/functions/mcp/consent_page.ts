@@ -1,5 +1,5 @@
 /// What the consent page an app was approved on lets each tool do (issue #1684
-/// P0.6, decisions § DEC-CONSENT). The rule is the database's: every policy and
+/// P0.6, decisions § 3189). The rule is the database's: every policy and
 /// function the connector's role reaches asks private.mcp_page_lists()
 /// (migration 20280410100000), so a client calling it with its own token gets no
 /// further. This says so in the reply, where a bare read would come back empty

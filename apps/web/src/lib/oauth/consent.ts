@@ -209,7 +209,7 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// runner entered.
 ///
 /// An app approved on an older page is held to what that page listed (decisions
-/// § DEC-CONSENT), so changing these lines, or the English text behind one, once
+/// § 3189), so changing these lines, or the English text behind one, once
 /// a release has shown them means a new CONSENT_PAGE_VERSION.
 export type AccessLine = {
 	heading: MessageKey;

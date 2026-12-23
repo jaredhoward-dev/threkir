@@ -1,4 +1,4 @@
--- Pins 20280410100000 (issue #1684 P0.6, decisions § DEC-CONSENT): a connected
+-- Pins 20280410100000 (issue #1684 P0.6, decisions § 3189): a connected
 -- app gets only what the consent page it was approved on listed, by calling the
 -- database with its token as well as through the tools.
 --

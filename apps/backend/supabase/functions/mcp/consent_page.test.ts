@@ -1,5 +1,5 @@
 /// What an older consent page lets each tool do (issue #1684 P0.6, decisions
-/// § DEC-CONSENT). mcp_consent_page_test.sql pins the database's half.
+/// § 3189). mcp_consent_page_test.sql pins the database's half.
 
 import { assert, assertEquals, assertStringIncludes, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { PAGE_REFUSAL, PAGE_UNREAD, pageRefusal, parseConsentPage, partialNote, TOOL_PAGES } from './consent_page.ts';

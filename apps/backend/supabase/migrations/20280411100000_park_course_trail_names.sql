@@ -1,5 +1,5 @@
 -- The trails a park course walks, and an alert matched to a course by one
--- (issue #1647, decisions § DEC-CLOSURES).
+-- (issue #1647, decisions § 3191).
 --
 -- The closures sweep matched an NPS alert to a course by the course's own name
 -- or by a park-wide phrase, so "Laurel Falls Trail is closed" said nothing
@@ -47,7 +47,7 @@ alter table public.park_courses
 comment on column public.park_courses.trail_names is
   'The OSM names of the ways the course line walks ("Laurel Falls Trail"), at most 60, from the catalogue build. '
   'The closures sweep matches a land manager''s alert against them. Empty until a catalogue sync writes it, and for '
-  'a course on unnamed ways. Written by load_park_catalogue (decisions § DEC-CLOSURES).';
+  'a course on unnamed ways. Written by load_park_catalogue (decisions § 3191).';
 
 create or replace function private.load_park_catalogue(
   p_manifest jsonb,
@@ -500,7 +500,7 @@ comment on function private.load_park_catalogue(jsonb, uuid, uuid, boolean) is
   'park''s NPS park code to parks.nps_park_code, its kind (park or trail) to parks.kind, and its designation and '
   'unit name to parks.designation and parks.unit_name. '
   'Service role only; refuses an author who is not an official publisher of the club (decisions § 2425, '
-  '§ 2429, § 2438, § 2448, § 2454, § 2460, § 2581, § 2602, § 2660, § 2872, § 2890, § 2928, § 3103, § DEC-CLOSURES).';
+  '§ 2429, § 2438, § 2448, § 2454, § 2460, § 2581, § 2602, § 2660, § 2872, § 2890, § 2928, § 3103, § 3191).';
 
 revoke execute on function private.load_park_catalogue(jsonb, uuid, uuid, boolean) from public, anon, authenticated;
 grant execute on function private.load_park_catalogue(jsonb, uuid, uuid, boolean) to service_role;
@@ -531,7 +531,7 @@ alter table public.park_course_nps_alerts
 
 comment on column public.park_course_nps_alerts.matched_trail is
   'The trail of the course the alert names, as park_courses.trail_names has it. Set for the match kinds trail and '
-  'trail_unclear (decisions § DEC-CLOSURES).';
+  'trail_unclear (decisions § 3191).';
 comment on column public.park_course_nps_alerts.matched_text is
   'The words of the alert that matched matched_trail, at most 300 characters, for the reviewer.';
 

@@ -82,7 +82,7 @@ alerts for that code carry the state park's closures was not checked.
   caching or redistribution rule is stated on the API guide.
 - **Matching:** the trail named in the title or description is looked up in
   the names of the ways each course walks (`park_courses.trail_names`, issue
-  #1647, decisions § DEC-CLOSURES;
+  #1647, decisions § 3191;
   [park_courses.md § Reports and closures](park_courses.md#reports-and-closures)).
 - **Record (fields the sweep reads):** `id`, `parkCode`, `title`,
   `description`, `category`, `url`. No start or end date and no trail
@@ -253,7 +253,7 @@ and the close and reopen rules in one place:
 | Park's reference | `park.nps_park_code` | A per-source reference on the park (the NPS code, a forest's alerts page, a DCR park page, a layer URL), so a park can have more than one source |
 | A source | The handler's fetch loop | `read(parks) -> { alerts, seen, failedParks }`: one per source, owning its own paging, pacing and key. A park whose read failed records nothing, as now |
 | An alert | `id`, `parkCode`, `title`, `description`, `category`, `url` | The same, plus `source`, and optional `starts_on`, `ends_on`, `trail_names` and a line or polygon when the source gives them. A page re-read is an alert whose `id` is the page and whose text is the changed block |
-| Matching | Course name, or a trail the course walks, in the alert's text (built, decisions § DEC-CLOSURES) | Unchanged for text; a source that gives trail names or geometry of its own can be matched against `park_courses.trail_names` or the course line |
+| Matching | Course name, or a trail the course walks, in the alert's text (built, decisions § 3191) | Unchanged for text; a source that gives trail names or geometry of its own can be matched against `park_courses.trail_names` or the course line |
 | Storage and review | `park_course_nps_alerts`, `/admin/park-alerts` | One table keyed by source and alert id; the same queue |
 
 Only a source that gives a trail and dates (Boulder's layer, a forest order)

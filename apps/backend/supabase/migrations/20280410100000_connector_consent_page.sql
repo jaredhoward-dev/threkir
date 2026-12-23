@@ -1,5 +1,5 @@
 -- A connected app gets only what the consent page it was approved on listed
--- (issue #1684 P0.6, decisions § DEC-CONSENT).
+-- (issue #1684 P0.6, decisions § 3189).
 --
 -- The page at /oauth/consent has been published in three versions, and each
 -- names more than the one before:
@@ -60,7 +60,7 @@ create table private.connector_consent_pages (
 comment on table private.connector_consent_pages is
   'The consent page version a runner pressed Allow on, per OAuth client. Written only by '
   'public.record_connector_consent(); counts only while auth.oauth_consents holds the grant with the same '
-  'granted_at, unrevoked (decisions § DEC-CONSENT).';
+  'granted_at, unrevoked (decisions § 3189).';
 
 alter table private.connector_consent_pages enable row level security;
 revoke all on private.connector_consent_pages from public, anon, authenticated;
@@ -146,7 +146,7 @@ $$;
 
 comment on function private.mcp_page_lists(text) is
   'Whether the consent page the calling app was approved on listed a capability. False for a capability '
-  'private.mcp_first_page_listing() does not name (decisions § DEC-CONSENT).';
+  'private.mcp_first_page_listing() does not name (decisions § 3189).';
 
 revoke execute on function private.mcp_page_lists(text) from public, anon, authenticated;
 grant execute on function private.mcp_page_lists(text) to mcp_connector;
@@ -229,7 +229,7 @@ $$;
 
 comment on function public.record_connector_consent(text, integer) is
   'Records the consent page version the signed-in runner pressed Allow on. The app comes from the approved '
-  'authorization, not from the caller; a connected app''s token is refused (decisions § DEC-CONSENT).';
+  'authorization, not from the caller; a connected app''s token is refused (decisions § 3189).';
 
 revoke execute on function public.record_connector_consent(text, integer) from public, anon;
 grant execute on function public.record_connector_consent(text, integer) to authenticated;

@@ -1,5 +1,5 @@
 -- park_courses.trail_names (migration 20280411100000, issue #1647, decisions
--- § DEC-CLOSURES): private.load_park_catalogue writes the names of the trails
+-- § 3191): private.load_park_catalogue writes the names of the trails
 -- a course walks and stores an empty list for a course the payload gives none;
 -- an identical re-load writes nothing; a changed list re-loads as `updated`
 -- with no backfill, because the course line did not move; one dropped from the

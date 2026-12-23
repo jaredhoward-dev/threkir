@@ -232,7 +232,7 @@ decisions § 2383.
   `20280226100200`), and the web's and the phone's `RunParkCourseTime` carry
   it; no screen shows it yet (followups).
 - **`trail_names`** (text list, never null, at most 60; migration
-  `20280411100000`, issue #1647, decisions § DEC-CLOSURES): the OSM names of
+  `20280411100000`, issue #1647, decisions § 3191): the OSM names of
   the ways the course's line walks ("Boogerman Trail", "Caldwell Fork Trail"),
   each once. The build reads them from the snapshot by the traced line, not
   from the spec's `osm_ways`, so a listed way the trace prunes is not named
@@ -2853,7 +2853,7 @@ decisions § 3144).
   files partial closures (a parking lot, a climbing area) as `Park Closure` too,
   so the category alone flags nothing.
 - **The match by trail** (`park-closures-sweep/trails.ts`, issue #1647,
-  decisions § DEC-CLOSURES): an alert also flags a course when it closes a
+  decisions § 3191): an alert also flags a course when it closes a
   trail the course walks (`trail_names`), whatever the course is called.
   `trail` is a closure of the trail; `trail_unclear` is one a person has to
   place: a section ("between X and Y", "from A to B", "a portion of"), a
