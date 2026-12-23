@@ -1166,6 +1166,10 @@ export const PAIRS = [
 		clients: [{ file: DATA_TS, decl: 'ParkNpsAlertStatus', shape: 'union' }],
 	},
 	{
+		tableColumn: 'park_course_alert_closures.ready_reason',
+		clients: [{ file: 'apps/web/src/lib/parks/alert_activity.ts', decl: 'AlertReopenReason', shape: 'union' }],
+	},
+	{
 		tableColumn: 'park_course_status_actions.action',
 		clients: [{ file: DATA_TS, decl: 'ParkCourseStatusAction', shape: 'union' }],
 	},

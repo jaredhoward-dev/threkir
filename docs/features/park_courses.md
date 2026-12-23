@@ -2827,7 +2827,8 @@ pg_cron Edge Function, reads `developer.nps.gov/api/v1/alerts` for every active
 `nps` park with an `nps_park_code` and a course not closed (ten parks a request,
 the key in the `X-Api-Key` header, a second between requests) and records each
 alert that may affect a course as a row in `park_course_nps_alerts`. It never
-changes a course: alerts are free text written for visitors.
+closes a course: alerts are free text written for visitors. It can reopen one
+that was closed for an alert (below).
 Which other land managers publish closures a job could read, and what share
 of the catalogue each covers, is researched in
 [park_closure_feeds.md](park_closure_feeds.md) (issue #1647; a proposal,
@@ -2856,6 +2857,38 @@ decisions § 3144).
   daily, so `fetchParkNpsAlerts` walks the queue by keyset on `id` (no 200-row
   cap in the RPC, no cut at `db.max-rows`), puts it back in queue order
   (`parks/nps_alert_queue.ts`) and fails on a walk that ends short.
+- **Reopening** (issue #1647, decisions § 3207, migration `20280410140000`).
+  *Close course* ties the closure to its alert (`park_course_alert_closures`,
+  through `private.link_park_course_alert_closure`, which anything that later
+  closes a course for an alert must also call) and takes an optional *Opens
+  again on* day, the first open day on the park's calendar. After each park's
+  read the sweep calls `settle_park_alert_closures`, which reopens the course
+  when the alert is over: NPS has not listed it for three days and three
+  complete reads (longer than a weekend, when an alert taken down by mistake
+  has nobody at the park to put it back), or the recorded day has come and the
+  alert's text has not changed since. A failed request is not settled at all,
+  and an answer that lists nothing, lists fewer alerts than its own total or
+  holds an entry with no id only says which alerts are up, never that one is
+  over. A park with no alerts of its own counts as read when the same answer
+  listed another park's. The course stays closed while any other alert on it
+  stands (one an admin dismissed does not count), it is in a season, a report
+  waits on it or was open when it closed, an operator had marked it seasonal
+  with no dates, or anyone or anything has closed or reopened it since. A
+  closure made from `/admin/reports`, by the failing-runs sweep or by the
+  catalogue is never tied to an alert, so it is never touched. The reopening is
+  in the status history with no actor and the alert's title as its reason.
+  Closed courses waiting on an alert stay in the sweep
+  (`park_alert_watch_targets`), so a second alert on one is flagged. Gated on
+  the `park_course_alert_reopen` flag, off: until it is on, the sweep records
+  the day it would have reopened the course (`ready_at`) and leaves it closed.
+- **What the jobs did** at `/admin/park-alerts/activity` (web, admins; linked
+  from `/admin/park-alerts`), over 7, 30, 90 or 365 days: every status change
+  with no actor, with its source (an alert, failing runs, a season), note and
+  alert link; the reopenings held back by the flag; and the alerts first seen
+  in the period by where they stand. *Unclear* is a waiting alert that names
+  neither the course nor a trail it walks for certain (any `match` but `named`
+  and `trail`). An alert counts once per course it may affect. Read whole
+  through `admin_park_alert_activity`.
 - **Fail closed:** with `NPS_API_KEY` unset the function asks NPS nothing,
   records nothing, logs why and answers `{ "configured": false }`; with its
   Vault URL unset the schedule calls nothing.

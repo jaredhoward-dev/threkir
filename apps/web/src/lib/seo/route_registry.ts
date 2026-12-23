@@ -70,6 +70,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/admin/earnings': signedIn,
 	'/admin/home-metrics': signedIn,
 	'/admin/park-alerts': signedIn,
+	'/admin/park-alerts/activity': signedIn,
 	'/admin/reports': signedIn,
 	'/admin/signal-quality': signedIn,
 	'/auth/callback': emailLink,

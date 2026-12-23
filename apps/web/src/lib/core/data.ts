@@ -122,6 +122,7 @@ import { courseReportErrorKey, type CourseReportReason } from '../parks/course_r
 import { trimFlagNote } from '../parks/flag_time';
 import { boardEntriesFromRows, standingFromRow, type GlobalSegmentBoardRow } from '../parks/board_rows';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
+import { parseParkAlertActivity, type ParkAlertActivity } from '../parks/alert_activity';
 import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
 	cancelledOccurrenceRefunds,
@@ -17267,18 +17268,30 @@ export async function fetchParkNpsAlerts(status: ParkNpsAlertStatus = 'pending')
 /** Act on one flag: `close` closes its course with the note the course page
  *  shows (logged like a close from the reports queue) and marks every pending
  *  flag on the course reviewed; `reviewed` and `dismissed` only file the flag.
- *  Admin-gated at the DB. */
+ *  A closure may carry the day the park says the course reopens
+ *  (`YYYY-MM-DD`, the park's calendar). Admin-gated at the DB. */
 export async function reviewParkNpsAlert(
 	id: number,
 	action: 'close' | 'reviewed' | 'dismissed',
 	note: string | null = null,
+	reopensOn: string | null = null,
 ): Promise<void> {
 	const { error } = await supabase.rpc('admin_review_park_nps_alert', {
 		p_id: id,
 		p_action: action,
 		p_note: note?.trim() || null,
+		p_reopens_on: reopensOn || null,
 	});
 	if (error) throw dbError(error);
+}
+
+/** What the park course jobs did over the last `days`, for
+ *  /admin/park-alerts/activity (decisions § 3207). Admin-gated at the DB
+ *  (42501 for anyone else). Throws on a failed or unreadable answer. */
+export async function fetchParkAlertActivity(days: number): Promise<ParkAlertActivity> {
+	const { data, error } = await supabase.rpc('admin_park_alert_activity', { p_days: days }, { get: true });
+	if (error) throw dbError(error);
+	return parseParkAlertActivity(data);
 }
 
 export interface OrganiserDisputeHistoryEntry {

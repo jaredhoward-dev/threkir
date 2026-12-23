@@ -6,7 +6,9 @@ import { USER_A } from '../fixtures/users';
  * The two admin queues (/admin/club-verification, /admin/park-alerts) offer
  * Retry on a failed read. Their rows and actions are pinned by
  * clubs/verification-request.spec.ts and parks/park-nps-alerts.spec.ts; this
- * spec plants nothing and only follows a read that fails, then answers.
+ * spec plants nothing and only follows a read that fails, then answers. The
+ * park jobs' activity page is held to the same, and to its empty state; its
+ * rows are in parks/park-alert-activity.spec.ts.
  */
 
 const QUEUES = [
@@ -37,6 +39,42 @@ test.describe('admin queues: a failed read', () => {
 			await expect(page.getByTestId(`${queue.id}-tab-pending`)).toBeFocused();
 		});
 	}
+
+	test('park job activity: Retry reads the period again and lands on it', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/admin_park_alert_activity*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		await page.goto('/admin/park-alerts/activity');
+		const retry = page.getByTestId('park-activity-load-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+
+		fail = false;
+		await retry.click();
+		await expect(page.getByTestId('park-activity-switch')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-activity-load-error')).toHaveCount(0);
+		await expect(page.getByTestId('park-activity-period-30')).toBeFocused();
+	});
+
+	test('park job activity: a period in which nothing happened says so', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/rpc/admin_park_alert_activity*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					reopen_enabled: false,
+					outcomes: { closed: 0, dismissed: 0, reviewed: 0, waiting: 0, ambiguous: 0 },
+					changes: [],
+					held: [],
+				}),
+			}),
+		);
+		await page.goto('/admin/park-alerts/activity');
+		await expect(page.getByTestId('park-activity-empty')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-activity-switch')).toHaveAttribute('data-on', 'false');
+	});
 
 	test('club verification: a slow read that fails after a tab switch does not replace the newer read', async ({
 		page,

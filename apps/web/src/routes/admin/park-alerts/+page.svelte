@@ -34,6 +34,7 @@
 
 	let closing = $state<ParkNpsAlert | null>(null);
 	let note = $state('');
+	let reopensOn = $state('');
 	let closeError = $state<string | null>(null);
 
 	const views: ParkNpsAlertStatus[] = ['pending', 'reviewed', 'dismissed'];
@@ -115,6 +116,7 @@
 	function openClose(row: ParkNpsAlert) {
 		closing = row;
 		note = '';
+		reopensOn = '';
 		closeError = null;
 	}
 
@@ -127,7 +129,7 @@
 		busy = closing.id;
 		closeError = null;
 		try {
-			await reviewParkNpsAlert(closing.id, 'close', note);
+			await reviewParkNpsAlert(closing.id, 'close', note, reopensOn);
 			closing = null;
 			showToast(t('admin.reports.course.doneClose'), 'success');
 			await load();
@@ -156,7 +158,9 @@
 			<PageHeader flush title={t('admin.reports.notAuthorized')} subtitle={t('admin.reports.notAuthorizedHint')} />
 		</div>
 	{:else}
-		<PageHeader flush title={t('admin.parkAlerts.title')} subtitle={t('admin.parkAlerts.subtitle')} />
+		<PageHeader flush title={t('admin.parkAlerts.title')} subtitle={t('admin.parkAlerts.subtitle')}>
+			<a href="/admin/park-alerts/activity" data-testid="park-alerts-activity-link">{t('admin.parkAlerts.activityLink')}</a>
+		</PageHeader>
 
 		<div class="tabs" role="group" aria-label={t('admin.parkAlerts.title')} bind:this={tabs}>
 			{#each views as v (v)}
@@ -270,6 +274,15 @@
 			bind:value={note}
 			data-testid="park-alert-close-note"
 		></textarea>
+		<label for="park-alert-reopens-on">{t('admin.parkAlerts.reopensOn')}</label>
+		<input
+			id="park-alert-reopens-on"
+			type="date"
+			bind:value={reopensOn}
+			aria-describedby="park-alert-reopens-on-hint"
+			data-testid="park-alert-reopens-on"
+		/>
+		<p id="park-alert-reopens-on-hint" class="hint">{t('admin.parkAlerts.reopensOnHint')}</p>
 		{#if closeError}
 			<p class="error" role="alert">{closeError}</p>
 		{/if}
