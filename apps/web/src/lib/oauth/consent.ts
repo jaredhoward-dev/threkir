@@ -579,10 +579,15 @@ export function consentFailureOf(e: unknown): ConsentFailure {
 	return tagged ?? classifyConsentError(e);
 }
 
+/// ISO timestamps, compared by code unit as the phone does; a collation has no Dart twin.
+function newestFirst(a: string, b: string): number {
+	return a === b ? 0 : a < b ? 1 : -1;
+}
+
 export async function listConnectedApps(client: OAuthServerClient): Promise<OAuthGrant[]> {
 	const { data, error } = await client.auth.oauth.listGrants();
 	if (error) throw dbError(error);
-	return [...(data ?? [])].sort((a, b) => b.granted_at.localeCompare(a.granted_at));
+	return [...(data ?? [])].sort((a, b) => newestFirst(a.granted_at, b.granted_at));
 }
 
 export async function revokeConnectedApp(client: OAuthServerClient, clientId: string): Promise<void> {
@@ -615,7 +620,7 @@ export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[
 		app.clientIds.push(g.client.id);
 		if (g.granted_at > app.latestGrantedAt) app.latestGrantedAt = g.granted_at;
 	}
-	return [...byName.values()].sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
+	return [...byName.values()].sort((a, b) => newestFirst(a.latestGrantedAt, b.latestGrantedAt));
 }
 
 /// Tries to revoke every grant behind one app row, past any that fails, and
