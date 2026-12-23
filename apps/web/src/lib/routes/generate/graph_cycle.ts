@@ -18,6 +18,7 @@
  */
 
 import { GENERATE_PREFERENCES, type Fetcher, type GeneratePreference, type LoopCandidate } from './graphhopper';
+import { haversineMetres } from '../../geo/haversine';
 import { thrownMessage } from '../../core/supabase_error';
 
 /// Typed transport failure so the handler can distinguish "URL not set" from
@@ -236,18 +237,24 @@ export function parseStrictFallbackReason(json: unknown): SidecarStrictReason | 
 		: null;
 }
 
+/// Where the sidecar stops measuring (`quietNetworkCapM`), with a metre for
+/// rounding: a longer figure did not come from that measurement.
+const MAX_QUIET_NETWORK_M = 200_000 + 1;
+
 /// Parse the length of the quiet network. Pure. A cap flag we can't read counts as
 /// set, since "at least this much" is true either way.
 export function parseQuietNetwork(json: unknown): QuietNetworkDetail {
 	const j = json as { quietNetworkM?: unknown; quietNetworkCapped?: unknown } | null;
 	const m = j?.quietNetworkM;
-	if (typeof m !== 'number' || !Number.isFinite(m) || m < 0) return {};
+	if (typeof m !== 'number' || !(m >= 0 && m <= MAX_QUIET_NETWORK_M)) return {};
 	const capped = j?.quietNetworkCapped ?? false;
 	return capped === false ? { quietNetworkM: m } : { quietNetworkM: m, quietNetworkCapped: true };
 }
 
 /// How far the offered length and its shortfall may miss the ask, for rounding.
 const SHORTFALL_TOLERANCE_M = 1;
+/// How far apart the ends of an offered loop may be, for rounding.
+const CLOSED_TOLERANCE_M = 5;
 
 function isLngLat(c: unknown): c is [number, number] {
 	return (
@@ -260,8 +267,8 @@ function isLngLat(c: unknown): c is [number, number] {
 	);
 }
 
-/// Parse the shorter quiet loop. Pure. Null unless the whole line is readable and
-/// its length plus its shortfall is the distance asked for: a short loop that does
+/// Parse the shorter quiet loop. Pure. Null unless the whole line is readable, it
+/// ends where it starts, and its length plus its shortfall is the distance asked for: a short loop that does
 /// not say how short it is must not reach the runner.
 export function parseLargestQuietLoop(json: unknown, targetDistanceM: number): LargestQuietLoop | null {
 	const l = (json as { largestQuietLoop?: unknown } | null)?.largestQuietLoop as
@@ -270,6 +277,8 @@ export function parseLargestQuietLoop(json: unknown, targetDistanceM: number): L
 		| undefined;
 	if (!l || !Array.isArray(l.coordinates) || l.coordinates.length < 4) return null;
 	if (!l.coordinates.every(isLngLat)) return null;
+	const [first, last] = [l.coordinates[0], l.coordinates[l.coordinates.length - 1]];
+	if (haversineMetres(first[1], first[0], last[1], last[0]) > CLOSED_TOLERANCE_M) return null;
 	const { distanceM, shortfallM } = l;
 	if (typeof distanceM !== 'number' || !(distanceM > 0)) return null;
 	if (typeof shortfallM !== 'number' || !(shortfallM > 0)) return null;
