@@ -60,6 +60,9 @@ A `quiet_strict` request adds the following, and no other request does:
 | `runOnceShare` | strict loop served: 0..1, share of its length run once |
 | `turnArounds` | strict loop served: times the runner doubles back on the spot |
 | `strictFallbackReason` | strict not served, with or without another loop: `start_not_quiet`, `crossing_cap` (one exists, but only with more crossings), `distance` (none near the length asked for) or `undetermined` (no time to tell the last two apart; that check stops 5 s into the request) |
+| `quietNetworkM` | metres of quiet street and path a strict loop from the start can use, each street once, served or not. `0` on `start_not_quiet`. Omitted when there was no time to measure it. |
+| `quietNetworkCapped` | `true` when the measurement stopped at its 200 km cap, so the network is at least that long. Omitted otherwise. |
+| `largestQuietLoop` | strict not served, and a shorter strict loop was found: `{"coordinates","distanceM","shortfallM","areaEfficiency","crossings","runOnceShare","turnArounds"}`. `distanceM + shortfallM` is the length asked for. It keeps every strict rule; the top-level loop beside it does not. |
 
 `cul_de_sac` is the opt-in exception: it splices short quiet dead-end
 out-and-backs into a loop running short of target (at most 4, 250 m one way, a
@@ -138,7 +141,12 @@ It reports itself applied only for a loop wholly on quiet edges, inside the cap
 and within 15% of the length asked for. When there is none it falls back to the
 unpreferenced search and names the reason in `strictFallbackReason`. Crossing
 controls and road names come from the same two PBF passes and cost one 10-byte
-row per crossable node (`internal/graph/crossing.go`). A search built for small
+row per crossable node (`internal/graph/crossing.go`).
+
+The quiet network (`internal/graph/quietnetwork.go`) counts a street when a loop
+can run it and come home inside the cap, which means it is at most one crossing
+from the start. The loop offered when none fits is the longest one found, not
+proof that no longer one exists. A search built for small
 quiet networks is later work on
 [issue #1646](https://github.com/jaredhoward-dev/threkir/issues/1646). The
 wording for runners is "quiet streets", never "safe": the map has sidewalk data

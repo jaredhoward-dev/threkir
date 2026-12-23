@@ -233,11 +233,58 @@ func TestCycleQuietStrictNamesWhyItFellBack(t *testing.T) {
 		if raw["found"] != c.found || raw["strictFallbackReason"] != c.reason {
 			t.Fatalf("%s: found=%v reason=%v, want %v %q", c.name, raw["found"], raw["strictFallbackReason"], c.found, c.reason)
 		}
-		for _, f := range []string{"crossings", "runOnceShare", "turnArounds", "preferenceApplied"} {
+		for _, f := range []string{"crossings", "runOnceShare", "turnArounds", "preferenceApplied", "largestQuietLoop"} {
 			if _, ok := raw[f]; ok {
-				t.Fatalf("%s: %s present on a loop that is not strict", c.name, f)
+				t.Fatalf("%s: %s present with no strict loop to describe", c.name, f)
 			}
 		}
+	}
+}
+
+func TestCycleQuietStrictOffersAShorterLoopAsShorter(t *testing.T) {
+	// The whole map is 300 m square: 24 blocks of quiet street, and no loop
+	// anywhere near 4 km.
+	s := quietServer(graph.BuildTestGrid(4, 4, 100, 40.0, -77.0))
+	raw := cycleRaw(t, s, 40.0, -77.0, 4000, "quiet_strict")
+	if m, ok := raw["quietNetworkM"].(float64); !ok || m < 2390 || m > 2410 {
+		t.Fatalf("quietNetworkM = %v, want 2400", raw["quietNetworkM"])
+	}
+	if _, ok := raw["quietNetworkCapped"]; ok {
+		t.Fatal("quietNetworkCapped on a network measured in full")
+	}
+	offer, ok := raw["largestQuietLoop"].(map[string]any)
+	if !ok || raw["strictFallbackReason"] != "distance" {
+		t.Fatalf("largestQuietLoop = %v reason = %v", raw["largestQuietLoop"], raw["strictFallbackReason"])
+	}
+	d, short := offer["distanceM"].(float64), offer["shortfallM"].(float64)
+	if short <= 0 || d+short < 3999.9 || d+short > 4000.1 {
+		t.Fatalf("distanceM = %v shortfallM = %v, want them to make up the 4000 m asked", d, short)
+	}
+	if _, ok := offer["crossings"].([]any); !ok {
+		t.Fatalf("crossings = %v, want an array even when empty", offer["crossings"])
+	}
+	for _, f := range []string{"coordinates", "areaEfficiency", "runOnceShare", "turnArounds"} {
+		if offer[f] == nil {
+			t.Fatalf("largestQuietLoop has no %s: %v", f, offer)
+		}
+	}
+	if _, ok := raw["preferenceApplied"]; ok {
+		t.Fatal("a 4 km ask was called honoured")
+	}
+
+	served := cycleRaw(t, s, 40.0, -77.0, 800, "quiet_strict")
+	if served["preferenceApplied"] != "quiet_strict" || served["quietNetworkM"] == nil || served["largestQuietLoop"] != nil {
+		t.Fatalf("800 m ask = %v, want a served loop, its network and no offer", served)
+	}
+}
+
+func TestCycleQuietStrictSaysWhenTheNetworkIsLongerThanMeasured(t *testing.T) {
+	// 34 streets of 3.3 km each way: 224 km, past the 200 km the measurement
+	// stops at.
+	s := quietServer(graph.BuildTestGrid(34, 34, 100, 40.0, -77.0))
+	raw := cycleRaw(t, s, 40.0, -77.0, 400, "quiet_strict")
+	if raw["quietNetworkM"] != 200_000.0 || raw["quietNetworkCapped"] != true {
+		t.Fatalf("quietNetworkM = %v quietNetworkCapped = %v, want 200000 and true", raw["quietNetworkM"], raw["quietNetworkCapped"])
 	}
 }
 

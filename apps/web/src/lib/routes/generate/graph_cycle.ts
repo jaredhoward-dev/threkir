@@ -70,13 +70,16 @@ export interface GraphCycleRequest {
 /// but its own unweighted retry is what found the loop, so a caller can be honest
 /// about an ask it couldn't meet.
 /// `strictLoop` describes a served `quiet_strict` loop, field by field;
-/// `strictFallbackReason` is the sidecar's word on why it could not serve one.
+/// `strictFallbackReason` is the sidecar's word on why it could not serve one, and
+/// `largestQuietLoop` the shorter loop it offers instead.
 export interface GraphCycleResult {
 	loop: LoopCandidate | null;
 	largestCleanM: number | null;
 	preferenceApplied: GeneratePreference | null;
 	strictLoop: StrictLoopDetail;
 	strictFallbackReason: SidecarStrictReason | null;
+	quietNetwork: QuietNetworkDetail;
+	largestQuietLoop: LargestQuietLoop | null;
 }
 
 /// What the map says helps a runner over a busy road. `none_mapped` is no data,
@@ -101,6 +104,21 @@ export interface StrictLoopDetail {
 	/// 0..1, the share of the loop's length run only once.
 	runOnceShare?: number;
 	turnArounds?: number;
+}
+
+/// How much quiet street and path a strict loop from the start can use, however
+/// long the ask. Both absent when the sidecar did not report it readably.
+export interface QuietNetworkDetail {
+	quietNetworkM?: number;
+	/// The measurement stopped early: the network is AT LEAST `quietNetworkM`.
+	quietNetworkCapped?: true;
+}
+
+/// The longest loop found that keeps every strict rule, offered when none fits
+/// the distance asked for. Always shorter than the ask, by `shortfallM`: show its
+/// own `distanceM`, never the distance the runner typed.
+export interface LargestQuietLoop extends LoopCandidate, StrictLoopDetail {
+	shortfallM: number;
 }
 
 /// Why a `quiet_strict` ask was not served, as the sidecar reports it: no quiet
@@ -218,6 +236,52 @@ export function parseStrictFallbackReason(json: unknown): SidecarStrictReason | 
 		: null;
 }
 
+/// Parse the length of the quiet network. Pure. A cap flag we can't read counts as
+/// set, since "at least this much" is true either way.
+export function parseQuietNetwork(json: unknown): QuietNetworkDetail {
+	const j = json as { quietNetworkM?: unknown; quietNetworkCapped?: unknown } | null;
+	const m = j?.quietNetworkM;
+	if (typeof m !== 'number' || !Number.isFinite(m) || m < 0) return {};
+	const capped = j?.quietNetworkCapped ?? false;
+	return capped === false ? { quietNetworkM: m } : { quietNetworkM: m, quietNetworkCapped: true };
+}
+
+/// How far the offered length and its shortfall may miss the ask, for rounding.
+const SHORTFALL_TOLERANCE_M = 1;
+
+function isLngLat(c: unknown): c is [number, number] {
+	return (
+		Array.isArray(c) &&
+		c.length >= 2 &&
+		typeof c[0] === 'number' &&
+		Math.abs(c[0]) <= 180 &&
+		typeof c[1] === 'number' &&
+		Math.abs(c[1]) <= 90
+	);
+}
+
+/// Parse the shorter quiet loop. Pure. Null unless the whole line is readable and
+/// its length plus its shortfall is the distance asked for: a short loop that does
+/// not say how short it is must not reach the runner.
+export function parseLargestQuietLoop(json: unknown, targetDistanceM: number): LargestQuietLoop | null {
+	const l = (json as { largestQuietLoop?: unknown } | null)?.largestQuietLoop as
+		| { coordinates?: unknown; distanceM?: unknown; shortfallM?: unknown }
+		| null
+		| undefined;
+	if (!l || !Array.isArray(l.coordinates) || l.coordinates.length < 4) return null;
+	if (!l.coordinates.every(isLngLat)) return null;
+	const { distanceM, shortfallM } = l;
+	if (typeof distanceM !== 'number' || !(distanceM > 0)) return null;
+	if (typeof shortfallM !== 'number' || !(shortfallM > 0)) return null;
+	if (!(Math.abs(distanceM + shortfallM - targetDistanceM) <= SHORTFALL_TOLERANCE_M)) return null;
+	return {
+		coordinates: l.coordinates.map(([lng, lat]): [number, number] => [lng, lat]),
+		distanceM,
+		shortfallM,
+		...parseStrictLoop(l),
+	};
+}
+
 /// Parse the sidecar's `largestClean` distance. Pure. The sidecar reports
 /// `largestClean: { distanceM, ... } | null` in BOTH the found and loop-poor
 /// cases — the largest genuinely clean loop near the start regardless of target.
@@ -291,5 +355,7 @@ export async function fetchGraphCycle(
 		preferenceApplied: parsePreferenceApplied(json),
 		strictLoop: parseStrictLoop(json),
 		strictFallbackReason: parseStrictFallbackReason(json),
+		quietNetwork: parseQuietNetwork(json),
+		largestQuietLoop: parseLargestQuietLoop(json, req.targetDistanceM),
 	};
 }

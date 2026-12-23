@@ -533,8 +533,8 @@ unchanged, and `dijkstra` is untouched.
   a street over it passes two busy nodes. Over and back is four, so with a cap
   of 2 a loop never spans one. The map does not say the two are one road;
   merging them is not built.
-- **Still open on the issue**: the via-point search, spur padding, the
-  reachable quiet-network length, a caller-set cap, an allow-this-street
+- **Still open on the issue**: the via-point search, spur padding, a
+  caller-set cap, an allow-this-street
   exception, the web page's control and wording, and the phone. The far-point generator picks one
   outbound label per far point (the cheapest), so from that far point it can
   miss a strict loop a different split of the budget would allow. Another far
@@ -620,10 +620,7 @@ server route gives up at 8 s, and a reason must not cost the runner the loop. On
 0.8 times as long as the plain search before it (0.4 s against 0.5 s at
 21 km), so a fallback costs a little under two plain searches.
 
-**Left out.** `quietNetworkM`: the search's tree stops at a radius set by the
-target and at the crossing cap, so summing it would report how far this search
-looked, not how much quiet street there is. It needs its own flood fill, which
-belongs to the "reachable quiet-network length" line. `runOnceShare` works on
+**Left out.** `runOnceShare` works on
 map segments, so a street and its separately mapped sidewalk count as two.
 
 **Server route.** `POST /api/routes/generate` accepts `quiet_strict`
@@ -636,6 +633,61 @@ plain and is never called strict. Every 200 to an unserved strict ask carries
 `strictFallbackReason`: the sidecar's, or `unavailable` when the sidecar was not
 configured, not reachable, did not answer within 8 s, or was too old to give
 one.
+
+### Strict quiet mode, the quiet network and the shorter loop — BUILT (2026-12-22, sidecar + server route)
+
+The "Reachable quiet-network length" line of issue #1646,
+[decisions § 3175](../architecture/decisions.md). Synthetic graphs only, not yet
+a real extract. No page or phone shows any of it yet.
+
+| Field | When | Meaning |
+|---|---|---|
+| `quietNetworkM` | strict asked for, served or not | metres of quiet street and path a strict loop from the start can use, each street once. `0` when no quiet street touches the start. Absent when there was no time to measure it. |
+| `quietNetworkCapped` | with it, when true | the measurement stopped at 200 km: the network is **at least** that long |
+| `largestQuietLoop` | strict not served, and a shorter strict loop was found | its own `coordinates`, `distanceM`, `areaEfficiency`, `crossings[]`, `runOnceShare`, `turnArounds`, and `shortfallM`, how far it falls short of the ask |
+
+- **What "reachable" means under the cap.** A street counts when some run from
+  the start can use it and come home inside the cap of 2, so it is at most one
+  crossing from the start: over and back is two. A street two crossings out can
+  be reached, but not returned from, unless another way round makes it one
+  crossing from the other side, in which case it counts. Every street a strict
+  loop runs is in the measured set.
+- **It does not depend on the distance asked for.** It is a flood outward from
+  the start, nearest streets first, that stops at 200 km of street, twice the
+  longest loop the sidecar accepts. Memory follows the length measured, not the
+  size of the map. On a synthetic 1.4 M node lattice with 25 m blocks, reaching
+  the cap took 3 ms and 1.5 MB.
+- **An out-of-time measurement is left out**, not sent part-done, because it
+  would read as a small network.
+- **The shorter loop is an offer, not the answer.** The top-level loop is still
+  the unpreferenced one, and `strictFallbackReason` still says which rule it
+  relaxes. `largestQuietLoop` keeps every strict rule and sits in its own object
+  so that nothing can take it for the distance asked for.
+- **"Largest" means the longest found.** The search that missed samples only the
+  far edge of a small neighbourhood, mostly dead ends, so up to eight more
+  strict searches aim at 0.7 of the length before, starting from the smaller of
+  the ask and the network, and stop once a loop as long as the next aim is in
+  hand. The far-point search can still miss longer ones: on a synthetic 6 km
+  square of quiet blocks it offered 5 km. The via-point search on the issue is
+  what would improve that.
+- **A quiet loop longer than the ask is not offered.** When the only one is
+  longer, the field is absent.
+- **Budget.** The measurement, the shorter searches and the search for the
+  reason share the 5 s limit above, in that order, so `undetermined` can be
+  a little more common than it was. If a shorter search turns up a loop within
+  15% of the ask, that loop is served as strict.
+
+**Server route.** The fields pass through for a `quiet_strict` ask only.
+`largestQuietLoop` is dropped unless every coordinate is readable and
+`distanceM + shortfallM` is the distance asked for, to a metre; its crossing list
+follows the same rule as a served loop's. A cap flag that cannot be read counts
+as set. It comes through beside a `round_trip` loop too, but a request that
+ends with no loop at all (422) carries no fields.
+
+**For the page.** The three-way choice for a loop-poor start is the intended UI:
+"the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
+from its own `coordinates`, with no second request. `largestLoopM` is not a
+substitute: it comes from the unpreferenced search and may run along busy roads.
 
 **Elevation-aware is deferred, for want of data, not want of code.** Neither
 engine has terrain: GraphHopper is booted with no `graph.elevation.provider`
