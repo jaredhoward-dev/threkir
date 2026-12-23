@@ -618,7 +618,9 @@ tell those two apart. The second search runs only when the cap turned the first
 one back, after the plain loop is in hand, and stops 5 s into the request: the
 server route gives up at 8 s, and a reason must not cost the runner the loop. On a synthetic 400 x 400 lattice it took about
 0.8 times as long as the plain search before it (0.4 s against 0.5 s at
-21 km), so a fallback costs a little under two plain searches.
+21 km). A fallback also runs the searches for a shorter loop, described in the
+next section, so what bounds it is the 5 s and not a multiple of the plain
+search.
 
 **Left out.** `runOnceShare` works on
 map segments, so a street and its separately mapped sidewalk count as two.
@@ -642,7 +644,7 @@ a real extract. No page or phone shows any of it yet.
 
 | Field | When | Meaning |
 |---|---|---|
-| `quietNetworkM` | strict asked for, served or not | metres of quiet street and path a strict loop from the start can use, each street once. `0` when no quiet street touches the start. Absent when there was no time to measure it. |
+| `quietNetworkM` | strict asked for, served or not | metres of quiet street and path a strict run from the start can use and come home from, each map segment once. Includes dead ends. **Not a possible loop length.** `0` when no quiet street touches the start. Absent when there was no time to measure it. |
 | `quietNetworkCapped` | with it, when true | the measurement stopped at 200 km: the network is **at least** that long |
 | `largestQuietLoop` | strict not served, and a shorter strict loop was found | its own `coordinates`, `distanceM`, `areaEfficiency`, `crossings[]`, `runOnceShare`, `turnArounds`, and `shortfallM`, how far it falls short of the ask |
 
@@ -650,8 +652,14 @@ a real extract. No page or phone shows any of it yet.
   the start can use it and come home inside the cap of 2, so it is at most one
   crossing from the start: over and back is two. A street two crossings out can
   be reached, but not returned from, unless another way round makes it one
-  crossing from the other side, in which case it counts. Every street a strict
-  loop runs is in the measured set.
+  crossing from the other side, in which case it counts. While the
+  200 km cap is not hit, every street a strict loop runs is in the measured set;
+  past it the set is only the nearest 200 km.
+- **It is not a possible loop length, and a page must not present it as one.** A
+  dead end counts, though only an out-and-back can use it, so a neighbourhood of
+  cul-de-sacs measures long and loops short. A sidewalk mapped separately from
+  its street counts as well as the street. `largestQuietLoop.distanceM` is the
+  length to show as a loop.
 - **It does not depend on the distance asked for.** It is a flood outward from
   the start, nearest streets first, that stops at 200 km of street, twice the
   longest loop the sidecar accepts. Memory follows the length measured, not the
@@ -678,11 +686,14 @@ a real extract. No page or phone shows any of it yet.
   15% of the ask, that loop is served as strict.
 
 **Server route.** The fields pass through for a `quiet_strict` ask only.
-`largestQuietLoop` is dropped unless every coordinate is readable and
-`distanceM + shortfallM` is the distance asked for, to a metre; its crossing list
-follows the same rule as a served loop's. A cap flag that cannot be read counts
-as set. It comes through beside a `round_trip` loop too, but a request that
-ends with no loop at all (422) carries no fields.
+`largestQuietLoop` is dropped unless every coordinate is readable, the line ends
+within 5 m of where it starts, and `distanceM + shortfallM` is the distance asked
+for, to a metre; its crossing list follows the same rule as a served loop's. A
+`quietNetworkM` above 200 km is dropped, and a cap flag that cannot be read counts
+as set. The fields come through beside a `round_trip` loop too, and on a 422,
+where there is no loop of the asked length to serve: its `error` and status are
+unchanged, and `strictFallbackReason`, the network fields and `largestQuietLoop`
+sit beside them. A 422 to any other ask is as it was.
 
 **For the page.** The three-way choice for a loop-poor start is the intended UI:
 "the longest quiet loop we found is X km" from `largestQuietLoop.distanceM`, drawn
