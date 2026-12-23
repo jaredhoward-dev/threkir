@@ -16,7 +16,7 @@
 --   7. The switch, an older consent page and a revoked connection refuse.
 --   8. Only mcp_connector and service_role may call the five functions.
 begin;
-select plan(75);
+select plan(76);
 -- What each consent page opens is mcp_consent_page_test.sql's subject.
 select tests.connector_on_newest_page();
 set local timezone = 'UTC';
@@ -264,6 +264,9 @@ select results_eq(
   'plan_resume.test.ts''s cases give the same weeks');
 
 -- ── End ──
+select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''abandoned'')') $$,
+  'The runner has not allowed this app to make this kind of change.%', 'an app the runner has not let edit cannot end a plan');
+create or replace function private.mcp_app_level() returns text language sql stable security definer set search_path = '' as $$ select 'edit'::text $$;
 select throws_ok($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', null)') $$, 'MCPV1',
   'end_as must be completed or abandoned.', 'how it ends has to be said');
 select throws_like($$ select pg_temp.connector('mcp_end_training_plan(' || pg_temp.w('1000b') || ', ''completed'')') $$,

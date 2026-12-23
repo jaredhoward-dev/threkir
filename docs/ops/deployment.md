@@ -1095,7 +1095,7 @@ Rollback: the same entry with `"enabled": false`; the tools disappear from the n
 1. **Sign-off.** Owner, CISO / Security Analyst and counsel sign off on the consent screen's `oauthConsent.changePlanUpkeep` line in all seven locales and the matching Privacy Policy wording.
 2. **Settle the shared line first.** That line also names a plan's races and goal time, which are issue #1684 P5.3. Before the switch is on for everyone, ship P5.3 behind it or split those words out so they keep "only once Threkir switches it on".
 3. **Turn it on.** Change `"mcp_plan_upkeep": { "enabled": false }` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on, the `backend@*` release carrying `20280428100000` and the new `mcp` function are live, and at least 30 days after the wording is published.
-4. **Verify** from a connected app: a workout marked done shows done on /plans and on the phone, and not done again after; a plan pauses and resumes; a rename shows in the app; ending a plan moves it out of the active one.
+4. **Verify** from a connected app (ending a plan needs `connected_app_levels` on and the app set to "Add, edit and delete"): a workout marked done shows done on /plans and on the phone, and not done again after; a plan pauses and resumes; a rename shows in the app; ending a plan moves it out of the active one.
 
 Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once. What was already changed stays; the runner changes it back in the app.
 

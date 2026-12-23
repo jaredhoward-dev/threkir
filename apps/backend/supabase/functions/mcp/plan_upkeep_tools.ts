@@ -220,7 +220,7 @@ export function registerPlanUpkeepTools(
     {
       title: 'End a training plan',
       description:
-        'Ends the runner\'s plan for good. It does not delete it: the weeks, workouts and linked runs are kept. It cannot be undone here or in Threkir, where the runner can only start the plan again as a new copy, so tell the runner that and end it only after a clear yes in this conversation. If they only need a break, offer pause_training_plan. end_as completed files an active plan whose last day has passed under their completed plans; end_as abandoned ends a plan they are not going to finish.',
+        'Ends the runner\'s plan for good, if the runner has let this app edit and delete. It does not delete it: the weeks, workouts and linked runs are kept. It cannot be undone here or in Threkir, where the runner can only start the plan again as a new copy, so tell the runner that and end it only after a clear yes in this conversation. If they only need a break, offer pause_training_plan. end_as completed files an active plan whose last day has passed under their completed plans; end_as abandoned ends a plan they are not going to finish.',
       inputSchema: strictInput<{ plan_id: string; end_as: PlanEnding }>({
         type: 'object',
         properties: {

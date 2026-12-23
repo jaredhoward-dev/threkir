@@ -3559,7 +3559,7 @@ The migration also adds `gym_write` to `mcp_tool_flags()` and rewords `mcp_creat
 - `mcp_pause_training_plan(p_plan_id uuid)`: active plans only.
 - `mcp_resume_training_plan(p_plan_id uuid, p_new_end_date date default null)`: through `resume_training_plan`, with the weeks `private.plan_resume_shift` gives (the SQL copy of `resumeShift`); when weeks move, `p_new_end_date` must be the new end date, which the refusal states. Adds `weeks_moved`.
 - `mcp_rename_training_plan(p_plan_id uuid, p_current_name text, p_new_name text)`: refused when the name is no longer `p_current_name`, or either name mentions heart rate. Adds `previous_name`.
-- `mcp_end_training_plan(p_plan_id uuid, p_end_as text)`: `completed` (active and past its last day) or `abandoned`.
+- `mcp_end_training_plan(p_plan_id uuid, p_end_as text)`, which also needs the `edit` level: `completed` (active and past its last day) or `abandoned`.
 
 The last four answer `{plan_id, changed, status, name, name_withheld, start_date, end_date, written_by}`. Pinned by `mcp_plan_upkeep_test.sql`.
 

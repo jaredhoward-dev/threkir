@@ -3645,13 +3645,13 @@ Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off
 
 ### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 42 tests
 
-Pins migration `20280426100000` (decisions § 3216). An app nobody chose for reads as `add`, and one approved on an older page cannot be given `edit`; only the runner's own session sets a level, for a connected app of theirs. Every volatile function `mcp_connector` may execute, taken from the catalogue and called, refuses a read-only app; `add` is refused only the two saved route writes, and `edit` nothing. A renewed grant drops `edit` and keeps `read`, removal and account deletion clear the row, the export carries it, and with the switch off nothing can be set and `edit` does not count.
+Pins migration `20280426100000` (decisions § 3216). An app nobody chose for reads as `add`, and one approved on an older page cannot be given `edit`; only the runner's own session sets a level, for a connected app of theirs. Every volatile function `mcp_connector` may execute, taken from the catalogue and called, refuses a read-only app; `add` is refused only ending a plan and the two saved route writes, and `edit` nothing. A renewed grant drops `edit` and keeps `read`, removal and account deletion clear the row, the export carries it, and with the switch off nothing can be set and `edit` does not count.
 
 ### `apps/backend/supabase/tests/mcp_saved_routes_test.sql` — 64 tests
 
 Pins migration `20280427100000` (decisions § 3218): the list's fields and order, held-back names, the level, renames and links and their refusals, no name or position in any refusal, the daily cap, the switch, the consent page, a revoked connection and the grants. `functions/mcp/saved_route_tools.test.ts` fails when a reply gains a key beyond id, name and distance.
 
-### `apps/backend/supabase/tests/mcp_plan_upkeep_test.sql` — 75 tests
+### `apps/backend/supabase/tests/mcp_plan_upkeep_test.sql` — 76 tests
 
 Pins migration `20280428100000` (decisions § 3219): the five plan upkeep functions against the app's own writes, what each refuses until the runner has agreed, the shift dates `resumeShift` gives, whose plan it is, and the gate.
 

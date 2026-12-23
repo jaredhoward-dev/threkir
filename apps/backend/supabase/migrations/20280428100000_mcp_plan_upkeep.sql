@@ -337,8 +337,11 @@ set search_path = ''
 as $$
 declare
   v_uid uuid := private.mcp_plan_upkeep_gate();
-  v_plan public.training_plans%rowtype := private.mcp_upkeep_plan(v_uid, p_plan_id);
+  v_plan public.training_plans%rowtype;
 begin
+  -- Nothing brings an ended plan back, so 'add' is not enough (decisions § 3219).
+  perform private.mcp_require_level('edit');
+  v_plan := private.mcp_upkeep_plan(v_uid, p_plan_id);
   if p_end_as is null or p_end_as not in ('completed', 'abandoned') then
     raise exception 'end_as must be completed or abandoned.' using errcode = 'MCPV1';
   end if;
