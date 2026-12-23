@@ -9,7 +9,7 @@
 --   4. Connecting again never raises a level, and removing the app clears it.
 --   5. With the switch off nothing can be set, and 'edit' does not count.
 begin;
-select plan(42);
+select plan(44);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -225,6 +225,11 @@ select pg_temp.act_as('a1', 'c1');
 select is(private.mcp_app_level(), 'add', 'edit and delete stop counting');
 update private.connector_app_levels set level = 'read' where client_id = '5e000000-0000-4000-8000-0000000000c1';
 select is(private.mcp_app_level(), 'read', 'and an app made read-only stays so');
+create or replace function private.connector_grants() returns table (client_id uuid, page_version integer, level text)
+  language plpgsql stable security definer set search_path = '' as $$ begin raise undefined_table; end $$;
+select is(private.mcp_app_level(), 'read', 'even when the grants cannot be read');
+update private.connector_app_levels set level = 'edit' where client_id = '5e000000-0000-4000-8000-0000000000c1';
+select is(private.mcp_app_level(), 'add', 'which never answers edit');
 
 delete from auth.users where id = '5e000000-0000-4000-8000-0000000000a1';
 select is((select count(*)::int from private.connector_app_levels where user_id = '5e000000-0000-4000-8000-0000000000a1'), 0,

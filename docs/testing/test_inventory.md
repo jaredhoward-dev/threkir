@@ -744,7 +744,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1,122 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1,123 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -3639,11 +3639,11 @@ The one self-hiding row for a runner with runs ([decisions § 2975](../architect
 
 A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.
 
-### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 62 tests
+### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 67 tests
 
 Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, a restore and an undo of one entry in either order, the undo twice, another runner's id and ordinary request ids, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash.
 
-### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 42 tests
+### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 44 tests
 
 Pins migration `20280426100000` (decisions § 3216). An app nobody chose for reads as `add`, and one approved on an older page cannot be given `edit`; only the runner's own session sets a level, for a connected app of theirs. Every volatile function `mcp_connector` may execute, taken from the catalogue and called, refuses a read-only app; `add` is refused only ending a plan and the two saved route writes, and `edit` nothing. A renewed grant drops `edit` and keeps `read`, removal and account deletion clear the row, the export carries it, and with the switch off nothing can be set and `edit` does not count.
 

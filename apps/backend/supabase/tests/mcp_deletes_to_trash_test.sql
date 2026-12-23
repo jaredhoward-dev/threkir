@@ -16,7 +16,7 @@
 --   7. A delete spends none of the daily limits, and the purge takes these rows.
 --   8. The connector role reaches nothing in the trash.
 begin;
-select plan(62);
+select plan(67);
 select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -267,6 +267,30 @@ select pg_temp.act_as('app');
 set local role mcp_connector;
 select throws_ok($$ select mcp_delete_food_entry(pg_temp.id_of('food', 'on')) $$, 'MCPN1', null, 'so a repeat no longer says it can be restored');
 
+-- A copy an undo made, deleted and undone in turn.
+reset role;
+create temporary table chain on commit drop as select pg_temp.meals() as n, null::uuid as copy;
+grant select, update on chain to mcp_connector, authenticated;
+set local role mcp_connector;
+select pg_temp.remove('food', 'shared', 'chain');
+update chain set copy = (pg_temp.undo(pg_temp.id_of('food', 'shared')) #>> '{0,0}')::uuid;
+select mcp_delete_food_entry(copy) from chain;
+reset role;
+select is(pg_temp.meals(), (select n - 1 from chain), 'a meal deleted, undone and deleted again is gone');
+select pg_temp.act_as('runner');
+set local role authenticated;
+select is(restore_deleted_item('food', pg_temp.id_of('food', 'shared')), 'restored', 'the runner restores the first of the two');
+select is((select restore_deleted_item('food', copy) from chain), 'conflict', 'and not the copy beside it');
+reset role;
+select pg_temp.act_as('app');
+set local role mcp_connector;
+select is((select pg_temp.undo(copy) from chain), jsonb_build_array(jsonb_build_array(pg_temp.id_of('food', 'shared'), true)),
+  'the undo of the copy answers the restored meal');
+reset role;
+select is(pg_temp.meals(), (select n from chain), 'so the meal is in the log once');
+select pg_temp.act_as('app');
+set local role mcp_connector;
+
 -- ── 6. Consent withdrawn ──
 select pg_temp.remove('food', 'edited', 'consent');
 reset role;
@@ -292,7 +316,7 @@ select ok(
   not has_table_privilege('mcp_connector', 'public.deleted_items', 'select')
   and not has_function_privilege('mcp_connector', 'private.put_in_trash(uuid, text, uuid)', 'execute')
   and not has_function_privilege('authenticated', 'private.put_in_trash(uuid, text, uuid)', 'execute')
-  and not has_function_privilege('mcp_connector', 'private.lock_food_undo(uuid, uuid)', 'execute')
+  and not has_function_privilege('mcp_connector', 'private.lock_food_undo(uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.move_to_trash(text, uuid)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.list_deleted_items(timestamptz, integer)', 'execute')
   and not has_function_privilege('mcp_connector', 'public.restore_deleted_item(text, uuid)', 'execute')

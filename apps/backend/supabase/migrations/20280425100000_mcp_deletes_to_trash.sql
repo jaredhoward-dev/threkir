@@ -30,7 +30,9 @@
 --     answers the restored entry as repeated. Both take the profile row's lock
 --     and then private.lock_food_undo, so sent together they take turns. A
 --     withdrawal takes the profile row and never the second lock, so nobody
---     waits in a circle.
+--     waits in a circle. An undone copy can itself be deleted and undone, so
+--     both look at the whole chain of copies (private.food_undo_chain), not
+--     only at the entry named.
 --   * Deleting a food entry for good also removes the day's copy kept for a
 --     repeated connector delete.
 --
@@ -178,19 +180,51 @@ begin
 end;
 $$;
 
--- Held to commit by whichever of a restore and an undo of one food entry comes
--- first. Take the caller's user_profiles row first.
-create or replace function private.lock_food_undo(p_user_id uuid, p_id uuid)
+-- Held to commit by whichever of a runner's food restores and undos comes first.
+-- One lock a runner, since a chain of copies has no single id both sides know.
+-- Take the caller's user_profiles row first.
+create or replace function private.lock_food_undo(p_user_id uuid)
 returns void
 language sql
 volatile
 security definer
 set search_path = ''
 as $$
-  select pg_advisory_xact_lock(hashtextextended('food_undo:' || p_user_id || ':' || p_id, 0));
+  select pg_advisory_xact_lock(hashtextextended('food_undo:' || p_user_id, 0));
 $$;
 
-revoke execute on function private.lock_food_undo(uuid, uuid) from public, anon, authenticated, service_role;
+revoke execute on function private.lock_food_undo(uuid) from public, anon, authenticated, service_role;
+
+-- Every id that is the same meal as this one: what it was an undo of, back to the
+-- first, and every copy an undo made of any of those. `union` ends a circle.
+create or replace function private.food_undo_chain(p_user_id uuid, p_id uuid)
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with recursive copies as (
+    select e.id, substr(split_part(e.external_id, ':', 2), 6)::uuid as undid
+      from (select f.id, f.external_id
+              from public.food_log f
+             where f.user_id = p_user_id and f.logged_by_connector
+            union all
+            select d.item_id, d.content #>> '{food_log,0,external_id}'
+              from public.deleted_items d
+             where d.user_id = p_user_id and d.item_kind = 'food') e
+     where e.external_id ~ '^mcp:undo-[0-9a-f]{32}:'
+  ), chain(id) as (
+    select p_id
+    union
+    select case when c.id = h.id then c.undid else c.id end
+      from chain h
+      join copies c on c.id = h.id or c.undid = h.id
+  )
+  select h.id from chain h;
+$$;
+
+revoke execute on function private.food_undo_chain(uuid, uuid) from public, anon, authenticated, service_role;
 
 -- From 20280422110000_deleted_items.sql, plus the undone food entry and the
 -- whole request records.
@@ -208,6 +242,7 @@ declare
   v_table text;
   v_club uuid;
   v_events uuid[];
+  v_same_meal uuid[];
 begin
   perform private.require_recently_deleted();
   if v_tables is null or p_id is null then
@@ -216,7 +251,9 @@ begin
   end if;
   perform 1 from public.user_profiles p where p.id = v_uid for share;
   if p_kind = 'food' then
-    perform private.lock_food_undo(v_uid, p_id);
+    perform private.lock_food_undo(v_uid);
+    -- Read before the entry leaves the trash, which holds what it was an undo of.
+    v_same_meal := array(select private.food_undo_chain(v_uid, p_id));
   end if;
 
   begin
@@ -232,8 +269,7 @@ begin
     -- request_id; a restore on top would count the meal twice.
     if p_kind = 'food' and exists (
       select 1 from public.food_log f
-       where f.user_id = v_uid and f.logged_by_connector
-         and starts_with(f.external_id, 'mcp:undo-' || replace(p_id::text, '-', '') || ':')) then
+       where f.user_id = v_uid and f.id = any(v_same_meal) and f.id <> p_id) then
       raise unique_violation;
     end if;
 
@@ -616,19 +652,19 @@ begin
     v_rows := v_rows || jsonb_build_array(private.mcp_food_entry(v_entries -> v_i, 'entry ' || (v_i + 1), v_slot, true));
   end loop;
 
-  -- The undo of a delete, when the runner has restored that entry since: it is
-  -- back already, so nothing is written. The profile row's lock comes first, as
-  -- in restore_deleted_item, and the gate again after it, for a consent
-  -- withdrawal this waited for.
+  -- The undo of a delete, when that meal is back already, restored or undone:
+  -- nothing is written. The profile row's lock comes first, as in
+  -- restore_deleted_item, and the gate again after it, for a consent withdrawal
+  -- this waited for.
   if v_request ~ '^undo-[0-9a-f]{32}$' then
     v_undone := substr(v_request, 6)::uuid;
     perform 1 from public.user_profiles p where p.id = v_uid for share;
     perform private.mcp_food_write_gate();
-    perform private.lock_food_undo(v_uid, v_undone);
+    perform private.lock_food_undo(v_uid);
     return query
       select private.mcp_food_row(f), true
         from public.food_log f
-       where f.id = v_undone and f.user_id = v_uid;
+       where f.user_id = v_uid and f.id in (select private.food_undo_chain(v_uid, v_undone));
     if found then
       return;
     end if;

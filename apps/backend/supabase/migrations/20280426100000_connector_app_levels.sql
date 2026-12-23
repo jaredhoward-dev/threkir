@@ -121,7 +121,10 @@ begin
    where g.client_id::text = private.request_client_id();
   return coalesce(v_level, 'add');
 exception when undefined_table or undefined_column then
-  return 'add';
+  -- Auth's grants cannot be read, but what the runner set to read-only still holds.
+  return coalesce((
+    select 'read' from private.connector_app_levels l
+     where l.user_id = auth.uid() and l.client_id::text = private.request_client_id() and l.level = 'read'), 'add');
 end;
 $$;
 
