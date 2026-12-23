@@ -1,0 +1,130 @@
+/// What the Recently deleted page decides (issue #1684 P3.7, decisions
+/// § 3213): how one page of the list becomes rows, how long an item has left,
+/// what each answer from the database means, and where focus goes once a row
+/// has gone. The reads and writes are in `recently_deleted_api.ts`.
+import type { MessageKey } from '../i18n/messages';
+
+export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan';
+
+export function parseDeletedItemKind(value: string): DeletedItemKind | null {
+	switch (value) {
+		case 'food':
+		case 'gym_workout':
+		case 'gym_routine':
+		case 'session_plan':
+			return value;
+		default:
+			return null;
+	}
+}
+
+/// A row as `list_deleted_items` returns it. The generated type leaves out
+/// that an item can have no name.
+export interface DeletedItemRow {
+	item_kind: string;
+	item_id: string;
+	name: string | null;
+	deleted_at: string;
+	expires_at: string;
+}
+
+export interface DeletedItem {
+	/// Unique in the list: an id is only unique within its kind.
+	key: string;
+	kind: DeletedItemKind;
+	id: string;
+	name: string | null;
+	deletedAt: string;
+	expiresAt: string;
+}
+
+/// Null for a kind added to the database since this build, which has no name
+/// to show it by. The phone leaves it out too.
+export function asDeletedItem(row: DeletedItemRow): DeletedItem | null {
+	const kind = parseDeletedItemKind(row.item_kind);
+	if (!kind) return null;
+	return {
+		key: `${kind}:${row.item_id}`,
+		kind,
+		id: row.item_id,
+		name: row.name?.trim() || null,
+		deletedAt: row.deleted_at,
+		expiresAt: row.expires_at,
+	};
+}
+
+export const DELETED_ITEMS_PAGE_SIZE = 20;
+
+export interface DeletedItemsPage {
+	items: DeletedItem[];
+	/// `deleted_at` of the last row, exactly as the server wrote it: a `Date`
+	/// drops the microseconds, and the next page would then start with a row
+	/// already shown or miss one. Counted over every row sent, shown or not, so
+	/// what lies past one left out can be reached. Null when there is no more.
+	before: string | null;
+}
+
+export function deletedItemsPage(rows: readonly DeletedItemRow[], pageSize: number): DeletedItemsPage {
+	return {
+		items: rows.map(asDeletedItem).filter((i) => i !== null),
+		before: rows.length < pageSize ? null : (rows.at(-1)?.deleted_at ?? null),
+	};
+}
+
+export const DELETED_ITEM_KIND_KEYS = {
+	food: 'recentlyDeleted.kindFood',
+	gym_workout: 'recentlyDeleted.kindWorkout',
+	gym_routine: 'recentlyDeleted.kindRoutine',
+	session_plan: 'recentlyDeleted.kindSessionPlan',
+} as const satisfies Record<DeletedItemKind, MessageKey>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/// Whole days left, rounded up so an item deleted a moment ago has 28; 0 in
+/// the last 24 hours, which the copy calls less than a day. The phone counts
+/// the same way.
+export function daysLeft(expiresAt: string, now: number): number {
+	const ms = Date.parse(expiresAt) - now;
+	return ms < DAY_MS ? 0 : Math.ceil(ms / DAY_MS);
+}
+
+export type RestoreResult = 'restored' | 'already_restored' | 'conflict' | 'not_found';
+
+/// Null for an answer this build does not know, which the page reports as a
+/// failure rather than guessing that the item is back.
+export function parseRestoreResult(value: unknown): RestoreResult | null {
+	switch (value) {
+		case 'restored':
+		case 'already_restored':
+		case 'conflict':
+		case 'not_found':
+			return value;
+		default:
+			return null;
+	}
+}
+
+/// What to say about a restore, and whether the item is still in the trash.
+export const RESTORE_RESULTS = {
+	restored: { key: 'recentlyDeleted.restored', tone: 'success', leaves: true },
+	already_restored: { key: 'recentlyDeleted.alreadyRestored', tone: 'success', leaves: true },
+	conflict: { key: 'recentlyDeleted.conflict', tone: 'error', leaves: false },
+	not_found: { key: 'recentlyDeleted.restoreGone', tone: 'info', leaves: true },
+} as const satisfies Record<
+	RestoreResult,
+	{ key: MessageKey; tone: 'success' | 'info' | 'error'; leaves: boolean }
+>;
+
+/// SQLSTATE 0A000 — every function of the trash refuses with it while the
+/// `recently_deleted` switch is off for the caller.
+export function isRecentlyDeletedOff(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '0A000';
+}
+
+/// The row that takes focus when `removed` leaves the list: the one that moves
+/// into its place, else the one before it, else none.
+export function rowAfterRemoval(keys: readonly string[], removed: string): string | null {
+	const at = keys.indexOf(removed);
+	if (at < 0) return null;
+	return keys[at + 1] ?? keys[at - 1] ?? null;
+}

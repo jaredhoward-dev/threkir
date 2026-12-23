@@ -2,6 +2,7 @@
 	import { dropSessionResumeCheckin } from '#lib/social/session_resume_store.ts';
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
+	import { recentlyDeletedEnabled } from '#lib/settings/recently_deleted_api.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -206,6 +207,11 @@
 		newEmail = '';
 		emailChangeError = null;
 	}
+
+	let deletedEnabled = $state(false);
+	onMount(async () => {
+		deletedEnabled = await recentlyDeletedEnabled();
+	});
 
 	onMount(async () => {
 		// `auth.svelte.ts` flips loading=false before the async fetchUser
@@ -1315,6 +1321,16 @@
 			</span>
 			<span class="material-symbols" aria-hidden="true">chevron_right</span>
 		</a>
+		{#if deletedEnabled}
+			<a class="data-row" href="/settings/account/deleted" data-testid="your-data-deleted">
+				<span class="material-symbols" aria-hidden="true">delete</span>
+				<span class="data-row-text">
+					<strong>{m('recentlyDeleted.title')}</strong>
+					<span>{m('recentlyDeleted.subtitle')}</span>
+				</span>
+				<span class="material-symbols" aria-hidden="true">chevron_right</span>
+			</a>
+		{/if}
 	</section>
 
 	<section class="card" id="ai-consent" data-testid="ai-consent">

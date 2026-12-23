@@ -306,8 +306,7 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'deleted_items.item_kind',
-		clients: [],
-		note: 'the trash (migration 20280422110000, decisions § 3202): no client names a kind until the Recently deleted screens and the deletes that use them land (issue #1684 P3.7 to P3.10), and each of those registers its rail here.',
+		clients: [{ file: 'apps/web/src/lib/settings/recently_deleted.ts', decl: 'DeletedItemKind', shape: 'union' }],
 	},
 	{
 		tableColumn: 'deletion_audit_log.result',

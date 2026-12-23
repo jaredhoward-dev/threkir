@@ -1,0 +1,123 @@
+// What the Recently deleted page decides, and that nothing offers it while its
+// switch is off. Invocation:
+//   npx tsx --test src/lib/settings/recently_deleted.test.ts
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { insideIfBranch } from '../core/svelte_if_guard';
+import { en } from '../i18n/locales/en';
+import {
+	DELETED_ITEM_KIND_KEYS,
+	RESTORE_RESULTS,
+	daysLeft,
+	deletedItemsPage,
+	isRecentlyDeletedOff,
+	parseRestoreResult,
+	rowAfterRemoval,
+	type DeletedItemRow,
+} from './recently_deleted';
+
+const MIGRATION = readFileSync(
+	resolve('../backend/supabase/migrations/20280422110000_deleted_items.sql'),
+	'utf8',
+);
+
+function row(over: Partial<DeletedItemRow> = {}): DeletedItemRow {
+	return {
+		item_kind: 'food',
+		item_id: '11111111-1111-4111-8111-111111111111',
+		name: 'Porridge',
+		deleted_at: '2026-12-21T10:00:00.123456+00:00',
+		expires_at: '2027-01-18T10:00:00.123456+00:00',
+		...over,
+	};
+}
+
+test('a full page hands on the last deleted_at untouched, and a short page ends the list', () => {
+	const rows = [row(), row({ item_kind: 'gym_workout', deleted_at: '2026-12-20T10:00:00.654321+00:00' })];
+	assert.equal(deletedItemsPage(rows, 2).before, '2026-12-20T10:00:00.654321+00:00');
+	assert.equal(deletedItemsPage(rows, 3).before, null);
+	assert.equal(deletedItemsPage([], 3).before, null);
+});
+
+test('two kinds sharing an id are two rows', () => {
+	const { items } = deletedItemsPage([row(), row({ item_kind: 'gym_workout' })], 20);
+	assert.equal(new Set(items.map((i) => i.key)).size, 2);
+});
+
+test('a blank name reads as no name', () => {
+	const { items } = deletedItemsPage([row({ name: '  ' }), row({ name: null }), row({ name: ' Oats ' })], 20);
+	assert.deepEqual(items.map((i) => i.name), [null, null, 'Oats']);
+});
+
+test('a kind this build does not know is left out, and the page after it can still be read', () => {
+	const page = deletedItemsPage([row(), row({ item_kind: 'run', deleted_at: '2026-12-01T10:00:00.5+00:00' })], 2);
+	assert.deepEqual(page.items.map((i) => i.kind), ['food']);
+	assert.equal(page.before, '2026-12-01T10:00:00.5+00:00');
+});
+
+test('days left: 28 just after deleting, rounded up, and 0 inside the last day', () => {
+	const expires = '2027-01-18T10:00:00.000Z';
+	const at = (msBefore: number) => Date.parse(expires) - msBefore;
+	const HOUR = 60 * 60 * 1000;
+	assert.equal(daysLeft(expires, at(28 * 24 * HOUR - 5000)), 28);
+	assert.equal(daysLeft(expires, at(25 * HOUR)), 2);
+	assert.equal(daysLeft(expires, at(24 * HOUR)), 1);
+	assert.equal(daysLeft(expires, at(24 * HOUR - 1)), 0);
+	assert.equal(daysLeft(expires, at(-HOUR)), 0);
+});
+
+test('the page says something about every answer restore_deleted_item can give', () => {
+	const from = MIGRATION.indexOf('function public.restore_deleted_item(');
+	const body = MIGRATION.slice(from, MIGRATION.indexOf('function public.list_deleted_items(', from));
+	const answers = new Set(
+		[...body.matchAll(/^\s*return (.+);$/gm)].flatMap(([, expr]) =>
+			[...expr.matchAll(/(?:^|then |else )'([a-z_]+)'/g)].map((m) => m[1]),
+		),
+	);
+	assert.deepEqual([...answers].sort(), Object.keys(RESTORE_RESULTS).sort());
+	for (const answer of answers) assert.equal(parseRestoreResult(answer), answer);
+	assert.equal(parseRestoreResult('later'), null);
+	assert.equal(parseRestoreResult(null), null);
+});
+
+test('only a conflict leaves the item in the list, because only then is it still in the trash', () => {
+	const staying = Object.entries(RESTORE_RESULTS).filter(([, r]) => !r.leaves).map(([k]) => k);
+	assert.deepEqual(staying, ['conflict']);
+});
+
+test('off is the switch refusing, and no other failure', () => {
+	assert.match(MIGRATION, /is not switched on' using errcode = 'feature_not_supported'/);
+	assert.equal(isRecentlyDeletedOff({ code: '0A000' }), true);
+	for (const e of [{ code: '42501' }, new TypeError('Failed to fetch'), null, undefined, '0A000']) {
+		assert.equal(isRecentlyDeletedOff(e), false);
+	}
+});
+
+test('focus goes to the row that takes the removed one’s place, else the one before, else none', () => {
+	assert.equal(rowAfterRemoval(['a', 'b', 'c'], 'b'), 'c');
+	assert.equal(rowAfterRemoval(['a', 'b', 'c'], 'c'), 'b');
+	assert.equal(rowAfterRemoval(['a'], 'a'), null);
+	assert.equal(rowAfterRemoval(['a'], 'z'), null);
+});
+
+test('the copy gives the period the database keeps', () => {
+	const days = MIGRATION.match(/deleted_item_lifetime\(\)[\s\S]*?interval '(\d+) days'/)?.[1];
+	assert.ok(days);
+	assert.match(en['recentlyDeleted.emptyBody'], new RegExp(`\\b${days} days\\b`));
+	for (const key of Object.values(DELETED_ITEM_KIND_KEYS)) assert.ok(en[key]);
+});
+
+test('the only way in is the Account row, and it stays hidden until the switch is known to be on', () => {
+	const account = readFileSync(resolve('src/routes/settings/account/+page.svelte'), 'utf8');
+	assert.match(account, /let deletedEnabled = \$state\(false\);/);
+	const template = account.slice(account.lastIndexOf('</script>'));
+	const links = [...template.matchAll(/\/settings\/account\/deleted/g)];
+	assert.equal(links.length, 1);
+	assert.ok(insideIfBranch(template, 'deletedEnabled')(links[0].index));
+	for (const file of ['src/routes/settings/+layout.svelte', 'src/lib/settings/settings_search.ts']) {
+		assert.doesNotMatch(readFileSync(resolve(file), 'utf8'), /account\/deleted/, file);
+	}
+});
