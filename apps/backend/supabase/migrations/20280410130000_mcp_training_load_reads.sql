@@ -47,7 +47,7 @@ $$;
 
 revoke execute on function private.mcp_training_load_read_enabled() from public, anon, authenticated;
 
--- As 20280410100000, plus training_load_read.
+-- As 20280410105000, plus training_load_read.
 create or replace function public.mcp_tool_flags()
 returns jsonb
 language sql
@@ -244,6 +244,7 @@ declare
   v_load jsonb;
   v_now jsonb;
   v_back_after_break boolean;
+  v_left_out boolean;
 begin
   if not private.health_data_consented(v_uid) then
     raise exception 'Turn on health data consent in Threkir to share readiness and training load.'
@@ -312,6 +313,12 @@ begin
        limit 2
     ) q;
 
+  v_left_out := exists (
+    select 1 from public.runs r
+     where r.user_id = v_uid
+       and r.started_at >= v_since
+       and private.mcp_source_hidden(r.source));
+
   return jsonb_build_object(
     'time_zone', v_prefs ->> 'time_zone',
     'now', v_now,
@@ -319,12 +326,9 @@ begin
       select jsonb_agg(v_load -> 'points' -> (89 - 7 * n) order by n) from generate_series(1, 12) n) end,
     'uses_heart_rate', v_load -> 'uses_heart_rate',
     'gym_included', v_gym,
-    'returning_after_a_break', v_back_after_break,
-    'activities_left_out', exists (
-      select 1 from public.runs r
-       where r.user_id = v_uid
-         and r.started_at >= v_since
-         and private.mcp_source_hidden(r.source)));
+    -- Unknown once anything is left out: a hidden run could fill the gap.
+    'returning_after_a_break', case when not v_left_out then v_back_after_break end,
+    'activities_left_out', v_left_out);
 end;
 $$;
 

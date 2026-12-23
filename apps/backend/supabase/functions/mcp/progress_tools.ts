@@ -21,7 +21,7 @@ export type TrainingLoadRow = {
   weeks_before: LoadPoint[];
   uses_heart_rate: boolean;
   gym_included: boolean;
-  returning_after_a_break: boolean;
+  returning_after_a_break: boolean | null;
   activities_left_out: boolean;
 };
 
@@ -195,14 +195,19 @@ export function registerProgressTools(
     {
       title: 'Readiness and training load',
       description:
-        'The runner\'s readiness and training load today, as their Threkir dashboard works them out. "readiness" is a score from 0 to 100 with a band (low, moderate or high) and the reason; it comes from training load alone, not from sleep or how they feel. "training_load" holds "fitness" (the average daily load of about the last six weeks), "fatigue" (of about the last week) and "form" (fitness minus fatigue: below zero is tired, above is rested); the dashboard shows them as whole numbers. "weeks_before" has the same three figures 1 to 12 weeks earlier, newest first. "based_on" says what the load is worked out from; heart rate itself is never shown. When "returning_after_a_break" is true the runner has just come back after four weeks or more off: high form then means lost fitness, so suggest building up gently rather than a hard session. When "figures_may_differ" is true, say so. These are training estimates, not medical advice. Needs the runner\'s health data consent in Threkir. Both figures are null when there is nothing to work from yet.',
+        'The runner\'s readiness and training load today, as their Threkir dashboard works them out. "readiness" is a score from 0 to 100 with a band (low, moderate or high) and the reason; it comes from training load alone, not from sleep or how they feel. "training_load" holds "fitness" (the average daily load of about the last six weeks), "fatigue" (of about the last week) and "form" (fitness minus fatigue: below zero is tired, above is rested); the dashboard shows them as whole numbers. "weeks_before" has the same three figures 1 to 12 weeks earlier, newest first. "based_on" says what the load is worked out from; heart rate itself is never shown. When "returning_after_a_break" is true the runner has just come back after four weeks or more off: high form then means lost fitness, so suggest building up gently rather than a hard session. Null means Threkir cannot tell, because some activities are not shared with connected apps: do not say either way. When "figures_may_differ" is true, say so. These are training estimates, not medical advice. Needs the runner\'s health data consent in Threkir. Both figures are null when there is nothing to work from yet.',
       inputSchema: fromJsonSchema<Record<string, never>>(NO_INPUT),
       annotations: READ_ONLY,
     },
     (_args, ctx) =>
       answer(
         async () => trainingLoadView(await deps.trainingLoad(tokenOf(ctx.http?.authInfo)), now()),
-        (b) => (b.training_load === null ? 'No training load yet: there is no recent activity to work it out from.' : null),
+        (b) =>
+          b.training_load !== null
+            ? null
+            : b.figures_may_differ
+              ? 'No training load to show: none of the runner\'s recent activities can be shared with connected apps. Their Threkir dashboard has the figures.'
+              : 'No training load yet: there is no recent activity to work it out from.',
       ),
   );
 

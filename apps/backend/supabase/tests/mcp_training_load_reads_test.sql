@@ -18,7 +18,7 @@
 -- The load formula itself is held to the dashboard's in
 -- training_load_vectors_test.sql.
 begin;
-select plan(34);
+select plan(35);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -161,6 +161,8 @@ reset role;
 select is((select v -> 'now' from mcptl where k = 'load_hidden'), (select v -> 'now' from mcptl where k = 'load_no_gym'),
   'a hidden activity does not move the load');
 select is((select v -> 'activities_left_out' from mcptl where k = 'load_hidden'), 'true'::jsonb, 'and the reply says one was left out');
+select is((select array_agg(v -> 'returning_after_a_break' order by k) from mcptl where k in ('load', 'load_hidden')), array['false', 'null']::jsonb[],
+  'and a break is neither claimed nor denied, since a hidden run could fill it');
 select is((select array[v -> 'best_streak_days', v -> 'activities_left_out'] from mcptl where k = 'badges_hidden'), array['3', 'true']::jsonb[],
   'nor the streak, which says so too');
 select is((select v -> 'withheld_badges' from mcptl where k = 'badges_hidden'), '1'::jsonb, 'the half marathon badge rests on it and is only counted');

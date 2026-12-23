@@ -246,6 +246,13 @@ Deno.test('a new runner is told there is nothing yet, not given a zero', async (
   assertEquals('notice' in challenges.structuredContent, false);
 });
 
+Deno.test('a runner whose activities are all hidden is not told there are none', async () => {
+  const load = await call({ load: { ...EMPTY_LOAD, activities_left_out: true, returning_after_a_break: null } }, 'get_training_load');
+  assertEquals([load.structuredContent.training_load, load.structuredContent.returning_after_a_break], [null, null]);
+  assertStringIncludes(load.content[0].text, 'none of the runner\'s recent activities can be shared');
+  assertEquals(load.content[0].text.includes('there is no recent activity'), false);
+});
+
 Deno.test('a refusal the database raised is given in its own words, with no figures', async () => {
   const consent = new TrainingWriteError('MCPF1', 'Turn on health data consent in Threkir to share readiness and training load.');
   const refused = await call({ fails: consent }, 'get_training_load');
