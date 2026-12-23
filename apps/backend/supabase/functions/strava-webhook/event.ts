@@ -48,8 +48,10 @@ export type CaptureFailure = (
 /// Past the platform's 400 s limit on a function's wall clock, so the worker
 /// never starts on an event this function is still working on.
 export const JOB_HOLD_MS = 10 * 60_000;
-/// The worker spaces its own attempts, fifteen minutes apart when throttled.
 export const HANDOVER_DELAY_MS = 30_000;
+/// Lockstep with StravaEventMaxAttempts in the worker, whose growing waits
+/// between that many attempts span more than a day.
+export const STRAVA_EVENT_MAX_ATTEMPTS = 12;
 
 /// Queue a `strava_event` job due in `delayMs`. Null when it was not queued.
 export async function queueStravaEvent(
@@ -59,7 +61,12 @@ export async function queueStravaEvent(
 ): Promise<number | null> {
 	const { data, error } = await supabase
 		.from('jobs')
-		.insert({ kind: 'strava_event', payload, scheduled_at: new Date(Date.now() + delayMs).toISOString() })
+		.insert({
+			kind: 'strava_event',
+			payload,
+			scheduled_at: new Date(Date.now() + delayMs).toISOString(),
+			max_attempts: STRAVA_EVENT_MAX_ATTEMPTS,
+		})
 		.select('id')
 		.single();
 	if (error || !data) {

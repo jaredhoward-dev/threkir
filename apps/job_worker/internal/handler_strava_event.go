@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -34,19 +35,67 @@ import (
 //     non-200; we'd rather drop the event than have it bounce.
 //   - Activity already imported → finish_job(done), unless an earlier
 //     attempt left the run owed its track, which is then fetched.
-//   - Strava 429 / 5xx on the activity fetch → defer + retry. The
-//     `webhook_events` dedupe row is rolled back so the next
-//     attempt isn't suppressed. A 429 waits StravaReadLimitWindow, so
-//     the attempt budget outlasts the limit's window.
+//   - Strava 429 / 5xx on the activity fetch → defer + retry, and the
+//     `webhook_events` dedupe row is rolled back.
 //   - Activity is a Ride / sport we don't surface → finish_job(done).
 //   - Token-refresh failures + ingest failures bubble through the
 //     classifier; 5xx defers, 4xx + parse errors fail permanent.
+//   - Every deferral waits stravaRetryDelay, growing with the attempt: the
+//     receiver has already answered Strava 200, so this job is the only
+//     copy of the event and has to outlast an outage or a spent daily
+//     limit (decisions § 3171).
 //
 // The activity-fetch happens after the dedupe insert is committed so
 // the worker can rely on at-most-once ingest semantics — a parallel
 // re-claim of the same job (process restart mid-run) sees the
 // dedupe row and exits cleanly.
 func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
+	err := w.processStravaEvent(ctx, job)
+	if err == nil || !stravaRetryable(err) {
+		return err
+	}
+	throttled := false
+	var hErr *HTTPError
+	if errors.As(err, &hErr) {
+		throttled = hErr.StatusCode == http.StatusTooManyRequests
+	} else if !isTransient(err) {
+		err = &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: err.Error()}
+	}
+	return &RetryAfterError{Err: err, After: stravaRetryDelay(int(job.Attempts), throttled)}
+}
+
+// StravaEventMaxAttempts is stamped on the job by both receivers
+// (SupabaseClient.EnqueueStravaEvent and STRAVA_EVENT_MAX_ATTEMPTS in the
+// Edge Function's strava-webhook/event.ts): one more than the waits below.
+const StravaEventMaxAttempts = 12
+
+// stravaRetryDelays is the wait after each failed attempt, 31 h 51 min in
+// all. Strava's daily read limit resets at midnight UTC, so a job that spans
+// more than 24 hours always gets an attempt on the other side of a reset.
+var stravaRetryDelays = [StravaEventMaxAttempts - 1]time.Duration{
+	time.Minute, 5 * time.Minute, 15 * time.Minute, 30 * time.Minute,
+	time.Hour, 2 * time.Hour, 4 * time.Hour,
+	6 * time.Hour, 6 * time.Hour, 6 * time.Hour, 6 * time.Hour,
+}
+
+// stravaRetryDelay is the wait before the attempt after `attempt` (counted
+// from 1). A throttled request cannot succeed before the window ends.
+func stravaRetryDelay(attempt int, throttled bool) time.Duration {
+	delay := stravaRetryDelays[min(max(attempt, 1), len(stravaRetryDelays))-1]
+	if throttled {
+		return max(delay, StravaReadLimitWindow)
+	}
+	return delay
+}
+
+// stravaRetryable is isTransient plus every request that got no answer at
+// all: isTransient knows those only by a list of messages.
+func stravaRetryable(err error) bool {
+	var noAnswer *url.Error
+	return isTransient(err) || errors.As(err, &noAnswer)
+}
+
+func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
 	var p StravaEventPayload
 	if err := json.Unmarshal(job.Payload, &p); err != nil {
 		return fmt.Errorf("strava_event: bad payload: %w", err)
@@ -148,9 +197,6 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	}
 	switch result.Status {
 	case StravaFetchRateLimited, StravaFetchTransient:
-		// Roll back the dedupe row so the next retry reopens the
-		// gate. Without this the retried event would 23505 on the
-		// webhook side and silently skip the activity.
 		// Transient covers Strava 5xx + network-layer failures —
 		// audit/strava H5. Pre-fix every non-2xx-non-429/503
 		// silently dropped the user's activity on a Strava outage.
@@ -162,13 +208,7 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		if result.Status == StravaFetchTransient {
 			return &HTTPError{StatusCode: 503, Body: "strava transient (5xx/network)"}
 		}
-		// Retried at the default 30 s, the job's five attempts were spent in
-		// two minutes of a limit that stays shut for up to fifteen, and an
-		// update lost that way leaves its run too open.
-		return &RetryAfterError{
-			Err:   &HTTPError{StatusCode: 503, Body: "strava rate-limited"},
-			After: StravaReadLimitWindow,
-		}
+		return &HTTPError{StatusCode: http.StatusTooManyRequests, Body: "strava rate-limited"}
 	case StravaFetchNotFound:
 		if refreshFailedForNow != nil {
 			// The refusal may be the expired token's, not the activity's:
@@ -262,8 +302,8 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 // stravaRefreshFailureForNow is nil when a failed token refresh means the
 // grant is dead (a 4xx that is not a throttle or a timeout, as the refresh
 // sweep reads it), and otherwise the transient error a job returns to be
-// retried: a throttle waits out Strava's rate-limit window. The upstream
-// body is left out of the error, which is stored on the job.
+// retried. The upstream body is left out of the error, which is stored on the
+// job.
 func stravaRefreshFailureForNow(refreshErr error) error {
 	status := http.StatusServiceUnavailable
 	var hErr *HTTPError
@@ -275,11 +315,7 @@ func stravaRefreshFailureForNow(refreshErr error) error {
 			status = hErr.StatusCode
 		}
 	}
-	failure := &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
-	if status == http.StatusTooManyRequests {
-		return &RetryAfterError{Err: failure, After: StravaReadLimitWindow}
-	}
-	return failure
+	return &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
 }
 
 // narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records
@@ -361,7 +397,7 @@ const StravaReadLimitWindow = 15 * time.Minute
 // which the runner's next sync reads (strava_tracks_owed, decisions § 3018).
 func (w *Worker) storeStravaTrack(ctx context.Context, accessToken string, activityID int64, runID, userID, activityType, startedAt string) error {
 	fail := func(step string, err error) error {
-		if isTransient(err) {
+		if stravaRetryable(err) {
 			return fmt.Errorf("strava_event: %s: %w", step, err)
 		}
 		w.Log.Warn("strava_event: track still owed", "step", step, "err", err, "run_id", runID)

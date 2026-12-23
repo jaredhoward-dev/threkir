@@ -16,9 +16,17 @@ import (
 // fakeEnqueuer records every enqueue call. The default `id` is 1;
 // scripted errors return without recording.
 type fakeEnqueuer struct {
-	mu    sync.Mutex
-	calls []StravaEventPayload
-	err   error
+	mu        sync.Mutex
+	calls     []StravaEventPayload
+	takenBack []int64
+	err       error
+}
+
+func (f *fakeEnqueuer) TakeBackJob(_ context.Context, jobID int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.takenBack = append(f.takenBack, jobID)
+	return nil
 }
 
 func (f *fakeEnqueuer) EnqueueStravaEvent(_ context.Context, p StravaEventPayload) (int64, error) {
@@ -346,8 +354,9 @@ func TestServer_PostDedupesOnSecondInsert(t *testing.T) {
 	if resp2.StatusCode != 200 {
 		t.Fatalf("dedupe second post should still 200; got %d", resp2.StatusCode)
 	}
-	if len(enqueuer.calls) != 1 {
-		t.Fatalf("dedupe should keep enqueue count at 1; got %d", len(enqueuer.calls))
+	if len(enqueuer.calls) != 2 || len(enqueuer.takenBack) != 1 || enqueuer.takenBack[0] != 2 {
+		t.Fatalf("the duplicate must take back its own job and leave the first; enqueued=%d taken back=%v",
+			len(enqueuer.calls), enqueuer.takenBack)
 	}
 	respBody, _ := io.ReadAll(resp2.Body)
 	if !strings.Contains(string(respBody), "duplicate_event") {
@@ -437,6 +446,35 @@ func TestServer_PostEnqueueErrorReturns500(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != 500 {
 		t.Fatalf("status=%d, want 500 (Strava retries)", resp.StatusCode)
+	}
+	if len(events.seen) != 0 {
+		t.Fatalf("an event that was not queued must reserve nothing; got %v", events.seen)
+	}
+
+	enqueuer.err = nil
+	if status, _ := postStrava(t, base, body); status != 200 {
+		t.Fatalf("redelivery status=%d, want 200", status)
+	}
+	if len(enqueuer.calls) != 1 || len(enqueuer.takenBack) != 0 {
+		t.Fatalf("the redelivery must be queued, not skipped as a duplicate; enqueued=%d taken back=%v",
+			len(enqueuer.calls), enqueuer.takenBack)
+	}
+}
+
+func TestServer_PostQueuedEventIsAcknowledgedWhenItsDedupeRowCannotBeWritten(t *testing.T) {
+	enqueuer := &fakeEnqueuer{}
+	events := newFakeWebhookEvents()
+	events.err = errFake
+	srv := &Server{
+		WebhookSecret: "url-secret-32-chars-long-deadbeef", VerifyToken: "verify-tok",
+		Enqueuer: enqueuer, WebhookEvents: events,
+	}
+	base, teardown := newTestServer(t, srv)
+	defer teardown()
+	status, _ := postStrava(t, base, `{"object_type":"activity","object_id":1,"aspect_type":"update","owner_id":1,"event_time":`+
+		jsonInt(time.Now().Unix())+`}`)
+	if status != 200 || len(enqueuer.calls) != 1 || len(enqueuer.takenBack) != 0 {
+		t.Fatalf("status=%d enqueued=%d taken back=%v, want 200 with the job kept", status, len(enqueuer.calls), enqueuer.takenBack)
 	}
 }
 
@@ -645,19 +683,20 @@ func TestServer_PostEnqueuesAthleteDeauthorization(t *testing.T) {
 	}
 }
 
-func TestServer_PostDeauthorizationAlways200s(t *testing.T) {
+func TestServer_PostDeauthorizationIsRefusedOnlyWhenItCannotBeQueued(t *testing.T) {
 	stale := time.Now().Add(-30 * 24 * time.Hour).Unix()
 	cases := []struct {
 		name     string
 		body     string
 		enqueErr error
+		want     int
 	}{
 		{"stale", `{"aspect_type":"update","event_time":` + jsonInt(stale) +
-			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, nil},
+			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, nil, 200},
 		{"no owner", `{"aspect_type":"update","event_time":` + jsonInt(time.Now().Unix()) +
-			`,"object_id":1,"object_type":"athlete","updates":{"authorized":"false"}}`, nil},
+			`,"object_id":1,"object_type":"athlete","updates":{"authorized":"false"}}`, nil, 200},
 		{"enqueue fails", `{"aspect_type":"update","event_time":` + jsonInt(time.Now().Unix()) +
-			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, fmt.Errorf("db down")},
+			`,"object_id":1,"object_type":"athlete","owner_id":1,"updates":{"authorized":"false"}}`, fmt.Errorf("db down"), 500},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -669,8 +708,8 @@ func TestServer_PostDeauthorizationAlways200s(t *testing.T) {
 			base, teardown := newTestServer(t, srv)
 			defer teardown()
 			status, _ := postStrava(t, base, tc.body)
-			if status != 200 {
-				t.Fatalf("status=%d, want 200", status)
+			if status != tc.want {
+				t.Fatalf("status=%d, want %d", status, tc.want)
 			}
 			if len(enqueuer.calls) != 0 {
 				t.Errorf("nothing should have been enqueued; got %d", len(enqueuer.calls))

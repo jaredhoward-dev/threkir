@@ -1441,7 +1441,7 @@ func (c *SupabaseClient) DeleteWebhookEvent(ctx context.Context, provider, event
 
 // EnqueueStravaEvent inserts a `kind='strava_event'` job row with
 // the webhook payload. Called by the stravahook HTTP endpoint after
-// validation + dedupe. The CHECK constraint on `jobs.kind`
+// validation and before the dedupe row (decisions § 3171). The CHECK constraint on `jobs.kind`
 // (`20260823_001_jobs_kind_allowlist_strava_event.sql`) gates the
 // insert; an out-of-allowlist kind would 23514 here.
 //
@@ -1452,8 +1452,9 @@ func (c *SupabaseClient) DeleteWebhookEvent(ctx context.Context, provider, event
 // across them.
 func (c *SupabaseClient) EnqueueStravaEvent(ctx context.Context, payload map[string]any) (int64, error) {
 	body, err := json.Marshal(map[string]any{
-		"kind":    "strava_event",
-		"payload": payload,
+		"kind":         "strava_event",
+		"payload":      payload,
+		"max_attempts": StravaEventMaxAttempts,
 	})
 	if err != nil {
 		return 0, err
@@ -1479,6 +1480,22 @@ func (c *SupabaseClient) EnqueueStravaEvent(ctx context.Context, payload map[str
 		return 0, errors.New("enqueue strava_event: no row returned")
 	}
 	return rows[0].ID, nil
+}
+
+// TakeBackJob deletes a job no worker has claimed yet. One already claimed is
+// left to run.
+func (c *SupabaseClient) TakeBackJob(ctx context.Context, jobID int64) error {
+	q := url.Values{}
+	q.Set("id", "eq."+strconv.FormatInt(jobID, 10))
+	q.Set("status", "eq.queued")
+	u := c.BaseURL + "/rest/v1/" + schema.TableJobs + "?" + q.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Prefer", "return=minimal")
+	_, err = c.do(ctx, req)
+	return err
 }
 
 // CheckRateLimitTiered consults the `check_rate_limit_tiered`

@@ -6,7 +6,13 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
-import { HANDOVER_DELAY_MS, handleStravaActivityEvent, JOB_HOLD_MS, type StravaActivityEvent } from './event.ts';
+import {
+	HANDOVER_DELAY_MS,
+	handleStravaActivityEvent,
+	JOB_HOLD_MS,
+	STRAVA_EVENT_MAX_ATTEMPTS,
+	type StravaActivityEvent,
+} from './event.ts';
 
 type Row = Record<string, unknown>;
 type Failure = { code: string; message: string };
@@ -131,6 +137,7 @@ function assertHandedOver(db: FakeDb, event: StravaActivityEvent, label = ''): v
 	assertEquals(db.tables.jobs.length, 1, `${label}: exactly one job waits`);
 	const [job] = db.tables.jobs;
 	assertEquals([job.kind, job.status, job.payload], ['strava_event', 'queued', event], label);
+	assertEquals(job.max_attempts, STRAVA_EVENT_MAX_ATTEMPTS, label);
 	const due = new Date(job.scheduled_at as string).getTime() - Date.now();
 	assert(due <= HANDOVER_DELAY_MS, `${label}: due now, not when the hold ends (${due} ms)`);
 }

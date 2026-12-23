@@ -47,6 +47,10 @@ func (e *stravaJobEnqueuer) EnqueueStravaEvent(ctx context.Context, p stravahook
 	})
 }
 
+func (e *stravaJobEnqueuer) TakeBackJob(ctx context.Context, jobID int64) error {
+	return e.client.TakeBackJob(ctx, jobID)
+}
+
 // dataexportBackend adapts SupabaseClient to dataexport.Backend.
 // Same reasoning as stravaJobEnqueuer — the leaf package keeps its
 // own types so tests don't import `internal`; this adapter is the
