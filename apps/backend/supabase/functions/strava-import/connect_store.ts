@@ -54,14 +54,18 @@ export async function storeStravaLink(
 
 	// `sync_cursor` is cleared because a connect starts a fresh 90-day walk: a
 	// resume point left by the previous connection describes a window of a
-	// possibly different athlete's list.
+	// possibly different athlete's list. The tokens must still be there: a
+	// disconnect may have dropped them since the last step.
 	const { data: live, error: liveErr } = await supabase.from('integrations').update({
 		external_id: athleteId,
 		scope: tokens.scope ?? '',
 		sync_cursor: null,
 		disconnected_at: null,
 		disconnected_reason: null,
-	}).eq('user_id', userId).eq('provider', 'strava').select('id');
+	}).eq('user_id', userId)
+		.eq('provider', 'strava')
+		.not('access_token_secret_id', 'is', null)
+		.select('id');
 	if (!liveErr && live?.length === 1) return 'ok';
 
 	await dropParkedTokens(admin, userId);

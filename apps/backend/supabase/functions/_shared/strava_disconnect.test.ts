@@ -1,5 +1,6 @@
-/// Strava deauthorization: the webhook's athlete-revoked event and the
-/// user-initiated Disconnect share one local teardown.
+/// The user-initiated Disconnect's teardown and the webhook's athlete-revoked
+/// event. What the event cuts is decided in the database
+/// (tests/disconnect_deauthorized_athlete_test.sql).
 ///
 /// Run with:
 ///   cd apps/backend && deno test supabase/functions/_shared/strava_disconnect.test.ts
@@ -18,9 +19,8 @@ type Filter = [string, string, unknown];
 type FromCall = { kind: 'select' | 'update'; payload?: Record<string, unknown>; filters: Filter[] };
 
 function makeMock(opts: {
-	linked?: Array<{ user_id: string; updated_at?: string }>;
-	lookupError?: boolean;
-	rpcErrorFor?: string;
+	outcomes?: string[];
+	rpcError?: boolean;
 	updateError?: boolean;
 } = {}) {
 	const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
@@ -47,9 +47,7 @@ function makeMock(opts: {
 		b.then = (onF: (v: unknown) => unknown, onR?: (e: unknown) => unknown) => {
 			const result = call.kind === 'update'
 				? { error: opts.updateError ? { code: '42501' } : null }
-				: opts.lookupError
-				? { data: null, error: { code: '57014' } }
-				: { data: opts.linked ?? [], error: null };
+				: { data: [], error: null };
 			return Promise.resolve(result).then(onF, onR);
 		};
 		return b;
@@ -59,8 +57,8 @@ function makeMock(opts: {
 		from: () => builder(),
 		rpc: (name: string, args: Record<string, unknown>) => {
 			rpcCalls.push({ name, args });
-			const failed = opts.rpcErrorFor !== undefined && args.p_user_id === opts.rpcErrorFor;
-			return Promise.resolve({ data: null, error: failed ? { code: 'P0001' } : null });
+			const data = (opts.outcomes ?? []).map((outcome, i) => ({ user_id: `u${i}`, outcome, updated_at: null }));
+			return Promise.resolve(opts.rpcError ? { data: null, error: { code: '57014' } } : { data, error: null });
 		},
 	} as unknown as DbClient;
 
@@ -87,21 +85,21 @@ Deno.test('isAthleteDeauthorization matches only the athlete authorized=false up
 
 Deno.test('disconnectStravaLocally drops the vault tokens, then stamps the row with the reason', async () => {
 	const { supabase, rpcCalls, fromCalls } = makeMock();
-	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'athlete_deauthorized'), 'ok');
+	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'ok');
 	assertEquals(rpcCalls, [
 		{ name: 'delete_user_provider_secrets', args: { p_user_id: 'u1', p_provider: 'strava' } },
 	]);
 	assertEquals(fromCalls.length, 1);
 	const update = fromCalls[0];
 	assertEquals(update.kind, 'update');
-	assertEquals(update.payload?.disconnected_reason, 'athlete_deauthorized');
+	assertEquals(update.payload?.disconnected_reason, 'user_initiated');
 	assertEquals(update.payload?.sync_cursor, null);
 	assertEquals(typeof update.payload?.disconnected_at, 'string');
 	assertEquals(update.filters, [['eq', 'user_id', 'u1'], ['eq', 'provider', 'strava']]);
 });
 
 Deno.test('disconnectStravaLocally does not stamp the row when the vault cleanup fails', async () => {
-	const { supabase, fromCalls } = makeMock({ rpcErrorFor: 'u1' });
+	const { supabase, fromCalls } = makeMock({ rpcError: true });
 	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'vault_cleanup_failed');
 	assertEquals(fromCalls.length, 0);
 });
@@ -111,53 +109,22 @@ Deno.test('disconnectStravaLocally reports a failed stamp', async () => {
 	assertEquals(await disconnectStravaLocally(supabase, 'u1', 'user_initiated'), 'stamp_failed');
 });
 
-Deno.test('disconnectDeauthorizedAthlete disconnects every live integration for the athlete', async () => {
-	const { supabase, rpcCalls, fromCalls } = makeMock({ linked: [{ user_id: 'u1' }, { user_id: 'u2' }] });
-	assertEquals(await disconnectDeauthorizedAthlete(supabase, 12345, EVENT_TIME), { disconnected: 2, failed: 0, undecided: 0 });
-	assertEquals(fromCalls[0].kind, 'select');
-	assertEquals(fromCalls[0].filters, [
-		['eq', 'provider', 'strava'],
-		['eq', 'external_id', '12345'],
-		['is', 'disconnected_at', null],
-	]);
-	assertEquals(rpcCalls.map((c) => c.args.p_user_id), ['u1', 'u2']);
-	const stamps = fromCalls.filter((c) => c.kind === 'update');
-	assertEquals(stamps.map((c) => c.payload?.disconnected_reason), ['athlete_deauthorized', 'athlete_deauthorized']);
+Deno.test('disconnectDeauthorizedAthlete leaves the judging and both writes to one call', async () => {
+	const { supabase, rpcCalls, fromCalls } = makeMock({ outcomes: ['disconnected', 'kept', 'undecided', 'disconnected'] });
+	assertEquals(await disconnectDeauthorizedAthlete(supabase, 12345, EVENT_TIME), { disconnected: 2, failed: 0, undecided: 1 });
+	assertEquals(rpcCalls, [{
+		name: 'disconnect_deauthorized_athlete',
+		args: { p_provider: 'strava', p_external_id: '12345', p_event_time: EVENT_TIME },
+	}]);
+	assertEquals(fromCalls, [], 'a read or write beside the call would race a connect');
 });
 
 Deno.test('disconnectDeauthorizedAthlete is a no-op for an athlete nobody has linked', async () => {
-	const { supabase, rpcCalls } = makeMock({ linked: [] });
+	const { supabase } = makeMock();
 	assertEquals(await disconnectDeauthorizedAthlete(supabase, 999, EVENT_TIME), { disconnected: 0, failed: 0, undecided: 0 });
-	assertEquals(rpcCalls.length, 0);
 });
 
-Deno.test('disconnectDeauthorizedAthlete keeps going past one failed user and counts it', async () => {
-	const { supabase, rpcCalls } = makeMock({
-		linked: [{ user_id: 'u1' }, { user_id: 'u2' }],
-		rpcErrorFor: 'u1',
-	});
-	assertEquals(await disconnectDeauthorizedAthlete(supabase, 7, EVENT_TIME), { disconnected: 1, failed: 1, undecided: 0 });
-	assertEquals(rpcCalls.length, 2);
-});
-
-Deno.test('disconnectDeauthorizedAthlete counts a failed lookup as a failure', async () => {
-	const { supabase, rpcCalls } = makeMock({ lookupError: true });
+Deno.test('disconnectDeauthorizedAthlete reports a failed call', async () => {
+	const { supabase } = makeMock({ rpcError: true });
 	assertEquals(await disconnectDeauthorizedAthlete(supabase, 7, EVENT_TIME), { disconnected: 0, failed: 1, undecided: 0 });
-	assertEquals(rpcCalls.length, 0);
-});
-
-Deno.test('disconnectDeauthorizedAthlete keeps a grant stored after the event and leaves a close call undecided', async () => {
-	const at = (seconds: number) => new Date((EVENT_TIME + seconds) * 1000).toISOString();
-	for (
-		const [storedAt, want] of [
-			[-3600, { disconnected: 1, failed: 0, undecided: 0 }],
-			[-60, { disconnected: 0, failed: 0, undecided: 1 }],
-			[60, { disconnected: 0, failed: 0, undecided: 1 }],
-			[3600, { disconnected: 0, failed: 0, undecided: 0 }],
-		] as const
-	) {
-		const { supabase, rpcCalls } = makeMock({ linked: [{ user_id: 'u1', updated_at: at(storedAt) }] });
-		assertEquals(await disconnectDeauthorizedAthlete(supabase, 7, EVENT_TIME), want, `${storedAt}`);
-		assertEquals(rpcCalls.length, want.disconnected, `${storedAt}`);
-	}
 });

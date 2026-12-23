@@ -459,14 +459,11 @@ func TestStravaEvent_DeauthorizationDisconnectsTheIntegration(t *testing.T) {
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("deauthorization should finish done; got %v", be.finished)
 	}
-	if len(be.deleteSecretsCalls) != 1 || be.deleteSecretsCalls[0] != "user-A:strava" {
-		t.Errorf("vault cleanup calls=%v, want [user-A:strava]", be.deleteSecretsCalls)
+	if !reflect.DeepEqual(be.deauthorizedUsers, []string{"user-A"}) {
+		t.Errorf("cut=%v, want [user-A]", be.deauthorizedUsers)
 	}
-	if len(be.markDisconnectedCalls) != 1 {
-		t.Fatalf("mark-disconnected calls=%d, want 1", len(be.markDisconnectedCalls))
-	}
-	if c := be.markDisconnectedCalls[0]; c.UserID != "user-A" || c.Provider != "strava" || c.Reason != "athlete_deauthorized" {
-		t.Errorf("marked %+v, want user-A/strava/athlete_deauthorized", c)
+	if len(be.markDisconnectedCalls) != 0 {
+		t.Errorf("a separate stamp can hit a newer link; got %v", be.markDisconnectedCalls)
 	}
 	if len(st.activityCalls) != 0 {
 		t.Errorf("a deauthorization must not call Strava; got %d", len(st.activityCalls))
@@ -480,8 +477,8 @@ func TestStravaEvent_DeauthorizationRunsWithoutAStravaClient(t *testing.T) {
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("deauthorization needs no Strava client; got %v", be.finished)
 	}
-	if len(be.markDisconnectedCalls) != 1 {
-		t.Errorf("mark-disconnected calls=%d, want 1", len(be.markDisconnectedCalls))
+	if len(be.deauthorizedUsers) != 1 {
+		t.Errorf("cut=%v, want one link", be.deauthorizedUsers)
 	}
 }
 
@@ -491,23 +488,8 @@ func TestStravaEvent_DeauthorizationForUnlinkedAthleteIsANoOp(t *testing.T) {
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("unlinked athlete should finish done; got %v", be.finished)
 	}
-	if len(be.deleteSecretsCalls) != 0 || len(be.markDisconnectedCalls) != 0 {
-		t.Errorf("nothing to disconnect; got vault=%v marks=%v", be.deleteSecretsCalls, be.markDisconnectedCalls)
-	}
-}
-
-func TestStravaEvent_DeauthorizationVaultFailureDoesNotStampAndIsNotDone(t *testing.T) {
-	be := newFakeBackend()
-	be.integrationByAthlete[200] = "user-A"
-	be.deleteSecretsErr = errors.New("supabase 503")
-	runStravaJob(t, be, &fakeStrava{}, deauthPayload(200))
-	if len(be.markDisconnectedCalls) != 0 {
-		t.Errorf("a failed vault cleanup must not stamp the row disconnected; got %v", be.markDisconnectedCalls)
-	}
-	for _, f := range be.finished {
-		if f.Status == "done" {
-			t.Fatalf("a failed vault cleanup must not finish done; got %v", be.finished)
-		}
+	if len(be.deauthorizedUsers) != 0 {
+		t.Errorf("nothing to disconnect; got %v", be.deauthorizedUsers)
 	}
 }
 
@@ -873,7 +855,7 @@ func TestStravaEvent_EveryTransientFailureOutlastsADay(t *testing.T) {
 			st.streamsErrs = map[int64]error{100: &HTTPError{StatusCode: 429}}
 		}, true},
 		{"database outage on a deauthorization", "deauthorization", func(be *fakeBackend, _ *fakeStrava) {
-			be.deleteSecretsErr = &HTTPError{StatusCode: 503}
+			be.deauthorizeErr = &HTTPError{StatusCode: 503}
 		}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -894,7 +876,7 @@ func TestStravaEvent_EveryTransientFailureOutlastsADay(t *testing.T) {
 					ID: 1, Kind: "strava_event", Attempts: int16(attempt),
 					Payload: stravaEventPayload(t, payload),
 				})
-				if len(be.deferred) != 1 || len(be.finished) != 0 || len(be.audiences) != 0 || len(be.markDisconnectedCalls) != 0 {
+				if len(be.deferred) != 1 || len(be.finished) != 0 || len(be.audiences) != 0 || len(be.deauthorizedUsers) != 0 {
 					t.Fatalf("attempt %d: deferred=%v finished=%v audiences=%v, want one deferral and nothing written",
 						attempt, be.deferred, be.finished, be.audiences)
 				}
@@ -1180,9 +1162,8 @@ func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
 		asked    int
 	}{
 		{"connected again between attempts", time.Hour, false, nil, "kept", 0},
-		{"connect whose tokens are still being stored", time.Hour, true, nil, "kept", 0},
 		{"never connected again", -time.Hour, false, nil, "cut", 0},
-		{"first attempt dropped the tokens and did not stamp", -time.Hour, true, nil, "cut", 0},
+		{"an older worker dropped the tokens and did not stamp", -time.Hour, true, nil, "cut", 0},
 		{"half-done just after a refresh", -time.Minute, true, nil, "cut", 0},
 		{"refreshed just before the event", -time.Minute, false, refused, "cut", 1},
 		{"connected again at once", 30 * time.Second, false, nil, "kept", 1},
@@ -1207,16 +1188,42 @@ func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
 			got := "kept"
 			if len(be.deferred) == 1 {
 				got = "deferred"
-			} else if len(be.deleteSecretsCalls) == 1 && len(be.markDisconnectedCalls) == 1 {
+			} else if len(be.deauthorizedUsers) == 1 {
 				got = "cut"
 			}
 			if got != c.want || len(st.calls) != c.asked {
 				t.Errorf("%s after %d questions to Strava, want %s after %d", got, len(st.calls), c.want, c.asked)
 			}
-			if got != "cut" && len(be.deleteSecretsCalls)+len(be.markDisconnectedCalls) != 0 {
-				t.Errorf("vault=%v marks=%v, want the link untouched", be.deleteSecretsCalls, be.markDisconnectedCalls)
-			}
 		})
+	}
+}
+
+// The runner connects again after Strava refused the old tokens and before the
+// link is cut: the new link stays, whichever side of the two minutes it falls.
+func TestStravaEvent_AConnectWhileStravaIsAskedIsNotCut(t *testing.T) {
+	event := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
+	for _, c := range []struct {
+		storedAt time.Duration
+		deferred int
+	}{{time.Minute, 1}, {time.Hour, 0}} {
+		be, st := connectedStrava(nil)
+		be.linkUpdatedAt = map[int64]time.Time{200: event}
+		st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 400}}
+		be.beforeDeauthorize = func(refused *DeauthorizedLink) {
+			if refused != nil {
+				be.linkUpdatedAt[200] = event.Add(c.storedAt)
+				be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-new", RefreshToken: "rt-new"}
+			}
+		}
+		p := deauthPayload(200)
+		p.EventTime = event.Unix()
+		newStravaWorker(be, st).handle(context.Background(), &Job{
+			ID: 1, Kind: "strava_event", Attempts: 1, Payload: stravaEventPayload(t, p),
+		})
+		if len(be.deauthorizedUsers) != 0 || be.tokensByUser["user-A"].RefreshToken != "rt-new" || len(be.deferred) != c.deferred {
+			t.Errorf("stored %s after: cut=%v tokens=%v deferred=%d, want the new link whole and %d deferrals",
+				c.storedAt, be.deauthorizedUsers, be.tokensByUser["user-A"], len(be.deferred), c.deferred)
+		}
 	}
 }
 

@@ -481,94 +481,69 @@ func (w *Worker) storeStravaTrack(ctx context.Context, accessToken string, activ
 
 // handleStravaDeauthorization acts on the athlete revoking our access from
 // their Strava settings, which Strava API terms require: the tokens are
-// already dead at Strava's end, so the grant is forgotten locally the way
-// a user-initiated Disconnect forgets it (the Edge Function's
-// `disconnectStravaLocally`) — Vault rows dropped, row stamped
-// `disconnected_at` with reason `athlete_deauthorized`. A store failure
-// returns an error so the job retries; both steps are idempotent, and an
-// attempt that dropped the tokens without stamping the row is finished by the
-// next. A grant made after the event is left alone (grantOutlivesDeauthorization).
+// already dead at Strava's end, so the grant is forgotten locally the way a
+// user-initiated Disconnect forgets it. The database compares each link with
+// the event and cuts it under one lock, so a grant the runner has made since is
+// left alone (decisions § 3171, § 3183). Too close to call, Strava is asked by
+// refreshing, which a revoked grant cannot do.
 func (w *Worker) handleStravaDeauthorization(ctx context.Context, p StravaEventPayload) error {
 	if p.OwnerID <= 0 {
 		return fmt.Errorf("strava_event: deauthorization without owner_id")
 	}
-	link, err := w.Backend.FindIntegrationByAthlete(ctx, "strava", p.OwnerID)
+	links, err := w.Backend.DisconnectDeauthorizedAthlete(ctx, "strava", p.OwnerID, p.EventTime, nil)
 	if err != nil {
-		return fmt.Errorf("strava_event: deauthorization lookup: %w", err)
+		return fmt.Errorf("strava_event: deauthorization: %w", err)
 	}
-	if link == nil {
-		w.Log.Info("strava_event: deauthorization for an unlinked athlete; nothing to do", "owner_id", p.OwnerID)
-		return nil
+	for _, link := range links {
+		if link.Outcome == "undecided" {
+			if link.Outcome, err = w.settleDeauthorizedLink(ctx, p, link); err != nil {
+				return err
+			}
+		}
+		w.Log.Info("strava_event: athlete deauthorized", "user_id", link.UserID, "outcome", link.Outcome)
 	}
-	userID := link.UserID
-	keep, err := w.grantOutlivesDeauthorization(ctx, p, link)
-	if err != nil {
-		return err
-	}
-	if keep {
-		w.Log.Info("strava_event: the grant is newer than the deauthorization; kept", "user_id", userID)
-		return nil
-	}
-	if err := w.Backend.DeleteUserProviderSecrets(ctx, userID, "strava"); err != nil {
-		return fmt.Errorf("strava_event: deauthorization vault cleanup: %w", err)
-	}
-	if err := w.Backend.MarkIntegrationDisconnected(ctx, userID, "strava", "athlete_deauthorized"); err != nil {
-		return fmt.Errorf("strava_event: deauthorization stamp: %w", err)
-	}
-	w.Log.Info("strava_event: athlete deauthorized; integration disconnected", "user_id", userID)
 	return nil
 }
 
-// stravaDeauthClockSkew is how far Strava's clock and the database's may
-// disagree. Lockstep with DEAUTH_CLOCK_SKEW_MS in the Edge Functions'
-// _shared/strava_disconnect.ts.
-const stravaDeauthClockSkew = 2 * time.Minute
-
-// grantOutlivesDeauthorization is whether the stored grant was issued after
-// the event. Tokens stored after it are proof: Strava refreshes no revoked
-// grant, so only a connect can have stored them. Too close to call, Strava is
-// asked by refreshing, which a revoked grant cannot do.
-func (w *Worker) grantOutlivesDeauthorization(ctx context.Context, p StravaEventPayload, link *IntegrationLink) (bool, error) {
-	if link.UpdatedAt == nil {
-		return false, nil
-	}
-	after := link.UpdatedAt.Sub(time.Unix(p.EventTime, 0))
-	if after > stravaDeauthClockSkew {
-		return true, nil
-	}
-	if after < -stravaDeauthClockSkew {
-		return false, nil
-	}
+// settleDeauthorizedLink asks Strava whether an undecided link's grant still
+// stands, and has the link cut if it does not. The database refuses that when
+// tokens were stored while Strava was answering; the job then waits and the
+// link is judged afresh.
+func (w *Worker) settleDeauthorizedLink(ctx context.Context, p StravaEventPayload, link DeauthorizedLink) (string, error) {
 	tokens, err := w.Backend.GetIntegrationTokens(ctx, link.UserID, "strava")
 	if err != nil {
-		return false, fmt.Errorf("strava_event: deauthorization token read: %w", err)
+		return "", fmt.Errorf("strava_event: deauthorization token read: %w", err)
 	}
-	if tokens == nil {
-		return false, nil
-	}
-	if w.Strava == nil {
-		return false, w.errStravaNotConfigured()
-	}
-	fresh, err := w.Strava.Refresh(ctx, tokens.RefreshToken)
-	if err == nil {
-		if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, link.UserID, "strava", tokens.RefreshToken,
-			fresh.AccessToken, fresh.RefreshToken, time.Unix(fresh.ExpiresAt, 0).UTC()); setErr != nil {
-			w.Log.Warn("strava_event: token persist after refresh failed", "err", setErr, "user_id", link.UserID)
+	if tokens != nil {
+		if w.Strava == nil {
+			return "", w.errStravaNotConfigured()
 		}
-		return true, nil
+		fresh, err := w.Strava.Refresh(ctx, tokens.RefreshToken)
+		if err == nil {
+			if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, link.UserID, "strava", tokens.RefreshToken,
+				fresh.AccessToken, fresh.RefreshToken, time.Unix(fresh.ExpiresAt, 0).UTC()); setErr != nil {
+				w.Log.Warn("strava_event: token persist after refresh failed", "err", setErr, "user_id", link.UserID)
+			}
+			return "kept", nil
+		}
+		if forNow := stravaRefreshFailureForNow(err); forNow != nil {
+			return "", forNow
+		}
 	}
-	if forNow := stravaRefreshFailureForNow(err); forNow != nil {
-		return false, forNow
-	}
-	// The runner may have connected again while Strava was answering.
-	now, err := w.Backend.FindIntegrationByAthlete(ctx, "strava", p.OwnerID)
+	links, err := w.Backend.DisconnectDeauthorizedAthlete(ctx, "strava", p.OwnerID, p.EventTime, &link)
 	if err != nil {
-		return false, fmt.Errorf("strava_event: deauthorization lookup: %w", err)
+		return "", fmt.Errorf("strava_event: deauthorization: %w", err)
 	}
-	if now == nil || now.UserID != link.UserID || now.UpdatedAt == nil || !now.UpdatedAt.Equal(*link.UpdatedAt) {
-		return false, &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava link changed during the deauthorization"}
+	for _, now := range links {
+		if now.UserID != link.UserID {
+			continue
+		}
+		if now.Outcome == "undecided" {
+			return "", &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava link changed during the deauthorization"}
+		}
+		return now.Outcome, nil
 	}
-	return false, nil
+	return "already disconnected", nil
 }
 
 // stravaEventID reconstructs the dedupe key the webhook endpoint

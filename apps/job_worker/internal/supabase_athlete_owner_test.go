@@ -2,9 +2,12 @@ package internal
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
+	"time"
 )
 
 // The webhook resolves an athlete to the account that holds the live link.
@@ -20,7 +23,7 @@ func TestFindIntegrationUserByAthlete_LiveLinkMostRecentFirst(t *testing.T) {
 			got[k] = q.Get(k)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"user_id":"user-new","updated_at":"2026-12-22T10:00:00.123456+00:00"}]`))
+		_, _ = w.Write([]byte(`[{"user_id":"user-new"}]`))
 	}))
 	defer srv.Close()
 
@@ -63,18 +66,44 @@ func TestFindIntegrationUserByAthlete_NoLiveLink(t *testing.T) {
 	}
 }
 
-func TestFindIntegrationByAthlete_CarriesWhenTheTokensWereStored(t *testing.T) {
-	var selected string
+func TestDisconnectDeauthorizedAthlete_NamesTheRefusedGrantExactly(t *testing.T) {
+	var bodies []map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		selected = r.URL.Query().Get("select")
-		_, _ = w.Write([]byte(`[{"user_id":"user-new","updated_at":"2026-12-22T10:00:00.123456+00:00"}]`))
+		if r.URL.Path != "/rest/v1/rpc/disconnect_deauthorized_athlete" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		_, _ = w.Write([]byte(`[{"user_id":"user-A","outcome":"undecided","updated_at":"2026-12-22T10:00:00.123456+00:00"}]`))
 	}))
 	defer srv.Close()
-	link, err := NewSupabaseClient(srv.URL, "k").FindIntegrationByAthlete(context.Background(), "strava", 42)
-	if err != nil || link == nil || link.UpdatedAt == nil {
-		t.Fatalf("link=%+v err=%v", link, err)
+	c := NewSupabaseClient(srv.URL, "k")
+	links, err := c.DisconnectDeauthorizedAthlete(context.Background(), "strava", 42, 1790000000, nil)
+	if err != nil || len(links) != 1 || links[0].Outcome != "undecided" {
+		t.Fatalf("links=%+v err=%v", links, err)
 	}
-	if selected != "user_id,updated_at" || link.UpdatedAt.Unix() != 1797933600 {
-		t.Errorf("select=%q updated_at=%v", selected, link.UpdatedAt)
+	if _, err := c.DisconnectDeauthorizedAthlete(context.Background(), "strava", 42, 1790000000, &links[0]); err != nil {
+		t.Fatal(err)
+	}
+	first := map[string]any{"p_provider": "strava", "p_external_id": "42", "p_event_time": float64(1790000000)}
+	if !reflect.DeepEqual(bodies[0], first) {
+		t.Errorf("first call = %v, want %v", bodies[0], first)
+	}
+	sent, err := time.Parse(time.RFC3339Nano, bodies[1]["p_refused_updated_at"].(string))
+	if err != nil || !sent.Equal(*links[0].UpdatedAt) || sent.Nanosecond() != 123456000 || bodies[1]["p_refused_user_id"] != "user-A" {
+		t.Errorf("second call = %v, want the refused link to the microsecond", bodies[1])
+	}
+}
+
+func TestDisconnectDeauthorizedAthlete_WaitsForItsMigration(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"code":"PGRST202"}`))
+	}))
+	defer srv.Close()
+	_, err := NewSupabaseClient(srv.URL, "k").DisconnectDeauthorizedAthlete(context.Background(), "strava", 42, 1790000000, nil)
+	if err == nil || !stravaRetryable(err) {
+		t.Errorf("err = %v, want one the job waits out", err)
 	}
 }

@@ -187,6 +187,7 @@ insert into server_only (fn, keeps_service_role) values
   ('defer_job', true),
   ('delete_user_integration_secrets', true),
   ('delete_user_provider_secrets', true),
+  ('disconnect_deauthorized_athlete', true),
   ('dm_image_orphan_paths', true),
   ('enforce_create_rate_limit', false),
   ('enqueue_course_line_surveys', true),

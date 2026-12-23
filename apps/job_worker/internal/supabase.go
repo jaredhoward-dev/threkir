@@ -949,12 +949,29 @@ func (c *SupabaseClient) SetIntegrationTokens(ctx context.Context, userID, provi
 	return c.rpc(ctx, "set_integration_tokens", params, nil)
 }
 
-// DeleteUserProviderSecrets calls the `delete_user_provider_secrets` RPC
-// (migration 20261005_001): drops the Vault token rows for the user +
-// provider and clears the integration's token references. Idempotent.
-func (c *SupabaseClient) DeleteUserProviderSecrets(ctx context.Context, userID, provider string) error {
-	return c.rpc(ctx, "delete_user_provider_secrets",
-		map[string]string{"p_user_id": userID, "p_provider": provider}, nil)
+// DisconnectDeauthorizedAthlete calls the `disconnect_deauthorized_athlete`
+// RPC (migration 20280401100000, decisions § 3183). A worker released before
+// that migration is applied gets a 404, which is made retryable: the job
+// outlasts the gap between two releases.
+func (c *SupabaseClient) DisconnectDeauthorizedAthlete(ctx context.Context, provider string, athleteID, eventTime int64, refused *DeauthorizedLink) ([]DeauthorizedLink, error) {
+	params := map[string]any{
+		"p_provider":    provider,
+		"p_external_id": strconv.FormatInt(athleteID, 10),
+		"p_event_time":  eventTime,
+	}
+	if refused != nil {
+		params["p_refused_user_id"] = refused.UserID
+		params["p_refused_updated_at"] = refused.UpdatedAt
+	}
+	var links []DeauthorizedLink
+	err := c.rpc(ctx, "disconnect_deauthorized_athlete", params, &links)
+	var hErr *HTTPError
+	if errors.As(err, &hErr) && hErr.StatusCode == http.StatusNotFound {
+		return nil, &HTTPError{
+			StatusCode: http.StatusServiceUnavailable, Method: hErr.Method, Endpoint: hErr.Endpoint, Body: hErr.Body,
+		}
+	}
+	return links, err
 }
 
 // FindIntegrationUserByAthlete maps a Strava athlete id (the external
@@ -963,19 +980,10 @@ func (c *SupabaseClient) DeleteUserProviderSecrets(ctx context.Context, userID, 
 // matches — the caller treats that as "ack 200, skip" (the user
 // disconnected, or never connected).
 func (c *SupabaseClient) FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error) {
-	link, err := c.FindIntegrationByAthlete(ctx, provider, athleteID)
-	if err != nil || link == nil {
-		return "", err
-	}
-	return link.UserID, nil
-}
-
-// FindIntegrationByAthlete is the live link itself, or nil.
-func (c *SupabaseClient) FindIntegrationByAthlete(ctx context.Context, provider string, athleteID int64) (*IntegrationLink, error) {
 	q := url.Values{}
 	q.Set("provider", "eq."+provider)
 	q.Set("external_id", "eq."+strconv.FormatInt(athleteID, 10))
-	q.Set("select", "user_id,updated_at")
+	q.Set("select", "user_id")
 	// A disconnected link no longer owns the athlete, and duplicates that
 	// predate the live-athlete unique index resolve to the most recently
 	// updated link, the same keeper strava-webhook and
@@ -986,20 +994,22 @@ func (c *SupabaseClient) FindIntegrationByAthlete(ctx context.Context, provider 
 	u := c.BaseURL + "/rest/v1/" + schema.TableIntegrations + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	body, err := c.do(ctx, req)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	var rows []IntegrationLink
+	var rows []struct {
+		UserID string `json:"user_id"`
+	}
 	if err := json.Unmarshal(body, &rows); err != nil {
-		return nil, err
+		return "", err
 	}
 	if len(rows) == 0 {
-		return nil, nil
+		return "", nil
 	}
-	return &rows[0], nil
+	return rows[0].UserID, nil
 }
 
 // TryConsumeStravaQuota calls the `try_consume_strava_quota` RPC
