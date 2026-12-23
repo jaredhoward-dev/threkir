@@ -12,7 +12,7 @@ import { assert, assertEquals, assertMatch } from 'https://deno.land/std@0.224.0
 import type { DbClient } from '../_shared/database.ts';
 import { CRON_SECRET_MIN_CHARS } from '../events-refund-sweep/lib.ts';
 import { makeParkClosuresSweepHandler } from './handler.ts';
-import { NPS_ALERTS_URL, REQUEST_GAP_MS } from './lib.ts';
+import { DESCRIPTION_MAX, NPS_ALERTS_URL, REQUEST_GAP_MS } from './lib.ts';
 
 const SECRET = 's'.repeat(CRON_SECRET_MIN_CHARS);
 const KEY = 'nps-test-key';
@@ -248,9 +248,10 @@ Deno.test('a complete read settles each park with the alerts still listed', asyn
   });
   const res = await h.handler(cron());
   assertEquals(res.status, 200);
+  const text = { title: 'Big Meadows closed', description: '', category: 'Park Closure' };
   assertEquals(h.settles().map((s) => s.args), [
-    { p_park_id: 'park-shen', p_seen_alert_ids: ['A'], p_complete: true },
-    { p_park_id: 'park-prwi', p_seen_alert_ids: ['B'], p_complete: true },
+    { p_park_id: 'park-shen', p_seen_alert_ids: ['A'], p_complete: true, p_alerts: [{ id: 'A', ...text }] },
+    { p_park_id: 'park-prwi', p_seen_alert_ids: ['B'], p_complete: true, p_alerts: [{ id: 'B', ...text }] },
   ]);
   const body = await res.json();
   assertEquals([body.reopened, body.would_reopen], [2, 4]);
@@ -259,7 +260,26 @@ Deno.test('a complete read settles each park with the alerts still listed', asyn
 Deno.test('a park whose last alert went is settled on an answer that listed its neighbour\'s', async () => {
   const h = harness({ npsAnswer: answer([alert('B', 'prwi')]) });
   await h.handler(cron());
-  assertEquals(h.settles()[0].args, { p_park_id: 'park-shen', p_seen_alert_ids: [], p_complete: true });
+  assertEquals(h.settles()[0].args, {
+    p_park_id: 'park-shen',
+    p_seen_alert_ids: [],
+    p_complete: true,
+    p_alerts: [],
+  });
+});
+
+Deno.test('an alert that no longer names any course is settled with its new text, clipped as a flag is', async () => {
+  const description = 'x'.repeat(DESCRIPTION_MAX + 5);
+  const h = harness({
+    targets: [SHEN],
+    npsAnswer: answer([{ ...alert('A', 'shen', 'Closed until July 15'), description }, { id: 'B', parkCode: 'shen', title: '' }]),
+  });
+  await h.handler(cron());
+  assertEquals(h.records()[0].args.p_flags, []);
+  assertEquals(h.settles()[0].args.p_seen_alert_ids, ['A', 'B']);
+  assertEquals(h.settles()[0].args.p_alerts, [
+    { id: 'A', title: 'Closed until July 15', description: 'x'.repeat(DESCRIPTION_MAX), category: 'Park Closure' },
+  ], 'one it cannot read is listed as seen, with no text');
 });
 
 Deno.test('an empty, short or unreadable-entry answer is never a complete read', async () => {
@@ -285,7 +305,7 @@ Deno.test('a read that stops short of its total on a later page is not complete'
         : Response.json({ total: '3', start: '0', data: [alert('A', 'shen')] }),
   });
   await h.handler(cron());
-  assertEquals(h.settles()[0].args, { p_park_id: 'park-shen', p_seen_alert_ids: ['A'], p_complete: false });
+  assertEquals([h.settles()[0].args.p_seen_alert_ids, h.settles()[0].args.p_complete], [['A'], false]);
 });
 
 Deno.test('a course closed for an alert is still read and still flagged, its park listed or not', async () => {

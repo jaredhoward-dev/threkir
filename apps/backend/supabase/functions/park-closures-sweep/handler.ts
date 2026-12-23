@@ -37,7 +37,9 @@ import { UPSTREAM_TIMEOUT_MS } from '../_shared/upstream_deadline.ts';
 import {
   type AlertsPage,
   alertsUrl,
+  CATEGORY_MAX,
   chunk,
+  DESCRIPTION_MAX,
   flagsForPark,
   MAX_PAGES,
   type NpsAlert,
@@ -45,6 +47,7 @@ import {
   parseAlertsPage,
   REQUEST_GAP_MS,
   type SweepCourse,
+  TITLE_MAX,
 } from './lib.ts';
 
 /// The whole run's budget, inside the Edge runtime's 150 s wall clock, so a
@@ -154,6 +157,7 @@ export function makeParkClosuresSweepHandler(
           p_park_id: park.park_id,
           p_seen_alert_ids: [...new Set(seen)],
           p_complete: read.complete,
+          p_alerts: own.map(alertText),
         });
         if (settleError) {
           console.error('park-closures-sweep: settle failed', { code: settleError.code });
@@ -166,6 +170,17 @@ export function makeParkClosuresSweepHandler(
     }
     const failed = summary.failed_parks > 0 || summary.errors > 0;
     return Response.json(summary, { status: failed ? 502 : 200 });
+  };
+}
+
+/// An alert's text, clipped as `flagsForPark` clips it, so the stored text and
+/// the listed one compare equal until NPS changes it.
+function alertText(alert: NpsAlert) {
+  return {
+    id: alert.id,
+    title: alert.title.slice(0, TITLE_MAX),
+    description: alert.description.slice(0, DESCRIPTION_MAX),
+    category: alert.category.slice(0, CATEGORY_MAX),
   };
 }
 
