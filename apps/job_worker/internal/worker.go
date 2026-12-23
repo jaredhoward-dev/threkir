@@ -1050,6 +1050,10 @@ func isTransient(err error) bool {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return true
 	}
+	var unanswered *unansweredSendError
+	if errors.As(err, &unanswered) {
+		return true
+	}
 	msg := strings.ToLower(err.Error())
 	for _, marker := range []string{"timeout", "connection refused", "connection reset", "no such host", "i/o timeout", "unexpected eof"} {
 		if strings.Contains(msg, marker) {

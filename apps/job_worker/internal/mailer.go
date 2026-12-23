@@ -11,6 +11,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -98,6 +99,21 @@ type unansweredSendError struct{ err error }
 func (e *unansweredSendError) Error() string { return "no answer after the message: " + e.err.Error() }
 func (e *unansweredSendError) Unwrap() error { return e.err }
 
+// watchedConn remembers a failed write. net/smtp buffers the message and drops
+// the error of the flush that sends it.
+type watchedConn struct {
+	net.Conn
+	writeFailed atomic.Bool
+}
+
+func (c *watchedConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	if err != nil {
+		c.writeFailed.Store(true)
+	}
+	return n, err
+}
+
 // sendBulk sends a digest or a drip, and takes a message the server never
 // answered for as sent. Failing the job instead would not be enough: the daily
 // drip sweep queues again whatever is not done.
@@ -136,7 +152,8 @@ func (s *SMTPSender) deliver(ctx context.Context, from, to string, raw []byte) (
 			err = ctx.Err()
 		}
 	}()
-	c, err := smtp.NewClient(conn, host)
+	wire := &watchedConn{Conn: conn}
+	c, err := smtp.NewClient(wire, host)
 	if err != nil {
 		_ = conn.Close()
 		return err
@@ -169,9 +186,10 @@ func (s *SMTPSender) deliver(ctx context.Context, from, to string, raw []byte) (
 		return err
 	}
 	if err := body.Close(); err != nil {
-		// A reply is a refusal. No reply says nothing: the server may have it.
+		// A reply is a refusal. No reply says nothing: the server may have it,
+		// unless part of the message never left.
 		var refused *textproto.Error
-		if errors.As(err, &refused) {
+		if errors.As(err, &refused) || wire.writeFailed.Load() {
 			return err
 		}
 		return &unansweredSendError{errors.Join(ctx.Err(), err)}

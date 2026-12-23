@@ -200,11 +200,42 @@ func TestSendBulk_ARefusedMessageIsStillAFailure(t *testing.T) {
 func TestSMTPSender_AnAccountEmailNobodyAnsweredForIsRetried(t *testing.T) {
 	quiet := make(chan struct{})
 	t.Cleanup(func() { close(quiet) })
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	for name, atEnd := range map[string]func() string{
+		"the server hangs up":   func() string { return "" },
+		"the server goes quiet": func() string { <-quiet; return "" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+			defer cancel()
+			s := &SMTPSender{Addr: smtpServer(t, true, takesTheMessage(atEnd)), From: "a@b.c"}
+			if err := s.Send(ctx, "d@e.f", Email{Subject: "s", Body: "b"}); !isTransient(err) {
+				t.Fatalf("err=%v, want one the worker retries", err)
+			}
+		})
+	}
+}
+
+func TestSendBulk_AMessageThatNeverLeftIsNotCountedAsSent(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	s := &SMTPSender{Addr: smtpServer(t, true, takesTheMessage(func() string { <-quiet; return "" })), From: "a@b.c"}
-	if err := s.Send(ctx, "d@e.f", Email{Subject: "s", Body: "b"}); !isTransient(err) {
-		t.Fatalf("err=%v, want one the worker retries", err)
+	addr := smtpServer(t, true, func(cmd string) string {
+		if cmd == "DATA" {
+			cancel()
+			time.Sleep(50 * time.Millisecond)
+			return "354 go"
+		}
+		return "250 ok"
+	})
+	w := &Worker{Email: &SMTPSender{Addr: addr, From: "a@b.c"}, Log: slog.New(slog.DiscardHandler)}
+	if err := w.sendBulk(ctx, "u1", "d@e.f", Email{Subject: "s", Body: "b"}); err == nil {
+		t.Fatal("counted as sent")
+	}
+
+	near, far := net.Pipe()
+	_ = far.Close()
+	c := &watchedConn{Conn: near}
+	if _, err := c.Write([]byte("x")); err == nil || !c.writeFailed.Load() {
+		t.Fatalf("err=%v, failed write not remembered", err)
 	}
 }
 
