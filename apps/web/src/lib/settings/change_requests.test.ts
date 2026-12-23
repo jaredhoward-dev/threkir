@@ -1,0 +1,220 @@
+// What Waiting for you says about a request, and that nothing offers the page
+// while its switch is off. Invocation:
+//   npx tsx --test src/lib/settings/change_requests.test.ts
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { insideIfBranch } from '../core/svelte_if_guard';
+import { formatDuration } from '../format/time';
+import { formatWeightKg, type WeightUnit } from '../format/weight';
+import { interpolate } from '../i18n/interpolate';
+import { en } from '../i18n/locales/en';
+import {
+	answerSaid,
+	changeText,
+	deleteFacts,
+	kindKey,
+	parseChangeRequest,
+	parseChangeRequests,
+	undoSaid,
+	type ChangeRequest,
+	type Wording,
+} from './change_requests';
+
+function wording(unit: WeightUnit = 'kg'): Wording {
+	return {
+		m: (key, params) => interpolate(en[key], params, 'en'),
+		locale: 'en',
+		weight: (kg) => formatWeightKg(kg, unit),
+		when: (iso) => `on ${iso}`,
+		duration: formatDuration,
+	};
+}
+
+function request(over: Record<string, unknown> = {}): ChangeRequest {
+	const r = parseChangeRequest({
+		id: 'r1',
+		app_name: 'Claude',
+		item_kind: 'gym_workout',
+		item_id: 'w1',
+		item_name: 'Push day',
+		item_date: '2026-12-21T10:00:00+00:00',
+		action: 'edit',
+		before: { title: 'Push day' },
+		after: { title: 'Upper body' },
+		status: 'waiting',
+		created_at: '2026-12-23T10:00:00+00:00',
+		expires_at: '2026-12-24T10:00:00+00:00',
+		...over,
+	});
+	assert.ok(r);
+	return r;
+}
+
+const set = (exercise: string, reps: number | null, weight_kg: number | null, more: Record<string, unknown> = {}) => ({
+	exercise,
+	reps,
+	weight_kg,
+	duration_s: null,
+	rpe: null,
+	set_type: 'working',
+	...more,
+});
+
+const setsChange = (before: unknown, after: unknown, unit?: WeightUnit) =>
+	changeText(request({ before: { sets: before }, after: { sets: after } }), wording(unit));
+
+test('a kind, an app or a name this build does not know is still shown', () => {
+	const r = request({ item_kind: 'swim', app_name: null, item_name: ' ', before: {}, after: {} });
+	assert.equal(r.app, null);
+	assert.equal(r.name, null);
+	assert.equal(kindKey(r.kind), 'waiting.kindOther');
+	assert.equal(kindKey('gym_workout'), 'recentlyDeleted.kindWorkout');
+});
+
+test('a broken before or after, or an unknown action, is shown and marked as partly unreadable', () => {
+	for (const over of [{ before: null }, { after: null }, { after: [1] }, { action: 'merge' }]) {
+		assert.equal(request(over).partial, true, JSON.stringify(over));
+	}
+	assert.equal(request().partial, false);
+	assert.equal(request({ action: 'delete', after: null }).partial, false);
+});
+
+test('a row with nothing to answer is left out, and an answer that is no list is an error', () => {
+	assert.equal(parseChangeRequest({ status: 'waiting' }), null);
+	assert.equal(parseChangeRequest({ id: 'a', status: 'refused' }), null);
+	assert.equal(parseChangeRequest('x'), null);
+	assert.throws(() => parseChangeRequests(null));
+	assert.deepEqual(parseChangeRequests([]), []);
+});
+
+test('only what differs is shown, in plain words', () => {
+	const { lines, partial } = changeText(
+		request({
+			before: { title: 'Push day', notes: null, started_at: '2026-12-21T10:00:00Z', duration_s: 2700 },
+			after: { title: 'Push day', notes: 'Felt strong', started_at: '2026-12-22T10:00:00Z', duration_s: 3600 },
+		}),
+		wording(),
+	);
+	assert.deepEqual(lines, [
+		{ label: 'Date and time', before: ['on 2026-12-21T10:00:00Z'], after: ['on 2026-12-22T10:00:00Z'] },
+		{ label: 'Length', before: ['45:00'], after: ['1:00:00'] },
+		{ label: 'Notes', before: [], after: ['Felt strong'] },
+	]);
+	assert.equal(partial, false);
+});
+
+test('a set shows in the runner’s own unit, and equal sets are left out', () => {
+	const before = [set('Bench press', 8, 60), set('Bench press', 8, 60)];
+	const after = [set('Bench press', 8, 60), set('Bench press', 10, 61.235, { rpe: 8.5, set_type: 'failure' })];
+	assert.deepEqual(setsChange(before, after, 'lbs'), {
+		lines: [{ label: 'Bench press, set 2', before: ['8 × 132.3 lbs'], after: ['10 × 135 lbs, RPE 8.5, To failure'] }],
+		partial: false,
+	});
+});
+
+test('taking out the first set does not read as a change to the others', () => {
+	const sets = [set('Squat', 5, 80), set('Squat', 5, 90), set('Squat', 5, 100)];
+	assert.deepEqual(setsChange(sets, sets.slice(1)).lines, [
+		{ label: 'Squat, set 1', before: ['5 × 80 kg'], after: [] },
+	]);
+	assert.deepEqual(setsChange(sets.slice(0, 2), sets).lines, [
+		{ label: 'Squat, set 3', before: [], after: ['5 × 100 kg'] },
+	]);
+});
+
+test('an exercise added or taken out is one line with its sets', () => {
+	const { lines } = setsChange(
+		[set('Squat', 5, 80), set('Plank', null, null, { duration_s: 60 })],
+		[set('Squat', 5, 80), set('Pull-up', 1, null), set('Pull-up', 6, null)],
+	);
+	assert.deepEqual(lines, [
+		{ label: 'Plank', before: ['1:00'], after: [] },
+		{ label: 'Pull-up', before: [], after: ['1 rep', '6 reps'] },
+	]);
+});
+
+test('a new order of the same exercises is said', () => {
+	const a = set('Squat', 5, 80);
+	const b = set('Row', 8, 40);
+	assert.deepEqual(setsChange([a, b], [b, a]).lines, [
+		{ label: 'Order of exercises', before: ['Squat', 'Row'], after: ['Row', 'Squat'] },
+	]);
+});
+
+test('a difference that cannot be shown is never passed over in silence', () => {
+	const cases: [string, unknown, unknown][] = [
+		['a weight that rounds to the same text', { sets: [set('Squat', 5, 60)] }, { sets: [set('Squat', 5, 60.01)] }],
+		['a set field added later', { sets: [set('Squat', 5, 60, { side: 'left' })] }, { sets: [set('Squat', 6, 60)] }],
+		['sets in another shape', { sets: 'three' }, { sets: [] }],
+		['an object field', { place: { gym: 1 } }, { place: { gym: 2 } }],
+		['a date that is no date', { started_at: 'soon' }, { started_at: '2026-12-22T10:00:00Z' }],
+		['nothing at all', {}, {}],
+	];
+	for (const [what, before, after] of cases) {
+		assert.equal(changeText(request({ before, after }), wording()).partial, true, what);
+	}
+});
+
+test('a field added later shows its values under a general label', () => {
+	assert.deepEqual(changeText(request({ before: { mood: 'flat' }, after: { mood: 'good' } }), wording()), {
+		lines: [{ label: 'Another detail', before: ['flat'], after: ['good'] }],
+		partial: false,
+	});
+});
+
+test('a delete says what the item holds, without repeating its name and date', () => {
+	const held = { title: 'Push day', started_at: '2026-12-21T10:00:00Z', duration_s: 2700, exercise_count: 3, set_count: 12 };
+	const r = request({ action: 'delete', after: null, before: held, item_name: null, item_date: null });
+	assert.equal(r.name, 'Push day');
+	assert.equal(r.date, '2026-12-21T10:00:00Z');
+	assert.deepEqual(deleteFacts(r, wording()), {
+		facts: [
+			{ label: 'Length', value: '45:00' },
+			{ label: 'Exercises', value: '3' },
+			{ label: 'Sets', value: '12' },
+		],
+		partial: false,
+	});
+	assert.equal(deleteFacts(request({ action: 'delete', before: { sets: [1] } }), wording()).partial, true);
+});
+
+test('every answer has a message of its own, and an unknown one has none', () => {
+	const said = [
+		answerSaid('applied', 'edit'),
+		answerSaid('applied', 'delete'),
+		...['refused', 'stale', 'expired', 'not_found'].map((a) => answerSaid(a, 'edit')),
+		...['undone', 'stale', 'expired', 'not_found'].map(undoSaid),
+	];
+	assert.ok(said.every((s) => s && en[s.key]));
+	assert.equal(new Set(said.map((s) => s!.key)).size, said.length);
+	for (const odd of ['later', 'toString', '', null, true]) {
+		assert.equal(answerSaid(odd, 'edit'), null);
+		assert.equal(undoSaid(odd), null);
+	}
+});
+
+test('the delete note gives the period the trash keeps', () => {
+	const sql = readFileSync(resolve('../backend/supabase/migrations/20280422110000_deleted_items.sql'), 'utf8');
+	const days = sql.match(/deleted_item_lifetime\(\)[\s\S]*?interval '(\d+) days'/)?.[1];
+	assert.ok(days);
+	assert.match(en['waiting.trashNote'], new RegExp(`\\b${days} days\\b`));
+});
+
+test('Account and Home lead here only once the switch is known to be on', () => {
+	const template = (file: string) => {
+		const s = readFileSync(resolve(file), 'utf8');
+		return s.slice(s.lastIndexOf('</script>'));
+	};
+	for (const [file, flag] of [
+		['src/routes/settings/account/+page.svelte', 'waitingCount'],
+		['src/lib/components/WaitingForYouCard.svelte', 'count'],
+	]) {
+		const t = template(file);
+		const links = [...t.matchAll(/\/settings\/account\/waiting/g)];
+		assert.equal(links.length, 1, file);
+		assert.ok(insideIfBranch(t, flag)(links[0].index), file);
+	}
+});

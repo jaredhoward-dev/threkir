@@ -73,6 +73,7 @@
 	import ComebackCard from '#lib/components/ComebackCard.svelte';
 	import DashboardFirstRun from '#lib/components/DashboardFirstRun.svelte';
 	import NearYouWeekRow from '#lib/components/NearYouWeekRow.svelte';
+	import WaitingForYouCard from '#lib/components/WaitingForYouCard.svelte';
 	import {
 		modalityExplicit,
 		modalityVisible,
@@ -1661,6 +1662,8 @@
 					<span class="material-symbols">chevron_right</span>
 				</a>
 			{/if}
+
+			<WaitingForYouCard />
 
 			<!-- Next RSVP'd event within seven days, in the Today block so runners
 			     remember to show up. Mirrors mobile Home's UpcomingEventCard.

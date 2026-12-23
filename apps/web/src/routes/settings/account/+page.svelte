@@ -3,6 +3,7 @@
 	import { sessionStore } from '#lib/core/browser_storage.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import { recentlyDeletedEnabled } from '#lib/settings/recently_deleted_api.ts';
+	import { waitingChangeCount } from '#lib/settings/change_requests_api.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -211,6 +212,12 @@
 	let deletedEnabled = $state(false);
 	onMount(async () => {
 		deletedEnabled = await recentlyDeletedEnabled();
+	});
+
+	/// Null until Waiting for you is known to be on.
+	let waitingCount = $state<number | null>(null);
+	onMount(async () => {
+		waitingCount = await waitingChangeCount();
 	});
 
 	onMount(async () => {
@@ -1321,6 +1328,16 @@
 			</span>
 			<span class="material-symbols" aria-hidden="true">chevron_right</span>
 		</a>
+		{#if waitingCount !== null}
+			<a class="data-row" href="/settings/account/waiting" data-testid="your-data-waiting">
+				<span class="material-symbols" aria-hidden="true">hourglass_empty</span>
+				<span class="data-row-text">
+					<strong>{m('waiting.title')}</strong>
+					<span>{waitingCount > 0 ? m('waiting.count', { count: waitingCount }) : m('waiting.subtitle')}</span>
+				</span>
+				<span class="material-symbols" aria-hidden="true">chevron_right</span>
+			</a>
+		{/if}
 		{#if deletedEnabled}
 			<a class="data-row" href="/settings/account/deleted" data-testid="your-data-deleted">
 				<span class="material-symbols" aria-hidden="true">delete</span>
