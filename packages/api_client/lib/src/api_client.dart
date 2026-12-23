@@ -8821,6 +8821,7 @@ class ApiClient {
         .from(IntegrationRow.table)
         .select()
         .eq(IntegrationRow.colUserId, viewerId)
+        .isFilter(IntegrationRow.colDisconnectedAt, null)
         .order(IntegrationRow.colCreatedAt, ascending: true);
     return data.map<IntegrationRow>((r) => IntegrationRow.fromJson(r)).toList();
   }
