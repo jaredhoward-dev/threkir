@@ -3306,6 +3306,9 @@ insert into private.feature_flags (name, enabled) values ('clubless_group_runs',
 -- and their specs exercise it.
 insert into private.feature_flags (name, enabled) values ('recently_deleted', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+-- Runs have a switch of their own (20280501100000, decisions § 3224).
+insert into private.feature_flags (name, enabled) values ('recently_deleted_runs', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
 -- ─────────────── Claude connector food log (20280219100000) ───────────────
 --

@@ -1185,6 +1185,7 @@ export type Database = {
         Row: {
           content: Json
           deleted_at: string
+          internal: Json
           item_date: string | null
           item_id: string
           item_kind: string
@@ -1195,6 +1196,7 @@ export type Database = {
         Insert: {
           content: Json
           deleted_at?: string
+          internal?: Json
           item_date?: string | null
           item_id: string
           item_kind: string
@@ -1205,6 +1207,7 @@ export type Database = {
         Update: {
           content?: Json
           deleted_at?: string
+          internal?: Json
           item_date?: string | null
           item_id?: string
           item_kind?: string
@@ -11441,6 +11444,13 @@ export type Database = {
           run_id: string
         }[]
       }
+      run_file_erase_paths: {
+        Args: { p_limit?: number }
+        Returns: {
+          bucket: string
+          path: string
+        }[]
+      }
       run_park_course_times: {
         Args: { p_run_id: string }
         Returns: {
@@ -11985,6 +11995,14 @@ export type Database = {
       transfer_group_ownership: {
         Args: { p_conversation_id: string; p_user_id: string }
         Returns: undefined
+      }
+      trashed_runs_for_health_erase: {
+        Args: { p_user_id: string }
+        Returns: {
+          has_hr: boolean
+          id: string
+          track_url: string
+        }[]
       }
       trim_training_plan: {
         Args: { p_new_end_date: string; p_plan_id: string }

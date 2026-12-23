@@ -319,6 +319,7 @@ insert into server_only (fn, keeps_service_role) values
   ('route_coverage_runs', true),
   ('route_photo_orphan_paths', true),
   ('run_attestation_source', true),
+  ('run_file_erase_paths', true),
   ('runs_track_object_version', true),
   ('segment_backfill_runs', true),
   ('segment_match_run_source', true),
@@ -331,6 +332,7 @@ insert into server_only (fn, keeps_service_role) values
   ('strava_tracks_owed', true),
   ('submit_park_course_report', true),
   ('sweep_challenge_completions', false),
+  ('trashed_runs_for_health_erase', true),
   ('try_consume_strava_quota', true);
 
 -- (1) The literal reading. On CI this is the contract in full: a function added

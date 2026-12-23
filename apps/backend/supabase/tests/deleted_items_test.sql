@@ -124,7 +124,7 @@ select is((select jsonb_agg(pg_temp.stored(kind) order by kind) from before_dele
 -- ── 2. Delete and restore ──
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"5f000000-0000-4000-8000-0000000000a1","role":"authenticated"}';
-select throws_ok($$ select move_to_trash('run', '5f000000-0000-4000-8000-000000000f01') $$, '22023', null, 'an unknown kind is refused');
+select throws_ok($$ select move_to_trash('route', '5f000000-0000-4000-8000-000000000f01') $$, '22023', null, 'an unknown kind is refused');
 select throws_ok($$ select move_to_trash('food', null) $$, '22023', null, 'and a missing id');
 select is(move_to_trash('food', '5f000000-0000-4000-8000-000000000f01'), 'moved', 'a food entry goes to the trash');
 select is(move_to_trash('gym_workout', '5f000000-0000-4000-8000-000000000d01'), 'moved', 'a gym workout does');
