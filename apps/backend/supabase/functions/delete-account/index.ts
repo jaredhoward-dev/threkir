@@ -15,6 +15,7 @@ import {
   fcmBatchRemoveBody,
   formatDeletedCounts,
   hashUserIdForAudit,
+  isDeletedAccountToken,
   refundsDeleteAttempt,
   revenueCatSubscriberUrl,
   stravaRevokeLookup,
@@ -576,12 +577,17 @@ Deno.serve(withCors(refuseConnectorTokens(withSentry('delete-account', async (re
     { global: { headers: { Authorization: authHeader } } },
   );
 
-  const { data: { user } } = await userClient.auth.getUser();
-  if (!user) return Response.json({ error: 'unauthorized' }, { status: 401 });
+  const { data: { user }, error: userError } = await userClient.auth.getUser();
+  if (!user) {
+    // The first answer can be lost on the way back, and by then the account
+    // is gone (decisions § 3186).
+    if (isDeletedAccountToken(userError)) return Response.json({ ok: true });
+    return Response.json({ error: 'unauthorized' }, { status: 401 });
+  }
 
   // 3/hour. Destructive endpoint, but we want a typo or double-tap
   // to fail fast rather than panic-spam-cancelling. Once a delete
-  // succeeds the user's auth row is gone, so subsequent calls 401.
+  // succeeds the user's auth row is gone, so a repeat is answered above.
   // Fail-closed: if the rate-limit RPC errors we 503 rather than
   // letting unbounded delete attempts through (the throttle is the
   // only thing between a stolen JWT and account-destruction spam).

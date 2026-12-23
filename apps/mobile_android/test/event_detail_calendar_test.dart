@@ -50,7 +50,8 @@ class _CalendarSocial extends SocialService {
   final DateTime startsAt;
   final String? freq;
   final int? durationMin;
-  final Set<DateTime> cancelled;
+  /// Null when the read failed.
+  final Set<DateTime>? cancelled;
 
   @override
   String? get currentUserId => 'u-viewer';
@@ -79,7 +80,7 @@ class _CalendarSocial extends SocialService {
     nextInstanceStart: startsAt,
   );
   @override
-  Future<Set<DateTime>> fetchCancelledInstances(String eventId) async =>
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) async =>
       cancelled;
   @override
   Future<List<AttendeeView>> fetchAttendees(
@@ -286,6 +287,17 @@ void main() {
         _CalendarSocial(startsAt: start, cancelled: {start}),
       );
 
+      expect(find.byKey(const Key('add-to-calendar')), findsNothing);
+    });
+
+    _tallTest('cancellations that could not be read offer no calendar '
+        'hand-off', (tester) async {
+      await pump(
+        tester,
+        _CalendarSocial(startsAt: aheadBy(7), cancelled: null),
+      );
+
+      expect(find.widgetWithText(FilledButton, "I'm in"), findsOneWidget);
       expect(find.byKey(const Key('add-to-calendar')), findsNothing);
     });
 

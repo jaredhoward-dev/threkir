@@ -700,6 +700,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get importRestoreWarnHealthNoConsent =>
+      'The health data in this backup, such as heart rate, wasn\'t restored: Threkir keeps it only with your consent. Give it, then restore the same file again.';
+
+  @override
+  String get importRestoreWarnHealthUnchecked =>
+      'The health data in this backup, such as heart rate, wasn\'t restored: we couldn\'t check your consent to store it. Restore the same file again to bring it back.';
+
+  @override
   String importRestoreWarnRun(String id, String error) {
     return 'Run $id wasn\'t restored: $error';
   }
@@ -9133,7 +9141,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccountDeleteBody =>
-      'This permanently removes your runs, routes, and profile from the server. Local device data is kept unless you sign in as a new user. This cannot be undone.';
+      'This permanently removes your runs, routes, and profile from the server, and your runs and routes from this device, including any not uploaded yet. Runs that were never part of this account stay on this device. This cannot be undone.';
 
   @override
   String get settingsAccountDeleteChallengeWord => 'DELETE';

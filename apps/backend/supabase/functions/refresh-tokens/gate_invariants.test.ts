@@ -1,21 +1,17 @@
 /// Where the throttle sits relative to the compare, on this function and on
-/// the sibling it deliberately does not copy.
+/// its sibling, which has the same order.
 ///
 /// `refresh-tokens` and `strava-webhook` are the two `verify_jwt = false`
 /// functions in the tree: a bearer compared against a shared secret is the only
 /// thing in front of real work, and the URL is the only thing an attacker needs.
-/// The webhook limits BEFORE its secret check. This one limits only AFTER a
-/// FAILED one, and the difference is load-bearing rather than stylistic —
-/// `ipBucketKey` collapses every caller the trusted header does not identify
-/// into one shared bucket, nothing establishes that pg_cron's invocation
-/// carries `cf-connecting-ip`, and a limiter in front of the compare would
-/// therefore hand an attacker a way to starve the hourly token refresh out of a
-/// bucket they share with it (decisions § 973).
-///
-/// Both halves of that are assertable and both are asserted, because either one
-/// alone reads as an oversight to the next person: a throttle that migrated in
-/// front of the compare here, or one that migrated behind it on the webhook,
-/// would each look like the tree being made consistent with itself.
+/// Both limit only AFTER a FAILED compare, and the order is load-bearing.
+/// Here, `ipBucketKey` collapses every caller the trusted header does not
+/// identify into one shared bucket, nothing establishes that pg_cron's
+/// invocation carries `cf-connecting-ip`, and a limiter in front of the compare
+/// would therefore hand an attacker a way to starve the hourly token refresh
+/// out of a bucket they share with it (decisions § 973). On the webhook, a
+/// limiter in front would count Strava's own deliveries, which come from a few
+/// addresses, and lose events in a busy hour (decisions § 3179).
 ///
 /// Run with `cd apps/backend && deno test --no-check --allow-read --allow-env
 /// supabase/functions/refresh-tokens/gate_invariants.test.ts`.
@@ -24,7 +20,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 
 const SRC = Deno.readTextFileSync(new URL('./index.ts', import.meta.url));
 const WEBHOOK = Deno.readTextFileSync(
-  new URL('../strava-webhook/index.ts', import.meta.url),
+  new URL('../strava-webhook/gate.ts', import.meta.url),
 );
 
 /// The CALL, never the named import at the top of the file — an `indexOf` on
@@ -81,12 +77,11 @@ Deno.test('the throttle is spent on a failed compare, never in front of it', () 
   assert(limit < refusal, 'the throttle must be spent before the refusal it counts');
 });
 
-Deno.test('the sibling keeps the opposite order, which is why this one is stated', () => {
-  const compare = callIndex(WEBHOOK, 'timingSafeEqual');
-  const limit = callIndex(WEBHOOK, 'checkRateLimit');
-  assert(compare !== -1 && limit !== -1, 'strava-webhook lost its compare or its throttle');
-  assert(
-    limit < compare,
-    'strava-webhook limits BEFORE its secret check; if that has changed, § 973 records a divergence that no longer exists',
-  );
+Deno.test('the webhook spends its throttle on a failed compare too', () => {
+  const gate = WEBHOOK.slice(WEBHOOK.indexOf('export async function secretRefusal('));
+  const compare = callIndex(gate, 'timingSafeEqual');
+  const refusal = callIndex(gate, 'refuseUncredentialed');
+  assert(compare !== -1 && refusal !== -1, 'strava-webhook lost its compare or its counted refusal');
+  assert(compare < refusal, "a limiter in FRONT of the compare counts Strava's own deliveries");
+  assert(callIndex(gate, 'checkRateLimit') === -1, 'the accepted path must reach no rate limiter');
 });

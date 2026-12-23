@@ -1,0 +1,224 @@
+{
+"acad": [
+  {"id": "acadia-carriage-roads-5k", "name": "Acadia National Park, Carriage Roads 5 km", "trail_names": ["ANP Carriage Trail", "Carriage Trail", "Day Mountain Carriage Road"]},
+  {"id": "acadia-carriage-roads-10k", "name": "Acadia National Park, Carriage Roads 10 km", "trail_names": ["Around-Mountain Carriage Road", "Aunt Betty Pond Carriage Road", "Carriage Trail", "Eagle Lake Carriage Road"]},
+  {"id": "acadia-carriage-roads-half", "name": "Acadia National Park, Carriage Roads half marathon", "trail_names": ["Around-Mountain Carriage Road", "Aunt Betty Pond Carriage Road", "Aunt Betty Pond Connector", "Carriage Road", "Carriage Trail", "Deer Brook Bridge", "Eagle Lake Carriage Road", "Jordan Pond Dam Bridge"]},
+  {"id": "acadia-carriage-roads-marathon", "name": "Acadia National Park, Carriage Roads marathon (2 laps)", "trail_names": ["Around-Mountain Carriage Road", "Aunt Betty Pond Carriage Road", "Aunt Betty Pond Connector", "Carriage Road", "Carriage Trail", "Deer Brook Bridge", "Eagle Lake Carriage Road", "Jordan Pond Dam Bridge"]},
+  {"id": "acadia-schoodic-10k", "name": "Acadia National Park, Schoodic 10 km", "trail_names": ["Birch Harbor Mountain Bike Path", "Buck Cove Mountain Trail", "Frazer Creek Bike Path", "Lower Harbor Trail", "Mountain Brook Bike Path", "Wonsqueak Bike Path"]},
+  {"id": "acadia-schoodic-half", "name": "Acadia National Park, Schoodic half marathon (3 laps)", "trail_names": ["Birch Harbor Mountain Bike Path", "Buck Cove Mountain Trail", "Frazer Creek Bike Path", "Wonsqueak Bike Path"]}
+],
+"apco": [
+  {"id": "appomattox-court-house-5k", "name": "Appomattox Court House, 5 km", "trail_names": ["Back Lane", "Bocock Lane", "Old Richmond-Lynchburg Stage Road", "Prince Edward Court House Road", "Stage Road Trail", "Sweeney Trail", "Tibbs Trail"]},
+  {"id": "appomattox-court-house-10k", "name": "Appomattox Court House, 10 km (2 laps)", "trail_names": ["Back Lane", "Bocock Lane", "Old Richmond-Lynchburg Stage Road", "Prince Edward Court House Road", "Stage Road Trail", "Sweeney Trail", "Tibbs Trail"]}
+],
+"badl": [
+  {"id": "badlands-castle-trail-10k", "name": "Badlands National Park, Castle Trail 10 km", "trail_names": ["Castle Trail", "Medicine Root Trail"]},
+  {"id": "badlands-castle-trail-half", "name": "Badlands National Park, Castle Trail half marathon (3 laps)", "trail_names": ["Castle Trail", "Medicine Root Trail"]}
+],
+"bibe": [
+  {"id": "big-bend-chisos-basin-marathon", "name": "Big Bend National Park, Chisos Basin marathon (2 laps)", "trail_names": ["Boot Canyon Trail", "East Rim Trail", "Laguna Meadow Trail", "Laguna Meadows Trail", "Pinnacles Trail", "South Rim Trail"]}
+],
+"brca": [
+  {"id": "bryce-canyon-amphitheater-5k", "name": "Bryce Canyon National Park, Bryce Amphitheater 5 km", "trail_names": ["Navajo Loop Trail", "Queen's Garden Trail", "Rim Trail"]},
+  {"id": "bryce-canyon-amphitheater-10k", "name": "Bryce Canyon National Park, Bryce Amphitheater 10 km", "trail_names": ["Navajo Loop Trail", "Peekaboo Loop Trail", "Queen's Garden Trail", "Rim Trail", "Tropic Trail"]}
+],
+"care": [
+  {"id": "capitol-reef-chimney-rock-5k", "name": "Capitol Reef National Park, Chimney Rock 5 km", "trail_names": ["Chimney Rock Loop Trail"]},
+  {"id": "capitol-reef-old-wagon-trail-5k", "name": "Capitol Reef National Park, Old Wagon Trail 5 km", "trail_names": ["Old Wagon Trail Loop"]}
+],
+"chat": [
+  {"id": "chattahoochee-river-cochran-shoals-5k", "name": "Cochran Shoals, 5 km", "trail_names": ["Cochran Shoals"]}
+],
+"cong": [
+  {"id": "congaree-5k", "name": "Congaree National Park, 5 km", "trail_names": ["Bluff Trail", "Boardwalk", "Boardwalk Loop", "Firefly Trail", "Longleaf Trail"]},
+  {"id": "congaree-10k", "name": "Congaree National Park, 10 km (2 laps)", "trail_names": ["Bluff Trail", "Boardwalk", "Boardwalk Loop", "Firefly Trail", "Longleaf Trail"]},
+  {"id": "congaree-marathon", "name": "Congaree National Park, marathon (3 laps)", "trail_names": ["Boardwalk", "Boardwalk Loop", "Firefly Trail", "Longleaf Trail", "Oakridge Trail", "Weston Lake Loop"]}
+],
+"cuva": [
+  {"id": "cuyahoga-valley-kendall-lake-5k", "name": "Cuyahoga Valley National Park, Kendall Lake 5 km", "trail_names": ["Cross Country Trail", "Lake / Cross Country Trail", "Lake Trail"]},
+  {"id": "cuyahoga-valley-kendall-lake-10k", "name": "Cuyahoga Valley National Park, Kendall Lake 10 km (2 laps)", "trail_names": ["Cross Country Trail", "Lake / Cross Country Trail", "Lake Trail"]},
+  {"id": "cuyahoga-valley-kendall-lake-half", "name": "Cuyahoga Valley National Park, Kendall Lake half marathon (3 laps)", "trail_names": ["Cross Country Trail", "Lake / Cross Country Trail", "Lake Trail"]},
+  {"id": "cuyahoga-valley-ledges-5k", "name": "Cuyahoga Valley National Park, Ledges 5 km", "trail_names": ["Connector Trail", "Ledges Trail", "Pine Grove Trail"]},
+  {"id": "cuyahoga-valley-ledges-10k", "name": "Cuyahoga Valley National Park, Ledges 10 km (2 laps)", "trail_names": ["Connector Trail", "Ledges Trail", "Pine Grove Trail"]}
+],
+"dena": [
+  {"id": "denali-entrance-5k", "name": "Denali National Park, Entrance Area 5 km", "trail_names": ["Horseshoe Lake Trail", "McKinley Station Trail", "Spruce Loop", "Taiga Loop"]},
+  {"id": "denali-entrance-10k", "name": "Denali National Park, Entrance Area 10 km", "trail_names": ["Horseshoe Lake Trail", "McKinley Station Trail", "Meadowview Trail", "Roadside Trail", "Rock Creek Trail", "Spruce Loop", "Taiga Loop"]},
+  {"id": "denali-entrance-half", "name": "Denali National Park, Entrance Area half marathon (2 laps)", "trail_names": ["Horseshoe Lake Trail", "McKinley Station Trail", "Meadowview Trail", "Morino Loop", "Roadside Trail", "Rock Creek Trail", "Spruce Loop", "Taiga Loop"]}
+],
+"deva": [
+  {"id": "death-valley-zabriskie-point-10k", "name": "Death Valley National Park, Zabriskie Point 10 km", "trail_names": ["Badlands Loop", "Golden Canyon Parking", "Golden Canyon Trail", "Gower Gulch Trail", "Zabriskie Point Trail"]}
+],
+"frsp": [
+  {"id": "chancellorsville-5k", "name": "Chancellorsville Battlefield, 5 km", "trail_names": ["Chancellorsville History Loop Trail"]},
+  {"id": "chancellorsville-10k", "name": "Chancellorsville Battlefield, 10 km (2 laps)", "trail_names": ["Chancellorsville History Loop Trail"]}
+],
+"grba": [
+  {"id": "great-basin-baker-creek-half", "name": "Great Basin National Park, Baker Creek half marathon", "trail_names": ["Baker Creek Loop Trail", "Baker Creek Trail", "Baker Meadows Trail", "Camground Connector Trail", "Johnson Lake Trail", "Johnson-Baker Trail", "Timber Creek Trail"]},
+  {"id": "great-basin-snake-creek-5k", "name": "Great Basin National Park, Snake Creek 5 km", "trail_names": ["Serviceberry Trail", "Snake Creek Road"]},
+  {"id": "great-basin-snake-creek-10k", "name": "Great Basin National Park, Snake Creek 10 km (2 laps)", "trail_names": ["Serviceberry Trail", "Snake Creek Road"]}
+],
+"grca": [
+  {"id": "grand-canyon-north-rim-5k", "name": "Grand Canyon National Park, North Rim 5 km", "trail_names": ["Bridle Trail", "Nature Trail", "Transept Trail"]},
+  {"id": "grand-canyon-north-rim-10k", "name": "Grand Canyon National Park, North Rim 10 km (2 laps)", "trail_names": ["Bridle Trail", "Nature Trail", "Transept Trail"]},
+  {"id": "grand-canyon-north-rim-half", "name": "Grand Canyon National Park, North Rim half marathon (3 laps)", "trail_names": ["Bridle Trail", "Nature Trail", "Transept Trail"]},
+  {"id": "grand-canyon-south-rim-10k", "name": "Grand Canyon National Park, South Rim 10 km", "trail_names": ["Bright Angel Trail", "Grand Canyon Visitor Center Loop", "Greenway", "Maswik Sidewalk", "Rim Trail", "Village Loop Drive Sidewalk"]}
+],
+"grfa": [
+  {"id": "great-falls-5k", "name": "Great Falls Park, 5 km", "trail_names": ["Matildaville Trail", "Old Carriage Road", "Ridge Trail", "River Trail"]},
+  {"id": "great-falls-10k", "name": "Great Falls Park, 10 km (2 laps)", "trail_names": ["Matildaville Trail", "Old Carriage Road", "Ridge Trail", "River Trail"]},
+  {"id": "great-falls-half", "name": "Great Falls Park, half marathon (3 laps)", "trail_names": ["Matildaville Trail", "Old Carriage Road", "Ridge Trail", "River Trail", "Swamp Ridge Connector Trail"]}
+],
+"grsm": [
+  {"id": "great-smoky-mountains-cataloochee-half", "name": "Great Smoky Mountains National Park, Cataloochee half marathon (2 laps)", "trail_names": ["Boogerman Trail", "Caldwell Fork Trail"]},
+  {"id": "great-smoky-mountains-deep-creek-10k", "name": "Great Smoky Mountains National Park, Deep Creek 10 km", "trail_names": ["Deep Creek Horse Trail", "Deep Creek Trail", "Indian Creek Trail", "Juney Whank Falls Trail", "Laney Cemetery Access", "Loop Trail"]},
+  {"id": "great-smoky-mountains-deep-creek-half", "name": "Great Smoky Mountains National Park, Deep Creek half marathon (2 laps)", "trail_names": ["Deep Creek Horse Trail", "Deep Creek Trail", "Indian Creek Trail", "Juney Whank Falls Trail", "Loop Trail"]},
+  {"id": "great-smoky-mountains-newfound-gap-half", "name": "Great Smoky Mountains National Park, Newfound Gap half marathon", "trail_names": ["Appalachian Trail", "Dry Sluice Gap Trail", "Grassy Branch Trail", "Sweat Heifer Creek Trail"]},
+  {"id": "great-smoky-mountains-twentymile-half", "name": "Great Smoky Mountains National Park, Twentymile half marathon (2 laps)", "trail_names": ["Twentymile Loop Trail", "Twentymile Trail", "Wolf Ridge Trail"]},
+  {"id": "great-smoky-mountains-cosby-half", "name": "Great Smoky Mountains National Park, Cosby half marathon", "trail_names": ["Appalachian Trail", "Cosby Nature Trail", "Low Gap Trail", "Lower Mount Cammerer Trail", "Snake Den Ridge Trail"]}
+],
+"grte": [
+  {"id": "grand-teton-christian-pond-5k", "name": "Grand Teton National Park, Christian Pond 5 km", "trail_names": ["Christian Pond Loop Trail", "Emma Matilda Loop Trail", "Lookout Rock Cutoff Trail", "Oxbow Bend Trail"]},
+  {"id": "grand-teton-christian-pond-10k", "name": "Grand Teton National Park, Christian Pond 10 km", "trail_names": ["Christian Pond Loop Trail", "Christian Pond Spur Trail", "Emma Matilda Loop Trail", "Lookout Rock Cutoff Trail", "Oxbow Bend Trail"]},
+  {"id": "grand-teton-jenny-lake-half", "name": "Grand Teton National Park, Jenny Lake half marathon", "trail_names": ["Exum Trail", "GTNP Pathways", "Horse Trail Spur Trail", "Horse Trail To String Lake Trail", "Inspiration Point Trail", "Jenny Lake Horse Trail Bypass", "Jenny Lake Lodge Trail", "Jenny Lake Loop Trail", "Leigh Lake Spur Trail", "Leigh Lake Trail", "South Cascade Creek Trail", "String Lake Loop Trail"]},
+  {"id": "grand-teton-rockefeller-preserve-5k", "name": "Grand Teton National Park, Laurance S. Rockefeller Preserve 5 km", "trail_names": ["Lake Creek Trail", "Phelps Lake Loop Trail", "Woodland Trail"]},
+  {"id": "grand-teton-rockefeller-preserve-10k", "name": "Grand Teton National Park, Laurance S. Rockefeller Preserve 10 km", "trail_names": ["Lake Creek Trail", "Phelps Lake Loop Trail", "Valley Trail", "Woodland Trail"]},
+  {"id": "grand-teton-rockefeller-preserve-half", "name": "Grand Teton National Park, Laurance S. Rockefeller Preserve half marathon (2 laps)", "trail_names": ["Boulder Ridge Trail", "Lake Creek Trail", "Phelps Lake Loop Trail", "Valley Trail"]},
+  {"id": "grand-teton-signal-mountain-5k", "name": "Grand Teton National Park, Signal Mountain 5 km", "trail_names": ["Signal Mountain Trail"]},
+  {"id": "grand-teton-two-ocean-lake-half", "name": "Grand Teton National Park, Two Ocean Lake half marathon", "trail_names": ["Emma Matilda Lake Trail", "Emma Matilda Loop Trail", "Grand View Point Trail", "Two Ocean Lake Trail", "Two Ocean-Emma Matilda Cutoff Trail"]},
+  {"id": "grand-teton-two-ocean-lake-marathon", "name": "Grand Teton National Park, Two Ocean Lake marathon (2 laps)", "trail_names": ["Emma Matilda Lake Trail", "Emma Matilda Loop Trail", "Grand View Point Trail", "Two Ocean Lake Trail", "Two Ocean-Emma Matilda Cutoff Trail"]}
+],
+"gumo": [
+  {"id": "guadalupe-mountains-pine-springs-10k", "name": "Guadalupe Mountains National Park, Pine Springs 10 km", "trail_names": ["Foothills Trail", "Frijole Ranch Road", "Frijole Trail", "Smith Springs Trail", "Tejas Trail"]},
+  {"id": "guadalupe-mountains-pine-springs-half", "name": "Guadalupe Mountains National Park, Pine Springs half marathon", "trail_names": ["Bear Canyon Trail", "Bowl Trail", "Foothills Trail", "Frijole Trail", "Juniper Trail", "Smith Springs Trail", "Tejas Trail"]},
+  {"id": "guadalupe-mountains-pine-springs-marathon", "name": "Guadalupe Mountains National Park, Pine Springs marathon (2 laps)", "trail_names": ["Bear Canyon Trail", "Bowl Trail", "Foothills Trail", "Frijole Trail", "Juniper Trail", "Smith Springs Trail", "Tejas Trail"]}
+],
+"gwmp": [
+  {"id": "mvt-roosevelt-island-10k", "name": "Roosevelt Island, 10 km", "trail_names": ["Mount Vernon Trail"]},
+  {"id": "mvt-belle-haven-5k", "name": "Belle Haven, 5 km", "trail_names": ["Mount Vernon Trail"]}
+],
+"hosp": [
+  {"id": "hot-springs-gulpha-gorge-5k", "name": "Hot Springs National Park, Gulpha Gorge 5 km", "trail_names": ["Floral Trail", "Goat Rock Trail", "Gulpha Gorge Trail", "Honeysuckle Trail", "Hot Springs Mountain Trail", "Lower Dogwood Trail", "Upper Dogwood Trail"]},
+  {"id": "hot-springs-gulpha-gorge-10k", "name": "Hot Springs National Park, Gulpha Gorge 10 km", "trail_names": ["Floral Trail", "Goat Rock Trail", "Gulpha Gorge Trail", "Honeysuckle Trail", "Hot Springs Mountain Trail", "Lower Dogwood Trail", "Oertel Trail", "Peak Trail", "Short Cut Trail", "Upper Dogwood Trail"]},
+  {"id": "hot-springs-gulpha-gorge-half", "name": "Hot Springs National Park, Gulpha Gorge half marathon (2 laps)", "trail_names": ["Floral Trail", "Goat Rock Trail", "Gulpha Gorge Trail", "Honeysuckle Trail", "Hot Springs Mountain Trail", "Lower Dogwood Trail", "Oertel Trail", "Peak Trail", "Short Cut Trail", "Sunset Trail", "Upper Dogwood Trail"]},
+  {"id": "hot-springs-west-mountain-5k", "name": "Hot Springs National Park, West Mountain 5 km", "trail_names": ["Canyon Trail", "Mountain Top Trail", "Oak Trail", "West Mountain Trail"]}
+],
+"indu": [
+  {"id": "indiana-dunes-glenwood-5k", "name": "Indiana Dunes National Park, Glenwood Dunes 5 km", "trail_names": ["Glenwood Dunes Trail"]}
+],
+"jotr": [
+  {"id": "joshua-tree-black-rock-10k", "name": "Joshua Tree National Park, Black Rock 10 km", "trail_names": ["Black Rock Canyon Trail", "Burnt Hill Trail", "California Riding and Hiking Trail", "Canyon View Trail", "Eureka Peak Trail", "Short Loop Trail"]},
+  {"id": "joshua-tree-black-rock-half", "name": "Joshua Tree National Park, Black Rock half marathon (2 laps)", "trail_names": ["Black Rock Canyon Trail", "Burnt Hill Trail", "California Riding and Hiking Trail", "Canyon View Trail", "Eureka Peak Trail", "Short Loop Trail"]}
+],
+"lavo": [
+  {"id": "lassen-volcanic-kings-creek-5k", "name": "Lassen Volcanic National Park, Kings Creek 5 km", "trail_names": ["Bench Lake Trail", "Kings Creek Horse Trail", "Kings Creek Trail", "Sifford Lakes Trail"]},
+  {"id": "lassen-volcanic-warner-valley-5k", "name": "Lassen Volcanic National Park, Warner Valley 5 km", "trail_names": ["Boiling Springs Lake Trail", "Pacific Crest Trail", "Terminal Geyser Trail"]},
+  {"id": "lassen-volcanic-warner-valley-10k", "name": "Lassen Volcanic National Park, Warner Valley 10 km (2 laps)", "trail_names": ["Boiling Springs Lake Trail", "Pacific Crest Trail", "Terminal Geyser Trail"]}
+],
+"mana": [
+  {"id": "manassas-5k", "name": "Manassas National Battlefield Park, 5 km", "trail_names": ["Brawner Farm Loop Trail", "Brawner Loop"]},
+  {"id": "manassas-10k", "name": "Manassas National Battlefield Park, 10 km (2 laps)", "trail_names": ["Brawner Farm Loop Trail", "Brawner Loop"]}
+],
+"meve": [
+  {"id": "mesa-verde-morefield-5k", "name": "Mesa Verde National Park, Morefield 5 km", "trail_names": ["Prater Ridge Cutoff", "Prater Ridge South Loop Trail", "Prater Ridge Trail"]},
+  {"id": "mesa-verde-morefield-10k", "name": "Mesa Verde National Park, Morefield 10 km", "trail_names": ["Prater Ridge North Loop Trail", "Prater Ridge South Loop Trail", "Prater Ridge Trail"]},
+  {"id": "mesa-verde-wetherill-5k", "name": "Mesa Verde National Park, Wetherill Mesa 5 km", "trail_names": ["Badger House Community Trail", "Long House Loop Trail"]},
+  {"id": "mesa-verde-wetherill-10k", "name": "Mesa Verde National Park, Wetherill Mesa 10 km (2 laps)", "trail_names": ["Badger House Community Trail", "Long House Loop Trail"]},
+  {"id": "mesa-verde-wetherill-half", "name": "Mesa Verde National Park, Wetherill Mesa half marathon (3 laps)", "trail_names": ["Badger House Community Trail", "Long House Loop Trail"]}
+],
+"mora": [
+  {"id": "mount-rainier-sunrise-5k", "name": "Mount Rainier National Park, Sunrise 5 km", "trail_names": ["Sourdough Ridge Access Trail", "Sourdough Ridge Trail", "Sunrise Campground Trail", "Wonderland Trail"]},
+  {"id": "mount-rainier-sunrise-10k", "name": "Mount Rainier National Park, Sunrise 10 km (2 laps)", "trail_names": ["Sourdough Ridge Access Trail", "Sourdough Ridge Trail", "Sunrise Campground Trail", "Wonderland Trail"]}
+],
+"neri": [
+  {"id": "new-river-gorge-fayetteville-5k", "name": "New River Gorge, Arrowhead Trails 5 km", "trail_names": ["Adena Trail", "Clovis Trail", "Connector Trail", "Craig Branch Trail", "Dalton Trail"]},
+  {"id": "new-river-gorge-fayetteville-10k", "name": "New River Gorge, Arrowhead Trails 10 km", "trail_names": ["Adena Trail", "Clovis Trail", "Connector Trail", "Craig Branch Trail", "Dalton Trail", "LeCroy Trail"]}
+],
+"pete": [
+  {"id": "petersburg-eastern-front-5k", "name": "Petersburg National Battlefield, Eastern Front, 5 km", "trail_names": []},
+  {"id": "petersburg-eastern-front-10k", "name": "Petersburg National Battlefield, Eastern Front, 10 km (2 laps)", "trail_names": []},
+  {"id": "petersburg-eastern-front-half", "name": "Petersburg National Battlefield, Eastern Front, half marathon (3 laps)", "trail_names": []}
+],
+"pinn": [
+  {"id": "pinnacles-bear-gulch-10k", "name": "Pinnacles National Park, Bear Gulch 10 km", "trail_names": ["Condor Gulch Trail", "High Peaks Trail", "Juniper Canyon Trail", "Moses Spring Trail", "Rim Trail", "Tunnel Trail"]}
+],
+"prwi": [
+  {"id": "prince-william-forest-10k", "name": "Prince William Forest Park, 10 km", "trail_names": ["High Meadows Trail", "High Meadows Trail (orange)", "Little Run Loop Trail", "Mary Bird Branch Trail", "Mary Byrd Branch Trail", "Old Blacktop Road", "South Valley Trail", "Taylor Farm Road"]},
+  {"id": "prince-william-forest-half", "name": "Prince William Forest Park, half marathon", "trail_names": ["Burma Road", "Cabin Branch Pyrite Mine Trail", "High Meadows Trail", "High Meadows Trail (orange)", "Lake One Road", "Little Run Loop Trail", "Mary Bird Branch Trail", "Mary Byrd Branch Trail", "North Valley Trail", "Old Blacktop Road", "Pyrite Mine Road", "Quantico Cascades Trail", "South Valley Trail", "Taylor Farm Road", "Turkey Run Ridge Trail"]},
+  {"id": "prince-william-forest-marathon", "name": "Prince William Forest Park, marathon", "trail_names": ["Burma Road", "Cabin Branch Pyrite Mine Trail", "High Meadows Trail", "High Meadows Trail (orange)", "Lake One Road", "Little Run Loop Trail", "Mary Bird Branch Trail", "Mary Byrd Branch Trail", "North Valley Trail", "Old Blacktop Road", "Pyrite Mine Road", "Quantico Cascades Trail", "South Valley Trail", "Taylor Farm Road", "Turkey Run Ridge Trail"]}
+],
+"redw": [
+  {"id": "redwood-prairie-creek-5k", "name": "Redwood National and State Parks, Prairie Creek 5 km", "trail_names": ["Cathedral Trees Trail", "Circle Trail", "Foothill Trail", "Karl Knapp Trail", "South Fork Trail"]}
+],
+"rich": [
+  {"id": "cold-harbor-5k", "name": "Cold Harbor, 5 km", "trail_names": ["Anderson Wright Drive", "Extended Loop Trail", "Main Trail", "Western Trail"]},
+  {"id": "cold-harbor-10k", "name": "Cold Harbor, 10 km (2 laps)", "trail_names": ["Anderson Wright Drive", "Extended Loop Trail", "Main Trail", "Western Trail"]},
+  {"id": "malvern-hill-5k", "name": "Malvern Hill, 5 km", "trail_names": ["Malvern Hill Trail", "Marlvern Hill-Carter's Farm Trail"]},
+  {"id": "malvern-hill-10k", "name": "Malvern Hill, 10 km (2 laps)", "trail_names": ["Malvern Hill Trail", "Marlvern Hill-Carter's Farm Trail"]}
+],
+"rocr": [
+  {"id": "rock-creek-park-5k", "name": "Rock Creek Park, 5 km", "trail_names": ["Pinehurst Branch Trail", "Western Ridge Trail"]},
+  {"id": "rock-creek-park-10k", "name": "Rock Creek Park, 10 km", "trail_names": ["Pinehurst Branch Trail", "Riley Spring Bridge", "Valley Trail", "Western Ridge Trail"]},
+  {"id": "rock-creek-park-half", "name": "Rock Creek Park, half marathon (2 laps)", "trail_names": ["Riley Spring Bridge", "Valley Trail", "Western Ridge Trail"]}
+],
+"romo": [
+  {"id": "rocky-mountain-bear-lake-10k", "name": "Rocky Mountain National Park, Bear Lake 10 km", "trail_names": ["Bear Lake / Glacier Gorge Trail", "Bear Lake Trail", "Bear Lake-Bierstadt Trail", "Bierstadt Lake Trail", "Bierstadt Moraine Trail", "Boulder Brook Trail", "Emerald Lake Trail", "Glacier Creek Trail", "Glacier Gorge Trail", "Mill Creek Basin Trail", "Storm Pass Trail"]},
+  {"id": "rocky-mountain-bear-lake-half", "name": "Rocky Mountain National Park, Bear Lake half marathon", "trail_names": ["Bear Lake Trail", "Bear Lake-Bierstadt Trail", "Bierstadt Lake Trail", "Bierstadt Moraine Trail", "Boulder Brook Trail", "Emerald Lake Trail", "Glacier Gorge Trail", "Haiyaha Cutoff Trail", "Lake Haiyaha Trail", "North Longs Peak Trail"]},
+  {"id": "rocky-mountain-bear-lake-marathon", "name": "Rocky Mountain National Park, Bear Lake marathon", "trail_names": ["Bear Lake Trail", "Bear Lake-Bierstadt Trail", "Bierstadt Lake Trail", "Bierstadt Moraine Trail", "Boulder Brook Trail", "Cub Lake Trail", "Cub Lake-Mill Creek Basin Trail", "Emerald Lake Trail", "Fern Lake Trail", "Flattop Mountain Trail", "Glacier Gorge Trail", "Haiyaha Cutoff Trail", "Hollowell Park Trail", "Lake Haiyaha Trail", "Mill Creek Basin Trail", "Mill Creek-Cub Lake Connector", "Moraine Tuxedo Cutoff Trail", "North Longs Peak Trail", "South Lateral Moraine Trail"]},
+  {"id": "rocky-mountain-beaver-meadows-5k", "name": "Rocky Mountain National Park, Beaver Meadows 5 km", "trail_names": ["Moraine Park Trail", "Upper Beaver Meadows Trail"]}
+],
+"sagu": [
+  {"id": "saguaro-cactus-forest-5k", "name": "Saguaro National Park, Cactus Forest 5 km", "trail_names": ["Cactus Forest Trail", "Javelina Wash Trail", "Mica View Trail", "Shantz Trail"]},
+  {"id": "saguaro-cactus-forest-10k", "name": "Saguaro National Park, Cactus Forest 10 km", "trail_names": ["Cactus Forest Trail", "Cholla Trail", "Javelina Wash Trail", "Javelina West Wash Trail", "Loma Verde Trail", "Mica View Trail", "Pink Hill Trail", "Shantz Trail"]},
+  {"id": "saguaro-cactus-forest-half", "name": "Saguaro National Park, Cactus Forest half marathon", "trail_names": ["Cactus Forest Trail", "Cholla Trail", "Javelina East Wash Trail", "Javelina Wash Trail", "Javelina West Wash Trail", "Loma Verde Trail", "Mica View Trail", "Monument Wash Trail", "Pink Hill Trail", "Shantz Trail", "Squeeze Pen Trail"]},
+  {"id": "saguaro-cactus-forest-marathon", "name": "Saguaro National Park, Cactus Forest marathon (2 laps)", "trail_names": ["Cactus Forest Trail", "Cholla Trail", "Javelina East Wash Trail", "Javelina Wash Trail", "Javelina West Wash Trail", "Loma Verde Trail", "Mica View Trail", "Monument Wash Trail", "Pink Hill Trail", "Shantz Trail", "Squeeze Pen Trail"]},
+  {"id": "saguaro-king-canyon-half", "name": "Saguaro National Park, King Canyon half marathon (2 laps)", "trail_names": ["Gould Mine Trail", "Hugh Norris Trail", "King Canyon Trail", "Sendero Esperanza Trail"]}
+],
+"seki": [
+  {"id": "kings-canyon-grant-grove-5k", "name": "Kings Canyon National Park, Grant Grove 5 km", "trail_names": ["Corrals Trail", "General Grant Trail", "Grant Tree Loop", "Lone Pine Trail", "North Boundary Trail"]},
+  {"id": "kings-canyon-grant-grove-10k", "name": "Kings Canyon National Park, Grant Grove 10 km", "trail_names": ["Corrals Trail", "General Grant Trail", "Grant Tree Loop", "Lone Pine Trail", "North Boundary Trail"]},
+  {"id": "sequoia-giant-forest-5k", "name": "Sequoia National Park, Giant Forest 5 km", "trail_names": ["Bobcat Point Trail", "Crescent Meadow Loop Trail", "High Sierra Trail", "Sugar Pine Trail", "Sugar Pine to Crescent Meadow Cutoff", "Tharp's Log Trail", "Washington Tree Trail"]},
+  {"id": "sequoia-giant-forest-10k", "name": "Sequoia National Park, Giant Forest 10 km (2 laps)", "trail_names": ["Bobcat Point Trail", "Crescent Meadow Loop Trail", "High Sierra Trail", "Sugar Pine Trail", "Sugar Pine to Crescent Meadow Cutoff", "Tharp's Log Trail", "Washington Tree Trail"]},
+  {"id": "sequoia-giant-forest-half", "name": "Sequoia National Park, Giant Forest half marathon", "trail_names": ["Alta Trail", "Bobcat Point Trail", "Congress Trail", "Crescent Meadow Loop Trail", "Giant Forest-Alta Trail", "High Sierra Trail", "Huckleberry Trail", "Lakes Trail", "Lodgepole-Sherman Tree Trail", "Log Meadow Loop", "Long Meadow Loop Trail", "Long Meadow-Alta Cutoff", "Sherman Tree Trail", "Sugar Pine Trail", "Sugar Pine to Crescent Meadow Cutoff", "Trail of the Sequoias"]},
+  {"id": "sequoia-giant-forest-marathon", "name": "Sequoia National Park, Giant Forest marathon", "trail_names": ["Alta Trail", "Alta-Panther Gap Trail", "Bear's Bathtub Trail", "Bobcat Point Trail", "Circle Meadow Loops", "Congress Trail", "Crescent Meadow Loop Trail", "Giant Forest-Alta Trail", "High Sierra Trail", "Huckleberry Trail", "Lakes Trail", "Lodgepole-Sherman Tree Trail", "Log Meadow Loop", "Panther Gap Trail", "Sherman Tree Trail", "Sugar Pine Trail", "Sugar Pine to Crescent Meadow Cutoff", "Tharp's Log Trail", "Trail of the Sequoias", "Washington Tree Trail", "Wolverton Cutoff Trail"]}
+],
+"shen": [
+  {"id": "shenandoah-big-meadows-5k", "name": "Shenandoah National Park, Limberlost 5 km", "trail_names": ["Limberlost Trail", "Old Rag Fire Road", "Skyland-Big Meadows Horse Trail", "White Oak Canyon Trail", "Whiteoak Canyon Fire Road", "Whiteoak Canyon Trail"]},
+  {"id": "shenandoah-big-meadows-10k", "name": "Shenandoah National Park, Limberlost 10 km (2 laps)", "trail_names": ["Limberlost Trail", "Old Rag Fire Road", "Skyland-Big Meadows Horse Trail", "White Oak Canyon Trail", "Whiteoak Canyon Fire Road", "Whiteoak Canyon Trail"]},
+  {"id": "shenandoah-big-meadows-half", "name": "Shenandoah National Park, Whiteoak Canyon half marathon", "trail_names": ["Cedar Run Trail", "Limberlost Trail", "Old Rag Fire Road", "Skyland Stables Trail", "Skyland-Big Meadows Horse Trail", "White Oak Canyon Trail", "Whiteoak Canyon Fire Road", "Whiteoak Canyon Trail"]},
+  {"id": "shenandoah-big-meadows-marathon", "name": "Shenandoah National Park, Big Meadows to Skyland marathon", "trail_names": ["Appalachian Trail", "Blackrock Trail", "Cedar Run Trail", "Dark Hollow Falls Trail", "Lewis Spring Falls Trail", "Limberlost Trail", "Lower Hawksbill Trail", "Old Rag Fire Road", "Red Gate Fire Road", "Rose River Fire Road", "Rose River Loop Trail", "Salamander Trail", "Skyland Stables Trail", "Skyland-Big Meadows Horse Trail", "Upper Hawksbill Trail", "White Oak Canyon Trail"]},
+  {"id": "shenandoah-elkwallow-half", "name": "Shenandoah National Park, Jeremys Run half marathon", "trail_names": ["Appalachian Trail", "Jeremys Run Trail", "Knob Mountain Cutoff Trail", "Knob Mountain Trail"]},
+  {"id": "shenandoah-loft-mountain-5k", "name": "Shenandoah National Park, Loft Mountain 5 km", "trail_names": ["Appalachian Trail", "Frazier Discovery Trail", "Loft Mountain Campground Trail 1"]},
+  {"id": "shenandoah-loft-mountain-10k", "name": "Shenandoah National Park, Loft Mountain 10 km (2 laps)", "trail_names": ["Appalachian Trail", "Frazier Discovery Trail", "Loft Mountain Campground Trail 1"]},
+  {"id": "shenandoah-loft-mountain-half", "name": "Shenandoah National Park, Big Run half marathon", "trail_names": ["Appalachian Trail", "Big Run Loop Trail", "Big Run Loop Trail North", "Big Run Portal Trail", "Rockytop Trail"]},
+  {"id": "shenandoah-loft-mountain-marathon", "name": "Shenandoah National Park, Blackrock and Big Run marathon", "trail_names": ["Appalachian Trail", "Austin Mountain Trail", "Big Run Loop Trail", "Big Run Loop Trail North", "Big Run Portal Trail", "Blackrock Spur Trail", "Doyles River Trail", "Furnace Mountain Trail", "Jones Run Trail", "Madison Run Fire Road", "Rockytop Trail", "Trayfoot Mountain Trail"]}
+],
+"this": [
+  {"id": "theodore-roosevelt-island-5k", "name": "Theodore Roosevelt Island, 5 km", "trail_names": ["Mount Vernon Trail"]},
+  {"id": "theodore-roosevelt-island-10k", "name": "Theodore Roosevelt Island, 10 km (2 laps)", "trail_names": ["Mount Vernon Trail"]}
+],
+"thro": [
+  {"id": "theodore-roosevelt-peaceful-valley-half", "name": "Theodore Roosevelt National Park, Peaceful Valley half marathon (3 laps)", "trail_names": ["Big Plateau Trail", "Ekblom Trail", "Maah Daah Hey Trail"]}
+],
+"voya": [
+  {"id": "voyageurs-ash-river-5k", "name": "Voyageurs National Park, Ash River 5 km", "trail_names": ["Kab-Ash Hiking Trail"]},
+  {"id": "voyageurs-ash-river-10k", "name": "Voyageurs National Park, Ash River 10 km (2 laps)", "trail_names": ["Kab-Ash Hiking Trail"]}
+],
+"wica": [
+  {"id": "wind-cave-sanctuary-marathon", "name": "Wind Cave National Park, Sanctuary and Highland Creek marathon (2 laps)", "trail_names": ["Centennial Trail #89", "Highland Creek Trail", "Lookout Point Trail", "Sanctuary Trail"]}
+],
+"yell": [
+  {"id": "yellowstone-canyon-10k", "name": "Yellowstone National Park, Canyon 10 km", "trail_names": ["Clear Lake - Ribbon Lake Trail", "Wapiti Lake Trail"]},
+  {"id": "yellowstone-elephant-back-5k", "name": "Yellowstone National Park, Elephant Back 5 km", "trail_names": ["Elephant Back Trail"]},
+  {"id": "yellowstone-fairy-falls-10k", "name": "Yellowstone National Park, Fairy Falls 10 km", "trail_names": ["Fairy Falls Trail", "Imperial Meadows Trail"]},
+  {"id": "yellowstone-mammoth-half", "name": "Yellowstone National Park, Mammoth Hot Springs half marathon (2 laps)", "trail_names": ["Fawn Pass Trail", "Howard Eaton-Mammoth-Golden Gate", "Sepulcher Mountain Trail", "Snow Pass"]},
+  {"id": "yellowstone-tower-roosevelt-5k", "name": "Yellowstone National Park, Tower-Roosevelt 5 km", "trail_names": ["Lost Lake", "Lost Lake Trail"]}
+],
+"yose": [
+  {"id": "yosemite-glacier-point-half", "name": "Yosemite National Park, Glacier Point half marathon (3 laps)", "trail_names": ["Panorama Trail", "Sentinel Dome Fire Road", "Sentinel Dome Trail"]},
+  {"id": "yosemite-valley-5k", "name": "Yosemite National Park, Yosemite Valley 5 km", "trail_names": ["Bike Path", "Cook's Meadow Trail", "Valley Loop Trail"]},
+  {"id": "yosemite-valley-10k", "name": "Yosemite National Park, Yosemite Valley 10 km", "trail_names": ["Bike Path", "Cook's Meadow Trail", "Valley Loop Trail"]},
+  {"id": "yosemite-valley-half", "name": "Yosemite National Park, Yosemite Valley half marathon", "trail_names": ["Bike Path", "Cook's Meadow Trail", "Four Mile Trail", "Lower Yosemite Fall Trail", "Southside Drive", "Swinging Bridge", "Valley Loop Trail"]},
+  {"id": "yosemite-valley-marathon", "name": "Yosemite National Park, Yosemite Valley marathon (2 laps)", "trail_names": ["Bike Path", "Cook's Meadow Trail", "Four Mile Trail", "Lower Yosemite Fall Trail", "Southside Drive", "Swinging Bridge", "Valley Loop Trail"]}
+]
+}

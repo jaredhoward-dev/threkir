@@ -54,6 +54,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/130510352,way/130510359,way/130510364,way/130510377,way/130510379,way/130510382,way/169053306,way/174409649,way/174409655,way/174409660,way/338573939,way/377575218,way/377575219,way/377575220,way/861162412,way/863845643,way/943443715,way/1235966585,way/1235966587,way/1235966589,way/1235966590,way/1235966591,way/1240887880,way/1240887884",
+      "trail_names": [
+        "3 Mile Trail",
+        "Hogback Trail",
+        "Mount Hollywood Drive",
+        "Mount Hollywood Trail",
+        "North Trail",
+        "Palm & Succulent Garden Path"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "griffith-park-5k.geojson",
       "elevation_m": 209,

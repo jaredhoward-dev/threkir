@@ -15,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart'
         SectionHeader;
 
 import '../local_gym_store.dart';
+import '../local_run_store.dart';
 import '../session_resume_store.dart';
 import '../auth_error.dart';
 import '../column_limits.dart';
@@ -63,6 +64,9 @@ class SettingsBodyMetricsScreen extends StatefulWidget {
   /// The device's gym log, whose session check-in scores a withdrawal strips.
   final LocalGymStore? gymStore;
 
+  /// The device's runs, whose waiting heart-rate files a withdrawal deletes.
+  final LocalRunStore? runStore;
+
   /// The runner's in-progress record, whose check-in a withdrawal drops.
   final SessionResumeStore resumeStore;
 
@@ -72,6 +76,7 @@ class SettingsBodyMetricsScreen extends StatefulWidget {
     required this.settingsSync,
     required this.preferences,
     this.gymStore,
+    this.runStore,
     this.resumeStore = const SessionResumeStore(),
   });
 
@@ -328,7 +333,13 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
       } else {
         // Art 7(3) withdrawal: one RPC nulls consent + the Art 9 profile
         // columns (height, gender) and erases the weight series atomically.
+        final withdrew = api.userId;
         await api.withdrawHealthDataConsent();
+        // Imported heart rate still waiting to upload (§ 3174). Another
+        // account signed in meanwhile has withdrawn nothing.
+        if (api.userId == withdrew) {
+          await (widget.runStore ?? LocalRunStore.app)?.dropWaitingHeartRate();
+        }
         _consentAt = null;
         _loadedWeightKg = null;
         _loadedHeightCm = null;

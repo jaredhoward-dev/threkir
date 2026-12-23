@@ -1,0 +1,191 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import 'map_first_page.dart' show MapControlSeat;
+import 'report_size.dart';
+
+/// Where a [MapUnderPanel]'s map has room for its own chrome, measured from
+/// what the page has laid over it.
+@immutable
+class MapPanelLayout {
+  const MapPanelLayout({
+    required this.foot,
+    required this.end,
+    required this.top,
+    required this.lift,
+    required this.base,
+  });
+
+  /// What covers the map's foot: the panel, or beside one the system bar and
+  /// the host's clearance. 0 without a panel.
+  final double foot;
+
+  /// The width of a panel standing at the map's end edge, 0 when it lies
+  /// along the foot.
+  final double end;
+
+  /// The lower edge of what lies over the map's top: the page's top band, or
+  /// the status bar when that is lower.
+  final double top;
+
+  /// The height of the page's cards over [foot], 0 without any.
+  final double lift;
+
+  /// What the control seat stands above [foot]: the credit and
+  /// [MapControlSeat.gap].
+  final double base;
+}
+
+/// A map that runs on under its panel, for a page whose map must not resize
+/// or remount while the panel does (the recording page).
+///
+/// [MapFirstPage] pins its panel below the map; here the map keeps the whole
+/// page, so the panel can come, go, collapse or move beside it while the same
+/// map element follows the runner. The page hands over its parts and this
+/// widget places and measures them: the [panel] along the foot, or at the end
+/// edge where [panelWidth] says so, the [cards] over it above the credit, and
+/// the [topBand]. No page works out an inset or a lift by hand.
+///
+/// Each slot is built in an element of its own, so one that throws is
+/// replaced alone: a failed map or card leaves the panel and its buttons.
+class MapUnderPanel extends StatefulWidget {
+  const MapUnderPanel({
+    super.key,
+    required this.map,
+    required this.seatBase,
+    required this.seatRoom,
+    this.panel,
+    this.panelWidth,
+    this.cards,
+    this.topBand,
+    this.overlay,
+    this.bottomClearance = 0,
+  });
+
+  /// The map, edge to edge under everything else. Keeps its element across
+  /// every change of the other slots.
+  final Widget Function(BuildContext context, MapPanelLayout layout) map;
+
+  /// The map's own answer to how far its controls stand above whatever covers
+  /// its foot, on a map this wide: its credit's height and the seat's gap.
+  final double Function(BuildContext context, double mapWidth) seatBase;
+
+  /// The least of the page a panel along the foot leaves above itself, given
+  /// the status bar's height: one row of the map's controls and its credit.
+  final double Function(BuildContext context, double mapWidth, double top)
+      seatRoom;
+
+  /// Over the map's foot, as tall as its content up to [seatRoom]. It pads the
+  /// system bar and the host's clearance itself, under its own surface.
+  final Widget? panel;
+
+  /// How wide the panel is beside the map, or 0 for along its foot.
+  final double Function(BoxConstraints page)? panelWidth;
+
+  /// The page's own cards, over the panel and above the map's credit.
+  final Widget? cards;
+
+  /// Over the map's top. It must return a [Positioned], and report its lower
+  /// edge from the page's top through the callback (0 when it draws nothing).
+  final Widget Function(BuildContext context, MapPanelLayout layout,
+      ValueChanged<double> onBottom)? topBand;
+
+  /// Fills the map that is left beside the panel, under the panel.
+  final Widget? overlay;
+
+  /// Height the host covers at the bottom of the page.
+  final double bottomClearance;
+
+  @override
+  State<MapUnderPanel> createState() => _MapUnderPanelState();
+}
+
+class _MapUnderPanelState extends State<MapUnderPanel> {
+  // Only until the panel's first layout reports in.
+  double _panelHeight = 300;
+  double _cardsHeight = 0;
+  double _bandBottom = 0;
+
+  /// The parts' heights land a frame after the layout they come from; a
+  /// change of a pixel or less would only trade one frame for another.
+  void _adopt(double now, double before, ValueChanged<double> set) {
+    if (!mounted || (now - before).abs() <= 1) return;
+    setState(() => set(now));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A part that comes back must not place the others by its old height for
+    // the frame before it reports a new one.
+    if (widget.cards == null) _cardsHeight = 0;
+    if (widget.topBand == null) _bandBottom = 0;
+    final system = MediaQuery.paddingOf(context);
+    return LayoutBuilder(builder: (context, page) {
+      final panel = widget.panel;
+      final end = panel == null ? 0.0 : widget.panelWidth?.call(page) ?? 0.0;
+      final mapWidth = page.maxWidth - end;
+      final layout = MapPanelLayout(
+        foot: panel == null
+            ? 0
+            : end > 0
+                ? system.bottom + widget.bottomClearance
+                : _panelHeight,
+        end: end,
+        top: math.max(_bandBottom, system.top),
+        lift: _cardsHeight,
+        base: widget.seatBase(context, mapWidth),
+      );
+      return Stack(
+        children: [
+          Builder(
+            key: const ValueKey('map-under-panel-map'),
+            builder: (context) => widget.map(context, layout),
+          ),
+          if (widget.topBand case final band?)
+            Builder(
+              key: const ValueKey('map-under-panel-band'),
+              builder: (context) => band(context, layout,
+                  (bottom) => _adopt(bottom, _bandBottom, (v) => _bandBottom = v)),
+            ),
+          if (widget.cards case final cards?)
+            Positioned(
+              key: const ValueKey('map-under-panel-cards'),
+              left: 12,
+              right: 12 + end,
+              bottom: layout.foot + layout.base,
+              child: ReportSize(
+                onSize: (size) => _adopt(
+                    size.height, _cardsHeight, (v) => _cardsHeight = v),
+                child: cards,
+              ),
+            ),
+          if (widget.overlay case final overlay?)
+            Positioned.fill(
+              key: const ValueKey('map-under-panel-overlay'),
+              right: end,
+              child: overlay,
+            ),
+          if (panel != null)
+            Positioned(
+              key: const ValueKey('map-under-panel-panel'),
+              left: end > 0 ? mapWidth : 0,
+              right: 0,
+              bottom: 0,
+              top: end > 0
+                  ? system.top
+                  : widget.seatRoom(context, mapWidth, system.top),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ReportSize(
+                  onSize: (size) => _adopt(
+                      size.height, _panelHeight, (v) => _panelHeight = v),
+                  child: panel,
+                ),
+              ),
+            ),
+        ],
+      );
+    });
+  }
+}

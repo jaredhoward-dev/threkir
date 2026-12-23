@@ -1,4 +1,5 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { PAGE_REFUSAL } from './consent_page.ts';
 import { makeMcpHandler } from './handler.ts';
 import {
   GEAR_CHANGES_A_DAY,
@@ -45,7 +46,7 @@ const SHOE: GearRow = {
 };
 
 type Call = { dep: string; token: string; args: unknown[] };
-type Opts = { flag?: boolean; edit?: boolean; gear?: 'absent'; fails?: Error; rows?: GearRow[]; tagReply?: GearTagReply };
+type Opts = { flag?: boolean; edit?: boolean; page?: number; gear?: 'absent'; fails?: Error; rows?: GearRow[]; tagReply?: GearTagReply };
 
 function setup(o: Opts = {}) {
   const calls: Call[] = [];
@@ -72,6 +73,7 @@ function setup(o: Opts = {}) {
     }),
   };
   const handler = makeMcpHandler(testDeps({
+    readConsentPage: () => Promise.resolve(o.page ?? 3),
     readToolFlags: () => Promise.resolve({ ...NO_TOOL_FLAGS, gear: o.flag ?? true, gear_edit: o.edit ?? true }),
     ...(o.gear === 'absent' ? {} : { gear }),
   }));
@@ -105,6 +107,16 @@ async function served(o: Opts) {
     (await rpc(handler, { method: 'tools/list' })).result.tools;
   return tools.filter((t) => TOOLS.includes(t.name)).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+Deno.test('an app approved before page 3 named shoes and bikes is refused all four', async () => {
+  for (const name of TOOLS) {
+    const old = setup({ page: 2 });
+    const result = (await call(old.handler, name, {
+      request_id: 'req-gear-0001', runner_agreed: true, kind: 'shoe', name: 'X', run_id: RUN_ID, gear_id: GEAR_ID,
+    })).result;
+    assertEquals([name, result.isError, result.content[0].text, old.calls], [name, true, PAGE_REFUSAL, []]);
+  }
+});
 
 Deno.test('list and add need the gear flag; retire and tag need the edit flag as well', async () => {
   assertEquals((await served({})).map((t) => t.name), TOOLS);

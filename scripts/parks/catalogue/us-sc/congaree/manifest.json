@@ -55,6 +55,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
+      "trail_names": [
+        "Bluff Trail",
+        "Boardwalk",
+        "Boardwalk Loop",
+        "Firefly Trail",
+        "Longleaf Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "congaree-5k.geojson",
       "elevation_m": 7,
@@ -185,6 +192,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/192541913,way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731469,way/804283557,way/804283950,way/958548378,way/958548379,way/958548380,way/958548382,way/1245929979,way/1245929982,way/1245929983",
+      "trail_names": [
+        "Bluff Trail",
+        "Boardwalk",
+        "Boardwalk Loop",
+        "Firefly Trail",
+        "Longleaf Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "congaree-10k.geojson",
       "elevation_m": 23,
@@ -380,6 +394,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/192541915,way/192541916,way/192542160,way/192542161,way/192542590,way/464731471,way/464731473,way/804283950,way/958544957,way/958544958,way/958548378,way/958548379,way/958548380,way/958548383,way/958548385,way/1040820823,way/1040820824,way/1040820829,way/1040820830,way/1040820831,way/1040820832,way/1042419636,way/1042419637,way/1042419638,way/1042419639,way/1042419640,way/1042419641,way/1245929978,way/1245929979,way/1245929980,way/1245929982,way/1245929983",
+      "trail_names": [
+        "Boardwalk",
+        "Boardwalk Loop",
+        "Firefly Trail",
+        "Longleaf Trail",
+        "Oakridge Trail",
+        "Weston Lake Loop"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "congaree-marathon.geojson",
       "elevation_m": 19,

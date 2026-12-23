@@ -54,6 +54,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/571442814,way/571715154,way/1464894117,way/1464894118,way/1465405763",
+      "trail_names": [
+        "Beaver Point Trail",
+        "Otter's Path Trail",
+        "Poplar Pass Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "twin-lakes-5k.geojson",
       "elevation_m": 112,
@@ -204,6 +209,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/571442814,way/571715154,way/1464894117,way/1464894118,way/1465405763",
+      "trail_names": [
+        "Beaver Point Trail",
+        "Otter's Path Trail",
+        "Poplar Pass Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "twin-lakes-10k.geojson",
       "elevation_m": 219,

@@ -57,6 +57,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/281212391,way/281212392,way/281212399,way/441858074,way/539542356,way/539542357,way/539542358,way/545849866,way/777358439,way/777358440,way/1188469167,way/1553748800",
+      "trail_names": [
+        "Connector Trail",
+        "Ledges Trail",
+        "Pine Grove Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "cuyahoga-valley-ledges-5k.geojson",
       "elevation_m": 77,
@@ -215,6 +220,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/281212391,way/281212392,way/281212399,way/441858074,way/539542356,way/539542357,way/539542358,way/545849866,way/777358439,way/777358440,way/1188469167,way/1553748800",
+      "trail_names": [
+        "Connector Trail",
+        "Ledges Trail",
+        "Pine Grove Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "cuyahoga-valley-ledges-10k.geojson",
       "elevation_m": 153,

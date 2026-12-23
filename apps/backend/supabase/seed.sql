@@ -80,6 +80,29 @@ COMMENT ON FUNCTION tests.confirm_consent() IS
   'production. Call it after a pgtap fixture creates its synthetic users '
   '(and after any user_profiles insert of its own).';
 
+-- A connector test's token names a made-up client, so no consent page is on
+-- record for it and it would read only what the oldest page listed. This swaps
+-- the lookup for the newest page until the test's own ROLLBACK.
+-- mcp_consent_page_test.sql runs the real one and never calls this.
+CREATE OR REPLACE FUNCTION tests.connector_on_newest_page()
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  EXECUTE $fn$
+    create or replace function private.mcp_consent_page()
+    returns integer
+    language sql
+    stable
+    security definer
+    set search_path = ''
+    as 'select private.mcp_newest_consent_page()'
+  $fn$;
+END;
+$$;
+
 -- 1. Create test user in auth.users
 INSERT INTO auth.users (
   instance_id, id, aud, role, email, encrypted_password,
@@ -3318,12 +3341,12 @@ insert into private.feature_flags (name, enabled) values ('mcp_goal_write', true
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
 -- The shoe and bike tools and their four functions are fail-closed behind
--- their own flag, which no migration writes (decisions § 3193).
+-- their own flag, which no migration writes (decisions § 3198).
 insert into private.feature_flags (name, enabled) values ('mcp_gear', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 
 -- Retiring an item and tagging a run sit behind a second flag, which stays off
--- in production until the per-app levels are checked (decisions § 3193).
+-- in production until the per-app levels are checked (decisions § 3198).
 insert into private.feature_flags (name, enabled) values ('mcp_gear_edit', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
 

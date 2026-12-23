@@ -2,11 +2,16 @@ package internal
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
 	"html"
+	"net"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -58,9 +63,9 @@ const (
 
 // SMTPSender sends via a plain SMTP server. Auth is nil for an
 // unauthenticated server (the local Mailpit catcher accepts mail without
-// AUTH); production sets smtp.PlainAuth. net/smtp.SendMail negotiates
-// STARTTLS automatically when the server advertises it, so the same code
-// path serves Mailpit (no TLS) and a TLS-requiring provider.
+// AUTH); production sets smtp.PlainAuth. STARTTLS is negotiated when the
+// server advertises it, so the same code path serves Mailpit (no TLS) and a
+// TLS-requiring provider.
 type SMTPSender struct {
 	Addr string    // host:port
 	From string    // RFC 5322 From, e.g. "Threkir <noreply@threkir.com>"
@@ -72,13 +77,125 @@ func (s *SMTPSender) Send(ctx context.Context, to string, msg Email) error {
 		return err
 	}
 	raw := buildMIME(s.From, to, msg)
-	if err := smtp.SendMail(s.Addr, s.Auth, extractAddr(s.From), []string{to}, []byte(raw)); err != nil {
+	if err := s.deliver(ctx, extractAddr(s.From), to, []byte(raw)); err != nil {
 		// Surface as a transient-classifiable error: a refused
 		// connection / 4xx greylist should defer + retry rather than
 		// burn the notification. The worker's isTransient sniffs the
 		// message for network markers; SMTP 4xx text contains them.
 		return fmt.Errorf("smtp send: %w", err)
 	}
+	return nil
+}
+
+// smtpSendTimeout is generous for one message and short enough that a quiet
+// server does not hold the urgent loop for the whole job clock.
+const smtpSendTimeout = time.Minute
+
+// unansweredSendError is a message handed over in full to a server that never
+// said whether it took it. Mail about the runner's own account is worth sending
+// again; bulk mail is not (sendBulk).
+type unansweredSendError struct{ err error }
+
+func (e *unansweredSendError) Error() string { return "no answer after the message: " + e.err.Error() }
+func (e *unansweredSendError) Unwrap() error { return e.err }
+
+// watchedConn remembers a failed write. net/smtp buffers the message and drops
+// the error of the flush that sends it.
+type watchedConn struct {
+	net.Conn
+	writeFailed atomic.Bool
+}
+
+func (c *watchedConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	if err != nil {
+		c.writeFailed.Store(true)
+	}
+	return n, err
+}
+
+// sendBulk sends a digest or a drip, and takes a message the server never
+// answered for as sent. Failing the job instead would not be enough: the daily
+// drip sweep queues again whatever is not done.
+func (w *Worker) sendBulk(ctx context.Context, userID, to string, msg Email) error {
+	err := w.Email.Send(ctx, to, msg)
+	var unanswered *unansweredSendError
+	if errors.As(err, &unanswered) {
+		w.Log.Warn("bulk mail: the server never answered; not sent again", "user_id", userID, "err", err)
+		return nil
+	}
+	return err
+}
+
+// deliver is net/smtp.SendMail bound to ctx. SendMail has no deadline at all,
+// so a server that accepts the connection and goes quiet would hold a claim
+// loop for ever, and outlast the wait after which private.requeue_lost_jobs
+// takes a live attempt for a dead one.
+func (s *SMTPSender) deliver(ctx context.Context, from, to string, raw []byte) (err error) {
+	ctx, cancel := context.WithTimeout(ctx, smtpSendTimeout)
+	defer cancel()
+	host, _, err := net.SplitHostPort(s.Addr)
+	if err != nil {
+		return err
+	}
+	var d net.Dialer
+	conn, err := d.DialContext(ctx, "tcp", s.Addr)
+	if err != nil {
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	defer func() {
+		// Closing the connection surfaces as a network error; the reason is ctx.
+		var unanswered *unansweredSendError
+		if err != nil && ctx.Err() != nil && !errors.As(err, &unanswered) {
+			err = ctx.Err()
+		}
+	}()
+	wire := &watchedConn{Conn: conn}
+	c, err := smtp.NewClient(wire, host)
+	if err != nil {
+		_ = conn.Close()
+		return err
+	}
+	defer func() { _ = c.Close() }()
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	}
+	if s.Auth != nil {
+		if ok, _ := c.Extension("AUTH"); !ok {
+			return errors.New("server doesn't support AUTH")
+		}
+		if err := c.Auth(s.Auth); err != nil {
+			return err
+		}
+	}
+	if err := c.Mail(from); err != nil {
+		return err
+	}
+	if err := c.Rcpt(to); err != nil {
+		return err
+	}
+	body, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := body.Write(raw); err != nil {
+		return err
+	}
+	if err := body.Close(); err != nil {
+		// A reply is a refusal. No reply says nothing: the server may have it,
+		// unless part of the message never left.
+		var refused *textproto.Error
+		if errors.As(err, &refused) || wire.writeFailed.Load() {
+			return err
+		}
+		return &unansweredSendError{errors.Join(ctx.Err(), err)}
+	}
+	// The server has the message. A failed goodbye must not send it again.
+	_ = c.Quit()
 	return nil
 }
 

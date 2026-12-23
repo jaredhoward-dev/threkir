@@ -181,6 +181,12 @@ class EventView {
   /// cancelled occurrence.
   final bool hasLiveOccurrence;
 
+  /// False when the cancellations behind [nextInstanceStart] could not be
+  /// read. A list still shows the run, because hiding a live one is worse,
+  /// but nothing may act on it as being on: see [confirmedNextStart]
+  /// (decisions § 3173).
+  final bool cancellationsKnown;
+
   /// The park course the event says it runs (issue #1627); null when it
   /// names none or the reader cannot see all of it.
   final EventParkCourse? parkCourse;
@@ -192,8 +198,14 @@ class EventView {
     required this.viewerRsvp,
     required this.nextInstanceStart,
     this.hasLiveOccurrence = true,
+    this.cancellationsKnown = true,
     this.parkCourse,
   });
+
+  /// The next occurrence known not to be called off; null when there is none
+  /// or when the cancellations could not be read.
+  DateTime? get confirmedNextStart =>
+      hasLiveOccurrence && cancellationsKnown ? nextInstanceStart : null;
 
   RecurrenceFreq? get freq => recurrenceFromString(row.recurrenceFreq);
 
@@ -750,6 +762,12 @@ class DonationFeedEntry {
     required this.paidAt,
   });
 }
+
+/// Whether [error] is the server refusing an RSVP because the occurrence was
+/// called off (`event_attendees_called_off_guard`, 20280331100000).
+bool isCalledOffRefusal(Object error) =>
+    error is PostgrestException &&
+    error.message == 'event_occurrence_called_off';
 
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
@@ -2074,8 +2092,8 @@ class SocialService extends ChangeNotifier {
   /// Events that the current user is going to (status='going') in the next N
   /// hours. Used by the Run tab's "upcoming event" card. Returns the nearest
   /// one that has not been called off. Mirrors web's `fetchNextRsvpedEvent`.
-  /// A failed cancellation read shows the run rather than hiding it, and
-  /// only the row shown is parsed.
+  /// A failed cancellation read shows the run rather than hiding it, with
+  /// [EventView.cancellationsKnown] false, and only the row shown is parsed.
   Future<EventView?> fetchNextRsvpedEvent({Duration window = const Duration(hours: 48)}) async {
     final going = await _goingOccurrences(
       window: window,
@@ -2106,7 +2124,7 @@ class SocialService extends ChangeNotifier {
   Future<List<EventView>> _goingOccurrences({
     required Duration window,
     required Duration startedWithin,
-    required Future<Map<String, List<DateTime>>> Function(
+    required Future<Map<String, List<DateTime>>?> Function(
             List<String> eventIds, DateTime since)
         cancellations,
     required bool firstOnly,
@@ -2145,7 +2163,7 @@ class SocialService extends ChangeNotifier {
       // the comment above states (decisions § 1377).
       final instance = parseIsoStrictValue(row['instance_start']);
       if (instance == null) continue;
-      final cancelled = cancelledByEvent[row['event_id'] as String] ?? const [];
+      final cancelled = cancelledByEvent?[row['event_id'] as String] ?? const [];
       if (isOccurrenceCancelled(cancelled, instance)) continue;
       out.add(EventView(
         row: EventRow.fromJson(event),
@@ -2153,6 +2171,7 @@ class SocialService extends ChangeNotifier {
         attendeeCount: 0, // not needed for the card
         viewerRsvp: 'going',
         nextInstanceStart: instance,
+        cancellationsKnown: cancelledByEvent != null,
         parkCourse: parseEventParkCourse(event['park_course']),
       ));
       if (firstOnly) break;
@@ -2188,7 +2207,7 @@ class SocialService extends ChangeNotifier {
           count: er.recurrenceCount,
           timezone: er.timezone,
         ),
-        cancelledByEvent[er.id] ?? const [],
+        cancelledByEvent?[er.id] ?? const [],
         now,
       );
       nexts[er.id] = next ?? er.startsAt;
@@ -2237,6 +2256,7 @@ class SocialService extends ChangeNotifier {
           viewerRsvp: myRsvps[r['id']],
           nextInstanceStart: nexts[r['id']]!,
           hasLiveOccurrence: live[r['id']] ?? true,
+          cancellationsKnown: cancelledByEvent != null,
           parkCourse: parseEventParkCourse(r['park_course']),
         ),
     ];
@@ -2444,10 +2464,11 @@ class SocialService extends ChangeNotifier {
   /// Cancelled instance starts for MANY events at once, keyed by event id.
   /// One batched query for the whole list — a per-event read would be an N+1
   /// on the club Events tab. Only occurrences at or after [since] can move a
-  /// "next occurrence" answer, so the scan stays small. Fails closed to "none
-  /// cancelled" like [fetchCancelledInstances]: a read error must not hide a
-  /// live occurrence.
-  Future<Map<String, List<DateTime>>> fetchCancelledInstancesForEvents(
+  /// "next occurrence" answer, so the scan stays small. Null when the read
+  /// failed, like [fetchCancelledInstances]: a read error must not hide a
+  /// live occurrence, nor pass for "none cancelled" where something acts on
+  /// the answer.
+  Future<Map<String, List<DateTime>>?> fetchCancelledInstancesForEvents(
     List<String> eventIds,
     DateTime since,
   ) async {
@@ -2455,7 +2476,7 @@ class SocialService extends ChangeNotifier {
       return await _readCancelledInstancesForEvents(eventIds, since);
     } catch (e) {
       debugPrint('fetchCancelledInstancesForEvents failed: $e');
-      return const {};
+      return null;
     }
   }
 
@@ -2731,16 +2752,21 @@ class SocialService extends ChangeNotifier {
   /// (`event_exceptions`, migration `20261019_001`). Mirrors web's
   /// `fetchEventExceptions`: without it a cancelled occurrence stayed
   /// selectable in the picker and RSVP-able, with nothing telling the member
-  /// it was called off. Fails closed to "none cancelled" — a read error must
-  /// not hide a live occurrence.
-  Future<Set<DateTime>> fetchCancelledInstances(String eventId) async {
+  /// it was called off. Null when the read failed: a read error must not hide
+  /// a live occurrence, nor pass for "none cancelled".
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) async {
     try {
       return await _readCancelledInstances(eventId);
     } catch (e) {
       debugPrint('fetchCancelledInstances failed for $eventId: $e');
-      return const <DateTime>{};
+      return null;
     }
   }
+
+  /// Whether [instance] has been called off. Throws on a failed read, for an
+  /// RSVP to an occurrence the page could not check.
+  Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async =>
+      (await _readCancelledInstances(eventId)).contains(instance.toUtc());
 
   /// One occurrence's attendees, earliest RSVP first. Walked by keyset cursor
   /// in [ApiClient.eventAttendeeOrder]: an unranged select is capped at

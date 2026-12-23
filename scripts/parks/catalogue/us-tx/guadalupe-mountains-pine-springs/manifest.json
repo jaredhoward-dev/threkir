@@ -55,6 +55,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/258127220,way/258215144,way/258129728,way/258128902,way/258129254,way/258215232,way/258215016,way/258209336",
+      "trail_names": [
+        "Foothills Trail",
+        "Frijole Ranch Road",
+        "Frijole Trail",
+        "Smith Springs Trail",
+        "Tejas Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "guadalupe-mountains-pine-springs-10k.geojson",
       "elevation_m": 330,
@@ -185,6 +192,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/258127220,way/258129728,way/258206500,way/258206501,way/258215016,way/258215144,way/258359249,way/258513665,way/258769452,way/258769453",
+      "trail_names": [
+        "Bear Canyon Trail",
+        "Bowl Trail",
+        "Foothills Trail",
+        "Frijole Trail",
+        "Juniper Trail",
+        "Smith Springs Trail",
+        "Tejas Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "guadalupe-mountains-pine-springs-half.geojson",
       "elevation_m": 1009,
@@ -351,6 +367,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/258127220,way/258129728,way/258206500,way/258206501,way/258215016,way/258215144,way/258359249,way/258513665,way/258769452,way/258769453",
+      "trail_names": [
+        "Bear Canyon Trail",
+        "Bowl Trail",
+        "Foothills Trail",
+        "Frijole Trail",
+        "Juniper Trail",
+        "Smith Springs Trail",
+        "Tejas Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "guadalupe-mountains-pine-springs-marathon.geojson",
       "elevation_m": 2021,

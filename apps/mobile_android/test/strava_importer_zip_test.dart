@@ -297,6 +297,47 @@ void main() {
       return r.runs.single;
     }
 
+    Future<Object?> heartRateOf(String file, Uint8List bytes) async {
+      final zip = await writeZip(
+        tmpDir,
+        csvContent: csv([
+          _stravaHeader,
+          ['1', 'Apr 9, 2026, 7:30:00 AM', 'X', 'Run', '5', '1800', file],
+        ]),
+        binaryFiles: {file: bytes},
+      );
+      final r = await readWholeArchive(zip);
+      expect(r.failures.items, isEmpty);
+      final series = r.heartRate[r.runs.single.id];
+      return series == null
+          ? null
+          : jsonDecode(utf8.decode(gzip.decode(series)));
+    }
+
+    test('a treadmill FIT brings its heart rate in the shape web stores',
+        () async {
+      expect(await heartRateOf('activities/1.fit', treadmillFit()), [
+        {'bpm': 140, 'ts': '2021-09-08T01:46:40.000Z'},
+        {'bpm': 150, 'ts': '2021-09-08T01:46:41.000Z'},
+        {'bpm': 160, 'ts': '2021-09-08T01:46:42.000Z'},
+      ]);
+    });
+
+    test('a treadmill TCX brings its heart rate, an outdoor one does not',
+        () async {
+      const time = '<Time>2026-04-09T07:45:00Z</Time>';
+      const bpm = '<HeartRateBpm><Value>151</Value></HeartRateBpm>';
+      Uint8List withBpm(String tcx) =>
+          utf8.encode(tcx.replaceFirst(time, '$time$bpm'));
+      expect(await heartRateOf('activities/1.tcx', withBpm(_tcxTreadmill)), [
+        {'bpm': 151, 'ts': '2026-04-09T07:45:00.000Z'},
+      ]);
+      expect(
+          await heartRateOf('activities/1.tcx', withBpm(_tcxOutdoor)), isNull);
+      expect(await heartRateOf('activities/1.tcx', utf8.encode(_tcxTreadmill)),
+          isNull);
+    });
+
     test('a treadmill FIT gives its session distance when the csv has none',
         () async {
       final run = await onlyRun(

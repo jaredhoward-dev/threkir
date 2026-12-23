@@ -61,8 +61,9 @@ SUPABASE_URL="$API_URL" SUPABASE_SECRET_KEY="$SERVICE_ROLE_KEY" \
   go run .
 ```
 
-Logs are JSON on stdout via `log/slog`. SIGINT / SIGTERM gracefully
-shuts down between jobs.
+Logs are JSON on stdout via `log/slog`. On SIGINT / SIGTERM the worker
+claims nothing more, gives a running job 10 s to end, then hands it back to
+the queue. A second Ctrl-C ends it at once.
 
 ## End-to-end smoke test
 

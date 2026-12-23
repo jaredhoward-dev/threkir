@@ -17,6 +17,9 @@ decisions § 2430). It is reviewed in its PR like a migration.
   run yet (not in any release) can still be edited.
 - **Dry run:** a dispatch with `dry_run` runs every pending task and rolls it
   back, so the summary previews its result.
+- **A task that queues jobs** needs a deployed worker that handles their kind.
+  The release checks that before it runs anything
+  ([releasing.md § The worker goes first](../../../../docs/ops/releasing.md#the-worker-goes-first)).
 - **A task gated on a sign-off** lands only once the sign-off is recorded:
   merging it is what runs it.
 

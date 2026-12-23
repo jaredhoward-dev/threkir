@@ -309,6 +309,18 @@ Deno.test('planWeeks counts from the plan\'s own start day, which may be a Thurs
   assertEquals([second.sessions, second.upcoming, second.sessions_without_distance], [1, 1, 1]);
 });
 
+Deno.test('a workout whose completion is not shared is never missed, done or upcoming once its day has come', () => {
+  const plans = [plan('p', '2026-12-07', '2027-01-31')];
+  const status = (row: PlanWorkoutRow) => summarizeWorkout(row, plans, FRI).status;
+  assertEquals(status(workout('2026-12-15', { completed: null })), 'not_shared');
+  assertEquals(status(workout(FRI.todayIso, { completed: null })), 'not_shared');
+  assertEquals(status(workout('2026-12-24', { completed: null })), 'upcoming');
+  assertEquals(status(workout('2026-12-15', { completed: null, skipped: true })), 'skipped');
+  assertEquals(status(workout('2026-12-15', { completed: null, kind: 'rest' })), 'rest');
+  const [week] = planWeeks([workout('2026-12-15', { completed: null })], plans, FRI);
+  assertEquals([week.sessions, week.done, week.missed, week.not_shared, week.missed_distance_km], [1, 0, 0, 1, 0]);
+});
+
 Deno.test('the default window opens at the start of this week, the plan\'s or the runner\'s, whichever is earlier', () => {
   const window = (args: Parameters<typeof planWindow>[0], p = plan('p', '2026-12-07', '2027-01-31')) => {
     const r = planWindow(args, p, FRI);

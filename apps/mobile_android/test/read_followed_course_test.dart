@@ -37,6 +37,7 @@ ParkCourseListing _listing({Object? walkIn}) => ParkCourseListing(
         createdAt: DateTime.utc(2026, 11, 20),
         seasonalClosures: const [],
         seasonOpenEnded: false,
+        trailNames: const [],
         walkIn: walkIn,
       ),
       segment: GlobalSegmentRow.fromJson({

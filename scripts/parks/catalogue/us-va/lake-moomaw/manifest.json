@@ -53,6 +53,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19815629,way/1282265271,way/1282267006",
+      "trail_names": [
+        "Bolar Loop Trail",
+        "Fee Booth Spur Trail",
+        "Sugar Hollow Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "lake-moomaw-5k.geojson",
       "elevation_m": 212,

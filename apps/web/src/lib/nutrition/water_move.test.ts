@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { deviceWaterFor, forgetDeviceWater, moveDeviceWater } from './water_move.ts';
+import { deviceWaterFor, moveDeviceWater } from './water_move.ts';
 
 test("deviceWaterFor reads only this account's counts and pads their days", () => {
 	const got = deviceWaterFor('u1', [
@@ -61,16 +61,4 @@ test('a count rewritten while the import was out is kept', async () => {
 	const store = fakeStore({ 'water_ml_u1_2026-12-20': '500', 'water_ml_u1_2026-12-21': '250' });
 	await moveDeviceWater(store, 'u1', async () => store.data.set('water_ml_u1_2026-12-21', '500'));
 	assert.deepEqual([...store.data], [['water_ml_u1_2026-12-21', '500']]);
-});
-
-test("a deleted account's water leaves this browser, another account's stays", () => {
-	const store = fakeStore({
-		'water_ml_u1_2026-12-20': '500',
-		water_queue_u1: '[]',
-		'water_ml_u2_2026-12-20': '250',
-		water_queue_u2: '[]',
-		theme: 'dark',
-	});
-	forgetDeviceWater(store, 'u1');
-	assert.deepEqual([...store.data.keys()], ['water_ml_u2_2026-12-20', 'water_queue_u2', 'theme']);
 });

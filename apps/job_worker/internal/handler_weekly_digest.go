@@ -103,7 +103,7 @@ func (w *Worker) handleWeeklyDigest(ctx context.Context, job *Job) error {
 		return nil
 	}
 	msg := renderWeeklyDigest(summary, w.AppBaseURL, localeFromPrefs(prefs), unsubURL)
-	if err := w.Email.Send(ctx, email, msg); err != nil {
+	if err := w.sendBulk(ctx, p.UserID, email, msg); err != nil {
 		return fmt.Errorf("send: %w", err)
 	}
 	w.Log.Info("weekly_digest: sent", "user_id", p.UserID, "runs", summary.RunCount, "kudos", summary.KudosCount, "new_pbs", summary.NewPBs)

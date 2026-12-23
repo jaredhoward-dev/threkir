@@ -95,12 +95,16 @@ class GymComposeDraft {
     required this.isPublic,
     required this.exercises,
     required this.savedAt,
+    this.ownerId,
   });
 
   final String title;
   final bool isPublic;
   final List<GymComposeDraftExercise> exercises;
   final DateTime savedAt;
+
+  /// The account the form was opened under; null when nobody was signed in.
+  final String? ownerId;
 
   /// Whether this draft is worth offering back. A composer that only ever held
   /// its blank starter block is not half-built work, and offering to restore
@@ -113,6 +117,7 @@ class GymComposeDraft {
         'title': title,
         'is_public': isPublic,
         'saved_at': savedAt.toUtc().toIso8601String(),
+        'owner_id': ?ownerId,
         'exercises': [for (final e in exercises) e.toJson()],
       };
 
@@ -123,7 +128,9 @@ class GymComposeDraft {
     }
     final saved = DateTime.tryParse(_str(json['saved_at']));
     if (saved == null) return null;
+    final owner = json['owner_id'];
     return GymComposeDraft(
+      ownerId: owner is String ? owner : null,
       title: _str(json['title']),
       isPublic: json['is_public'] == true,
       savedAt: saved.toUtc(),
@@ -160,8 +167,19 @@ class GymComposeDraftStore {
   /// The app-wide instance the composer uses when a host supplies none.
   static final GymComposeDraftStore shared = GymComposeDraftStore();
 
-  static const _subdir = 'gym_compose_draft';
+  static const subdir = 'gym_compose_draft';
   static const _filename = 'draft.json';
+
+  /// Who is signed in, wired by `main` like the run store's.
+  String? Function()? currentUserIdProvider;
+
+  String? get currentUserId => currentUserIdProvider?.call();
+
+  /// Whether a form opened under [ownerId] may still use the stored draft.
+  /// False once that account has signed out, so a form left open, or a write
+  /// already queued, cannot put its text back for the next account
+  /// (decisions § 3184).
+  bool accepts(String? ownerId) => ownerId == null || ownerId == currentUserId;
 
   Directory? _dir;
   Future<void>? _initOnce;
@@ -186,7 +204,7 @@ class GymComposeDraftStore {
     return _initOnce ??= () async {
       try {
         final appDir = await getApplicationDocumentsDirectory();
-        final d = Directory('${appDir.path}/$_subdir');
+        final d = Directory('${appDir.path}/$subdir');
         if (!d.existsSync()) d.createSync(recursive: true);
         sweepStoreScratchFiles(d,
             onError: (m) => debugPrint('gym_compose_draft: $m'));
@@ -202,6 +220,9 @@ class GymComposeDraftStore {
   /// A record that cannot be parsed answers null AND is cleared: it can never
   /// be restored, so leaving it makes every later open pay the same failed
   /// read and keeps offering a card that does nothing.
+  ///
+  /// Another account's draft is one too. With nobody signed in it is only
+  /// held back: a client that failed to start reads the same as a sign-out.
   Future<GymComposeDraft?> read() async {
     await init();
     if (_dir == null) return null;
@@ -214,7 +235,14 @@ class GymComposeDraftStore {
         return null;
       }
       final draft = GymComposeDraft.fromJson(Map<String, dynamic>.from(json));
-      if (draft == null) await clear();
+      if (draft == null) {
+        await clear();
+        return null;
+      }
+      if (!accepts(draft.ownerId)) {
+        if (currentUserId != null) await clear();
+        return null;
+      }
       return draft;
     } catch (e) {
       debugPrint('gym_compose_draft: read failed: $e');
@@ -230,6 +258,7 @@ class GymComposeDraftStore {
     final d = _dir;
     if (d == null) return;
     await serialiseStoreWrite(d.path, () async {
+      if (!accepts(draft.ownerId) || await _heldFor(draft.ownerId)) return;
       try {
         await writeStringAtomic(_file, jsonEncode(draft.toJson()));
       } catch (e) {
@@ -238,14 +267,42 @@ class GymComposeDraftStore {
     });
   }
 
+  /// Whether the stored draft is held back for an account that is not signed
+  /// in, so a form opened under [ownerId] may neither replace nor drop it.
+  Future<bool> _heldFor(String? ownerId) async {
+    if (ownerId != null || currentUserId != null) return false;
+    try {
+      if (!_file.existsSync()) return false;
+      final json = jsonDecode(await _file.readAsString());
+      return json is Map &&
+          GymComposeDraft.fromJson(Map<String, dynamic>.from(json))?.ownerId !=
+              null;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// [clear], for a form opened under [ownerId] that is done with its draft.
+  Future<void> discard(String? ownerId) async {
+    await init();
+    final d = _dir;
+    if (d == null) return;
+    await serialiseStoreWrite(d.path, () async {
+      if (!accepts(ownerId) || await _heldFor(ownerId)) return;
+      await clear();
+    });
+  }
+
+  /// Empties the folder, so the scratch file of an interrupted write goes too.
   Future<void> clear() async {
     await init();
     final d = _dir;
     if (d == null) return;
     await serialiseStoreWrite(d.path, () async {
       try {
-        final f = _file;
-        if (f.existsSync()) await f.delete();
+        for (final f in d.listSync().whereType<File>()) {
+          await f.delete();
+        }
       } catch (e) {
         debugPrint('gym_compose_draft: clear failed: $e');
       }

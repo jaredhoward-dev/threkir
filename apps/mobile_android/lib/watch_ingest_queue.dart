@@ -26,22 +26,22 @@ import 'watch_sent_routes.dart';
 /// upload failed (decisions § 1801).
 ///
 /// **Shared-device owner-tag (added 2026-05).** Each queued file carries
-/// the user_id who was most recently signed in on the phone — the
-/// "intended adopter" of the payload. `drain` skips files whose stamp
-/// names a different user from the one currently signed in. Without the
-/// stamp, a watch payload that arrived during user A's signed-out window
-/// would drain to user B the next time B signed in on the same device
-/// (RLS accepts the row because it embeds B's user_id from the caller).
-/// The stamp is written from main.dart's auth-state listener via
-/// [setLastKnownOwner] — see the WearAuthBridge mirror for the same
-/// owner-tracking pattern on the watch-session side.
+/// the user_id of the account the phone had when the run STARTED, and
+/// [drain] skips files whose stamp names a different user from the one
+/// signed in. The watch does not say whose run it is and can deliver it days
+/// later, so the account signed in at delivery says nothing about it
+/// (decisions § 3181). main.dart reports each sign-in via
+/// [setLastKnownOwner], and the queue keeps when each one began.
 class WatchIngestQueue {
   /// Fires after a watch run reaches the server, through [drain] or the
   /// direct save `WatchIngest` falls back to.
   final RunUploadSignal landed = RunUploadSignal();
 
   static const _uuid = Uuid();
-  static const _lastOwnerFilename = 'last_owner.txt';
+  static const _historyFilename = 'account_history.txt';
+
+  /// What builds before the history kept: the last signed-in user alone.
+  static const _legacyOwnerFilename = 'last_owner.txt';
 
   /// Suffix for an entry [drain] can never parse. Renaming takes it out of the
   /// `.json` glob every listing here uses, so it stops being retried on every
@@ -56,9 +56,19 @@ class WatchIngestQueue {
   static const _rejectedRetention = Duration(days: 30);
 
   late Directory _queueDir;
-  String? _lastKnownOwnerCache;
 
-  File get _lastOwnerFile => File('${_queueDir.path}/$_lastOwnerFilename');
+  /// Which account the phone had, oldest first.
+  List<_AccountSpan> _history = [];
+
+  /// Whether [_history] holds something the disk does not: a write that failed
+  /// is made again by the next report, as nothing else would.
+  bool _historyUnsaved = false;
+
+  String? get _lastKnownOwner => _history.isEmpty ? null : _history.last.user;
+
+  File get _historyFile => File('${_queueDir.path}/$_historyFilename');
+  File get _legacyOwnerFile =>
+      File('${_queueDir.path}/$_legacyOwnerFilename');
 
   Future<void> init() async {
     final appDir = await getApplicationDocumentsDirectory();
@@ -69,29 +79,34 @@ class WatchIngestQueue {
     _sweepRejected();
     cm.sweepStoreScratchFiles(_queueDir,
         onError: (m) => debugPrint('WatchIngestQueue: $m'));
-    // Hydrate the in-memory cache from the sidecar so enqueues that
-    // run before the first setLastKnownOwner call still carry the
-    // correct stamp (e.g. payload arrives during the brief window
-    // between init() and the auth-state listener firing).
+    // Read before anything can be enqueued, so a payload that arrives before
+    // the auth-state listener fires still gets the right stamp.
     try {
-      if (_lastOwnerFile.existsSync()) {
-        final txt = (await _lastOwnerFile.readAsString()).trim();
-        if (txt.isNotEmpty) _lastKnownOwnerCache = txt;
+      if (_historyFile.existsSync()) {
+        _history = [
+          for (final e in jsonDecode(await _historyFile.readAsString()) as List)
+            _AccountSpan.fromJson(e as Map<String, dynamic>),
+        ];
+      } else if (_legacyOwnerFile.existsSync()) {
+        final user = (await _legacyOwnerFile.readAsString()).trim();
+        if (user.isNotEmpty) {
+          _history = [_AccountSpan(_always, user)];
+          _historyUnsaved = true;
+        }
       }
     } catch (e) {
-      debugPrint('WatchIngestQueue.init last-owner read failed: $e');
+      debugPrint('WatchIngestQueue.init account history read failed: $e');
     }
   }
 
-  /// Record the user_id of the phone's most recently signed-in user.
-  /// Called from main.dart's auth-state listener on every [signedIn]
-  /// event (and at bootstrap when a cached session is restored), so
-  /// subsequent enqueues — which run when api.userId is null and so
-  /// can't capture the owner themselves — stamp files with the
-  /// last-known signed-in user as the "intended adopter."
+  /// Record that [userId] is signed in on this phone from now on. Called from
+  /// main.dart's auth-state listener on every [signedIn] event, and at
+  /// bootstrap when a cached session is restored. A sign-out is not reported:
+  /// a run recorded after one is still the last account's.
   ///
-  /// Persisted to a sidecar so a process kill between the last
-  /// sign-out and the next sign-in doesn't lose the stamp.
+  /// The first account ever seen has the phone from the beginning, since a run
+  /// from before it can be nobody else's.
+  ///
   /// Both call sites in `main.dart` fire this UNAWAITED — the bootstrap
   /// restore and the `signedIn` listener — so a sign-out followed by a sign-in
   /// puts a delete and an atomic write over one file in flight together. The
@@ -108,42 +123,115 @@ class WatchIngestQueue {
   /// file — putting a watch payload's write behind a stalled upload is the one
   /// thing this must not do.
   Future<void> setLastKnownOwner(String? userId) async {
-    _lastKnownOwnerCache = userId;
-    await cm.serialiseStoreWrite(_queueDir.path, () async {
-      try {
-        if (userId == null || userId.isEmpty) {
-          if (_lastOwnerFile.existsSync()) await _lastOwnerFile.delete();
-        } else {
-          // Atomic like the envelope write: a bare writeAsString truncates
-          // first, and init() reads an empty file as "no owner" — which drops
-          // the stamp and lets the next account adopt the previous user's run.
-          await cm.writeStringAtomic(_lastOwnerFile, userId);
-        }
-      } catch (e) {
-        debugPrint('WatchIngestQueue.setLastKnownOwner write failed: $e');
-      }
-    });
+    final user = userId == null || userId.isEmpty ? null : userId;
+    _pullBackToNow();
+    if (user != _lastKnownOwner) {
+      _setHistory([
+        ..._history,
+        _AccountSpan(_history.isEmpty ? _always : DateTime.now().toUtc(), user),
+      ]);
+    }
+    if (_historyUnsaved) await _writeHistory();
   }
 
-  /// The user_id stamped on payloads enqueued right now (exposed for
-  /// tests). Reads the in-memory cache hydrated by [init] / updated
-  /// by [setLastKnownOwner].
-  String? get debugLastKnownOwner => _lastKnownOwnerCache;
+  static final DateTime _always = DateTime.utc(1970);
+
+  void _setHistory(List<_AccountSpan> history) {
+    _history = history;
+    _historyUnsaved = true;
+  }
+
+  /// A span that starts in the future was written while the clock ran fast.
+  /// Left there it would give the runs until then to the account before.
+  void _pullBackToNow() {
+    final now = DateTime.now().toUtc();
+    if (!_history.any((span) => span.from.isAfter(now))) return;
+    _setHistory([
+      for (final span in _history)
+        span.from.isAfter(now) ? span.startingAt(now) : span,
+    ]);
+  }
+
+  /// False when the disk does not hold the history as it is now.
+  Future<bool> _writeHistory() async {
+    await cm.serialiseStoreWrite(_queueDir.path, () async {
+      final writing = _history;
+      try {
+        // Atomic like the envelope write: a file truncated by a kill reads as
+        // no history, and the next account would adopt the last one's runs.
+        await cm.writeStringAtomic(_historyFile,
+            jsonEncode([for (final span in writing) span.toJson()]));
+        if (_legacyOwnerFile.existsSync()) await _legacyOwnerFile.delete();
+        if (identical(writing, _history)) _historyUnsaved = false;
+      } catch (e) {
+        debugPrint('WatchIngestQueue: account history write failed: $e');
+      }
+    });
+    return !_historyUnsaved;
+  }
+
+  /// The account the phone had at [startedAt], or null before the first.
+  _AccountSpan? _spanAt(DateTime startedAt) {
+    for (final span in _history.reversed) {
+      if (!span.from.isAfter(startedAt)) return span;
+    }
+    return null;
+  }
+
+  /// Whose run [payload] is, with [signedIn] on the phone now. `erased` when it
+  /// was recorded for an account that has since been deleted.
+  ({String? owner, bool erased}) _ownerOf(
+      Map<String, dynamic> payload, String? signedIn) {
+    _pullBackToNow();
+    final fallback = signedIn ?? _lastKnownOwner;
+    final DateTime startedAt;
+    try {
+      startedAt = cm.parseIsoStrictRequired(payload['started_at'], 'started_at');
+    } catch (_) {
+      // It can never be uploaded. Kept for a look at what is wrong with it,
+      // unless it may be a deleted account's.
+      return (
+        owner: fallback,
+        erased: fallback == null && _history.any((span) => span.erased),
+      );
+    }
+    final span = _spanAt(startedAt);
+    if (span == null) return (owner: fallback, erased: false);
+    if (span.erased) return (owner: null, erased: true);
+    // Someone is signed in whom the open span does not name: their sign-in was
+    // never reported, so the span is out of date.
+    if (identical(span, _history.last)) return (owner: fallback, erased: false);
+    return (owner: span.user ?? fallback, erased: false);
+  }
+
+  /// Whether [userId], signed in now, may upload [payload] as their own.
+  bool isRunOf(String userId, Map<String, dynamic> payload) {
+    final whose = _ownerOf(payload, userId);
+    return !whose.erased && whose.owner == userId;
+  }
+
+  @visibleForTesting
+  String? get debugLastKnownOwner => _lastKnownOwner;
 
   /// Write a raw watch-run payload to the queue directory, wrapped
-  /// with an owner stamp so [drain] can skip it when a different user
-  /// signs in later (shared-device guard). The stamp is [owner] — the
-  /// signed-in user, when there is one — else the last-known owner.
+  /// with an owner stamp so [drain] can skip it under a different user
+  /// (shared-device guard). The stamp is the account the phone had when the
+  /// run started, else [owner], the user signed in now.
   ///
   /// Returns whether the payload is now on disk. The Apple Watch bridge
   /// lets go of its copy on `true`, so `true` must never be said of a
-  /// write that did not land.
+  /// write that did not land. The one exception is a deleted account's run,
+  /// which is dropped so the watch forgets it too (decisions § 3177).
   Future<bool> enqueue(Map<String, dynamic> payload, {String? owner}) async {
+    final whose = _ownerOf(payload, owner);
+    if (whose.erased) {
+      debugPrint('WatchIngestQueue.enqueue: dropped a deleted account\'s run');
+      return true;
+    }
     final filename = '${_uuid.v4()}.json';
     final file = File('${_queueDir.path}/$filename');
-    final stamp = owner ?? _lastKnownOwnerCache;
     final envelope = <String, dynamic>{
-      'intended_owner_user_id': ?stamp,
+      'intended_owner_user_id': ?whose.owner,
       'payload': payload,
     };
     try {
@@ -276,6 +364,52 @@ class WatchIngestQueue {
     }
   }
 
+  /// Remove every payload, waiting or rejected, stamped for [userId], whose
+  /// account the server has confirmed deleted, and from here drop the runs of
+  /// it that the watch has still to deliver. An entry with another stamp, none,
+  /// or nothing readable stays. [confirmedAt] is when the server confirmed: a
+  /// run started after it is not the account's, however late this is called.
+  /// False when something could not be removed.
+  Future<bool> eraseOwner(String userId, {DateTime? confirmedAt}) async {
+    // First, so a run arriving meanwhile is not stamped with the account.
+    if (_history.any((span) => span.user == userId)) {
+      final end = (confirmedAt ?? DateTime.now()).toUtc();
+      _setHistory([
+        for (final (i, span) in _history.indexed)
+          if (span.user != userId)
+            span
+          else ...[
+            _AccountSpan.erased(span.from),
+            if (i + 1 == _history.length || _history[i + 1].from.isAfter(end))
+              _AccountSpan(end.isAfter(span.from) ? end : span.from, null),
+          ],
+      ]);
+    }
+    var complete = !_historyUnsaved || await _writeHistory();
+    for (final file in _queueDir.listSync().whereType<File>()) {
+      if (!file.path.endsWith('.json') &&
+          !file.path.endsWith(_rejectedSuffix)) {
+        continue;
+      }
+      try {
+        final Object? raw;
+        try {
+          raw = jsonDecode(await file.readAsString());
+        } on FormatException {
+          continue;
+        }
+        if (raw is! Map || raw['intended_owner_user_id'] != userId) continue;
+        await file.delete();
+      } on PathNotFoundException {
+        continue;
+      } catch (e) {
+        debugPrint('Account erasure: watch run not removed: $e');
+        complete = false;
+      }
+    }
+    return complete;
+  }
+
   /// Move an entry no retry can land out of the queue glob.
   void _reject(File file, Object error) {
     debugPrint('WatchIngestQueue.drain rejecting ${file.path}: $error');
@@ -331,6 +465,37 @@ class WatchIngestQueue {
       return 0;
     }
   }
+}
+
+/// From when the phone had an account, until the next span begins. [user] is
+/// null while it has none, and once the account is deleted, which [erased]
+/// tells apart: no deleted account's id is kept.
+@immutable
+class _AccountSpan {
+  const _AccountSpan(this.from, this.user) : erased = false;
+  const _AccountSpan.erased(this.from)
+      : user = null,
+        erased = true;
+
+  factory _AccountSpan.fromJson(Map<String, dynamic> json) {
+    final from = cm.parseIsoStrictRequired(json['from'], 'from');
+    return json['erased'] == true
+        ? _AccountSpan.erased(from)
+        : _AccountSpan(from, json['user'] as String?);
+  }
+
+  final DateTime from;
+  final String? user;
+  final bool erased;
+
+  _AccountSpan startingAt(DateTime from) =>
+      erased ? _AccountSpan.erased(from) : _AccountSpan(from, user);
+
+  Map<String, dynamic> toJson() => {
+        'from': from.toUtc().toIso8601String(),
+        'user': ?user,
+        if (erased) 'erased': true,
+      };
 }
 
 /// Decode a raw watch-run payload (the JSON shape that lives in the

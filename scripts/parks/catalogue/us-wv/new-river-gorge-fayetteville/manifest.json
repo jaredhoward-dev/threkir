@@ -55,6 +55,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/308737193,way/312095831,way/312095832,way/312095834,way/312095836",
+      "trail_names": [
+        "Adena Trail",
+        "Clovis Trail",
+        "Connector Trail",
+        "Craig Branch Trail",
+        "Dalton Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "new-river-gorge-fayetteville-5k.geojson",
       "elevation_m": 65,
@@ -163,6 +170,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/308737193,way/312085910,way/312085911,way/312095830,way/312095831,way/312095832,way/312095833,way/312095834,way/312095835",
+      "trail_names": [
+        "Adena Trail",
+        "Clovis Trail",
+        "Connector Trail",
+        "Craig Branch Trail",
+        "Dalton Trail",
+        "LeCroy Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "new-river-gorge-fayetteville-10k.geojson",
       "elevation_m": 157,

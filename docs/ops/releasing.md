@@ -575,6 +575,28 @@ and install from there.
   ([decisions § 2543](../architecture/decisions.md)).
 - Schema changes: if you deployed `backend@X`, apps that depend on the
   new schema should tag after (or at least not ahead of) `backend@X`.
+- <a id="the-worker-goes-first"></a>**The worker goes first.** When a backend
+  release adds a job kind, the `worker@*` that handles it is released before
+  the `backend@*` that queues it, because an older worker fails each such job
+  as an unknown kind and nothing queues it again. Release Backend checks this
+  before it touches production ([decisions § 3164](../architecture/decisions.md)):
+  `scripts/prod_sync/check_released_worker.mjs` compares the kinds
+  `jobs_kind_chk` admits at the release's tag with the cases in the deployed
+  worker's `dispatch`, and fails naming the kinds and both tags. The deployed
+  worker is the one whose Release worker run last succeeded, so a published
+  worker still waiting for its approval does not count: let its run finish,
+  then re-run the backend's. To ask before tagging (read-only, needs `gh`
+  signed in and `git fetch --tags`):
+  `node scripts/prod_sync/check_released_worker.mjs`.
+  - A `workflow_dispatch` that commits is checked only when `main` holds an ops
+    task newer than the deployed backend. A dry run is never checked.
+  - It compares kinds, not payload shapes or email templates. A new shape of an
+    existing kind, or a new `security_email` template, still needs its own item
+    below.
+  - It does not run on a worker release. Before rolling a worker back, check
+    that the older tag's `dispatch` has every kind the deployed backend queues.
+  - The other direction has no check: a worker that reads a column or calls a
+    function only a later backend creates must work without it until then.
 - **The job_worker that reads `distance_step_over_chord_m` ships before the
   first watch build that writes it** (GPS distance spec v1.7, [decisions
   § 2444](../architecture/decisions.md)). A `watch_wear@*` or `watch_ios@*`
@@ -725,7 +747,7 @@ and install from there.
   build depends on it.
 - **The connector's shoe and bike tools need `backend@*` before the `mcp`
   function is used against it** (issue #1684 P5.4, [decisions
-  § 3193](../architecture/decisions.md)). Migration `20280412100000` adds
+  § 3198](../architecture/decisions.md)). Migration `20280412100000` adds
   `mcp_list_gear`, `mcp_add_gear`, `mcp_retire_gear` and `mcp_tag_run_gear`
   and the `gear` and `gear_edit` keys in `mcp_tool_flags()`. The release
   applies migrations before it deploys functions, so no window misbehaves:
@@ -793,26 +815,29 @@ and install from there.
   for each run that lands with a track and no climb, and the release's ops task
   `20280303100400_backfill_run_climb` queues the first backfill page; a worker
   without the handler fails each as an unknown kind, and the walk never starts.
-  Order: `worker@*`, confirm its dispatch has `case "run_climb"`, then
-  `backend@*`. Phone and Wear OS builds ship in any order. The walk is done when
+  Order: `worker@*`, then `backend@*`, which [checks it](#the-worker-goes-first).
+  Phone and Wear OS builds ship in any order. The walk is done when
   no `run_climb` job with `payload ? 'backfill'` is queued or running; runs
   still null then have no altitude in their track. If it stopped on a failed
   job, or the order was missed, add a new ops task with the same body: it fills
   only nulls. The task's result states how many runs it will visit and the most
-  climb badges it can award.
+  climb badges it can award. `backend@1.0.57` went out ahead of the worker, so
+  `20280331100000_backfill_run_climb_after_worker` starts the walk again.
 - **The job_worker that handles `run_motion` ships before the `backend@*`
   release carrying `20280320100000`–`…100410`** (issue #1672 B7, [decisions
   § 3123](../architecture/decisions.md)). The triggers queue a `run_motion`
   job for each finished run with a track and for each track uploaded again, and
   the release's ops task `20280320100500_backfill_run_motion` queues the first
   backfill page; a worker without the handler fails each as an unknown kind.
-  Order: `worker@*`, confirm its dispatch has `case "run_motion"`, then
-  `backend@*`, then the Edge Functions (the connector calls `mcp_run_motion`,
+  Order: `worker@*`, then `backend@*`, which [checks it](#the-worker-goes-first),
+  then the Edge Functions (the connector calls `mcp_run_motion`,
   which only the migration creates, so a connector ahead of it fails
   `get_run` and `list_recent_runs`). No phone or watch build is involved: the
   server computes the figures for every source. The walk is done when no
   `run_motion` job with `payload ? 'backfill'` is queued or running; restart it
   with a new ops task of the same body, which skips runs already done.
+  `20280331100100_backfill_run_motion_after_worker` is that restart for
+  `backend@1.0.57`, which went out ahead of the worker.
 - **The job_worker that knows the route coverage payloads ships before the
   `backend@*` release carrying `20280216110000`–`…110500`** (issue #1636 § 11,
   [decisions § 3011](../architecture/decisions.md)). The migrations queue

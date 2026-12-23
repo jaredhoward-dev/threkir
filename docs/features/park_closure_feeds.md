@@ -9,7 +9,7 @@ decisions § 3144 as a proposal. The second, on **2026-12-23**, recounted the
 catalogue, read the terms of use and `robots.txt` of each source, closed
 several of the first pass's open questions and found two feeds the first pass
 missed (New York City Parks and the Forest Preserves of Cook County). Its
-order of work is recorded in decisions § 3194. Every finding below carries the
+order of work is recorded in decisions § 3199. Every finding below carries the
 day it was checked; a finding marked 12-21 was not read again on 12-23.
 
 Nothing here is built. The only closure feed wired in today is the NPS alerts
@@ -130,6 +130,10 @@ alerts for that code carry the state park's closures was not checked.
   "a citation or acknowledgement of the National Park Service as the source is
   appreciated". "The Arrowhead symbol may not be used without prior written
   permission". No caching or redistribution rule is stated.
+- **Matching:** the trail named in the title or description is looked up in
+  the names of the ways each course walks (`park_courses.trail_names`, issue
+  #1647, decisions § 3191;
+  [park_courses.md § Reports and closures](park_courses.md#reports-and-closures)).
 - **Record (12-23, from the API's own published specification file):** the
   `/alerts` operation takes `parkCode`, `stateCode`, `limit` (default 50),
   `start` and `q`. Each alert has `id`, `parkCode`, `title`, `description`,
@@ -392,7 +396,7 @@ tool server, neither checked for maintenance) and paid scraping services.
 Nothing covers the Forest Service, state parks or cities, and each feed above
 is one `fetch`. Nothing is adopted.
 
-## Recommendation (decisions § 3194)
+## Recommendation (decisions § 3199)
 
 Coverage per unit of work, on the 294 live courses:
 
@@ -471,7 +475,7 @@ and the close and reopen rules in one place:
 | Park's reference | `park.nps_park_code` | A per-source reference on the park (the NPS code, a property id, a location id, a DCR park page, a layer URL), so a park can have more than one source |
 | A source | The handler's fetch loop | `read(parks) -> { alerts, seen, failedParks }`: one per source, owning its own paging, pacing and key. A park whose read failed records nothing, as now |
 | An alert | `id`, `parkCode`, `title`, `description`, `category`, `url` | The same, plus `source`, and optional `starts_on`, `ends_on`, `trail_names` and a line or polygon when the source gives them. A page re-read is an alert whose `id` is the page and whose text is the changed block |
-| Matching | Course name in the alert's text | Unchanged for text; a source that gives `trail_names` or geometry can be matched against the ways a course walks (the issue's second line) |
+| Matching | Course name, or a trail the course walks, in the alert's text (built, decisions § 3191) | Unchanged for text; a source that gives trail names or geometry of its own can be matched against `park_courses.trail_names` or the course line |
 | Storage and review | `park_course_nps_alerts`, `/admin/park-alerts` | One table keyed by source and alert id; the same queue |
 
 Only a source that gives a trail and dates can ever meet the issue's

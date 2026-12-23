@@ -2901,6 +2901,69 @@ export const UNOBSERVED_RPC_WRITES = [
  */
 export const CONDITIONALLY_STAMPED_ASSERTIONS = [
   {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 'an occurrence that is on takes an RSVP',
+    columns: ['event_attendees.status'],
+    readBack: 'and stores the answer given',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 'declining is accepted',
+    columns: ['event_attendees.status'],
+    readBack: 'every accepted answer is stored as given, and no refused one',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 'another occurrence of the series still takes a changed answer',
+    columns: ['event_attendees.status'],
+    readBack: 'every accepted answer is stored as given, and no refused one',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 're-sending the answer already on file is not refused',
+    columns: ['event_attendees.status'],
+    readBack: 'every accepted answer is stored as given, and no refused one',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 'a runner on file can decline',
+    columns: ['event_attendees.status'],
+    readBack: 'which is stored',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 'the service role can still write a row',
+    columns: ['event_attendees.status'],
+    readBack: 'with the place it was given',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
+    file: 'event_rsvp_called_off_test.sql',
+    description: 'a reinstated occurrence takes answers again',
+    columns: ['event_attendees.status'],
+    readBack: 'and seats the runner in the free place',
+    reason:
+      'the claim is that the called-off guard lets this write through; the read-back proves the row holds ' +
+      'the supplied answer, not one enforce_event_capacity put in its place.',
+  },
+  {
     file: 'runs_external_id_upsert_arbiter_test.sql',
     description: 'An imported run upserts on (user_id, external_id) without 42P10',
     columns: ['runs.metadata'],

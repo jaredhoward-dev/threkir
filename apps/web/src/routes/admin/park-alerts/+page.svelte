@@ -198,7 +198,15 @@
 							<p class="description">{row.description}</p>
 						{/if}
 						<p class="muted meta">
-							{row.match === 'park_wide' ? t('admin.parkAlerts.matchParkWide') : t('admin.parkAlerts.matchNamed')}
+							{#if row.matched_trail}
+								<span class="matched" data-testid="park-alert-evidence" data-match={row.match}>
+									{t(row.match === 'trail_unclear' ? 'admin.parkAlerts.matchTrailUnclear' : 'admin.parkAlerts.matchTrail', {
+										trail: row.matched_trail,
+									})}: <q>{row.matched_text}</q>
+								</span>
+							{:else}
+								{row.match === 'park_wide' ? t('admin.parkAlerts.matchParkWide') : t('admin.parkAlerts.matchNamed')}
+							{/if}
 							· {t('admin.parkAlerts.firstSeen', { date: fmtDate(row.first_seen_at) })}
 							{#if row.gone_at}
 								· <span data-testid="park-alert-gone">{t('admin.parkAlerts.gone')}</span>
@@ -337,6 +345,9 @@
 	}
 	.description {
 		margin: var(--space-xs, 0.25rem) 0 0;
+		overflow-wrap: anywhere;
+	}
+	.matched {
 		overflow-wrap: anywhere;
 	}
 	.meta {

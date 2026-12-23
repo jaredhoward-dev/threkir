@@ -7,7 +7,10 @@ production state" (`scripts/prod_sync/run.mjs`, after the park catalogue), and
 writes what each entry did to the job's step summary. A `workflow_dispatch` of
 Release Backend applies it on its own, with `dry_run` defaulting to true; a
 committing dispatch runs only from `main`. Both wait on the `production`
-environment's approval.
+environment's approval. A committing dispatch that would run an ops task newer
+than the deployed backend is refused while the deployed job worker lacks a
+handler for a job kind that backend can queue
+([releasing.md § The worker goes first](../../../docs/ops/releasing.md#the-worker-goes-first)).
 
 **An entry absent from the file is left untouched.** The file was committed
 empty, so its first release changed nothing; production's values stay what
@@ -53,7 +56,7 @@ A switch named in `HELD_OFF` (`scripts/prod_sync/lib/prod_config.mjs`) cannot
 be on for anyone, testers included, whatever its sign-off: the guard refuses
 it and says what has to land first. `mcp_gear_edit` is held until the per-app
 level check of issue #1684 P3.2 is in `private.mcp_gear_edit_caller()`
-(decisions § 3193); the change that lands the check removes the entry.
+(decisions § 3198); the change that lands the check removes the entry.
 
 `signoff` is required whenever `enabled` or `testers` is `true`. It is the URL of the GitHub
 issue, PR or comment that records the approval (for example the #1097

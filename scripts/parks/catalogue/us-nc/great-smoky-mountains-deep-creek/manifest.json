@@ -56,6 +56,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/167431945,way/167432347,way/167432403,way/167432589,way/288576426,way/447301202,way/943731482,way/943739527,way/943739528,way/943764562,way/943764563,way/943764564,way/943764565,way/943764569,way/978558750,way/978558755,way/978558756",
+      "trail_names": [
+        "Deep Creek Horse Trail",
+        "Deep Creek Trail",
+        "Indian Creek Trail",
+        "Juney Whank Falls Trail",
+        "Laney Cemetery Access",
+        "Loop Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "great-smoky-mountains-deep-creek-10k.geojson",
       "elevation_m": 326,
@@ -229,6 +237,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/167431945,way/167432347,way/167432403,way/167432589,way/447301202,way/943731482,way/943739527,way/943739528,way/943764562,way/943764563,way/943764564,way/943764565,way/943764569,way/978558750,way/978558755,way/978558756",
+      "trail_names": [
+        "Deep Creek Horse Trail",
+        "Deep Creek Trail",
+        "Indian Creek Trail",
+        "Juney Whank Falls Trail",
+        "Loop Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "great-smoky-mountains-deep-creek-half.geojson",
       "elevation_m": 696,

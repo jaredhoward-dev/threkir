@@ -56,6 +56,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/14438188,way/430096169,way/1087799524,way/1218332190,way/1218332194,way/1218332195,way/1232561153,way/1232561154,way/1232561155,way/1232583594",
+      "trail_names": [
+        "Baker Creek Loop Trail",
+        "Baker Creek Trail",
+        "Baker Meadows Trail",
+        "Camground Connector Trail",
+        "Johnson Lake Trail",
+        "Johnson-Baker Trail",
+        "Timber Creek Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-basin-baker-creek-half.geojson",
       "elevation_m": 1230,

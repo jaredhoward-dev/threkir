@@ -12,8 +12,10 @@
 //     alongside /health, the live hub, the Strava hook, and the unsubscribe
 //     endpoint.
 //   - Auth is a shared URL secret (?secret=<EMAIL_BOUNCE_WEBHOOK_SECRET>),
-//     timing-safe compared, behind a per-IP rate limit — the same posture the
-//     Strava hook uses. Resend signs with a Svix header and SES wraps SNS;
+//     timing-safe compared, with a per-IP limit on wrong guesses only — the
+//     same posture the Strava hook uses. A caller with the right secret is
+//     never counted: a burst of bounces comes from a few provider addresses,
+//     and a dropped one means we keep mailing a dead address. Resend signs with a Svix header and SES wraps SNS;
 //     rather than carry two verifier crypto stacks, we gate on the shared
 //     secret embedded in the registered callback URL (every provider preserves
 //     the configured URL's query string). A short secret (<32 chars) is
@@ -86,13 +88,8 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"misconfigured"}`, http.StatusServiceUnavailable)
 		return
 	}
-	if !s.ipLimiter().allow(clientIP(r), time.Now()) {
-		w.Header().Set("Retry-After", "60")
-		http.Error(w, `{"error":"rate_limited"}`, http.StatusTooManyRequests)
-		return
-	}
-	if !timingSafeEqual(r.URL.Query().Get("secret"), s.Secret) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+	if guess := r.URL.Query().Get("secret"); !timingSafeEqual(guess, s.Secret) {
+		s.refuseUncredentialed(w, r, guess)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -137,6 +134,17 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	s.log().Info("bouncehook: suppressed addresses", "count", suppressed)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "suppressed": suppressed})
+}
+
+// refuseUncredentialed answers a caller without the secret: 403, or 429 once
+// its address has spent the hour's allowance of wrong guesses.
+func (s *Server) refuseUncredentialed(w http.ResponseWriter, r *http.Request, guess string) {
+	if guess != "" && !s.ipLimiter().allow(clientIP(r), time.Now()) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, `{"error":"rate_limited"}`, http.StatusTooManyRequests)
+		return
+	}
+	http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 }
 
 func (s *Server) log() *slog.Logger {
@@ -335,8 +343,8 @@ func (s *Server) ipLimiter() *ipRateLimiter {
 }
 
 // maxIPBuckets bounds the limiter's table. The key comes from clientIP, which
-// trusts caller-supplied forwarding headers, and the throttle runs BEFORE the
-// shared-secret compare — so an unauthenticated caller mints one bucket per
+// trusts caller-supplied forwarding headers, and the throttle counts callers
+// without the secret — so an unauthenticated caller mints one bucket per
 // fabricated header value. Retained for the process lifetime that is an OOM,
 // and the process is the one the job-drain loop runs in.
 const maxIPBuckets = 4096

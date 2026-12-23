@@ -56,6 +56,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/128573723,way/128573724,way/128573725,way/128573726,way/128573727,way/1410345914,way/1410345915,way/1410345916",
+      "trail_names": [
+        "ANP Carriage Trail",
+        "Carriage Trail",
+        "Day Mountain Carriage Road"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "acadia-carriage-roads-5k.geojson",
       "elevation_m": 102,
@@ -158,6 +163,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/11425905,way/11426114,way/11426953,way/11427378,way/203047019,way/353008089,way/353008093,way/756441658,way/1299083532,way/1299083533,way/1299083534,way/1432180962,way/1432180963",
+      "trail_names": [
+        "Around-Mountain Carriage Road",
+        "Aunt Betty Pond Carriage Road",
+        "Carriage Trail",
+        "Eagle Lake Carriage Road"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "acadia-carriage-roads-10k.geojson",
       "elevation_m": 99,
@@ -316,6 +327,16 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/11424983,way/11425358,way/11425905,way/11426114,way/11426469,way/11426953,way/11427034,way/11427376,way/203046588,way/203047019,way/353008084,way/353008089,way/353008093,way/353008095,way/671596689,way/756441658,way/758860631,way/993303173,way/1135978139,way/1138144284,way/1297512906,way/1297512907,way/1299083532,way/1300995837,way/1432180947,way/1432180948,way/1432180950,way/1432180951,way/1432180952,way/1432180953,way/1432180954,way/1432180955,way/1432180956,way/1432180957,way/1432180958,way/1432180959,way/1432180960,way/1432180961",
+      "trail_names": [
+        "Around-Mountain Carriage Road",
+        "Aunt Betty Pond Carriage Road",
+        "Aunt Betty Pond Connector",
+        "Carriage Road",
+        "Carriage Trail",
+        "Deer Brook Bridge",
+        "Eagle Lake Carriage Road",
+        "Jordan Pond Dam Bridge"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "acadia-carriage-roads-half.geojson",
       "elevation_m": 242,
@@ -551,6 +572,16 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/11425358,way/11425905,way/11426114,way/11426469,way/11426953,way/11427034,way/11427376,way/179353928,way/203046588,way/203047019,way/353008084,way/353008089,way/353008093,way/353008095,way/671596689,way/756441658,way/758860631,way/993303173,way/1135978139,way/1138144284,way/1297512906,way/1297512907,way/1299083532,way/1300995837,way/1432180947,way/1432180948,way/1432180950,way/1432180951,way/1432180952,way/1432180953,way/1432180954,way/1432180955,way/1432180956,way/1432180957,way/1432180958,way/1432180959,way/1432180960,way/1432180961",
+      "trail_names": [
+        "Around-Mountain Carriage Road",
+        "Aunt Betty Pond Carriage Road",
+        "Aunt Betty Pond Connector",
+        "Carriage Road",
+        "Carriage Trail",
+        "Deer Brook Bridge",
+        "Eagle Lake Carriage Road",
+        "Jordan Pond Dam Bridge"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "acadia-carriage-roads-marathon.geojson",
       "elevation_m": 480,

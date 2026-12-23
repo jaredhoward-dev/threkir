@@ -306,7 +306,8 @@ export interface PlanWorkoutRow {
   notes: string | null;
   notes_withheld: boolean;
   steps: PlanStepsRow | null;
-  completed: boolean;
+  /// Null when the runner's consent page did not list it (page 1).
+  completed: boolean | null;
   completed_run_id: string | null;
   completed_run_started_at: string | null;
   completed_run_distance_m: number | null;
@@ -351,7 +352,9 @@ export type CompletedBy =
 
 /// `on_hold`: a paused plan's workout that fell due, or will, while it is
 /// paused. The runner stopped the plan, so it is neither missed nor due.
-export type WorkoutStatus = PlanWorkoutStatus | 'on_hold';
+/// `not_shared`: its day has come and the runner has not let this app see
+/// whether it was done, so it is neither done nor missed.
+export type WorkoutStatus = PlanWorkoutStatus | 'on_hold' | 'not_shared';
 
 export interface WorkoutSummary {
   /// What draft_plan_change takes.
@@ -413,7 +416,8 @@ export function summarizePlan(p: PlanRow, ctx: DayContext): PlanSummary {
 }
 
 export function workoutStatus(w: PlanWorkoutRow, plan: PlanRow | undefined, ctx: DayContext): WorkoutStatus {
-  const status = planWorkoutStatus(w, ctx.todayIso);
+  if (w.completed === null && !w.skipped && w.kind !== 'rest' && w.scheduled_date <= ctx.todayIso) return 'not_shared';
+  const status = planWorkoutStatus({ ...w, completed: w.completed === true }, ctx.todayIso);
   if (plan?.status !== 'paused' || (status !== 'missed' && status !== 'upcoming')) return status;
   // A plan paused before paused_at existed cannot say which days came first.
   const since = pausedOn(plan, ctx.timeZone);
@@ -531,6 +535,8 @@ export interface PlanWeekSummary {
   missed: number;
   upcoming: number;
   on_hold: number;
+  /// Sessions whose day has come and whose outcome this app may not see.
+  not_shared: number;
   /// Every session still on the books; a skipped one is in
   /// `skipped_distance_km` instead, as the app's plan page counts it.
   planned_distance_km: number;
@@ -569,6 +575,7 @@ export function planWeeks(rows: readonly PlanWorkoutRow[], plans: readonly PlanR
         missed: 0,
         upcoming: 0,
         on_hold: 0,
+        not_shared: 0,
         planned_distance_km: 0,
         done_distance_km: 0,
         missed_distance_km: 0,
@@ -597,6 +604,7 @@ export function planWeeks(rows: readonly PlanWorkoutRow[], plans: readonly PlanR
       m.missed += target;
     } else if (status === 'skipped') week.skipped += 1;
     else if (status === 'on_hold') week.on_hold += 1;
+    else if (status === 'not_shared') week.not_shared += 1;
     else if (status === 'upcoming') week.upcoming += 1;
   }
   for (const [key, week] of out) {

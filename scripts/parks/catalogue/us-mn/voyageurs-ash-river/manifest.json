@@ -55,6 +55,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/881194633,way/881478849",
+      "trail_names": [
+        "Kab-Ash Hiking Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "voyageurs-ash-river-5k.geojson",
       "elevation_m": 125,
@@ -163,6 +166,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/881194633,way/881478849",
+      "trail_names": [
+        "Kab-Ash Hiking Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "voyageurs-ash-river-10k.geojson",
       "elevation_m": 232,

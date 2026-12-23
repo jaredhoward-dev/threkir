@@ -20,6 +20,7 @@
 		consentFailureOf,
 		isFollowableRedirect,
 		loadConsentRequest,
+		recordConsentPage,
 		redirectHost,
 		retryable,
 		type ConnectorAge,
@@ -81,6 +82,12 @@
 		void load();
 	});
 
+	const recordPage = () =>
+		recordConsentPage(
+			(args) => supabase.rpc('record_connector_consent', args).abortSignal(AbortSignal.timeout(5_000)),
+			authorizationId,
+		);
+
 	async function answerAgain(request: Confirm, approve: boolean) {
 		if (!approve) {
 			view = { kind: 'stopped', host: request.host };
@@ -89,8 +96,10 @@
 		answering = 'approve';
 		listUnread = false;
 		const check = await checkBeforeLeaving(supabase, request);
-		if (check === 'leave') leave(request.url);
-		else if (check === 'changed') view = { kind: 'failed', failure: 'answered' };
+		if (check === 'leave') {
+			await recordPage();
+			leave(request.url);
+		} else if (check === 'changed') view = { kind: 'failed', failure: 'answered' };
 		else listUnread = true;
 		answering = null;
 	}
@@ -109,7 +118,9 @@
 		}
 		answering = approve ? 'approve' : 'deny';
 		try {
-			leave(await answerConsentRequest(supabase, view.request.authorizationId, approve));
+			const url = await answerConsentRequest(supabase, view.request.authorizationId, approve);
+			if (approve) await recordPage();
+			leave(url);
 		} catch (e) {
 			console.error('oauth consent: answer failed', e);
 			view = { kind: 'failed', failure: consentFailureOf(e) };

@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/103758270,way/103758367,way/103758733,way/103758831,way/103759002",
+      "trail_names": [
+        "Fawn Pass Trail",
+        "Howard Eaton-Mammoth-Golden Gate",
+        "Sepulcher Mountain Trail",
+        "Snow Pass"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "yellowstone-mammoth-half.geojson",
       "elevation_m": 534,

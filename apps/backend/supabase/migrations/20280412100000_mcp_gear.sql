@@ -1,6 +1,6 @@
 -- A connected app lists the runner's shoes and bikes, adds one, retires one
 -- and tags one of the runner's own runs with one (issue #1684 P5.4, decisions
--- § 3193).
+-- § 3198).
 --
 -- The `mcp_connector` role holds no grant on `gear` or `run_gear`, so each
 -- direction is one SECURITY DEFINER function that reads `auth.uid()` and
@@ -42,12 +42,13 @@
 -- this switch stays off for everyone until that check is in
 -- private.mcp_gear_edit_caller(). Both writes need `mcp_gear` too.
 --
--- Every function checks a user and a live grant session, then its switch. The
--- three writes also check the fields by name, `runner_agreed` true, and 30
--- changes a UTC day on the shared rate_limits counter. A refusal raises and
--- rolls its count back. Retire and tag set a state, so a repeat changes
--- nothing, and each reply carries the call that puts the old state back when
--- there is one.
+-- Every function checks a user and a live grant session, then its switch, then
+-- that the consent page the app was approved on listed it (decisions § 3189):
+-- page 3 was the first to name shoes and bikes. The three writes also check the
+-- fields by name, `runner_agreed` true, and 30 changes a UTC day on the shared
+-- rate_limits counter. A refusal raises and rolls its count back. Retire and
+-- tag set a state, so a repeat changes nothing, and each reply carries the call
+-- that puts the old state back when there is one.
 --
 -- SQLSTATEs as 20280221110000: MCPV1 invalid, MCPF1 off or the session gone,
 -- MCPL1 the daily cap.
@@ -102,6 +103,39 @@ as $$
       ('plan_write', 'mcp_plan_write'),
       ('training_write', 'mcp_training_write')
     ) as n(key, flag);
+$$;
+
+-- ─────────────────────────── Consent page ───────────────────────────
+
+-- From 20280410100000_connector_consent_page.sql, with the three gear
+-- capabilities, which page 3 was the first to name (decisions § 3189).
+-- TOOL_PAGES in functions/mcp/consent_page.ts says the same per tool.
+create or replace function private.mcp_first_page_listing(p_capability text)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  select case p_capability
+    when 'preferences' then 1
+    when 'runs' then 1
+    when 'plan' then 1
+    when 'records' then 1
+    when 'sessions' then 1
+    when 'session_plan_write' then 1
+    when 'run_detail' then 2
+    when 'plan_detail' then 2
+    when 'goals' then 2
+    when 'gym' then 2
+    when 'food' then 2
+    when 'training_write' then 2
+    when 'goal_write' then 2
+    when 'gym_write' then 2
+    when 'food_write' then 2
+    when 'gear' then 3
+    when 'gear_write' then 3
+    when 'gear_edit' then 3
+  end;
 $$;
 
 -- ─────────────────────────── Shared checks ───────────────────────────
@@ -264,6 +298,7 @@ as $$
 declare
   v_uid uuid := private.mcp_gear_caller();
 begin
+  perform private.mcp_require_page('gear');
   return coalesce((
     select jsonb_agg(private.mcp_gear_item(g.id)
                      order by (g.retired_at is not null), g.kind, g.created_at, g.id)
@@ -308,6 +343,7 @@ declare
   v_id uuid;
   v_reply jsonb;
 begin
+  perform private.mcp_require_page('gear_write');
   perform private.mcp_gear_check_payload(
     payload, array['request_id', 'kind', 'name', 'brand', 'model', 'purchased_at', 'target_distance_m']);
 
@@ -408,6 +444,7 @@ declare
   v_zone text;
   v_today date;
 begin
+  perform private.mcp_require_page('gear_edit');
   perform private.mcp_gear_check_payload(payload, array['gear_id', 'retired']);
   v_gear := private.mcp_gear_uuid(payload, 'gear_id');
   if payload ? 'retired' then
@@ -468,6 +505,7 @@ declare
   v_retired date;
   v_had boolean;
 begin
+  perform private.mcp_require_page('gear_edit');
   perform private.mcp_gear_check_payload(payload, array['run_id', 'gear_id', 'tagged']);
   v_run := private.mcp_gear_uuid(payload, 'run_id');
   v_gear := private.mcp_gear_uuid(payload, 'gear_id');

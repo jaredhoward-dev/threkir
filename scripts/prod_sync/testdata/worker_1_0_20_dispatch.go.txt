@@ -1,0 +1,64 @@
+// dispatch picks the per-kind handler. New job types plug in here —
+// alongside a migration widening `jobs_kind_chk` and a case in
+// `apps/backend/supabase/tests/jobs_kind_allowlist_test.sql`, the
+// three-file rule migration 20260822_001 documents.
+func (w *Worker) dispatch(ctx context.Context, job *Job) error {
+	switch job.Kind {
+	case "map_match":
+		return w.handleMapMatch(ctx, job)
+	case "token_refresh":
+		return w.handleTokenRefresh(ctx, job)
+	case "strava_event":
+		return w.handleStravaEvent(ctx, job)
+	case "photo_process":
+		return w.handlePhotoProcess(ctx, job)
+	case "route_photo_process":
+		return w.handleRoutePhotoProcess(ctx, job)
+	case "club_photo_process":
+		return w.handleClubPhotoProcess(ctx, job)
+	case "notification_email":
+		return w.handleNotificationEmail(ctx, job)
+	case "lifecycle_email":
+		return w.handleLifecycleEmail(ctx, job)
+	case "safety_email":
+		return w.handleSafetyEmail(ctx, job)
+	case "safety_sms":
+		return w.handleSafetySms(ctx, job)
+	case "security_email":
+		return w.handleSecurityEmail(ctx, job)
+	case "club_verification_email":
+		return w.handleClubVerificationEmail(ctx, job)
+	case "web_push":
+		return w.handleWebPush(ctx, job)
+	case "native_push":
+		return w.handleNativePush(ctx, job)
+	case "weekly_digest":
+		return w.handleWeeklyDigest(ctx, job)
+	case "lifecycle_drip":
+		return w.handleLifecycleDrip(ctx, job)
+	case "data_export":
+		return w.handleDataExport(ctx, job)
+	case "export_blob_reap":
+		return w.handleExportBlobReap(ctx, job)
+	case "route_photo_orphan_sweep":
+		return w.handleRoutePhotoOrphanSweep(ctx, job)
+	case "dm_image_process":
+		return w.handleDmImageProcess(ctx, job)
+	case "dm_image_orphan_sweep":
+		return w.handleDmImageOrphanSweep(ctx, job)
+	case "club_logo_orphan_sweep":
+		return w.handleClubLogoOrphanSweep(ctx, job)
+	case "distance_recompute":
+		return w.handleDistanceRecompute(ctx, job)
+	case "duration_repair":
+		return w.handleDurationRepair(ctx, job)
+	case "health_hr_erase":
+		return w.handleHealthHrErase(ctx, job)
+	case "segment_match":
+		return w.handleSegmentMatch(ctx, job)
+	case "course_line_survey":
+		return w.handleCourseLineSurvey(ctx, job)
+	default:
+		return fmt.Errorf("unknown job kind %q", job.Kind)
+	}
+}

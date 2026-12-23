@@ -40,6 +40,7 @@ function makeMock(opts: MockOpts) {
 		const chain = () => b;
 		b.select = chain;
 		b.eq = chain;
+		b.is = chain;
 		b.lt = chain;
 		b.order = chain;
 		b.limit = chain;

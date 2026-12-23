@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:core_models/core_models.dart';
 
-import 'route_parser.dart' show importedElevationGain;
+import 'route_parser.dart' show HeartRateSample, importedElevationGain;
 
 /// Minimal FIT file parser that extracts GPS trackpoints from activity files.
 ///
@@ -70,7 +70,9 @@ class FitParser {
   /// in whole metres (null when the file has no session or the session no
   /// distance) and whether its `sub_sport` says the session was on a
   /// treadmill, indoors or virtual. A treadmill file has no positions to
-  /// measure, so the session total is the only distance it holds. Lockstep
+  /// measure, so the session total is the only distance it holds.
+  /// `heartRateSeries` is the heart rate of the records that carry no usable
+  /// position, in file order; those with one keep it on their waypoint. Lockstep
   /// with `parseFitBuffer` in apps/web/src/lib/integrations/garmin-fit.ts,
   /// which reads the first session the same way.
   static ({
@@ -78,6 +80,7 @@ class FitParser {
     List<double?>? distancesMetres,
     double? sessionDistanceMetres,
     bool indoor,
+    List<HeartRateSample> heartRateSeries,
   }) parseActivity(Uint8List bytes) {
     if (bytes.length < 14) {
       throw const FormatException('FIT file too short');
@@ -107,11 +110,19 @@ class FitParser {
     final definitions = <int, _FieldDefinition>{};
     final waypoints = <Waypoint>[];
     final distances = <double?>[];
+    final heartRateSeries = <HeartRateSample>[];
     var anyDistance = false;
     _Session? session;
-    void addRecord(_Record? rec) {
-      if (rec == null) return;
-      waypoints.add(rec.waypoint);
+    void addRecord(_Record rec) {
+      final waypoint = rec.waypoint;
+      if (waypoint == null) {
+        final bpm = rec.bpm;
+        if (bpm != null) {
+          heartRateSeries.add((bpm: bpm, timestamp: rec.timestamp));
+        }
+        return;
+      }
+      waypoints.add(waypoint);
       distances.add(rec.distanceMetres);
       if (rec.distanceMetres != null) anyDistance = true;
     }
@@ -206,6 +217,7 @@ class FitParser {
       distancesMetres: anyDistance ? distances : null,
       sessionDistanceMetres: session?.distanceMetres,
       indoor: _indoorSubSports.contains(session?.subSport),
+      heartRateSeries: heartRateSeries,
     );
   }
 
@@ -230,7 +242,7 @@ class FitParser {
     return _Session(distanceMetres, subSport);
   }
 
-  static _Record? _parseRecordMessage(
+  static _Record _parseRecordMessage(
       Uint8List bytes, int startOffset, _FieldDefinition def) {
     int? rawDistance;
     int? rawLat;
@@ -295,7 +307,11 @@ class FitParser {
       offset += field.size;
     }
 
-    if (rawLat == null || rawLng == null) return null;
+    final timestamp = rawTimestamp == null
+        ? null
+        : _fitEpoch.add(Duration(seconds: rawTimestamp));
+    final withoutPosition = _Record(null, null, bpm, timestamp);
+    if (rawLat == null || rawLng == null) return withoutPosition;
 
     final lat = rawLat * _semicirclesToDegrees;
     final lng = rawLng * _semicirclesToDegrees;
@@ -305,18 +321,13 @@ class FitParser {
     // mislabelled as position, decodes as a latitude of 178 rather than as
     // anything a bounds check on the raw integer would catch. Latitude past
     // ±90 is not a place, so refuse the point, exactly as the XML parsers do.
-    if (lat.abs() > 90 || lng.abs() > 180) return null;
+    if (lat.abs() > 90 || lng.abs() > 180) return withoutPosition;
 
     double? elevation;
     if (rawEnhancedAlt != null) {
       elevation = rawEnhancedAlt / 5.0 - 500.0;
     } else if (rawAltitude != null) {
       elevation = rawAltitude / 5.0 - 500.0;
-    }
-
-    DateTime? timestamp;
-    if (rawTimestamp != null) {
-      timestamp = _fitEpoch.add(Duration(seconds: rawTimestamp));
     }
 
     return _Record(
@@ -328,6 +339,8 @@ class FitParser {
         bpm: bpm,
       ),
       rawDistance == null ? null : rawDistance / 100.0,
+      bpm,
+      timestamp,
     );
   }
 
@@ -406,9 +419,12 @@ class _Field {
 }
 
 class _Record {
-  final Waypoint waypoint;
+  /// Null when the record has no usable position.
+  final Waypoint? waypoint;
   final double? distanceMetres;
-  const _Record(this.waypoint, this.distanceMetres);
+  final int? bpm;
+  final DateTime? timestamp;
+  const _Record(this.waypoint, this.distanceMetres, this.bpm, this.timestamp);
 }
 
 class _Session {

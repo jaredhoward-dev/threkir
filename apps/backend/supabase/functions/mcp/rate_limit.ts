@@ -13,6 +13,7 @@
 
 import type { AuthInfo, McpServer } from 'npm:@modelcontextprotocol/server@2.5.0';
 import { ageRefusal } from './age_gate.ts';
+import { pageRefusal, partialNote, withPartialNote } from './consent_page.ts';
 import { auditToolCall, outcomeOf, type RecordToolCall } from './audit.ts';
 import { reportFailure, type ReportFailure } from './failures.ts';
 
@@ -91,9 +92,15 @@ export function limitToolCalls(
         await auditToolCall(record, auth, name, args, refused.outcome, report);
         return refused.result;
       }
+      const page = auth?.extra?.consentPage;
+      const notListed = pageRefusal(name, page);
+      if (notListed) {
+        await auditToolCall(record, auth, name, args, 'refused', report);
+        return refusal(notListed);
+      }
       let result: unknown;
       try {
-        result = await cb(...cbArgs);
+        result = withPartialNote(await cb(...cbArgs), partialNote(name, page));
       } catch (e) {
         await Promise.all([reportFailure(report, name, e), auditToolCall(record, auth, name, args, 'error', report)]);
         throw e;

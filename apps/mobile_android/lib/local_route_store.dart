@@ -1108,6 +1108,49 @@ class LocalRouteStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The routes here that belong to [userId]: tagged as saved by it, or
+  /// untagged and the account's own on the server. A tag with no route left is
+  /// among them, from an erasure that was cut short.
+  Set<String> routeIdsOwnedBy(String userId) => {
+        for (final e in _ownerTags.entries)
+          if (e.value == userId) e.key,
+        for (final r in _routes)
+          if (r.userId == userId && ownerTag(r.id).isEmpty) r.id,
+      };
+
+  /// Remove everything here that belongs to [userId], whose account the server
+  /// has confirmed deleted. False when a route file could not be removed; that
+  /// route keeps its tag, so the next call tries it again.
+  Future<bool> eraseOwner(String userId) => _serialised(() async {
+        if (userId.isEmpty) return true;
+        var complete = true;
+        final ids = routeIdsOwnedBy(userId);
+        try {
+          await _deleteMany(ids);
+        } catch (_) {
+          // One file that will not go must not keep the rest.
+          for (final id in ids) {
+            try {
+              await _deleteMany([id]);
+            } catch (e) {
+              debugPrint('Account erasure: route not removed: $e');
+              complete = false;
+            }
+          }
+        }
+        final queued = {
+          for (final e in _pendingRemoteDeletes.entries)
+            if (e.value == userId) e.key,
+        };
+        if (queued.isNotEmpty) {
+          queued.forEach(_pendingRemoteDeletes.remove);
+          _clearedRemoteDeletes.addAll(queued);
+          await _persistPendingRemoteDeletes();
+          notifyListeners();
+        }
+        return complete;
+      });
+
   /// Drop a route id from the retry queue. Called by the SyncService
   /// after a successful retry, or by the user if they purge the
   /// orphan locally.

@@ -1,4 +1,4 @@
-/// The runner's shoes and bikes (issue #1684 P5.4, decisions § 3193): list
+/// The runner's shoes and bikes (issue #1684 P5.4, decisions § 3198): list
 /// them with their mileage, add one, retire one or bring it back, and put one
 /// on or take it off one of the runner's own runs. The list and the add sit
 /// behind the `mcp_gear` flag; retire and tag, which change what the runner

@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
         SettingsList,
         SettingsSection;
 
+import '../account_erasure.dart';
 import '../ai_disclosure.dart';
 import '../ai_disclosure_memo.dart';
 import '../auth_change_aware.dart';
@@ -30,6 +31,7 @@ import '../preferences.dart';
 import '../settings_sync.dart';
 import '../sign_out.dart';
 import '../web_base_url.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/password_field.dart';
 import '../widgets/top_banner.dart';
@@ -56,6 +58,10 @@ class SettingsAccountScreen extends StatefulWidget {
   final Future<BackupOutcome> Function(void Function(BackupProgress))?
       createBackup;
 
+  /// Removes a deleted account from this phone. Production leaves it null and
+  /// gets the one `main` registered.
+  final AccountErasure? erasure;
+
   const SettingsAccountScreen({
     super.key,
     required this.apiClient,
@@ -68,6 +74,7 @@ class SettingsAccountScreen extends StatefulWidget {
     this.exportClient,
     this.backupJob,
     this.createBackup,
+    this.erasure,
   });
 
   @override
@@ -578,18 +585,35 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       ),
     );
     if (confirm != true) return;
+    await _requestDeletion();
+  }
+
+  Future<void> _requestDeletion() async {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
     try {
       final api = widget.apiClient;
-      if (api == null) {
+      final userId = api?.userId;
+      if (api == null || userId == null) {
         showTopBanner(context, l10n.settingsAccountDeleteSignInFirst);
         return;
       }
       // A delete still inside its undo window commits while the account
       // it belongs to still exists.
       await settleBeforeSessionEnds(undoQueue.flush);
+      final erasure = widget.erasure ?? activeAccountErasure;
+      await erasure?.prepare(userId);
       await api.deleteAccount();
-      await api.signOut();
+      // Confirmed. Nothing from here on can make it a failed deletion.
+      if (erasure != null) {
+        await erasure.eraseConfirmed(userId);
+      } else {
+        try {
+          await api.signOut();
+        } catch (e) {
+          debugPrint('Sign-out after account deletion failed: $e');
+        }
+      }
       if (mounted) {
         showTopBanner(context, l10n.settingsAccountDeleted);
         setState(() {});
@@ -597,10 +621,15 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     } catch (e) {
       debugPrint('SettingsAccountScreen delete account failed: $e');
       if (!mounted) return;
-      showTopBanner(
+      // Safe to repeat: the account may be gone and only the answer lost.
+      final again = await confirmDestructive(
         context,
-        l10n.settingsAccountDeleteFailed(friendlyError(l10n, e)),
+        title: l10n.settingsAccountDeleteTitle,
+        body: l10n.settingsAccountDeleteFailed(friendlyError(l10n, e)),
+        confirmLabel: l10n.errorStateRetry,
+        cancelLabel: l10n.settingsAccountCancel,
       );
+      if (again) await _requestDeletion();
     }
   }
 

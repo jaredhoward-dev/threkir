@@ -30,7 +30,7 @@ const ABILITIES = {
 	nutrition: null,
 	planUpkeep: null,
 	// One switch for the list and the add; retiring an item and tagging a run
-	// are edits, with a switch of their own (decisions § 3193).
+	// are edits, with a switch of their own (decisions § 3198).
 	gearList: 'mcp_gear',
 	gear: 'mcp_gear',
 	gearEdit: 'mcp_gear_edit',
@@ -123,7 +123,7 @@ type Block = { testid: string | null; text: string };
 function blocksOf(page: string): Block[] {
 	return [...page.matchAll(/<(p|li)\b([^>]*)>([\s\S]*?)<\/\1>/g)].map(([, , attrs, body]) => ({
 		testid: /data-testid="([^"]+)"/.exec(attrs!)?.[1] ?? null,
-		text: body!.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(),
+		text: body!.split(/<[^>]+>/).join('').replace(/\s+/g, ' ').trim(),
 	}));
 }
 

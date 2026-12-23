@@ -51,9 +51,6 @@ type Backend interface {
 	// filters by `disconnected_at IS NULL`, so the broken row
 	// stops re-appearing every hour. /audit/strava High #2.
 	MarkIntegrationDisconnected(ctx context.Context, userID, provider, reason string) error
-	// DeleteUserProviderSecrets drops the user's Vault token rows for
-	// `provider` (the `delete_user_provider_secrets` RPC). Idempotent.
-	DeleteUserProviderSecrets(ctx context.Context, userID, provider string) error
 	// TryConsumeStravaQuota gates the aggregate Strava-API call
 	// rate at 90% of Strava's published limits (90/15min + 900/day).
 	// Returns true → caller may proceed, false → caller must back
@@ -63,6 +60,12 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
+	// DisconnectDeauthorizedAthlete acts on the athlete revoking our access:
+	// the database judges each live link and cuts it under one lock. `refused`
+	// is a link whose grant the provider has said is gone, or nil.
+	DisconnectDeauthorizedAthlete(ctx context.Context, provider string, athleteID, eventTime int64, refused *DeauthorizedLink) ([]DeauthorizedLink, error)
+	// SetJobPayload replaces the payload of a job this worker is running.
+	SetJobPayload(ctx context.Context, jobID int64, payload json.RawMessage) error
 	// FindStravaRun is the run already here for a Strava activity, or nil.
 	FindStravaRun(ctx context.Context, userID string, stravaActivityID int64) (*StravaRunRef, error)
 	// FetchRunIdentitiesNear pulls the start + distance of every run within
@@ -331,6 +334,56 @@ type Config struct {
 	// to ExportJobTimeout.
 	ExportTimeout  time.Duration
 	TransientDelay int // seconds; defer_job's delay_seconds
+	// ShutdownGrace is how long a job already running may go on once the
+	// worker is told to stop. Zero falls back to DefaultShutdownGrace.
+	ShutdownGrace time.Duration
+}
+
+const (
+	// DefaultShutdownGrace covers an email, a push or a map match, which end
+	// in a second or two; a longer job is cut off and handed back.
+	DefaultShutdownGrace = 10 * time.Second
+	// shutdownReportTimeout bounds each queue call made while stopping. A
+	// claim in flight, the grace and the report (with the last write some
+	// handlers make in between) have to fit fly.toml's kill_timeout.
+	shutdownReportTimeout = 5 * time.Second
+	// reportTimeout bounds finish_job and defer_job. private.job_lost_after
+	// (migration 20280331110000) counts on it.
+	reportTimeout = 30 * time.Second
+)
+
+// errWorkerStopping is the cancellation cause of a job cut off by a shutdown.
+var errWorkerStopping = errors.New("worker stopping")
+
+// unrepeatableKinds are not run again once an attempt may have got part way:
+// bulk mail with no record of what was sent. The reasons are in deployment.md
+// § A job whose worker dies, and private.job_repeatable holds the same answer
+// for a worker that died; lost_jobs_test.go keeps the two equal.
+var unrepeatableKinds = map[string]bool{
+	"weekly_digest":  true,
+	"lifecycle_drip": true,
+}
+
+// outlive returns a context that carries ctx's values and ends `grace` after
+// ctx does, with errWorkerStopping as its cause.
+func outlive(ctx context.Context, grace time.Duration) (context.Context, context.CancelFunc) {
+	out, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() {
+		sleep(out, grace)
+		cancel(errWorkerStopping)
+	})
+	return out, func() {
+		stop()
+		cancel(context.Canceled)
+	}
+}
+
+// claim lets a claim already sent to the database finish when the worker is
+// told to stop: dropping the answer would leave a claimed job with no worker.
+func (w *Worker) claim(ctx context.Context, workerID, filter string) (*Job, error) {
+	claimCtx, cancel := outlive(ctx, shutdownReportTimeout)
+	defer cancel()
+	return w.Backend.ClaimNextJob(claimCtx, workerID, filter)
 }
 
 // Worker drains background jobs forever. Stops when ctx is
@@ -457,7 +510,7 @@ const urgentLaneFilter = "lane:urgent"
 // after every claim attempt; only the main loop reports to /health.
 func (w *Worker) drain(ctx context.Context, workerID, filter string, onTick func()) {
 	for ctx.Err() == nil {
-		job, err := w.Backend.ClaimNextJob(ctx, workerID, filter)
+		job, err := w.claim(ctx, workerID, filter)
 		// Heartbeat fires after the claim returns — including the
 		// error and empty-queue paths. /health reads this; a stuck
 		// claim (DB down, network gone) won't bump it and the
@@ -497,7 +550,7 @@ func (w *Worker) RunExports(ctx context.Context) {
 		poll = 2 * time.Second
 	}
 	for ctx.Err() == nil {
-		job, err := w.Backend.ClaimNextJob(ctx, w.Config.WorkerID, "data_export")
+		job, err := w.claim(ctx, w.Config.WorkerID, "data_export")
 		if err != nil && ctx.Err() == nil {
 			w.Log.Error("claim_next_job failed", "err", err, "kind", "data_export")
 		}
@@ -514,26 +567,43 @@ func (w *Worker) RunExports(ctx context.Context) {
 // finish_job(failed, …); a transient one is defer_job(delay, …); a panicking
 // handler is caught by dispatchSafely and reported as permanent.
 //
-// A job whose process dies mid-handle (SIGKILL, OOM) is NOT recovered on the
-// next start: claim_next_job only ever selects `status = 'queued'` and nothing
-// moves a row back out of `running`, so the attempts < max_attempts budget
-// never gets to apply. find_stuck_jobs (migration 20260731_001) surfaces those
-// rows for operator remediation and deliberately does not rewrite them. The
-// panic barrier exists so the commonest way to reach that state — a bug in one
-// handler — reports back instead.
+// When the worker is told to stop, the job has ShutdownGrace to end by itself
+// and is then cut off and handed back, spending the attempt. A job whose
+// process dies mid-handle (SIGKILL, OOM), or whose report never reaches the
+// database, stays `running` until private.requeue_lost_jobs takes it back
+// (migration 20280331110000, decisions § 3178).
 func (w *Worker) handle(ctx context.Context, job *Job) {
-	jobCtx, cancel := context.WithTimeout(ctx, w.handleTimeoutFor(job.Kind))
+	grace := w.Config.ShutdownGrace
+	if grace <= 0 {
+		grace = DefaultShutdownGrace
+	}
+	runCtx, cancelRun := outlive(ctx, grace)
+	defer cancelRun()
+	jobCtx, cancel := context.WithTimeout(runCtx, w.handleTimeoutFor(job.Kind))
 	defer cancel()
 
 	logger := w.Log.With("job_id", job.ID, "kind", job.Kind, "attempt", job.Attempts)
 	logger.Info("handling job")
 
 	err := w.dispatchSafely(jobCtx, job)
+
+	reportWithin := reportTimeout
+	if ctx.Err() != nil {
+		reportWithin = shutdownReportTimeout
+	}
+	ctx, cancelReport := context.WithTimeout(context.WithoutCancel(ctx), reportWithin)
+	defer cancelReport()
+
 	if err == nil {
 		if ferr := w.Backend.FinishJob(ctx, job.ID, "done", nil); ferr != nil {
 			logger.Error("finish_job(done) failed", "err", ferr)
 		}
 		logger.Info("job done")
+		return
+	}
+
+	if cutOff(jobCtx, err) {
+		w.handBack(ctx, job, err, logger)
 		return
 	}
 
@@ -558,6 +628,9 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 			// as a failure, not a deferral, so the line matches the row
 			// the jobs-failed-alert will surface.
 			logger.Error("job failed (retries exhausted)", "attempts", job.Attempts, "err", err)
+		case status == "":
+			// defer_job acts on a running row only.
+			logger.Warn("job is no longer this worker's; nothing deferred", "err", err)
 		default:
 			logger.Warn("job deferred", "delay_s", delay, "err", err)
 		}
@@ -567,6 +640,32 @@ func (w *Worker) handle(ctx context.Context, job *Job) {
 		logger.Error("finish_job(failed) failed", "err", ferr)
 	}
 	logger.Error("job failed", "err", err)
+}
+
+// cutOff reports whether the shutdown, rather than the job, ended this attempt.
+func cutOff(jobCtx context.Context, err error) bool {
+	var pErr *panicError
+	return errors.Is(context.Cause(jobCtx), errWorkerStopping) && !errors.As(err, &pErr)
+}
+
+// handBack returns a job the shutdown cut off to the queue, for the next
+// worker to claim at once. defer_job fails it when that was its last attempt.
+func (w *Worker) handBack(ctx context.Context, job *Job, err error, logger *slog.Logger) {
+	msg := errWorkerStopping.Error() + ": " + err.Error()
+	if unrepeatableKinds[job.Kind] {
+		msg += "; this kind is not safe to run twice"
+		if ferr := w.Backend.FinishJob(ctx, job.ID, "failed", ptr(msg)); ferr != nil {
+			logger.Error("finish_job(failed) failed", "err", ferr)
+		}
+		logger.Error("job cut off by the shutdown and not run again", "err", err)
+		return
+	}
+	status, derr := w.Backend.DeferJob(ctx, job.ID, 0, ptr(msg))
+	if derr != nil {
+		logger.Error("defer_job failed", "err", derr)
+		return
+	}
+	logger.Warn("job cut off by the shutdown and handed back", "status", status, "err", err)
 }
 
 // handleTimeoutFor is the per-attempt clock. Every kind takes the
@@ -611,11 +710,8 @@ func (e *panicError) Error() string {
 // lower layer with it.
 //
 // The recovered panic is reported as a PERMANENT failure so the row is stamped
-// `failed`. That matters more than the retry question: `claim_next_job` only
-// ever looks at `status = 'queued'`, and nothing resets a row out of
-// `running`, so a job whose handler killed the process before it could report
-// back is invisible to the queue for ever (find_stuck_jobs only alerts — by
-// design, migration 20260731_001, it deliberately does not rewrite status).
+// `failed`. A job that killed the process instead would be taken back by
+// private.requeue_lost_jobs and kill the next one too, once per attempt it has.
 func (w *Worker) dispatchSafely(ctx context.Context, job *Job) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -924,6 +1020,14 @@ type RetryAfterError struct {
 func (e *RetryAfterError) Error() string { return e.Err.Error() }
 func (e *RetryAfterError) Unwrap() error { return e.Err }
 
+// cutAnswerError is a response whose body stopped part-way. The error under
+// it depends on the protocol (an HTTP/2 stream error, a net.OpError, an
+// unexpected EOF), so callers match this type instead.
+type cutAnswerError struct{ err error }
+
+func (e *cutAnswerError) Error() string { return e.err.Error() }
+func (e *cutAnswerError) Unwrap() error { return e.err }
+
 // isTransient classifies an error as worth-retrying. Network blips,
 // 5xx upstream, request timeouts, and the retry-shaped 4xx → defer + retry.
 // Other 4xx, malformed payload, missing run, RLS denial → permanent.
@@ -943,6 +1047,10 @@ func isTransient(err error) bool {
 		return isRetryableUpstreamStatus(hErr.StatusCode)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var unanswered *unansweredSendError
+	if errors.As(err, &unanswered) {
 		return true
 	}
 	msg := strings.ToLower(err.Error())

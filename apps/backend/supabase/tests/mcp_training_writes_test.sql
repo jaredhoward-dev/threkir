@@ -28,6 +28,8 @@
 -- Changes to a plan are plan_change_drafts_test.sql (decisions § 3113).
 begin;
 select plan(56);
+-- What each consent page opens is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values

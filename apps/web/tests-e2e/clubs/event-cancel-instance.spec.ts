@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
-import { readRow } from '../fixtures/db-read';
+import { readRow, readRows } from '../fixtures/db-read';
 
 /**
  * Per-instance cancellation web flow (parkrun / social-group persona #39,
@@ -225,5 +225,43 @@ test.describe('/clubs/[slug]/events/[id] — cancel one occurrence', () => {
 		// absence, or the assertion passes on an empty page.
 		await expect(page.getByTestId('today-progress-summary')).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator('.event-card', { hasText: title })).toHaveCount(0);
+	});
+
+	test('an RSVP to a run called off after the page loaded is refused and says why', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const startsAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+		startsAt.setUTCMilliseconds(0);
+		eventId = await insertEvent({
+			club_id: SYDNEY_RUN_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-called-off-late ${Date.now()}`,
+			starts_at: startsAt.toISOString()
+		});
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const going = page.getByRole('button', { name: "I'm in" });
+		await expect(going).toBeVisible();
+
+		const { error } = await admin.from('event_exceptions').insert({
+			event_id: eventId,
+			instance_start: startsAt.toISOString(),
+			cancelled_by: USER_A.id
+		});
+		expect(error).toBeNull();
+
+		const answer = page.waitForResponse(
+			(r) => r.request().method() === 'POST' && r.url().includes('/rest/v1/event_attendees')
+		);
+		await going.click();
+		expect(await (await answer).json()).toMatchObject({ message: 'event_occurrence_called_off' });
+		await expect(page.getByTestId('toast-live-assertive')).toContainText('This event was cancelled');
+
+		const rows = await readRows(
+			'event_attendees by event_id',
+			admin.from('event_attendees').select('status').eq('event_id', eventId)
+		);
+		expect(rows).toEqual([]);
 	});
 });

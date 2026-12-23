@@ -2,12 +2,31 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/course_time_status.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
+import '../lib/park_courses.dart' show RunParkCourseTime;
+
+RunParkCourseTime _time(String state) => RunParkCourseTime.fromRow({
+  'effort_id': 'effort-$state',
+  'course_name': 'Beaver Lake Trail',
+  'course_slug': 'beaver-lake-trail',
+  'park_name': 'Pocahontas State Park',
+  'park_slug': 'pocahontas',
+  'region_code': 'US-VA',
+  'time_seconds': 1302,
+  'season': 2026,
+  'season_rank': null,
+  'month': 11,
+  'month_rank': null,
+  'state': state,
+  'state_reason': null,
+  'counts_on_boards': state == 'ok',
+  'appeal_status': null,
+});
 
 CourseTimeStatus _status({
   String? timing = 'finished',
   bool read = true,
   bool scored = false,
-  int times = 0,
+  List<RunParkCourseTime> times = const [],
   int attempts = 0,
 }) => courseTimeStatus(
   timing: timing,
@@ -18,6 +37,9 @@ CourseTimeStatus _status({
 );
 
 void main() {
+  final ok = _time('ok');
+  final unclaimed = _time('unclaimed');
+
   test('readCourseTiming reads the three known values', () {
     expect(readCourseTiming({'course_timing': 'not_started'}), 'not_started');
     expect(readCourseTiming({'course_timing': 'started'}), 'started');
@@ -59,9 +81,18 @@ void main() {
   });
 
   test('a time on the run wins over every line', () {
-    expect(_status(times: 1), CourseTimeStatus.none);
-    expect(_status(timing: 'started', times: 2), CourseTimeStatus.none);
-    expect(_status(timing: 'not_started', times: 1), CourseTimeStatus.none);
+    expect(_status(times: [ok]), CourseTimeStatus.none);
+    expect(_status(timing: 'started', times: [ok, _time('under_review')]), CourseTimeStatus.none);
+    expect(_status(timing: 'not_started', times: [_time('excluded')]), CourseTimeStatus.none);
+  });
+
+  test('a time on a course the run did not choose leaves the line for the chosen one', () {
+    expect(_status(times: [unclaimed]), CourseTimeStatus.pending);
+    expect(_status(timing: 'started', times: [unclaimed, unclaimed]), CourseTimeStatus.pending);
+    expect(_status(timing: 'not_started', times: [unclaimed]), CourseTimeStatus.notStarted);
+    expect(_status(times: [unclaimed], scored: true), CourseTimeStatus.none);
+    expect(_status(times: [unclaimed], attempts: 1), CourseTimeStatus.none);
+    expect(_status(times: [unclaimed, ok]), CourseTimeStatus.none);
   });
 
   test('an attempt card wins over every line', () {

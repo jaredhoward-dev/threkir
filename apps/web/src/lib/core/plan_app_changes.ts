@@ -7,7 +7,7 @@ import type { Database } from '../database.types';
 import type { MessageKey } from '../i18n/messages';
 import { auth } from '../stores/auth.svelte';
 import { clientDisplayName } from '../oauth/client_name';
-import { undoRefusal, type UndoRefusal } from '../training/plan_app_change';
+import { discardDraftGone, undoRefusal, type UndoRefusal } from '../training/plan_app_change';
 import {
 	parsePlanDraftStart,
 	planDraftRefusal,
@@ -108,10 +108,15 @@ export async function undoPlanAppChange(changeId: string): Promise<void> {
 	});
 }
 
-/// Drops a connected app's open draft, so it can no longer be saved.
+/// Drops a connected app's open draft, so it can no longer be saved. A draft
+/// that was saved or replaced meanwhile is an AppError saying so.
 export async function discardPlanAppChangeDraft(draftId: string): Promise<void> {
 	const { error } = await supabase.rpc('discard_plan_change_draft', { p_draft_id: draftId });
-	if (error) throw dbError(error);
+	if (!error) return;
+	if (discardDraftGone(error.message ?? '')) {
+		throw new AppError('planAppChange.discardRefusedGone', { message: error.message });
+	}
+	throw dbError(error);
 }
 
 /// Whole plans a connected app drafted that the runner has not started:

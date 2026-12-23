@@ -454,7 +454,7 @@ function checkSignoffPath(where, toggle, repo, problems) {
  */
 export const HELD_OFF = Object.freeze({
 	mcp_gear_edit:
-		'retiring a shoe or bike and tagging a run are promised only to an app the runner gave the editing level, and the per-app level check (issue #1684 P3.2) is not in private.mcp_gear_edit_caller() yet (decisions § 3193)',
+		'retiring a shoe or bike and tagging a run are promised only to an app the runner gave the editing level, and the per-app level check (issue #1684 P3.2) is not in private.mcp_gear_edit_caller() yet (decisions § 3198)',
 });
 
 /**

@@ -53,6 +53,8 @@ import {
 import {
 	fetchGraphCycle,
 	GraphCycleError,
+	type LargestQuietLoop,
+	type QuietNetworkDetail,
 	type SidecarStrictReason,
 	type StrictLoopDetail,
 } from './graph_cycle';
@@ -173,6 +175,19 @@ function supabaseProChecker(config: GenerateConfig) {
 /// to understand the ask.
 export type StrictFallbackReason = SidecarStrictReason | 'unavailable';
 
+/// What a `quiet_strict` ask gets when no strict loop of the asked length exists.
+/// A served strict loop carries the network fields and nothing else from here.
+export interface UnservedStrictDetail extends QuietNetworkDetail {
+	/// On every 200 and 422 to an unserved strict ask, and on nothing else. A
+	/// loop beside it may run along a busy road. `unavailable` means the strict
+	/// search never answered.
+	strictFallbackReason?: StrictFallbackReason;
+	/// Only beside `strictFallbackReason`: a shorter loop that keeps every
+	/// strict rule, for the client to offer. It is never the loop in
+	/// `coordinates`.
+	largestQuietLoop?: LargestQuietLoop;
+}
+
 export type GenerateResult =
 	| {
 			status: 200;
@@ -190,13 +205,13 @@ export type GenerateResult =
 				/// couldn't be honoured, so the client can say so rather than
 				/// implying every ask lands.
 				preferenceApplied?: GeneratePreference;
-				/// Present on every 200 to a `quiet_strict` ask that was not served
-				/// strictly, and on nothing else: the loop here may run along a busy
-				/// road. `unavailable` means the strict search never answered.
-				strictFallbackReason?: StrictFallbackReason;
-			} & StrictLoopDetail;
+			} & StrictLoopDetail &
+				UnservedStrictDetail;
 	  }
-	| { status: 400 | 401 | 422 | 429 | 500 | 501 | 502; body: { error: string } }
+	/// No loop of the asked length. A `quiet_strict` ask still learns why, and
+	/// is still offered a shorter quiet loop when there is one.
+	| { status: 422; body: { error: string } & UnservedStrictDetail }
+	| { status: 400 | 401 | 429 | 500 | 501 | 502; body: { error: string } }
 	| { status: 403; body: { error: 'pro_required'; upgrade: true } }
 	| { status: 403; body: typeof CONNECTOR_TOKEN_REFUSAL };
 
@@ -353,6 +368,20 @@ export async function handleGenerate(
 	// where silence reads as "not applied", strict was a promise about busy roads.
 	const strictAsked = req.preference === 'quiet_strict';
 	let strictReason: StrictFallbackReason = 'unavailable';
+	let quietNetwork: QuietNetworkDetail = {};
+	let largestQuietLoop: LargestQuietLoop | null = null;
+	const unservedStrict = (): UnservedStrictDetail => {
+		if (!strictAsked) return {};
+		return {
+			strictFallbackReason: strictReason,
+			...quietNetwork,
+			...(largestQuietLoop && { largestQuietLoop }),
+		};
+	};
+	const noUsableRoute = (): GenerateResult => ({
+		status: 422,
+		body: { error: 'no usable route', ...unservedStrict() },
+	});
 
 	// Whether the graph-cycle call FAILED, as opposed to answering "loop-poor".
 	// With no round_trip fallback configured the two ended at the same 502, so a
@@ -398,6 +427,7 @@ export async function handleGenerate(
 			});
 			largestCleanM = result.largestCleanM;
 			strictReason = result.strictFallbackReason ?? 'unavailable';
+			({ quietNetwork, largestQuietLoop } = result);
 			if (result.loop) {
 				const body: GenerateBody = {
 					coordinates: result.loop.coordinates,
@@ -410,9 +440,9 @@ export async function handleGenerate(
 				// trusted to describe the loop actually served.
 				if (req.preference && result.preferenceApplied === req.preference) {
 					body.preferenceApplied = req.preference;
-					if (strictAsked) Object.assign(body, result.strictLoop);
-				} else if (strictAsked) {
-					body.strictFallbackReason = strictReason;
+					if (strictAsked) Object.assign(body, result.strictLoop, quietNetwork);
+				} else {
+					Object.assign(body, unservedStrict());
 				}
 				return { status: 200, body };
 			}
@@ -431,7 +461,7 @@ export async function handleGenerate(
 		if (!config.graphhopperUrl) {
 			return graphCycleUnreachable
 				? { status: 502, body: { error: 'route engine unavailable' } }
-				: { status: 422, body: { error: 'no usable route' } };
+				: noUsableRoute();
 		}
 	}
 
@@ -483,7 +513,7 @@ export async function handleGenerate(
 			return { status: 501, body: { error: 'route generation is not configured' } };
 		}
 		if (lastError instanceof GraphHopperError && lastError.kind === 'no_route') {
-			return { status: 422, body: { error: 'no usable route' } };
+			return noUsableRoute();
 		}
 		return { status: 502, body: { error: 'route engine unavailable' } };
 	}
@@ -491,7 +521,7 @@ export async function handleGenerate(
 	// Candidates came back, so the engine is healthy — none was shaped well
 	// enough to serve. That is this start's street layout, not an outage.
 	const best = pickBestLoop(candidates, req.targetDistanceM);
-	if (!best) return { status: 422, body: { error: 'no usable route' } };
+	if (!best) return noUsableRoute();
 
 	// This loop is a round_trip fallback — graph-cycle found no clean in-band loop
 	// near target. If the graph search nonetheless reported a larger genuinely
@@ -506,6 +536,6 @@ export async function handleGenerate(
 		body.largestLoopM = largestCleanM;
 	}
 	if (roundTripPreference) body.preferenceApplied = roundTripPreference;
-	if (strictAsked) body.strictFallbackReason = strictReason;
+	Object.assign(body, unservedStrict());
 	return { status: 200, body };
 }

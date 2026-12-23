@@ -1,4 +1,4 @@
--- Pins migration 20280412100000 (decisions § 3193): a connected app lists the
+-- Pins migration 20280412100000 (decisions § 3198): a connected app lists the
 -- runner's shoes and bikes, adds one, retires one and tags a run with one.
 --
 --   1. mcp_list_gear returns the runner's own items, notes never, another
@@ -20,8 +20,12 @@
 --      tag and leaves list and add; a revoked session refuses; neither
 --      `authenticated` nor `anon` can call any of them, and the connector
 --      role still cannot touch the tables.
+--   9. An app approved on consent page 2, which named no shoe or bike, is
+--      refused all four with both switches on (decisions § 3189).
 begin;
-select plan(61);
+select plan(66);
+-- What each consent page opens in general is mcp_consent_page_test.sql's subject.
+select tests.connector_on_newest_page();
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -250,6 +254,26 @@ update private.feature_flags set enabled = (name = 'mcp_gear_edit') where name i
 set local role mcp_connector;
 select throws_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
   'MCPF1', 'Shoes and bikes are not switched on for connected apps.', 'the edit switch alone opens nothing');
+
+-- ── 9. The consent page ──
+reset role;
+create or replace function private.mcp_consent_page() returns integer
+  language sql stable security definer set search_path = '' as 'select 2';
+update private.feature_flags set enabled = true where name in ('mcp_gear', 'mcp_gear_edit');
+set local role mcp_connector;
+select throws_ok($$ select mcp_list_gear() $$, 'MCPF1',
+  'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.',
+  'an app approved on page 2 cannot list shoes and bikes, and is told what to do');
+select throws_ok($$ select mcp_add_gear('{"request_id":"req-gear-0010","runner_agreed":true,"kind":"shoe","name":"X"}') $$,
+  'MCPF1', 'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.', 'nor add one');
+select throws_ok($$ select mcp_retire_gear('{"runner_agreed":true,"gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
+  'MCPF1', 'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.', 'nor retire one');
+select throws_ok($$ select mcp_tag_run_gear('{"runner_agreed":true,"run_id":"41200000-0000-4000-8000-000000000001","gear_id":"41200000-0000-4000-8000-0000000000e1"}') $$,
+  'MCPF1', 'The Threkir page the runner approved this app on did not list this. They can connect the app again and choose Allow on the Threkir page that opens.', 'nor tag a run');
+reset role;
+select tests.connector_on_newest_page();
+set local role mcp_connector;
+select lives_ok($$ select mcp_list_gear() $$, 'approved on the newest page, it can');
 
 reset role;
 update private.feature_flags set enabled = true where name in ('mcp_gear', 'mcp_gear_edit');

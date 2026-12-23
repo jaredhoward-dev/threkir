@@ -136,10 +136,30 @@ void main() {
     for (final f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       if (f.path.endsWith('sign_out.dart')) continue;
+      // Runs only once the server has deleted the account, too late to
+      // settle; the test below holds its one caller to doing it first.
+      if (f.path.endsWith('account_erasure.dart')) continue;
       final src = f.readAsStringSync();
       if (!RegExp(r'\.signOut\b').hasMatch(src)) continue;
       if (!src.contains('undoQueue.flush')) offenders.add(f.path);
     }
     expect(offenders, isEmpty);
+  });
+
+  test('deleting an account settles the undo queue before the server call', () {
+    final callers = [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            f.readAsStringSync().contains('.eraseConfirmed('))
+          f,
+    ];
+    expect(callers.map((f) => f.uri.pathSegments.last),
+        ['settings_account_screen.dart']);
+    final src = callers.single.readAsStringSync();
+    final settle = src.indexOf('settleBeforeSessionEnds(undoQueue.flush)');
+    final delete = src.indexOf('.deleteAccount();');
+    expect(settle, isNonNegative);
+    expect(delete, greaterThan(settle));
   });
 }

@@ -14,15 +14,21 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppInsets,
         AppMotion,
+        AppRadius,
+        AppSearchField,
         AppSemanticColors,
+        AppSpace,
         ChoiceChipOption,
         ChoiceChipRow,
         FieldColumn,
         ListCard,
+        MapBarTitle,
         MapFirstPage,
         MapRoundButton,
         ReaderPlaceDot,
+        ReportSize,
         SheetScaffold,
         syncMotionLoop;
 import 'package:uuid/uuid.dart';
@@ -72,7 +78,7 @@ import '../widgets/place_search_panel.dart';
 /// - tap near the start (when 3+ waypoints placed) snaps the loop closed
 ///   and shows a pulsing halo on the start marker as the affordance
 /// - "Locate me" FAB centers on the user's current GPS position
-/// - place-name search in the AppBar — debounced MapTiler geocoding,
+/// - place-name search over the map's top edge — debounced MapTiler geocoding,
 ///   tap a result to fly the camera there
 /// - elevation gain in the status row, sampled at up to 100 points per
 ///   re-route via Open-Meteo
@@ -259,10 +265,18 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
 
   /// True while the search TextField is focused — the keyboard is
   /// up. We hide the bottom mode toggle in this state so it doesn't
-  /// overlap the search-results dropdown, and condense the AppBar
-  /// actions into an overflow menu so the search field gets the
-  /// full title width.
+  /// crowd the search-results dropdown.
   bool _searchFocused = false;
+
+  /// The map's height, so the results scroll inside it, above the keyboard,
+  /// rather than running on under the panel.
+  double _mapHeight = double.infinity;
+
+  /// What stands under the control stack: the footer and the credit, which
+  /// both grow with the text size.
+  double _footerHeight = 0;
+  double _creditHeight = 0;
+
   Timer? _searchDebounce;
   bool _searchOpen = false;
 
@@ -970,7 +984,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       apiKey: _maptilerKey,
       fetcher: widget.geocodingFetcher,
     );
-    if (!mounted) return;
+    // The field was cleared, or a place picked, while this was out.
+    if (!mounted || _searchCtl.text != query) return;
     setState(() {
       _searchResults = outcome.results;
       _searchUnavailable = outcome.isUnavailable;
@@ -979,6 +994,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       // did not react.
       _searchOpen = true;
     });
+  }
+
+  void _onMapSize(Size size) {
+    if (!mounted || size.height == _mapHeight) return;
+    setState(() => _mapHeight = size.height);
   }
 
   void _onSearchResultTap(PlaceResult result) {
@@ -1172,11 +1192,56 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     }
   }
 
+  /// One round button and its gap in the control stack.
+  static const double _stackStep = 48 + AppSpace.sm;
+
+  /// The control stack, laid [flat] as one row on a map too short for the
+  /// column, whose top buttons ran up under the app bar. [lead] shares that
+  /// row on a phone held sideways, where a second row under it would meet
+  /// the search field.
+  List<Widget> _stack(
+    List<Widget> buttons, {
+    required bool flat,
+    Widget? lead,
+  }) =>
+      !flat
+          ? buttons
+          : [
+              Row(
+                mainAxisSize: lead == null ? MainAxisSize.min : MainAxisSize.max,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: AppSpace.sm,
+                children: [
+                  if (lead != null)
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        heightFactor: 1,
+                        child: lead,
+                      ),
+                    ),
+                  ...buttons,
+                ],
+              ),
+            ];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final darkBasemap = currentBasemapIsDark(context);
+    final view = MediaQuery.sizeOf(context);
+    final sideways = view.height < 480 && view.width >= 600;
+    final flat = sideways ||
+        _mapHeight < 4 * _stackStep + _footerHeight + _creditHeight;
+    // The selector hides while the search field has focus: the keyboard
+    // leaves the map little height, and the results need it.
+    final modes = _searchFocused
+        ? null
+        : _ModeToggle(
+            mode: _mode,
+            onChanged: _routing || _saving ? null : _onModeChanged,
+          );
     final waypointLatLngs = [
       for (final w in _waypoints) LatLng(w.lat, w.lng),
     ];
@@ -1197,25 +1262,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     final canListPoints = _waypoints.isNotEmpty && !_saving;
     final scaffold = MapFirstPage(
       appBar: AppBar(
-        title: TextField(
-          controller: _searchCtl,
-          focusNode: _searchFocus,
-          onChanged: _onSearchChanged,
-          decoration: InputDecoration(
-            hintText: l10n.routeBuilderSearchHint,
-            border: InputBorder.none,
-            prefixIcon: const Icon(Icons.search, size: 20),
-          ),
-          style: theme.textTheme.bodyLarge,
-        ),
+        title: MapBarTitle(l10n.addRunBuildRoute),
         // Ordered by how often a builder reaches for them, so Undo is the one
-        // icon that keeps a slot and the rest fold into the overflow. All four
-        // used to be toolbar icons, which left the search field a few dp on a
-        // 360 dp phone. While the field has focus Undo folds too, so the query
-        // being typed gets the width.
+        // icon that keeps a slot and the rest fold into the overflow, which
+        // leaves the page's name its room on a 360 dp phone.
         actions: [
           AppBarActions(
-            maxVisible: _searchFocused ? 1 : 2,
+            maxVisible: 2,
             actions: [
               AppBarAction(
                 icon: const Icon(Icons.undo),
@@ -1254,6 +1307,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
       map: Stack(
         fit: StackFit.expand,
         children: [
+          ReportSize(onSize: _onMapSize, child: const SizedBox.expand()),
           FlutterMap(
             mapController: _map,
             options: MapOptions(
@@ -1389,64 +1443,81 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         ],
       ),
       overlays: [
-        // Search results hang from the app bar.
-        if (_searchOpen)
-          Material(
-            elevation: 4,
-            child: PlaceSearchPanel(
-              results: _searchResults,
-              unavailable: _searchUnavailable,
-              onSelect: _onSearchResultTap,
-              onRetry: () => _runPlaceSearch(_searchCtl.text),
-            ),
-          ),
-      ],
-      // The mode selector shares a row with Locate me, so it cannot grow into
-      // it, and the template stands the row and the credit on the system
-      // nav bar at any text scale. The selector hides while the search field
-      // has focus: the results dropdown hangs from the app bar and the
-      // selector used to cover its lower rows.
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_drawing || _artFidelity != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _DrawStatusCard(
-                drawing: _drawing,
-                fidelity: _artFidelity,
-              ),
-            ),
-          Row(
+        ConstrainedBox(
+          // Never less than the field and one result, whatever the keyboard
+          // leaves of the map.
+          constraints: BoxConstraints(maxHeight: math.max(_mapHeight, 160)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: _searchFocused
-                    ? const SizedBox.shrink()
-                    : Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: _ModeToggle(
-                          mode: _mode,
-                          onChanged:
-                              _routing || _saving ? null : _onModeChanged,
-                        ),
-                      ),
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                    AppInsets.gutter,
+                    AppSpace.sm,
+                    // Clear of the control stack, so a short map never puts
+                    // a button under the field. Upright, a flat stack is
+                    // short enough to stay below it.
+                    AppInsets.gutter +
+                        _stackStep * (sideways ? 4 : flat ? 0 : 1),
+                    AppSpace.sm),
+                child: _PlaceSearchBar(
+                  controller: _searchCtl,
+                  focusNode: _searchFocus,
+                  onChanged: _onSearchChanged,
+                ),
               ),
-              const SizedBox(width: 12),
-              MapRoundButton(
-                key: const Key('route-builder-draw-toggle'),
-                label: l10n.routeBuilderDrawShape,
-                selected: _drawing,
-                icon: Icons.gesture,
-                selectedIcon: Icons.edit_off,
-                enabled: !_routing && !_saving,
-                onPressed: _toggleDrawing,
-              ),
+              if (_searchOpen)
+                Flexible(
+                  child: Material(
+                    elevation: 4,
+                    child: PlaceSearchPanel(
+                      results: _searchResults,
+                      unavailable: _searchUnavailable,
+                      onSelect: _onSearchResultTap,
+                      onRetry: () => _runPlaceSearch(_searchCtl.text),
+                    ),
+                  ),
+                ),
             ],
           ),
-        ],
+        ),
+      ],
+      footer: ReportSize(
+        onSize: (size) {
+          if (!mounted || size.height == _footerHeight) return;
+          setState(() => _footerHeight = size.height);
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_drawing || _artFidelity != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _DrawStatusCard(
+                  drawing: _drawing,
+                  fidelity: _artFidelity,
+                ),
+              ),
+            if (modes != null && !sideways)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: modes,
+              ),
+          ],
+        ),
       ),
-      controls: [
+      controls: _stack(flat: flat, lead: sideways ? modes : null, [
+        MapRoundButton(
+          key: const Key('route-builder-draw-toggle'),
+          label: l10n.routeBuilderDrawShape,
+          selected: _drawing,
+          icon: Icons.gesture,
+          selectedIcon: Icons.edit_off,
+          enabled: !_routing && !_saving,
+          onPressed: _toggleDrawing,
+        ),
         MapRoundButton(
           key: const ValueKey('route-builder-locate'),
           icon: Icons.my_location,
@@ -1466,8 +1537,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
           label: l10n.exploreMapZoomOut,
           onPressed: () => _zoomBy(-1),
         ),
-      ],
-      attribution: MapAttribution(darkBasemap: darkBasemap),
+      ]),
+      attribution: ReportSize(
+        onSize: (size) {
+          if (!mounted || size.height == _creditHeight) return;
+          setState(() => _creditHeight = size.height);
+        },
+        child: MapAttribution(darkBasemap: darkBasemap),
+      ),
       // Under the map, never over it: the distance and climb, the hint for
       // the next tap and a picked point's actions (rule 3, issue #1631).
       panel: Column(
@@ -1512,6 +1589,45 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     return DiscardGuard(
       isDirty: () => _waypoints.isNotEmpty,
       child: scaffold,
+    );
+  }
+}
+
+/// The place search over the map's top edge, where Explore's search bar sits.
+class _PlaceSearchBar extends StatelessWidget {
+  const _PlaceSearchBar({
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final shape = BorderRadius.circular(AppRadius.pill);
+    return Material(
+      color: theme.colorScheme.surface,
+      elevation: 2,
+      borderRadius: shape,
+      child: Theme(
+        data: theme.copyWith(
+          inputDecorationTheme: InputDecorationThemeData(
+            border: OutlineInputBorder(borderRadius: shape),
+          ),
+        ),
+        child: AppSearchField(
+          controller: controller,
+          focusNode: focusNode,
+          hint: l10n.routeBuilderSearchHint,
+          clearTooltip: l10n.commonClearSearch,
+          onChanged: onChanged,
+        ),
+      ),
     );
   }
 }

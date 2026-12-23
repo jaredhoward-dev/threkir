@@ -56,6 +56,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/1206749980",
+      "trail_names": [
+        "Old Wagon Trail Loop"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "capitol-reef-old-wagon-trail-5k.geojson",
       "elevation_m": 283,

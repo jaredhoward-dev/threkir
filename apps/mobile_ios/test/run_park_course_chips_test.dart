@@ -95,6 +95,7 @@ class _OpeningApi extends _FakeApi {
           checkpoints: const [],
           seasonalClosures: const [],
           seasonOpenEnded: false,
+          trailNames: const [],
           createdAt: created,
         ),
         segment: GlobalSegmentRow(

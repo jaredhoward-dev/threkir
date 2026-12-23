@@ -5,7 +5,7 @@ import { FORM_PARTS, FORM_SCHEMES, formBaselineName } from '../fixtures/form-par
 
 /**
  * Image comparison for the shared form parts, in light and dark (issue #1686,
- * decisions § 3195). A `ListRow` switch was once drawn 2px wide with every
+ * decisions § 3200). A `ListRow` switch was once drawn 2px wide with every
  * value and role correct; `form-switch.spec.ts` now measures that one case,
  * and this compares the drawn result of the parts every `.editor-form` shares,
  * so a change to their look fails here whatever property carried it.

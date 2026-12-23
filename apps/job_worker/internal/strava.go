@@ -207,5 +207,9 @@ type StravaStream struct {
 // retry rather than mis-classify the truncated bytes as a permanent
 // decode error and drop the user's activity.
 func readAllResponse(resp *http.Response) ([]byte, error) {
-	return io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, &cutAnswerError{err}
+	}
+	return raw, nil
 }

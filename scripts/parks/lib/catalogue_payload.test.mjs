@@ -164,6 +164,7 @@ test('a valid manifest maps every field the load writes', () => {
 		route_guide_checked_at: null,
 		shared_use: null,
 		short_name: null,
+		trail_names: [],
 		seasonal_closures: [],
 		walk_in: null,
 	});
@@ -657,4 +658,15 @@ test('the committed Cold Harbor 5k loads with the 270 m walk to its start line',
 	const fiveK = readPayload(coldHarbor).courses.find((c) => c.slug === 'cold-harbor-5k');
 	assert.equal(fiveK?.walk_in?.distance_m, 270);
 	assert.deepEqual(fiveK?.walk_in?.line.slice(-1)[0], [fiveK?.waypoints[0].lng, fiveK?.waypoints[0].lat]);
+});
+
+test('a course carries the names of the trails it walks, and a list the load would refuse is refused', () => {
+	const course = manifest().courses[0];
+	const names = (/** @type {unknown} */ trail_names) => cataloguePayload(manifest({ courses: [{ ...course, trail_names }] }), squareOnly).courses[0].trail_names;
+	assert.deepEqual(names(['Square Trail', 'Triangle Trail']), ['Square Trail', 'Triangle Trail']);
+	assert.deepEqual(names(undefined), []);
+	assert.throws(() => names('Square Trail'), /trail_names must be a list/);
+	assert.throws(() => names(['Square Trail', 'Square Trail']), /holds a name twice/);
+	assert.throws(() => names(Array.from({ length: 61 }, (_, i) => `T${i}`)), /more than 60 names/);
+	for (const bad of ['', ' Square Trail', 'S'.repeat(121), 5]) assert.throws(() => names([bad]), /not a trimmed name/);
 });

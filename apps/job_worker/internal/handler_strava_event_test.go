@@ -5,6 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -353,25 +358,6 @@ func TestStravaEvent_DuplicateInsertRaceFinishesDone(t *testing.T) {
 	}
 }
 
-func TestStravaEvent_NoStravaClientFailsPermanent(t *testing.T) {
-	be := newFakeBackend()
-	be.jobs = []*Job{{
-		ID: 1, Kind: "strava_event",
-		Payload: stravaEventPayload(t, StravaEventPayload{
-			ObjectType: "activity", AspectType: "create",
-			ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
-		}),
-	}}
-	w := newTestWorker(be, nil) // Strava intentionally left nil
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-	_ = w.Run(ctx)
-
-	if len(be.finished) != 1 || be.finished[0].Status != "failed" {
-		t.Fatalf("unconfigured worker must fail permanent; got %v", be.finished)
-	}
-}
-
 func TestStravaEvent_ProactiveRefreshOnExpiringToken(t *testing.T) {
 	be := newFakeBackend()
 	be.integrationByAthlete[200] = "user-A"
@@ -473,14 +459,11 @@ func TestStravaEvent_DeauthorizationDisconnectsTheIntegration(t *testing.T) {
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("deauthorization should finish done; got %v", be.finished)
 	}
-	if len(be.deleteSecretsCalls) != 1 || be.deleteSecretsCalls[0] != "user-A:strava" {
-		t.Errorf("vault cleanup calls=%v, want [user-A:strava]", be.deleteSecretsCalls)
+	if !reflect.DeepEqual(be.deauthorizedUsers, []string{"user-A"}) {
+		t.Errorf("cut=%v, want [user-A]", be.deauthorizedUsers)
 	}
-	if len(be.markDisconnectedCalls) != 1 {
-		t.Fatalf("mark-disconnected calls=%d, want 1", len(be.markDisconnectedCalls))
-	}
-	if c := be.markDisconnectedCalls[0]; c.UserID != "user-A" || c.Provider != "strava" || c.Reason != "athlete_deauthorized" {
-		t.Errorf("marked %+v, want user-A/strava/athlete_deauthorized", c)
+	if len(be.markDisconnectedCalls) != 0 {
+		t.Errorf("a separate stamp can hit a newer link; got %v", be.markDisconnectedCalls)
 	}
 	if len(st.activityCalls) != 0 {
 		t.Errorf("a deauthorization must not call Strava; got %d", len(st.activityCalls))
@@ -494,8 +477,8 @@ func TestStravaEvent_DeauthorizationRunsWithoutAStravaClient(t *testing.T) {
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("deauthorization needs no Strava client; got %v", be.finished)
 	}
-	if len(be.markDisconnectedCalls) != 1 {
-		t.Errorf("mark-disconnected calls=%d, want 1", len(be.markDisconnectedCalls))
+	if len(be.deauthorizedUsers) != 1 {
+		t.Errorf("cut=%v, want one link", be.deauthorizedUsers)
 	}
 }
 
@@ -505,23 +488,8 @@ func TestStravaEvent_DeauthorizationForUnlinkedAthleteIsANoOp(t *testing.T) {
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("unlinked athlete should finish done; got %v", be.finished)
 	}
-	if len(be.deleteSecretsCalls) != 0 || len(be.markDisconnectedCalls) != 0 {
-		t.Errorf("nothing to disconnect; got vault=%v marks=%v", be.deleteSecretsCalls, be.markDisconnectedCalls)
-	}
-}
-
-func TestStravaEvent_DeauthorizationVaultFailureDoesNotStampAndIsNotDone(t *testing.T) {
-	be := newFakeBackend()
-	be.integrationByAthlete[200] = "user-A"
-	be.deleteSecretsErr = errors.New("supabase 503")
-	runStravaJob(t, be, &fakeStrava{}, deauthPayload(200))
-	if len(be.markDisconnectedCalls) != 0 {
-		t.Errorf("a failed vault cleanup must not stamp the row disconnected; got %v", be.markDisconnectedCalls)
-	}
-	for _, f := range be.finished {
-		if f.Status == "done" {
-			t.Fatalf("a failed vault cleanup must not finish done; got %v", be.finished)
-		}
+	if len(be.deauthorizedUsers) != 0 {
+		t.Errorf("nothing to disconnect; got %v", be.deauthorizedUsers)
 	}
 }
 
@@ -848,46 +816,134 @@ func TestStravaEvent_AMetadataChangeDuringTheStravaReadIsKept(t *testing.T) {
 	}
 }
 
-// Strava's read limit is counted over 15 minutes. Retried every 30 s, a
-// throttled update spent its five attempts in two minutes and was dropped
-// with the run still too open.
-func TestStravaEvent_AThrottledReadWaitsOutTheRateLimitWindow(t *testing.T) {
+// The receiver has already answered Strava 200, so the job is the only copy
+// of the event: retried every 30 s, its attempts were spent in two and a half
+// minutes of an outage and the run stayed too open (decisions § 3171).
+func TestStravaEvent_EveryTransientFailureOutlastsADay(t *testing.T) {
+	noAnswer := &url.Error{Op: "Get", URL: "https://db.example/rest/v1/runs", Err: errors.New("network is unreachable")}
 	for _, c := range []struct {
-		name      string
-		aspect    string
-		status    StravaFetchOutcome
-		wantDelay int
+		name     string
+		aspect   string
+		fail     func(be *fakeBackend, st *fakeStrava)
+		throttle bool
 	}{
-		{"throttled update", "update", StravaFetchRateLimited, 900},
-		{"throttled create", "create", StravaFetchRateLimited, 900},
-		{"outage on an update keeps the ordinary delay", "update", StravaFetchTransient, 5},
+		{"Strava outage on an update", "update", func(_ *fakeBackend, st *fakeStrava) {
+			st.byActivity[100] = StravaActivityResult{Status: StravaFetchTransient}
+		}, false},
+		{"Strava outage on a create", "create", func(_ *fakeBackend, st *fakeStrava) {
+			st.byActivity[100] = StravaActivityResult{Status: StravaFetchTransient}
+		}, false},
+		{"Strava throttle on an update", "update", func(_ *fakeBackend, st *fakeStrava) {
+			st.byActivity[100] = StravaActivityResult{Status: StravaFetchRateLimited}
+		}, true},
+		{"token endpoint outage", "update", func(be *fakeBackend, st *fakeStrava) {
+			past := time.Now().Add(-time.Hour)
+			be.tokensByUser["user-A"] = TokenPair{AccessToken: "at", RefreshToken: "rt-A", TokenExpiry: &past}
+			st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 503}}
+			st.byActivity[100] = StravaActivityResult{Status: StravaFetchNotFound}
+		}, false},
+		{"database 5xx on the owner lookup", "update", func(be *fakeBackend, _ *fakeStrava) {
+			be.findIntegrationErr = &HTTPError{StatusCode: 503}
+		}, false},
+		{"database gives no answer on the run lookup", "update", func(be *fakeBackend, _ *fakeStrava) {
+			be.isAlreadyImportedErr = noAnswer
+		}, false},
+		{"throttled track", "create", func(_ *fakeBackend, st *fakeStrava) {
+			st.byActivity[100] = StravaActivityResult{Status: StravaFetchOK, Activity: &StravaActivity{
+				ID: 100, Distance: 6000, MovingTime: 1500, StartDate: "2026-05-11T10:00:00Z", SportType: "Run",
+			}}
+			st.streamsErrs = map[int64]error{100: &HTTPError{StatusCode: 429}}
+		}, true},
+		{"database outage on a deauthorization", "deauthorization", func(be *fakeBackend, _ *fakeStrava) {
+			be.deauthorizeErr = &HTTPError{StatusCode: 503}
+		}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			be, st := connectedStrava(nil)
-			st.byActivity[100] = StravaActivityResult{Status: c.status}
-			be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: true}
-			if c.aspect == "create" {
-				delete(be.stravaRuns, importedKey{"user-A", 100})
+			var span, last time.Duration
+			for attempt := 1; attempt < StravaEventMaxAttempts; attempt++ {
+				be, st := connectedStrava(nil)
+				if c.aspect == "update" {
+					be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: true}
+				}
+				c.fail(be, st)
+				payload := StravaEventPayload{
+					ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
+				}
+				if c.aspect == "deauthorization" {
+					payload = deauthPayload(200)
+				}
+				newStravaWorker(be, st).handle(context.Background(), &Job{
+					ID: 1, Kind: "strava_event", Attempts: int16(attempt),
+					Payload: stravaEventPayload(t, payload),
+				})
+				if len(be.deferred) != 1 || len(be.finished) != 0 || len(be.audiences) != 0 || len(be.deauthorizedUsers) != 0 {
+					t.Fatalf("attempt %d: deferred=%v finished=%v audiences=%v, want one deferral and nothing written",
+						attempt, be.deferred, be.finished, be.audiences)
+				}
+				wait := time.Duration(be.deferred[0].DelayS) * time.Second
+				if wait < last {
+					t.Errorf("attempt %d waits %v, less than the %v before it", attempt, wait, last)
+				}
+				if c.throttle && wait < 15*time.Minute {
+					t.Errorf("attempt %d waits %v, inside Strava's 15-minute window", attempt, wait)
+				}
+				span, last = span+wait, wait
 			}
-			be.jobs = []*Job{{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
-				ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
-			})}}
-			ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-			defer cancel()
-			_ = newStravaWorker(be, st).Run(ctx)
-			if len(be.deferred) != 1 || len(be.finished) != 0 {
-				t.Fatalf("deferred=%v finished=%v, want one deferral", be.deferred, be.finished)
-			}
-			if got := be.deferred[0].DelayS; got != c.wantDelay {
-				t.Errorf("delay = %d s, want %d", got, c.wantDelay)
-			}
-			if len(be.audiences) != 0 {
-				t.Errorf("a failed read must write nothing; audiences = %v", be.audiences)
+			if span < 24*time.Hour {
+				t.Errorf("the attempts span %v, want at least 24h", span)
 			}
 		})
 	}
-	if StravaReadLimitWindow < 15*time.Minute {
-		t.Errorf("StravaReadLimitWindow = %v, shorter than Strava's 15-minute window", StravaReadLimitWindow)
+}
+
+func TestStravaEvent_APermanentFailureIsNotRetried(t *testing.T) {
+	be, st := connectedStrava(nil)
+	be.findIntegrationErr = &HTTPError{StatusCode: 403}
+	newStravaWorker(be, st).handle(context.Background(), stravaUpdateJob(t, nil))
+	if len(be.deferred) != 0 || len(be.finished) != 1 || be.finished[0].Status != "failed" {
+		t.Errorf("deferred=%v finished=%v, want one permanent failure", be.deferred, be.finished)
+	}
+}
+
+func TestStravaEventAttempts_AreStampedByBothReceivers(t *testing.T) {
+	var queued struct {
+		Kind        string `json:"kind"`
+		MaxAttempts int    `json:"max_attempts"`
+	}
+	var takenBack string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			takenBack = r.URL.Path + "?" + r.URL.RawQuery
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if err := json.NewDecoder(r.Body).Decode(&queued); err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write([]byte(`[{"id":7}]`))
+	}))
+	defer srv.Close()
+	c := NewSupabaseClient(srv.URL, "service-key")
+	id, err := c.EnqueueStravaEvent(context.Background(), map[string]any{"object_id": 1})
+	if err != nil || id != 7 {
+		t.Fatalf("id=%d err=%v", id, err)
+	}
+	if queued.Kind != "strava_event" || queued.MaxAttempts != StravaEventMaxAttempts {
+		t.Errorf("queued %+v, want strava_event with %d attempts", queued, StravaEventMaxAttempts)
+	}
+	if err := c.TakeBackJob(context.Background(), id); err != nil {
+		t.Fatal(err)
+	}
+	if takenBack != "/rest/v1/jobs?id=eq.7&status=eq.queued" {
+		t.Errorf("take-back = %q, want only the unclaimed row", takenBack)
+	}
+
+	src, err := os.ReadFile("../../backend/supabase/functions/strava-webhook/event.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := fmt.Sprintf("STRAVA_EVENT_MAX_ATTEMPTS = %d;", StravaEventMaxAttempts); !strings.Contains(string(src), want) {
+		t.Errorf("the Edge Function does not declare %q", want)
 	}
 }
 
@@ -976,10 +1032,10 @@ func TestStravaEvent_AReadRefusedAfterARefreshThatFailedForNowIsRetried(t *testi
 		wantDelay int
 	}{
 		{"update, throttled refresh", "update", &HTTPError{StatusCode: 429}, 900},
-		{"update, token endpoint outage", "update", &HTTPError{StatusCode: 503}, 5},
-		{"update, refresh never answered", "update", errors.New("dial tcp: lookup failed"), 5},
+		{"update, token endpoint outage", "update", &HTTPError{StatusCode: 503}, 60},
+		{"update, refresh never answered", "update", errors.New("dial tcp: lookup failed"), 60},
 		{"create, throttled refresh", "create", &HTTPError{StatusCode: 429}, 900},
-		{"create, token endpoint outage", "create", &HTTPError{StatusCode: 500}, 5},
+		{"create, token endpoint outage", "create", &HTTPError{StatusCode: 500}, 60},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			be, st := connectedStravaExpired(c.refresh, StravaActivityResult{Status: StravaFetchNotFound})
@@ -1089,5 +1145,166 @@ func TestAudienceWithinStrava(t *testing.T) {
 		if p != c.wantP || f != c.wantF {
 			t.Errorf("AudienceWithinStrava(%t, %t, %+v) = %t, %t", c.public, c.follows, c.act, p, f)
 		}
+	}
+}
+
+// A deauthorization can be retried for a day, and the runner may connect
+// again meanwhile: only a grant older than the event may be cut.
+func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
+	event := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
+	refused := &HTTPError{StatusCode: 400}
+	for _, c := range []struct {
+		name     string
+		storedAt time.Duration
+		noTokens bool
+		refresh  error
+		want     string
+		asked    int
+	}{
+		{"connected again between attempts", time.Hour, false, nil, "kept", 0},
+		{"never connected again", -time.Hour, false, nil, "cut", 0},
+		{"an older worker dropped the tokens and did not stamp", -time.Hour, true, nil, "cut", 0},
+		{"half-done just after a refresh", -time.Minute, true, nil, "cut", 0},
+		{"refreshed just before the event", -time.Minute, false, refused, "cut", 1},
+		{"connected again at once", 30 * time.Second, false, nil, "kept", 1},
+		{"too close to call and Strava is down", 30 * time.Second, false, &HTTPError{StatusCode: 503}, "deferred", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(nil)
+			be.linkUpdatedAt = map[int64]time.Time{200: event.Add(c.storedAt)}
+			if c.noTokens {
+				delete(be.tokensByUser, "user-A")
+			}
+			if c.refresh != nil {
+				st.errsByToken = map[string]error{"rt-A": c.refresh}
+			} else {
+				st.byToken = map[string]StravaTokenResponse{"rt-A": {AccessToken: "at-2", RefreshToken: "rt-2", ExpiresAt: 1900000000}}
+			}
+			p := deauthPayload(200)
+			p.EventTime = event.Unix()
+			newStravaWorker(be, st).handle(context.Background(), &Job{
+				ID: 1, Kind: "strava_event", Attempts: 2, Payload: stravaEventPayload(t, p),
+			})
+			got := "kept"
+			if len(be.deferred) == 1 {
+				got = "deferred"
+			} else if len(be.deauthorizedUsers) == 1 {
+				got = "cut"
+			}
+			if got != c.want || len(st.calls) != c.asked {
+				t.Errorf("%s after %d questions to Strava, want %s after %d", got, len(st.calls), c.want, c.asked)
+			}
+		})
+	}
+}
+
+// The runner connects again after Strava refused the old tokens and before the
+// link is cut: the new link stays, whichever side of the two minutes it falls.
+func TestStravaEvent_AConnectWhileStravaIsAskedIsNotCut(t *testing.T) {
+	event := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
+	for _, c := range []struct {
+		storedAt time.Duration
+		deferred int
+	}{{time.Minute, 1}, {time.Hour, 0}} {
+		be, st := connectedStrava(nil)
+		be.linkUpdatedAt = map[int64]time.Time{200: event}
+		st.errsByToken = map[string]error{"rt-A": &HTTPError{StatusCode: 400}}
+		be.beforeDeauthorize = func(refused *DeauthorizedLink) {
+			if refused != nil {
+				be.linkUpdatedAt[200] = event.Add(c.storedAt)
+				be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-new", RefreshToken: "rt-new"}
+			}
+		}
+		p := deauthPayload(200)
+		p.EventTime = event.Unix()
+		newStravaWorker(be, st).handle(context.Background(), &Job{
+			ID: 1, Kind: "strava_event", Attempts: 1, Payload: stravaEventPayload(t, p),
+		})
+		if len(be.deauthorizedUsers) != 0 || be.tokensByUser["user-A"].RefreshToken != "rt-new" || len(be.deferred) != c.deferred {
+			t.Errorf("stored %s after: cut=%v tokens=%v deferred=%d, want the new link whole and %d deferrals",
+				c.storedAt, be.deauthorizedUsers, be.tokensByUser["user-A"], len(be.deferred), c.deferred)
+		}
+	}
+}
+
+func TestStravaEvent_ARunDeletedBetweenAttemptsIsNotImportedAgain(t *testing.T) {
+	act := &StravaActivity{ID: 100, Distance: 6000, MovingTime: 1500, StartDate: "2026-05-11T10:00:00Z", SportType: "Run"}
+	be, st := connectedStrava(act)
+	st.streamsErrs = map[int64]error{100: &HTTPError{StatusCode: 429}}
+	w := newStravaWorker(be, st)
+	job := stravaCreateJob(t)
+	w.handle(context.Background(), job)
+	if len(be.insertedStravaRuns) != 1 || len(be.deferred) != 1 || len(be.jobPayloads) != 1 {
+		t.Fatalf("inserted=%v deferred=%v payloads=%s", be.insertedStravaRuns, be.deferred, be.jobPayloads)
+	}
+	var before, after map[string]any
+	_ = json.Unmarshal(job.Payload, &before)
+	_ = json.Unmarshal(be.jobPayloads[0], &after)
+	before["imported_run_id"] = "run-100"
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("payload = %v, want %v", after, before)
+	}
+
+	delete(be.stravaRuns, importedKey{"user-A", 100})
+	st.streamsErrs = nil
+	job.Payload = be.jobPayloads[0]
+	w.handle(context.Background(), job)
+	if len(be.insertedStravaRuns) != 1 || len(be.finished) != 1 || be.finished[0].Status != "done" {
+		t.Errorf("inserted=%v finished=%v, want the deleted run left deleted", be.insertedStravaRuns, be.finished)
+	}
+}
+
+func TestStravaEvent_WaitsForMissingStravaCredentials(t *testing.T) {
+	be, _ := connectedStrava(nil)
+	newStravaWorker(be, nil).handle(context.Background(), stravaCreateJob(t))
+	if len(be.deferred) != 1 || len(be.finished) != 0 {
+		t.Errorf("deferred=%v finished=%v, want one deferral", be.deferred, be.finished)
+	}
+}
+
+// The server promises more bytes than it sends (HTTP/1.1), or resets the
+// stream (HTTP/2): the request was answered, so no url.Error is involved.
+func TestStravaRetryable_AnAnswerCutShort(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write([]byte(`[{"id":`))
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}))
+		srv.EnableHTTP2 = http2
+		srv.StartTLS()
+		db := NewSupabaseClient(srv.URL, "service-key")
+		db.HTTP = srv.Client()
+		strava := &StravaClient{BaseURL: srv.URL, HTTP: srv.Client()}
+		_, dbErr := db.FindStravaRun(context.Background(), "user-A", 100)
+		_, streamsErr := strava.FetchStreams(context.Background(), "at", 100)
+		_, refreshErr := strava.Refresh(context.Background(), "rt")
+		for name, err := range map[string]error{"database": dbErr, "streams": streamsErr, "refresh": refreshErr} {
+			var urlErr *url.Error
+			if err == nil || errors.As(err, &urlErr) || !stravaRetryable(err) {
+				t.Errorf("http2=%t %s: %v is not retried as a cut answer", http2, name, err)
+			}
+			if http2 && isTransient(err) {
+				t.Errorf("%s: %v already reads as transient, so this case proves nothing", name, err)
+			}
+		}
+		srv.Close()
+	}
+}
+
+func TestSetJobPayload_WritesOnlyTheRunningJob(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = r.Method + " " + r.URL.Path + "?" + r.URL.RawQuery + " " + string(body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	if err := NewSupabaseClient(srv.URL, "k").SetJobPayload(context.Background(), 7, json.RawMessage(`{"a":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if want := `PATCH /rest/v1/jobs?id=eq.7&status=eq.running {"payload":{"a":1}}`; got != want {
+		t.Errorf("sent %s, want %s", got, want)
 	}
 }

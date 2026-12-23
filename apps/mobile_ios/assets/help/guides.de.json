@@ -607,7 +607,7 @@
           },
           {
             "type": "p",
-            "text": "Dadurch werden dein Konto, deine Läufe, Routen, Aufzeichnungen, Club-Mitgliedschaften und Einstellungen dauerhaft von unseren Servern entfernt. Auf einem Handy bleiben Läufe, die auf dem Gerät selbst gespeichert sind, dort, bis du dich als jemand anderes anmeldest oder die App entfernst."
+            "text": "Dadurch werden dein Konto, deine Läufe, Routen, Aufzeichnungen, Club-Mitgliedschaften und Einstellungen dauerhaft von unseren Servern entfernt. Wenn du es in der Handy-App löschst, werden deine Läufe und Routen auch von diesem Handy entfernt, einschließlich noch nicht hochgeladener. Läufe, die nie zu diesem Konto gehört haben, bleiben dort."
           },
           {
             "type": "note",
