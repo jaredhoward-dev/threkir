@@ -195,6 +195,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   // picker and banner-flagged when the active one is cancelled, so a member
   // can't RSVP to an occurrence that was called off.
   Set<DateTime> _cancelled = const {};
+  bool _cancellationsKnown = true;
   /// The series as a platform recurrence rule, or null for a one-off event and
   /// for the rare recurring shape the rule grammar cannot state without
   /// diverging from the occurrences this screen lists.
@@ -792,7 +793,9 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         _results = bodyResults[1] as List<EventResultView>;
         _raceSession = bodyResults[2] as RaceSessionRow?;
         _meetPoint = bodyResults[3] as ({double lat, double lng})?;
-        _cancelled = bodyResults[4] as Set<DateTime>;
+        final cancelled = bodyResults[4] as Set<DateTime>?;
+        _cancelled = cancelled ?? const {};
+        _cancellationsKnown = cancelled != null;
         _instances = [
           for (final d in instances)
             if (!_cancelled.contains(d.toUtc())) d,
@@ -1364,8 +1367,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (isSameNext) {
         await widget.social.clearRsvp(e.row.id, inst);
       } else {
-        await widget.social
-            .rsvpEvent(e.row.id, status, inst, courseId: courseId);
+        final calledOff = !_cancellationsKnown &&
+            status != 'declined' &&
+            await widget.social
+                .isOccurrenceCalledOff(e.row.id, inst)
+                .timeout(kBackendLoadTimeout);
+        if (!calledOff) {
+          await widget.social
+              .rsvpEvent(e.row.id, status, inst, courseId: courseId);
+        }
       }
     } catch (err) {
       // RSVP is the primary action, so its failure says why (offline, signed
@@ -1686,7 +1696,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 onOpen: () => _open
                     .openOnce(() => _openParkCourse(e.parkCourse!)),
                 onRun: eventCourseRunOffered(
-                  nextLive: e.hasLiveOccurrence ? e.nextInstanceStart : null,
+                  nextLive: e.confirmedNextStart,
                   goingNext: e.viewerRsvp == 'going',
                   started: _startedOccurrence,
                   goingStarted: _goingStarted,
@@ -1829,10 +1839,12 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
   /// "Add to calendar" for the occurrence on screen, plus "Add whole series"
   /// when the series has an expressible recurrence rule. Withheld for a past or
-  /// called-off occurrence — a calendar entry for either is noise.
+  /// called-off occurrence — a calendar entry for either is noise — and when
+  /// the cancellations could not be read, since the entry outlives the page.
   List<Widget> _buildCalendarActions(ThemeData theme, EventView e) {
     final active = _activeInstance;
     if (active == null ||
+        !_cancellationsKnown ||
         active.isBefore(DateTime.now()) ||
         _cancelled.contains(active.toUtc())) {
       return const [];

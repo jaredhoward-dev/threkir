@@ -66,6 +66,20 @@ class _Social extends SocialService {
     return goingStarted;
   }
 
+  /// What the check at the I'm going press answers; null makes it throw.
+  bool? calledOffAtPress = false;
+  final going = <DateTime>[];
+
+  @override
+  Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async =>
+      calledOffAtPress ?? (throw StateError('cancellations unreadable'));
+
+  @override
+  Future<void> rsvpEvent(String eventId, String status, DateTime instance,
+      {String? courseId}) async {
+    going.add(instance);
+  }
+
   @override
   Future<List<EventCourseTime>> fetchEventCourseTimes(
     String eventId,
@@ -156,6 +170,7 @@ EventView _run({
   EventParkCourse? parkCourse,
   DateTime? oneOffAt,
   bool live = true,
+  bool cancellationsKnown = true,
 }) =>
     EventView(
       row: EventRow(
@@ -176,6 +191,7 @@ EventView _run({
       viewerRsvp: viewerRsvp,
       nextInstanceStart: oneOffAt ?? DateTime.utc(2026, 12, 15, 23, 30),
       hasLiveOccurrence: live,
+      cancellationsKnown: cancellationsKnown,
       parkCourse: parkCourse,
     );
 
@@ -445,6 +461,7 @@ void main() {
       String? viewerRsvp,
       Duration startsIn = const Duration(days: 2),
       bool live = true,
+      bool cancellationsKnown = true,
       bool goingStarted = false,
       bool goingStartedFails = false,
     }) async {
@@ -456,6 +473,7 @@ void main() {
           parkCourse: course(status),
           oneOffAt: DateTime.now().toUtc().add(startsIn),
           live: live,
+          cancellationsKnown: cancellationsKnown,
         );
       await tester.pumpWidget(
           _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
@@ -470,6 +488,45 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const Key('event-course-times-empty')), findsOneWidget);
       expect(find.byKey(const Key('event-park-course-run')), findsOneWidget);
+    });
+
+    testWidgets('cancellations that could not be read keep the run on the '
+        'page and leave the run action off', (tester) async {
+      await pumpRun(tester,
+          status: 'open', viewerRsvp: 'going', cancellationsKnown: false);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-going')), findsOneWidget);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets("I'm going checks for a cancellation the page could not read "
+        'before it is sent', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(cancellationsKnown: false)
+        ..calledOffAtPress = null;
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+      final button = find.text(l10n.groupRunImGoing);
+
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.textContaining("Couldn't update your RSVP"), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+
+      social.calledOffAtPress = true;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(social.going, isEmpty);
+
+      social.calledOffAtPress = false;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(social.going, hasLength(1));
     });
 
     testWidgets('a runner who is not going sees the course without the run '

@@ -212,7 +212,10 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
     try {
       if (e.viewerRsvp == 'going') {
         await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
-      } else {
+      } else if (e.cancellationsKnown ||
+          !await widget.social
+              .isOccurrenceCalledOff(e.row.id, e.nextInstanceStart)
+              .timeout(kBackendLoadTimeout)) {
         await widget.social.rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
       }
       final fresh = await widget.social.fetchEventById(e.row.id);
@@ -418,7 +421,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 ownDistanceM: e.row.distanceM,
                 onOpen: () => _open.openOnce(() => _openParkCourse(course)),
                 onRun: eventCourseRunOffered(
-                  nextLive: e.hasLiveOccurrence ? e.nextInstanceStart : null,
+                  nextLive: e.confirmedNextStart,
                   goingNext: going,
                   started: _startedOccurrence,
                   goingStarted: _goingStarted,

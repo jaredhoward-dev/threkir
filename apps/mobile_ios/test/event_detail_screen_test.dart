@@ -98,6 +98,9 @@ class _RsvpFailSocial extends SocialService {
     String eventId,
   ) async => null;
   @override
+  Future<Set<DateTime>> fetchCancelledInstances(String eventId) async =>
+      const {};
+  @override
   Future<void> rsvpEvent(
     String eventId,
     String status,
@@ -182,6 +185,23 @@ class _EventSocial extends SocialService {
   List<AttendeeView> attendees;
   String? viewerRsvp;
   Set<DateTime> cancelled;
+
+  /// False when the event read could not check for cancellations.
+  bool cancellationsKnown = true;
+
+  /// The page's own cancellation read fails.
+  bool cancelledReadFails = false;
+
+  /// What the check at the RSVP press answers; null makes it throw.
+  bool? calledOffAtPress = false;
+  int pressChecks = 0;
+
+  @override
+  Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async {
+    pressChecks++;
+    return calledOffAtPress ?? (throw const SocketException('offline'));
+  }
+
   double? paceTargetSec;
   int rsvpCalls = 0;
   int clearCalls = 0;
@@ -208,11 +228,12 @@ class _EventSocial extends SocialService {
     viewerRsvp: viewerRsvp,
     nextInstanceStart: startsAt ?? DateTime.utc(2026, 6, 20, 8),
     hasLiveOccurrence: live,
+    cancellationsKnown: cancellationsKnown,
     parkCourse: parkCourse,
   );
   @override
-  Future<Set<DateTime>> fetchCancelledInstances(String eventId) async =>
-      cancelled;
+  Future<Set<DateTime>?> fetchCancelledInstances(String eventId) async =>
+      cancelledReadFails ? null : cancelled;
 
   @override
   Future<List<AttendeeView>> fetchAttendees(
@@ -926,6 +947,76 @@ void main() {
     );
   });
 
+  group('EventDetailScreen — RSVP when the cancellations could not be read '
+      '(decisions § 3173)', () {
+    Future<void> press(
+        WidgetTester tester, _EventSocial social, String label) async {
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text(label));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    _tallTest('a check that finds it on sends the answer', (tester) async {
+      final social = _EventSocial()..cancelledReadFails = true;
+      await press(tester, social, "I'm in");
+      expect(social.pressChecks, 1);
+      expect(social.rsvpCalls, 1);
+    });
+
+    _tallTest('a check that finds it called off sends nothing and says so',
+        (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial(cancelled: {DateTime.utc(2026, 6, 20, 8)})
+        ..cancelledReadFails = true
+        ..calledOffAtPress = true;
+      await pumpEvent(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      social.cancelledReadFails = false;
+      await tester.tap(find.text("I'm in"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.rsvpCalls, 0);
+      expect(find.text(l10n.eventEventCancelled), findsOneWidget);
+    });
+
+    _tallTest('a check that fails sends nothing and offers Retry',
+        (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()
+        ..cancelledReadFails = true
+        ..calledOffAtPress = null;
+      await press(tester, social, "I'm in");
+      expect(social.rsvpCalls, 0);
+      expect(find.text(l10n.eventRsvpFailed(l10n.authErrorOffline)),
+          findsOneWidget);
+      expect(find.text(l10n.errorStateRetry), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    _tallTest('declining needs no check', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = _EventSocial()
+        ..cancelledReadFails = true
+        ..calledOffAtPress = null;
+      await press(tester, social, l10n.eventRsvpDeclined);
+      expect(social.pressChecks, 0);
+      expect(social.lastRsvpStatus, 'declined');
+    });
+
+    _tallTest('a page that read its cancellations sends without a check',
+        (tester) async {
+      final social = _EventSocial();
+      await press(tester, social, "I'm in");
+      expect(social.pressChecks, 0);
+      expect(social.rsvpCalls, 1);
+    });
+  });
+
   group('EventDetailScreen — attendee rendering', () {
     _tallTest('attendee names render in the attendees section', (
       tester,
@@ -1573,6 +1664,7 @@ void main() {
       String? viewerRsvp,
       Duration? startsIn,
       bool live = true,
+      bool cancellationsKnown = true,
       bool goingStarted = false,
       bool goingStartedFails = false,
     }) async {
@@ -1584,6 +1676,7 @@ void main() {
         ..startsAt =
             startsIn == null ? null : DateTime.now().toUtc().add(startsIn)
         ..live = live
+        ..cancellationsKnown = cancellationsKnown
         ..goingStarted = goingStarted
         ..goingStartedFails = goingStartedFails;
       await tester.pumpWidget(
@@ -1626,6 +1719,16 @@ void main() {
       await pumpWith(tester, course('open'),
           viewerRsvp: 'going', startsIn: const Duration(days: 2));
       expect(run, findsOneWidget);
+    });
+
+    _tallTest('does not offer the run when the cancellations could not be '
+        'read', (tester) async {
+      await pumpWith(tester, course('open'),
+          viewerRsvp: 'going',
+          startsIn: const Duration(days: 2),
+          cancellationsKnown: false);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(run, findsNothing);
     });
 
     _tallTest('does not offer the run to a runner who is not going', (
