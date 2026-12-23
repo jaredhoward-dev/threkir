@@ -7,6 +7,13 @@
 -- export exists, whatever became of it: the download page shows the latest one
 -- only, so the older archive was already replaced for the person who asked.
 --
+-- The expired notice waits on the private.feature_flags row
+-- `data_export_expired_notice`, which no migration writes (absent = off):
+-- phone builds older than 704d9d7e43 show a kind they do not know as "Someone
+-- interacted with your activity". While it is off a row expires in silence and
+-- is not revisited, so turning it on announces nothing from before. Stalled
+-- exports reuse a kind every build knows and do not read it.
+--
 -- The window and the scheduled caller (enqueue_export_blob_reap) are
 -- 20270603_001's and 20270709000001's, unchanged. `create or replace` keeps
 -- the grants, restated.
@@ -55,7 +62,9 @@ begin
      where d.id = r.id;
     v_expired := v_expired + 1;
 
-    continue when r.object_path is null or exists (
+    continue when r.object_path is null
+      or not private.feature_flag_on_for('data_export_expired_notice', r.user_id)
+      or exists (
       select 1 from public.data_export_jobs n
        where n.user_id = r.user_id
          and (n.created_at, n.id) > (r.created_at, r.id)
@@ -76,8 +85,9 @@ grant execute on function public.expire_stale_export_jobs() to service_role;
 
 comment on function public.expire_stale_export_jobs() is
   'Marks a ready export expired 7 days after it was built and drops its path, '
-  'and tells its owner with one data_export_expired notification unless they '
-  'have asked for a newer export. Called nightly by enqueue_export_blob_reap(). '
+  'and, while the data_export_expired_notice switch is on for its owner, tells '
+  'them with one data_export_expired notification unless they have asked for a '
+  'newer export. Called nightly by enqueue_export_blob_reap(). '
   'Returns the number of rows expired.';
 
 create function private.close_stalled_exports()

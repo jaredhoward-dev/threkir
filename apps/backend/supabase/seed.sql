@@ -3374,3 +3374,12 @@ insert into private.feature_flags (name, enabled) values ('mcp_training_load_rea
 -- suite run.
 insert into private.feature_flags (name, enabled) values ('mcp_saved_routes', true), ('mcp_plan_upkeep', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────────── Expired data export notice (20280423100200) ───────────────────
+--
+-- Telling someone their data export has expired waits on a
+-- private.feature_flags row no migration writes, because phone builds that do
+-- not know the kind word it wrongly (docs/ops/deployment.md, decisions
+-- § 3212). Local stacks and CI open it.
+insert into private.feature_flags (name, enabled) values ('data_export_expired_notice', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
