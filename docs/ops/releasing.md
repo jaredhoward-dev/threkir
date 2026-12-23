@@ -752,6 +752,13 @@ and install from there.
   `mcp_challenges` and a `training_load_read` key in `mcp_tool_flags()`; it
   goes after `20280422105000`, whose `gym_log_write` key it keeps. The
   previous `mcp` function never calls them and ignores the new key.
+- **The connector's saved route tools need `backend@*` before the `mcp`
+  function is used against it** (issue #1684 P5.5,
+  [decisions § 3218](../architecture/decisions.md)). Migration
+  `20280427100000` adds `mcp_list_saved_routes`, `mcp_rename_saved_route` and
+  `mcp_link_run_to_route`; it goes after `20280422190000`, which holds the
+  switch, the page and the level it asks. The previous `mcp` function never
+  calls them.
 - **Plan copies and the park alerts page need `backend@*` before `web@*` and
   the phone builds** ([decisions § 3207](../architecture/decisions.md),
   [§ 3210](../architecture/decisions.md)). Web and phone write

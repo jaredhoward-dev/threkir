@@ -1779,6 +1779,8 @@ tests-e2e/
     spectator.spec.ts          — /live/[id] (anon: shell mount + planted-pings backlog hydrate → LIVE + named runner via public_profiles + stat strip; finished-state for a run whose duration places it >2 min in the past; private + bogus-id not-broadcasting). Exercises the Supabase Realtime FALLBACK path (PUBLIC_LIVE_HUB_URL unset) — seeds live_run_pings directly.
     trace-order.spec.ts        — /live/[id] ping order + weak GPS (issue #1300): a ping that arrives after a newer one never rewinds the readout, and a weak_gps ping goes live with the "weak GPS" approximate line
     spectator_websocket.spec.ts — /live/[id] on the REAL Go live-hub WebSocket path. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.livehub.config.ts`, which boots the actual job_worker live-hub binary on :8099 + a second dev server with PUBLIC_LIVE_HUB_URL set, so the page takes `openLiveWebSocket()`. Two cases: (1) push backlog before connect → on-connect WS replay flips badge to LIVE + lands last-ping stats + anon handle, then a post-connect push streams over the live subscribe; (2) single pre-load push → snapshot late-join hydrates. Pings POST to the hub via `fixtures/livehub.ts` (`pushLivePing`, throws on privacy-zone clip). Needs the Go toolchain; CI job `e2e-web-livehub` (unsharded). Run locally: `pnpm test:e2e:livehub`.
+    settings/recently-deleted.spec.ts — /settings/account/deleted against the real trash functions: all four kinds listed newest first and restored under their own ids; delete for good asks, Cancel keeps; conflict, already gone and already restored each say so; paging; a failed read and a failed restore with a way to retry; switch off: no row on Account, page says not available
+    recap/load-failure.spec.ts — the year and month recap show an error with a working retry when the runs read fails
     settings/export_job.spec.ts — the QUEUED Art 20 export rail on /settings/account, against a real Go worker and a real Storage stack. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.exporthub.config.ts`, which boots the job_worker on :8098 with auth ON (an export is the caller's own data, so unlike the live-hub lane the verifier is NOT disabled) and a dev server with PUBLIC_EXPORT_HUB_URL set. The same worker process drains the `data_export` queue, so there is one thing to boot. Two cases: (1) one journey — the archive is enqueued, a reload mid-flight finds it again with nothing stored locally (the property the queued rail exists for), and it lands as a real zip whose signed URL is fetched and magic bytes checked; (2) `POST /v1/export` answers 404 against the running binary, because a deleted route is worth checking where it was mounted. The journey is one test rather than three because each enqueue spends a `check_rate_limit_tiered` token, and it signs in as the PRO seed user for the same reason — free allows 2/h and the lane retries once on CI, so a free user would sit exactly on the ceiling with no headroom and a 429 would read as a broken rail. `scripts/start-exporthub.sh` verifies the JWT signing secret against the stack's own anon key before booting, so a wrong secret fails at boot instead of as a 401 mid-spec. Needs the Go toolchain; CI job `e2e-web-exporthub` (unsharded). Run locally: `pnpm test:e2e:exporthub`.
     event.spec.ts              — /live/event/[id]/[instance] (pre-race empty state; running race + 3 runners → status pill, leaderboard sorted distance-desc with per-user avatar tint)
   runs/
@@ -3636,3 +3638,35 @@ The one self-hiding row for a runner with runs ([decisions § 2975](../architect
 ### `apps/web/tests-e2e/dashboard/near-you-week.spec.ts` — 6 tests
 
 A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.
+
+### `apps/backend/supabase/tests/mcp_deletes_to_trash_test.sql` — 51 tests
+
+Pins migration `20280425100000` (decisions § 3215). With `recently_deleted` off the connector's four deletes delete for good, answer no `restorable_until` and leave the trash empty. On, every refusal still refuses and puts nothing there; each item goes in whole for 28 days, a restore gives identical rows and an app may undo it again, also after its request record was cleared; food covers the repeated delete, the undo beside a restore, delete for good and consent withdrawal; no daily limit is spent; the connector role reaches nothing in the trash.
+
+### `apps/backend/supabase/tests/mcp_app_levels_test.sql` — 42 tests
+
+Pins migration `20280426100000` (decisions § 3216). An app nobody chose for reads as `add`, and one approved on an older page cannot be given `edit`; only the runner's own session sets a level, for a connected app of theirs. Every volatile function `mcp_connector` may execute, taken from the catalogue and called, refuses a read-only app; `add` is refused only the two saved route writes, and `edit` nothing. A renewed grant drops `edit` and keeps `read`, removal and account deletion clear the row, the export carries it, and with the switch off nothing can be set and `edit` does not count.
+
+### `apps/backend/supabase/tests/mcp_saved_routes_test.sql` — 64 tests
+
+Pins migration `20280427100000` (decisions § 3218): the list's fields and order, held-back names, the level, renames and links and their refusals, no name or position in any refusal, the daily cap, the switch, the consent page, a revoked connection and the grants. `functions/mcp/saved_route_tools.test.ts` fails when a reply gains a key beyond id, name and distance.
+
+### `apps/backend/supabase/tests/mcp_plan_upkeep_test.sql` — 75 tests
+
+Pins migration `20280428100000` (decisions § 3219): the five plan upkeep functions against the app's own writes, what each refuses until the runner has agreed, the shift dates `resumeShift` gives, whose plan it is, and the gate.
+
+### `apps/backend/supabase/tests/data_export_expiry_and_stall_notices_test.sql` — 22 tests
+
+Pins migration `20280423100200` (decisions § 3212): with the switch missing or off an export expires in silence and is not announced when it comes on; an expired export is announced once and not when replaced; a stall is closed on both windows, announced once, and in silence when old; the cron and the grants.
+
+### `apps/web/src/lib/core/capped_reads.test.ts` — 7 tests
+
+The dashboard's runs, the gym set history, the food log and the recap, run against a PostgREST stand-in that caps every response at 1,000 rows (decisions § 3220): whole past the cap, one request below it, an error when a page fails. `packages/api_client/test/capped_reads_test.dart` does the same for the phone's gym sessions, food diary and activities, and `apps/mobile_android/test/training_service_run_walk_test.dart` for the plan wizard's and plan recap's runs.
+
+### `apps/web/src/lib/settings/recently_deleted.test.ts`
+
+The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, and the entry point under the switch (decisions § 3213). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
+
+### `packages/api_client/test/save_runs_batch_imports_test.dart`
+
+Imports uploaded late are compared with the account, and wait when it cannot be read (decisions § 3211). `packages/core_models/test/run_import_test.dart` holds `runIsImport` to the live SQL of `private.run_is_import`.
