@@ -204,6 +204,21 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'change_requests.action',
+		clients: [],
+		note: "'edit' or 'delete', written by the mcp_request_* functions; list_change_requests returns it as text and the screens that read it are not in the tree yet.",
+	},
+	{
+		tableColumn: 'change_requests.item_kind',
+		clients: [],
+		note: 'what a connected app asked to change; gym workouts are the only kind so far, and the screens that read it are not in the tree yet.',
+	},
+	{
+		tableColumn: 'change_requests.status',
+		clients: [],
+		note: "written only by the change request functions; list_change_requests returns 'waiting' and 'applied' and no other.",
+	},
+	{
 		tableColumn: 'club_members.role',
 		clients: [
 			{ file: TS_TYPES, decl: 'ClubRole', shape: 'union' },

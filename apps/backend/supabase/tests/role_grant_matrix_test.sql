@@ -91,6 +91,9 @@ select plan(12);
 -- deleted_items (20280422110000) is the trash behind Recently deleted; it
 -- holds whole deleted rows and is reached only through definer functions that
 -- never return them (deleted_items_test.sql pins that side).
+-- change_requests (20280430100000) holds what connected apps asked to change;
+-- the runner reads it through list_change_requests and answers through two more
+-- definer functions (change_requests_test.sql pins that side).
 select is(
   (select count(*)::int
      from pg_class c
@@ -101,7 +104,7 @@ select is(
                              'us_zcta_points', 'plan_calendar_feeds', 'run_track_extents',
                              'club_verification_email_challenges', 'organiser_dispute_actions',
                              'park_course_status_actions', 'park_course_nps_alerts', 'park_course_alert_closures',
-                             'park_course_line_surveys', 'run_route_coverage', 'deleted_items')
+                             'park_course_line_surveys', 'run_route_coverage', 'deleted_items', 'change_requests')
        and not has_table_privilege('authenticated', c.oid, 'SELECT')
        and not exists (
          select 1 from information_schema.role_column_grants g

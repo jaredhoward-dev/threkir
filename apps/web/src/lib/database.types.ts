@@ -332,6 +332,69 @@ export type Database = {
           },
         ]
       }
+      change_requests: {
+        Row: {
+          action: string
+          after: Json | null
+          answered_at: string | null
+          applied_fingerprint: string | null
+          before: Json
+          client_id: string
+          created_at: string
+          fingerprint: string
+          id: string
+          item_date: string | null
+          item_id: string
+          item_kind: string
+          item_name: string | null
+          original: Json | null
+          payload_hash: string
+          request_id: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          action: string
+          after?: Json | null
+          answered_at?: string | null
+          applied_fingerprint?: string | null
+          before: Json
+          client_id: string
+          created_at?: string
+          fingerprint: string
+          id?: string
+          item_date?: string | null
+          item_id: string
+          item_kind: string
+          item_name?: string | null
+          original?: Json | null
+          payload_hash: string
+          request_id: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          after?: Json | null
+          answered_at?: string | null
+          applied_fingerprint?: string | null
+          before?: Json
+          client_id?: string
+          created_at?: string
+          fingerprint?: string
+          id?: string
+          item_date?: string | null
+          item_id?: string
+          item_kind?: string
+          item_name?: string | null
+          original?: Json | null
+          payload_hash?: string
+          request_id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       checkpoint_crossings: {
         Row: {
           bib: string | null
@@ -8572,6 +8635,10 @@ export type Database = {
       }
       ai_disclosure_current_version: { Args: never; Returns: number }
       am_i_admin: { Args: never; Returns: boolean }
+      answer_change_request: {
+        Args: { p_approve: boolean; p_id: string }
+        Returns: string
+      }
       answer_missed_workouts: {
         Args: { p_changes?: Json; p_plan_id: string; p_workout_ids: string[] }
         Returns: undefined
@@ -10031,6 +10098,23 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_change_requests: {
+        Args: never
+        Returns: {
+          action: string
+          after: Json
+          app_name: string
+          before: Json
+          created_at: string
+          expires_at: string
+          id: string
+          item_date: string
+          item_id: string
+          item_kind: string
+          item_name: string
+          status: string
+        }[]
+      }
       list_connector_levels: {
         Args: never
         Returns: {
@@ -10294,6 +10378,11 @@ export type Database = {
         Args: { p_current_name: string; p_new_name: string; p_plan_id: string }
         Returns: Json
       }
+      mcp_request_gym_workout_delete: {
+        Args: { p_request_id: string; p_workout_id: string }
+        Returns: Json
+      }
+      mcp_request_gym_workout_edit: { Args: { payload: Json }; Returns: Json }
       mcp_resume_training_plan: {
         Args: { p_new_end_date?: string; p_plan_id: string }
         Returns: Json
@@ -10402,6 +10491,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      mcp_waiting_changes: { Args: never; Returns: Json }
       mcp_water_intake: { Args: { p_day: string }; Returns: Json }
       merge_my_device_settings: {
         Args: {
@@ -11905,6 +11995,7 @@ export type Database = {
         Returns: boolean
       }
       unblock_user: { Args: { p_target: string }; Returns: undefined }
+      undo_change_request: { Args: { p_id: string }; Returns: string }
       undo_plan_change: { Args: { p_change_id: string }; Returns: Json }
       unlink_club_strava: { Args: { p_club_id: string }; Returns: boolean }
       unsend_direct_message: {
