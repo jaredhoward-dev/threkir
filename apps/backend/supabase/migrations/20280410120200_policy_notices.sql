@@ -40,7 +40,7 @@
 
 create table private.policy_notices (
   key text primary key check (key ~ '^[a-z][a-z0-9_]{0,59}$'),
-  signoff text check (signoff ~ '^https://github\.com/[^[:space:]]{1,300}$'),
+  signoff text check (signoff ~ '^https://github\.com/[^[:space:]]+$' and length(signoff) <= 320),
   started_at timestamptz,
   paused boolean not null default false,
   last_in_app_at timestamptz,
@@ -297,7 +297,7 @@ begin
     raise exception 'policy notice: no notice is called %', p_key using errcode = '22023';
   end if;
   if v_notice.started_at is null then
-    if p_signoff is null or p_signoff !~ '^https://github\.com/[^[:space:]]{1,300}$' then
+    if p_signoff is null or p_signoff !~ '^https://github\.com/[^[:space:]]+$' or length(p_signoff) > 320 then
       raise exception 'policy notice: % needs the link to its sign-off', p_key using errcode = '22023';
     end if;
     if not exists (
