@@ -988,13 +988,14 @@ class ApiClient {
   /// keeps every auth / account flow on the same surface.
   Future<void> deleteAccount() async {
     final res = await _client.functions.invoke('delete-account');
-    // The EF returns 2xx on success and embeds an `error` field on
-    // failure paths. Surface that as a typed exception so the
-    // caller can show a friendly message — matches how web reads
-    // `body.error` off a non-2xx response.
     final body = res.data;
     if (body is Map && body['error'] is String) {
       throw Exception(body['error'] as String);
+    }
+    // `{ok: true}` is sent last, once the auth user is gone. The caller erases
+    // the phone's copy on a normal return, so any other 2xx is not a yes.
+    if (body is! Map || body['ok'] != true) {
+      throw Exception('delete-account did not confirm the deletion');
     }
   }
 
