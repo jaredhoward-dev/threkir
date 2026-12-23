@@ -109,6 +109,14 @@ test('a failed cancellations read is carried as unknown, never as "none called o
 	assert.match(body('isOccurrenceCalledOff'), /if \(error\) throw dbError\(error\)/);
 });
 
+test('rsvpEvent throws the refusal bare, before dbError adds the code to the message', () => {
+	const data = readFileSync(resolve('src/lib/core/data.ts'), 'utf-8');
+	const start = data.indexOf('async function rsvpEvent(');
+	const body = data.slice(start, data.indexOf('\n}\n', start));
+	const bare = body.indexOf('throw new Error(CALLED_OFF_REFUSAL)');
+	assert.ok(bare > 0 && bare < body.indexOf('throw dbError(error)'));
+});
+
 test('neither run page writes an RSVP except through sendRsvp', () => {
 	for (const path of [
 		'src/routes/clubs/[slug]/events/[id]/+page.svelte',

@@ -8,8 +8,9 @@
 
 import type { RsvpStatus } from '../types';
 
-/// The message `event_attendees_called_off_guard` (20280331100000) raises.
-const CALLED_OFF_REFUSAL = 'event_occurrence_called_off';
+/// The message `event_attendees_called_off_guard` (20280331100000) raises, and
+/// the one `rsvpEvent` throws for it.
+export const CALLED_OFF_REFUSAL = 'event_occurrence_called_off';
 
 export async function sendRsvp(input: {
 	status: RsvpStatus;

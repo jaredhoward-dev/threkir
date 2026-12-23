@@ -66,6 +66,7 @@ import {
 	type PlanTargets,
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
+import { CALLED_OFF_REFUSAL } from '../social/rsvp_send';
 import { isParkChallengeMetric } from '../social/challenge_collection';
 import {
 	EARLIEST_RUN_YEAR,
@@ -5642,6 +5643,8 @@ export async function rsvpEvent(
 		.upsert(row, { onConflict: 'event_id,user_id,instance_start' })
 		.select('status')
 		.single();
+	// Plain, before dbError puts the code on the message: sendRsvp compares it.
+	if (error?.message === CALLED_OFF_REFUSAL) throw new Error(CALLED_OFF_REFUSAL);
 	if (error) throw dbError(error);
 	return (data?.status as RsvpStatus | undefined) ?? status;
 }
