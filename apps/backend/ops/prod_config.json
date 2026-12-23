@@ -21,6 +21,10 @@
     "mcp_training_load_read": { "enabled": false },
     "mcp_saved_routes": { "enabled": false },
     "mcp_plan_upkeep": { "enabled": false },
+    "mcp_own_data_write": { "enabled": false },
+    "mcp_race_write": { "enabled": false },
+    "mcp_saved_meals": { "enabled": false },
+    "mcp_water_write": { "enabled": false },
     "connected_app_levels": { "enabled": false },
     "recently_deleted": { "enabled": false },
     "data_export_expired_notice": { "enabled": false }
