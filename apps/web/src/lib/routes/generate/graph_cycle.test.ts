@@ -362,6 +362,39 @@ test('parseQuietNetwork keeps a readable length and errs towards "at least"', ()
 	}
 });
 
+test('parseStrictLoop keeps padding that agrees with the loop, and never hides it', () => {
+	const loop = { distanceM: 2400, runOnceShare: 0.5, turnArounds: 2, crossings: [] };
+	const padding = { spurs: 2, runTwiceM: 600 };
+	assert.deepEqual(parseStrictLoop({ ...loop, padding }).padding, padding);
+	for (const none of [undefined, null]) {
+		assert.equal('padding' in parseStrictLoop({ ...loop, padding: none }), false);
+	}
+	for (const bad of [{}, 3, true, { spurs: 1, runTwiceM: 600 }, { spurs: 2 }, { spurs: '2', runTwiceM: 600 }, { spurs: 2, runTwiceM: 300 }, { spurs: 2, runTwiceM: 1200 }, { spurs: 2, runTwiceM: NaN }]) {
+		assert.equal(parseStrictLoop({ ...loop, padding: bad }).padding, null, JSON.stringify(bad));
+	}
+	for (const missing of ['distanceM', 'runOnceShare', 'turnArounds']) {
+		assert.equal(parseStrictLoop({ ...loop, padding, [missing]: undefined }).padding, null, missing);
+	}
+	assert.equal(parseStrictLoop({ ...loop, runOnceShare: 1, turnArounds: 0, padding: { spurs: 0, runTwiceM: 0 } }).padding, null);
+});
+
+test('handleGenerate says when the served or the offered loop is padded', async () => {
+	const padding = { spurs: 1, runTwiceM: 1000 };
+	const served = await askStrict(async () => strictServed({ runOnceShare: 0.6, turnArounds: 1, padding }), {});
+	assert.equal(served.status, 200);
+	if (served.status === 200) assert.deepEqual(served.body.padding, padding);
+
+	const offer = { ...SHORT_LOOP, padding: { spurs: 1, runTwiceM: 60 } };
+	const missed = await askStrict(
+		async () => new Response(JSON.stringify({ found: false, strictFallbackReason: 'distance', largestQuietLoop: offer }), { status: 200 }),
+		{ graphhopperUrl: undefined },
+	);
+	assert.deepEqual(missed, {
+		status: 422,
+		body: { error: 'no usable route', strictFallbackReason: 'distance', largestQuietLoop: offer },
+	});
+});
+
 test('parseLargestQuietLoop takes only a whole loop that says how short it is', () => {
 	assert.deepEqual(parseLargestQuietLoop({ largestQuietLoop: { ...SHORT_LOOP, areaEfficiency: 0.7 } }, 5000), SHORT_LOOP);
 	const unreadableCrossing = parseLargestQuietLoop({ largestQuietLoop: { ...SHORT_LOOP, crossings: [null] } }, 5000);
@@ -460,6 +493,7 @@ test('no other request gains a strict field, whatever the sidecar volunteers', a
 		crossings: [CROSSING],
 		runOnceShare: 1,
 		turnArounds: 0,
+		padding: { spurs: 1, runTwiceM: 100 },
 		strictFallbackReason: 'distance',
 		quietNetworkM: 2400,
 		quietNetworkCapped: true,
