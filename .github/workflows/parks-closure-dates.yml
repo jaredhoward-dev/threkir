@@ -126,7 +126,7 @@ jobs:
           BRANCH: parks-closure-dates/${{ github.run_id }}
         run: |
           set -euo pipefail
-          open_count=$(gh pr list --repo "$REPO" --state open --search "head:parks-closure-dates/" --json number --jq length)
+          open_count=$(gh pr list --repo "$REPO" --state open --search "head:parks-closure-dates/" --json isCrossRepository --jq '[.[] | select(.isCrossRepository | not)] | length')
           if [ "$open_count" -gt 0 ]; then
             echo "::notice::A closure dates pull request is still open, so this run opens no second one. Its report is in this run's parks-closure-dates artifact."
             exit 0

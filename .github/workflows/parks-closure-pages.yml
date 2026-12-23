@@ -130,7 +130,7 @@ jobs:
         run: |
           set -euo pipefail
           report="$RUNNER_TEMP/closure-pages/report.md"
-          open_pr=$(gh pr list --repo "$REPO" --state open --search "head:parks-closure-pages/" --json number --jq '.[0].number // empty')
+          open_pr=$(gh pr list --repo "$REPO" --state open --search "head:parks-closure-pages/" --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -n "$open_pr" ]; then
             said=$(gh pr view "$open_pr" --repo "$REPO" --json body,comments --jq '.body, .comments[].body')
             if grep -qF "closure-pages:$DIGEST" <<< "$said"; then
