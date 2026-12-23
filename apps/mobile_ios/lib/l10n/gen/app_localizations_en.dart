@@ -9616,6 +9616,248 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recently deleted isn\'t available right now.';
 
   @override
+  String get waitingTitle => 'Waiting for you';
+
+  @override
+  String get waitingIntro =>
+      'When a connected app wants to change something you logged, you decide here.';
+
+  @override
+  String get waitingSubtitle => 'Approve or undo what connected apps change';
+
+  @override
+  String waitingCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes are waiting for your answer',
+      one: '$count change is waiting for your answer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingHomeHint => 'Nothing changes until you approve it.';
+
+  @override
+  String get waitingEmptyTitle => 'Nothing is waiting for you';
+
+  @override
+  String get waitingEmptyBody =>
+      'If a connected app wants to change or delete something you logged, it shows here first.';
+
+  @override
+  String get waitingAskedHeading => 'Needs your answer';
+
+  @override
+  String get waitingDoneHeading => 'Already changed';
+
+  @override
+  String get waitingKindOther => 'Something you logged';
+
+  @override
+  String waitingKindDate(String kind, String date) {
+    return '$kind, $date';
+  }
+
+  @override
+  String waitingAsksEdit(String app) {
+    return '$app wants to change this.';
+  }
+
+  @override
+  String get waitingAsksEditRemoved =>
+      'An app you removed wants to change this.';
+
+  @override
+  String waitingAsksDelete(String app) {
+    return '$app wants to delete this.';
+  }
+
+  @override
+  String get waitingAsksDeleteRemoved =>
+      'An app you removed wants to delete this.';
+
+  @override
+  String waitingChangedBy(String app) {
+    return 'Changed by $app';
+  }
+
+  @override
+  String get waitingChangedByRemoved => 'Changed by an app you removed';
+
+  @override
+  String waitingDeletedBy(String app) {
+    return 'Deleted by $app';
+  }
+
+  @override
+  String get waitingDeletedByRemoved => 'Deleted by an app you removed';
+
+  @override
+  String get waitingNow => 'Now';
+
+  @override
+  String get waitingNew => 'New';
+
+  @override
+  String get waitingBefore => 'Before';
+
+  @override
+  String get waitingNone => 'None';
+
+  @override
+  String get waitingRemoved => 'Removed';
+
+  @override
+  String get waitingEmptySet => 'Nothing entered';
+
+  @override
+  String waitingReps(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reps',
+      one: '$count rep',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingFieldName => 'Name';
+
+  @override
+  String get waitingFieldStart => 'Date and time';
+
+  @override
+  String get waitingFieldLength => 'Length';
+
+  @override
+  String get waitingFieldNotes => 'Notes';
+
+  @override
+  String get waitingFieldExercises => 'Exercises';
+
+  @override
+  String get waitingFieldSets => 'Sets';
+
+  @override
+  String waitingFieldSet(String exercise, int n) {
+    return '$exercise, set $n';
+  }
+
+  @override
+  String get waitingFieldOrder => 'Order of exercises';
+
+  @override
+  String get waitingFieldOther => 'Another detail';
+
+  @override
+  String get waitingPartial => 'Part of this change can\'t be shown here.';
+
+  @override
+  String get waitingTrashNote =>
+      'If you approve, it goes to Recently deleted, where you can restore it for 28 days.';
+
+  @override
+  String waitingAnswerBy(String when) {
+    return 'If you don\'t answer by $when, nothing changes.';
+  }
+
+  @override
+  String waitingUndoUntil(String when) {
+    return 'You can undo this until $when.';
+  }
+
+  @override
+  String get waitingApprove => 'Approve';
+
+  @override
+  String get waitingRefuse => 'Refuse';
+
+  @override
+  String get waitingUndo => 'Undo';
+
+  @override
+  String get waitingSending => 'Sending…';
+
+  @override
+  String waitingApplied(String name) {
+    return '$name is changed. You can undo it here.';
+  }
+
+  @override
+  String waitingAppliedDelete(String name) {
+    return '$name is deleted. You can undo it here.';
+  }
+
+  @override
+  String waitingRefused(String name) {
+    return '$name stays as it is.';
+  }
+
+  @override
+  String waitingStale(String name) {
+    return '$name was edited after the app asked, so nothing was changed.';
+  }
+
+  @override
+  String waitingExpired(String name) {
+    return 'The time to answer ran out, so $name was not changed.';
+  }
+
+  @override
+  String get waitingGone =>
+      'This request is no longer waiting. You may have answered it on another device.';
+
+  @override
+  String waitingUnsent(String name) {
+    return '$name has a change on this phone that isn\'t in your account yet. Try again once it has synced.';
+  }
+
+  @override
+  String get waitingAnswerFailed =>
+      'We couldn\'t confirm your answer. Please try again.';
+
+  @override
+  String waitingUndone(String name) {
+    return '$name is back to how it was.';
+  }
+
+  @override
+  String waitingUndoStale(String name) {
+    return '$name was edited again since, so it can\'t be undone.';
+  }
+
+  @override
+  String waitingUndoExpired(String name) {
+    return 'The time to undo this ran out, so $name was not changed.';
+  }
+
+  @override
+  String get waitingUndoGone =>
+      'This can no longer be undone. You may have undone it on another device.';
+
+  @override
+  String get waitingUndoFailed =>
+      'We couldn\'t confirm the undo. Please try again.';
+
+  @override
+  String get waitingUnsure =>
+      'We couldn\'t confirm that. This list shows how things stand now.';
+
+  @override
+  String waitingNotOnPhone(String name) {
+    return '$name is up to date in your account, but this phone couldn\'t load it. Pull down on Today to refresh.';
+  }
+
+  @override
+  String get waitingLoadFailed => 'Couldn\'t load what is waiting for you.';
+
+  @override
+  String get waitingOff => 'Waiting for you isn\'t available right now.';
+
+  @override
   String get dataDownloadTitle => 'Download my data';
 
   @override

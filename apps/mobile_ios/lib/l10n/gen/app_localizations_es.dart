@@ -9710,6 +9710,251 @@ class AppLocalizationsEs extends AppLocalizations {
       'Eliminados recientemente no está disponible en este momento.';
 
   @override
+  String get waitingTitle => 'Pendiente de tu respuesta';
+
+  @override
+  String get waitingIntro =>
+      'Cuando una app conectada quiere cambiar algo que registraste, tú decides aquí.';
+
+  @override
+  String get waitingSubtitle =>
+      'Aprueba o deshaz lo que cambian las apps conectadas';
+
+  @override
+  String waitingCount(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cambios esperan tu respuesta',
+      one: '$count cambio espera tu respuesta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingHomeHint => 'Nada cambia hasta que lo apruebes.';
+
+  @override
+  String get waitingEmptyTitle => 'No hay nada pendiente';
+
+  @override
+  String get waitingEmptyBody =>
+      'Si una app conectada quiere cambiar o eliminar algo que registraste, aparece aquí primero.';
+
+  @override
+  String get waitingAskedHeading => 'Falta tu respuesta';
+
+  @override
+  String get waitingDoneHeading => 'Ya cambiado';
+
+  @override
+  String get waitingKindOther => 'Algo que registraste';
+
+  @override
+  String waitingKindDate(String kind, String date) {
+    return '$kind, $date';
+  }
+
+  @override
+  String waitingAsksEdit(String app) {
+    return '$app quiere cambiar esto.';
+  }
+
+  @override
+  String get waitingAsksEditRemoved =>
+      'Una app que quitaste quiere cambiar esto.';
+
+  @override
+  String waitingAsksDelete(String app) {
+    return '$app quiere eliminar esto.';
+  }
+
+  @override
+  String get waitingAsksDeleteRemoved =>
+      'Una app que quitaste quiere eliminar esto.';
+
+  @override
+  String waitingChangedBy(String app) {
+    return 'Cambiado por $app';
+  }
+
+  @override
+  String get waitingChangedByRemoved => 'Cambiado por una app que quitaste';
+
+  @override
+  String waitingDeletedBy(String app) {
+    return 'Eliminado por $app';
+  }
+
+  @override
+  String get waitingDeletedByRemoved => 'Eliminado por una app que quitaste';
+
+  @override
+  String get waitingNow => 'Ahora';
+
+  @override
+  String get waitingNew => 'Nuevo';
+
+  @override
+  String get waitingBefore => 'Antes';
+
+  @override
+  String get waitingNone => 'Nada';
+
+  @override
+  String get waitingRemoved => 'Quitado';
+
+  @override
+  String get waitingEmptySet => 'Sin datos';
+
+  @override
+  String waitingReps(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reps.',
+      one: '$count rep.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get waitingFieldName => 'Nombre';
+
+  @override
+  String get waitingFieldStart => 'Fecha y hora';
+
+  @override
+  String get waitingFieldLength => 'Duración';
+
+  @override
+  String get waitingFieldNotes => 'Notas';
+
+  @override
+  String get waitingFieldExercises => 'Ejercicios';
+
+  @override
+  String get waitingFieldSets => 'Series';
+
+  @override
+  String waitingFieldSet(String exercise, int n) {
+    return '$exercise, serie $n';
+  }
+
+  @override
+  String get waitingFieldOrder => 'Orden de los ejercicios';
+
+  @override
+  String get waitingFieldOther => 'Otro dato';
+
+  @override
+  String get waitingPartial =>
+      'Una parte de este cambio no se puede mostrar aquí.';
+
+  @override
+  String get waitingTrashNote =>
+      'Si lo apruebas, pasa a Eliminados recientemente, donde puedes restaurarlo durante 28 días.';
+
+  @override
+  String waitingAnswerBy(String when) {
+    return 'Si no respondes antes del $when, nada cambia.';
+  }
+
+  @override
+  String waitingUndoUntil(String when) {
+    return 'Puedes deshacerlo hasta el $when.';
+  }
+
+  @override
+  String get waitingApprove => 'Aprobar';
+
+  @override
+  String get waitingRefuse => 'Rechazar';
+
+  @override
+  String get waitingUndo => 'Deshacer';
+
+  @override
+  String get waitingSending => 'Enviando…';
+
+  @override
+  String waitingApplied(String name) {
+    return 'Se ha cambiado $name. Puedes deshacerlo aquí.';
+  }
+
+  @override
+  String waitingAppliedDelete(String name) {
+    return 'Se ha eliminado $name. Puedes deshacerlo aquí.';
+  }
+
+  @override
+  String waitingRefused(String name) {
+    return '$name se queda como está.';
+  }
+
+  @override
+  String waitingStale(String name) {
+    return '$name se editó después de la petición de la app, así que no se ha cambiado nada.';
+  }
+
+  @override
+  String waitingExpired(String name) {
+    return 'Se acabó el plazo para responder, así que $name no ha cambiado.';
+  }
+
+  @override
+  String get waitingGone =>
+      'Esta petición ya no está pendiente. Puede que la hayas respondido en otro dispositivo.';
+
+  @override
+  String waitingUnsent(String name) {
+    return '$name tiene un cambio en este teléfono que aún no está en tu cuenta. Inténtalo de nuevo cuando se haya sincronizado.';
+  }
+
+  @override
+  String get waitingAnswerFailed =>
+      'No se pudo confirmar tu respuesta. Inténtalo de nuevo.';
+
+  @override
+  String waitingUndone(String name) {
+    return '$name vuelve a estar como antes.';
+  }
+
+  @override
+  String waitingUndoStale(String name) {
+    return '$name se ha vuelto a editar desde entonces, así que no se puede deshacer.';
+  }
+
+  @override
+  String waitingUndoExpired(String name) {
+    return 'Se acabó el plazo para deshacerlo, así que $name no ha cambiado.';
+  }
+
+  @override
+  String get waitingUndoGone =>
+      'Esto ya no se puede deshacer. Puede que lo hayas deshecho en otro dispositivo.';
+
+  @override
+  String get waitingUndoFailed =>
+      'No se pudo confirmar que se haya deshecho. Inténtalo de nuevo.';
+
+  @override
+  String get waitingUnsure =>
+      'No se pudo confirmar. Esta lista muestra cómo está todo ahora.';
+
+  @override
+  String waitingNotOnPhone(String name) {
+    return '$name está al día en tu cuenta, pero este teléfono no pudo cargarlo. Desliza Hoy hacia abajo para actualizar.';
+  }
+
+  @override
+  String get waitingLoadFailed =>
+      'No se pudo cargar lo que está pendiente de tu respuesta.';
+
+  @override
+  String get waitingOff => 'Esta página no está disponible en este momento.';
+
+  @override
   String get dataDownloadTitle => 'Descargar mis datos';
 
   @override

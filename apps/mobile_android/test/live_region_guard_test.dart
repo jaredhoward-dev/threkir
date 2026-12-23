@@ -25,6 +25,7 @@ const _registered = <String, (int, String)>{
   'lib/screens/run_screen.dart': (1, 'the stopped chip, set once when recording stops'),
   'lib/screens/season_plan_screen.dart': (4, 'the preview and its refusal after an input change'),
   'lib/screens/settings_body_metrics_screen.dart': (2, 'the unsaved / saved line after an edit or a save'),
+  'lib/screens/waiting_for_you_screen.dart': (1, 'why a request is still there after an Approve, Refuse or Undo tap'),
   'lib/widgets/audience_sheet.dart': (1, 'the audience summary after a selection'),
   'lib/widgets/coach_assist_consent_switch.dart': (1, 'the save error after a toggle'),
   'lib/widgets/coach_share_sheet.dart': (1, 'the share error after a send'),

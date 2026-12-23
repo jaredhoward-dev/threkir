@@ -363,6 +363,32 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     notifyListeners();
   }
 
+  /// Read workout [id] from the server and make this phone's copy match: shown
+  /// when it is there, dropped when it is not. For one the server has just
+  /// changed, which the newest hundred of a refresh may not reach. Unsent work
+  /// on it stays. Answers whether the workout is there, or null when [mayWrite]
+  /// said no after the read (another account signed in meanwhile).
+  Future<bool?> pullOne(
+    ApiClient api,
+    String id, {
+    required bool Function() mayWrite,
+  }) async {
+    final found = await api.fetchGymWorkoutWithSets(id);
+    if (!mayWrite()) return null;
+    if (found == null) {
+      await dropGone(id);
+      return false;
+    }
+    final row = found.workout.toJson();
+    await installRestored(StoredGymWorkout(
+      row: row,
+      sets: [for (final s in found.sets) s.toJson()],
+      syncState: SyncState.synced,
+      lastModifiedAt: storedClockOrEpoch(row['last_modified_at']),
+    ));
+    return true;
+  }
+
   @override
   Future<void> pushCreate(ApiClient api, StoredGymWorkout stored) =>
       api.createGymWorkout(

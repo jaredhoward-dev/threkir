@@ -12586,6 +12586,352 @@
   "@recentlyDeletedOff": {
     "description": "Recently deleted: shown when the feature is switched off while the page is open"
   },
+  "waitingTitle": "Waiting for you",
+  "@waitingTitle": {
+    "description": "Waiting for you: page title, the Settings, Account row that opens it, and the name of the Today card"
+  },
+  "waitingIntro": "When a connected app wants to change something you logged, you decide here.",
+  "@waitingIntro": {
+    "description": "Waiting for you: line under the title"
+  },
+  "waitingSubtitle": "Approve or undo what connected apps change",
+  "@waitingSubtitle": {
+    "description": "Waiting for you: Settings, Account row: what the page is for while nothing waits"
+  },
+  "waitingCount": "{count, plural, one{{count} change is waiting for your answer} other{{count} changes are waiting for your answer}}",
+  "@waitingCount": {
+    "description": "Waiting for you: how many requests wait: the card on Today, and the Settings, Account row",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "waitingHomeHint": "Nothing changes until you approve it.",
+  "@waitingHomeHint": {
+    "description": "Waiting for you: card on Today, second line"
+  },
+  "waitingEmptyTitle": "Nothing is waiting for you",
+  "@waitingEmptyTitle": {
+    "description": "Waiting for you: heading when nothing waits"
+  },
+  "waitingEmptyBody": "If a connected app wants to change or delete something you logged, it shows here first.",
+  "@waitingEmptyBody": {
+    "description": "Waiting for you: text when nothing waits"
+  },
+  "waitingAskedHeading": "Needs your answer",
+  "@waitingAskedHeading": {
+    "description": "Waiting for you: section of requests that wait"
+  },
+  "waitingDoneHeading": "Already changed",
+  "@waitingDoneHeading": {
+    "description": "Waiting for you: section of changes already made, which can be undone"
+  },
+  "waitingKindOther": "Something you logged",
+  "@waitingKindOther": {
+    "description": "Waiting for you: kind of item this version of the app has no name for"
+  },
+  "waitingKindDate": "{kind}, {date}",
+  "@waitingKindDate": {
+    "description": "Waiting for you: the kind of item and its date, in one line",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksEdit": "{app} wants to change this.",
+  "@waitingAsksEdit": {
+    "description": "Waiting for you: a request to edit; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksEditRemoved": "An app you removed wants to change this.",
+  "@waitingAsksEditRemoved": {
+    "description": "Waiting for you: a request to edit, from an app no longer connected"
+  },
+  "waitingAsksDelete": "{app} wants to delete this.",
+  "@waitingAsksDelete": {
+    "description": "Waiting for you: a request to delete; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAsksDeleteRemoved": "An app you removed wants to delete this.",
+  "@waitingAsksDeleteRemoved": {
+    "description": "Waiting for you: a request to delete, from an app no longer connected"
+  },
+  "waitingChangedBy": "Changed by {app}",
+  "@waitingChangedBy": {
+    "description": "Waiting for you: a change already made; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingChangedByRemoved": "Changed by an app you removed",
+  "@waitingChangedByRemoved": {
+    "description": "Waiting for you: a change already made, by an app no longer connected"
+  },
+  "waitingDeletedBy": "Deleted by {app}",
+  "@waitingDeletedBy": {
+    "description": "Waiting for you: a delete already made; app is the connected app",
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingDeletedByRemoved": "Deleted by an app you removed",
+  "@waitingDeletedByRemoved": {
+    "description": "Waiting for you: a delete already made, by an app no longer connected"
+  },
+  "waitingNow": "Now",
+  "@waitingNow": {
+    "description": "Waiting for you: label of the current value, in a waiting change and in one already made"
+  },
+  "waitingNew": "New",
+  "@waitingNew": {
+    "description": "Waiting for you: label of the value a field gets if the runner approves"
+  },
+  "waitingBefore": "Before",
+  "@waitingBefore": {
+    "description": "Waiting for you: label of the value a field had before a change already made"
+  },
+  "waitingNone": "None",
+  "@waitingNone": {
+    "description": "Waiting for you: the field had no value before"
+  },
+  "waitingRemoved": "Removed",
+  "@waitingRemoved": {
+    "description": "Waiting for you: the field has no value after the change"
+  },
+  "waitingEmptySet": "Nothing entered",
+  "@waitingEmptySet": {
+    "description": "Waiting for you: a gym set with no reps, weight or time"
+  },
+  "waitingReps": "{count, plural, one{{count} rep} other{{count} reps}}",
+  "@waitingReps": {
+    "description": "Waiting for you: repetitions in one gym set",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "waitingFieldName": "Name",
+  "@waitingFieldName": {
+    "description": "Waiting for you: field: the title of the item"
+  },
+  "waitingFieldStart": "Date and time",
+  "@waitingFieldStart": {
+    "description": "Waiting for you: field: when it started"
+  },
+  "waitingFieldLength": "Length",
+  "@waitingFieldLength": {
+    "description": "Waiting for you: field: how long it took"
+  },
+  "waitingFieldNotes": "Notes",
+  "@waitingFieldNotes": {
+    "description": "Waiting for you: field: notes"
+  },
+  "waitingFieldExercises": "Exercises",
+  "@waitingFieldExercises": {
+    "description": "Waiting for you: field of an item to delete: how many exercises"
+  },
+  "waitingFieldSets": "Sets",
+  "@waitingFieldSets": {
+    "description": "Waiting for you: field of an item to delete: how many sets"
+  },
+  "waitingFieldSet": "{exercise}, set {n}",
+  "@waitingFieldSet": {
+    "description": "Waiting for you: field: one set of an exercise; n is its number within the exercise",
+    "placeholders": {
+      "exercise": {
+        "type": "String"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "waitingFieldOrder": "Order of exercises",
+  "@waitingFieldOrder": {
+    "description": "Waiting for you: field: the order the exercises are done in"
+  },
+  "waitingFieldOther": "Another detail",
+  "@waitingFieldOther": {
+    "description": "Waiting for you: field this version of the app has no name for"
+  },
+  "waitingPartial": "Part of this change can't be shown here.",
+  "@waitingPartial": {
+    "description": "Waiting for you: shown when something about the change cannot be shown"
+  },
+  "waitingTrashNote": "If you approve, it goes to Recently deleted, where you can restore it for 28 days.",
+  "@waitingTrashNote": {
+    "description": "Waiting for you: under a request to delete: where the item goes"
+  },
+  "waitingAnswerBy": "If you don't answer by {when}, nothing changes.",
+  "@waitingAnswerBy": {
+    "description": "Waiting for you: when a waiting request runs out; when is a date and time",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoUntil": "You can undo this until {when}.",
+  "@waitingUndoUntil": {
+    "description": "Waiting for you: until when a change can be undone; when is a date and time",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingApprove": "Approve",
+  "@waitingApprove": {
+    "description": "Waiting for you: button that lets the change happen"
+  },
+  "waitingRefuse": "Refuse",
+  "@waitingRefuse": {
+    "description": "Waiting for you: button that turns the change down"
+  },
+  "waitingUndo": "Undo",
+  "@waitingUndo": {
+    "description": "Waiting for you: button that takes a change back"
+  },
+  "waitingSending": "Sending…",
+  "@waitingSending": {
+    "description": "Waiting for you: the pressed button while it works"
+  },
+  "waitingApplied": "{name} is changed. You can undo it here.",
+  "@waitingApplied": {
+    "description": "Waiting for you: result of Approve on a request to edit",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAppliedDelete": "{name} is deleted. You can undo it here.",
+  "@waitingAppliedDelete": {
+    "description": "Waiting for you: result of Approve on a request to delete",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingRefused": "{name} stays as it is.",
+  "@waitingRefused": {
+    "description": "Waiting for you: result of Refuse",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingStale": "{name} was edited after the app asked, so nothing was changed.",
+  "@waitingStale": {
+    "description": "Waiting for you: result of Approve or Refuse, the item was edited meanwhile",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingExpired": "The time to answer ran out, so {name} was not changed.",
+  "@waitingExpired": {
+    "description": "Waiting for you: result of Approve or Refuse, the request had run out",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingGone": "This request is no longer waiting. You may have answered it on another device.",
+  "@waitingGone": {
+    "description": "Waiting for you: result of Approve or Refuse, it was already answered"
+  },
+  "waitingUnsent": "{name} has a change on this phone that isn't in your account yet. Try again once it has synced.",
+  "@waitingUnsent": {
+    "description": "Waiting for you: Approve or Undo held back: this phone has an edit of the same item that is not in the account yet",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingAnswerFailed": "We couldn't confirm your answer. Please try again.",
+  "@waitingAnswerFailed": {
+    "description": "Waiting for you: Approve or Refuse failed"
+  },
+  "waitingUndone": "{name} is back to how it was.",
+  "@waitingUndone": {
+    "description": "Waiting for you: result of Undo",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoStale": "{name} was edited again since, so it can't be undone.",
+  "@waitingUndoStale": {
+    "description": "Waiting for you: result of Undo, the item was edited since",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoExpired": "The time to undo this ran out, so {name} was not changed.",
+  "@waitingUndoExpired": {
+    "description": "Waiting for you: result of Undo, it came too late",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingUndoGone": "This can no longer be undone. You may have undone it on another device.",
+  "@waitingUndoGone": {
+    "description": "Waiting for you: result of Undo, nothing was left to undo"
+  },
+  "waitingUndoFailed": "We couldn't confirm the undo. Please try again.",
+  "@waitingUndoFailed": {
+    "description": "Waiting for you: Undo failed"
+  },
+  "waitingUnsure": "We couldn't confirm that. This list shows how things stand now.",
+  "@waitingUnsure": {
+    "description": "Waiting for you: the answer failed but the list has changed"
+  },
+  "waitingNotOnPhone": "{name} is up to date in your account, but this phone couldn't load it. Pull down on Today to refresh.",
+  "@waitingNotOnPhone": {
+    "description": "Waiting for you: result, the change is made but this phone could not read it",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitingLoadFailed": "Couldn't load what is waiting for you.",
+  "@waitingLoadFailed": {
+    "description": "Waiting for you: the list could not be loaded"
+  },
+  "waitingOff": "Waiting for you isn't available right now.",
+  "@waitingOff": {
+    "description": "Waiting for you: shown when the feature is switched off while the page is open"
+  },
   "dataDownloadTitle": "Download my data",
   "@dataDownloadTitle": {
     "description": "Download my data screen title"

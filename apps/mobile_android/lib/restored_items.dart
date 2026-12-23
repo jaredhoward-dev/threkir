@@ -116,18 +116,9 @@ class RestoredItems {
         return false;
       case DeletedItemKind.gymWorkout:
         final store = await _gymStore();
-        final found = await api.fetchGymWorkoutWithSets(item.id);
-        if (found == null || !sameReader()) return false;
-        final json = found.workout.toJson();
-        await store.installRestored(
-          StoredGymWorkout(
-            row: json,
-            sets: [for (final s in found.sets) s.toJson()],
-            syncState: SyncState.synced,
-            lastModifiedAt: storedClockOrEpoch(json['last_modified_at']),
-          ),
-        );
-        return true;
+        final shown =
+            await store.pullOne(api, item.id, mayWrite: sameReader);
+        return shown ?? false;
       case DeletedItemKind.gymRoutine:
         final store = await _routineStore();
         final found = await api.fetchGymRoutineDetail(item.id);

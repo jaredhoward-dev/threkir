@@ -1,0 +1,474 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:api_client/api_client.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/changed_items.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screens/waiting_for_you_screen.dart';
+import '../lib/server_refresh.dart';
+import '../lib/widgets/waiting_for_you_card.dart';
+import 'worst_case_layout.dart';
+
+ChangeRequest _edit(String id, {String? app = 'Claude', String? kind}) =>
+    ChangeRequest(
+      id: id,
+      appName: app,
+      itemKind: kind ?? 'gym_workout',
+      itemId: 'w-$id',
+      itemName: 'Leg day',
+      itemDate: DateTime.utc(2027, 1, 5, 12),
+      action: 'edit',
+      status: 'waiting',
+      before: const {
+        'notes': null,
+        'sets': [
+          {'exercise': 'Squat', 'reps': 5, 'weight_kg': 100},
+        ],
+      },
+      after: const {
+        'notes': 'Felt good',
+        'sets': [
+          {'exercise': 'Squat', 'reps': 5, 'weight_kg': 105},
+        ],
+      },
+      expiresAt: DateTime.utc(2027, 1, 7, 12),
+    );
+
+ChangeRequest _delete(String id) => ChangeRequest(
+      id: id,
+      appName: 'Claude',
+      itemKind: 'gym_workout',
+      itemId: 'w-$id',
+      itemName: 'Push day',
+      action: 'delete',
+      status: 'waiting',
+      before: const {'title': 'Push day', 'duration_s': 2700, 'set_count': 12},
+      expiresAt: DateTime.utc(2027, 1, 7, 12),
+    );
+
+class _Api extends ApiClient {
+  _Api(this.requests);
+
+  List<ChangeRequest> requests;
+  Object? listError;
+  Object? actError;
+  ChangeAnswer answer = ChangeAnswer.applied;
+  ChangeUndo undo = ChangeUndo.undone;
+  Completer<void>? gate;
+  final List<String> calls = [];
+  String? viewer = 'u1';
+  final StreamController<String?> changes = StreamController.broadcast();
+
+  /// What the server does with the answer, before the reply is sent or lost.
+  void Function()? onAct;
+
+  @override
+  String? get userId => viewer;
+  @override
+  Stream<String?> get authUserChanges => changes.stream;
+
+  @override
+  Future<List<ChangeRequest>> fetchChangeRequests() async {
+    calls.add('list');
+    final e = listError;
+    if (e != null) throw e;
+    return requests;
+  }
+
+  Future<void> _act(String call) async {
+    calls.add(call);
+    await gate?.future;
+    onAct?.call();
+    final e = actError;
+    if (e != null) throw e;
+  }
+
+  @override
+  Future<ChangeAnswer> answerChangeRequest(String id,
+      {required bool approve}) async {
+    await _act('${approve ? 'approve' : 'refuse'} $id');
+    return answer;
+  }
+
+  @override
+  Future<ChangeUndo> undoChangeRequest(String id) async {
+    await _act('undo $id');
+    return undo;
+  }
+}
+
+class _Items extends ChangedItems {
+  _Items(this.calls) : super(api: null);
+
+  final List<String> calls;
+  bool ready = true;
+  bool shows = true;
+
+  @override
+  Future<bool> prepare(ChangeRequest request) async {
+    calls.add('prepare ${request.id}');
+    return ready;
+  }
+
+  @override
+  Future<bool> show(ChangeRequest request) async {
+    calls.add('show ${request.id}');
+    return shows;
+  }
+}
+
+Future<_Items> _pump(WidgetTester tester, _Api api) async {
+  final items = _Items(api.calls);
+  addTearDown(api.changes.close);
+  await tester.pumpWidget(MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: WaitingForYouScreen(api: api, items: items),
+  ));
+  await tester.pump();
+  await tester.pump();
+  api.calls.clear();
+  return items;
+}
+
+Finder _button(String press, String id) =>
+    find.byKey(ValueKey('waiting-$press-$id'));
+
+Future<void> _tap(WidgetTester tester, Finder button) async {
+  await tester.ensureVisible(button);
+  await tester.pump();
+  await tester.tap(button);
+  for (var i = 0; i < 4; i++) {
+    await tester.pump();
+  }
+}
+
+Future<void> _settleBanner(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 7));
+  await tester.pump(const Duration(seconds: 1));
+}
+
+void main() {
+  testWidgets('a request says who asks, which item, and only what differs',
+      (tester) async {
+    await _pump(tester, _Api([_edit('a')]));
+    expect(find.text('Leg day'), findsOneWidget);
+    expect(find.text('Gym workout, Jan 5, 2027'), findsOneWidget);
+    expect(find.text('Claude wants to change this.'), findsOneWidget);
+    expect(find.text('Squat, set 1'), findsOneWidget);
+    expect(find.text('5 × 100.0 kg'), findsOneWidget);
+    expect(find.text('5 × 105.0 kg'), findsOneWidget);
+    expect(find.text('None'), findsOneWidget);
+    expect(find.text('Felt good'), findsOneWidget);
+    expect(find.text('Length'), findsNothing);
+    expect(find.textContaining("If you don't answer by"), findsOneWidget);
+  });
+
+  testWidgets('a delete says what goes and where to', (tester) async {
+    await _pump(tester, _Api([_delete('d')]));
+    expect(find.text('Claude wants to delete this.'), findsOneWidget);
+    expect(find.text('Length: 45 min'), findsOneWidget);
+    expect(find.text('Sets: 12'), findsOneWidget);
+    expect(find.textContaining('Recently deleted'), findsOneWidget);
+  });
+
+  testWidgets('an unknown kind and a removed app are still shown',
+      (tester) async {
+    await _pump(tester, _Api([_edit('a', app: null, kind: 'spaceship')]));
+    expect(find.text('Something you logged, Jan 5, 2027'), findsOneWidget);
+    expect(find.text('An app you removed wants to change this.'),
+        findsOneWidget);
+    expect(_button('approve', 'a'), findsOneWidget);
+  });
+
+  testWidgets('approve: the phone and the plan readers follow, then the list',
+      (tester) async {
+    final api = _Api([_edit('a'), _delete('d')])..gate = Completer<void>();
+    await _pump(tester, api);
+    var forced = 0;
+    final refresh = ServerRefresh(
+      reads: {'runs': () async => true},
+      onServerReached: ({required forced}) => api.calls.add('readers'),
+      signedIn: () => true,
+    );
+    registerActiveServerRefresh(refresh);
+    addTearDown(() => registerActiveServerRefresh(null));
+    void answered() => forced++;
+    changeRequestsAnswered.addListener(answered);
+    addTearDown(() => changeRequestsAnswered.removeListener(answered));
+
+    await _tap(tester, _button('approve', 'a'));
+    expect(find.text('Sending…'), findsOneWidget);
+    expect(tester.widget<ButtonStyleButton>(_button('refuse', 'd')).enabled,
+        isFalse);
+    api
+      ..requests = [_edit('a').asApplied(), _delete('d')]
+      ..gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls.take(3), ['prepare a', 'approve a', 'show a']);
+    expect(api.calls.skip(3), unorderedEquals(['readers', 'list']));
+    expect(forced, 1);
+    expect(find.text('Leg day is changed. You can undo it here.'),
+        findsOneWidget);
+    expect(find.text('Changed by Claude'), findsOneWidget);
+    expect(find.text('Before'), findsWidgets);
+    expect(_button('undo', 'a'), findsOneWidget);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('refuse changes nothing here and says so', (tester) async {
+    final api = _Api([_delete('d')])..answer = ChangeAnswer.refused;
+    await _pump(tester, api);
+    api.onAct = () => api.requests = const [];
+    await _tap(tester, _button('refuse', 'd'));
+    expect(api.calls, ['refuse d', 'list']);
+    expect(find.text('Push day stays as it is.'), findsOneWidget);
+    expect(find.text('Nothing is waiting for you'), findsOneWidget);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('undo puts it back', (tester) async {
+    final api = _Api([_delete('d').asApplied()]);
+    await _pump(tester, api);
+    expect(find.text('Deleted by Claude'), findsOneWidget);
+    expect(find.textContaining('28 days'), findsNothing);
+    api.onAct = () => api.requests = const [];
+    await _tap(tester, _button('undo', 'd'));
+    expect(api.calls, ['prepare d', 'undo d', 'show d', 'list']);
+    expect(find.text('Push day is back to how it was.'), findsOneWidget);
+    await _settleBanner(tester);
+  });
+
+  final answers = {
+    ChangeAnswer.stale: 'was edited after the app asked',
+    ChangeAnswer.expired: 'The time to answer ran out',
+    ChangeAnswer.notFound: 'This request is no longer waiting',
+  };
+  for (final MapEntry(key: answer, value: words) in answers.entries) {
+    testWidgets('approve answered ${answer.wire} never claims a change',
+        (tester) async {
+      final api = _Api([_edit('a')])..answer = answer;
+      await _pump(tester, api);
+      api.onAct = () => api.requests = const [];
+      await _tap(tester, _button('approve', 'a'));
+      expect(find.textContaining(words), findsOneWidget);
+      expect(find.textContaining('is changed'), findsNothing);
+      expect(api.calls, ['prepare a', 'approve a', 'list']);
+      await _settleBanner(tester);
+    });
+  }
+
+  final undos = {
+    ChangeUndo.stale: 'was edited again since',
+    ChangeUndo.expired: 'The time to undo this ran out',
+    ChangeUndo.notFound: 'This can no longer be undone',
+  };
+  for (final MapEntry(key: answer, value: words) in undos.entries) {
+    testWidgets('undo answered ${answer.wire} never claims it is back',
+        (tester) async {
+      final api = _Api([_edit('a').asApplied()])..undo = answer;
+      await _pump(tester, api);
+      await _tap(tester, _button('undo', 'a'));
+      // Still listed, so the reason stays on its card.
+      await _settleBanner(tester);
+      expect(find.textContaining(words), findsOneWidget);
+      expect(find.textContaining('is back to how it was'), findsNothing);
+      expect(api.calls, ['prepare a', 'undo a', 'list']);
+    });
+  }
+
+  testWidgets('offline: it needs a connection, and nothing is sent later',
+      (tester) async {
+    final api = _Api([_edit('a')])
+      ..actError = const SocketException('no network');
+    await _pump(tester, api);
+    api.listError = const SocketException('no network');
+    await _tap(tester, _button('approve', 'a'));
+    expect(find.textContaining('You appear to be offline'), findsOneWidget);
+    expect(find.text('Leg day'), findsOneWidget);
+    api
+      ..actError = null
+      ..listError = null
+      ..calls.clear();
+    await tester.pump(const Duration(minutes: 5));
+    expect(api.calls, isEmpty);
+    expect(
+        tester.widget<ButtonStyleButton>(_button('approve', 'a')).enabled,
+        isTrue);
+  });
+
+  testWidgets('a failure that did nothing says to try again', (tester) async {
+    final api = _Api([_edit('a')])..actError = StateError('down');
+    await _pump(tester, api);
+    await _tap(tester, _button('approve', 'a'));
+    expect(find.textContaining("We couldn't confirm your answer"),
+        findsOneWidget);
+    await _tap(tester, _button('refuse', 'a'));
+    expect(find.textContaining("We couldn't confirm your answer"),
+        findsOneWidget);
+  });
+
+  testWidgets('a lost reply to an approve that landed still reaches the phone',
+      (tester) async {
+    final api = _Api([_edit('a')])..actError = StateError('reply lost');
+    await _pump(tester, api);
+    api.onAct = () => api.requests = [_edit('a').asApplied()];
+    await _tap(tester, _button('approve', 'a'));
+    expect(api.calls, ['prepare a', 'approve a', 'show a', 'list']);
+    expect(find.textContaining('This list shows how things stand now'),
+        findsOneWidget);
+    expect(find.textContaining('Please try again'), findsNothing);
+    expect(_button('undo', 'a'), findsOneWidget);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('an unsent edit on this phone holds the approve back',
+      (tester) async {
+    final api = _Api([_edit('a')]);
+    final items = await _pump(tester, api);
+    items.ready = false;
+    await _tap(tester, _button('approve', 'a'));
+    expect(api.calls, ['prepare a', 'list']);
+    expect(find.textContaining("isn't in your account yet"), findsOneWidget);
+  });
+
+  testWidgets('done, but this phone could not read it', (tester) async {
+    final api = _Api([_edit('a')]);
+    (await _pump(tester, api)).shows = false;
+    api.onAct = () => api.requests = [_edit('a').asApplied()];
+    await _tap(tester, _button('approve', 'a'));
+    expect(find.textContaining("this phone couldn't load it"), findsOneWidget);
+    await _settleBanner(tester);
+  });
+
+  testWidgets('leaving mid-answer still updates the phone', (tester) async {
+    final api = _Api([_edit('a')])..gate = Completer<void>();
+    await _pump(tester, api);
+    await _tap(tester, _button('approve', 'a'));
+    await tester.pumpWidget(const SizedBox());
+    api.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls, ['prepare a', 'approve a', 'show a']);
+  });
+
+  testWidgets('load failures, switched off, and Retry', (tester) async {
+    final api = _Api(const [])..listError = StateError('down');
+    await _pump(tester, api);
+    expect(find.text("Couldn't load what is waiting for you."), findsOneWidget);
+    expect(find.text('Nothing is waiting for you'), findsNothing);
+    api.listError = const ChangeRequestsOff();
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("Waiting for you isn't available right now."),
+        findsOneWidget);
+    api.listError = null;
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Nothing is waiting for you'), findsOneWidget);
+  });
+
+  testWidgets('switched off during an answer empties the page', (tester) async {
+    final api = _Api([_edit('a')])..actError = const ChangeRequestsOff();
+    await _pump(tester, api);
+    api.listError = const ChangeRequestsOff();
+    await _tap(tester, _button('approve', 'a'));
+    expect(find.text('Leg day'), findsNothing);
+    expect(find.text("Waiting for you isn't available right now."),
+        findsOneWidget);
+  });
+
+  testWidgets('a delete refused with the trash off keeps the other requests',
+      (tester) async {
+    final api = _Api([_delete('d'), _edit('a')])
+      ..actError = const ChangeRequestsOff();
+    await _pump(tester, api);
+    api.onAct = () => api.requests = [_edit('a')];
+    await _tap(tester, _button('approve', 'd'));
+    expect(api.calls, ['prepare d', 'approve d', 'list']);
+    expect(find.text('Push day'), findsNothing);
+    expect(_button('approve', 'a'), findsOneWidget);
+    expect(find.textContaining('is in Recently deleted'), findsNothing);
+    expect(find.textContaining('This list shows how things stand now'),
+        findsOneWidget);
+    await _settleBanner(tester);
+  });
+
+  testWidgets("another account never sees the last one's requests",
+      (tester) async {
+    final api = _Api([_edit('a')])..gate = Completer<void>();
+    await _pump(tester, api);
+    await _tap(tester, _button('refuse', 'a'));
+    api
+      ..requests = [_delete('d')]
+      ..viewer = 'u2';
+    api.changes.add('u2');
+    await tester.pump();
+    await tester.pump();
+    api.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Leg day'), findsNothing);
+    expect(find.text('Push day'), findsOneWidget);
+    expect(find.textContaining('stays as it is'), findsNothing);
+    expect(tester.widget<ButtonStyleButton>(_button('approve', 'd')).enabled,
+        isTrue);
+  });
+
+  testWidgets('buttons are 48 dp and name their item', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, _Api([_edit('a'), _delete('d').asApplied()]));
+    expect(find.bySemanticsLabel('Approve: Leg day'), findsOneWidget);
+    expect(find.bySemanticsLabel('Refuse: Leg day'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^Squat, set 1\nNow\n5 × 100')),
+        findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
+  });
+
+  worstCaseTestWidgets('Waiting for you', (tester, locale) async {
+    final l10n = l10nFor(locale);
+    final api = _Api([
+      _edit('a'),
+      _delete('d'),
+      _edit('b', app: null).asApplied(),
+    ])
+      ..actError = StateError('down');
+    addTearDown(api.changes.close);
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: WaitingForYouScreen(api: api, items: _Items(api.calls)),
+    ));
+    await tester.pump();
+    await tester.pump();
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(_button('approve', 'a'), 200,
+        scrollable: list);
+    await _tap(tester, _button('approve', 'a'));
+    final note = find.text(l10n.waitingAnswerFailed);
+    await tester.scrollUntilVisible(note, -100, scrollable: list);
+    expect(note, findsOneWidget);
+    expectNoOverflow(tester, 'the reason on the card [$locale]');
+    await walkScrollable(tester, list, 'the list [$locale]');
+  });
+
+  worstCaseTestWidgets('The Today card', (tester, locale) async {
+    var taps = 0;
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: WaitingForYouCard(count: 2, onTap: () => taps++),
+      ),
+    ));
+    await tester.tap(find.byType(WaitingForYouCard));
+    expect(taps, 1);
+  });
+}

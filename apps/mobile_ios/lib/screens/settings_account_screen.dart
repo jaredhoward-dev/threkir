@@ -20,6 +20,7 @@ import '../auth_error.dart';
 import '../auth_validation.dart';
 import '../backup.dart';
 import '../backup_server_client.dart';
+import '../changed_items.dart';
 import '../deleted_items.dart';
 import '../full_backup_job.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -42,6 +43,7 @@ import 'download_my_data_screen.dart';
 import 'edit_profile_screen.dart';
 import 'import_screen.dart';
 import 'recently_deleted_screen.dart';
+import 'waiting_for_you_screen.dart';
 import 'sign_in_screen.dart';
 import '../screen_names.dart';
 
@@ -115,6 +117,10 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// stays hidden while the switch is off.
   bool _deletedItemsOffered = false;
 
+  /// How many changes wait for the runner's answer. Waiting for you shows once
+  /// this is known, so it too stays hidden while its switch is off.
+  int? _waiting;
+
   // In-flight guard for sign-out, so a double-tap can't fire it twice.
   bool _accountBusy = false;
 
@@ -132,6 +138,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     widget.preferences.addListener(_onChange);
     _loadAiDisclosure();
     _askForDeletedItems();
+    _askForWaiting();
   }
 
   @override
@@ -152,9 +159,19 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     setState(() {
       _disclosure = const AiDisclosureRecord();
       _deletedItemsOffered = false;
+      _waiting = null;
     });
     _loadAiDisclosure();
     _askForDeletedItems();
+    _askForWaiting();
+  }
+
+  Future<void> _askForWaiting() async {
+    final asked = widget.apiClient?.userId;
+    if (widget.runStore == null) return;
+    final count = await waitingChangeCount(widget.apiClient);
+    if (!mounted || widget.apiClient?.userId != asked) return;
+    setState(() => _waiting = count);
   }
 
   Future<void> _askForDeletedItems() async {
@@ -799,6 +816,32 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                       ),
                     ),
                   ),
+                  if ((widget.apiClient, _waiting)
+                      case (final api?, final waiting?))
+                    ListRow.nav(
+                      key: const Key('account-waiting-for-you'),
+                      icon: Icons.hourglass_empty,
+                      title: l10n.waitingTitle,
+                      subtitle: waiting > 0
+                          ? l10n.waitingCount(waiting)
+                          : l10n.waitingSubtitle,
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            settings: ScreenName.changeRequests.settings,
+                            builder: (_) => WaitingForYouScreen(
+                              api: api,
+                              items: ChangedItems(
+                                api: api,
+                                gymStore: widget.gymStore,
+                              ),
+                            ),
+                          ),
+                        );
+                        if (mounted) unawaited(_askForWaiting());
+                      },
+                    ),
                   if (_deletedItemsOffered)
                     ListRow.nav(
                       key: const Key('account-recently-deleted'),

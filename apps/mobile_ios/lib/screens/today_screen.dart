@@ -25,6 +25,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../activity_type_labels.dart';
 import '../backend_timeout.dart';
+import '../changed_items.dart';
 import '../social_service.dart';
 import '../adaptive_fitness_flag.dart';
 import '../adaptive_width.dart';
@@ -66,6 +67,7 @@ import '../widgets/run_list_tile.dart';
 import '../widgets/goal_editor_sheet.dart';
 import '../widgets/todays_workout_card.dart';
 import '../widgets/upcoming_event_card.dart';
+import '../widgets/waiting_for_you_card.dart';
 import '../widgets/runner_menu.dart' show todaysOpenWorkout;
 import '../widgets/plan_nudge_card.dart';
 import '../plan_nudges.dart' show PlanNudge, PlanNudgeKind, workoutOverrunMetres;
@@ -88,6 +90,7 @@ import 'plan_new_screen.dart';
 import '../widgets/single_flight.dart';
 import 'progress_screen.dart';
 import 'run_detail_screen.dart';
+import 'waiting_for_you_screen.dart';
 import '../screen_names.dart';
 
 const _kSectionGap = SizedBox(height: AppInsets.sectionGap);
@@ -233,6 +236,10 @@ class _TodayScreenState extends State<TodayScreen>
   /// The next club event the runner is going to, inside [kHomeEventWindow].
   EventView? _upcomingEvent;
 
+  /// Changes connected apps asked for that wait for the runner's answer. Null
+  /// while unknown, which draws nothing, like none.
+  int? _waiting;
+
   /// Whether the Coach is live on this deploy. False until the manifest says
   /// so, so an unknown or unreachable manifest hides the coach card, as it
   /// hides the Messages inbox's Coach row (decisions § 2227).
@@ -258,6 +265,7 @@ class _TodayScreenState extends State<TodayScreen>
     widget.settingsSync?.addListener(_onSettingsChange);
     widget.training?.addListener(_refreshPlanOverview);
     runRecordingActive.addListener(_onChange);
+    changeRequestsAnswered.addListener(_loadWaiting);
     WidgetsBinding.instance.addObserver(this);
     _showSavedPlanOverview();
     _refreshPlanOverview();
@@ -266,6 +274,39 @@ class _TodayScreenState extends State<TodayScreen>
     _loadViewerProfile();
     _loadRunStreaks();
     _loadCoachLive();
+    _loadWaiting();
+  }
+
+  Future<void> _loadWaiting() async {
+    final asked = widget.apiClient?.userId;
+    final count = await waitingChangeCount(widget.apiClient);
+    if (!mounted || widget.apiClient?.userId != asked || count == _waiting) {
+      return;
+    }
+    setState(() => _waiting = count);
+  }
+
+  Widget? _waitingCard() {
+    final api = widget.apiClient;
+    final count = _waiting ?? 0;
+    if (api == null || count == 0) return null;
+    return WaitingForYouCard(
+      key: const Key('dashboardWaitingForYou'),
+      count: count,
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            settings: ScreenName.changeRequests.settings,
+            builder: (_) => WaitingForYouScreen(
+              api: api,
+              items: ChangedItems(api: api, gymStore: widget.gymStore),
+            ),
+          ),
+        );
+        if (mounted) unawaited(_loadWaiting());
+      },
+    );
   }
 
   Future<void> _loadCoachLive() async {
@@ -300,6 +341,7 @@ class _TodayScreenState extends State<TodayScreen>
         _loadUpcomingEvent(),
         _loadViewerProfile(),
         _loadRunStreaks(),
+        _loadWaiting(),
       ]);
     } catch (e) {
       // Each loader already degrades on its own; this only stops one of them
@@ -324,6 +366,7 @@ class _TodayScreenState extends State<TodayScreen>
       _planOverview = null;
       _nutritionTargets = null;
       _upcomingEvent = null;
+      _waiting = null;
       _allTimeStreaks = null;
       _history = _AccountHistory.unknown;
     });
@@ -334,6 +377,7 @@ class _TodayScreenState extends State<TodayScreen>
     _loadUpcomingEvent();
     _loadViewerProfile();
     _loadRunStreaks();
+    _loadWaiting();
   }
 
   /// The runner's next `going` club event within [kHomeEventWindow], for the
@@ -404,6 +448,7 @@ class _TodayScreenState extends State<TodayScreen>
     widget.settingsSync?.removeListener(_onSettingsChange);
     widget.training?.removeListener(_refreshPlanOverview);
     runRecordingActive.removeListener(_onChange);
+    changeRequestsAnswered.removeListener(_loadWaiting);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -1310,6 +1355,11 @@ class _TodayScreenState extends State<TodayScreen>
                       horizontal: AppInsets.gutter),
                   child: pendingBanner,
                 ),
+                if (_waitingCard() case final card?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: card,
+                  ),
                 // #272: no "Ask your coach" card on the brand-new zero-runs
                 // welcome screen — it used to dominate above the onboarding
                 // buttons. It returns once the runner has data (the
@@ -1508,6 +1558,7 @@ class _TodayScreenState extends State<TodayScreen>
             pendingBanner,
             hero,
             _kSectionGap,
+            if (_waitingCard() case final card?) ...[card, _kSectionGap],
             if (raceCard != null && !raceInHero) ...[raceCard, _kSectionGap],
             if (eventCard != null) ...[eventCard, _kSectionGap],
             for (final block in todayBlocks) ...[block, _kSectionGap],
