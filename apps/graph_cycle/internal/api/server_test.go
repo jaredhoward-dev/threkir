@@ -297,6 +297,11 @@ func TestCycleQuietStrictSaysWhenALoopIsPadded(t *testing.T) {
 	if served := cycleRaw(t, s, 40.0, -77.0, 1200, "quiet_strict"); served["preferenceApplied"] != "quiet_strict" || served["padding"] != nil {
 		t.Fatalf("1200 m ask = %v, want the ring with no padding", served)
 	}
+
+	offer, ok := cycleRaw(t, s, 40.0, -77.0, 5000, "quiet_strict")["largestQuietLoop"].(map[string]any)
+	if !ok || offer["padding"] == nil || offer["distanceM"].(float64) < 2300 {
+		t.Fatalf("5 km offer = %v, want the padded 2360 m loop marked as padded", offer)
+	}
 }
 
 func TestCycleQuietStrictSaysWhenTheNetworkIsLongerThanMeasured(t *testing.T) {

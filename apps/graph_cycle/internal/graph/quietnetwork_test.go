@@ -329,7 +329,7 @@ func TestStrictOfferIsRarelyWellShort(t *testing.T) {
 		if offer == nil || before == nil || inDistanceBand(offer.DistanceM, target) {
 			continue
 		}
-		if res := strictAt(g, src, target); res.QuietOffer != nil && res.QuietOffer.Loop.DistanceM != offer.DistanceM {
+		if res := strictAt(g, src, target); res.QuietOffer != nil && res.QuietOffer.Report.Padding == nil && res.QuietOffer.Loop.DistanceM != offer.DistanceM {
 			t.Fatalf("seed %d: offered %.0f m, the finer pass found %.0f", seed, res.QuietOffer.Loop.DistanceM, offer.DistanceM)
 		}
 		offers++

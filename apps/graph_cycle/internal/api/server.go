@@ -203,6 +203,13 @@ type paddingJSON struct {
 	RunTwiceM float64 `json:"runTwiceM"`
 }
 
+func paddingToJSON(p *graph.Padding) *paddingJSON {
+	if p == nil {
+		return nil
+	}
+	return &paddingJSON{Spurs: p.Spurs, RunTwiceM: p.RunTwiceM}
+}
+
 func crossingsJSON(cs []graph.Crossing) []crossingJSON {
 	out := make([]crossingJSON, len(cs))
 	for i, c := range cs {
@@ -225,6 +232,7 @@ type quietOfferJSON struct {
 	Crossings    []crossingJSON `json:"crossings"`
 	RunOnceShare float64        `json:"runOnceShare"`
 	TurnArounds  int            `json:"turnArounds"`
+	Padding      *paddingJSON   `json:"padding,omitempty"`
 }
 
 func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
@@ -277,8 +285,8 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		resp["crossings"] = crossingsJSON(res.Strict.Crossings)
 		resp["runOnceShare"] = res.Strict.RunOnceShare
 		resp["turnArounds"] = res.Strict.TurnArounds
-		if p := res.Strict.Padding; p != nil {
-			resp["padding"] = paddingJSON{Spurs: p.Spurs, RunTwiceM: p.RunTwiceM}
+		if p := paddingToJSON(res.Strict.Padding); p != nil {
+			resp["padding"] = p
 		}
 	}
 	// Strict is the one mode that explains itself when it is not served: the
@@ -300,6 +308,7 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 			Crossings:    crossingsJSON(o.Report.Crossings),
 			RunOnceShare: o.Report.RunOnceShare,
 			TurnArounds:  o.Report.TurnArounds,
+			Padding:      paddingToJSON(o.Report.Padding),
 		}
 	}
 	writeJSON(w, http.StatusOK, resp)

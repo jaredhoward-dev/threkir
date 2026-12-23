@@ -62,7 +62,7 @@ func strictAt(g *Graph, src int32, targetM float64) CycleResult {
 
 // checkPadded holds a padded loop to every rule, reading the graph rather than
 // anything the padding recorded.
-func checkPadded(t *testing.T, g *Graph, src int32, targetM float64, l *Loop, pad *Padding) {
+func checkPadded(t *testing.T, g *Graph, src int32, l *Loop, pad *Padding) {
 	t.Helper()
 	p := l.path
 	if p[0] != src || p[len(p)-1] != src {
@@ -109,8 +109,8 @@ func checkPadded(t *testing.T, g *Graph, src int32, targetM float64, l *Loop, pa
 	if crossings > strictMaxCrossings {
 		t.Errorf("crosses %d busy roads", crossings)
 	}
-	if math.Abs(total-targetM) > 0.15*targetM+1e-6 || math.Abs(total-l.DistanceM) > 1e-6 {
-		t.Errorf("%.1f m, recorded as %.1f, for a %.0f m ask", total, l.DistanceM, targetM)
+	if math.Abs(total-l.DistanceM) > 1e-6 {
+		t.Errorf("%.1f m, recorded as %.1f", total, l.DistanceM)
 	}
 	if once < 0.5*total-1e-6 {
 		t.Errorf("runs %.0f of %.0f m once", once, total)
@@ -121,18 +121,31 @@ func checkPadded(t *testing.T, g *Graph, src int32, targetM float64, l *Loop, pa
 }
 
 func TestPaddedLoopsKeepEveryRule(t *testing.T) {
-	padded, several, crossed := 0, 0, 0
+	padded, offered, several, crossed := 0, 0, 0, 0
 	for seed := range int64(1500) {
 		g, src, target, ok := quietAsk(seed, 4, 8, 3500)
 		if !ok {
 			continue
 		}
 		res := strictAt(g, src, target)
+		if o := res.QuietOffer; o != nil && o.Report.Padding != nil {
+			offered++
+			checkPadded(t, g, src, o.Loop, o.Report.Padding)
+			if o.Loop.DistanceM >= 0.85*target {
+				t.Errorf("offers %.0f m for a %.0f m ask, which it fits", o.Loop.DistanceM, target)
+			}
+			if t.Failed() {
+				t.Fatalf("seed %d, start %d, target %.0f: %v", seed, src, target, o.Loop.path)
+			}
+		}
 		if res.Strict == nil || res.Strict.Padding == nil {
 			continue
 		}
 		padded++
-		checkPadded(t, g, src, target, res.Best, res.Strict.Padding)
+		checkPadded(t, g, src, res.Best, res.Strict.Padding)
+		if math.Abs(res.Best.DistanceM-target) > 0.15*target {
+			t.Errorf("%.0f m is out of the band", res.Best.DistanceM)
+		}
 		if res.Strict.Padding.Spurs > 1 {
 			several++
 		}
@@ -146,8 +159,8 @@ func TestPaddedLoopsKeepEveryRule(t *testing.T) {
 			t.Fatalf("seed %d, start %d, target %.0f, padding %+v: %v", seed, src, target, *res.Strict.Padding, res.Best.path)
 		}
 	}
-	t.Logf("%d padded, %d with several spurs, %d crossing a busy road", padded, several, crossed)
-	if padded < 50 || several < 10 || crossed < 10 {
+	t.Logf("%d padded offers; %d padded, %d with several spurs, %d crossing a busy road", offered, padded, several, crossed)
+	if offered < 50 || padded < 50 || several < 10 || crossed < 10 {
 		t.Fatalf("fixture: %d padded, %d with several spurs, %d crossing", padded, several, crossed)
 	}
 }
@@ -361,6 +374,9 @@ func TestPaddingStopsAtHalfTheLoopRunTwice(t *testing.T) {
 	res := spurRing(290, 150, 290).SearchCycle(context.Background(), 40.0, -77.0, 2800, PrefQuietStrict)
 	if res.Strict != nil || res.StrictFallback != StrictDistance || res.QuietOffer == nil {
 		t.Fatalf("report = %+v reason = %q offer = %+v, want it unserved with an offer", res.Strict, res.StrictFallback, res.QuietOffer)
+	}
+	if o := res.QuietOffer; o.Report.RunOnceShare < 0.5 || o.Report.Padding == nil || o.Loop.DistanceM < 2300 {
+		t.Fatalf("offer = %.0f m, %+v, want it padded as far as the limit allows", o.Loop.DistanceM, o.Report)
 	}
 }
 

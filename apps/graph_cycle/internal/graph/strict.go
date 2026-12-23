@@ -361,19 +361,23 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 		strict.QuietNetwork = network
 		return strict
 	}
-	if padded, report := g.padLoops(diagnosis, candidates, targetM); padded != nil {
-		padded.share = g.preferredShare(padded, PrefQuietStrict)
+	fits, short := g.padLoops(diagnosis, candidates, targetM)
+	if fits != nil {
+		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
 		return CycleResult{
-			Best:           padded,
+			Best:           fits.Loop,
 			LargestClean:   selectLoops(candidates, targetM, PrefQuietStrict).LargestClean,
 			Applied:        PrefQuietStrict,
-			PreferredShare: padded.share,
-			Strict:         report,
+			PreferredShare: fits.Loop.share,
+			Strict:         fits.Report,
 			QuietNetwork:   network,
 		}
 	}
 	if l := largestCleanUnder(candidates, targetM); l != nil {
 		res.QuietOffer = &QuietOffer{Loop: l, Report: g.strictReport(l.path)}
+		if short != nil && short.Loop.DistanceM > padOfferGain*l.DistanceM {
+			res.QuietOffer = short
+		}
 	}
 	switch {
 	case !capped:

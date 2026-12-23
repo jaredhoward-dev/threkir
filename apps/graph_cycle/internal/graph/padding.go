@@ -22,6 +22,9 @@ const (
 	// padSpurScore is what one more turn-around costs a plan, in share run once,
 	// when choosing between padded loops.
 	padSpurScore = 0.01
+	// padOfferGain is how much longer padding must make the loop offered when
+	// nothing fits. Less is not worth a turn-around.
+	padOfferGain = 1.05
 
 	// Bounds on the work: loops padded per request, and per loop the branches
 	// off it, the dead ends tried in each, and the steps of the subset sum.
@@ -85,55 +88,55 @@ func (g *Graph) trimUTurns(path []int32) []int32 {
 	return out
 }
 
-// padLoops is the best strict loop made by adding spurs to one of the candidates
-// so that it lands within distanceBand of targetM, with its report, or nil. The
-// longest loops are tried first, as they need the least added.
-func (g *Graph) padLoops(ctx context.Context, candidates []*Loop, targetM float64) (*Loop, *StrictReport) {
-	var bases []*Loop
+// padLoops adds spurs to the candidates. fits is the best result within
+// distanceBand of targetM; when there is none, short is the longest below it.
+// The loops with the most street run once are tried first: that is what limits
+// how far a loop can be padded, and what is left of it in the end.
+func (g *Graph) padLoops(ctx context.Context, candidates []*Loop, targetM float64) (fits, short *QuietOffer) {
+	type base struct {
+		*Loop
+		once float64
+	}
+	var bases []base
 	for _, c := range candidates {
 		if c.AreaEfficiency < spurFloor {
 			continue
 		}
-		base := g.loopFromPath(g.trimUTurns(c.path))
-		if base == nil || base.AreaEfficiency < spurFloor || base.DistanceM >= targetM || inDistanceBand(base.DistanceM, targetM) {
+		l := g.loopFromPath(g.trimUTurns(c.path))
+		if l == nil || l.AreaEfficiency < spurFloor || l.DistanceM >= targetM || inDistanceBand(l.DistanceM, targetM) {
 			continue
 		}
-		if !slices.ContainsFunc(bases, func(b *Loop) bool { return slices.Equal(b.path, base.path) }) {
-			bases = append(bases, base)
+		if !slices.ContainsFunc(bases, func(b base) bool { return slices.Equal(b.path, l.path) }) {
+			bases = append(bases, base{l, g.strictReport(l.path).RunOnceShare * l.DistanceM})
 		}
 	}
-	slices.SortStableFunc(bases, func(a, b *Loop) int { return cmp.Compare(b.DistanceM, a.DistanceM) })
+	slices.SortStableFunc(bases, func(a, b base) int { return cmp.Compare(b.once, a.once) })
 
-	var best *Loop
-	var bestReport *StrictReport
 	bestScore := math.Inf(-1)
-	tried := 0
-	for _, base := range bases {
-		if tried == padMaxLoops || ctx.Err() != nil {
+	for _, b := range bases[:min(len(bases), padMaxLoops)] {
+		if ctx.Err() != nil {
 			break
 		}
-		once := g.strictReport(base.path).RunOnceShare * base.DistanceM
-		if once < padMinRunOnce*(1-distanceBand)*targetM {
-			continue
-		}
-		tried++
-		loop := g.padLoop(ctx, base, once, targetM)
+		loop := g.padLoop(ctx, b.Loop, b.once, targetM)
 		if loop == nil {
 			continue
 		}
 		report := g.strictReport(loop.path)
+		report.Padding = &Padding{Spurs: report.TurnArounds, RunTwiceM: loop.DistanceM * (1 - report.RunOnceShare) / 2}
+		if !inDistanceBand(loop.DistanceM, targetM) {
+			if short == nil || loop.DistanceM > short.Loop.DistanceM {
+				short = &QuietOffer{Loop: loop, Report: report}
+			}
+			continue
+		}
 		if score := report.RunOnceShare - padSpurScore*float64(report.TurnArounds); score > bestScore {
-			best, bestReport, bestScore = loop, report, score
+			fits, bestScore = &QuietOffer{Loop: loop, Report: report}, score
 		}
 	}
-	if best == nil {
-		return nil, nil
+	if fits != nil {
+		return fits, nil
 	}
-	bestReport.Padding = &Padding{
-		Spurs:     bestReport.TurnArounds,
-		RunTwiceM: best.DistanceM * (1 - bestReport.RunOnceShare) / 2,
-	}
-	return best, bestReport
+	return nil, short
 }
 
 // loopFromPath measures a closed path and counts its crossings, or is nil when
@@ -148,7 +151,7 @@ func (g *Graph) loopFromPath(path []int32) *Loop {
 }
 
 // padLoop adds to one loop the spurs that bring it nearest targetM, or returns
-// nil when none reach the band. once is the metres of base run only once, which
+// nil when it can take none. once is the metres of base run only once, which
 // spurs never change: they use no street the loop does.
 func (g *Graph) padLoop(ctx context.Context, base *Loop, once, targetM float64) *Loop {
 	room := math.Min((1+distanceBand)*targetM, once/padMinRunOnce) - base.DistanceM
@@ -179,7 +182,7 @@ func (g *Graph) padLoop(ctx context.Context, base *Loop, once, targetM float64) 
 		stubs[i] = s.culDeSacStub
 	}
 	loop := g.loopFromPath(spliceStubs(base.path, stubs))
-	if loop.crossings > strictMaxCrossings || !inDistanceBand(loop.DistanceM, targetM) || once < padMinRunOnce*loop.DistanceM {
+	if loop.crossings > strictMaxCrossings || loop.DistanceM > (1+distanceBand)*targetM || once < padMinRunOnce*loop.DistanceM {
 		return nil
 	}
 	return loop
