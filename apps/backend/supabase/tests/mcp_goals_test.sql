@@ -13,11 +13,14 @@
 --      same id with another change is refused.
 --   4. Each rule is refused under MCPV1: no request_id, no runner yes, an
 --      unknown field, a bad goal, a stale expected figure.
+--   4b. A goal title that mentions heart rate is read as null with
+--       title_withheld, refused on write, and its goal cannot be changed
+--       from Claude.
 --   5. Saves stop at 30 a UTC day.
 --   6. The flag off, or the session gone, refuses; neither `authenticated`
 --      nor `anon` can call either function.
 begin;
-select plan(30);
+select plan(34);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -130,6 +133,27 @@ select throws_ok($$ select mcp_set_goals('{"request_id":"req-weekly-001","runner
   'MCPV1', null, 'a weekly goal over 500 miles is refused');
 select throws_ok($$ select mcp_set_goals('{"request_id":"req-weekly-002","runner_agreed":true,"weekly_goal_m":50000}') $$,
   'MCPV1', null, 'a new weekly figure needs the figure Claude read');
+
+-- ── 4b. Titles that mention heart rate (migration 20280405100100) ──
+reset role;
+update user_settings
+   set prefs = jsonb_set(prefs, '{run_goals,hr}', '{"period":"week","title":"Keep HR under 150","run_count":3}')
+ where user_id = '3f000000-0000-4000-8000-0000000000a1';
+set local role mcp_connector;
+select is(mcp_get_goals() -> 'run_goals' -> 'hr', '{"period":"week","title":null,"title_withheld":true,"run_count":3}'::jsonb,
+  'a goal title that mentions heart rate is withheld whole and flagged');
+select is(mcp_get_goals() -> 'run_goals' -> 'g1', '{"period":"month","distance_m":150000}'::jsonb,
+  'other goals are returned as stored');
+select throws_ok($$ select mcp_set_goals('{"request_id":"req-hrtitle-01","runner_agreed":true,"run_goals":{"g4":{"period":"week","title":"Keep HR under 150","run_count":2}}}') $$,
+  'MCPV1', 'Goal "g4": a title may not mention heart rate; write the goal without it.',
+  'a title that mentions heart rate is refused, saying what to do');
+select throws_ok($$ select mcp_set_goals('{"request_id":"req-hrtitle-02","runner_agreed":true,"run_goals":{"hr":null}}') $$,
+  'MCPV1', 'Goal "hr" has a title a connected app cannot see, so it can only be changed or removed in the Threkir app.',
+  'a goal whose title is withheld is not changed or removed from Claude, so no undo would need the hidden title');
+reset role;
+update user_settings set prefs = prefs #- '{run_goals,hr}'
+ where user_id = '3f000000-0000-4000-8000-0000000000a1';
+set local role mcp_connector;
 
 -- ── 5. The daily cap ──
 -- Three saves spent the day's count so far (a repeat and a refusal spend
