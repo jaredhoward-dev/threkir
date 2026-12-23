@@ -759,7 +759,8 @@ export type NotificationKind =
 	| 'effort_back_on_board'
 	| 'race_starting_soon'
 	| 'race_start_moved'
-	| 'group_invite';
+	| 'group_invite'
+	| 'policy_notice';
 
 // `invite_token` is excluded from the base type because the column-
 // level grant lockdown (migrations 20260801_001 + 20260818_001 redo)

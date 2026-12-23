@@ -178,7 +178,11 @@ type fakeBackend struct {
 	lifecycleSent      map[string]bool // key "user_id|template" → already sent
 	lifecycleSentErr   error
 	recordLifecycleErr error
-	recordedLifecycle  []string // "user_id|template" recorded this run
+	recordedLifecycle  []string                     // "user_id|template" recorded this run
+	policyClaims       map[string]PolicyNoticeClaim // user_id → the one claim still to be taken
+	policyClaimErr     error
+	policyFinished     []string // "notice|user_id|outcome|code"
+	policyFinishErrs   int      // how many finish calls fail first
 
 	receiptSent      map[string]bool // key email_hash → already sent
 	receiptSentErr   error
@@ -559,6 +563,32 @@ func (f *fakeBackend) RecordLifecycleEmail(_ context.Context, userID, template s
 		f.lifecycleSent = map[string]bool{}
 	}
 	f.lifecycleSent[key] = true
+	return nil
+}
+
+// ClaimPolicyNoticeEmail hands a claim out once, as the RPC does.
+func (f *fakeBackend) ClaimPolicyNoticeEmail(_ context.Context, _, userID string) (PolicyNoticeClaim, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.policyClaimErr != nil {
+		return PolicyNoticeClaim{}, f.policyClaimErr
+	}
+	claim := f.policyClaims[userID]
+	delete(f.policyClaims, userID)
+	return claim, nil
+}
+
+func (f *fakeBackend) FinishPolicyNoticeEmail(ctx context.Context, noticeKey, userID, outcome, errCode string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if f.policyFinishErrs > 0 {
+		f.policyFinishErrs--
+		return errors.New("finish failed")
+	}
+	f.policyFinished = append(f.policyFinished, strings.Join([]string{noticeKey, userID, outcome, errCode}, "|"))
 	return nil
 }
 

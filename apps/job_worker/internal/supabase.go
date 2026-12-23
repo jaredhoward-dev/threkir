@@ -2248,6 +2248,31 @@ func (c *SupabaseClient) RecordLifecycleEmail(ctx context.Context, userID, templ
 	return err
 }
 
+// ClaimPolicyNoticeEmail takes the one send of a policy change notice to an
+// account, and answers with the address and language to use.
+func (c *SupabaseClient) ClaimPolicyNoticeEmail(ctx context.Context, noticeKey, userID string) (PolicyNoticeClaim, error) {
+	var claim PolicyNoticeClaim
+	err := c.rpc(ctx, "claim_policy_notice_email", map[string]string{
+		"p_notice_key": noticeKey,
+		"p_user_id":    userID,
+	}, &claim)
+	return claim, err
+}
+
+// FinishPolicyNoticeEmail records what became of a claimed notice email.
+// errCode is a short code, never the server's text, which can hold an address.
+func (c *SupabaseClient) FinishPolicyNoticeEmail(ctx context.Context, noticeKey, userID, outcome, errCode string) error {
+	params := map[string]any{
+		"p_notice_key": noticeKey,
+		"p_user_id":    userID,
+		"p_outcome":    outcome,
+	}
+	if errCode != "" {
+		params["p_error"] = errCode
+	}
+	return c.rpc(ctx, "finish_policy_notice_email", params, nil)
+}
+
 // AccountDeletionReceiptAlreadySent reports whether the account-deletion
 // receipt for this email hash has already been sent. The send-once guard for
 // the account_deleted template lives in the non-cascading

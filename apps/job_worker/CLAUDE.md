@@ -258,6 +258,10 @@ Function moves per
   itself the remaining bound on that endpoint (decisions § 708), and
   moving it to a `jobs` kind is a client-contract change, not a
   server-side one.
+- **`policy_notice` is the one `lifecycle_email` template that is at-most-once**
+  (`handler_policy_notice.go`, decisions § 3204). It claims the email through
+  `claim_policy_notice_email` before the send and returns nil after a refused
+  one, because the database's tick owns the retry. Don't give it a job retry.
 - A new **`NotificationKind`** (as opposed to a new `jobs.kind`) has its own
   three-file rule, because the notifications AFTER-INSERT triggers enqueue an
   email job **and** a push job for every kind with **no allowlist**. The

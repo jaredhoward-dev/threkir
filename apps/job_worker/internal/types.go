@@ -304,6 +304,18 @@ type LifecycleEmailPayload struct {
 	// Inline-address fields — set only for account_deleted (the user is gone).
 	Email  string `json:"email,omitempty"`
 	Locale string `json:"locale,omitempty"`
+	// NoticeKey names the notice of a policy_notice job (migration
+	// 20280410120200).
+	NoticeKey string `json:"notice_key,omitempty"`
+}
+
+// PolicyNoticeClaim is claim_policy_notice_email's answer. Send is false for
+// an email already dealt with, a paused notice or an account that cannot be
+// mailed, and nothing else is set then.
+type PolicyNoticeClaim struct {
+	Send   bool   `json:"send"`
+	Email  string `json:"email"`
+	Locale string `json:"locale"`
 }
 
 // SafetyEmailPayload is the payload for `kind='safety_email'` jobs

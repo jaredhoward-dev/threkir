@@ -190,6 +190,17 @@ test('groupNotifications: park course month-close notices never collapse', () =>
 	assert.equal(groups.length, 2);
 });
 
+test('groupNotifications: two policy notices never collapse', () => {
+	const groups = groupNotifications(
+		[
+			n({ id: 'pn1', kind: 'policy_notice', created_at: ago(1000) }),
+			n({ id: 'pn2', kind: 'policy_notice', created_at: ago(2000) }),
+		],
+		NOW,
+	);
+	assert.equal(groups.length, 2);
+});
+
 test('groupNotifications: two effort decisions on one run never collapse', () => {
 	const groups = groupNotifications(
 		[

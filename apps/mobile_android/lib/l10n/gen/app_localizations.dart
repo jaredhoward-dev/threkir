@@ -9607,6 +9607,18 @@ abstract class AppLocalizations {
   /// **'A refund we started couldn\'t be completed. The money is still with us and we\'ll arrange another way to return it.'**
   String get profileNotifRefundFailed;
 
+  /// Inbox line for a coming Privacy Policy change. A tap opens the policy section on the web.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'re changing our Privacy Policy on AI assistants you connect. Open this to read what changes.'**
+  String get profileNotifPolicyNotice;
+
+  /// Inbox line for a notification kind this version of the app does not know, with nobody behind it.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a new notification'**
+  String get profileNotifUnknown;
+
   /// Fallback notification text for unknown kinds
   ///
   /// In en, this message translates to:

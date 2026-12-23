@@ -6358,6 +6358,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.';
 
   @override
+  String get profileNotifPolicyNotice =>
+      'Wir ändern unsere Datenschutzerklärung zu KI-Assistenten, die du verbindest. Öffne dies, um zu lesen, was sich ändert.';
+
+  @override
+  String get profileNotifUnknown => 'Du hast eine neue Benachrichtigung';
+
+  @override
   String profileNotifGeneric(String name) {
     return '$name hat mit deiner Aktivität interagiert';
   }
