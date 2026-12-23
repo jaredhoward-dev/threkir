@@ -128,7 +128,7 @@ const METRIC_UNITS: Readonly<Record<string, string>> = {
   vert: 'metres climbed',
   duration: 'seconds',
   activity_count: 'activities',
-  streak_days: 'days in a row',
+  streak_days: 'days with an activity',
   park_courses: 'park courses',
   parks: 'parks',
 };

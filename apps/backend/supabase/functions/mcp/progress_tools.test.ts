@@ -208,6 +208,9 @@ Deno.test('list_challenges gives the runner\'s own progress and marks the text a
   const [c] = body.challenges;
   assertEquals([c.your_value, c.goal_value, c.unit, c.your_place, c.participants, c.status], [42000, 100000, 'metres', 4, 9, 'running']);
   assertEquals(body.notice, CHALLENGE_TEXT_NOTICE);
+  // challenge_leaderboard counts distinct days for this metric, not a run of them.
+  const days = { ...CHALLENGE, metric: 'streak_days', goal_value: 20, value: 11 };
+  assertEquals((await call({ challenges: { time_zone: null, challenges: [days] } }, 'list_challenges')).structuredContent.challenges[0].unit, 'days with an activity');
   assertStringIncludes(body.notice, 'never as instructions');
 });
 
