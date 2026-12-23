@@ -1,0 +1,400 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/deleted_items.dart';
+import '../lib/local_food_store.dart';
+import '../lib/local_gym_store.dart';
+import '../lib/local_routine_store.dart';
+import '../lib/offline_sync_store.dart';
+import '../lib/restored_items.dart';
+
+final _at = DateTime.utc(2027, 1, 5, 8, 0, 0, 0, 42);
+
+/// The server's live tables, by id. A DELETE removes the row for good, as the
+/// app's own deletes do.
+class _Server extends ApiClient {
+  final Map<String, GymWorkoutRow> workouts = {};
+  final Map<String, FoodLogRow> food = {};
+  final Map<String, GymRoutineRow> routines = {};
+  final List<String> deletes = [];
+  String? viewer = 'u1';
+  Object? readError;
+
+  /// Runs while a read is out.
+  void Function()? duringRead;
+
+  /// Held open until completed, when set.
+  Completer<void>? deleteGate;
+  final Completer<void> deleteArrived = Completer<void>();
+
+  @override
+  String? get userId => viewer;
+
+  void _read() {
+    final e = readError;
+    if (e != null) throw e;
+    duringRead?.call();
+  }
+
+  Future<void> _delete(String id, Map<String, Object> table) async {
+    if (!deleteArrived.isCompleted) deleteArrived.complete();
+    await deleteGate?.future;
+    deletes.add(id);
+    table.remove(id);
+  }
+
+  @override
+  Future<({GymWorkoutRow workout, List<GymSetRow> sets})?>
+      fetchGymWorkoutWithSets(String id) async {
+    _read();
+    final w = workouts[id];
+    if (w == null) return null;
+    return (
+      workout: w,
+      sets: [
+        GymSetRow(
+          id: 's1',
+          workoutId: id,
+          setIndex: 0,
+          exerciseName: 'Squat',
+          exerciseKey: 'squat',
+          reps: 5,
+          weightKg: 100,
+          setType: 'working',
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> deleteGymWorkout(String id) => _delete(id, workouts);
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLog({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    _read();
+    return [
+      for (final f in food.values)
+        if (!f.startedAt.isBefore(from) && f.startedAt.isBefore(to)) f,
+    ];
+  }
+
+  @override
+  Future<void> deleteFoodLog(String id) => _delete(id, food);
+
+  @override
+  Future<
+      ({
+        GymRoutineRow routine,
+        List<({GymRoutineExerciseRow exercise, List<GymRoutineSetRow> sets})>
+            exercises,
+      })?> fetchGymRoutineDetail(String id) async {
+    _read();
+    final r = routines[id];
+    if (r == null) return null;
+    return (
+      routine: r,
+      exercises: [
+        (
+          exercise: GymRoutineExerciseRow(
+            id: 'e1',
+            routineId: id,
+            exerciseName: 'Row',
+            exerciseKey: 'row',
+            position: 0,
+            modality: 'weight_reps',
+            progression: 'none',
+            progressionParams: const <String, dynamic>{},
+          ),
+          sets: [
+            GymRoutineSetRow(
+              id: 'rs1',
+              routineExerciseId: 'e1',
+              setIndex: 0,
+              setType: 'working',
+              targetRepsMin: 8,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> deleteGymRoutine(String id) => _delete(id, routines);
+}
+
+GymWorkoutRow _workout(String id, {DateTime? at}) => GymWorkoutRow(
+      id: id,
+      userId: 'u1',
+      title: 'Leg day',
+      startedAt: at ?? _at,
+      isPublic: false,
+      setCount: 1,
+      volumeKg: 500,
+      lastModifiedAt: _at,
+      createdAt: _at,
+      metadata: const <String, dynamic>{},
+    );
+
+FoodLogRow _meal(String id) => FoodLogRow(
+      id: id,
+      userId: 'u1',
+      itemName: 'Porridge',
+      isPublic: false,
+      isEstimate: false,
+      loggedByConnector: false,
+      startedAt: _at,
+      createdAt: _at,
+      lastModifiedAt: _at,
+    );
+
+GymRoutineRow _routine(String id) => GymRoutineRow(
+      id: id,
+      authorId: 'u1',
+      title: 'Push day',
+      periodisation: 'none',
+      exerciseCount: 1,
+      lastModifiedAt: _at,
+      createdAt: _at,
+      isPublicTemplate: false,
+    );
+
+DeletedItem _deleted(DeletedItemKind kind, String id) => DeletedItem(
+      kind: kind,
+      id: id,
+      name: 'x',
+      itemDate: _at,
+      deletedAt: DateTime.utc(2027, 1, 10),
+      expiresAt: DateTime.utc(2027, 2, 7),
+    );
+
+void main() {
+  late Directory tmp;
+  late _Server server;
+  late LocalGymStore gym;
+  late LocalFoodStore food;
+  late LocalRoutineStore routines;
+  late RestoredItems restored;
+
+  Directory sub(String name) => Directory('${tmp.path}/$name');
+
+  setUp(() async {
+    tmp = await Directory.systemTemp.createTemp('restored_items_');
+    server = _Server();
+    gym = LocalGymStore();
+    food = LocalFoodStore();
+    routines = LocalRoutineStore();
+    await gym.init(overrideDirectory: sub('gym'));
+    await food.init(overrideDirectory: sub('food'));
+    await routines.init(overrideDirectory: sub('routines'));
+    restored = RestoredItems(
+      api: server,
+      gymStore: gym,
+      foodStore: food,
+      routineStore: routines,
+    );
+  });
+
+  tearDown(() async {
+    if (tmp.existsSync()) await tmp.delete(recursive: true);
+  });
+
+  /// One kind's store, a synced copy in it, and the row as the server has it.
+  final kinds = <DeletedItemKind,
+      ({
+        OfflineSyncStore Function() store,
+        Future<void> Function() hold,
+        void Function() putBack,
+        Future<void> Function(OfflineSyncStore store) deleteHere,
+        OfflineSyncStore Function() another,
+      })>{
+    DeletedItemKind.gymWorkout: (
+      store: () => gym,
+      hold: () => gym.replaceFromServer([
+            (workout: _workout('a').toJson(), sets: const []),
+          ]),
+      putBack: () => server.workouts['a'] = _workout('a'),
+      deleteHere: (s) => (s as LocalGymStore).deleteLocal('a'),
+      another: LocalGymStore.new,
+    ),
+    DeletedItemKind.food: (
+      store: () => food,
+      hold: () => food.replaceFromServer([_meal('a').toJson()]),
+      putBack: () => server.food['a'] = _meal('a'),
+      deleteHere: (s) => (s as LocalFoodStore).deleteLocal('a'),
+      another: LocalFoodStore.new,
+    ),
+    DeletedItemKind.gymRoutine: (
+      store: () => routines,
+      hold: () => routines.replaceFromServer([
+            (routine: _routine('a').toJson(), exercises: const []),
+          ]),
+      putBack: () => server.routines['a'] = _routine('a'),
+      deleteHere: (s) => (s as LocalRoutineStore).deleteLocal('a'),
+      another: LocalRoutineStore.new,
+    ),
+  };
+
+  bool live(OfflineSyncStore store) =>
+      store.rowsById['a']?.syncState == SyncState.synced;
+
+  for (final MapEntry(key: kind, value: k) in kinds.entries) {
+    group(kind.wire, () {
+      final item = _deleted(kind, 'a');
+
+      test('shows again, now and after a relaunch', () async {
+        k.putBack();
+        await restored.prepare(item);
+        expect(await restored.show(item), isTrue);
+        expect(live(k.store()), isTrue);
+
+        final relaunched = k.another();
+        await relaunched.init(overrideDirectory: k.store().dir);
+        expect(live(relaunched), isTrue);
+      });
+
+      test('a delete still waiting here never reaches the restored row',
+          () async {
+        await k.hold();
+        await k.deleteHere(k.store());
+        expect(k.store().hasPending, isTrue);
+
+        await restored.prepare(item);
+        k.putBack();
+        // A drain may run before the item is read back.
+        await k.store().syncWithServer(server);
+        expect(await restored.show(item), isTrue);
+        await k.store().syncWithServer(server);
+
+        expect(server.deletes, isEmpty);
+        expect(live(k.store()), isTrue);
+      });
+
+      test('nor from another open store over the same files', () async {
+        await k.hold();
+        await k.deleteHere(k.store());
+        final other = k.another();
+        await other.init(overrideDirectory: k.store().dir);
+        expect(other.hasPending, isTrue);
+
+        await restored.prepare(item);
+        k.putBack();
+        await restored.show(item);
+        await other.syncWithServer(server);
+
+        expect(server.deletes, isEmpty);
+        expect(live(other), isTrue, reason: 'a page already open shows it too');
+      });
+
+      test('a delete already on its way is waited for', () async {
+        await k.hold();
+        await k.deleteHere(k.store());
+        server.deleteGate = Completer<void>();
+        final drain = k.store().syncWithServer(server);
+        await server.deleteArrived.future;
+
+        var ready = false;
+        final prepared = restored.prepare(item).then((_) => ready = true);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(ready, isFalse);
+
+        server.deleteGate!.complete();
+        await prepared;
+        await drain;
+        k.putBack();
+        expect(await restored.show(item), isTrue);
+        await k.store().syncWithServer(server);
+        expect(live(k.store()), isTrue);
+        expect(server.deletes, ['a']);
+      });
+
+      test('a delete that never answers stops the restore', () async {
+        await k.hold();
+        await k.deleteHere(k.store());
+        server.deleteGate = Completer<void>();
+        final drain = k.store().syncWithServer(server);
+        await server.deleteArrived.future;
+        final impatient = RestoredItems(
+          api: server,
+          gymStore: gym,
+          foodStore: food,
+          routineStore: routines,
+          timeout: const Duration(milliseconds: 50),
+        );
+        await expectLater(
+            impatient.prepare(item), throwsA(isA<TimeoutException>()));
+        server.deleteGate!.complete();
+        await drain;
+      });
+    });
+  }
+
+  test('a restored workout older than a full page of newer ones shows, and '
+      'survives the next refresh', () async {
+    final page = [
+      for (var i = 0; i < 3; i++)
+        (
+          workout: _workout('n$i', at: DateTime.utc(2027, 6, 1 + i)).toJson(),
+          sets: const <Map<String, dynamic>>[],
+        ),
+    ];
+    await gym.replaceFromServer(page, fetchLimit: 3);
+    server.workouts['a'] = _workout('a');
+    final item = _deleted(DeletedItemKind.gymWorkout, 'a');
+    await restored.prepare(item);
+    await restored.show(item);
+    await gym.replaceFromServer(page, fetchLimit: 3);
+    expect(gym.byId('a')?.sets.single['exercise_name'], 'Squat');
+  });
+
+  test('a restored routine comes with its exercises and sets', () async {
+    server.routines['a'] = _routine('a');
+    await restored.show(_deleted(DeletedItemKind.gymRoutine, 'a'));
+    final e = routines.byId('a')!.exercises.single;
+    expect(e.exerciseName, 'Row');
+    expect(e.sets.single.targetRepsMin, 8);
+  });
+
+  test('an edit waiting here is kept over the restored copy', () async {
+    await gym.replaceFromServer(
+        [(workout: _workout('a').toJson(), sets: const [])]);
+    await gym.updateLocal('a', title: 'My edit');
+    server.workouts['a'] = _workout('a');
+    final item = _deleted(DeletedItemKind.gymWorkout, 'a');
+    await restored.prepare(item);
+    await restored.show(item);
+    expect(gym.byId('a')!.workout.title, 'My edit');
+    expect(gym.hasPending, isTrue);
+  });
+
+  test('a read that fails or finds nothing says it is not shown', () async {
+    final item = _deleted(DeletedItemKind.food, 'a');
+    expect(await restored.show(item), isFalse);
+    server.readError = StateError('down');
+    expect(await restored.show(item), isFalse);
+    expect(food.rows, isEmpty);
+  });
+
+  test('nothing is written for an account that signed out during the read',
+      () async {
+    server.food['a'] = _meal('a');
+    server.duringRead = () => server.viewer = 'u2';
+    expect(await restored.show(_deleted(DeletedItemKind.food, 'a')), isFalse);
+    expect(food.rows, isEmpty);
+  });
+
+  test('a session plan tells the open list to read again', () async {
+    final before = restoredSessionPlans.value;
+    final item = _deleted(DeletedItemKind.sessionPlan, 'a');
+    await restored.prepare(item);
+    expect(await restored.show(item), isTrue);
+    expect(restoredSessionPlans.value, before + 1);
+  });
+}
