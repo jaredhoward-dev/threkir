@@ -763,6 +763,12 @@ class DonationFeedEntry {
   });
 }
 
+/// Whether [error] is the server refusing an RSVP because the occurrence was
+/// called off (`event_attendees_called_off_guard`, 20280331100000).
+bool isCalledOffRefusal(Object error) =>
+    error is PostgrestException &&
+    error.message == 'event_occurrence_called_off';
+
 /// All Supabase calls for the social layer. Instances are notifier-backed so
 /// the screens can subscribe to refresh events (joined a club, posted an
 /// update, RSVP'd) without threading callbacks. One instance per app.
@@ -2758,8 +2764,7 @@ class SocialService extends ChangeNotifier {
   }
 
   /// Whether [instance] has been called off. Throws on a failed read, for an
-  /// RSVP to an occurrence the page could not check: the server takes one for
-  /// a called-off occurrence, so only the client can refuse it.
+  /// RSVP to an occurrence the page could not check.
   Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async =>
       (await _readCancelledInstances(eventId)).contains(instance.toUtc());
 

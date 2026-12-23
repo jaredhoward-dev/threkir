@@ -1343,25 +1343,32 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
   /// is said to be so and nothing but a decline is sent (decisions § 3173).
   /// The page's own cancellations answer, read at the send because a reload
   /// can land while the course picker is open; when they could not be read it
-  /// asks again, and a check that fails throws like a failed write.
+  /// asks again, and a check that fails throws like a failed write. The server
+  /// refuses it too, for a run called off since (decisions § 3176).
   Future<void> _sendRsvp(EventView e, DateTime inst, String status,
       {String? courseId}) async {
-    if (status != 'declined' &&
+    var calledOff = status != 'declined' &&
         (_cancellationsKnown
             ? _cancelled.contains(inst.toUtc())
             : await widget.social
                 .isOccurrenceCalledOff(e.row.id, inst)
-                .timeout(kBackendLoadTimeout))) {
-      if (mounted) {
-        showTopBanner(
-          context,
-          AppLocalizations.of(context).eventOccurrenceCancelled,
-          duration: const Duration(seconds: 6),
-        );
+                .timeout(kBackendLoadTimeout));
+    if (!calledOff) {
+      try {
+        await widget.social
+            .rsvpEvent(e.row.id, status, inst, courseId: courseId);
+      } catch (err) {
+        if (!isCalledOffRefusal(err)) rethrow;
+        calledOff = true;
       }
-      return;
     }
-    await widget.social.rsvpEvent(e.row.id, status, inst, courseId: courseId);
+    if (calledOff && mounted) {
+      showTopBanner(
+        context,
+        AppLocalizations.of(context).eventOccurrenceCancelled,
+        duration: const Duration(seconds: 6),
+      );
+    }
   }
 
   Future<void> _rsvp(String status) async {

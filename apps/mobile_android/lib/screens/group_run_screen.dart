@@ -219,8 +219,15 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 .isOccurrenceCalledOff(e.row.id, e.nextInstanceStart)
                 .timeout(kBackendLoadTimeout);
         if (!calledOff) {
-          await widget.social.rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
-        } else if (mounted) {
+          try {
+            await widget.social
+                .rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
+          } catch (err) {
+            if (!isCalledOffRefusal(err)) rethrow;
+            calledOff = true;
+          }
+        }
+        if (calledOff && mounted) {
           showTopBanner(
             context,
             AppLocalizations.of(context).eventOccurrenceCancelled,
