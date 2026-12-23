@@ -6,6 +6,10 @@
 /// and `revokeGrant`): `GET` and `DELETE /auth/v1/user/oauth/grants`. The Dart
 /// SDK has no wrapper for them, so they go over HTTP with the session's token.
 ///
+/// How much each app may change is Threkir's own setting, not Auth's (issue
+/// #1684 P3.2): `list_connector_levels` and `set_connector_level`, which the
+/// database enforces.
+///
 /// Web twin: `apps/web/src/lib/components/ConnectedAppsCard.svelte`.
 library;
 
@@ -55,9 +59,76 @@ List<ConnectedApp> parseConnectedApps(Object? body) {
   return out;
 }
 
+/// How much a connected app may change, least first. The names are the
+/// server's values.
+enum ConnectorLevel { read, add, edit }
+
+/// Null for anything the server could send that this build does not know, so
+/// a new level is never shown as one of these.
+ConnectorLevel? parseConnectorLevel(Object? value) {
+  for (final level in ConnectorLevel.values) {
+    if (level.name == value) return level;
+  }
+  return null;
+}
+
+/// The first consent page that offered [ConnectorLevel.edit]; web's
+/// `EDIT_LEVEL_PAGE`. The server refuses it to an app approved before.
+const kEditLevelPage = 3;
+
+class ConnectorAccess {
+  const ConnectorAccess({
+    required this.level,
+    this.canEdit = false,
+    this.olderPage = false,
+  });
+
+  /// Null when the server's level is not one this build knows.
+  final ConnectorLevel? level;
+
+  final bool canEdit;
+
+  /// The app was approved on an earlier consent page, so it gets only what
+  /// that page listed (decisions § 3189).
+  final bool olderPage;
+}
+
+Map<String, ConnectorAccess> parseConnectorLevels(Object? body) {
+  if (body is! List) return const {};
+  final out = <String, ConnectorAccess>{};
+  for (final row in body) {
+    if (row is! Map) continue;
+    final id = row['client_id'];
+    if (id is! String || id.isEmpty) continue;
+    final page = row['page_version'];
+    out[id] = ConnectorAccess(
+      level: parseConnectorLevel(row['level']),
+      canEdit: page is int && page >= kEditLevelPage,
+      olderPage: row['page_is_current'] == false,
+    );
+  }
+  return out;
+}
+
 abstract class ConnectedAppsApi {
   Future<List<ConnectedApp>> list();
   Future<void> revoke(String clientId);
+
+  /// By client id. Throws [ConnectorLevelsUnavailable] while the feature is
+  /// off.
+  Future<Map<String, ConnectorAccess>> levels();
+
+  /// Returns the level now in force, which the server decides; null when it
+  /// is one this build does not know.
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level);
+}
+
+/// The levels are switched off (0A000), or this server has no such functions
+/// yet (PGRST202).
+class ConnectorLevelsUnavailable implements Exception {
+  const ConnectorLevelsUnavailable();
+  @override
+  String toString() => 'ConnectorLevelsUnavailable';
 }
 
 class ConnectedAppsException implements Exception {
@@ -65,6 +136,14 @@ class ConnectedAppsException implements Exception {
   final int status;
   @override
   String toString() => 'ConnectedAppsException($status)';
+}
+
+/// The server refused `edit` (55000): the app was approved on a consent page
+/// that did not offer it, so it has to be connected again first.
+class ConnectorReconnectRequired implements Exception {
+  const ConnectorReconnectRequired();
+  @override
+  String toString() => 'ConnectorReconnectRequired';
 }
 
 class SupabaseConnectedAppsApi implements ConnectedAppsApi {
@@ -129,5 +208,37 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
   Future<void> revoke(String clientId) async {
     final (status, _) = await _send('DELETE', _grants({'client_id': clientId}));
     if (status < 200 || status >= 300) throw ConnectedAppsException(status);
+  }
+
+  @override
+  Future<Map<String, ConnectorAccess>> levels() => _levelCall(() async {
+    final rows = await _client.rpc<Object?>(
+      'list_connector_levels',
+      params: const {},
+      get: true,
+    );
+    return parseConnectorLevels(rows);
+  });
+
+  @override
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level) =>
+      _levelCall(() async {
+        final now = await _client.rpc<Object?>(
+          'set_connector_level',
+          params: {'p_client_id': clientId, 'p_level': level.name},
+        );
+        return parseConnectorLevel(now);
+      });
+
+  Future<T> _levelCall<T>(Future<T> Function() call) async {
+    try {
+      return await call().timeout(timeout);
+    } on PostgrestException catch (e) {
+      if (e.code == '0A000' || e.code == 'PGRST202') {
+        throw const ConnectorLevelsUnavailable();
+      }
+      if (e.code == '55000') throw const ConnectorReconnectRequired();
+      rethrow;
+    }
   }
 }

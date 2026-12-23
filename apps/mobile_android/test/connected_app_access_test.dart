@@ -17,6 +17,13 @@ class _FakeApi implements ConnectedAppsApi {
   Future<List<ConnectedApp>> list() async => apps;
   @override
   Future<void> revoke(String clientId) async {}
+
+  @override
+  Future<Map<String, ConnectorAccess>> levels() async =>
+      throw const ConnectorLevelsUnavailable();
+  @override
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level) =>
+      throw const ConnectorLevelsUnavailable();
 }
 
 const _claude = ConnectedApp(clientId: 'c1', name: 'Claude', grantedAt: null);

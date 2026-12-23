@@ -28,6 +28,13 @@ class _FakeApi implements ConnectedAppsApi {
     if (e != null) throw e;
     revoked.add(clientId);
   }
+
+  @override
+  Future<Map<String, ConnectorAccess>> levels() async =>
+      throw const ConnectorLevelsUnavailable();
+  @override
+  Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level) =>
+      throw const ConnectorLevelsUnavailable();
 }
 
 final _claude = ConnectedApp(
