@@ -407,7 +407,7 @@ Three scenarios: the happy-path full pipeline (GPS feed → recorder → store �
 
 Stops short of driving the full `RunScreen` UI, which would need additional mocks for Pedometer / WakelockPlus / flutter_tts / flutter_local_notifications. The data pipeline is the regression target — UI mocking is documented as a follow-up below.
 
-### `apps/mobile_android/test/sync_service_test.dart` — 69 tests
+### `apps/mobile_android/test/sync_service_test.dart` — 70 tests
 
 Covers the `_trySync` loop on `SyncService` via the new `@visibleForTesting debugTrySync` hook. A `_FakeApiClient` subclasses `ApiClient` and overrides `userId`, `saveRunsBatch`, and `deleteRunById`; `LocalRunStore` runs against a real `tempDir` (same pattern as `local_run_store_test.dart`).
 
@@ -3667,6 +3667,6 @@ The dashboard's runs, the gym set history, the food log and the recap, run again
 
 The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, and the entry point under the switch (decisions § 3213). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
 
-### `packages/api_client/test/save_runs_batch_imports_test.dart` — 7 tests
+### `packages/api_client/test/save_runs_batch_imports_test.dart` — 9 tests
 
 Imports uploaded late are compared with the account, and wait when it cannot be read (decisions § 3211). `packages/core_models/test/run_import_test.dart` holds `runIsImport` to the live SQL of `private.run_is_import`.
