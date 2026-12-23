@@ -4134,7 +4134,13 @@ void main() {
                 reason: '$when: $key');
           }
 
-          final stop = find.byType(HoldToStopButton).hitTestable();
+          // The circle, not the whole button: over a wrapped caption the
+          // middle of the button is the gap between the two.
+          final stop = find
+              .descendant(
+                  of: find.byType(HoldToStopButton),
+                  matching: find.byType(Listener))
+              .hitTestable();
           expect(stop, findsOneWidget, reason: '$when: Stop takes a hold');
           expect(tester.getRect(stop).bottom,
               lessThanOrEqualTo(screen.height - bar),
