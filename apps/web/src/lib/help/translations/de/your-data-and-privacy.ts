@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Dadurch werden dein Konto, deine Läufe, Routen, Aufzeichnungen, Club-Mitgliedschaften und Einstellungen dauerhaft von unseren Servern entfernt. Auf einem Handy bleiben Läufe, die auf dem Gerät selbst gespeichert sind, dort, bis du dich als jemand anderes anmeldest oder die App entfernst.',
+					text: 'Dadurch werden dein Konto, deine Läufe, Routen, Aufzeichnungen, Club-Mitgliedschaften und Einstellungen dauerhaft von unseren Servern entfernt. Wenn du es in der Handy-App löschst, werden deine Läufe und Routen auch von diesem Handy entfernt, einschließlich noch nicht hochgeladener. Läufe, die nie zu diesem Konto gehört haben, bleiben dort.',
 				},
 				{
 					type: 'note',
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 		's3.b0.i0': '1ff19ec591d3e32c',
 		's3.b0.i1': '4875a916b34863e4',
 		's3.b0.i2': '830592d994cabb71',
-		's3.b1': '28c0738abf26e30b',
+		's3.b1': '681b3186030b78d0',
 		's3.b2': '4abf7820527a0449',
 	},
 };
