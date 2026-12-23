@@ -414,7 +414,7 @@ apps/job_worker/
 │   │   ├── server.go        # per-stream verify → flip that stream's pref off + insert suppression; fail-closed on bad/missing/cross-stream token
 │   │   └── server_test.go   # 13 tests: valid GET/POST / drip / cross-stream / RegisterRoutes / bad / missing / cross-user / no-secret 503 / no-address / 500
 │   ├── bouncehook/          # provider bounce/complaint webhook (POST /v1/email/bounce → email_suppressions)
-│   │   ├── server.go        # shared-secret + rate-limited; classify Resend/SES event → suppress hard bounce + complaint (soft bounce no-op)
+│   │   ├── server.go        # shared secret, only wrong guesses rate-limited; classify Resend/SES event → suppress hard bounce + complaint (soft bounce no-op)
 │   │   └── server_test.go   # 16 tests: resend/ses bounce+complaint / soft-bounce no-op / dedupe / 503 / 403 / 405 / 400 / 500 / classify branches
 │   ├── handler_strava_event.go   # kind='strava_event' fetch + insert + upload
 │   ├── handler_strava_event_test.go # 10 tests on the ingest dispatch
