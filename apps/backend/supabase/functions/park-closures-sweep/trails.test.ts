@@ -226,6 +226,44 @@ Deno.test('synthetic: a list that shares one plural names each trail in it', () 
   assertEquals(s('Compton Peak Trail'), 'none');
 });
 
+Deno.test('synthetic: a list under a lead-in, and a headline that is only a name, carry the closure', () => {
+  const list = '<p>The following trails are closed:</p><ul><li>Fox Hollow Trail</li><li>Snead Farm Trail</li></ul><p>Cedar Run Trail has fine views.</p>';
+  assertEquals(outcome('Current conditions', list, 'Fox Hollow Trail'), 'closed');
+  assertEquals(outcome('Current conditions', list, 'Snead Farm Trail'), 'closed');
+  assertEquals(outcome('Current conditions', list, 'Cedar Run Trail'), 'none');
+  assertEquals(outcome('Trail closures', 'The following trails are open:\nFox Hollow Trail', 'Fox Hollow Trail'), 'none');
+  for (const text of ['Trail is closed until further notice.', 'Trail closed due to storm damage.', 'Storm damage. The trail is closed.']) {
+    assertEquals(outcome('Fox Hollow Trail', text, 'Fox Hollow Trail'), 'closed', text);
+  }
+  assertEquals(
+    outcome('Fox Hollow Trail', 'Trees are down on the Snead Farm Trail. The trail is closed.', 'Fox Hollow Trail'),
+    'none',
+  );
+});
+
+Deno.test('synthetic: Mt and Mount, St and Saint are one word; a street is not a saint', () => {
+  assertEquals(outcome('Mt. Sterling Trail closed', '', 'Mount Sterling Trail'), 'closed');
+  assertEquals(outcome('Mount Sterling Trail closed', '', 'Mt Sterling Trail'), 'closed');
+  assertEquals(outcome('Saint Mary Falls Trail closed', '', 'St. Mary Falls Trail'), 'closed');
+  assertEquals(trailPhrases('Main St'), null);
+});
+
+Deno.test('synthetic: a closure that is over, or of the parking, is not a closure of the trail', () => {
+  const name = 'Fox Hollow Trail';
+  for (const text of [
+    'The Fox Hollow Trail is no longer closed.',
+    'The Fox Hollow Trail is not closed.',
+    'The Fox Hollow Trail closure has been lifted.',
+    'The Fox Hollow Trail was closed last week but has reopened.',
+    'Parking for the Fox Hollow Trail is closed.',
+  ]) assertEquals(outcome('Trail update', text, name), 'none', text);
+  for (const text of [
+    'The Fox Hollow Trail is closed until the closure is lifted.',
+    'The Fox Hollow Trail is closed but the parking lot is open.',
+    'The Fox Hollow Trail is not open.',
+  ]) assert(outcome('Trail update', text, name) !== 'none', text);
+});
+
 Deno.test('synthetic: an Information alert flags a walked trail only when it closes it', () => {
   const alert = (description: string): NpsAlert => ({
     id: 'S', parkCode: 'shen', title: 'Trail news', description, category: 'Information', url: null,

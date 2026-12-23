@@ -2862,7 +2862,10 @@ decisions § 3144).
   Each place the alert writes the name is read on its own. A trail offered as
   the way round, said to be open, or only locating something ("the junction
   with the Huskey Gap Trail"), a closure to cars, bikes, stock or camping, and
-  a parking lot or campground of the same name flag nothing. "Ridge Trail" is
+  a parking lot or campground of the same name flag nothing, nor does a closure
+  said to be over ("no longer closed", "has reopened", "has been lifted"). A
+  list under "The following trails are closed:" and a headline that is only a
+  trail's name both carry the closure, and Mt/Mount and St/Saint are one word. "Ridge Trail" is
   not found inside "Blue Ridge Trail", and a name of generic words only ("Loop
   Trail", "Main Trail", "Orange Trail") never matches. The flag keeps the
   trail and the sentence that matched (`matched_trail`, `matched_text`), which

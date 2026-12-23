@@ -39,7 +39,7 @@ const PLURAL_KIND = words('trails paths loops roads');
 const GENERIC = words(`main nature hiking hike bike bicycle biking cycling horse bridle equestrian carriage multi multiuse
   use shared paved unpaved single access service fire firelane forest campground parking lot pedestrian cyclist temporary
   extended short long exercise fitness history interpretive accessible walking entrance visitor center the a of and to at
-  upper lower north south east west northern southern eastern western inner outer old new red orange yellow green blue
+  saint upper lower north south east west northern southern eastern western inner outer old new red orange yellow green blue
   purple white black brown pink gold gray grey silver st nd rd th k ext extension alternate alternative`);
 
 /// Landforms: enough to name a trail when it is the whole name, not enough
@@ -75,12 +75,20 @@ interface Word {
 const fold = (raw: string) => raw.normalize('NFKD').replace(/[\u0300-\u036f'\u2019]/g, '').toLowerCase();
 
 function wordsOf(text: string): Word[] {
-  return [...text.matchAll(/[\p{L}\p{N}\p{M}]+(?:['\u2019]\p{L}+)*/gu)].map((m) => ({
+  const out = [...text.matchAll(/[\p{L}\p{N}\p{M}]+(?:['\u2019]\p{L}+)*/gu)].map((m) => ({
     w: fold(m[0]),
     start: m.index,
     end: m.index + m[0].length,
     capital: /^[\p{Lu}\p{N}]/u.test(m[0]),
   }));
+  // "Mt. Sterling" and "St. Mary" are written out as often as not. "Main St"
+  // is a street: only an St in front of a name is a saint.
+  for (const [i, word] of out.entries()) {
+    if (!word.capital || !out[i + 1]?.capital) continue;
+    if (word.w === 'mt') word.w = 'mount';
+    else if (word.w === 'st') word.w = 'saint';
+  }
+  return out;
 }
 
 interface Phrase {
@@ -156,6 +164,9 @@ const NOT_ON_FOOT = [
   /\bclosed (?:only )?to (?:all )?(?:through )?(?:camping|vehic\w+|motor\w*|cars?|traffic|bicycl\w+|bik\w+|cyclists?|horses?|equestrians?|stock|dogs?|pets?|overnight|parking)\b(?!.*\b(?:pedestrian|hiker|foot|visitor))/gi,
 ];
 const CUES: Array<[CueKind, RegExp]> = [
+  // A closure said to be over, unless the sentence waits for it to be.
+  ['open', /\b(?:no longer|not|never) (?:currently |now )?(?:closed|blocked|inaccessible|off[- ]limits)\b/gi],
+  ['open', /(?<!\b(?:until|once|when|after|if|unless)\b[^,.]*)\bclosures? (?:has|have|was|were|is|are) (?:now |since |been )*(?:lifted|ended|over|removed|rescinded|cancell?ed)\b/gi],
   ['closed', /\bnot (?:be |yet )?(?:re-?)?(?:open|accessible|passable)\b/gi],
   ['closed', /\b(?:closed|closes|closing|closures?|close(?! to)|inaccessible|off[- ]limits|no (?:\w+ )?access|blocked|(?:cannot|can't) be (?:hiked|accessed|used|completed)|avoid|do not (?:use|hike|enter|attempt))\b/gi],
   ['closed', /\b(?:reroute[ds]?|rerouting|detour(?:s|ed)?(?! (?:onto|via|to|using|along)\b))\b/gi],
@@ -187,6 +198,10 @@ const WAY_ROUND = new RegExp(
   String.raw`\b(?:use|take|follow|try|consider|via|detour(?:s|ed)? (?:onto|via|to|using|along)|(?:still|can) access)\s+${LISTED}`,
   'iu',
 );
+/// "Parking for the Fox Hollow Trail": the closure is of the parking.
+const FACILITY_FOR = /\b(?:parking(?: (?:lot|area)s?)?|lots?|trailheads?|restrooms?|campgrounds?|campsites?|shelters?|shuttles?) for (?:the )?$/i;
+/// "was closed last week but has reopened": the next clause ends the closure.
+const REOPENED_SINCE = /^,?\s+(?:but|however,?|though|although)\s+(?:(?:it|they)\s+)?(?:(?:has|have|is|are|was|were)\s+)?(?:now\s+|since\s+|been\s+)*re-?opened\b(?! (?:to|for|partial))/i;
 const NOT_THIS_WAY = /\b(?:not|avoid|never|n't)\s+(?:\w+\s+)?(?:the\s+)?$/i;
 const PLACED_BY =
   /(?:\b(?:north|south|east|west) of [^,.]*|\b(?:near|between|from|until|toward|towards|off|above|below|past|beyond|(?<!\bclosures? )at|(?<!(?:access|damage|repairs|improvements|closures?) )to)\s+(?:just\s+)?(?:the\s+)?|\bbetween (?:(?! and ).)+ and (?:the )?|\b(?:junctions?|intersection) (?:with|of) (?:(?!\b(?:is|are|will)\b)[^,.])*)$/i;
@@ -273,7 +288,8 @@ function read(sentence: string, start: number, end: number, headline: boolean): 
   const lead = sentence.slice(from, start);
   const rest = sentence.slice(end, to);
   if (WAY_ROUND.test(lead) && !/\b(?:not|avoid|never|n't)\b[^,]*$/i.test(lead)) return 'not';
-  if (PLACED_BY.test(lead)) return 'not';
+  if (PLACED_BY.test(lead) || FACILITY_FOR.test(lead)) return 'not';
+  if (REOPENED_SINCE.test(sentence.slice(to))) return 'not';
 
   const masked = lead + ' '.repeat(end - start) + rest;
   const cues = cuesOf(masked).map((c) => ({ ...c, start: c.start + from, end: c.end + from }));
@@ -309,7 +325,30 @@ function excerpt(sentence: string, start: number): string {
   return sentence.slice(from, from + EVIDENCE_MAX).trim();
 }
 
-const SUBJECTLESS = /^(?:(?:temporarily|partially|currently) )?(?:closed|open)\b|^(?:the|this) trail (?:is|will be|remains)\b/i;
+const SUBJECTLESS = /^(?:(?:temporarily|partially|currently) )?(?:closed|open)\b|^(?:(?:the|this) )?trail (?:(?:is|will be|remains) |(?:temporarily |currently )?(?:closed|open)\b)/i;
+/// How many sentences down a headline that is only a name is still the subject.
+const SUBJECT_REACH = 3;
+/// A longer line under a "following trails are closed:" is a sentence of its own.
+const ITEM_WORDS = 12;
+
+/// "The following trails are closed:" and the lines listed under it, each
+/// joined to the lead-in so it is read with the verb it was written with.
+function joinLists(all: string[]): string[] {
+  let lead: string | null = null;
+  return all.map((s) => {
+    const cued = cuesOf(s).length > 0;
+    if (/:$/.test(s)) {
+      lead = cued && /\b(?:following|these|trails?|closures?)\b/i.test(s) ? s : null;
+      return s;
+    }
+    if (lead === null || cued) return s;
+    if (/[.!?]$/.test(s) || wordsOf(s).length > ITEM_WORDS) {
+      lead = null;
+      return s;
+    }
+    return `${lead} ${s}`;
+  });
+}
 
 /// The strongest hit among a course's trails: a closure over an unclear one,
 /// then the first in the alert. One trail stated both shut whole and shut in
@@ -318,10 +357,19 @@ const SUBJECTLESS = /^(?:(?:temporarily|partially|currently) )?(?:closed|open)\b
 export function matchTrails(title: string, description: string, trailNames: readonly string[]): TrailHit | null {
   const names = trailNames.map(trailPhrases).filter((n): n is TrailName => n !== null);
   if (names.length === 0) return null;
-  const all = sentences(title, description);
+  const all = joinLists(sentences(title, description));
   const headline = cuesOf(all[0] ?? '').some((c) => c.kind === 'closed');
   // "Ira Trail" over "Closed until further notice.": the title is the subject.
-  if (all.length > 1 && cuesOf(all[0]).length === 0 && SUBJECTLESS.test(all[1])) all.splice(0, 2, `${all[0]}: ${all[1]}`);
+  // Not past a sentence naming another trail, which "the trail" would then mean.
+  if (all.length > 1 && cuesOf(all[0]).length === 0) {
+    const at = all.findIndex((s, i) => i > 0 && i <= SUBJECT_REACH && SUBJECTLESS.test(s));
+    const between = all.slice(1, Math.max(1, at));
+    if (at > 0 && !between.some((s) => wordsOf(s).some((w) => w.capital && KIND.has(w.w)))) {
+      const joined = `${all[0]}: ${all[at]}`;
+      all.splice(at, 1);
+      all[0] = joined;
+    }
+  }
   const parsed = all.map((s) => ({ s, ws: wordsOf(s) }));
   let best: TrailHit | null = null;
   for (const name of names) {
