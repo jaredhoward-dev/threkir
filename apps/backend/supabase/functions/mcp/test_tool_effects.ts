@@ -58,6 +58,11 @@ export const TOOL_EFFECTS: Readonly<Record<string, ToolEffect>> = {
   draft_plan_change: { does: 'change', repeatable: false },
   // Drops the whole-plan draft already waiting in the app.
   draft_training_plan: { does: 'change', repeatable: true },
+  end_training_plan: { does: 'change', repeatable: true },
+  mark_planned_workout: { does: 'change', repeatable: true },
+  pause_training_plan: { does: 'change', repeatable: true },
+  rename_training_plan: { does: 'change', repeatable: true },
+  resume_training_plan: { does: 'change', repeatable: true },
   save_plan_change: { does: 'change', repeatable: true },
   set_goals: { does: 'change', repeatable: true },
   undo_plan_change: { does: 'change', repeatable: true },

@@ -288,6 +288,17 @@ On mobile a refresh never takes a plan or workout off the screen. Plan detail an
 
 Pausing sets `status = 'paused'`; a trigger stamps `training_plans.paused_at`. Resuming goes through `resume_training_plan`, and when the pause spanned whole plan weeks the clients offer to move every week after the one the runner paused in back by those weeks (`resumeShift`, the `plan_resume` pair), so they come back as upcoming rather than missed. Whole weeks from the week after the pause, because those weeks hold no history and a 7-day step keeps each workout inside its week's window, which both clients derive from `start_date + 7 * week_index`; the pause week and week 0 never move. The confirm names the plan's new end date, and the overlap check covers it.
 
+### From a connected app
+
+Behind `mcp_plan_upkeep` (issue #1684 P5.2, decisions § 3219; `mcp/plan_upkeep_tools.ts`, migration `20280428100000`) a connected app can mark a planned workout done or not done and pause, resume, rename or end the runner's own active or paused plan. Each function writes the columns the app's button writes, so badges, `paused_at`, refused run links and notifications follow from the same triggers. Differences from the buttons are refusals, never other writes:
+
+- **Done / not done:** unlinking a recorded run needs `confirmed`, as the app's dialog asks, and so does marking a skipped workout done, which clears the skip. A rest day has nothing to mark. A workout done with an activity connected apps cannot read is changed only in the app. Undo: mark it back; an unlinked run is linked again only in the app.
+- **Pause / resume:** only an active plan is paused. Resuming applies the shift the app offers, worked out in the database by `private.plan_resume_shift` (the third copy of `resumeShift`), and only once the caller sends the end date it gives. Undo: resume or pause; weeks that moved stay moved.
+- **Rename:** the caller sends the current name, so a name changed on the phone is not overwritten. A name that mentions heart rate is neither set nor replaced. Undo: rename it back.
+- **End:** `completed` as Finish plan (active, last day passed) or `abandoned` as Abandon plan. No undo; the runner restarts it as a new copy.
+
+A coach's plan follows the same rule as in the app: the runner does all of this without the coach, and the coach is not notified. Changing the workouts themselves goes to the coach (`draft_plan_change`). A coach's connected app cannot reach an athlete's plan.
+
 ## Picking a plan back up after a break
 
 Issue #1186, decisions § 2128. A runner who stops for a week or more inside an active plan is offered one calm card — **Coming back after a break** — on Home and on the plan (web `PlanBreakCard.svelte` on `/dashboard` and `/plans/[id]`; mobile `widgets/plan_break_card.dart` on the dashboard and plan detail). Owner only: a coach reading an athlete's plan never sees it, and a paused plan never shows it (resuming already moves its weeks back).

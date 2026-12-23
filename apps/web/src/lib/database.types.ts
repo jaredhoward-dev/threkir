@@ -10135,6 +10135,10 @@ export type Database = {
         }
         Returns: Json
       }
+      mcp_end_training_plan: {
+        Args: { p_end_as: string; p_plan_id: string }
+        Returns: Json
+      }
       mcp_get_goals: { Args: never; Returns: Json }
       mcp_gym_routines: {
         Args: never
@@ -10208,6 +10212,10 @@ export type Database = {
           started_at: string
         }[]
       }
+      mcp_mark_planned_workout: {
+        Args: { p_confirmed?: boolean; p_done: boolean; p_workout_id: string }
+        Returns: Json
+      }
       mcp_marked_done_workouts: {
         Args: { p_from: string; p_to: string }
         Returns: {
@@ -10217,6 +10225,7 @@ export type Database = {
         }[]
       }
       mcp_nutrition_targets: { Args: { p_day: string }; Returns: Json }
+      mcp_pause_training_plan: { Args: { p_plan_id: string }; Returns: Json }
       mcp_personal_records: {
         Args: never
         Returns: {
@@ -10266,6 +10275,14 @@ export type Database = {
       mcp_record_tool_call: {
         Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
         Returns: undefined
+      }
+      mcp_rename_training_plan: {
+        Args: { p_current_name: string; p_new_name: string; p_plan_id: string }
+        Returns: Json
+      }
+      mcp_resume_training_plan: {
+        Args: { p_new_end_date?: string; p_plan_id: string }
+        Returns: Json
       }
       mcp_run_laps: {
         Args: { p_run_id: string }

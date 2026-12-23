@@ -88,9 +88,14 @@ const WRITE_TOOLS = [
   'discard_training_plan_draft',
   'draft_plan_change',
   'draft_training_plan',
+  'end_training_plan',
   'log_food',
   'log_gym_workout',
   'log_manual_run',
+  'mark_planned_workout',
+  'pause_training_plan',
+  'rename_training_plan',
+  'resume_training_plan',
   'save_plan_change',
   'set_goals',
   'undo_gym_workout',
@@ -561,6 +566,58 @@ Deno.test({
       assertEquals((await workouts()).find((x) => x.workout_id === w.workout_id)?.status, 'skipped');
       ok(await runnerMcp.call('undo_plan_change', { change_id: saved.change_id }), 'undo_plan_change');
       assertEquals(await workouts(), before, 'the undo puts the plan back');
+    });
+
+    await t.step('a workout is ticked, and a plan paused, resumed, renamed and ended', async () => {
+      // A plan of the athlete's own, long past, so no seeded plan is touched;
+      // read back through the app's session, which spends no tool call.
+      // deno-lint-ignore no-explicit-any
+      const app = async (path: string, row?: Record<string, unknown>): Promise<any> => {
+        const res = await rest(alex.token, `/rest/v1/${path}`, row && {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', prefer: 'return=representation' },
+          body: JSON.stringify(row),
+        });
+        assertEquals(res.status, row ? 201 : 200, path);
+        return (await res.json())[0];
+      };
+      const { id: plan_id } = await app('training_plans', {
+        user_id: alex.userId,
+        name: 'Connector e2e',
+        goal_event: 'distance_5k',
+        goal_distance_m: 5000,
+        start_date: '2019-01-07',
+        end_date: '2019-02-17',
+      });
+      try {
+        const week = await app('plan_weeks', { plan_id, week_index: 0 });
+        const { id: workout_id } = await app('plan_workouts', {
+          week_id: week.id,
+          scheduled_date: '2019-01-08',
+          kind: 'easy',
+          target_distance_m: 5000,
+        });
+        const mark = { workout_id, done: true };
+        refused(await runnerMcp.call('mark_planned_workout', mark), "mark_planned_workout by the athlete's coach");
+        const done = ok(await alexMcp.call('mark_planned_workout', mark), 'mark_planned_workout');
+        const again = ok(await alexMcp.call('mark_planned_workout', mark), 'mark_planned_workout repeated');
+        assertEquals([done.changed, again.changed], [true, false], 'a repeat changes nothing');
+        const row = await app(`plan_workouts?select=manually_completed,completed_run_id&id=eq.${workout_id}`);
+        assertEquals(row, { manually_completed: true, completed_run_id: null }, 'the app reads the tick');
+
+        assertEquals(ok(await alexMcp.call('pause_training_plan', { plan_id }), 'pause_training_plan').status, 'paused');
+        const resumed = ok(await alexMcp.call('resume_training_plan', { plan_id }), 'resume_training_plan');
+        assertEquals([resumed.status, resumed.weeks_moved], ['active', 0], 'resumed the same day, no dates move');
+        const rename = { plan_id, current_name: 'Connector e2e', new_name: 'Connector e2e renamed' };
+        assertEquals(ok(await alexMcp.call('rename_training_plan', rename), 'rename_training_plan').previous_name, 'Connector e2e');
+        ok(await alexMcp.call('end_training_plan', { plan_id, end_as: 'completed' }), 'end_training_plan');
+        refused(await alexMcp.call('end_training_plan', { plan_id, end_as: 'abandoned' }), 'end_training_plan on an ended plan');
+        const plan = await app(`training_plans?select=name,status&id=eq.${plan_id}`);
+        assertEquals(plan, { name: 'Connector e2e renamed', status: 'completed' }, 'the app reads the new name and the end');
+      } finally {
+        const gone = await rest(alex.token, `/rest/v1/training_plans?id=eq.${plan_id}`, { method: 'DELETE' });
+        await gone.body?.cancel();
+      }
     });
 
     await t.step('every read tool answers, and a coach reads only their own data', async () => {
