@@ -24,7 +24,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMenuRow, AppTheme, MapControlSeat;
+    show AppMenuRow, AppSearchField, AppTheme, MapBarTitle, MapControlSeat;
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgrestException;
 
@@ -94,6 +94,11 @@ Future<String> _stubElev(Uri url) async {
     'elevation': [for (final _ in lats) 400.0],
   });
 }
+
+String _places(List<String> names) => jsonEncode([
+      for (final n in names)
+        {'display_name': n, 'lat': '51.38', 'lon': '-2.36'},
+    ]);
 
 Future<String> _stubGeocoding(Uri url) async {
   // Return a single canned result.
@@ -211,13 +216,111 @@ void main() {
     expect(tester.widget<TextButton>(save).onPressed, isNull);
   });
 
-  testWidgets('AppBar hosts the place-search field; the map, the round locate',
+  testWidgets('the bar names the page; the place search is over the map',
       (tester) async {
     final store = await _store();
     await _pumpScreen(tester, store);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(AppBar),
+            matching: find.widgetWithText(MapBarTitle, 'Build a route')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(AppBar), matching: find.byType(TextField)),
+        findsNothing);
+    expect(find.byType(AppSearchField), findsOneWidget);
     expect(find.text('Search places…'), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsOneWidget);
+  });
+
+  group('place search', () {
+    Future<void> pumpSearch(
+        WidgetTester tester, Future<String> Function(Uri) geocode) async {
+      final store = (await tester.runAsync(_store))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RouteBuilderScreen(
+            apiClient: ApiClient(),
+            routeStore: store,
+            initialCenter: const LatLng(51.5074, -0.1278),
+            osrmFetcher: _stubOsrm,
+            elevationFetcher: _stubElev,
+            geocodingFetcher: geocode,
+            locateFn: _stubLocate,
+            snapAvailableOverride: true,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(Duration.zero);
+    }
+
+    Future<void> type(WidgetTester tester, String text) async {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+    }
+
+    testWidgets('a pick flies the map there, empties the field and closes '
+        'the results', (tester) async {
+      await pumpSearch(tester, (_) async => _places(['Bath Abbey']));
+      await type(tester, 'bath');
+      final row = find.widgetWithText(ListTile, 'Bath Abbey');
+      expect(row, findsOneWidget);
+      expect(tester.getRect(row).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(TextField)).bottom));
+      await tester.tap(row);
+      await tester.pump();
+      final camera = tester
+          .widget<FlutterMap>(find.byType(FlutterMap))
+          .mapController!
+          .camera;
+      expect(camera.center.latitude, closeTo(51.38, 1e-3));
+      expect(camera.center.longitude, closeTo(-2.36, 1e-3));
+      expect(row, findsNothing);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty);
+    });
+
+    testWidgets('the clear button empties the field, and an answer still on '
+        'its way does not reopen the results', (tester) async {
+      final answer = Completer<String>();
+      await pumpSearch(tester, (_) => answer.future);
+      await type(tester, 'bath');
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pump();
+      answer.complete(_places(['Bath Abbey']));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Bath Abbey'), findsNothing);
+      expect(find.text('bath'), findsNothing);
+    });
+
+    testWidgets('over the keyboard the last result scrolls into view above '
+        'the panel', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final names = [for (var i = 1; i <= 8; i++) 'Place $i'];
+      await pumpSearch(tester, (_) async => _places(names));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      await tester.pump();
+      await tester.pump();
+      await type(tester, 'place');
+      await tester.drag(
+          find.widgetWithText(ListTile, 'Place 1'), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final last = tester.getRect(find.widgetWithText(ListTile, 'Place 8'));
+      expect(
+          last.bottom,
+          lessThanOrEqualTo(tester
+                  .getRect(find.byKey(const ValueKey('map-first-panel')))
+                  .top +
+              0.5));
+    });
   });
 
   testWidgets('the shared control stack: the zoom pair zooms, the map is '
@@ -572,7 +675,7 @@ void main() {
       });
 
       testWidgets('${scale}x: the toolbar keeps two icon slots beside Save, '
-          'so the search field gets the rest', (tester) async {
+          'so the page name gets the rest', (tester) async {
         await pumpPhone(tester, scale);
         // Undo + the overflow menu; Generate loop, Route points and Clear fold.
         expect(toolbarSlots(), findsNWidgets(2));
@@ -581,11 +684,12 @@ void main() {
         // The title takes what the toolbar leaves: 72 dp before it, 16 after
         // the actions (AppBarActions' derivation).
         final save = tester.getRect(find.widgetWithText(TextButton, 'Save'));
-        final field = tester.getRect(find.byType(TextField));
+        final title = tester.getRect(find.byType(MapBarTitle));
         expect(find.byType(BackButton), findsOneWidget);
-        expect(field.width, greaterThan(0));
-        expect(field.width,
-            closeTo(screen.width - 72 - 2 * 48 - save.width - 16, 1.0));
+        expect(title.left, closeTo(72, 1));
+        expect(title.width, greaterThan(0));
+        expect(title.right,
+            lessThanOrEqualTo(screen.width - 2 * 48 - save.width - 16 + 1));
         expect(save.right, lessThanOrEqualTo(screen.width));
       });
     }
@@ -610,13 +714,17 @@ void main() {
       await pumpPhone(tester, 1);
       final zoomOut =
           tester.getRect(find.byKey(const ValueKey('route-builder-zoom-out')));
-      final modeRow = [
-        tester.getRect(find.byKey(const Key('route-builder-draw-toggle'))).top,
-        tester
-            .getRect(find.byWidgetPredicate(
-                (w) => w.runtimeType.toString() == '_ModeToggle'))
-            .top,
-      ].reduce(math.min);
+      final modeRow = tester
+          .getRect(find.byWidgetPredicate(
+              (w) => w.runtimeType.toString() == '_ModeToggle'))
+          .top;
+      final draw =
+          tester.getRect(find.byKey(const Key('route-builder-draw-toggle')));
+      final locate =
+          tester.getRect(find.byKey(const ValueKey('route-builder-locate')));
+      expect(screen.width - draw.right, closeTo(MapControlSeat.end, 0.5));
+      expect(locate.top - draw.bottom, closeTo(MapControlSeat.gap, 0.5));
+      expect(draw.size, const Size.square(48));
       expect(screen.width - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
       expect(modeRow - zoomOut.bottom, closeTo(MapControlSeat.gap, 0.5));
       final panel =
@@ -679,13 +787,64 @@ void main() {
           lessThanOrEqualTo(780 - navBar));
     });
 
-    testWidgets('a focused search field folds Undo too', (tester) async {
+    // Each round button is whole on the map, and nothing else on the map's
+    // top or foot covers it.
+    void expectStackClear(WidgetTester tester) {
+      final bar = tester.getRect(find.byType(AppBar));
+      final search = tester.getRect(find.byType(AppSearchField));
+      final mode = tester.getRect(find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_ModeToggle'));
+      for (final key in const [
+        Key('route-builder-draw-toggle'),
+        ValueKey('route-builder-locate'),
+        ValueKey('route-builder-zoom-in'),
+        ValueKey('route-builder-zoom-out'),
+      ]) {
+        final button = tester.getRect(find.byKey(key));
+        expect(button.top, greaterThanOrEqualTo(bar.bottom), reason: '$key');
+        expect(button.overlaps(search), isFalse, reason: '$key under search');
+        expect(button.overlaps(mode), isFalse, reason: '$key on the modes');
+        expect(find.byKey(key).hitTestable(), findsOneWidget, reason: '$key');
+      }
+      expect(search.top, greaterThanOrEqualTo(bar.bottom));
+      expect(search.height, greaterThanOrEqualTo(48));
+      expect(search.overlaps(mode), isFalse);
+    }
+
+    for (final (name, size, inset) in const [
+      (
+        '320 dp upright',
+        Size(320, 640),
+        FakeViewPadding(top: 24, bottom: navBar)
+      ),
+      (
+        'sideways, a side bar',
+        Size(780, 360),
+        FakeViewPadding(top: 24, right: navBar)
+      ),
+      (
+        'sideways, a gesture bar',
+        Size(780, 360),
+        FakeViewPadding(top: 24, bottom: 24)
+      ),
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('$name, ${scale}x: the search and all four buttons are '
+            'whole and clear of each other', (tester) async {
+          await pumpPhone(tester, scale, size: size, inset: inset);
+          expect(tester.takeException(), isNull);
+          expectStackClear(tester);
+        });
+      }
+    }
+
+    testWidgets('a focused search field keeps Undo and hides the selector',
+        (tester) async {
       await pumpPhone(tester, 1.3);
       await tester.tap(find.byType(TextField));
       await tester.pump();
-      expect(toolbarSlots(), findsOneWidget);
-      expect(find.byTooltip('Undo'), findsNothing);
-      // The selector hides so it cannot cover the results dropdown.
+      expect(find.byTooltip('Undo'), findsOneWidget);
+      // The results need the height the keyboard leaves.
       expect(find.text('Trail'), findsNothing);
     });
   });
