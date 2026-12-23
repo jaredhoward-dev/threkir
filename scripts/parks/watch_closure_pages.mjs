@@ -10,17 +10,23 @@
 // here. The report is written every time, to the paths given, which belong
 // outside the repository.
 //
+// `--history <file>` carries, from run to run, the day each page was last read
+// and the first day of its failures since. It is how a page that has failed
+// for weeks, or failed again after it recovered, reaches a person. It is
+// read when it exists and rewritten every time, and is not for the repository.
+//
 // THIS SCRIPT READS PUBLIC PARK WEBSITES, about 100 pages for the whole
 // catalogue. The daily workflow runs it; by hand, name a park.
 //
 // Run: node scripts/parks/watch_closure_pages.mjs --report-json <file>
-//        --report-md <file> [--park <region>/<slug>]... [--dry-run]
+//        --report-md <file> [--history <file>] [--park <region>/<slug>]...
+//        [--dry-run]
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CLOSURE_PAGES_FILE, closurePagesText, closureReport, comparePage, isWatched, pagesToWatch, parseClosurePages, readNotices, reviewDigest, toReview } from './lib/closure_pages.mjs';
+import { CLOSURE_PAGES_FILE, closurePagesText, closureReport, comparePage, historyText, isWatched, nextHistory, pagesToWatch, parseClosurePages, parseHistory, readNotices, reviewDigest, toReview } from './lib/closure_pages.mjs';
 import { createPageClient } from './lib/page_client.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 
@@ -63,8 +69,9 @@ export function readWatchedParks(root, only) {
  * @param {WatchedPark[]} parks
  * @param {Pick<ReturnType<typeof createPageClient>, 'getPage'>} client
  * @param {string} today
+ * @param {Map<string, import('./lib/closure_pages.mjs').PageHistory>} [history] by address, brought up to date in place
  */
-export async function checkParks(parks, client, today) {
+export async function checkParks(parks, client, today, history = new Map()) {
 	/** @type {Map<string, import('./lib/closure_pages.mjs').PageResult>} */
 	const results = new Map();
 	/** @type {import('./lib/closure_pages.mjs').Finding[]} */
@@ -88,8 +95,9 @@ export async function checkParks(parks, client, today) {
 					result = 'notices' in read ? { status: 'read', notices: read.notices, etag: fetched.etag, lastModified: fetched.lastModified } : { status: 'not_checked', ...read };
 				} else result = fetched;
 				results.set(page.url, result);
+				history.set(page.url, nextHistory(history.get(page.url) ?? null, result, today));
 			}
-			const compared = comparePage(page, before, result, today);
+			const compared = comparePage(page, before, result, today, history.get(page.url));
 			findings.push({ region, park, url: page.url, verdict: compared.verdict });
 			if (compared.next !== null) next.push(compared.next);
 			if (compared.next !== before) changed = true;
@@ -101,8 +109,8 @@ export async function checkParks(parks, client, today) {
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
-	/** @type {{ reportJson: string | null, reportMd: string | null, parks: string[], dryRun: boolean }} */
-	const opts = { reportJson: null, reportMd: null, parks: [], dryRun: false };
+	/** @type {{ reportJson: string | null, reportMd: string | null, history: string | null, parks: string[], dryRun: boolean }} */
+	const opts = { reportJson: null, reportMd: null, history: null, parks: [], dryRun: false };
 	for (let i = 0; i < argv.length; i++) {
 		if (argv[i] === '--dry-run') {
 			opts.dryRun = true;
@@ -112,6 +120,7 @@ function parseArgs(argv) {
 		if (value === undefined || value.startsWith('--')) return null;
 		if (argv[i - 1] === '--report-json') opts.reportJson = value;
 		else if (argv[i - 1] === '--report-md') opts.reportMd = value;
+		else if (argv[i - 1] === '--history') opts.history = value;
 		else if (argv[i - 1] === '--park' && /^[a-z0-9-]+\/[a-z0-9-]+$/.test(value)) opts.parks.push(value);
 		else return null;
 	}
@@ -123,7 +132,7 @@ function parseArgs(argv) {
 async function main(argv) {
 	const opts = parseArgs(argv);
 	if (opts === null) {
-		console.error('usage: node scripts/parks/watch_closure_pages.mjs --report-json <file> --report-md <file> [--park <region>/<slug>]... [--dry-run]');
+		console.error('usage: node scripts/parks/watch_closure_pages.mjs --report-json <file> --report-md <file> [--history <file>] [--park <region>/<slug>]... [--dry-run]');
 		process.exit(2);
 	}
 	const parks = readWatchedParks(CATALOGUE, opts.parks);
@@ -132,7 +141,13 @@ async function main(argv) {
 		console.error(`not a live park without a closure feed: ${missing.join(', ')}`);
 		process.exit(2);
 	}
-	const { findings, writes, unwatched } = await checkParks(parks, createPageClient({ userAgent: USER_AGENT }), new Date().toISOString().slice(0, 10));
+	const history = parseHistory(opts.history === null ? null : readIfExists(opts.history));
+	if (opts.parks.length === 0) {
+		const watched = new Set(parks.flatMap((p) => p.pages.map((page) => page.url)));
+		for (const url of history.keys()) if (!watched.has(url)) history.delete(url);
+	}
+	const { findings, writes, unwatched } = await checkParks(parks, createPageClient({ userAgent: USER_AGENT }), new Date().toISOString().slice(0, 10), history);
+	if (opts.history !== null) fs.writeFileSync(opts.history, historyText(history));
 	if (!opts.dryRun) for (const [file, text] of writes) fs.writeFileSync(file, text);
 
 	fs.writeFileSync(opts.reportJson, `${JSON.stringify({ digest: reviewDigest(findings), findings, unwatched }, null, 2)}\n`);

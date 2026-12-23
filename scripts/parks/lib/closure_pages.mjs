@@ -16,6 +16,8 @@ import { MIN_PAGE_TEXT, plainLine, textBlocks } from './page_text.mjs';
 export const CLOSURE_PAGES_FILE = 'closure_pages.json';
 export const MAX_NOTICES = 400;
 export const QUOTE_LENGTH = 160;
+/** Days a page may go unread before a person is told, whatever the reason. */
+export const UNREAD_DAYS = 28;
 const REPORT_QUOTES = 3;
 /** Under GitHub's 65,536 characters for a pull request body or a comment. */
 const MAX_REPORT = 60_000;
@@ -33,14 +35,15 @@ const MAX_REPORT = 60_000;
  * @typedef {'refused' | 'robots' | 'moved' | 'gone' | 'no_alert_block' | 'unreadable'} LastingReason
  * @typedef {LastingReason | 'failed'} NotCheckedReason `failed` is a fault that may pass by the next run
  * @typedef {{ url: string, reader: Reader }} WatchedPage
- * @typedef {{ url: string, reader: Reader, read_at: string | null, etag: string | null, last_modified: string | null, notices: Notice[], not_checked: { reason: LastingReason, detail: string, since: string } | null }} StoredPage
+ * @typedef {{ url: string, reader: Reader, read_at: string | null, etag: string | null, last_modified: string | null, notices: Notice[], not_checked: { reason: NotCheckedReason, detail: string, since: string } | null }} StoredPage
  * @typedef {{ status: 'read', notices: Notice[], etag: string | null, lastModified: string | null } | { status: 'not_modified' } | { status: 'not_checked', reason: NotCheckedReason, detail: string }} PageResult
+ * @typedef {{ last_read: string | null, failing_since: string | null }} PageHistory the day a run last read the page, and the first day of the failures since, null while it reads
  * @typedef {{ region: string, park: string }} ParkRef
- * @typedef {{ kind: 'changed', added: Notice[], removed: Notice[] } | { kind: 'first_read', notices: Notice[] } | { kind: 'unchanged' } | { kind: 'not_checked', reason: NotCheckedReason, detail: string, isNew: boolean }} Verdict
+ * @typedef {{ kind: 'changed', added: Notice[], removed: Notice[] } | { kind: 'first_read', notices: Notice[] } | { kind: 'unchanged' } | { kind: 'not_checked', reason: NotCheckedReason, detail: string, isNew: boolean, failingSince: string | null }} Verdict
  * @typedef {ParkRef & { url: string, verdict: Verdict }} Finding
  */
 
-const LASTING = ['refused', 'robots', 'moved', 'gone', 'no_alert_block', 'unreadable'];
+const REASONS = ['refused', 'robots', 'moved', 'gone', 'no_alert_block', 'unreadable', 'failed'];
 const READERS = ['dcr_alert/1', 'closure_page/1', 'closure_lines/1'];
 
 const NOT_A_PAGE = /\.(?:pdf|jpe?g|png|gif|webp|svg|json|geojson|xml|kml|kmz|gpx|zip|csv)$/i;
@@ -199,7 +202,7 @@ export function parseClosurePages(text, where) {
 		if (!isValidator(page.etag) || !isValidator(page.last_modified)) throw refuse('etag and last_modified must be a header value or null');
 		if (!Array.isArray(page.notices) || !page.notices.every((n) => isObject(n) && Object.keys(n).sort().join() === 'quote,sha' && typeof n.quote === 'string' && /^[0-9a-f]{16}$/.test(String(n.sha)))) throw refuse('notices must be a list of { sha, quote }');
 		const nc = page.not_checked;
-		if (nc !== null && !(isObject(nc) && Object.keys(nc).sort().join() === 'detail,reason,since' && LASTING.includes(String(nc.reason)) && typeof nc.detail === 'string' && isDay(nc.since))) throw refuse('not_checked must be null or { reason, detail, since }');
+		if (nc !== null && !(isObject(nc) && Object.keys(nc).sort().join() === 'detail,reason,since' && REASONS.includes(String(nc.reason)) && typeof nc.detail === 'string' && isDay(nc.since))) throw refuse('not_checked must be null or { reason, detail, since }');
 		if (page.read_at === null && nc === null) throw refuse('was neither read nor marked not checked');
 	}
 	return /** @type {StoredPage[]} */ (file.pages);
@@ -210,32 +213,78 @@ export function closurePagesText(pages) {
 	return `${JSON.stringify({ pages }, null, 2)}\n`;
 }
 
+/** @param {string} from @param {string} to */
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/**
+ * A page's history with one more result in it. It changes on every run, so it
+ * is carried from run to run outside the repository: in the baseline it would
+ * be lost whenever no pull request was opened, or open one for nothing.
+ *
+ * @param {PageHistory | null} before null for a page with none, whose failures then count from today
+ * @param {PageResult} result
+ * @param {string} today
+ * @returns {PageHistory}
+ */
+export function nextHistory(before, result, today) {
+	if (result.status !== 'not_checked') return { last_read: today, failing_since: null };
+	return { last_read: before?.last_read ?? null, failing_since: before?.failing_since ?? today };
+}
+
+/**
+ * @param {string | null} text
+ * @returns {Map<string, PageHistory>} by address
+ */
+export function parseHistory(text) {
+	if (text === null) return new Map();
+	const file = JSON.parse(text);
+	if (!isObject(file) || Object.keys(file).join() !== 'pages' || !isObject(file.pages)) throw new Error('the history must be { "pages": {...} }');
+	for (const [url, h] of Object.entries(file.pages)) {
+		if (!isObject(h) || Object.keys(h).sort().join() !== 'failing_since,last_read' || !Object.values(h).every((day) => day === null || isDay(day))) throw new Error(`the history of ${url} must be { last_read, failing_since }, each a YYYY-MM-DD date or null`);
+	}
+	return new Map(Object.entries(/** @type {Record<string, PageHistory>} */ (file.pages)));
+}
+
+/** @param {Map<string, PageHistory>} history */
+export function historyText(history) {
+	return `${JSON.stringify({ pages: Object.fromEntries([...history].sort(([a], [b]) => (a < b ? -1 : 1))) }, null, 2)}\n`;
+}
+
 /**
  * What one read of a page means against its baseline, and the baseline it
  * leaves: `next` is `stored` itself when nothing is worth a review, so a run
  * that finds nothing writes nothing.
  *
- * A lasting reason a page was not checked is stored once, on the notices last
- * read, and later runs do not raise it again; a page that then moves or goes
- * is raised, since that is what a person can fix.
+ * A lasting reason a page was not checked is stored once, as a mark on the
+ * notices last read, and later runs do not raise it again. Two things raise a
+ * marked page again: it moves or goes, for another reason than the mark's or
+ * after a run has read it since the mark, because a person can fix that; and
+ * `UNREAD_DAYS` of failures that began after the mark. The second also raises
+ * a page that only ever has passing faults, and holds a site that refuses
+ * every other day to one mark.
  *
  * @param {WatchedPage} page
  * @param {StoredPage | null} stored
  * @param {PageResult} result
  * @param {string} today
+ * @param {PageHistory} [history] with today's result in it
  * @returns {{ verdict: Verdict, next: StoredPage | null }}
  */
-export function comparePage(page, stored, result, today) {
+export function comparePage(page, stored, result, today, history = nextHistory(null, result, today)) {
 	const baseline = stored !== null && stored.read_at !== null && stored.reader === page.reader ? stored : null;
 	if (result.status === 'not_checked') {
 		const { reason, detail } = result;
 		const known = stored?.not_checked ?? null;
-		const isNew = reason !== 'failed' && (known === null || (known.reason !== reason && (reason === 'moved' || reason === 'gone')));
+		const failingSince = history.failing_since;
+		const readSinceMark = known !== null && history.last_read !== null && history.last_read >= known.since;
+		const fixable = (reason === 'moved' || reason === 'gone') && (known?.reason !== reason || readSinceMark);
+		const unread = failingSince !== null && daysBetween(failingSince, today) >= UNREAD_DAYS && (known === null || known.since < failingSince);
+		const isNew = (known === null && reason !== 'failed') || fixable || unread;
 		/** @type {Verdict} */
-		const verdict = { kind: 'not_checked', reason, detail, isNew };
+		const verdict = { kind: 'not_checked', reason, detail, isNew, failingSince };
 		if (!isNew) return { verdict, next: stored };
 		const base = stored ?? { ...page, read_at: null, etag: null, last_modified: null, notices: [] };
-		return { verdict, next: { ...base, not_checked: { reason: /** @type {LastingReason} */ (reason), detail: clip(detail, 300), since: today } } };
+		return { verdict, next: { ...base, not_checked: { reason, detail: clip(detail, 300), since: today } } };
 	}
 	if (result.status === 'not_modified') {
 		if (baseline === null) throw new Error(`${page.url} answered "not modified" to a request with nothing to compare`);
@@ -305,12 +354,14 @@ export function toReview(findings) {
 
 /**
  * Names what a run asks a person to look at, so a later run can tell whether
- * an open pull request already says it.
+ * an open pull request already says it. The wording of a passing fault is left
+ * out, since it can differ every day.
  *
  * @param {Finding[]} findings
  */
 export function reviewDigest(findings) {
-	return createHash('sha256').update(JSON.stringify(toReview(findings))).digest('hex').slice(0, 20);
+	const said = toReview(findings).map((f) => (f.verdict.kind === 'not_checked' && f.verdict.reason === 'failed' ? { ...f, verdict: { ...f.verdict, detail: '' } } : f));
+	return createHash('sha256').update(JSON.stringify(said)).digest('hex').slice(0, 20);
 }
 
 /** @param {Finding[]} findings @param {string[]} unwatched live parks with no page to read */
@@ -332,7 +383,7 @@ export function closureReport(findings, unwatched) {
 	};
 	section('Changed', pages.filter((p) => p.verdict.kind === 'changed'), (v) => (v.kind === 'changed' ? [...quoteLines('now says', v.added), ...quoteLines('no longer says', v.removed)] : []));
 	/** @param {Verdict} v */
-	const why = (v) => (v.kind === 'not_checked' ? [`  - ${REASON_TEXT[v.reason]} (${quoted(v.detail)})`] : []);
+	const why = (v) => (v.kind === 'not_checked' ? [`  - ${v.reason === 'failed' && v.isNew ? 'every request fails: check its address, and where the notices are now' : REASON_TEXT[v.reason]} (${quoted(v.detail)})${v.failingSince === null ? '' : `, failing since ${v.failingSince}`}`] : []);
 	section('Newly not checked', pages.filter((p) => p.verdict.kind === 'not_checked' && p.verdict.isNew), why);
 	section('Read for the first time', pages.filter((p) => p.verdict.kind === 'first_read'), (v) => (v.kind === 'first_read' ? (v.notices.length === 0 ? ['  - no notice'] : quoteLines('says', v.notices)) : []));
 	section('Still not checked', pages.filter((p) => p.verdict.kind === 'not_checked' && !p.verdict.isNew), why);
