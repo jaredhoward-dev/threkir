@@ -27550,6 +27550,32 @@ class AppLocalizationsPt extends AppLocalizations {
   String get connectedAppsLevelSaving => 'A guardar…';
 
   @override
+  String connectedAppsLevelMixed(String name) {
+    return 'As suas ligações a $name têm definições diferentes. Escolha uma para a usar em todas.';
+  }
+
+  @override
+  String connectedAppsLevelPartial(String name) {
+    return 'Guardado apenas para algumas das suas ligações a $name. Tente novamente.';
+  }
+
+  @override
+  String connectedAppsRevokePartial(String name) {
+    return 'Algumas das suas ligações a $name ainda têm acesso. Tente novamente.';
+  }
+
+  @override
+  String connectedAppsConnections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ligada a partir de $count sítios.',
+      one: 'Ligada a partir de $count sítio.',
+    );
+    return '$_temp0 Cada app ou computador a partir do qual se liga inicia sessão em separado; remover o acesso desliga todos.';
+  }
+
+  @override
   String get connectedAppsLevelUnknown => 'Desconhecido. Toque para escolher.';
 
   @override
@@ -55538,6 +55564,32 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get connectedAppsLevelSaving => 'Salvando…';
+
+  @override
+  String connectedAppsLevelMixed(String name) {
+    return 'Suas conexões com $name têm configurações diferentes. Escolha uma para usar em todas.';
+  }
+
+  @override
+  String connectedAppsLevelPartial(String name) {
+    return 'Salvo apenas para algumas das suas conexões com $name. Tente de novo.';
+  }
+
+  @override
+  String connectedAppsRevokePartial(String name) {
+    return 'Algumas das suas conexões com $name ainda têm acesso. Tente de novo.';
+  }
+
+  @override
+  String connectedAppsConnections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Conectado de $count lugares.',
+      one: 'Conectado de $count lugar.',
+    );
+    return '$_temp0 Cada app ou computador de onde você se conecta faz login separadamente; remover o acesso desconecta todos.';
+  }
 
   @override
   String get connectedAppsLevelUnknown => 'Desconhecido. Toque para escolher.';

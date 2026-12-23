@@ -30,7 +30,9 @@ class ConnectedAppsSection extends StatefulWidget {
 class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
   bool _loading = true;
   bool _failed = false;
-  List<ConnectedApp> _apps = const [];
+  List<ConnectedGrant> _grants = const [];
+
+  /// The name of the app being removed, or whose level is being set.
   String? _removing;
 
   /// Null while the levels are switched off or not read yet: nothing about
@@ -57,10 +59,10 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
       _failed = false;
     });
     try {
-      final apps = await widget.api.list();
+      final grants = await widget.api.list();
       if (!mounted) return;
-      setState(() => _apps = apps);
-      if (apps.isNotEmpty) unawaited(_loadLevels());
+      setState(() => _grants = grants);
+      if (grants.isNotEmpty) unawaited(_loadLevels());
     } catch (e) {
       debugPrint('connected apps: load failed: $e');
       if (mounted) setState(() => _failed = true);
@@ -87,8 +89,31 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
     }
   }
 
+  /// Runs [call] for every connection behind a row at once, so one that fails
+  /// or stalls never keeps the others from being lowered or removed. Returns
+  /// the answers by client id, and the first error.
+  Future<(Map<String, T>, Object?)> _onEach<T>(
+    ConnectedApp app,
+    Future<T> Function(String clientId) call,
+  ) async {
+    final done = <String, T>{};
+    Object? error;
+    await Future.wait([
+      for (final id in app.clientIds)
+        () async {
+          try {
+            done[id] = await call(id);
+          } catch (e) {
+            debugPrint('connected apps: change failed: $e');
+            error ??= e;
+          }
+        }(),
+    ]);
+    return (done, error);
+  }
+
   Future<void> _chooseLevel(ConnectedApp app) async {
-    final access = _levels?[app.clientId];
+    final access = appLevel(_levels ?? const {}, app.clientIds);
     final current = access?.level;
     final chosen = await showConnectedAppLevelSheet(
       context,
@@ -103,43 +128,41 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
     }
     final l10n = AppLocalizations.of(context);
     _levelsRound++;
-    setState(() => _settingLevel = app.clientId);
-    try {
-      final now = await widget.api.setLevel(app.clientId, chosen);
-      if (!mounted) return;
-      setState(
-        () => _levels = {
-          ...?_levels,
-          app.clientId: ConnectorAccess(
-            level: now,
-            canEdit: access?.canEdit ?? false,
-            olderPage: access?.olderPage ?? false,
+    setState(() => _settingLevel = app.name);
+    final (now, error) = await _onEach(
+      app,
+      (id) => widget.api.setLevel(id, chosen),
+    );
+    if (!mounted) return;
+    setState(() {
+      _settingLevel = null;
+      _levels = {
+        ...?_levels,
+        for (final MapEntry(key: id, value: level) in now.entries)
+          id: ConnectorAccess(
+            level: level,
+            canEdit: _levels?[id]?.canEdit ?? false,
+            olderPage: _levels?[id]?.olderPage ?? false,
           ),
-        },
-      );
-      showTopBanner(
-        context,
-        now == null
-            ? l10n.connectedAppsLevelFailed
-            : l10n.connectedAppsLevelSaved(
-                app.name,
-                connectorLevelLabel(l10n, now),
-              ),
-      );
-    } catch (e) {
-      debugPrint('connected apps: level change failed: $e');
-      if (!mounted) return;
-      showTopBanner(
-        context,
-        e is ConnectorReconnectRequired
-            ? l10n.connectedAppsLevelReconnect(app.name)
-            : l10n.connectedAppsLevelFailed,
-      );
-      // A timed-out call may still have been applied, so ask what holds now.
-      unawaited(_loadLevels());
-    } finally {
-      if (mounted) setState(() => _settingLevel = null);
-    }
+      };
+    });
+    final answers = now.values.toSet();
+    final settled = error == null && answers.length == 1 ? answers.single : null;
+    showTopBanner(
+      context,
+      settled != null
+          ? l10n.connectedAppsLevelSaved(
+              app.name,
+              connectorLevelLabel(l10n, settled),
+            )
+          : answers.contains(chosen)
+          ? l10n.connectedAppsLevelPartial(app.name)
+          : error is ConnectorReconnectRequired
+          ? l10n.connectedAppsLevelReconnect(app.name)
+          : l10n.connectedAppsLevelFailed,
+    );
+    // A timed-out call may still have been applied, so ask what holds now.
+    if (settled == null) unawaited(_loadLevels());
   }
 
   Future<void> _remove(ConnectedApp app) async {
@@ -151,23 +174,36 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
       confirmLabel: l10n.connectedAppsRevoke,
     );
     if (!ok || !mounted || _busy) return;
-    setState(() => _removing = app.clientId);
+    setState(() => _removing = app.name);
+    final (gone, error) = await _onEach(app, widget.api.revoke);
+    if (gone.isNotEmpty) unawaited(refreshAfterServerChange());
+    if (!mounted) return;
+    setState(() {
+      _removing = null;
+      _grants = [
+        for (final g in _grants)
+          if (!gone.containsKey(g.clientId)) g,
+      ];
+    });
+    showTopBanner(
+      context,
+      error == null
+          ? l10n.connectedAppsRevoked(app.name)
+          : gone.isEmpty
+          ? l10n.connectedAppsRevokeFailed
+          : l10n.connectedAppsRevokePartial(app.name),
+    );
+    if (error != null) unawaited(_reread());
+  }
+
+  /// Asks which apps are still connected after a removal that may have been
+  /// applied although it failed here. What is on screen stays if this fails.
+  Future<void> _reread() async {
     try {
-      await widget.api.revoke(app.clientId);
-      if (!mounted) return;
-      setState(
-        () => _apps = [
-          for (final a in _apps)
-            if (a.clientId != app.clientId) a,
-        ],
-      );
-      showTopBanner(context, l10n.connectedAppsRevoked(app.name));
-      unawaited(refreshAfterServerChange());
+      final grants = await widget.api.list();
+      if (mounted && !_busy) setState(() => _grants = grants);
     } catch (e) {
-      debugPrint('connected apps: remove failed: $e');
-      if (mounted) showTopBanner(context, l10n.connectedAppsRevokeFailed);
-    } finally {
-      if (mounted) setState(() => _removing = null);
+      debugPrint('connected apps: reread failed: $e');
     }
   }
 
@@ -176,6 +212,7 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final tag = localeToTag(Localizations.localeOf(context));
+    final apps = groupConnectedApps(_grants);
     final rows = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -203,7 +240,7 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
           ),
         ),
       );
-    } else if (_apps.isEmpty) {
+    } else if (apps.isEmpty) {
       rows.add(
         ListTile(
           key: const ValueKey('connected-apps-empty'),
@@ -211,20 +248,28 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
         ),
       );
     } else {
-      for (final app in _apps) {
-        final granted = app.grantedAt;
+      for (final app in apps) {
+        final granted = app.latestGrantedAt;
+        final id = app.clientIds.first;
         rows.add(
           _ActionRow(
-            key: ValueKey('connected-app-${app.clientId}'),
+            key: ValueKey('connected-app-$id'),
             leading: const Icon(Icons.extension_outlined),
             title: Text(app.name),
-            subtitle: granted == null
+            subtitle: granted == null && app.clientIds.length == 1
                 ? null
                 : Text(
-                    l10n.connectedAppsGrantedOn(formatDateMed(granted, tag)),
+                    [
+                      if (granted != null)
+                        l10n.connectedAppsGrantedOn(
+                          formatDateMed(granted, tag),
+                        ),
+                      if (app.clientIds.length > 1)
+                        l10n.connectedAppsConnections(app.clientIds.length),
+                    ].join('\n'),
                   ),
             action: TextButton(
-              key: ValueKey('connected-app-revoke-${app.clientId}'),
+              key: ValueKey('connected-app-revoke-$id'),
               onPressed: _busy ? null : () => _remove(app),
               style: TextButton.styleFrom(
                 foregroundColor: theme.colorScheme.error,
@@ -237,8 +282,8 @@ class _ConnectedAppsSectionState extends State<ConnectedAppsSection> {
           rows.add(
             ConnectedAppLevelTile(
               app: app,
-              access: levels[app.clientId],
-              saving: _settingLevel == app.clientId,
+              access: appLevel(levels, app.clientIds),
+              saving: _settingLevel == app.name,
               onTap: _busy ? null : () => _chooseLevel(app),
             ),
           );

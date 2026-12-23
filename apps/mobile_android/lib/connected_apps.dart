@@ -21,8 +21,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'backend_timeout.dart';
 import 'client_name.dart';
 
-class ConnectedApp {
-  const ConnectedApp({
+/// One client's approval, as Auth lists it.
+class ConnectedGrant {
+  const ConnectedGrant({
     required this.clientId,
     required this.name,
     required this.grantedAt,
@@ -30,28 +31,72 @@ class ConnectedApp {
 
   final String clientId;
 
-  /// The client's registered name, or its id when it registered none.
-  final String name;
+  /// What the client registered, unread text from a stranger until
+  /// [groupConnectedApps] cleans it.
+  final Object? name;
   final DateTime? grantedAt;
 }
 
-/// Duplicate rows for one client are shown once (N4).
-List<ConnectedApp> parseConnectedApps(Object? body) {
+/// One row on the screen. An app registers a new client for each place it
+/// connects from, so one runner can hold several grants all named "Claude".
+/// They are one app to the runner, and what is set or removed on the row is
+/// set or removed on every one.
+class ConnectedApp {
+  const ConnectedApp({
+    required this.name,
+    required this.clientIds,
+    required this.latestGrantedAt,
+  });
+
+  /// The registered name, or the client's id when it registered none.
+  final String name;
+  final List<String> clientIds;
+  final DateTime? latestGrantedAt;
+}
+
+int _newestFirst(DateTime? a, DateTime? b) {
+  if (a == null || b == null) {
+    return a == b ? 0 : (a == null ? 1 : -1);
+  }
+  return b.compareTo(a);
+}
+
+/// Parity pair: `groupConnectedApps` in `apps/web/src/lib/oauth/consent.ts`.
+List<ConnectedApp> groupConnectedApps(Iterable<ConnectedGrant> grants) {
+  final byName = <String, ConnectedApp>{};
+  for (final g in grants) {
+    final name = clientDisplayName(g.name) ?? g.clientId;
+    final key = name.toLowerCase();
+    final app = byName[key];
+    byName[key] = ConnectedApp(
+      name: app?.name ?? name,
+      clientIds: [...?app?.clientIds, g.clientId],
+      latestGrantedAt:
+          app != null && _newestFirst(app.latestGrantedAt, g.grantedAt) <= 0
+          ? app.latestGrantedAt
+          : g.grantedAt,
+    );
+  }
+  return byName.values.toList()
+    ..sort((a, b) => _newestFirst(a.latestGrantedAt, b.latestGrantedAt));
+}
+
+/// Duplicate rows for one client are read once.
+List<ConnectedGrant> parseConnectedGrants(Object? body) {
   if (body is! List) return const [];
   final seen = <String>{};
-  final out = <ConnectedApp>[];
+  final out = <ConnectedGrant>[];
   for (final g in body) {
     if (g is! Map) continue;
     final client = g['client'];
     if (client is! Map) continue;
     final id = client['id'];
     if (id is! String || id.isEmpty || !seen.add(id)) continue;
-    final name = clientDisplayName(client['name']) ?? id;
     final granted = g['granted_at'];
     out.add(
-      ConnectedApp(
+      ConnectedGrant(
         clientId: id,
-        name: name,
+        name: client['name'],
         grantedAt: granted is String ? DateTime.tryParse(granted) : null,
       ),
     );
@@ -110,8 +155,45 @@ Map<String, ConnectorAccess> parseConnectorLevels(Object? body) {
   return out;
 }
 
+/// One row's access, over every connection behind it.
+class AppLevel {
+  const AppLevel({
+    required this.level,
+    required this.mixed,
+    required this.canEdit,
+    required this.olderPage,
+  });
+
+  /// Null when the connections differ, or the server's level is not one this
+  /// build knows.
+  final ConnectorLevel? level;
+  final bool mixed;
+  final bool canEdit;
+  final bool olderPage;
+}
+
+/// Null when the server listed none of [clientIds]. A connection it does not
+/// list yet is not guessed at, and keeps editing from being offered.
+///
+/// Parity pair: `appLevel` in `apps/web/src/lib/oauth/consent.ts`.
+AppLevel? appLevel(
+  Map<String, ConnectorAccess> levels,
+  List<String> clientIds,
+) {
+  final own = [for (final id in clientIds) ?levels[id]];
+  if (own.isEmpty) return null;
+  final mixed = own.any((a) => a.level != own.first.level);
+  return AppLevel(
+    level: mixed ? null : own.first.level,
+    mixed: mixed,
+    canEdit: own.length == clientIds.length && own.every((a) => a.canEdit),
+    olderPage: own.any((a) => a.olderPage),
+  );
+}
+
 abstract class ConnectedAppsApi {
-  Future<List<ConnectedApp>> list();
+  /// Newest first.
+  Future<List<ConnectedGrant>> list();
   Future<void> revoke(String clientId);
 
   /// By client id. Throws [ConnectorLevelsUnavailable] while the feature is
@@ -198,10 +280,11 @@ class SupabaseConnectedAppsApi implements ConnectedAppsApi {
   }
 
   @override
-  Future<List<ConnectedApp>> list() async {
+  Future<List<ConnectedGrant>> list() async {
     final (status, body) = await _send('GET', _grants());
     if (status != 200) throw ConnectedAppsException(status);
-    return parseConnectedApps(jsonDecode(body));
+    return parseConnectedGrants(jsonDecode(body))
+      ..sort((a, b) => _newestFirst(a.grantedAt, b.grantedAt));
   }
 
   @override

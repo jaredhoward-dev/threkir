@@ -27523,6 +27523,32 @@ class AppLocalizationsEs extends AppLocalizations {
   String get connectedAppsLevelSaving => 'Guardando…';
 
   @override
+  String connectedAppsLevelMixed(String name) {
+    return 'Tus conexiones con $name tienen ajustes distintos. Elige uno para usarlo en todas.';
+  }
+
+  @override
+  String connectedAppsLevelPartial(String name) {
+    return 'Se guardó solo para algunas de tus conexiones con $name. Inténtalo de nuevo.';
+  }
+
+  @override
+  String connectedAppsRevokePartial(String name) {
+    return 'Algunas de tus conexiones con $name aún tienen acceso. Inténtalo de nuevo.';
+  }
+
+  @override
+  String connectedAppsConnections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Conectada desde $count sitios.',
+      one: 'Conectada desde $count sitio.',
+    );
+    return '$_temp0 Cada app u ordenador desde el que te conectas inicia sesión por separado; al quitar el acceso se desconectan todos.';
+  }
+
+  @override
   String get connectedAppsLevelUnknown => 'No se conoce. Toca para elegir.';
 
   @override

@@ -35,6 +35,8 @@ Future<bool> confirmDestructive(
         builder: (ctx) {
           dialog = ModalRoute.of(ctx);
           return AlertDialog(
+            // A long body at a large text size outgrows a small phone.
+            scrollable: true,
             title: Text(title),
             content: body == null ? null : Text(body),
             actions: [

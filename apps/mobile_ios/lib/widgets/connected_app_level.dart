@@ -31,7 +31,7 @@ class ConnectedAppLevelTile extends StatelessWidget {
   });
 
   final ConnectedApp app;
-  final ConnectorAccess? access;
+  final AppLevel? access;
   final bool saving;
   final VoidCallback? onTap;
 
@@ -44,11 +44,13 @@ class ConnectedAppLevelTile extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
-          key: ValueKey('connected-app-level-${app.clientId}'),
+          key: ValueKey('connected-app-level-${app.clientIds.first}'),
           title: Text(l10n.connectedAppsLevelTitle(app.name)),
           subtitle: Text(
             saving
                 ? l10n.connectedAppsLevelSaving
+                : access?.mixed ?? false
+                ? l10n.connectedAppsLevelMixed(app.name)
                 : level == null
                 ? l10n.connectedAppsLevelUnknown
                 : connectorLevelLabel(l10n, level),
@@ -61,7 +63,7 @@ class ConnectedAppLevelTile extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
               l10n.connectedAppsOlderPage(app.name),
-              key: ValueKey('connected-app-older-page-${app.clientId}'),
+              key: ValueKey('connected-app-older-page-${app.clientIds.first}'),
               style: theme.textTheme.bodySmall,
             ),
           ),

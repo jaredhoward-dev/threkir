@@ -35442,6 +35442,42 @@
   "@connectedAppsLevelSaving": {
     "description": "Connected apps row: shown in place of the level while a change saves"
   },
+  "connectedAppsLevelMixed": "Your connections to {name} have different settings. Choose one to use it for all of them.",
+  "@connectedAppsLevelMixed": {
+    "description": "Connected apps row: the connections behind it have different levels; the same text as web connectedApps.levelMixed; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsLevelPartial": "Saved for some of your connections to {name}, but not all. Please try again.",
+  "@connectedAppsLevelPartial": {
+    "description": "Banner when a level change reached only some of an app's connections; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsRevokePartial": "Some of your connections to {name} still have access. Please try again.",
+  "@connectedAppsRevokePartial": {
+    "description": "Banner when removing access reached only some of an app's connections; {name} is the app",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "connectedAppsConnections": "{count, plural, one{Connected from {count} place.} other{Connected from {count} places.}} Each app or computer you connect from signs in on its own; removing access disconnects all of them.",
+  "@connectedAppsConnections": {
+    "description": "Connected apps row, under the date: how many connections it stands for; the same text as web connectedApps.connections",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "connectedAppsLevelUnknown": "Not known. Tap to choose.",
   "@connectedAppsLevelUnknown": {
     "description": "Connected apps row: the app's level is missing or not one this app version knows"
