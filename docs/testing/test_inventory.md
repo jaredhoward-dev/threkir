@@ -1780,8 +1780,10 @@ tests-e2e/
     trace-order.spec.ts        — /live/[id] ping order + weak GPS (issue #1300): a ping that arrives after a newer one never rewinds the readout, and a weak_gps ping goes live with the "weak GPS" approximate line
     spectator_websocket.spec.ts — /live/[id] on the REAL Go live-hub WebSocket path. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.livehub.config.ts`, which boots the actual job_worker live-hub binary on :8099 + a second dev server with PUBLIC_LIVE_HUB_URL set, so the page takes `openLiveWebSocket()`. Two cases: (1) push backlog before connect → on-connect WS replay flips badge to LIVE + lands last-ping stats + anon handle, then a post-connect push streams over the live subscribe; (2) single pre-load push → snapshot late-join hydrates. Pings POST to the hub via `fixtures/livehub.ts` (`pushLivePing`, throws on privacy-zone clip). Needs the Go toolchain; CI job `e2e-web-livehub` (unsharded). Run locally: `pnpm test:e2e:livehub`.
     settings/recently-deleted.spec.ts — /settings/account/deleted against the real trash functions: all four kinds listed newest first and restored under their own ids; delete for good asks, Cancel keeps; conflict, already gone and already restored each say so; paging; a failed read and a failed restore with a way to retry; switch off: no row on Account, page says not available
+    settings/delete-to-trash.spec.ts — deletes made in the app (§ 3225): for a gym workout, gym routine and session plan, Delete keeps it 28 days and the toast's link leads to a restore, Delete for good leaves nothing (an older trashed copy included), a failed move deletes nothing and says so, switch off is one permanent delete; switched off with the dialog open asks again; food keeps its undo bar, then waits in Recently deleted, where it can go for good
     recap/load-failure.spec.ts — the year and month recap show an error with a working retry when the runs read fails
     settings/export_job.spec.ts — the QUEUED Art 20 export rail on /settings/account, against a real Go worker and a real Storage stack. NOT run by the sharded suite (testIgnore'd) — only by the dedicated `playwright.exporthub.config.ts`, which boots the job_worker on :8098 with auth ON (an export is the caller's own data, so unlike the live-hub lane the verifier is NOT disabled) and a dev server with PUBLIC_EXPORT_HUB_URL set. The same worker process drains the `data_export` queue, so there is one thing to boot. Two cases: (1) one journey — the archive is enqueued, a reload mid-flight finds it again with nothing stored locally (the property the queued rail exists for), and it lands as a real zip whose signed URL is fetched and magic bytes checked; (2) `POST /v1/export` answers 404 against the running binary, because a deleted route is worth checking where it was mounted. The journey is one test rather than three because each enqueue spends a `check_rate_limit_tiered` token, and it signs in as the PRO seed user for the same reason — free allows 2/h and the lane retries once on CI, so a free user would sit exactly on the ceiling with no headroom and a 429 would read as a broken rail. `scripts/start-exporthub.sh` verifies the JWT signing secret against the stack's own anon key before booting, so a wrong secret fails at boot instead of as a 401 mid-spec. Needs the Go toolchain; CI job `e2e-web-exporthub` (unsharded). Run locally: `pnpm test:e2e:exporthub`.
+    settings/waiting-for-you.spec.ts — /settings/account/waiting with the three functions stubbed at the network: the ways in from Home and Account; an edit shows only what differs; approve, refuse and undo; stale, expired and not_found each say so; a failed answer stays on its request and sends once; a lost reply is not offered again; a failed read with Try again; 320 px and tap targets; switch off (0A000): no way in, page says not available
     event.spec.ts              — /live/event/[id]/[instance] (pre-race empty state; running race + 3 runners → status pill, leaderboard sorted distance-desc with per-user avatar tint)
   runs/
     list.spec.ts               — /history (filter, sort, search, multi-select, create, delete; bulk-delete actually-deletes round-trip)
@@ -3655,6 +3657,50 @@ Pins migration `20280427100000` (decisions § 3218): the list's fields and order
 
 Pins migration `20280428100000` (decisions § 3219): the five plan upkeep functions against the app's own writes, what each refuses until the runner has agreed, the shift dates `resumeShift` gives, whose plan it is, and the gate.
 
+### `apps/backend/supabase/tests/mcp_races_test.sql` — 63 tests
+
+Pins migration `20280504100000` (decisions § 3229): a goal time drafted, saved, repeated and undone; a race added and changed; what needs the plan built again; the coach's plan; a plan built from a recent 5K; what the calendar search returns; and both switches.
+
+### `apps/backend/supabase/tests/plan_goal_repace_vectors_test.sql` — 14 tests
+
+Generated by `plan_goal_repace.test.ts`: the paces and VDOT the plan editor works out for each case, against the SQL copy.
+
+### `apps/backend/supabase/tests/mcp_water_writes_test.sql` — 69 tests
+
+Pins migration `20280502100000` (decisions § 3227): an app's addition and the phone's own taps add up in either order, a retry adds nothing, a correction in ml or fl oz, an undo after the runner tapped the water off, the move of a device's old counts, the limits, the runner's own day, consent and its withdrawal, the edit level and changed-total check for a whole total, the switch, the consent page and the grants.
+
+### `apps/backend/supabase/functions/mcp/water_tools.test.ts` — 6 tests
+
+Which flags register which water tool, what each sends its function, calls refused before the database, the consent page, and the words of each reply and refusal.
+
+### `apps/backend/supabase/tests/mcp_saved_meals_test.sql` — 53 tests
+
+Pins migration `20280503100000` (decisions § 3228): the list's fields, order and withheld names, whose meals it holds, the entries a log writes, retries after an edit and a delete, the daily cap shared with `log_food`, every refusal, the switches, consent, the consent page, the level and the grants.
+
+### `apps/backend/supabase/tests/saved_meal_log_vectors_test.sql` — 9 tests
+
+Generated from `fixtures/saved_meal_log_cases.json` by `saved_meal_log.test.ts` (`SAVED_MEAL_LOG_WRITE=1`): `private.saved_meal_entries` gives the entries both clients write.
+
+### `apps/backend/supabase/functions/mcp/saved_meal_tools.test.ts` — 7 tests
+
+The flags, reply shape, withheld names, bad input, refusals, and bounds equal to the SQL's (decisions § 3228).
+
+### `apps/web/src/lib/nutrition/saved_meal_log.test.ts` — 3 tests
+
+The web helpers against each case in `fixtures/saved_meal_log_cases.json` (one declaration), and that the generated pgTAP file is current. `saved_meal_log_cases_test.dart` holds the Dart helpers to the same answers in both twins.
+
+### `apps/backend/supabase/tests/change_requests_test.sql` — 107 tests
+
+Pins migration `20280430100000` (decisions § 3221): asking stores the exact values and changes nothing; the fields and values refused; an approved edit and delete against the same change made in the app by a second runner, and their exact undo; refused, stale, expired, reused and another runner's; page, level, switch, revoked connection and a client's token; the three limits; and the purge, consent withdrawal and account deletion.
+
+### `apps/backend/supabase/functions/mcp/own_data_tools.test.ts` — 9 tests
+
+The three tools behind `own_data_write`: what is sent on, that no argument can say the runner agreed, that every reply says nothing has changed and where to answer, each way a repeat can stand, and the limits against the migration.
+
+### `apps/web/src/lib/settings/change_requests.test.ts` — 14 tests
+
+Rows read fail-soft, the before and after wording (own weight unit, sets paired past equal ends, exercises added, removed and reordered), a difference that cannot be shown is always said, a delete's summary, one message per answer, the copy's 28 days against the database's, and both ways in under the switch (decisions § 3222). On the phone (decisions § 3223): `change_requests_test.dart` in `api_client` (the three calls, unknown kinds and answers, the switch), `change_request_text_test.dart` (only what differs, units, what cannot be shown), `changed_items_test.dart` (real store: change, delete, undo, unsent edits, account change), `waiting_for_you_screen_test.dart` (every answer, offline, a lost reply, 320 dp at 2x in every language) and `waiting_for_you_entry_test.dart` (Account row, Today card).
+
 ### `apps/backend/supabase/tests/data_export_expiry_and_stall_notices_test.sql` — 22 tests
 
 Pins migration `20280423100200` (decisions § 3212): with the switch missing or off an export expires in silence and is not announced when it comes on; an expired export is announced once and not when replaced; a stall is closed on both windows, announced once, and in silence when old; the cron and the grants.
@@ -3665,7 +3711,7 @@ The dashboard's runs, the gym set history, the food log and the recap, run again
 
 ### `apps/web/src/lib/settings/recently_deleted.test.ts` — 11 tests
 
-The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, and the entry point under the switch (decisions § 3213). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
+The paging cursor, days left, every restore answer read from the migration, off only on `0A000`, focus after a removal, the copy's 28 days against the database's, the entry point under the switch (decisions § 3213); and which delete runs in each switch state, that a promised restore is never swapped for a permanent delete, and that a failed move removes nothing (decisions § 3225). On the phone (decisions § 3214): `deleted_items_test.dart`, `restored_items_test.dart` (waiting deletes, open instances, a delete on the wire, old workouts), `recently_deleted_screen_test.dart` and `settings_account_recently_deleted_test.dart`.
 
 ### `packages/api_client/test/save_runs_batch_imports_test.dart` — 9 tests
 
