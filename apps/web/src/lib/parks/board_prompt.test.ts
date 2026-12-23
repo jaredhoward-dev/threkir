@@ -48,6 +48,15 @@ test('a time off the board for another reason leaves the prompt out, whatever el
 	}
 });
 
+test('an unclaimed time neither blocks the prompt nor is named by it', () => {
+	const unclaimed = { id: 'u', state: 'unclaimed', counts_on_boards: false };
+	const held = { id: 'x', state: 'under_review', counts_on_boards: false };
+	assert.equal(boardPromptTime({ ...ask, times: [unclaimed, counted] }), counted);
+	assert.equal(boardPromptTime({ ...ask, times: [counted, unclaimed] }), counted);
+	assert.equal(boardPromptTime({ ...ask, times: [unclaimed] }), null);
+	assert.equal(boardPromptTime({ ...ask, times: [unclaimed, counted, held] }), null);
+});
+
 test('the stored list keeps run ids only, each once', () => {
 	assert.deepEqual(parseDismissedRuns(['a', 'b', 'a', '', 7, null]), ['a', 'b']);
 	for (const junk of [null, undefined, 'a', { a: true }, 3]) {
