@@ -2,9 +2,13 @@ package internal
 
 import (
 	"context"
+	"crypto/tls"
+	"errors"
 	"fmt"
 	"html"
+	"net"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"time"
@@ -72,13 +76,68 @@ func (s *SMTPSender) Send(ctx context.Context, to string, msg Email) error {
 		return err
 	}
 	raw := buildMIME(s.From, to, msg)
-	if err := smtp.SendMail(s.Addr, s.Auth, extractAddr(s.From), []string{to}, []byte(raw)); err != nil {
+	if err := s.deliver(extractAddr(s.From), to, []byte(raw)); err != nil {
 		// Surface as a transient-classifiable error: a refused
 		// connection / 4xx greylist should defer + retry rather than
 		// burn the notification. The worker's isTransient sniffs the
 		// message for network markers; SMTP 4xx text contains them.
 		return fmt.Errorf("smtp send: %w", err)
 	}
+	return nil
+}
+
+// errMaybeSent marks a send whose message was handed over in full and whose
+// answer never came: the server may have taken it.
+var errMaybeSent = errors.New("no answer after the message was handed over")
+
+// deliver is net/smtp's SendMail with the end of the conversation told apart:
+// a connection lost while waiting for the server to accept the message is
+// errMaybeSent, and a failed QUIT after it was accepted is a success, where
+// SendMail reports both like a send that never happened.
+func (s *SMTPSender) deliver(from, to string, raw []byte) error {
+	host, _, err := net.SplitHostPort(s.Addr)
+	if err != nil {
+		return err
+	}
+	c, err := smtp.Dial(s.Addr)
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	if ok, _ := c.Extension("STARTTLS"); ok {
+		if err := c.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+			return err
+		}
+	}
+	if s.Auth != nil {
+		if ok, _ := c.Extension("AUTH"); !ok {
+			return errors.New("smtp: server doesn't support AUTH")
+		}
+		if err := c.Auth(s.Auth); err != nil {
+			return err
+		}
+	}
+	if err := c.Mail(from); err != nil {
+		return err
+	}
+	if err := c.Rcpt(to); err != nil {
+		return err
+	}
+	body, err := c.Data()
+	if err != nil {
+		return err
+	}
+	if _, err := body.Write(raw); err != nil {
+		return err
+	}
+	if err := body.Close(); err != nil {
+		var refused *textproto.Error
+		if errors.As(err, &refused) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", errMaybeSent, err)
+	}
+	_ = c.Quit()
 	return nil
 }
 
@@ -502,6 +561,10 @@ var inAppOnlyKinds = map[string]bool{
 	// the run, where the off-board reason is shown.
 	"effort_off_board":     true,
 	"effort_back_on_board": true,
+	// A policy change notice has its own email, sent once per account whatever
+	// the email preference (handler_policy_notice.go, decisions § 3204). A
+	// second one through the preference would be a duplicate.
+	"policy_notice": true,
 }
 
 // emailMode reads the channel preference out of the user_settings.prefs
@@ -679,6 +742,8 @@ func pathForKind(kind, base string, n NotificationRow) string {
 		// /runs/{id} serves a non-owner the shared view of any run their
 		// audience admits.
 		return runPath(base, n)
+	case "policy_notice":
+		return base + policyNotices["connector_changes"].path
 	case "effort_off_board", "effort_back_on_board":
 		// The runner's own run, whose park course time card says why a time is
 		// off the board or that it is back (decisions § 2630), matching

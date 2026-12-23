@@ -152,6 +152,11 @@ type Backend interface {
 	// lifecycle_email_log so a job retry can't re-send a welcome.
 	LifecycleEmailAlreadySent(ctx context.Context, userID, template string) (bool, error)
 	RecordLifecycleEmail(ctx context.Context, userID, template string) error
+	// Policy change notice (migration 20280410120200). The claim is taken
+	// before the send and is what keeps the email to one per account; finish
+	// records what became of it.
+	ClaimPolicyNoticeEmail(ctx context.Context, noticeKey, userID string) (PolicyNoticeClaim, error)
+	FinishPolicyNoticeEmail(ctx context.Context, noticeKey, userID, outcome, errCode string) error
 	// Account-deletion receipt path — the send-once guard for the
 	// account_deleted lifecycle template (migration 20270217_001). It can't
 	// use lifecycle_email_log (that FK-cascades away with the deleted user),

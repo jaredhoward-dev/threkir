@@ -1,0 +1,256 @@
+package internal
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/textproto"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+const testNotice = "connector_changes"
+
+func policyNoticeJob(noticeKey, userID string) *Job {
+	p, _ := json.Marshal(map[string]string{
+		"user_id": userID, "template": "policy_notice", "notice_key": noticeKey,
+	})
+	return &Job{ID: 1, Kind: "lifecycle_email", Payload: p}
+}
+
+func claimFor(userID, locale string) map[string]PolicyNoticeClaim {
+	return map[string]PolicyNoticeClaim{userID: {Send: true, Email: userID + "@example.test", Locale: locale}}
+}
+
+func withFastPolicyRetries(t *testing.T) {
+	t.Helper()
+	old := policyNoticeFinishBackoff
+	policyNoticeFinishBackoff = time.Millisecond
+	t.Cleanup(func() { policyNoticeFinishBackoff = old })
+}
+
+func TestPolicyNotice_SendsOnceAndRecords(t *testing.T) {
+	be := &fakeBackend{policyClaims: claimFor("u1", "de")}
+	sender := &fakeEmailSender{}
+	w := newEmailTestWorker(be, sender)
+
+	for range 2 {
+		if err := w.handleLifecycleEmail(context.Background(), policyNoticeJob(testNotice, "u1")); err != nil {
+			t.Fatalf("handler: %v", err)
+		}
+	}
+	if len(sender.sent) != 1 {
+		t.Fatalf("a redelivered job sent %d emails, want 1", len(sender.sent))
+	}
+	if sender.sent[0].to != "u1@example.test" {
+		t.Errorf("sent to %q", sender.sent[0].to)
+	}
+	if want := emailCatalogue["de"]["policy_notice_connector"].subject; sender.sent[0].msg.Subject != want {
+		t.Errorf("subject %q, want the German %q", sender.sent[0].msg.Subject, want)
+	}
+	if len(be.policyFinished) != 1 || be.policyFinished[0] != "connector_changes|u1|sent|" {
+		t.Errorf("recorded %v", be.policyFinished)
+	}
+}
+
+func TestPolicyNotice_NothingLeavesWithoutAClaim(t *testing.T) {
+	sender := &fakeEmailSender{}
+	be := &fakeBackend{}
+	w := newEmailTestWorker(be, sender)
+	if err := w.handleLifecycleEmail(context.Background(), policyNoticeJob(testNotice, "u1")); err != nil {
+		t.Fatalf("a refused claim is not an error: %v", err)
+	}
+
+	be.policyClaimErr = errors.New("rpc down")
+	if err := w.handleLifecycleEmail(context.Background(), policyNoticeJob(testNotice, "u1")); err == nil {
+		t.Error("a claim that could not be asked for must fail the job")
+	}
+	if len(sender.sent) != 0 || len(be.policyFinished) != 0 {
+		t.Errorf("sent=%d recorded=%v", len(sender.sent), be.policyFinished)
+	}
+}
+
+func TestPolicyNotice_NoSenderOrUnknownNoticeLeavesTheClaim(t *testing.T) {
+	be := &fakeBackend{policyClaims: claimFor("u1", "en")}
+	if err := newEmailTestWorker(be, nil).handleLifecycleEmail(context.Background(), policyNoticeJob(testNotice, "u1")); err != nil {
+		t.Fatalf("no sender: %v", err)
+	}
+	if err := newEmailTestWorker(be, &fakeEmailSender{}).handleLifecycleEmail(context.Background(), policyNoticeJob("a_later_notice", "u1")); err != nil {
+		t.Fatalf("unknown notice: %v", err)
+	}
+	if len(be.policyClaims) != 1 {
+		t.Error("the claim was taken by a worker that cannot send the notice")
+	}
+}
+
+func TestPolicyNotice_FailedSendIsRecordedNotRetriedByTheJob(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"refused by the server", fmt.Errorf("smtp send: %w", &textproto.Error{Code: 451, Msg: "u1@example.test later"}), "refused|smtp_451"},
+		{"never connected", &net.OpError{Op: "dial", Err: errors.New("refused")}, "refused|not_connected"},
+		{"no answer after the message", fmt.Errorf("smtp send: %w", errMaybeSent), "unconfirmed|no_answer"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			be := &fakeBackend{policyClaims: claimFor("u1", "en")}
+			w := newEmailTestWorker(be, &fakeEmailSender{err: c.err})
+			if err := w.handleLifecycleEmail(context.Background(), policyNoticeJob(testNotice, "u1")); err != nil {
+				t.Fatalf("the tick owns the retry, so the job is done: %v", err)
+			}
+			if want := "connector_changes|u1|" + c.want; len(be.policyFinished) != 1 || be.policyFinished[0] != want {
+				t.Errorf("recorded %v, want %q", be.policyFinished, want)
+			}
+		})
+	}
+}
+
+func TestPolicyNotice_AnswerIsRecordedPastAFailureAndACancelledJob(t *testing.T) {
+	withFastPolicyRetries(t)
+	be := &fakeBackend{policyClaims: claimFor("u1", "en"), policyFinishErrs: 2}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	w := newEmailTestWorker(be, &fakeEmailSender{})
+	if err := w.handleLifecycleEmail(ctx, policyNoticeJob(testNotice, "u1")); err != nil {
+		t.Fatalf("handler: %v", err)
+	}
+	if len(be.policyFinished) != 1 {
+		t.Errorf("recorded %v", be.policyFinished)
+	}
+
+	be = &fakeBackend{policyClaims: claimFor("u1", "en"), policyFinishErrs: 9}
+	if err := newEmailTestWorker(be, &fakeEmailSender{}).handleLifecycleEmail(context.Background(), policyNoticeJob(testNotice, "u1")); err == nil {
+		t.Error("an answer nobody could record must be reported")
+	}
+}
+
+func TestPolicyNotice_EveryLocaleSaysItAndLinksToTheSection(t *testing.T) {
+	page, err := os.ReadFile("../../web/src/routes/privacy/+page.svelte")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, notice := range policyNotices {
+		anchor := notice.path[strings.Index(notice.path, "#")+1:]
+		if !strings.Contains(string(page), `id="`+anchor+`"`) {
+			t.Errorf("%s links to #%s, which /privacy does not have", key, anchor)
+		}
+		subjects := map[string]string{}
+		for _, loc := range emailLocales {
+			s, ok := emailCatalogue[loc][notice.copyKey]
+			if !ok {
+				t.Fatalf("%s has no %s copy", key, loc)
+			}
+			if other, dup := subjects[s.subject]; dup {
+				t.Errorf("%s: %s and %s share a subject", key, loc, other)
+			}
+			subjects[s.subject] = loc
+			msg, ok := renderPolicyNotice(key, "https://threkir.test/", loc)
+			if !ok {
+				t.Fatalf("%s/%s did not render", key, loc)
+			}
+			if !strings.Contains(msg.Body, "https://threkir.test"+notice.path) {
+				t.Errorf("%s/%s does not link to its section", key, loc)
+			}
+			if !strings.Contains(msg.Body, "30") {
+				t.Errorf("%s/%s does not say when it starts", key, loc)
+			}
+			if msg.ListUnsubscribe != "" || strings.Contains(msg.Body, notificationPrefsPath) {
+				t.Errorf("%s/%s offers an opt-out that does not stop it", key, loc)
+			}
+		}
+	}
+}
+
+func TestPolicyNotice_InboxRowAddsNoSecondEmailOrPush(t *testing.T) {
+	all := map[string]interface{}{"email_notifications": "all", "push_notifications": "all"}
+	if shouldEmail("policy_notice", all) || shouldPush("policy_notice", all) {
+		t.Error("the inbox row must stay in the inbox: the notice has its own email")
+	}
+}
+
+// smtpScript answers one conversation on a loopback port. dropAt closes the
+// connection instead of answering that step.
+func smtpScript(t *testing.T, dropAt string, answers map[string]string) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		r := bufio.NewReader(conn)
+		reply := func(step, line string) bool {
+			if step == dropAt {
+				return false
+			}
+			if a, ok := answers[step]; ok {
+				line = a
+			}
+			fmt.Fprintf(conn, "%s\r\n", line)
+			return true
+		}
+		if !reply("GREETING", "220 test") {
+			return
+		}
+		inBody := false
+		for {
+			line, err := r.ReadString('\n')
+			if err != nil {
+				return
+			}
+			line = strings.TrimRight(line, "\r\n")
+			step, answer := strings.ToUpper(strings.Fields(line + " x")[0]), "250 ok"
+			switch {
+			case inBody && line != ".":
+				continue
+			case inBody:
+				inBody, step = false, "BODY"
+			case step == "DATA":
+				inBody, answer = true, "354 go"
+			case step == "QUIT":
+				answer = "221 bye"
+			}
+			if !reply(step, answer) {
+				return
+			}
+		}
+	}()
+	return ln.Addr().String()
+}
+
+func TestSMTPSender_TellsARefusalFromAnUnknownAnswer(t *testing.T) {
+	cases := []struct {
+		name    string
+		dropAt  string
+		answers map[string]string
+		want    string
+	}{
+		{name: "accepted", want: "sent|"},
+		{name: "accepted, then the goodbye is lost", dropAt: "QUIT", want: "sent|"},
+		{name: "recipient refused", answers: map[string]string{"RCPT": "550 no such user"}, want: "refused|smtp_550"},
+		{name: "message refused", answers: map[string]string{"BODY": "554 no"}, want: "refused|smtp_554"},
+		{name: "dropped before the message", dropAt: "RCPT", want: "refused|not_connected"},
+		{name: "dropped after the message", dropAt: "BODY", want: "unconfirmed|no_answer"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := &SMTPSender{Addr: smtpScript(t, c.dropAt, c.answers), From: "Threkir <noreply@example.test>"}
+			outcome, code := policyNoticeOutcome(s.Send(context.Background(), "u1@example.test", Email{Subject: "s", Body: "b"}))
+			if got := outcome + "|" + code; got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+}
