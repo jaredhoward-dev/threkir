@@ -54,6 +54,8 @@ class _FakeApiClient extends ApiClient {
     return 0;
   }
 
+  final Map<String, String> alreadyStored = {};
+
   @override
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
@@ -65,7 +67,9 @@ class _FakeApiClient extends ApiClient {
     if (throwOnSaveBatch) throw Exception('boom');
     savedBatchIds.add(runs.map((r) => r.id).toList());
     return RunPushOutcome(
-        retryable: saveBatchFailedIds, blocked: saveBatchBlockedIds);
+        retryable: saveBatchFailedIds,
+        blocked: saveBatchBlockedIds,
+        alreadyStored: alreadyStored);
   }
 
   @override
@@ -160,6 +164,20 @@ void main() {
     expect(api.saveBatchCallCount, 0);
     expect(api.attachedSeries, ['belt-1']);
     expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('gives way to the server\'s copy of a run the push found there, and '
+      'hands it the waiting heart rate', () async {
+    await store.keepImportedHeartRate(
+        'late-import', Uint8List.fromList([1, 2, 3]));
+    await store.save(_untaggedRun('late-import'));
+    await store.save(_untaggedRun('own'));
+    final api = _FakeApiClient()..alreadyStored['late-import'] = 'server-id';
+    await runBackgroundSyncCycle(api, store, routeStore);
+    expect(store.hasRun('late-import'), isFalse);
+    expect(store.isSynced('own'), isTrue);
+    expect(store.unsyncedCount, 0);
+    expect(api.attachedSeries, ['server-id']);
   });
 
   // ────────────────────────────────────────────────────────────────

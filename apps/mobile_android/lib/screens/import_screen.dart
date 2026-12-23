@@ -337,14 +337,18 @@ class _ImportScreenState extends State<ImportScreen> {
     }
 
     final api = widget.apiClient;
+    final userId = api?.userId;
     var pushDeferredCount = 0;
-    if (filled.isNotEmpty && api != null && api.userId != null) {
+    if (filled.isNotEmpty && api != null && userId != null) {
       var landed = const <Run>[];
       try {
         final outcome = await api.saveRunsBatch(filled);
         if (outcome.blocked.isNotEmpty) {
           await widget.runStore.markBlocked(outcome.blocked);
         }
+        final stored = outcome.alreadyStored;
+        await widget.runStore.yieldToStored(stored, owner: userId);
+        storedFilled.removeWhere((r) => stored.containsKey(r.id));
         final failed = outcome.failedIds;
         // A non-empty `failed` set is not an error and never throws: the
         // batch landed minus those runs, whose maps are on disk and not on
@@ -358,11 +362,11 @@ class _ImportScreenState extends State<ImportScreen> {
         // retries it. Same claim, same words as the import path — a map that
         // exists only on this device is not a finished backfill.
         debugPrint('Route backfill cloud push failed: $e');
-        pushDeferredCount = filled.length;
+        pushDeferredCount = storedFilled.length;
       }
       await _markLandedSynced(landed);
     }
-    return (filled: filled.length, pushDeferredCount: pushDeferredCount);
+    return (filled: storedFilled.length, pushDeferredCount: pushDeferredCount);
   }
 
   /// Seed `body_weight_kg` from Health Connect when the user hasn't set

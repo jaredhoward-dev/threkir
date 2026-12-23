@@ -1383,16 +1383,128 @@ class ApiClient {
   /// [RunPushOutcome.refused]. Finding the refused rows costs at most
   /// [kMaxRefusalProbes] extra requests a call; rows not reached by then are
   /// retryable too, and go up once the refused ones are held back.
+  ///
+  /// An import ([runIsImport]) the server has no row for is compared with the
+  /// account first, as [saveImportedRuns] does: this is the way up for one
+  /// whose own push was put off. One the account holds as another row is not
+  /// sent and is reported in [RunPushOutcome.alreadyStored]. When the
+  /// comparison cannot be made the imports are retryable and the rest still
+  /// go. A recorded run is never compared (decisions § 3211).
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
     int rowChunkSize = 100,
     void Function(int saved)? onProgress,
-  }) =>
-      _saveRuns(runs,
+  }) async {
+    final imports = [for (final r in runs) if (runIsImport(r)) r];
+    var check = const _ImportCheck();
+    final waiting = <String>{};
+    if (imports.isNotEmpty) {
+      try {
+        check = await _checkImports(imports);
+      } catch (e) {
+        if (imports.length == runs.length) rethrow;
+        debugPrint('saveRunsBatch: ${imports.length} imports wait, the '
+            'account could not be read: $e');
+        waiting.addAll(imports.map((r) => r.id));
+      }
+    }
+    final send = [
+      for (final r in runs)
+        if (!waiting.contains(r.id) && !check.storedAs.containsKey(r.id))
+          check.neverRestored.contains(r.id) ? _withoutRestoredAt(r) : r,
+    ];
+    RunPushOutcome outcome;
+    try {
+      outcome = await _saveRuns(send,
           uploadConcurrency: uploadConcurrency,
           rowChunkSize: rowChunkSize,
           onProgress: onProgress);
+    } catch (e) {
+      // What the comparison found stands whether or not the rest landed.
+      if (check.storedAs.isEmpty) rethrow;
+      debugPrint('saveRunsBatch: push failed after the comparison: $e');
+      outcome = RunPushOutcome(retryable: {for (final r in send) r.id});
+    }
+    return RunPushOutcome(
+      retryable: {...outcome.retryable, ...waiting},
+      blocked: outcome.blocked,
+      refused: outcome.refused,
+      alreadyStored: check.storedAs,
+    );
+  }
+
+  /// What the account already holds of [imports]. One held under its own id is
+  /// an ordinary update and is not compared, however near another run it is.
+  Future<_ImportCheck> _checkImports(List<Run> imports) async {
+    final userId = _signedInUserId();
+    const restoredAt = MetadataKeys.restoredAt;
+    final own = await readChunked<Map<String, dynamic>>(
+      [for (final r in imports) r.id],
+      (chunk) async => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, '
+              '$restoredAt:${RunRow.colMetadata}->>$restoredAt')
+          .eq(RunRow.colUserId, userId)
+          .inFilter(RunRow.colId, chunk),
+    );
+    final held = {
+      for (final row in own) row[RunRow.colId] as String: row[restoredAt],
+    };
+    final fresh = [
+      for (final r in imports) if (!held.containsKey(r.id)) r,
+    ];
+    final byExternalId = await _storedExternalIds(userId, fresh);
+    final near = await _storedEffortsOf(userId, [
+      for (final r in fresh) if (byExternalId[r.externalId] == null) r,
+    ]);
+    return _ImportCheck(
+      storedAs: {
+        for (final r in fresh) r.id: ?byExternalId[r.externalId],
+        ...near,
+      },
+      neverRestored: {
+        for (final r in imports)
+          if (held.containsKey(r.id) &&
+              held[r.id] == null &&
+              (r.metadata?.containsKey(restoredAt) ?? false))
+            r.id,
+      },
+    );
+  }
+
+  static Run _withoutRestoredAt(Run run) => Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        externalId: run.externalId,
+        metadata: {...?run.metadata}..remove(MetadataKeys.restoredAt),
+        createdAt: run.createdAt,
+      );
+
+  /// The server's run id for each external id of [runs] the account holds.
+  Future<Map<String, String>> _storedExternalIds(
+      String userId, List<Run> runs) async {
+    final rows = await readChunked<Map<String, dynamic>>(
+      [
+        for (final r in runs)
+          if (r.externalId case final ext? when ext.isNotEmpty) ext,
+      ],
+      (chunk) async => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId)
+          .inFilter(RunRow.colExternalId, chunk),
+    );
+    return {
+      for (final row in rows)
+        row[RunRow.colExternalId] as String: row[RunRow.colId] as String,
+    };
+  }
 
   /// Push runs a bulk import read, adding only. A run the server already
   /// holds, matched on its external id, is left as it is there and reported
@@ -1412,22 +1524,7 @@ class ApiClient {
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
-    final externalIds = [
-      for (final r in runs)
-        if (r.externalId case final ext? when ext.isNotEmpty) ext,
-    ];
-    final rows = await readChunked<Map<String, dynamic>>(
-      externalIds,
-      (chunk) async => _client
-          .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colExternalId}')
-          .eq(RunRow.colUserId, userId)
-          .inFilter(RunRow.colExternalId, chunk),
-    );
-    final storedAs = <String, String>{
-      for (final row in rows)
-        row[RunRow.colExternalId] as String: row[RunRow.colId] as String,
-    };
+    final storedAs = await _storedExternalIds(userId, runs);
     final fresh = [for (final r in runs) if (storedAs[r.externalId] == null) r];
     final near = await _storedEffortsOf(userId, fresh);
     // One with our own id is a push whose answer was lost: it has landed.
@@ -2962,7 +3059,8 @@ class ApiClient {
       _routeRowsOrder,
       () => _client
           .from(RunRow.table)
-          .select('${RunRow.colId}, ${RunRow.colExternalId}')
+          .select('${RunRow.colId}, ${RunRow.colExternalId}, '
+              '${RunRow.colStartedAt}, ${RunRow.colDistanceM}')
           .eq(RunRow.colUserId, userId),
     );
     Future<Set<String>> idsOf(String table) async {
@@ -2980,6 +3078,14 @@ class ApiClient {
           if (r[RunRow.colExternalId] is String)
             r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
       },
+      runEfforts: [
+        for (final r in runs)
+          (
+            startedAt: parseIsoStrictRequired(
+                r[RunRow.colStartedAt], RunRow.colStartedAt),
+            distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+          ),
+      ],
       routeIds: await idsOf(RouteRow.table),
       gymWorkoutIds: await idsOf(GymWorkoutRow.table),
       foodIds: await idsOf(FoodLogRow.table),
@@ -12844,6 +12950,7 @@ class OwnedRows {
   const OwnedRows({
     this.runIds = const {},
     this.runIdByExternalId = const {},
+    this.runEfforts = const [],
     this.routeIds = const {},
     this.gymWorkoutIds = const {},
     this.foodIds = const {},
@@ -12853,6 +12960,10 @@ class OwnedRows {
 
   /// `external_id` to run id, for the per-account unique index on it.
   final Map<String, String> runIdByExternalId;
+
+  /// When each run started and how far it went, to tell the same run held from
+  /// another source.
+  final List<({DateTime startedAt, double distanceMetres})> runEfforts;
   final Set<String> routeIds;
   final Set<String> gymWorkoutIds;
   final Set<String> foodIds;
@@ -13070,6 +13181,21 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
 /// the server refuses. A handful of bad rows among a hundred costs about
 /// fourteen each; without a bound, a hundred bad rows cost two hundred.
 const int kMaxRefusalProbes = 64;
+
+/// What [ApiClient.saveRunsBatch] learnt about the imports in a push.
+class _ImportCheck {
+  const _ImportCheck({
+    this.storedAs = const {},
+    this.neverRestored = const {},
+  });
+
+  /// Runs the account holds as another row: the id here to the id there.
+  final Map<String, String> storedAs;
+
+  /// Runs restored on this phone that the account had all along, so the stamp
+  /// that says a backup brought them back is not theirs to carry.
+  final Set<String> neverRestored;
+}
 
 class _RefusalProbe {
   final Map<String, String> refused = {};

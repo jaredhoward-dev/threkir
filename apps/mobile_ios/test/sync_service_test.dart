@@ -46,6 +46,8 @@ class _FakeApiClient extends ApiClient {
   Map<String, RunPushBlockReason> saveBatchBlockedIds =
       const <String, RunPushBlockReason>{};
 
+  final Map<String, String> alreadyStored = {};
+
   @override
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
@@ -59,7 +61,9 @@ class _FakeApiClient extends ApiClient {
     }
     savedBatchIds.add(runs.map((r) => r.id).toList());
     return RunPushOutcome(
-        retryable: saveBatchFailedIds, blocked: saveBatchBlockedIds);
+        retryable: saveBatchFailedIds,
+        blocked: saveBatchBlockedIds,
+        alreadyStored: alreadyStored);
   }
 
   final List<String> attachedSeries = [];
@@ -270,6 +274,33 @@ void main() {
       expect(api.saveBatchCallCount, 1);
       expect(api.savedBatchIds.first.toSet(), {'r-1', 'r-2'});
       expect(store.unsyncedCount, 0);
+    });
+
+    test('gives way to the server\'s copy of a run the push found there',
+        () async {
+      await store.save(makeRun('r-1'));
+      await store.save(makeRun('late-import'));
+      final api = _FakeApiClient()..alreadyStored['late-import'] = 'server-id';
+      final social = _FakeSocialService();
+      final svc = SyncService(
+          apiClient: api, runStore: store, socialService: social);
+
+      await svc.debugTrySync('test');
+
+      expect(store.hasRun('late-import'), isFalse);
+      expect(store.isSynced('r-1'), isTrue);
+      expect(store.unsyncedCount, 0);
+      expect(store.pendingRemoteDeleteIds, isEmpty);
+      expect(social.recomputeCalls.single, hasLength(1));
+    });
+
+    test('an import whose comparison failed stays on the phone to wait',
+        () async {
+      await store.save(makeRun('late-import'));
+      final api = _FakeApiClient()..saveBatchFailedIds = {'late-import'};
+      await SyncService(apiClient: api, runStore: store).debugTrySync('test');
+      expect(store.hasRun('late-import'), isTrue);
+      expect(store.unsyncedCount, 1);
     });
 
     test(

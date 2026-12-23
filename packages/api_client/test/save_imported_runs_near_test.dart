@@ -110,4 +110,52 @@ void main() {
       'lte.2026-04-11T07:03:00.000Z',
     ]);
   });
+
+  test('a restore is told when each run held started and how far it went',
+      () async {
+    final owned = (await _OwnedServer.ask()).runEfforts;
+    expect(owned, [
+      (startedAt: DateTime.utc(2026, 4, 9, 7, 1, 30), distanceMetres: 5060.0),
+    ]);
+  });
+}
+
+/// Answers `fetchOwnedRows` with one run and only the columns it asked for.
+class _OwnedServer extends http.BaseClient {
+  static Future<OwnedRows> ask() async {
+    final client = SupabaseClient('http://127.0.0.1:24321', 'test-anon-key',
+        httpClient: _OwnedServer());
+    try {
+      await client.auth.setInitialSession(jsonEncode({
+        'access_token': 'fake-token',
+        'token_type': 'bearer',
+        'user': {
+          'id': 'user-1',
+          'aud': 'authenticated',
+          'app_metadata': <String, dynamic>{},
+          'user_metadata': <String, dynamic>{},
+          'created_at': '2026-01-01T00:00:00Z',
+        },
+      }));
+      return await ApiClient.withClient(client).fetchOwnedRows();
+    } finally {
+      await client.dispose();
+    }
+  }
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    const row = {
+      'id': 'strava-row',
+      'external_id': 'strava:1',
+      'started_at': '2026-04-09T07:01:30+00:00',
+      'distance_m': 5060,
+    };
+    final asked = request.url.queryParameters['select']!.split(',');
+    final first = !request.url.queryParameters.containsKey('or');
+    return _FakeServer._json([
+      if (request.url.path.endsWith('/runs') && first)
+        {for (final c in asked) c.trim(): row[c.trim()]},
+    ], request);
+  }
 }

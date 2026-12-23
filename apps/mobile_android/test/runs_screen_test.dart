@@ -94,6 +94,17 @@ class _SyncFailApi extends ApiClient {
   }
 }
 
+class _AlreadyStoredApi extends _SyncFailApi {
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async =>
+      const RunPushOutcome(alreadyStored: {'late-import': 'server-id'});
+}
+
 // Initialised by every test that calls _makeStores; pure unit tests in
 // the pagination group don't touch the filesystem so the directory may
 // not exist on tearDown — tearDown checks before deleting.
@@ -1669,6 +1680,41 @@ void main() {
 
       expect(api.syncCalls, 2);
     });
+  });
+
+  testWidgets('Sync all says a run the account already had was skipped',
+      (tester) async {
+    final s = await _makeStores();
+    // ignore: invalid_use_of_visible_for_testing_member
+    s.runStore.debugSeed([
+      Run(
+        id: 'late-import',
+        startedAt: DateTime.now().toUtc(),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 5000,
+        source: RunSource.healthconnect,
+      ),
+    ], dir: _runsDir!, synced: false);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: RunsScreen(
+        apiClient: _AlreadyStoredApi(),
+        runStore: s.runStore,
+        routeStore: s.routeStore,
+        preferences: s.prefs,
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.byIcon(Icons.cloud_upload));
+    await pumpUntil(tester, () => !s.runStore.hasRun('late-import'),
+        describe: 'the copy here to give way');
+    final skipped = find.text('1 run was already here and was skipped.');
+    await pumpUntil(tester, () => skipped.evaluate().isNotEmpty,
+        describe: 'the banner');
+    expect(skipped, findsOneWidget);
+    expect(find.textContaining('synced'), findsNothing);
   });
 
   group('RunsScreen — range calendar at OS text scale (issue #666 V12)', () {

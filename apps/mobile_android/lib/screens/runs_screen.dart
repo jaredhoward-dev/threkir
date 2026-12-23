@@ -843,7 +843,8 @@ class _RunsScreenState extends State<RunsScreen>
     if (_syncing) return;
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
-    if (api == null || api.userId == null) {
+    final userId = api?.userId;
+    if (api == null || userId == null) {
       showTopBanner(context, l10n.historySignInToSync);
       return;
     }
@@ -866,6 +867,7 @@ class _RunsScreenState extends State<RunsScreen>
 
     setState(() => _syncing = true);
     int synced = 0;
+    int alreadyHere = 0;
     String? lastError;
 
     try {
@@ -873,13 +875,18 @@ class _RunsScreenState extends State<RunsScreen>
       if (outcome.blocked.isNotEmpty) {
         await widget.runStore.markBlocked(outcome.blocked);
       }
+      final stored = outcome.alreadyStored;
+      await widget.runStore.yieldToStored(stored, owner: userId);
+      alreadyHere = stored.length;
       final failed = outcome.failedIds;
       // Same partial-success contract as SyncService — only mark
       // the runs whose track upload succeeded.
-      await widget.runStore.markManySynced(
-        unsynced.where((r) => !failed.contains(r.id)),
-      );
-      synced = unsynced.length - failed.length;
+      final landed = [
+        for (final r in unsynced)
+          if (!failed.contains(r.id) && !stored.containsKey(r.id)) r,
+      ];
+      await widget.runStore.markManySynced(landed);
+      synced = landed.length;
       // A parked run and a deferred one read differently: one is coming back
       // on its own, the other needs the runner to decide something.
       if (outcome.retryable.isNotEmpty) {
@@ -898,13 +905,20 @@ class _RunsScreenState extends State<RunsScreen>
     if (lastError != null) {
       showTopBanner(
         context,
-        l10n.historySyncPartial(synced, unsynced.length, lastError),
+        l10n.historySyncPartial(
+            synced, unsynced.length - alreadyHere, lastError),
         duration: const Duration(seconds: 6),
         actionLabel: l10n.errorStateRetry,
         onAction: _syncAll,
       );
     } else {
-      showTopBanner(context, l10n.historySyncAllDone(synced));
+      showTopBanner(
+        context,
+        [
+          if (synced > 0 || alreadyHere == 0) l10n.historySyncAllDone(synced),
+          if (alreadyHere > 0) l10n.importStatusAlreadyHere(alreadyHere),
+        ].join('\n'),
+      );
     }
   }
 

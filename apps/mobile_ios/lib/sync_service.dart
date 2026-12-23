@@ -421,7 +421,7 @@ class SyncService with WidgetsBindingObserver {
         final ok = await pushPendingRouteMarkers(api, store, reason: reason);
         if (!ok) anyFailure = true;
       }
-      if (unsynced.isNotEmpty) {
+      if (unsynced.isNotEmpty && userId != null) {
         debugPrint('SyncService: pushing ${unsynced.length} runs ($reason)');
         try {
           final outcome = await api.saveRunsBatch(unsynced);
@@ -438,13 +438,17 @@ class SyncService with WidgetsBindingObserver {
             await runStore.markBlocked(outcome.blocked);
           }
           await runStore.noteRefused(outcome.refused);
+          // The account has these from another source: its copy is the one to
+          // keep, and the next refresh brings it here.
+          final stored = outcome.alreadyStored;
+          await runStore.yieldToStored(stored, owner: userId);
           final failed = outcome.failedIds;
           final succeeded = unsynced
-              .where((r) => !failed.contains(r.id))
+              .where((r) => !failed.contains(r.id) && !stored.containsKey(r.id))
               .toList();
           await runStore.markManySynced(succeeded);
           debugPrint(
-            'SyncService: pushed ${unsynced.length - failed.length} '
+            'SyncService: pushed ${succeeded.length} '
             '(${outcome.retryable.length} deferred, '
             '${outcome.blocked.length} parked)',
           );

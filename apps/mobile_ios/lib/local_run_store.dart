@@ -1993,6 +1993,7 @@ class LocalRunStore extends ChangeNotifier {
     required String owner,
   }) =>
       _serialised(() async {
+        if (storedAs.isEmpty) return const {};
         final kept = <String>{};
         for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
           try {
