@@ -189,14 +189,9 @@ class _WaitingForYouScreenState extends State<WaitingForYouScreen>
       }
     } catch (e) {
       debugPrint('waiting for you: ${press.name} failed: $e');
-      if (e is ChangeRequestsOff) {
-        if (here()) {
-          _reads++;
-          _showOnly(e);
-          setState(() => _busy = null);
-        }
-        return;
-      }
+      // Also how a delete is refused while only the trash is off, so the list
+      // read below decides whether the page is off too.
+      if (e is ChangeRequestsOff) maybeSent = false;
       failed = _offline(e)
           ? l10n.authErrorOffline
           : press == _Press.undo

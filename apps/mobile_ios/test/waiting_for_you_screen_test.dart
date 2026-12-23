@@ -378,10 +378,27 @@ void main() {
   testWidgets('switched off during an answer empties the page', (tester) async {
     final api = _Api([_edit('a')])..actError = const ChangeRequestsOff();
     await _pump(tester, api);
+    api.listError = const ChangeRequestsOff();
     await _tap(tester, _button('approve', 'a'));
     expect(find.text('Leg day'), findsNothing);
     expect(find.text("Waiting for you isn't available right now."),
         findsOneWidget);
+  });
+
+  testWidgets('a delete refused with the trash off keeps the other requests',
+      (tester) async {
+    final api = _Api([_delete('d'), _edit('a')])
+      ..actError = const ChangeRequestsOff();
+    await _pump(tester, api);
+    api.onAct = () => api.requests = [_edit('a')];
+    await _tap(tester, _button('approve', 'd'));
+    expect(api.calls, ['prepare d', 'approve d', 'list']);
+    expect(find.text('Push day'), findsNothing);
+    expect(_button('approve', 'a'), findsOneWidget);
+    expect(find.textContaining('is in Recently deleted'), findsNothing);
+    expect(find.textContaining('This list shows how things stand now'),
+        findsOneWidget);
+    await _settleBanner(tester);
   });
 
   testWidgets("another account never sees the last one's requests",
