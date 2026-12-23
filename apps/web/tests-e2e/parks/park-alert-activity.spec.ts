@@ -7,7 +7,8 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
 
 /**
  * What the park course jobs did (issue #1647, decisions § 3207). An admin
- * closes a course from its alert with the day the park gives; the alert then
+ * closes a course from its alert with the day the park gives; a change to the
+ * alert drops that day and the admin gives the new one; the alert then
  * leaves the feed for long enough (planted, then settled through the
  * service-role RPC the sweep calls); with automatic reopening off the course
  * stays closed and /admin/park-alerts/activity says it would have reopened,
@@ -152,6 +153,38 @@ test.describe.serial('park course job activity', () => {
 		}
 	});
 
+	test('an alert that changes drops the day, and its review gives the new one', async ({ browser }) => {
+		const admin = getAdminClient();
+		const settled = await admin.rpc('settle_park_alert_closures', {
+			p_park_id: parkId,
+			p_seen_alert_ids: [ALERT_ID],
+			p_complete: true,
+			p_alerts: [{ id: ALERT_ID, title: `${ALERT_TITLE}, extended`, description: 'Closed for longer.', category: 'Park Closure' }],
+		});
+		if (settled.error) throw settled.error;
+		const day = () =>
+			readRow(
+				'the closure\'s reopening day',
+				admin.from('park_course_alert_closures').select('reopens_on').eq('park_course_id', courseIds[0]).single(),
+			);
+		expect(await day()).toEqual({ reopens_on: null });
+
+		const ctx = await signedInContext(browser, users[1]);
+		try {
+			const page = await ctx.newPage();
+			await page.goto('/admin/park-alerts');
+			const row = page.getByTestId('park-alert-row').filter({ hasText: `${ALERT_TITLE}, extended` });
+			await expect(row).toContainText('the alert has changed since', { timeout: 15_000 });
+			await row.getByLabel('Opens again on (optional)').fill('2099-07-15');
+			await row.getByTestId('park-alert-reviewed').click();
+			await expect(page.getByText('Alert filed.')).toBeVisible({ timeout: 10_000 });
+			await expect(row).toHaveCount(0);
+		} finally {
+			await ctx.close();
+		}
+		expect(await day()).toEqual({ reopens_on: '2099-07-15' });
+	});
+
 	test('the admin sees the reopening that was held back and the closure a job made', async ({ browser }) => {
 		const admin = getAdminClient();
 		const gone = await admin
@@ -163,6 +196,7 @@ test.describe.serial('park course job activity', () => {
 			p_park_id: parkId,
 			p_seen_alert_ids: [],
 			p_complete: true,
+			p_alerts: [],
 		});
 		if (settled.error) throw settled.error;
 		expect(settled.data).toEqual([{ reopened: 0, would_reopen: 1 }]);
@@ -176,7 +210,7 @@ test.describe.serial('park course job activity', () => {
 			await expect(page.getByTestId('park-activity-switch')).toHaveText('Automatic reopening is off.', { timeout: 15_000 });
 
 			const held = page.getByTestId('park-activity-held-row').filter({ hasText: COURSES[0].name });
-			await expect(held).toContainText(`The alert ended: ${ALERT_TITLE}`);
+			await expect(held).toContainText(`The alert ended: ${ALERT_TITLE}, extended`);
 			await expect(held.getByRole('link', { name: 'Read on nps.gov' })).toHaveAttribute('href', ALERT_URL);
 
 			const change = page.getByTestId('park-activity-change-row').filter({ hasText: COURSES[1].name });

@@ -7488,6 +7488,7 @@ export const messages = {
 	"admin.parkAlerts.pendingLink": "Zu prüfende NPS-Parkwarnungen: {count}",
 	"admin.parkAlerts.reopensOn": "Wieder offen ab (optional)",
 	"admin.parkAlerts.reopensOnHint": "Der erste offene Tag laut Warnung, nach dem Kalender des Parks. Leer lassen, wenn die Warnung keinen nennt.",
+	"admin.parkAlerts.changedSinceClosed": "Die Strecke wurde wegen dieser Warnung gesperrt, und die Warnung hat sich seitdem geändert. Der früher angegebene Öffnungstag gilt nicht mehr. Gib den neuen an oder lass das Feld leer, dann bleibt die Strecke gesperrt, bis die Warnung endet.",
 	"admin.parkAlerts.activityLink": "Was die Jobs getan haben",
 	"admin.parkAlerts.activity.title": "Was die Park-Jobs getan haben",
 	"admin.parkAlerts.activity.subtitle": "Strecken, die ohne Zutun einer Person gesperrt oder wieder geöffnet wurden, und der Stand der Warnungen.",

@@ -7483,6 +7483,7 @@ export const messages = {
 	"admin.parkAlerts.pendingLink": "確認待ちのNPS公園アラート：{count}件",
 	"admin.parkAlerts.reopensOn": "再開日（任意）",
 	"admin.parkAlerts.reopensOnHint": "アラートに書かれた最初の再開日を、公園の現地の日付で入力します。書かれていなければ空のままにします。",
+	"admin.parkAlerts.changedSinceClosed": "このアラートによりコースを閉鎖しましたが、その後アラートの内容が変わりました。以前の再開日は無効です。新しい再開日を入力するか、空のままにするとアラートが終了するまで閉鎖が続きます。",
 	"admin.parkAlerts.activityLink": "自動処理の記録",
 	"admin.parkAlerts.activity.title": "公園の自動処理の記録",
 	"admin.parkAlerts.activity.subtitle": "人の操作なしで閉鎖または再開されたコースと、アラートの状況です。",

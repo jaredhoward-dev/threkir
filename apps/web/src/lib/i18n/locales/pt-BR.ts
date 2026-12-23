@@ -7487,6 +7487,7 @@ export const messages = {
 	"admin.parkAlerts.pendingLink": "Alertas de parques do NPS para revisar: {count}",
 	"admin.parkAlerts.reopensOn": "Reabre em (opcional)",
 	"admin.parkAlerts.reopensOnHint": "O primeiro dia aberto que o alerta informa, pelo calendário do parque. Deixe em branco se ele não informar.",
+	"admin.parkAlerts.changedSinceClosed": "O percurso foi fechado por causa deste alerta, e o alerta mudou desde então. O dia de reabertura informado antes não vale mais. Informe o novo ou deixe em branco para manter o percurso fechado até o alerta terminar.",
 	"admin.parkAlerts.activityLink": "O que os processos fizeram",
 	"admin.parkAlerts.activity.title": "O que os processos dos parques fizeram",
 	"admin.parkAlerts.activity.subtitle": "Percursos fechados ou reabertos sem a ação de uma pessoa, e a situação dos alertas.",

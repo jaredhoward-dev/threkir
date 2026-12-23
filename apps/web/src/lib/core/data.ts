@@ -17270,7 +17270,8 @@ export async function fetchParkNpsAlerts(status: ParkNpsAlertStatus = 'pending')
  *  shows (logged like a close from the reports queue) and marks every pending
  *  flag on the course reviewed; `reviewed` and `dismissed` only file the flag.
  *  A closure may carry the day the park says the course reopens
- *  (`YYYY-MM-DD`, the park's calendar). Admin-gated at the DB. */
+ *  (`YYYY-MM-DD`, the park's calendar), and so may `reviewed` on an alert its
+ *  course was closed for: with no day given, any earlier one is dropped. Admin-gated at the DB. */
 export async function reviewParkNpsAlert(
 	id: number,
 	action: 'close' | 'reviewed' | 'dismissed',
@@ -17284,6 +17285,15 @@ export async function reviewParkNpsAlert(
 		p_reopens_on: reopensOn || null,
 	});
 	if (error) throw dbError(error);
+}
+
+/** The flags whose closure still stands, so a review of a changed alert can
+ *  give the course's new reopening day (decisions § 3207). Admin-gated at the
+ *  DB. Throws on a failed read. */
+export async function fetchParkAlertOpenClosures(): Promise<Set<number>> {
+	const { data, error } = await supabase.rpc('admin_park_alert_open_closures', undefined, { get: true });
+	if (error) throw dbError(error);
+	return new Set((data ?? []).map((r) => r.flag_id));
 }
 
 /** What the park course jobs did over the last `days`, for
