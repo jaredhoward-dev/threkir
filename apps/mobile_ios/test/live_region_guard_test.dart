@@ -21,6 +21,7 @@ const _registered = <String, (int, String)>{
   'lib/screens/import_screen.dart': (1, 'the result when an import ends; off while it counts runs'),
   'lib/screens/park_course_board_screen.dart': (1, 'the board month after a previous / next month tap'),
   'lib/screens/plan_new_screen.dart': (6, 'validation errors and the computed preview after an input change'),
+  'lib/screens/recently_deleted_screen.dart': (2, 'why an item could not be restored after a Restore tap, and a failed Load more'),
   'lib/screens/run_screen.dart': (1, 'the stopped chip, set once when recording stops'),
   'lib/screens/season_plan_screen.dart': (4, 'the preview and its refusal after an input change'),
   'lib/screens/settings_body_metrics_screen.dart': (2, 'the unsaved / saved line after an edit or a save'),
