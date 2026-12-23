@@ -189,7 +189,7 @@ const WAY_ROUND = new RegExp(
 );
 const NOT_THIS_WAY = /\b(?:not|avoid|never|n't)\s+(?:\w+\s+)?(?:the\s+)?$/i;
 const PLACED_BY =
-  /(?:\b(?:north|south|east|west) of [^,.]*|\b(?:near|between|from|until|toward|towards|off|above|below|past|beyond|(?<!clos\w{2,4} )at|(?<!(?:access|damage|repairs|improvements|closures?) )to)\s+(?:just\s+)?(?:the\s+)?|\bbetween (?:(?! and ).)+ and (?:the )?|\b(?:junctions?|intersection) (?:with|of) (?:(?!\b(?:is|are|will)\b)[^,.])*)$/i;
+  /(?:\b(?:north|south|east|west) of [^,.]*|\b(?:near|between|from|until|toward|towards|off|above|below|past|beyond|(?<!\bclosures? )at|(?<!(?:access|damage|repairs|improvements|closures?) )to)\s+(?:just\s+)?(?:the\s+)?|\bbetween (?:(?! and ).)+ and (?:the )?|\b(?:junctions?|intersection) (?:with|of) (?:(?!\b(?:is|are|will)\b)[^,.])*)$/i;
 
 const TIME = String.raw`(?:the (?:week|month|end|start)|(?:early|late|mid)\b|\d{1,2}(?::\d\d)?\s?(?:a\.?m|p\.?m)|\d{4}|now|today|noon|midnight|sun(?:rise|set)|dusk|dawn|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b)`;
 const SECTION_AFTER = new RegExp(
@@ -208,6 +208,14 @@ const MAYBE = /\b(?:may|might|could|possible|possibly|intermittent(?:ly)?|if|pro
 const ON_FOOT = /\b(?:pedestrians?|hikers?|foot|walkers|runners|all (?:use|users|visitors|travel|entry)|the public|public (?:access|entry|use))\b/i;
 
 const CLAUSE = /,?\s+(?=(?:but|however|while|although|though|whereas|yet)\b)|:\s+(?=(?:please|visitors|hikers)\b)/gi;
+/// "X is closed and the Y Trail is open": two statements, each with its verb.
+const SECOND_STATEMENT = /,?\s+and\s+(?=(?:[Tt]he\s+)?\p{Lu}[^.,]*?\b(?:is|are|will|remains?|has|have)\b)/gu;
+const VERB = /\b(?:is|are|will|remains?|has|have)\b/i;
+
+function clauseBreaks(sentence: string): RegExpMatchArray[] {
+  const statements = [...sentence.matchAll(SECOND_STATEMENT)].filter((m) => VERB.test(sentence.slice(0, m.index)));
+  return [...sentence.matchAll(CLAUSE), ...statements];
+}
 
 /// Where a phrase stands whole in a sentence's words: `null` for not there,
 /// else whether it may be part of a longer name.
@@ -257,9 +265,10 @@ type Reading = 'closed' | 'unclear' | 'not';
 function read(sentence: string, start: number, end: number, headline: boolean): Reading {
   let from = 0;
   let to = sentence.length;
-  for (const m of sentence.matchAll(CLAUSE)) {
-    if (m.index + m[0].length <= start) from = m.index + m[0].length;
-    else if (m.index >= end && m.index < to) to = m.index;
+  for (const m of clauseBreaks(sentence)) {
+    const at = m.index!;
+    if (at + m[0].length <= start) from = Math.max(from, at + m[0].length);
+    else if (at >= end) to = Math.min(to, at);
   }
   const lead = sentence.slice(from, start);
   const rest = sentence.slice(end, to);
@@ -285,6 +294,8 @@ function read(sentence: string, start: number, end: number, headline: boolean): 
     const another = /(?:,|&|\band\b).*\b(?:trails?|road|path|loop)\b/i.test(gap) && cue.start < end;
     if (!another) return 'unclear';
   }
+  // "The bridge on the Fox Hollow Trail is closed": something on it is.
+  if (cue.start >= end && /\b(?:on|along)\s+(?:the\s+)?$/i.test(lead)) return 'unclear';
   const near = lead.split(/[,:]/).pop() ?? '';
   if (SECTION_WORDS.test(near) || SECTION_WORDS.test(rest.split(/,(?! (?:is|are|will|has))/)[0])) return 'unclear';
   if (after.some((c) => c.kind === 'open')) return 'unclear';

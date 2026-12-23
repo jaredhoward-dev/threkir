@@ -195,7 +195,12 @@ Deno.test('synthetic: the way round, a trail still open and a landmark are not c
   assertEquals(s('Whiteoak Canyon Trail is closed, with a detour onto the Cedar Run Trail.', 'Cedar Run Trail'), 'none');
   assertEquals(s('Fox Hollow Trail is closed but Snead Farm Trail remains open.', 'Snead Farm Trail'), 'none');
   assertEquals(s('Fox Hollow Trail is closed but Snead Farm Trail remains open.', 'Fox Hollow Trail'), 'closed');
+  assertEquals(s('Dickey Ridge Trail is closed and the Fox Hollow Trail is open.', 'Fox Hollow Trail'), 'none');
+  assertEquals(s('Dickey Ridge Trail is closed and the Fox Hollow Trail is open.', 'Dickey Ridge Trail'), 'closed');
+  assertEquals(s('Fox Hollow Trail and Snead Farm Trail are closed.', 'Fox Hollow Trail'), 'closed');
   assertEquals(s('The bridge near the Fox Hollow Trail is closed.', 'Fox Hollow Trail'), 'none');
+  assertEquals(s('Skyline Drive is closed at the Fox Hollow Trail.', 'Fox Hollow Trail'), 'none');
+  assertEquals(s('The bridge on the Fox Hollow Trail is closed.', 'Fox Hollow Trail'), 'unclear');
   assertEquals(s('Fox Hollow Trail has reopened.', 'Fox Hollow Trail'), 'none');
   assertEquals(s('Do not use the Fox Hollow Trail.', 'Fox Hollow Trail'), 'closed');
   assertEquals(s('Fox Hollow Trail is closed and will reopen in May.', 'Fox Hollow Trail'), 'closed');
