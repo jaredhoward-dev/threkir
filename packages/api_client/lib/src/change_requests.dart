@@ -3,8 +3,8 @@ import 'package:core_models/core_models.dart' show parseIsoStrictValue;
 /// What a connected app asked to change, or changed, in the runner's own data
 /// (issue #1684 P3.4).
 ///
-/// Everything here fails soft: a kind, action, status or field this build does
-/// not know is kept as the server named it, so the screen shows it in general
+/// Everything here fails soft: a kind, action or field this build does not
+/// know is kept as the server named it, so the screen shows it in general
 /// words instead of dropping a request the runner is owed.
 class ChangeRequest {
   const ChangeRequest({
@@ -142,7 +142,8 @@ enum ChangeUndo {
       );
 }
 
-/// The switch behind the three calls is off for this account.
+/// A switch behind the call is off: the feature's own, or for a delete's answer
+/// or undo, Recently deleted's.
 class ChangeRequestsOff implements Exception {
   const ChangeRequestsOff();
 
