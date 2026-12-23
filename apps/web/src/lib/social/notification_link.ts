@@ -116,6 +116,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 		case 'challenge_complete':
 			return r.challenge_id ? `/challenges/${r.challenge_id}` : null;
 		case 'data_export_failed':
+		case 'data_export_expired':
 		case 'data_export_ready':
 			// Download my data (Settings → Account → Your data) mints the
 			// signed download URL at the moment the subject asks for it. The

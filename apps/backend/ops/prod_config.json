@@ -22,7 +22,8 @@
     "mcp_saved_routes": { "enabled": false },
     "mcp_plan_upkeep": { "enabled": false },
     "connected_app_levels": { "enabled": false },
-    "recently_deleted": { "enabled": false }
+    "recently_deleted": { "enabled": false },
+    "data_export_expired_notice": { "enabled": false }
   },
   "function_env": {
     "MCP_CONNECTOR_ENABLED": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/issues/1650#issuecomment-7871055079" }

@@ -1639,10 +1639,14 @@
   "profileNotifContentHidden": "Uma das suas publicações foi ocultada após ser denunciada",
   "profileNotifEffortOffBoard": "Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.",
   "profileNotifEffortBackOnBoard": "O seu tempo voltou à classificação.",
-  "profileNotifDataExportReady": "A sua exportação de dados está pronta para transferir",
+  "profileNotifDataExportReady": "A sua exportação de dados está pronta para transferir. Fica guardada durante 7 dias",
   "profileNotifDataExportFailed": "Não foi possível criar a sua exportação de dados",
   "@profileNotifDataExportFailed": {
     "description": "Inbox line when an account export could not be made."
+  },
+  "profileNotifDataExportExpired": "A sua exportação de dados expirou. Peça outra se ainda precisar dela",
+  "@profileNotifDataExportExpired": {
+    "description": "Notification line for a finished data export that was removed after 7 days"
   },
   "profileNotifRefundFailed": "Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.",
   "profileNotifPolicyNotice": "Vamos alterar a nossa Política de Privacidade sobre os assistentes de IA que liga. Abra para ler o que muda.",

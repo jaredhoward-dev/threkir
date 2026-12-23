@@ -67,9 +67,9 @@ const (
 	// reloads has one shape to render.
 	StatusNone = "none"
 	// StatusStalled is reported for a row past ExportJobStaleAfter. It is
-	// a read-time derivation and is never written to the row: the row
-	// still says what the worker last said, and the reader says what that
-	// is worth now.
+	// never a stored status: the row says what the worker last said until
+	// private.close_stalled_exports or the next request closes it as `failed`
+	// with this word as its error_code.
 	StatusStalled = "stalled"
 )
 
@@ -328,7 +328,9 @@ func (s *Server) statusBody(ctx context.Context, row *ExportJobRow, userID strin
 		"requested_at": row.CreatedAt,
 	}
 	switch {
-	case row.isStale(time.Now().UTC()):
+	case row.isStale(time.Now().UTC()), row.Status == "failed" && row.ErrorCode == StatusStalled:
+		// The second is the same row after private.close_stalled_exports has
+		// closed it: the screen keeps saying what it said before.
 		body["status"] = StatusStalled
 	case row.Status == "failed":
 		if row.ErrorCode != "" {

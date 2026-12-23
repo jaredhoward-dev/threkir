@@ -793,7 +793,7 @@ Audited 2026-12-23 against the code (issue #1638, [decisions § 3209](../archite
 
 **Open**
 
-- O1: the worker compares a new activity with the runs around it, and goes ahead when that read fails. A run recorded here and uploaded after its Strava copy arrived is kept on purpose: a recording is never refused.
+- O1: the worker compares a new activity with the runs around it. When that read fails it saves nothing and the job is retried on the Strava schedule (decisions § 3212). A run recorded here and uploaded after its Strava copy arrived is kept on purpose: a recording is never refused.
 
 ### Cross-provider near-duplicate guard
 
@@ -805,7 +805,7 @@ The algorithm is kept byte-identical across every runtime so no provider drifts:
 
 - **Web** — `isCrossProviderDuplicate` in `apps/web/src/lib/integrations/garmin_dedupe.ts` (Garmin and Strava file importers, backup restore).
 - **Edge Function** — the same helper in `apps/backend/supabase/functions/_shared/strava.ts` (the `strava-import` backfill / manual sync).
-- **Go worker** — `IsCrossProviderDuplicate` in `apps/job_worker/internal/cross_provider.go`. This is the worker's Strava webhook path (`kind='strava_event'`): a dual-connected runner's Garmin-to-Strava auto-upload fires the webhook in real time, so the guard runs here on every ingest, querying only the runs within ±180 s of the candidate (a bounded index range, not the whole history).
+- **Go worker** — `IsCrossProviderDuplicate` in `apps/job_worker/internal/cross_provider.go`. This is the worker's Strava webhook path (`kind='strava_event'`): a dual-connected runner's Garmin-to-Strava auto-upload fires the webhook in real time, so the guard runs here on every ingest, querying only the runs within ±180 s of the candidate (a bounded index range, not the whole history). A query that fails puts the job back in the queue; the run is never saved unchecked.
 - **Mobile** — `isCrossSourceDuplicate` in `apps/mobile_android/lib/cross_source_dedup.dart` (the Strava ZIP / Health Connect / CSV importers, applied in `import_screen.dart`'s save loop). Same 180 s / 5 %-of-larger math (`isSameEffort` in `packages/core_models/lib/src/same_effort.dart`, which `ApiClient.saveImportedRuns` and `saveRunsBatch` also use against the server), plus two mobile-specific guards: it compares cross-source only (same-source re-imports are handled by the stable local id above — a re-import maps to the same `Run.id`, so the local store and the server `(user_id, external_id)` upsert both dedupe idempotently) and ignores a zero-distance existing run.
 
 The Strava backfill (`strava-import`) and the Garmin ZIP importer (`garmin-zip.ts`) fetch every existing run's `started_at` + `distance_m` once per import for this check — **paged** in 1000-row chunks (`collectRunIdentities`, mirroring the `fetchRuns` workaround) because PostgREST silently caps an unbounded SELECT at 1000 rows, which for the 1000+-run pros this guard protects would otherwise compare against an arbitrary slice and re-import duplicates anyway.

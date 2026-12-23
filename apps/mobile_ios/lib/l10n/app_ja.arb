@@ -1639,10 +1639,14 @@
   "profileNotifContentHidden": "報告を受けて、あなたの投稿の1つが非表示になりました",
   "profileNotifEffortOffBoard": "あなたのタイムの1つがランキングから外れました。理由はアクティビティで確認できます。",
   "profileNotifEffortBackOnBoard": "あなたのタイムがランキングに戻りました。",
-  "profileNotifDataExportReady": "データのエクスポートをダウンロードできます",
+  "profileNotifDataExportReady": "データのエクスポートをダウンロードできます。保存期間は7日間です",
   "profileNotifDataExportFailed": "データのエクスポートを作成できませんでした",
   "@profileNotifDataExportFailed": {
     "description": "Inbox line when an account export could not be made."
+  },
+  "profileNotifDataExportExpired": "データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください",
+  "@profileNotifDataExportExpired": {
+    "description": "Notification line for a finished data export that was removed after 7 days"
   },
   "profileNotifRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
   "profileNotifPolicyNotice": "接続するAIアシスタントについて、プライバシーポリシーを変更します。開いて変更内容をお読みください。",

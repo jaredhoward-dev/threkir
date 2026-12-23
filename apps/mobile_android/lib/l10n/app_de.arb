@@ -1639,10 +1639,14 @@
   "profileNotifContentHidden": "Einer deiner Beiträge wurde nach einer Meldung ausgeblendet",
   "profileNotifEffortOffBoard": "Eine deiner Zeiten steht nicht mehr in der Bestenliste. Öffne den Lauf, um zu sehen, warum.",
   "profileNotifEffortBackOnBoard": "Deine Zeit steht wieder in der Bestenliste.",
-  "profileNotifDataExportReady": "Dein Datenexport steht zum Download bereit",
+  "profileNotifDataExportReady": "Dein Datenexport steht zum Download bereit. Er wird 7 Tage aufbewahrt",
   "profileNotifDataExportFailed": "Dein Datenexport konnte nicht erstellt werden",
   "@profileNotifDataExportFailed": {
     "description": "Inbox line when an account export could not be made."
+  },
+  "profileNotifDataExportExpired": "Dein Datenexport ist abgelaufen. Fordere einen neuen an, wenn du ihn noch brauchst",
+  "@profileNotifDataExportExpired": {
+    "description": "Notification line for a finished data export that was removed after 7 days"
   },
   "profileNotifRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
   "profileNotifPolicyNotice": "Wir ändern unsere Datenschutzerklärung zu KI-Assistenten, die du verbindest. Öffne dies, um zu lesen, was sich ändert.",

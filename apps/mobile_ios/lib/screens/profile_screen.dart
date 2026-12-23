@@ -1702,7 +1702,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         ),
       );
     } else if (kind == 'data_export_ready' ||
-        kind == 'data_export_failed') {
+        kind == 'data_export_failed' ||
+        kind == 'data_export_expired') {
       // The archive is collected from Download my data (Account, You tab),
       // which this screen cannot construct (it holds none of that screen's
       // dependencies), so the request is parked for the shell to drain —
@@ -1934,6 +1935,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifDataExportReady;
       case 'data_export_failed':
         return l10n.profileNotifDataExportFailed;
+      case 'data_export_expired':
+        return l10n.profileNotifDataExportExpired;
       case 'policy_notice':
         return l10n.profileNotifPolicyNotice;
       case 'refund_failed':

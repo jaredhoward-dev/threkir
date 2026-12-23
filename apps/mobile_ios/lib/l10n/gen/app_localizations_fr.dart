@@ -6365,11 +6365,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get profileNotifDataExportReady =>
-      'Votre export de données est prêt à télécharger';
+      'Votre export de données est prêt à télécharger. Il est conservé 7 jours';
 
   @override
   String get profileNotifDataExportFailed =>
       'Votre export de données n\'a pas pu être créé';
+
+  @override
+  String get profileNotifDataExportExpired =>
+      'Votre export de données a expiré. Demandez-en un autre si vous en avez encore besoin';
 
   @override
   String get profileNotifRefundFailed =>

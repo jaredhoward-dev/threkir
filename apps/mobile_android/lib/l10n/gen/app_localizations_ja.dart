@@ -5844,10 +5844,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifEffortBackOnBoard => 'あなたのタイムがランキングに戻りました。';
 
   @override
-  String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます';
+  String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます。保存期間は7日間です';
 
   @override
   String get profileNotifDataExportFailed => 'データのエクスポートを作成できませんでした';
+
+  @override
+  String get profileNotifDataExportExpired =>
+      'データのエクスポートの保存期間が終了しました。必要な場合はもう一度リクエストしてください';
 
   @override
   String get profileNotifRefundFailed =>

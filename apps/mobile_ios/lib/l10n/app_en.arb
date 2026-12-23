@@ -8157,13 +8157,17 @@
   "@profileNotifEffortBackOnBoard": {
     "description": "Notification text for one of the user's catalogue times restored to the boards by an admin"
   },
-  "profileNotifDataExportReady": "Your data export is ready to download",
+  "profileNotifDataExportReady": "Your data export is ready to download. It is kept for 7 days",
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"
   },
   "profileNotifDataExportFailed": "Your data export couldn't be made",
   "@profileNotifDataExportFailed": {
     "description": "Inbox line when an account export could not be made."
+  },
+  "profileNotifDataExportExpired": "Your data export has expired. Ask for another if you still need it",
+  "@profileNotifDataExportExpired": {
+    "description": "Notification line for a finished data export that was removed after 7 days"
   },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
