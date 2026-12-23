@@ -16,11 +16,11 @@ import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
  * `null` is an ability with no switch yet. When it gets one, name it here; the
  * condition may go once `prod_config.json` has that switch on for everyone.
  *
- * `mcp_training_load_read` and `mcp_saved_routes` are built and named nowhere
- * here: `moreReads` and `moreHealthReads` each promise other reads in the same
- * sentence (shoes and settings; saved meals and recipes) that have no switch,
- * so the condition stays until every read in the sentence has one (decisions
- * § 3203, § 3218).
+ * `mcp_training_load_read`, `mcp_saved_routes` and `mcp_saved_meals` are built
+ * and named nowhere here: `moreReads`, `moreHealthReads` and `nutrition` each
+ * promise something else in the same sentence (shoes and settings; the
+ * nutrition plan) that has no switch, so the condition stays until all of the
+ * sentence has one (decisions § 3203, § 3218, § 3228).
  */
 const ABILITIES = {
 	sessionPlans: 'mcp_plan_write',
