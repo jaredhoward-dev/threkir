@@ -213,6 +213,10 @@ export interface McpDeps extends RunDetailDeps {
   /// as the token (age_gate.ts). It words the refusal; the database enforces
   /// the rule whether or not this answers.
   readAgeState?: (token: string) => Promise<AgeState>;
+  /// The version of the consent page the runner approved this app on, read once
+  /// per request as the token (consent_page.ts). It words the refusal; the
+  /// database holds the app to that page whether or not this answers.
+  readConsentPage: (token: string) => Promise<number>;
   /// Absent, or the `plan_write` flag off for the request, and the session
   /// plan write tools are not registered at all. The write functions read the
   /// same flag (decisions § 3042).
@@ -288,7 +292,7 @@ export interface NutritionDeps {
 }
 
 interface ConnectorAuth extends AuthInfo {
-  extra: { userId: string; ageState?: AgeState };
+  extra: { userId: string; ageState?: AgeState; consentPage?: number };
 }
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -965,7 +969,7 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    const [flags, ageState] = await Promise.all([
+    const [flags, ageState, consentPage] = await Promise.all([
       deps.readToolFlags(auth.token).catch(async (e) => {
         await reportFailure(deps.reportFailure, 'tool flags', e);
         return NO_TOOL_FLAGS;
@@ -974,7 +978,11 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
         await reportFailure(deps.reportFailure, 'age state', e);
         return undefined;
       }),
+      deps.readConsentPage(auth.token).catch(async (e) => {
+        await reportFailure(deps.reportFailure, 'consent page', e);
+        return undefined;
+      }),
     ]);
-    return variant(flags).fetch(req, { authInfo: { ...auth, extra: { ...auth.extra, ageState } } });
+    return variant(flags).fetch(req, { authInfo: { ...auth, extra: { ...auth.extra, ageState, consentPage } } });
   };
 }

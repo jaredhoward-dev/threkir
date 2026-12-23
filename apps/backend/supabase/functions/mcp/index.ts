@@ -27,6 +27,7 @@ import { planAuthor, type SessionPlanDetailRow, type SessionPlanListRow, type Se
 import type { FoodLogRow } from './nutrition.ts';
 import type { NutritionTargetsRow } from './nutrition_targets.ts';
 import { parseToolFlags } from './tool_flags.ts';
+import { parseConsentPage } from './consent_page.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
@@ -251,6 +252,11 @@ const handler = makeMcpHandler({
     const { data, error } = await userClient(token).rpc('connector_age_state');
     if (error) throw new Error(error.code ?? 'age_state_read_failed');
     return parseAgeState(data);
+  },
+  readConsentPage: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_consent_page');
+    if (error) throw new Error(error.code ?? 'consent_page_read_failed');
+    return parseConsentPage(data);
   },
   nutrition: {
     // A narrow boolean for the token's own user (migration
