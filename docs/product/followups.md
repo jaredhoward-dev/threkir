@@ -2429,7 +2429,8 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 ## Strava events, course times, called-off runs, indoor heart rate and quiet loops (2026-12-22, decisions § 3171 to § 3175)
 
 - [ ] **The Strava webhook's queue-first order has not run against PostgREST** (decisions § 3171). The job insert, hold, take-back and hand-over are tested against an in-memory client only; replay one event against a local stack before either receiver is configured.
-- [ ] **The Go Strava endpoint can still lose an event** (`stravahook/server.go`). It reserves the dedupe row before it enqueues and keeps the row when the enqueue fails, so Strava's redelivery is acknowledged as a duplicate. Queue first there as well.
+- [x] **The Go Strava endpoint queues an event before it reserves the dedupe row**, and a `strava_event` job retries for about 32 hours (decisions § 3171).
+- [ ] **A job whose worker dies, or cannot reach the database to defer it, stays `running` for good** (every kind; decisions § 3171). `jobs_stuck_summary` shows it and nothing requeues it. For a `strava_event` job that is a lost event.
 - [ ] **The Strava webhook Edge Function's rate limit also counts Strava** (60 an hour per IP, answered 429 before the event is queued). Every activity edit of every athlete now spends one, so a busy hour rests on Strava's redelivery.
 - [ ] **`isAlreadyImported` reads a failed count as "not imported".** The unique `external_id` stops a second row, except for an older web import held only by `metadata.strava_id`.
 - [ ] **Adding a second course's time to the board ends the pending line for the chosen course.** Once claimed, that time is `ok` and `courseTimeStatus` cannot tell it from the chosen course's own. Closing it needs the run to say which course it chose. Rare: the runner must press Add to board while the chosen course is still being scored.

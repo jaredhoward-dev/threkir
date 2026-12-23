@@ -442,7 +442,7 @@ apps/job_worker/
 │   │   ├── redis_hub.go     # Redis-backed pub/sub variant (multi-replica fan-out + 24h TTL); RunGC/StartGC reap the process-local zone + run-meta room cache, which the per-run key TTL does NOT cover
 │   │   └── redis_hub_test.go # 16 miniredis-backed tests on the Redis path
 │   ├── stravahook/          # Strava webhook HTTP endpoint (POST → enqueue strava_event)
-│   │   ├── server.go        # GET handshake + POST validate / freshness / dedupe / enqueue
+│   │   ├── server.go        # GET handshake + POST validate / freshness / enqueue / dedupe
 │   │   └── server_test.go   # 13 httptest cases on every gate + the handshake
 │   ├── dataexport/          # GDPR data-export queue endpoints (POST /v1/export/jobs, GET /v1/export/jobs/latest)
 │   │   ├── server.go        # JWT auth + tiered rate limit + streaming CSV/GPX/backup writers + signed URL; no run cap, no row ceiling (decisions § 708)
