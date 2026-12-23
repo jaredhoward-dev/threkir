@@ -41,7 +41,9 @@ create table public.deleted_items (
     constraint deleted_items_item_kind_check
     check (item_kind in ('food', 'gym_workout', 'gym_routine', 'session_plan')),
   item_id uuid not null,
-  name text,
+  -- 200 is the longest name any of the four items can hold.
+  name text
+    constraint deleted_items_name_len_chk check (char_length(name) <= 200),
   item_date timestamptz,
   content jsonb not null,
   links jsonb not null default '{}'::jsonb,
