@@ -45,7 +45,7 @@ class RunPushOutcome {
   final Map<String, String> refused;
 
   /// Runs not sent because the server already holds the same activity under
-  /// another id, mapped to that id. Only an import push reports these.
+  /// another id, mapped to that id. Only an imported run is ever reported here.
   final Map<String, String> alreadyStored;
 
   const RunPushOutcome({

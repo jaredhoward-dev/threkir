@@ -73,6 +73,7 @@ class MetadataKeys {
   static const String raceUndoneFinishAt = 'race_undone_finish_at';
   static const String recoveredFromCrash = 'recovered_from_crash';
   static const String recoveredUnfinished = 'recovered_unfinished';
+  static const String restoredAt = 'restored_at';
   static const String routineId = 'routine_id';
   static const String runningDynamics = 'running_dynamics';
   static const String runNumber = 'run_number';

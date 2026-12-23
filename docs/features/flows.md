@@ -247,8 +247,10 @@ Each _trySync:
   - reconcileServerRoutes                     (at most every 15 min)
   - if filtered.isEmpty + no pending deletes / edits + no unsynced routes: return
   - drainUnsyncedRoutes, pushPendingRouteEdits
-  - api.saveRunsBatch(filtered) → park outcome.blocked, then mark only
-    the ids in NEITHER set as synced; arm backoff on a RETRYABLE failure
+  - api.saveRunsBatch(filtered) → park outcome.blocked, drop the phone's copy
+    of any outcome.alreadyStored (an import the account has from another
+    source, decisions § 3211), then mark only the ids in NONE of the sets
+    as synced; arm backoff on a RETRYABLE failure
     only (a parked run has nothing to come back for)
 ```
 

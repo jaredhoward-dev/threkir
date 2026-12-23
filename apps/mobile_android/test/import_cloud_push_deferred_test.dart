@@ -401,6 +401,21 @@ void main() {
       expect(api.batches, hasLength(2));
     });
 
+    testWidgets('a run the account had from another source gives way to it',
+        (tester) async {
+      final store = await _makeStore();
+      final api = _FakeApi()
+        ..alreadyStoredByCall = [
+          const {},
+          {'run-s1': 'server-id'},
+        ];
+      await importThenAllow(tester, store, api);
+
+      expect(store.hasRun('run-s1'), isFalse);
+      expect(find.text(l10n.importHealthRoutesAdded(1)), findsNothing);
+      expect(find.textContaining('saved on this device'), findsNothing);
+    });
+
     testWidgets('a partial backfill push says so in the import vocabulary',
         (tester) async {
       final store = await _makeStore();

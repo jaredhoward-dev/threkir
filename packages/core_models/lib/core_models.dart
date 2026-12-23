@@ -46,6 +46,7 @@ export 'src/run_altitude.dart';
 export 'src/run_duration.dart';
 export 'src/run_edit.dart';
 export 'src/run_match_info.dart';
+export 'src/run_import.dart';
 export 'src/run_push_outcome.dart';
 export 'src/run_row_shape.dart';
 export 'src/run_source.dart';
