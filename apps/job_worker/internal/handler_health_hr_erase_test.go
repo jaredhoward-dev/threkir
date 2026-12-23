@@ -16,6 +16,7 @@ import (
 
 type fakeHealthErase struct {
 	runs    []HealthEraseRun
+	trashed []HealthEraseRun
 	objects map[string][]byte
 	listErr error
 	// uploads records each rewritten path, in order.
@@ -42,6 +43,15 @@ func (f *fakeBackend) HealthDataConsented(_ context.Context, userID string) (boo
 		return false, f.healthConsentErr
 	}
 	return f.healthConsented[userID], nil
+}
+
+func (f *fakeBackend) ListTrashedRunsForHealthErase(_ context.Context, _ string) ([]HealthEraseRun, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.healthErase == nil {
+		return nil, errors.New("fakeBackend: no healthErase state")
+	}
+	return append([]HealthEraseRun(nil), f.healthErase.trashed...), nil
 }
 
 func (f *fakeBackend) ListRunsForHealthErase(_ context.Context, _ string, afterID string, limit int) ([]HealthEraseRun, error) {
@@ -156,6 +166,30 @@ func TestHealthHrErase_StripsBpmAndDeletesSidecars(t *testing.T) {
 	want := []string{heUser + "/r1.hr.json.gz", heUser + "/r2.hr.json.gz", heUser + "/r3.hr.json.gz"}
 	if len(b.storageDeleted) != 1 || strings.Join(b.storageDeleted[0], ",") != strings.Join(want, ",") {
 		t.Fatalf("sidecar deletes = %v; want %v", b.storageDeleted, want)
+	}
+}
+
+// A run in Recently deleted has no row in runs, and its files stay for a
+// restore, so the erase asks for it by itself.
+func TestHealthHrErase_CoversRunsInTheTrash(t *testing.T) {
+	path := heUser + "/t1.json.gz"
+	b := &fakeBackend{storageObjects: map[string][]StorageObject{}, healthErase: &fakeHealthErase{
+		trashed: []HealthEraseRun{{ID: "t1", TrackURL: strp(path)}, {ID: "t2", HasHR: true}},
+		objects: map[string][]byte{path: gz(t, `[{"lat":1,"lng":2,"bpm":150}]`)},
+	}}
+	if err := newTestWorker(b, nil).dispatch(context.Background(), healthEraseJob(t, heUser)); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if got := ungz(t, b.healthErase.objects[path]); strings.Contains(got, "bpm") {
+		t.Fatalf("track of a trashed run = %s", got)
+	}
+	for _, call := range b.storageDeleted {
+		if strings.Join(call, ",") != heUser+"/t1.hr.json.gz" {
+			t.Fatalf("sidecar deletes = %v; want the trashed run's alone, not one that holds heart rate again", b.storageDeleted)
+		}
+	}
+	if len(b.storageDeleted) == 0 {
+		t.Fatal("the trashed run's sidecar was not deleted")
 	}
 }
 

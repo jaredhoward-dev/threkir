@@ -54,7 +54,12 @@ type fakeBackend struct {
 	clubLogoOrphans     []string
 	clubLogoOrphanErr   error
 	clubLogoOrphanCalls int
-	trackURL            string
+	// runFiles models run_file_erase_paths. Methods live in
+	// handler_run_file_erase_test.go.
+	runFiles     []RunFileToErase
+	runFilesErr  error
+	runFileReads int
+	trackURL     string
 	// Optional override: when non-nil, ReadRunTrackSource returns
 	// trackURLs[i] on the i-th call (clamped to the last entry).
 	// Lets tests simulate a re-upload mid-match — the worker reads
