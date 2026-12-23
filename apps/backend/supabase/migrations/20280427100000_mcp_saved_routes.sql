@@ -139,6 +139,9 @@ as $$
       or s ~ '\d\s*(°|deg(rees?)?)\s*(\d|[nsew](?![[:alpha:]]))'
       or s ~ '(^|[^[:alnum:]])\d{1,2}\s+\d{1,2}([.,]\d+|\s+\d{1,2}([.,]\d+)?)?\s*[ns][\s,;/]+\d{1,3}\s+\d{1,2}([.,]\d+|\s+\d{1,2}([.,]\d+)?)?\s*[ew](?![[:alpha:]])'
       or s ~ '(^|[^[:alpha:]])[ns]\s*\d{1,2}[.,]\d+.*[ew]\s*\d{1,3}[.,]\d+'
+      -- Degrees and decimal minutes, apart (N51 30.444 W0 7.668) or run together (5130.444N 00007.668W).
+      or s ~ '(^|[^[:alpha:]])[ns]\s*\d{1,2}\s+\d{1,2}([.,]\d+)?[^[:alpha:]]*[ew]\s*\d{1,3}\s+\d{1,2}'
+      or s ~ '(^|[^[:alnum:]])\d{4}[.,]\d+\s*[ns][\s,;/]*\d{5}[.,]\d+\s*[ew](?![[:alpha:]])'
       or s ~ '(^|[^[:alpha:]])(lat|latitude|lng|longitude)\s*[:=]?\s*[-+]?\d'
       -- Plus codes, grid references, three-word addresses, links.
       or s ~ '[23456789cfghjmpqrvwx]{4,8}\+[23456789cfghjmpqrvwx]{2,}'

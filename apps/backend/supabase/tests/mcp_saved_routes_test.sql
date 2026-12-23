@@ -122,12 +122,12 @@ select is((select array_agg(r -> 'name' order by o) from said, jsonb_array_eleme
   'coordinates and heart rate in a name are held back; a street is part of the name the runner shares');
 select is(array(select t from unnest(array[
     '47.3712, 8.5412', '47.37 -8.54', '47,3712', 'N 47.37 E 8.54', 'N47.37E8.54', '47°22''16"N 8°32''28"E', '47 22.272N 8 32.472E', '47º22',
-    '4７.３７１２', '٤٧.٣٧١٢', '47.37/-8.54', 'lat 47.4', '8FVC9G8F+6X', 'TQ 30080 80475', '30U 699316 5710164',
+    '4７.３７１２', '٤٧.٣٧١٢', '47.37/-8.54', 'lat 47.4', 'N51 30.444 W0 7.668', 'S 33 51.5, E 151 12.6', '5130.444N 00007.668W', '8FVC9G8F+6X', 'TQ 30080 80475', '30U 699316 5710164',
     '///filled.count.soap', 'filled.count.soap', 'https://maps.app.goo.gl/x', 'maps.app.goo.gl/x', 'geo:47,8']) t
     where not private.mcp_text_has_position(t)), '{}'::text[], 'each way of writing a position is seen');
 select is(array(select t from unnest(array[
     'River loop', '10.5 km hills', 'Half marathon 21.0975', 'Lauf 23.12.2026', '42.195 km', '10,000 steps', '5.0/10.0 option', '180° turnaround',
-    'Tempo 20°C', 'Loop 3 + 4', 'St. James Park', 'No. 10 Downing St', 'Route 66 long 12', 'Race 2026-12-23', '3.1 or 6.2']) t
+    'Tempo 20°C', 'Loop 3 + 4', 'St. James Park', 'No. 10 Downing St', 'Route 66 long 12', 'Race 2026-12-23', '3.1 or 6.2', 'Runs 5 10 east 5 10', '1000.5 north']) t
     where private.mcp_text_has_position(t)), array['Half marathon 21.0975'], 'and ordinary names are not, but for a distance to four decimals');
 
 -- ── 3. The level ──
