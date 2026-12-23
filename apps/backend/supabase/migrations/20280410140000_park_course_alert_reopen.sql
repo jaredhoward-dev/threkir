@@ -48,14 +48,17 @@ comment on column public.park_course_nps_alerts.missing_reads is
 create table public.park_course_alert_closures (
   id               bigint generated always as identity primary key,
   park_course_id   uuid not null references public.park_courses (id) on delete cascade,
-  flag_id          bigint not null references public.park_course_nps_alerts (id) on delete cascade,
-  close_action_id  bigint not null references public.park_course_status_actions (id) on delete cascade,
+  flag_id          bigint not null references public.park_course_nps_alerts (id) on delete cascade
+                     constraint park_course_alert_closures_flag_check check (flag_id > 0),
+  close_action_id  bigint not null references public.park_course_status_actions (id) on delete cascade
+                     constraint park_course_alert_closures_close_action_check check (close_action_id > 0),
   reopens_on       date,
   ready_at         timestamptz,
   ready_reason     text
                      constraint park_course_alert_closures_ready_reason_check
                      check (ready_reason in ('alert_ended', 'end_date')),
-  reopen_action_id bigint references public.park_course_status_actions (id) on delete set null,
+  reopen_action_id bigint references public.park_course_status_actions (id) on delete set null
+                     constraint park_course_alert_closures_reopen_action_check check (reopen_action_id > 0),
   created_at       timestamptz not null default now(),
   constraint park_course_alert_closures_close_action_key unique (close_action_id),
   constraint park_course_alert_closures_ready_ck check ((ready_at is null) = (ready_reason is null))
