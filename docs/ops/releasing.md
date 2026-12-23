@@ -759,6 +759,22 @@ and install from there.
   `mcp_link_run_to_route`; it goes after `20280422190000`, which holds the
   switch, the page and the level it asks. The previous `mcp` function never
   calls them.
+- **The connector's saved meal tools need `backend@*` before the `mcp`
+  function is used against it** (issue #1684 P5.7,
+  [decisions § 3228](../architecture/decisions.md)). Migration
+  `20280503100000` adds `mcp_list_saved_meals` and `mcp_log_saved_meal`; it
+  goes after the migration that holds the `mcp_saved_meals` switch. The
+  previous `mcp` function never calls them.
+- **Water from a connected app needs `backend@*` before `worker@*`** (issue
+  #1684 P5.6, [decisions § 3227](../architecture/decisions.md)). The worker's
+  data export reads `water_app_additions`, which migration `20280502100000`
+  adds with the three functions the `mcp` tools call. No web or phone build
+  depends on it.
+- **Waiting for you needs `backend@*` before `web@*`, the phone builds and
+  `worker@*`** (issue #1684 P3.3, [decisions § 3221](../architecture/decisions.md)).
+  Migration `20280430100000` adds `change_requests`, which the worker's data
+  export reads, and the functions both screens call. On an older database the
+  screens stay hidden.
 - **Plan copies and the park alerts page need `backend@*` before `web@*` and
   the phone builds** ([decisions § 3207](../architecture/decisions.md),
   [§ 3210](../architecture/decisions.md)). Web and phone write
@@ -770,6 +786,11 @@ and install from there.
 - **Recently deleted needs `backend@*` before `worker@*`**
   ([decisions § 3202](../architecture/decisions.md)): the data export reads
   `deleted_items` (migration `20280422110000`).
+- **Web's deletes need `backend@*` before `web@*`**
+  ([decisions § 3225](../architecture/decisions.md)): deleting a food entry,
+  gym workout, gym routine or session plan calls `move_to_trash` or
+  `delete_for_good` (migration `20280422110000`) even while the switch is off.
+  On an older database the call fails and nothing can be deleted.
 - **The policy change notice has its own order** (backend, worker, web, then
   the phones): [email.md § Policy change notice](../features/email.md#policy-change-notice).
   `mcp_training_load_read` is off in `apps/backend/ops/prod_config.json`;
