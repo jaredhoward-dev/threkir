@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -45,14 +46,23 @@ import (
 //     copy of the event and has to outlast an outage or a spent daily
 //     limit (decisions § 3171).
 //
-// The activity-fetch happens after the dedupe insert is committed so
-// the worker can rely on at-most-once ingest semantics — a parallel
-// re-claim of the same job (process restart mid-run) sees the
-// dedupe row and exits cleanly.
+// Running a job twice is safe because of what the handler reads, not because
+// of the `webhook_events` row, which it never looks at: a create finds the
+// run already here (and the per-user unique index on external_id refuses a
+// second insert), an update is compared with the audience last recorded and
+// never widens, and a deauthorization leaves a newer grant alone.
 func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
-	err := w.processStravaEvent(ctx, job)
+	var p StravaEventPayload
+	if err := json.Unmarshal(job.Payload, &p); err != nil {
+		return fmt.Errorf("strava_event: bad payload: %w", err)
+	}
+	remembered := p.ImportedRunID
+	err := w.processStravaEvent(ctx, &p)
 	if err == nil || !stravaRetryable(err) {
 		return err
+	}
+	if p.ImportedRunID != remembered {
+		w.rememberStravaRun(ctx, job, p.ImportedRunID)
 	}
 	throttled := false
 	var hErr *HTTPError
@@ -92,20 +102,43 @@ func stravaRetryDelay(attempt int, throttled bool) time.Duration {
 // all: isTransient knows those only by a list of messages.
 func stravaRetryable(err error) bool {
 	var noAnswer *url.Error
-	return isTransient(err) || errors.As(err, &noAnswer)
+	var cutAnswer *cutAnswerError
+	return isTransient(err) || errors.As(err, &noAnswer) || errors.As(err, &cutAnswer)
 }
 
-func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
-	var p StravaEventPayload
-	if err := json.Unmarshal(job.Payload, &p); err != nil {
-		return fmt.Errorf("strava_event: bad payload: %w", err)
+// rememberStravaRun writes the run onto the job, so a later attempt that no
+// longer finds it knows the runner deleted it. The attempt's own clock may be
+// what ran out, so the write does not use it.
+func (w *Worker) rememberStravaRun(ctx context.Context, job *Job, runID string) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	payload := map[string]any{}
+	dec := json.NewDecoder(bytes.NewReader(job.Payload))
+	dec.UseNumber()
+	err := dec.Decode(&payload)
+	if err == nil {
+		payload["imported_run_id"] = runID
+		var raw []byte
+		if raw, err = json.Marshal(payload); err == nil {
+			err = w.Backend.SetJobPayload(ctx, job.ID, raw)
+		}
 	}
-	// Needs no Strava API call, so it must not wait on the client config.
+	if err != nil {
+		w.Log.Warn("strava_event: run not recorded on the job", "err", err, "run_id", runID)
+	}
+}
+
+// errStravaNotConfigured is retryable: the setting can be fixed while the job
+// waits, and Strava has already been told the event is ours.
+func (w *Worker) errStravaNotConfigured() error {
+	w.Log.Error("strava_event: STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET is not set; the event waits for them")
+	return &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "Strava client not configured (STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET)"}
+}
+
+// processStravaEvent sets p.ImportedRunID once a create has a run here.
+func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) error {
 	if p.IsAthleteDeauthorization() {
-		return w.handleStravaDeauthorization(ctx, p)
-	}
-	if w.Strava == nil {
-		return errors.New("strava_event: Strava client not configured (missing STRAVA_CLIENT_ID/SECRET)")
+		return w.handleStravaDeauthorization(ctx, *p)
 	}
 	updated := p.IsActivityUpdate()
 	if p.ObjectType != "activity" || (p.AspectType != "create" && !updated) {
@@ -117,6 +150,9 @@ func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
 	}
 	if p.ObjectID <= 0 || p.OwnerID <= 0 {
 		return fmt.Errorf("strava_event: invalid object_id=%d owner_id=%d", p.ObjectID, p.OwnerID)
+	}
+	if w.Strava == nil {
+		return w.errStravaNotConfigured()
 	}
 
 	userID, err := w.Backend.FindIntegrationUserByAthlete(ctx, "strava", p.OwnerID)
@@ -134,6 +170,14 @@ func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
 	}
 	if updated && existing == nil {
 		return nil
+	}
+	if !updated && existing == nil && p.ImportedRunID != "" {
+		w.Log.Info("strava_event: run deleted since an earlier attempt; not imported again",
+			"activity_id", p.ObjectID, "run_id", p.ImportedRunID)
+		return nil
+	}
+	if !updated && existing != nil {
+		p.ImportedRunID = existing.ID
 	}
 	if updated && !existing.IsPublic && !existing.FollowersOnly {
 		// Nothing here to narrow, so no Strava request is spent on it. The
@@ -200,7 +244,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
 		// Transient covers Strava 5xx + network-layer failures —
 		// audit/strava H5. Pre-fix every non-2xx-non-429/503
 		// silently dropped the user's activity on a Strava outage.
-		eventID := stravaEventID(p)
+		eventID := stravaEventID(*p)
 		if delErr := w.Backend.DeleteWebhookEvent(ctx, "strava", eventID); delErr != nil {
 			w.Log.Warn("strava_event: failed to roll back dedupe row before retry",
 				"err", delErr, "event_id", eventID)
@@ -215,7 +259,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
 			// acknowledging it would leave an updated run open to more people
 			// than on Strava, or lose a new activity. The recorded audience
 			// stays, since the retry is still to read this update.
-			eventID := stravaEventID(p)
+			eventID := stravaEventID(*p)
 			if delErr := w.Backend.DeleteWebhookEvent(ctx, "strava", eventID); delErr != nil {
 				w.Log.Warn("strava_event: failed to roll back dedupe row before retry",
 					"err", delErr, "event_id", eventID)
@@ -285,6 +329,7 @@ func (w *Worker) processStravaEvent(ctx context.Context, job *Job) error {
 		}
 		return fmt.Errorf("strava_event: insert run: %w", err)
 	}
+	p.ImportedRunID = info.ID
 
 	w.Log.Info("strava_event: ingested",
 		"activity_id", p.ObjectID, "user_id", userID, "run_id", info.ID)
@@ -434,27 +479,34 @@ func (w *Worker) storeStravaTrack(ctx context.Context, accessToken string, activ
 	return nil
 }
 
-// stravaEventID reconstructs the dedupe key the webhook endpoint
-// computed when it inserted the `webhook_events` row. Kept in this
-// file so the rollback path doesn't need to round-trip the key
-// through the job payload.
 // handleStravaDeauthorization acts on the athlete revoking our access from
 // their Strava settings, which Strava API terms require: the tokens are
 // already dead at Strava's end, so the grant is forgotten locally the way
 // a user-initiated Disconnect forgets it (the Edge Function's
 // `disconnectStravaLocally`) — Vault rows dropped, row stamped
 // `disconnected_at` with reason `athlete_deauthorized`. A store failure
-// returns an error so the job retries; both steps are idempotent.
+// returns an error so the job retries; both steps are idempotent, and an
+// attempt that dropped the tokens without stamping the row is finished by the
+// next. A grant made after the event is left alone (grantOutlivesDeauthorization).
 func (w *Worker) handleStravaDeauthorization(ctx context.Context, p StravaEventPayload) error {
 	if p.OwnerID <= 0 {
 		return fmt.Errorf("strava_event: deauthorization without owner_id")
 	}
-	userID, err := w.Backend.FindIntegrationUserByAthlete(ctx, "strava", p.OwnerID)
+	link, err := w.Backend.FindIntegrationByAthlete(ctx, "strava", p.OwnerID)
 	if err != nil {
 		return fmt.Errorf("strava_event: deauthorization lookup: %w", err)
 	}
-	if userID == "" {
+	if link == nil {
 		w.Log.Info("strava_event: deauthorization for an unlinked athlete; nothing to do", "owner_id", p.OwnerID)
+		return nil
+	}
+	userID := link.UserID
+	keep, err := w.grantOutlivesDeauthorization(ctx, p, link)
+	if err != nil {
+		return err
+	}
+	if keep {
+		w.Log.Info("strava_event: the grant is newer than the deauthorization; kept", "user_id", userID)
 		return nil
 	}
 	if err := w.Backend.DeleteUserProviderSecrets(ctx, userID, "strava"); err != nil {
@@ -467,6 +519,62 @@ func (w *Worker) handleStravaDeauthorization(ctx context.Context, p StravaEventP
 	return nil
 }
 
+// stravaDeauthClockSkew is how far Strava's clock and the database's may
+// disagree. Lockstep with DEAUTH_CLOCK_SKEW_MS in the Edge Functions'
+// _shared/strava_disconnect.ts.
+const stravaDeauthClockSkew = 2 * time.Minute
+
+// grantOutlivesDeauthorization is whether the stored grant was issued after
+// the event. Tokens stored after it are proof: Strava refreshes no revoked
+// grant, so only a connect can have stored them. Too close to call, Strava is
+// asked by refreshing, which a revoked grant cannot do.
+func (w *Worker) grantOutlivesDeauthorization(ctx context.Context, p StravaEventPayload, link *IntegrationLink) (bool, error) {
+	if link.UpdatedAt == nil {
+		return false, nil
+	}
+	after := link.UpdatedAt.Sub(time.Unix(p.EventTime, 0))
+	if after > stravaDeauthClockSkew {
+		return true, nil
+	}
+	if after < -stravaDeauthClockSkew {
+		return false, nil
+	}
+	tokens, err := w.Backend.GetIntegrationTokens(ctx, link.UserID, "strava")
+	if err != nil {
+		return false, fmt.Errorf("strava_event: deauthorization token read: %w", err)
+	}
+	if tokens == nil {
+		return false, nil
+	}
+	if w.Strava == nil {
+		return false, w.errStravaNotConfigured()
+	}
+	fresh, err := w.Strava.Refresh(ctx, tokens.RefreshToken)
+	if err == nil {
+		if _, setErr := w.Backend.SetIntegrationTokensCAS(ctx, link.UserID, "strava", tokens.RefreshToken,
+			fresh.AccessToken, fresh.RefreshToken, time.Unix(fresh.ExpiresAt, 0).UTC()); setErr != nil {
+			w.Log.Warn("strava_event: token persist after refresh failed", "err", setErr, "user_id", link.UserID)
+		}
+		return true, nil
+	}
+	if forNow := stravaRefreshFailureForNow(err); forNow != nil {
+		return false, forNow
+	}
+	// The runner may have connected again while Strava was answering.
+	now, err := w.Backend.FindIntegrationByAthlete(ctx, "strava", p.OwnerID)
+	if err != nil {
+		return false, fmt.Errorf("strava_event: deauthorization lookup: %w", err)
+	}
+	if now == nil || now.UserID != link.UserID || now.UpdatedAt == nil || !now.UpdatedAt.Equal(*link.UpdatedAt) {
+		return false, &HTTPError{StatusCode: http.StatusServiceUnavailable, Body: "strava link changed during the deauthorization"}
+	}
+	return false, nil
+}
+
+// stravaEventID reconstructs the dedupe key the webhook endpoint
+// computed when it inserted the `webhook_events` row. Kept in this
+// file so the rollback path doesn't need to round-trip the key
+// through the job payload.
 func stravaEventID(p StravaEventPayload) string {
 	return fmt.Sprintf("%d:%d:%s:%d", p.OwnerID, p.ObjectID, p.AspectType, p.EventTime)
 }

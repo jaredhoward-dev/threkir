@@ -4,7 +4,7 @@
 /// handler needs a live Supabase + a real Strava token to exercise, but
 /// both properties below are positional and readable off the source.
 
-import { assert } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { WEBHOOK_SECRET_HEADER } from '../_shared/webhook_security.ts';
 
 const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
@@ -92,7 +92,7 @@ Deno.test('both secret paths are compared in constant time', () => {
 	);
 });
 
-Deno.test('an athlete deauthorization is acted on before the activity-only filter, and a failed teardown is queued', () => {
+Deno.test('an athlete deauthorization is acted on before the activity-only filter', () => {
 	// Strava API terms require acting on `athlete` / `update` with
 	// `updates.authorized: "false"`. The activity filter returns 'OK' for
 	// every non-activity event, so the deauthorization branch has to sit
@@ -103,14 +103,11 @@ Deno.test('an athlete deauthorization is acted on before the activity-only filte
 	assert(branch !== -1, 'the deauthorization branch is gone');
 	assert(bodyRead < branch && branch < filter, 'the deauthorization branch must precede the activity filter');
 	const region = SRC.slice(branch, filter);
-	assert(region.includes('disconnectDeauthorizedAthlete('), 'the branch must disconnect the athlete');
-	const returns = [...region.matchAll(/return\s+([^;]+);/g)].map((m) => m[1].trim());
-	const notAcknowledged = returns.filter((r) => r !== "new Response('OK')");
-	assert(returns.length >= 3, 'expected the stale-event, the not-queued and the acted-on returns');
-	assert(
-		notAcknowledged.length === 1 && notAcknowledged[0].includes('queue_failed') &&
-			/if \(failed > 0\) \{[\s\S]*queueStravaEvent\(adminClient[\s\S]*if \(jobId === null\) return/.test(region),
-		'a teardown that failed goes to the queue, and only an event that could not be queued is refused',
+	const returns = [...region.matchAll(/return\s+(?:await\s+)?([\w.]+(?:\s\w+)?)\(/g)].map((m) => m[1]);
+	assertEquals(
+		returns,
+		['new Response', 'handleStravaDeauthorization'],
+		'a stale event is dropped, and every other one goes to the handler event.test.ts covers',
 	);
 });
 

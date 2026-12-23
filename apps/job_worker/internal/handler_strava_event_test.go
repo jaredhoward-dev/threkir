@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -354,25 +355,6 @@ func TestStravaEvent_DuplicateInsertRaceFinishesDone(t *testing.T) {
 
 	if len(be.finished) != 1 || be.finished[0].Status != "done" {
 		t.Fatalf("a duplicate-key insert race must finish done (benign duplicate); got %v", be.finished)
-	}
-}
-
-func TestStravaEvent_NoStravaClientFailsPermanent(t *testing.T) {
-	be := newFakeBackend()
-	be.jobs = []*Job{{
-		ID: 1, Kind: "strava_event",
-		Payload: stravaEventPayload(t, StravaEventPayload{
-			ObjectType: "activity", AspectType: "create",
-			ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
-		}),
-	}}
-	w := newTestWorker(be, nil) // Strava intentionally left nil
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-	_ = w.Run(ctx)
-
-	if len(be.finished) != 1 || be.finished[0].Status != "failed" {
-		t.Fatalf("unconfigured worker must fail permanent; got %v", be.finished)
 	}
 }
 
@@ -890,6 +872,9 @@ func TestStravaEvent_EveryTransientFailureOutlastsADay(t *testing.T) {
 			}}
 			st.streamsErrs = map[int64]error{100: &HTTPError{StatusCode: 429}}
 		}, true},
+		{"database outage on a deauthorization", "deauthorization", func(be *fakeBackend, _ *fakeStrava) {
+			be.deleteSecretsErr = &HTTPError{StatusCode: 503}
+		}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var span, last time.Duration
@@ -899,13 +884,17 @@ func TestStravaEvent_EveryTransientFailureOutlastsADay(t *testing.T) {
 					be.stravaRuns[importedKey{"user-A", 100}] = &StravaRunRef{ID: "run-100", IsPublic: true}
 				}
 				c.fail(be, st)
+				payload := StravaEventPayload{
+					ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
+				}
+				if c.aspect == "deauthorization" {
+					payload = deauthPayload(200)
+				}
 				newStravaWorker(be, st).handle(context.Background(), &Job{
 					ID: 1, Kind: "strava_event", Attempts: int16(attempt),
-					Payload: stravaEventPayload(t, StravaEventPayload{
-						ObjectType: "activity", AspectType: c.aspect, ObjectID: 100, OwnerID: 200, EventTime: 1700000000,
-					}),
+					Payload: stravaEventPayload(t, payload),
 				})
-				if len(be.deferred) != 1 || len(be.finished) != 0 || len(be.audiences) != 0 {
+				if len(be.deferred) != 1 || len(be.finished) != 0 || len(be.audiences) != 0 || len(be.markDisconnectedCalls) != 0 {
 					t.Fatalf("attempt %d: deferred=%v finished=%v audiences=%v, want one deferral and nothing written",
 						attempt, be.deferred, be.finished, be.audiences)
 				}
@@ -1174,5 +1163,141 @@ func TestAudienceWithinStrava(t *testing.T) {
 		if p != c.wantP || f != c.wantF {
 			t.Errorf("AudienceWithinStrava(%t, %t, %+v) = %t, %t", c.public, c.follows, c.act, p, f)
 		}
+	}
+}
+
+// A deauthorization can be retried for a day, and the runner may connect
+// again meanwhile: only a grant older than the event may be cut.
+func TestStravaEvent_ADeauthorizationNeverCutsANewerGrant(t *testing.T) {
+	event := time.Now().Add(-5 * time.Hour).Truncate(time.Second)
+	refused := &HTTPError{StatusCode: 400}
+	for _, c := range []struct {
+		name     string
+		storedAt time.Duration
+		noTokens bool
+		refresh  error
+		want     string
+		asked    int
+	}{
+		{"connected again between attempts", time.Hour, false, nil, "kept", 0},
+		{"connect whose tokens are still being stored", time.Hour, true, nil, "kept", 0},
+		{"never connected again", -time.Hour, false, nil, "cut", 0},
+		{"first attempt dropped the tokens and did not stamp", -time.Hour, true, nil, "cut", 0},
+		{"half-done just after a refresh", -time.Minute, true, nil, "cut", 0},
+		{"refreshed just before the event", -time.Minute, false, refused, "cut", 1},
+		{"connected again at once", 30 * time.Second, false, nil, "kept", 1},
+		{"too close to call and Strava is down", 30 * time.Second, false, &HTTPError{StatusCode: 503}, "deferred", 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			be, st := connectedStrava(nil)
+			be.linkUpdatedAt = map[int64]time.Time{200: event.Add(c.storedAt)}
+			if c.noTokens {
+				delete(be.tokensByUser, "user-A")
+			}
+			if c.refresh != nil {
+				st.errsByToken = map[string]error{"rt-A": c.refresh}
+			} else {
+				st.byToken = map[string]StravaTokenResponse{"rt-A": {AccessToken: "at-2", RefreshToken: "rt-2", ExpiresAt: 1900000000}}
+			}
+			p := deauthPayload(200)
+			p.EventTime = event.Unix()
+			newStravaWorker(be, st).handle(context.Background(), &Job{
+				ID: 1, Kind: "strava_event", Attempts: 2, Payload: stravaEventPayload(t, p),
+			})
+			got := "kept"
+			if len(be.deferred) == 1 {
+				got = "deferred"
+			} else if len(be.deleteSecretsCalls) == 1 && len(be.markDisconnectedCalls) == 1 {
+				got = "cut"
+			}
+			if got != c.want || len(st.calls) != c.asked {
+				t.Errorf("%s after %d questions to Strava, want %s after %d", got, len(st.calls), c.want, c.asked)
+			}
+			if got != "cut" && len(be.deleteSecretsCalls)+len(be.markDisconnectedCalls) != 0 {
+				t.Errorf("vault=%v marks=%v, want the link untouched", be.deleteSecretsCalls, be.markDisconnectedCalls)
+			}
+		})
+	}
+}
+
+func TestStravaEvent_ARunDeletedBetweenAttemptsIsNotImportedAgain(t *testing.T) {
+	act := &StravaActivity{ID: 100, Distance: 6000, MovingTime: 1500, StartDate: "2026-05-11T10:00:00Z", SportType: "Run"}
+	be, st := connectedStrava(act)
+	st.streamsErrs = map[int64]error{100: &HTTPError{StatusCode: 429}}
+	w := newStravaWorker(be, st)
+	job := stravaCreateJob(t)
+	w.handle(context.Background(), job)
+	if len(be.insertedStravaRuns) != 1 || len(be.deferred) != 1 || len(be.jobPayloads) != 1 {
+		t.Fatalf("inserted=%v deferred=%v payloads=%s", be.insertedStravaRuns, be.deferred, be.jobPayloads)
+	}
+	var before, after map[string]any
+	_ = json.Unmarshal(job.Payload, &before)
+	_ = json.Unmarshal(be.jobPayloads[0], &after)
+	before["imported_run_id"] = "run-100"
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("payload = %v, want %v", after, before)
+	}
+
+	delete(be.stravaRuns, importedKey{"user-A", 100})
+	st.streamsErrs = nil
+	job.Payload = be.jobPayloads[0]
+	w.handle(context.Background(), job)
+	if len(be.insertedStravaRuns) != 1 || len(be.finished) != 1 || be.finished[0].Status != "done" {
+		t.Errorf("inserted=%v finished=%v, want the deleted run left deleted", be.insertedStravaRuns, be.finished)
+	}
+}
+
+func TestStravaEvent_WaitsForMissingStravaCredentials(t *testing.T) {
+	be, _ := connectedStrava(nil)
+	newStravaWorker(be, nil).handle(context.Background(), stravaCreateJob(t))
+	if len(be.deferred) != 1 || len(be.finished) != 0 {
+		t.Errorf("deferred=%v finished=%v, want one deferral", be.deferred, be.finished)
+	}
+}
+
+// The server promises more bytes than it sends (HTTP/1.1), or resets the
+// stream (HTTP/2): the request was answered, so no url.Error is involved.
+func TestStravaRetryable_AnAnswerCutShort(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Length", "1000")
+			_, _ = w.Write([]byte(`[{"id":`))
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}))
+		srv.EnableHTTP2 = http2
+		srv.StartTLS()
+		db := NewSupabaseClient(srv.URL, "service-key")
+		db.HTTP = srv.Client()
+		strava := &StravaClient{BaseURL: srv.URL, HTTP: srv.Client()}
+		_, dbErr := db.FindStravaRun(context.Background(), "user-A", 100)
+		_, streamsErr := strava.FetchStreams(context.Background(), "at", 100)
+		_, refreshErr := strava.Refresh(context.Background(), "rt")
+		for name, err := range map[string]error{"database": dbErr, "streams": streamsErr, "refresh": refreshErr} {
+			var urlErr *url.Error
+			if err == nil || errors.As(err, &urlErr) || !stravaRetryable(err) {
+				t.Errorf("http2=%t %s: %v is not retried as a cut answer", http2, name, err)
+			}
+			if http2 && isTransient(err) {
+				t.Errorf("%s: %v already reads as transient, so this case proves nothing", name, err)
+			}
+		}
+		srv.Close()
+	}
+}
+
+func TestSetJobPayload_WritesOnlyTheRunningJob(t *testing.T) {
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = r.Method + " " + r.URL.Path + "?" + r.URL.RawQuery + " " + string(body)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	if err := NewSupabaseClient(srv.URL, "k").SetJobPayload(context.Background(), 7, json.RawMessage(`{"a":1}`)); err != nil {
+		t.Fatal(err)
+	}
+	if want := `PATCH /rest/v1/jobs?id=eq.7&status=eq.running {"payload":{"a":1}}`; got != want {
+		t.Errorf("sent %s, want %s", got, want)
 	}
 }

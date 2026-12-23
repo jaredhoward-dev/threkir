@@ -164,8 +164,9 @@ cpus = 1
 #                                   apps/backend/supabase/functions/
 #                                   refresh-tokens + strava-webhook.
 #                                   When unset the worker still drains
-#                                   map_match jobs but the Strava
-#                                   kinds fail permanent.
+#                                   map_match jobs, token_refresh jobs
+#                                   fail and strava_event jobs wait
+#                                   about 32 h, then fail.
 #   STRAVA_WEBHOOK_SECRET         — URL-query secret that guards the
 #                                   /v1/strava/webhook endpoint.
 #                                   When unset the endpoint returns

@@ -366,7 +366,8 @@ func main() {
 	// Strava OAuth client for the token_refresh dispatch path.
 	// Optional — when either env var is missing the worker still
 	// drains map_match jobs, but any token_refresh row fails permanent
-	// with a clear "Strava client not configured" message. The Edge
+	// with a clear "Strava client not configured" message. A strava_event
+	// job waits for the credentials instead. The Edge
 	// Function path remains the fallback during cutover.
 	stravaID := os.Getenv("STRAVA_CLIENT_ID")
 	stravaSecret := os.Getenv("STRAVA_CLIENT_SECRET")
@@ -379,7 +380,7 @@ func main() {
 		}
 		logger.Info("strava: enabled (token_refresh + strava_event dispatch armed)")
 	} else {
-		logger.Warn("strava: DISABLED — STRAVA_CLIENT_ID/SECRET unset; token_refresh + strava_event jobs will fail permanent")
+		logger.Warn("strava: DISABLED — STRAVA_CLIENT_ID/SECRET unset; token_refresh jobs fail and strava_event jobs wait, then fail")
 	}
 
 	// Email sender for kind='notification_email' jobs. Optional — when

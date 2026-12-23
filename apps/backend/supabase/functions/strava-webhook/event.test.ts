@@ -6,9 +6,11 @@
 
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import type { DbClient } from '../_shared/database.ts';
+import { isAthleteDeauthorization } from '../_shared/strava_disconnect.ts';
 import {
 	HANDOVER_DELAY_MS,
 	handleStravaActivityEvent,
+	handleStravaDeauthorization,
 	JOB_HOLD_MS,
 	STRAVA_EVENT_MAX_ATTEMPTS,
 	type StravaActivityEvent,
@@ -282,7 +284,8 @@ Deno.test('a run whose track was throttled keeps its job, which the worker finis
 		async () => assertEquals((await deliver(db, CREATE)).status, 200),
 	);
 	assertEquals((db.tables.runs[0].metadata as Row).strava_track, 'owed');
-	assertHandedOver(db, CREATE);
+	const run = db.tables.runs[0].id as string;
+	assertHandedOver(db, { ...CREATE, imported_run_id: run });
 });
 
 Deno.test('an update narrows the run, never widens it, and leaves no job', async () => {
@@ -308,4 +311,52 @@ Deno.test('a throw is reported under the alert its path owns', async () => {
 		await withStrava(() => activity(), async () => void await deliver(db, event, captured));
 		assertEquals(captured, [alert]);
 	}
+});
+
+/// What the worker's `IsAthleteDeauthorization` and
+/// `handleStravaDeauthorization` read off the payload, by its JSON names.
+function assertWorkerDisconnects(job: Row, athleteId: number, eventTime: number): void {
+	const payload = JSON.parse(JSON.stringify(job.payload));
+	assert(isAthleteDeauthorization(payload), 'the worker would treat the job as something else');
+	assertEquals(payload, {
+		object_type: 'athlete', object_id: athleteId, aspect_type: 'update', owner_id: athleteId,
+		event_time: eventTime, updates: { authorized: 'false' },
+	});
+	assertEquals([job.kind, job.status, job.max_attempts], ['strava_event', 'queued', STRAVA_EVENT_MAX_ATTEMPTS]);
+}
+
+Deno.test('a deauthorization that failed or cannot be decided here is queued as one the worker acts on', async () => {
+	const eventTime = 1_790_000_000;
+	const storedAt = (seconds: number) => new Date((eventTime + seconds) * 1000).toISOString();
+	const cases: Array<[string, number, string | null, number, boolean, number]> = [
+		// label, tokens stored (s after the event), failing step, jobs, cut, failures reported
+		['done here', -3600, null, 0, true, 0],
+		['lookup down', -3600, 'integrations.select', 1, false, 1],
+		['vault down', -3600, 'rpc.delete_user_provider_secrets', 1, false, 1],
+		['stamp down', -3600, 'integrations.update', 1, false, 1],
+		['connected again', 3600, null, 0, false, 0],
+		['too close to call', 30, null, 1, false, 0],
+	];
+	for (const [label, seconds, step, jobs, cut, reported] of cases) {
+		const db = new FakeDb();
+		db.tables.integrations[0].updated_at = storedAt(seconds);
+		if (step) db.failures[step] = DOWN;
+		let failures = 0;
+		await withStrava(() => new Response('', { status: 500 }), async () => {
+			const answer = await handleStravaDeauthorization(db.client(), 7, eventTime, (n) => failures += n);
+			assertEquals(answer.status, 200, label);
+		});
+		assertEquals([db.tables.jobs.length, failures], [jobs, reported], label);
+		assertEquals(db.tables.integrations[0].disconnected_at !== null, cut, label);
+		if (jobs) assertWorkerDisconnects(db.tables.jobs[0], 7, eventTime);
+	}
+});
+
+Deno.test('a deauthorization that could be neither done nor queued is refused', async () => {
+	const db = new FakeDb();
+	db.failures['rpc.delete_user_provider_secrets'] = DOWN;
+	db.failures['jobs.insert'] = DOWN;
+	await withStrava(() => new Response('', { status: 500 }), async () => {
+		assertEquals((await handleStravaDeauthorization(db.client(), 7, 1_790_000_000, () => {})).status, 500);
+	});
 });
