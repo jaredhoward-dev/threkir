@@ -4,6 +4,7 @@ import (
 	"container/heap"
 	"context"
 	"math"
+	"time"
 )
 
 // quietNetworkCapM is where the measurement stops: twice the longest loop /cycle
@@ -19,6 +20,10 @@ const (
 	// than the search that missed. Eight reach down to 6% of the ask.
 	shorterAimStep = 0.7
 	shorterAims    = 8
+	// finerAimStep and finerAims set the second pass, which covers the same
+	// range from the top in smaller steps.
+	finerAimStep = 0.9
+	finerAims    = 26
 )
 
 // QuietNetwork is the quiet street and path a strict loop from the start can use.
@@ -116,12 +121,29 @@ func (g *Graph) quietNetwork(ctx context.Context, src int32, maxCrossings int, c
 // far edge, which in a suburb is mostly dead ends, so it can miss the loops
 // nearer home. It stops once found has a loop as long as the next aim.
 func (g *Graph) shorterCandidates(ctx context.Context, src int32, targetM float64, network *QuietNetwork, found []*Loop) []*Loop {
+	return g.searchBelow(ctx, src, targetM, network, found, shorterAimStep, shorterAims)
+}
+
+// finerCandidates looks again above the best loop in found. The far points one
+// aim samples can all miss a loop that an aim a little lower would find, so one
+// coarse pass can settle on a loop well short of the longest. It costs up to five
+// times the search that missed, so it gets half of what is left of the budget.
+func (g *Graph) finerCandidates(ctx context.Context, src int32, targetM float64, network *QuietNetwork, found []*Loop) []*Loop {
+	if deadline, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Until(deadline)/2)
+		defer cancel()
+	}
+	return g.searchBelow(ctx, src, targetM, network, found, finerAimStep, finerAims)
+}
+
+func (g *Graph) searchBelow(ctx context.Context, src int32, targetM float64, network *QuietNetwork, found []*Loop, step float64, aims int) []*Loop {
 	aim := targetM
 	if network != nil {
 		aim = math.Min(aim, network.LengthM)
 	}
-	for range shorterAims {
-		aim *= shorterAimStep
+	for range aims {
+		aim *= step
 		if best := largestCleanUnder(found, targetM); best != nil && best.DistanceM >= aim {
 			break
 		}

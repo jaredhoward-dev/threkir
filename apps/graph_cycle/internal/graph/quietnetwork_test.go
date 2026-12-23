@@ -302,3 +302,52 @@ func TestStrictOutOfTimeKeepsTheOfferItHas(t *testing.T) {
 		t.Fatalf("best = %+v offer = %+v: the loops already found were lost", res.Best, res.QuietOffer)
 	}
 }
+
+func TestStrictOfferIsRarelyWellShort(t *testing.T) {
+	// Against what the first search serves when simply asked for less, in steps
+	// of 3%, on random towns.
+	ctx := context.Background()
+	offers, short, coarseShort := 0, 0, 0
+	for seed := range int64(200) {
+		g, src, target, ok := quietAsk(seed, 8, 16, 12000)
+		if !ok {
+			continue
+		}
+		search := func(targetM float64) []*Loop {
+			out, back := searchRadii(targetM)
+			c, _ := g.strictCandidates(ctx, src, targetM, out, back, strictMaxCrossings)
+			return c
+		}
+		found := search(target)
+		if _, ok := g.serveStrict(found, target); ok {
+			continue
+		}
+		network := g.quietNetwork(ctx, src, strictMaxCrossings, quietNetworkCapM)
+		coarse := g.shorterCandidates(ctx, src, target, network, found)
+		finer := g.finerCandidates(ctx, src, target, network, coarse)
+		offer, before := largestCleanUnder(finer, target), largestCleanUnder(coarse, target)
+		if offer == nil || before == nil || inDistanceBand(offer.DistanceM, target) {
+			continue
+		}
+		if res := strictAt(g, src, target); res.QuietOffer != nil && res.QuietOffer.Loop.DistanceM != offer.DistanceM {
+			t.Fatalf("seed %d: offered %.0f m, the finer pass found %.0f", seed, res.QuietOffer.Loop.DistanceM, offer.DistanceM)
+		}
+		offers++
+		best := 0.0
+		for ask := target * 0.97; ask*(1+distanceBand) > best && ask > target*0.05; ask *= 0.97 {
+			if res, ok := g.serveStrict(search(ask), ask); ok && res.Best.DistanceM < target {
+				best = math.Max(best, res.Best.DistanceM)
+			}
+		}
+		if offer.DistanceM < 0.95*best {
+			short++
+		}
+		if before.DistanceM < 0.95*best {
+			coarseShort++
+		}
+	}
+	t.Logf("%d offers: %d more than 5%% short, %d without the finer pass", offers, short, coarseShort)
+	if offers < 50 || short*20 > offers || coarseShort <= short {
+		t.Fatalf("%d offers, %d more than 5%% short, %d without the finer pass", offers, short, coarseShort)
+	}
+}

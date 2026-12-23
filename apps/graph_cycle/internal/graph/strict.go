@@ -356,6 +356,7 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 	}
 
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
+	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
 	if strict, ok := g.serveStrict(candidates, targetM); ok {
 		strict.QuietNetwork = network
 		return strict
