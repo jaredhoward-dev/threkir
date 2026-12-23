@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 
+import 'health_consent_gate.dart';
 import 'local_run_store.dart';
 
 /// Whether [drainImportQueue] got to the end of the queue. Runs it could not
@@ -34,10 +35,12 @@ Future<ImportDrain> drainImportQueue(
 Future<ImportDrain> _drain(
     ApiClient api, LocalRunStore store, bool Function()? stop) async {
   final held = <String>{};
+  final seriesTried = <String>{};
   while (true) {
     if (api.userId == null || (stop?.call() ?? false)) {
       return ImportDrain.stopped;
     }
+    await _sendHeartRate(api, store, seriesTried, stop);
     await store.syncDeletes();
     // A run queued for deletion goes with the delete, not up.
     final deleting = store.pendingRemoteDeletesForUser(api.userId);
@@ -66,5 +69,40 @@ Future<ImportDrain> _drain(
     if (outcome.alreadyStored.isNotEmpty) {
       await store.deleteMany(outcome.alreadyStored.keys);
     }
+  }
+}
+
+/// Send the heart-rate series of imported runs that are on the server.
+///
+/// Sent only on a recorded yes to health data. No drops the series, as the
+/// upload drops a run's own heart rate; an answer that cannot be read leaves
+/// it on the phone for a later drain (decisions § 2514, § 3174). One that
+/// fails is kept too, and never holds up a run.
+Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
+    Set<String> tried, bool Function()? stop) async {
+  try {
+    final ready = [
+      for (final id in await store.importedHeartRateToSend())
+        if (tried.add(id)) id,
+    ];
+    if (ready.isEmpty) return;
+    for (final id in ready) {
+      if (api.userId == null || (stop?.call() ?? false)) return;
+      final consented = await healthDataConsented(api);
+      if (consented == null) return;
+      if (consented) {
+        try {
+          final bytes = await store.readImportedHeartRate(id);
+          if (bytes == null) continue;
+          await api.attachImportedHrSeries(runId: id, gzippedBytes: bytes);
+        } catch (e) {
+          debugPrint('import queue: heart rate of $id not sent: $e');
+          continue;
+        }
+      }
+      await store.dropImportedHeartRate(id);
+    }
+  } catch (e) {
+    debugPrint('import queue: heart rate not sent: $e');
   }
 }

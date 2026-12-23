@@ -145,6 +145,11 @@ class LocalRunStore extends ChangeNotifier {
   // first would make an unparked run indistinguishable from a synced one.
   static const _blockedRunsFilename = 'blocked_runs.json';
   static const _importQueueFilename = 'import_queue.json';
+
+  // Heart-rate series of imported runs whose file had no positions, one file
+  // per run, kept until the series is on the server (decisions § 3174).
+  static const _importedHeartRateDirname = 'import_heart_rate';
+  static const _importedHeartRateSuffix = '.hr.json.gz';
   // Sidecar of [_pendingEdits]. Absent on a store written before § 2147,
   // which reads as no pending edit.
   static const _pendingEditsFilename = 'pending_edits.json';
@@ -1181,6 +1186,7 @@ class LocalRunStore extends ChangeNotifier {
     if (file.existsSync()) {
       await file.delete();
     }
+    _deleteImportedHeartRate([runId]);
     _runs.removeWhere((r) => r.id == runId);
     _summaries.removeWhere((s) => s.id == runId);
     _syncedIds.remove(runId);
@@ -1218,6 +1224,7 @@ class LocalRunStore extends ChangeNotifier {
         _deleteLog.bury(id);
       }
     }
+    _deleteImportedHeartRate(ids);
     _runs.removeWhere((r) => ids.contains(r.id));
     _summaries.removeWhere((s) => ids.contains(s.id));
     _syncedIds.removeAll(ids);
@@ -1557,11 +1564,16 @@ class LocalRunStore extends ChangeNotifier {
   /// to its file and the summary index, and waits in the import queue for
   /// `drainImportQueue`. Writes the sidecars once for the batch.
   ///
+  /// [heartRate] is the series of a run with no positions to carry it, by run
+  /// id, gzipped for upload. It waits here for `drainImportQueue` too.
+  ///
   /// Never writes over a run already here. Returns the ids it saved.
-  Future<Set<String>> saveImportedRuns(List<Run> runs) =>
-      _serialised(() => _saveImportedRuns(runs));
+  Future<Set<String>> saveImportedRuns(List<Run> runs,
+          {Map<String, Uint8List> heartRate = const {}}) =>
+      _serialised(() => _saveImportedRuns(runs, heartRate));
 
-  Future<Set<String>> _saveImportedRuns(List<Run> runs) async {
+  Future<Set<String>> _saveImportedRuns(
+      List<Run> runs, Map<String, Uint8List> heartRate) async {
     final known = knownIds;
     final now = DateTime.now();
     final ownerId = currentUserIdProvider?.call();
@@ -1582,6 +1594,13 @@ class LocalRunStore extends ChangeNotifier {
     _importQueue.addAll(ids);
     _clearedQueued.removeAll(ids);
     await _persistImportQueue(unwritten: ids);
+    // Before the runs: a kill in between reads the rows again, where a run
+    // already here would be skipped with its series lost.
+    for (final id in ids) {
+      if (heartRate[id] case final series?) {
+        await _writeImportedHeartRate(id, series);
+      }
+    }
     final encoded = await compute(_encodeRunFiles, stamped);
     await Future.wait([
       for (var i = 0; i < stamped.length; i++)
@@ -1595,6 +1614,90 @@ class LocalRunStore extends ChangeNotifier {
     notifyListeners();
     return ids;
   }
+
+  Directory get _importedHeartRateDir =>
+      Directory('${_dir.path}/$_importedHeartRateDirname');
+
+  File _importedHeartRateFile(String runId) =>
+      File('${_importedHeartRateDir.path}/$runId$_importedHeartRateSuffix');
+
+  Iterable<String> _importedHeartRateIds() {
+    if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
+      return const [];
+    }
+    return _importedHeartRateDir
+        .listSync()
+        .whereType<File>()
+        .map((f) => f.uri.pathSegments.last)
+        .where((name) => name.endsWith(_importedHeartRateSuffix))
+        .map((name) =>
+            name.substring(0, name.length - _importedHeartRateSuffix.length));
+  }
+
+  /// A series that cannot be kept never costs its run.
+  Future<void> _writeImportedHeartRate(String runId, Uint8List series) async {
+    try {
+      await _importedHeartRateDir.create(recursive: true);
+      final file = _importedHeartRateFile(runId);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsBytes(series, flush: true);
+      await tmp.rename(file.path);
+    } catch (e) {
+      debugPrint('Failed to keep the heart rate of import $runId: $e');
+    }
+  }
+
+  void _deleteImportedHeartRate(Iterable<String> runIds) {
+    for (final id in runIds) {
+      try {
+        final file = _importedHeartRateFile(id);
+        if (file.existsSync()) file.deleteSync();
+      } catch (e) {
+        debugPrint('Failed to drop the heart rate of import $id: $e');
+      }
+    }
+  }
+
+  /// Whether any imported run's heart-rate series is still on this phone only.
+  bool get hasImportedHeartRate {
+    try {
+      return _importedHeartRateIds().isNotEmpty;
+    } catch (e) {
+      debugPrint('Failed to list imported heart rate: $e');
+      return false;
+    }
+  }
+
+  /// This account's runs that are on the server and whose heart-rate series
+  /// is not. Drops the series of a run that is no longer on the phone.
+  Future<List<String>> importedHeartRateToSend() => _serialised(() async {
+        final ids = _importedHeartRateIds().toSet();
+        if (ids.isEmpty) return const <String>[];
+        // Asked of the disk: another isolate's store may have saved the run.
+        final queued = await _readImportQueue();
+        final gone = {
+          for (final id in ids)
+            if (!queued.contains(id) && !_hasRunFile(id)) id,
+        };
+        _deleteImportedHeartRate(gone);
+        return [
+          for (final s in _summaries)
+            if (ids.contains(s.id) &&
+                !gone.contains(s.id) &&
+                _syncedIds.contains(s.id) &&
+                !_importQueue.contains(s.id) &&
+                _summaryVisible(s))
+              s.id,
+        ];
+      });
+
+  Future<Uint8List?> readImportedHeartRate(String runId) async {
+    final file = _importedHeartRateFile(runId);
+    return file.existsSync() ? await file.readAsBytes() : null;
+  }
+
+  Future<void> dropImportedHeartRate(String runId) =>
+      _serialised(() async => _deleteImportedHeartRate([runId]));
 
   /// How many imported runs this account still has to upload.
   int get queuedImportCount => _importQueue.isEmpty

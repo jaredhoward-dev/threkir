@@ -305,14 +305,19 @@ class StravaImportService extends ChangeNotifier {
         final batch = await archive.next();
         if (batch == null) break;
         var runs = batch.runs;
+        var heartRate = batch.heartRate;
         var dropped = 0;
         // Known absent: the runs are stored without heart rate. Unknown
         // (offline): kept on this device, stripped by the upload (§ 2514).
         if (consented == false) {
-          dropped = runs.where(runHasHeartRate).length;
+          dropped = runs
+              .where((r) => runHasHeartRate(r) || heartRate.containsKey(r.id))
+              .length;
           runs = [for (final r in runs) runWithoutHeartRate(r)];
+          heartRate = const {};
         }
-        final saved = await _store.saveImportedRuns(runs);
+        final saved =
+            await _store.saveImportedRuns(runs, heartRate: heartRate);
         _extras.addAll([
           for (final x in batch.extras)
             if (saved.contains(x.runId)) x,
@@ -334,7 +339,10 @@ class StravaImportService extends ChangeNotifier {
   }
 
   Future<void> _upload(ApiClient? api) async {
-    if (api?.userId == null || toUpload == 0) return;
+    if (api?.userId == null ||
+        (toUpload == 0 && !_store.hasImportedHeartRate)) {
+      return;
+    }
     // The store notifies as each batch lands; pass it on for the count.
     _store.addListener(notifyListeners);
     try {

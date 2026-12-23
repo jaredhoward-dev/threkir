@@ -22,6 +22,13 @@ class _FakeServer extends ApiClient {
   String? user = 'user-1';
   bool consent;
 
+  /// The consent read fails, as it does offline.
+  bool consentUnknown = false;
+
+  final Map<String, Uint8List> series = {};
+  int seriesWrites = 0;
+  bool seriesFail = false;
+
   /// external id to run id, as `(user_id, external_id)` holds them.
   final Map<String, String> rows = {};
   final List<OwnedRunIdentity> identities = [];
@@ -73,7 +80,20 @@ class _FakeServer extends ApiClient {
   }
 
   @override
-  Future<bool> fetchHealthDataConsented() async => consent;
+  Future<bool> fetchHealthDataConsented() async {
+    if (consentUnknown) throw const SocketException('offline');
+    return consent;
+  }
+
+  @override
+  Future<void> attachImportedHrSeries({
+    required String runId,
+    required Uint8List gzippedBytes,
+  }) async {
+    if (seriesFail) throw const SocketException('offline');
+    seriesWrites++;
+    series[runId] = gzippedBytes;
+  }
 
   @override
   Future<List<OwnedRunIdentity>> fetchOwnedRunIdentities() async {
@@ -313,6 +333,116 @@ void main() {
     final service = await run(archive(2), server);
     expect(service.progress.heartRateDropped, 2);
     expect(server.sent.any(runHasHeartRate), isFalse);
+  });
+
+  /// One treadmill run, its heart rate in a TCX with no positions, and one
+  /// run with no file.
+  String treadmillArchive() {
+    const csv = 'Activity ID,Activity Date,Activity Name,Activity Type,'
+        'Moving Time,Distance,Filename\n'
+        '1,2020-01-01T07:00:00Z,Belt,Run,1800,5,activities/1.tcx\n'
+        '2,2020-01-02T07:00:00Z,Road,Run,1800,5,\n';
+    const tcx = '<TrainingCenterDatabase><Activities><Activity><Lap><Track>'
+        '<Trackpoint><Time>2020-01-01T07:00:00Z</Time>'
+        '<HeartRateBpm><Value>140</Value></HeartRateBpm></Trackpoint>'
+        '<Trackpoint><Time>2020-01-01T07:00:01Z</Time>'
+        '<HeartRateBpm><Value>141</Value></HeartRateBpm></Trackpoint>'
+        '</Track></Lap></Activity></Activities></TrainingCenterDatabase>';
+    final path = '${dir.path}/strava.zip';
+    File(path).writeAsBytesSync(ZipEncoder().encode(Archive()
+      ..addFile(ArchiveFile('activities.csv', csv.length, utf8.encode(csv)))
+      ..addFile(
+          ArchiveFile('activities/1.tcx', tcx.length, utf8.encode(tcx)))));
+    return path;
+  }
+
+  final belt = stableRunIdFromExternalId('strava:1');
+
+  test('with consent, a treadmill run gets its heart rate on the server, once',
+      () async {
+    final server = _FakeServer();
+    final path = treadmillArchive();
+    final service = await run(path, server);
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.progress.heartRateDropped, 0);
+    expect(server.series.keys, [belt]);
+    expect(jsonDecode(utf8.decode(gzip.decode(server.series[belt]!))), [
+      {'bpm': 140, 'ts': '2020-01-01T07:00:00.000Z'},
+      {'bpm': 141, 'ts': '2020-01-01T07:00:01.000Z'},
+    ]);
+    expect(store.hasImportedHeartRate, isFalse);
+
+    await run(path, server);
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 1);
+  });
+
+  test('without consent, the heart rate is neither stored nor sent, and the '
+      'run is counted', () async {
+    final server = _FakeServer(consent: false);
+    final service = await run(treadmillArchive(), server);
+    expect(service.progress.added, 2);
+    expect(service.progress.heartRateDropped, 1);
+    expect(store.hasImportedHeartRate, isFalse);
+    expect(server.sent, hasLength(2));
+    expect(server.seriesWrites, 0);
+  });
+
+  test('with consent unknown, the heart rate waits on the phone for an answer',
+      () async {
+    final server = _FakeServer()..consentUnknown = true;
+    await run(treadmillArchive(), server);
+    expect(server.sent, hasLength(2));
+    expect(server.seriesWrites, 0);
+    expect(store.hasImportedHeartRate, isTrue);
+
+    final reopened = await openStore();
+    server.consentUnknown = false;
+    await drainImportQueue(server, reopened);
+    expect(server.series.keys, [belt]);
+    expect(reopened.hasImportedHeartRate, isFalse);
+  });
+
+  test('an unknown answer that turns out to be no drops the heart rate',
+      () async {
+    final server = _FakeServer(consent: false)..consentUnknown = true;
+    await run(treadmillArchive(), server);
+    server.consentUnknown = false;
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 0);
+    expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('a heart rate that fails to upload is kept, and holds up no run',
+      () async {
+    final server = _FakeServer()..seriesFail = true;
+    final service = await run(treadmillArchive(), server);
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.toUpload, 0);
+    expect(store.hasImportedHeartRate, isTrue);
+
+    server.seriesFail = false;
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 1);
+  });
+
+  test('deleting the run deletes the heart rate that was waiting', () async {
+    final server = _FakeServer()..seriesFail = true;
+    await run(treadmillArchive(), server);
+    await store.delete(belt);
+    expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('another account does not send it', () async {
+    String? user = 'user-1';
+    store.currentUserIdProvider = () => user;
+    final server = _FakeServer()..seriesFail = true;
+    await run(treadmillArchive(), server);
+    server.seriesFail = false;
+    user = 'user-2';
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 0);
+    expect(store.hasImportedHeartRate, isTrue);
   });
 
   test('a run edited while it uploads is still to be sent', () async {

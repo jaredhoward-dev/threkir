@@ -2547,6 +2547,34 @@ class ApiClient {
         );
   }
 
+  /// Give an imported run already on the server the heart-rate series of its
+  /// file, gzipped as [fetchHrSeries] reads it. A run that has a series, or
+  /// that is not the caller's, is left alone, so a repeat writes nothing.
+  /// Nothing is sent without health-data consent, and an answer that cannot
+  /// be read throws (decisions § 2514).
+  Future<void> attachImportedHrSeries({
+    required String runId,
+    required Uint8List gzippedBytes,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    if (!await fetchHealthDataConsented()) return;
+    final row = await _client
+        .from(RunRow.table)
+        .select(RunRow.colHrSeriesUrl)
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .maybeSingle();
+    if (row == null || row[RunRow.colHrSeriesUrl] != null) return;
+    await uploadHrSeriesBytes(
+        userId: userId, runId: runId, gzippedBytes: gzippedBytes);
+    await _client
+        .from(RunRow.table)
+        .update({RunRow.colHrSeriesUrl: '$userId/$runId.hr.json.gz'})
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId);
+  }
+
   /// Raw-row read of the `runs` table. Returns the underlying row
   /// `Map<String, dynamic>` rather than a `Run` domain object — the
   /// backup writer needs every column verbatim so round-trips preserve

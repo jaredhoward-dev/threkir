@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -15,12 +16,32 @@ class _FakeServer extends http.BaseClient {
   final List<String> uploads = [];
   final List<Map<String, dynamic>> identityRows = [];
 
+  /// What `get_my_profile` answers for health-data consent.
+  String? consentAt = '2026-01-01T00:00:00Z';
+  bool profileFails = false;
+
+  /// The run row a heart-rate series is attached to; null when there is none.
+  Map<String, dynamic>? seriesRow = {'hr_series_url': null};
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     if (path.contains('/storage/')) {
       uploads.add(path);
       return _json({'Key': path, 'Id': 'x'}, 200, request);
+    }
+    if (path.endsWith('/rpc/get_my_profile')) {
+      return profileFails
+          ? _json({'message': 'down'}, 403, request)
+          : _json(
+              [{'id': 'user-1', 'health_data_consent_at': consentAt}],
+              200,
+              request);
+    }
+    if (path.endsWith('/rest/v1/runs') &&
+        request.method == 'GET' &&
+        request.url.queryParameters['select'] == 'hr_series_url') {
+      return _json([?seriesRow], 200, request);
     }
     if (path.endsWith('/rest/v1/runs') && request.method == 'GET') {
       if (request.url.queryParameters['select']!.contains('distance_m')) {
@@ -138,6 +159,46 @@ void main() {
     await api.saveRunsBatch([_run('phone-2', 'strava:2')]);
     expect(fake.runWrites.single.headers['Prefer'],
         contains('resolution=merge-duplicates'));
+  });
+
+  group('attachImportedHrSeries', () {
+    Future<void> attach() => api.attachImportedHrSeries(
+        runId: 'phone-2', gzippedBytes: Uint8List.fromList([1, 2, 3]));
+
+    test('uploads the series and names it on the row', () async {
+      await attach();
+      expect(fake.uploads.single, endsWith('/runs/user-1/phone-2.hr.json.gz'));
+      final write = fake.runWrites.single;
+      expect(write.method, 'PATCH');
+      expect(write.url.queryParameters['id'], 'eq.phone-2');
+      expect(write.url.queryParameters['user_id'], 'eq.user-1');
+      expect(jsonDecode(write.body),
+          {'hr_series_url': 'user-1/phone-2.hr.json.gz'});
+    });
+
+    test('writes nothing for a run that has one, or that is not there',
+        () async {
+      fake.seriesRow = {'hr_series_url': 'user-1/phone-2.hr.json.gz'};
+      await attach();
+      fake.seriesRow = null;
+      await attach();
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('sends nothing without consent', () async {
+      fake.consentAt = null;
+      await attach();
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
+
+    test('sends nothing and throws when consent cannot be read', () async {
+      fake.profileFails = true;
+      await expectLater(attach(), throwsA(anything));
+      expect(fake.uploads, isEmpty);
+      expect(fake.runWrites, isEmpty);
+    });
   });
 
   test('the identities of the runs already there', () async {

@@ -185,7 +185,7 @@ Future<void> runBackgroundSyncCycle(
   }
   // After the runner's own runs. Android ends the task at ten minutes; the
   // next wake carries on with what is left.
-  if (store.queuedImportCount > 0) {
+  if (store.queuedImportCount > 0 || store.hasImportedHeartRate) {
     final until = DateTime.now().add(const Duration(minutes: 7));
     try {
       await drainImportQueue(api, store,
