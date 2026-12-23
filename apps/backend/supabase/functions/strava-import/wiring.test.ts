@@ -277,3 +277,9 @@ Deno.test('the run owner is the signed-in caller, never a value from the request
 	assert(!/body\[/.test(SRC), 'index.ts must not index the body bag dynamically');
 });
 
+Deno.test('the sync reads tokens of a live link only', () => {
+	const start = SRC.indexOf('async function handleSync(');
+	const body = SRC.slice(start, SRC.indexOf('\n}\n', start));
+	assert(start >= 0 && body.includes('readLiveStravaTokens('));
+	assert(!body.includes('get_integration_tokens'));
+});
