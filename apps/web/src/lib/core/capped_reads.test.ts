@@ -19,6 +19,8 @@ import { createClient } from '@supabase/supabase-js';
 import { POSTGREST_MAX_ROWS } from './keyset_page.ts';
 import { bucketWeeklyMileage } from './weekly_mileage.ts';
 import { computeRunStreaks } from '../runs/streaks.ts';
+import { exerciseProgress } from '../gym/exercise_history.ts';
+import { workoutPrs } from '../gym/gym_prs.ts';
 import { liftsFromSetHistory } from '../gym/lift_load.ts';
 
 type Row = Record<string, unknown> & { id: string };
@@ -120,7 +122,9 @@ function answer(url: URL): Response {
 		return 0;
 	});
 	const limit = Number(url.searchParams.get('limit') ?? Infinity);
-	return Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)));
+	return Response.json(rows.slice(0, Math.min(limit, POSTGREST_MAX_ROWS)), {
+		headers: { 'content-range': `*/${rows.length}` },
+	});
 }
 
 const globals = globalThis as unknown as { __cappedReads: unknown };
@@ -256,6 +260,63 @@ test('fetchGymSetHistoryWithError: one request when it fits, and a failed page i
 	const cut = await data.fetchGymSetHistoryWithError({ sinceDays: 180 });
 	assert.ok(cut.error);
 	assert.deepEqual(cut.sets, []);
+});
+
+/// What `gym_exercise_sets` returns for one lift: `count` sets of 60 kg, with
+/// ids in no relation to age, as uuids are.
+function exerciseSets(count: number): Row[] {
+	return Array.from({ length: count }, (_, i) => ({
+		id: `row-${pad(i)}`,
+		set_id: `set-${pad(i)}`,
+		normalised_name: 'squat',
+		workout_id: `w-${pad(i % 125)}`,
+		started_at: new Date(Date.UTC(2020, 0, 1) + (i % 125) * 7 * DAY_MS).toISOString(),
+		exercise_name: 'Squat',
+		reps: 5,
+		weight_kg: 60,
+		rpe: null,
+		duration_s: null,
+		set_type: 'working',
+	}));
+}
+
+test('fetchExerciseSetHistoryBatch: a record past the first thousand sets is read, and judged against', async () => {
+	tables.gym_exercise_sets = exerciseSets(2500);
+	tables.gym_exercise_sets[2400].weight_kg = 140;
+	const { sets, error } = await data.fetchExerciseSetHistoryBatch(['Squat']);
+	assert.equal(error, null);
+	assert.equal(sets.length, 2500);
+	assert.equal(requests.length, 3);
+	assert.ok(requests.every((u) => u.searchParams.get('order')?.startsWith('set_id.asc')));
+
+	// The chip on a new session: 100 kg is not the heaviest once the 140 is in hand.
+	const today = [{ exercise_name: 'Squat', reps: 5, weight_kg: 100 }];
+	assert.deepEqual(workoutPrs(sets, today), []);
+	assert.notDeepEqual(workoutPrs(sets.slice(0, 1000), today), [], 'the cut read crowned it');
+	const best = exerciseProgress(sets, 'Squat');
+	assert.equal(best?.sessions.length, 125);
+	assert.ok(best?.sessions.some((s) => s.topWeightKg === 140));
+});
+
+test('fetchExerciseSetHistoryBatch: one request when it fits, none for no name, and a failed page is an error', async () => {
+	tables.gym_exercise_sets = exerciseSets(300);
+	assert.equal((await data.fetchExerciseSetHistoryBatch(['Squat'])).sets.length, 300);
+	assert.equal(requests.length, 1);
+	requests = [];
+	assert.deepEqual(await data.fetchExerciseSetHistoryBatch([' ']), { sets: [], error: null });
+	assert.equal(requests.length, 0);
+
+	tables.gym_exercise_sets = exerciseSets(2500);
+	failAt = 1;
+	const cut = await data.fetchExerciseSetHistoryBatch(['Squat']);
+	assert.ok(cut.error);
+	assert.deepEqual(cut.sets, []);
+});
+
+test('fetchRecapExtras: a count that could not be read is null, and the other one stands', async () => {
+	failAt = 0;
+	const extras = await data.fetchRecapExtras(2026);
+	assert.deepEqual(extras, { photoCount: null, personalRecordCount: 0 });
 });
 
 test('fetchFoodLogWithError: a window past the cap is read whole, oldest first', async () => {

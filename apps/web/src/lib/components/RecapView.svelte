@@ -29,6 +29,9 @@
 		/// The parks the owner ran courses in this period (`recapParkSummary`),
 		/// owner pages only: a published snapshot carries the counts, never a park.
 		parks?: { parkId: string; name: string; regionCode: string; courseCount: number }[];
+		/// Counts that could not be read: shown as such, never as the 0 `recap` holds.
+		unread?: { photos: boolean; records: boolean };
+		onretryunread?: () => Promise<void>;
 	}
 
 	let {
@@ -41,6 +44,8 @@
 		publishing = false,
 		video = null,
 		parks = [],
+		unread = { photos: false, records: false },
+		onretryunread,
 	}: Props = $props();
 
 	type VideoState =
@@ -239,6 +244,17 @@
 	{/if}
 </header>
 
+{#snippet countCard(label: string, value: number, sub: string, failed: boolean)}
+	<div class="card" role={failed ? 'alert' : undefined} data-testid={failed ? 'recap-count-error' : undefined}>
+		<span class="card-label">{label}</span>
+		<span class="card-value">{failed ? '—' : value}</span>
+		<span class="card-sub">{failed ? t('profile.sectionLoadError') : sub}</span>
+		{#if failed && onretryunread}
+			<button type="button" class="btn btn-outline btn-sm" onclick={onretryunread}>{t('runs.retry')}</button>
+		{/if}
+	</div>
+{/snippet}
+
 <section class="cards">
 	<div class="card">
 		<span class="card-label">{t('recap.longestRun')}</span>
@@ -276,16 +292,8 @@
 		<span class="card-value">{recap.earliestStartLocal ?? '—'}</span>
 		<span class="card-sub">{t('recap.localTime')}</span>
 	</div>
-	<div class="card">
-		<span class="card-label">{t('recap.personalRecords')}</span>
-		<span class="card-value">{recap.personalRecordCount}</span>
-		<span class="card-sub">{t('recap.setThisYear')}</span>
-	</div>
-	<div class="card">
-		<span class="card-label">{t('recap.photos')}</span>
-		<span class="card-value">{recap.photoCount}</span>
-		<span class="card-sub">{t('recap.momentsCaptured')}</span>
-	</div>
+	{@render countCard(t('recap.personalRecords'), recap.personalRecordCount, t('recap.setThisYear'), unread.records)}
+	{@render countCard(t('recap.photos'), recap.photoCount, t('recap.momentsCaptured'), unread.photos)}
 	{#if recap.parkCourseCount > 0}
 		<div class="card" data-testid="recap-park-courses">
 			<span class="card-label">{t('recap.parkCourses')}</span>

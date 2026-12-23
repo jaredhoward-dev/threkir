@@ -14,7 +14,7 @@
 // Two tests, because the defect had two halves:
 //   - the behavioural half — the label is what separates a warmup from a
 //     working set once both are at the same load;
-//   - the plumbing half — a source guard over the three producers in
+//   - the plumbing half — a source guard over the producers in
 //     core/data.ts, which is where the column was actually being dropped. A
 //     behavioural test alone cannot see that: the prescriber and
 //     `lastSessionSets` always honoured `set_type`; they were simply never
@@ -106,7 +106,6 @@ test('GymSetWithDate declares set_type', () => {
 
 for (const producer of [
 	'fetchGymSetHistoryWithError',
-	'fetchExerciseSetHistoryWithError',
 	'fetchExerciseSetHistoryBatch',
 ]) {
 	test(`${producer} maps set_type onto the row it returns`, () => {

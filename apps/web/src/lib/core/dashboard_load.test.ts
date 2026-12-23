@@ -68,8 +68,7 @@ test('dashboard: the reads with no dependency all share one batch', () => {
 		'fetchNextRsvpedEvent(',
 		'fetchFitnessSnapshots(',
 		'loadSettings(',
-		'fetchGymWorkouts(',
-		'fetchGymSetHistory(',
+		'loadGym(',
 		'fetchDashboardProfile(',
 	]) {
 		assert.ok(batch![1].includes(call), `${call}) belongs in the opening batch`);
@@ -83,7 +82,7 @@ test('dashboard: every additive read in the batch is individually guarded', () =
 	// try/catch blocks used to guarantee.
 	const batch = SRC.match(/\]\s*=\s*await Promise\.all\(\[([\s\S]*?)\n\t\t\]\);/);
 	assert.match(batch![1], /loadSettings\(uid\)\.catch\(/);
-	assert.match(batch![1], /fetchGymSetHistory\(\{ sinceDays: 180 \}\)\]\)\.catch\(/);
+	assert.match(SRC, /async function loadGym\(\)[\s\S]*?\n\t\t\} catch \(e\) \{/);
 	assert.match(SRC, /async function fetchDashboardProfile\(\)[\s\S]*?catch \(_\) \{\s*return null;/);
 });
 
@@ -92,13 +91,11 @@ test('dashboard: the runs-dependent work stays downstream of the batch', () => {
 	assert.ok(batchEnd > 0);
 	const nutrition = SRC.indexOf('loadTodaysNutrition(settingsRead, profileRead)');
 	const snapshot = SRC.indexOf('insertFitnessSnapshot(computeSnapshot(runs))');
-	const gymAssign = SRC.indexOf('[gymWorkouts, gymHistory] = gymRead');
 	const runsAssign = SRC.indexOf('runs = runsRead.runs');
 	assert.ok(runsAssign > batchEnd, 'runs is assigned from the batch');
-	assert.ok(gymAssign > batchEnd, 'gymWorkouts is assigned from the batch');
 	// loadTodaysNutrition filters `runs` and `gymWorkouts` by today; the
 	// snapshot is computed from `runs`. Both must follow those assignments.
-	assert.ok(nutrition > gymAssign, 'loadTodaysNutrition reads gymWorkouts — it must run after it');
+	// `loadGym` fills gymWorkouts inside the batch (pinned above).
 	assert.ok(nutrition > runsAssign, 'loadTodaysNutrition reads runs — it must run after it');
 	assert.ok(snapshot > runsAssign, 'the fitness snapshot is computed from runs');
 });
@@ -136,4 +133,22 @@ test('dashboard: a failed plan read shows a load error, not the create-a-plan pr
 	const errorBranch = SRC.indexOf('{:else if planLoadError}');
 	const promoBranch = SRC.indexOf('{:else if !planOverview}');
 	assert.ok(errorBranch > 0 && errorBranch < promoBranch, 'the error branch must precede the promo');
+});
+
+test('dashboard: a failed gym or food read is said on screen, not drawn as nothing logged', () => {
+	// `fetchGymSetHistory` and `fetchFoodLog` answered [] on an error, so the
+	// load curve lost its lifts and today's food card went, with no word
+	// (decisions § 3230). The readers that hid it are gone.
+	const data = readFileSync(resolve(import.meta.dirname, 'data.ts'), 'utf8');
+	assert.doesNotMatch(data, /export async function (fetchGymSetHistory|fetchFoodLog)\(/);
+	const gym = SRC.slice(SRC.indexOf('async function loadGym()'));
+	assert.match(gym, /gymWorkoutsFailed = workouts\.error !== null/);
+	assert.match(gym, /gymSetsFailed = sets\.error !== null/);
+	assert.match(SRC, /foodFailed = food\.error !== null/);
+	assert.equal(count(/\{@render gymReadFailed\(\)\}/), 2, 'both Today and Progress read the gym');
+	assert.match(SRC, /'dash-food-load-error'/);
+	// A failed read is not an empty account.
+	assert.match(SRC, /let isNewAccount = \$derived\([^;]*!gymWorkoutsFailed\)/);
+	// An exercise count needs the sets.
+	assert.equal(count(/\{#if !gymSetsFailed\}/), 2);
 });

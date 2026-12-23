@@ -6729,6 +6729,7 @@ export const messages = {
 	"gym.empty.title": "Aún no hay entrenos de gym",
 	"gym.empty.body": "Registra una sesión para verla aquí y alimentar tu carga de entrenamiento.",
 	"gym.loadError": "No se pudieron cargar tus entrenamientos.",
+	"gym.historyLoadFailed": "No se pudieron cargar tus series anteriores, así que faltan los récords y los pesos sugeridos.",
 	"gym.deleteFailed": "No se pudo eliminar este entrenamiento.",
 	"gym.created": "Entreno registrado",
 	"gym.updated": "Entreno actualizado",

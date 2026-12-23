@@ -6729,6 +6729,7 @@ export const messages = {
 	"gym.empty.title": "Noch keine Gym-Workouts",
 	"gym.empty.body": "Erfasse ein Training, um es hier zu sehen und deine Trainingslast zu speisen.",
 	"gym.loadError": "Deine Trainings konnten nicht geladen werden.",
+	"gym.historyLoadFailed": "Deine früheren Sätze konnten nicht geladen werden. Rekorde und vorgeschlagene Gewichte fehlen deshalb.",
 	"gym.deleteFailed": "Dieses Workout konnte nicht gelöscht werden.",
 	"gym.created": "Workout erfasst",
 	"gym.updated": "Workout aktualisiert",

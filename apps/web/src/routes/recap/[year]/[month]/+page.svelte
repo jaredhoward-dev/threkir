@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import {
 		fetchRunsForRecap,
 		fetchRecapExtras,
+		type RecapCounts,
 		fetchRecapParkCourses,
 		publishRecap,
 		type RecapRun
@@ -26,7 +27,7 @@
 	import type { Run } from '#lib/types.ts';
 
 	let runs = $state<RecapRun[]>([]);
-	let extras = $state<{ photoCount: number; personalRecordCount: number }>({
+	let extras = $state<RecapCounts>({
 		photoCount: 0,
 		personalRecordCount: 0
 	});
@@ -86,10 +87,15 @@
 		loading = false;
 	}
 
+	async function reloadExtras() {
+		extras = await fetchRecapExtras(year);
+	}
+
 	$effect(() => {
 		if (!valid) return;
 		recap = buildMonthInRunningRecap(runs, year, month, {
-			...extras,
+			photoCount: extras.photoCount ?? undefined,
+			personalRecordCount: extras.personalRecordCount ?? undefined,
 			parkCourseCount: parkSummary.courseCount,
 			parkCount: parkSummary.parkCount
 		});
@@ -148,6 +154,16 @@
 		if (!recap || publishing) return;
 		publishing = true;
 		try {
+			// A published snapshot is frozen, so a count nobody could read must
+			// not go out as a zero.
+			if (extras.photoCount === null || extras.personalRecordCount === null) {
+				await reloadExtras();
+				await tick();
+				if (extras.photoCount === null || extras.personalRecordCount === null) {
+					showToast(t('recap.publishFailed'), 'error');
+					return;
+				}
+			}
 			const id = await publishRecap('month', periodKey, recap);
 			if (!id) {
 				showToast(t('recap.publishFailed'), 'error');
@@ -216,6 +232,8 @@
 			onsharestory={() => shareRecap('story')}
 			onpublish={publishAndShareLink}
 			{publishing}
+			unread={{ photos: extras.photoCount === null, records: extras.personalRecordCount === null }}
+			onretryunread={reloadExtras}
 			parks={parkSummary.parks}
 			video={{
 				title: t('recap.monthShareTitle', { period: periodLabel }),

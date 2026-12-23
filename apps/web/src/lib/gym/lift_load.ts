@@ -8,7 +8,7 @@
 import type { LiftForLoad } from '#lib/training/training_load.ts';
 
 /// One flat set row joined to its workout start time — the shape
-/// `fetchGymSetHistory` returns. Re-declared here (rather than importing
+/// `fetchGymSetHistoryWithError` returns. Re-declared here (rather than importing
 /// the data-layer type) so this stays a pure module with no Supabase
 /// dependency and is `tsx --test`-runnable.
 export interface SetWithWorkoutDate {

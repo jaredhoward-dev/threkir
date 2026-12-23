@@ -730,6 +730,12 @@ export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 	);
 }
 
+/// What the recap adds to its runs; null when that count could not be read.
+export interface RecapCounts {
+	photoCount: number | null;
+	personalRecordCount: number | null;
+}
+
 /// Supplementary counts for the Year-in-Running recap that can't be
 /// derived from `Run` rows alone (see `recap.ts#RecapExtras`): photos
 /// attached to the year's runs, and personal records achieved during the
@@ -738,9 +744,10 @@ export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 /// the recap aggregate itself buckets runs by local year, so a run within
 /// a few hours of the boundary can disagree — acceptable for headline
 /// counts on a wrap-up card.
-export async function fetchRecapExtras(
-	year: number,
-): Promise<{ photoCount: number; personalRecordCount: number }> {
+///
+/// A count that could not be read is null, not 0: the card says so instead of
+/// telling someone they took no photos that year.
+export async function fetchRecapExtras(year: number): Promise<RecapCounts> {
 	const userId = auth.user?.id;
 	if (!userId) return { photoCount: 0, personalRecordCount: 0 };
 	const start = `${year}-01-01T00:00:00Z`;
@@ -762,8 +769,8 @@ export async function fetchRecapExtras(
 	]);
 
 	return {
-		photoCount: photos.error ? 0 : photos.count ?? 0,
-		personalRecordCount: prs.error ? 0 : prs.count ?? 0,
+		photoCount: photos.error ? null : photos.count,
+		personalRecordCount: prs.error ? null : prs.count,
 	};
 }
 
@@ -14699,12 +14706,6 @@ export async function fetchGymSetHistoryWithError(opts?: {
 	return { sets, error: null };
 }
 
-export async function fetchGymSetHistory(opts?: {
-	sinceDays?: number;
-}): Promise<GymSetWithDate[]> {
-	return (await fetchGymSetHistoryWithError(opts)).sets;
-}
-
 /// One per-exercise all-time strength record (heaviest set, best volume, best
 /// e1rm, last performed, session count). Computed server-side by the
 /// gym_exercise_records RPC (migration 20261224_001) so the client never pulls
@@ -14766,36 +14767,45 @@ export async function fetchExerciseRecords(): Promise<ExerciseRecord[]> {
 	return (await fetchExerciseRecordsWithError()).records;
 }
 
-/// Every logged set of ONE exercise (normalised-name matched server-side),
-/// joined to its workout start time — for the single-exercise progression view
-/// (/gym/exercise). Bounds the read to that exercise instead of pulling the
-/// whole history and filtering in JS. The RPC normalises the name the same way
-/// gym_prs.ts#normaliseExerciseName does, so it picks up sessions logged under
-/// a different capitalisation. perf-hunt follow-up 2026-06-10.
-/// Same as `fetchExerciseSetHistory` but surfaces the RPC error so the
-/// single-exercise progression page can show a "couldn't load — retry"
-/// state instead of an empty "no progression data" card.
-export async function fetchExerciseSetHistoryWithError(
-	name: string
+/// A set never moves in this order, so a page boundary cannot skip or repeat one.
+const EXERCISE_SET_ORDER: readonly KeysetKey[] = [{ column: 'set_id', ascending: true, nullsFirst: false }];
+
+/// Every set the signed-in user has logged of the named exercises, joined to
+/// its workout's start time, through `gym_exercise_sets` (migration
+/// 20280505100000). The server matches on the normalised name, the same
+/// expression as `normaliseExerciseName`, so a consumer can group the flat
+/// result by that key. One exercise (/gym/exercise) is a batch of one.
+///
+/// Walked by keyset cursor (decisions § 3230): a lift done for years passes
+/// PostgREST's `db.max-rows`, and a cut read crowns a set that beat nothing or
+/// loses the session the record was set in. A failed page is an error, never a
+/// shorter history: every caller judges a record or a next weight on this.
+export async function fetchExerciseSetHistoryBatch(
+	names: string[],
 ): Promise<{ sets: GymSetWithDate[]; error: Error | null }> {
-	// The RPC matches `s.exercise_key = normalise_exercise_name(p_name)`, so the
-	// only blankness that means anything here is the fold's — a name of one
-	// U+0085 survives JS `trim()` and folds to the empty key no row can hold
-	// (§ 1367).
-	if (!auth.user?.id || !namesAnExercise(name)) return { sets: [], error: null };
-	const { data, error } = await supabase.rpc('gym_exercise_set_history', { p_name: name }, { get: true });
-	if (error) return { sets: [], error: dbError(error) };
+	// The RPC folds each element and drops the ones that fold to empty, so this
+	// filter only decides which names are worth a round trip — and it has to
+	// agree with the server about which those are. A JS `trim()` does not: it
+	// leaves U+0085 standing (§ 1367). The names go over unfolded, because the
+	// server's fold is the one that matches.
+	const wanted = names.filter((n) => namesAnExercise(n));
+	if (!auth.user?.id || wanted.length === 0) return { sets: [], error: null };
+	const walk = await walkKeyset(EXERCISE_SET_ORDER, (after, limit) => {
+		let q = supabase.rpc('gym_exercise_sets', { p_names: wanted });
+		if (after) q = q.or(after);
+		for (const k of EXERCISE_SET_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) {
+		return {
+			sets: [],
+			error: dbError(walk.error ?? new Error('fetchExerciseSetHistoryBatch: the walk ended short')),
+		};
+	}
 	return {
-		sets: ((data ?? []) as Array<{
-			workout_id: string;
-			started_at: string;
-			exercise_name: string;
-			reps: number | null;
-			weight_kg: number | string | null;
-			rpe: number | string | null;
-			duration_s: number | null;
-			set_type: string | null;
-		}>).map((r) => ({
+		sets: walk.rows.map((r) => ({
 			workout_id: r.workout_id,
 			started_at: r.started_at,
 			exercise_name: r.exercise_name,
@@ -14805,53 +14815,8 @@ export async function fetchExerciseSetHistoryWithError(
 			duration_s: r.duration_s,
 			set_type: r.set_type,
 		})),
-		error: null
+		error: null,
 	};
-}
-
-export async function fetchExerciseSetHistory(name: string): Promise<GymSetWithDate[]> {
-	return (await fetchExerciseSetHistoryWithError(name)).sets;
-}
-
-/// N exercises' set history in ONE round-trip (migration 20270323_001) — the
-/// batched sibling of fetchExerciseSetHistory for the session / detail pages
-/// that previously called the singular RPC once per exercise. Server-side the
-/// match is on the normalised name (same expression as normaliseExerciseName),
-/// so consumers can group the flat result by that key.
-export async function fetchExerciseSetHistoryBatch(names: string[]): Promise<GymSetWithDate[]> {
-	// The RPC folds each element and drops the ones that fold to empty, so this
-	// filter only decides which names are worth a round trip — and it has to
-	// agree with the server about which those are. A JS `trim()` does not: it
-	// leaves U+0085 standing (§ 1367). The names go over unfolded, because the
-	// server's fold is the one that matches.
-	const wanted = names.filter((n) => namesAnExercise(n));
-	if (!auth.user?.id || wanted.length === 0) return [];
-	const { data, error } = await supabase.rpc('gym_exercise_set_history_batch', {
-		p_names: wanted
-	});
-	if (error) {
-		console.error('fetchExerciseSetHistoryBatch failed', error);
-		return [];
-	}
-	return ((data ?? []) as Array<{
-		workout_id: string;
-		started_at: string;
-		exercise_name: string;
-		reps: number | null;
-		weight_kg: number | string | null;
-		rpe: number | string | null;
-		duration_s: number | null;
-		set_type: string | null;
-	}>).map((r) => ({
-		workout_id: r.workout_id,
-		started_at: r.started_at,
-		exercise_name: r.exercise_name,
-		reps: r.reps,
-		weight_kg: r.weight_kg == null ? null : Number(r.weight_kg),
-		rpe: r.rpe == null ? null : Number(r.rpe),
-		duration_s: r.duration_s,
-		set_type: r.set_type
-	}));
 }
 
 /// Distinct exercise names the user has logged, most-used first — for the gym
@@ -15602,13 +15567,6 @@ export async function fetchFoodLogWithError(
 		return { entries: [], error: dbError(walk.error ?? new Error('fetchFoodLog: the walk ended short')) };
 	}
 	return { entries: walk.rows as FoodEntry[], error: null };
-}
-
-/// Food entries whose `started_at` falls in the half-open window
-/// [fromIso, toIso). Used for the daily nutrition view + ring totals.
-/// Owner-scoped by RLS.
-export async function fetchFoodLog(fromIso: string, toIso: string): Promise<FoodEntry[]> {
-	return (await fetchFoodLogWithError(fromIso, toIso)).entries;
 }
 
 /// Everything logged since `fromIso`, newest first, for the "usual" and

@@ -43,7 +43,9 @@ byte-behaviour-identical; registered in the root `CLAUDE.md` parity list,
   snapshot, which keeps only the counts) lists each park run. Mobile reads
   only the park pair today. None of the four can be derived from `Run` rows;
   web fetches the photo and PR counts with `fetchRecapExtras` and the park
-  efforts with `fetchRecapParkCourses` (both in `core/data.ts`). Negative
+  efforts with `fetchRecapParkCourses` (both in `core/data.ts`). A photo or PR
+  count that could not be read is null: its card says so with a Retry, and the
+  recap is not published until it is read (decisions § 3230). Negative
   inputs clamp to 0.
 - `computeRecapBadges` returns each badge as an id, an icon and the number or
   start time its detail names (`value`), never words. The trophy grid reads the

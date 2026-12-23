@@ -59,6 +59,9 @@
 	let history = $state<GymSetWithDate[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	/// The earlier sets could not be read. Judged against none, every lift would
+	/// be a record, so nothing that needs them is shown.
+	let historyFailed = $state(false);
 	let notFound = $state(false);
 	let editing = $state(false);
 	let confirmingDelete = $state(false);
@@ -144,24 +147,27 @@
 		}
 		data = w;
 		notFound = w == null;
-		// The PR badges + "vs last time" only judge THIS workout's exercises
-		// against their own earlier sessions, so fetch just those exercises'
-		// history — ONE batched RPC for the whole workout (migration
-		// 20270323_001; server matches normalised names). Dedup by the
-		// normalised key so a differently-cased pair isn't requested twice.
-		// perf-hunt 2026-06-10 / 2026-07-03.
-		if (w) {
-			const byKey = new Map<string, string>();
+		await loadHistory(w);
+		loading = false;
+	}
+
+	/// The PR badges + "vs last time" only judge THIS workout's exercises
+	/// against their own earlier sessions, so read just those exercises, in one
+	/// batch (the server matches normalised names). Dedup by the normalised key
+	/// so a differently-cased pair isn't requested twice.
+	async function loadHistory(w: GymWorkoutWithSets | null) {
+		const byKey = new Map<string, string>();
+		// Somebody else's shared workout is not judged against the viewer's sets.
+		if (w && w.workout.user_id === auth.user?.id) {
 			for (const s of w.sets) {
 				const key = normaliseExerciseName(s.exercise_name);
 				if (key && !byKey.has(key)) byKey.set(key, s.exercise_name);
 			}
-			history = await fetchExerciseSetHistoryBatch([...byKey.values()]);
-		} else {
-			history = [];
 		}
-		nextTargets = await loadNextTargets(w).catch(() => []);
-		loading = false;
+		const read = await fetchExerciseSetHistoryBatch([...byKey.values()]);
+		history = read.sets;
+		historyFailed = read.error !== null;
+		nextTargets = historyFailed ? [] : await loadNextTargets(w).catch(() => []);
 	}
 
 	// P4: when this session ran a routine that carries a progression scheme,
@@ -197,7 +203,7 @@
 	// the user's OTHER (earlier) sets.
 	const prByExercise = $derived.by(() => {
 		const out = new Map<string, PrKind[]>();
-		if (!data || !isOwner) return out;
+		if (!data || !isOwner || historyFailed) return out;
 		const startedAt = data.workout.started_at;
 		const prior: GymSetLike[] = history
 			.filter((s) => s.workout_id !== data!.workout.id && s.started_at < startedAt)
@@ -218,7 +224,7 @@
 	// to it. The progressive-overload cue the all-time PR chips can't give.
 	const prevByExercise = $derived.by(() => {
 		const out = new Map<string, { prev: ExerciseSession; deltaKg: number | null }>();
-		if (!data || !isOwner) return out;
+		if (!data || !isOwner || historyFailed) return out;
 		const startedAt = data.workout.started_at;
 		// Heaviest set per exercise across the WHOLE workout, not per block: a
 		// superset logs one lift in non-consecutive sets, so `blocks` holds two
@@ -496,6 +502,14 @@
 				stepResults={review.stepResults}
 				{nextTargets}
 			/>
+		{/if}
+
+		{#if historyFailed}
+			<div class="error-banner" role="alert" data-testid="gym-history-error">
+				<span class="material-symbols" aria-hidden="true">error</span>
+				<div>{t('gym.historyLoadFailed')}</div>
+				<button class="btn btn-outline btn-sm" onclick={() => loadHistory(data)}>{t('gym.routine.retry')}</button>
+			</div>
 		{/if}
 
 		<!-- Key on the first set's id, not block.name: a superset/circuit logs the
@@ -837,5 +851,20 @@
 		flex-direction: column;
 		gap: var(--space-sm);
 		margin-bottom: var(--space-md);
+	}
+	.error-banner {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: var(--space-md);
+		padding: var(--space-md) var(--space-lg);
+		border: 1px solid var(--color-danger-text);
+		border-radius: var(--radius-md);
+	}
+	.error-banner > div {
+		flex: 1 1 12rem;
+	}
+	.error-banner .material-symbols {
+		color: var(--color-danger-text);
 	}
 </style>
