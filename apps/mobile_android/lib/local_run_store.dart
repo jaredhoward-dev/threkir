@@ -900,6 +900,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': stored.toJson(),
       'synced': asFieldEdit,
+      _ownerKey: ?_indexOwners[stored.id],
     };
     await writeJsonAtomic(file, data);
 
@@ -1133,6 +1134,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
       'synced': true,
+      _ownerKey: ?_indexOwners[id],
     });
     final idx = _runs.indexWhere((r) => r.id == id);
     if (idx >= 0) _runs[idx] = merged;
@@ -1451,6 +1453,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': run.toJson(),
       'synced': false,
+      _ownerKey: ?_indexOwners[runId],
     });
     _syncedIds.remove(runId);
     _upsertSummary(run, synced: false);

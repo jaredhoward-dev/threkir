@@ -120,8 +120,8 @@ class WatchIngestQueue {
   static const String _erasedPrefix = 'erased:';
 
   /// When the last-known owner's account was deleted, until someone signs in.
-  /// A run the watch delivers afterwards and that began before this was the
-  /// deleted account's, and must not be adopted by the next one.
+  /// A run the watch delivers while nobody is and that began before this was
+  /// the deleted account's, and is not kept for the next one.
   DateTime? _erasedAt;
 
   Future<void> _writeLastOwner(String? userId) async {

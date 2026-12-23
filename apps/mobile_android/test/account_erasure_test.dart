@@ -560,6 +560,7 @@ void main() {
         .whereType<File>()
         .singleWhere((f) => f.path.endsWith('index.json'));
 
+    await runs.update(_run('pulled'));
     index.deleteSync();
     api.user = _other;
     await open();
