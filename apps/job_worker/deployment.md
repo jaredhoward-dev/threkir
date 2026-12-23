@@ -341,7 +341,7 @@ May a kind run again after dying half way?
 | `notification_email`, `web_push`, `native_push` | yes | The sent stamp is checked first. Dying between the send and the stamp sends twice; pushes replace each other on the device |
 | `lifecycle_email` | yes | Welcome mail and the deletion receipt check a sent log. The subscription mails have none: a second copy is better than no word of a failed payment |
 | `safety_email`, `safety_sms`, `security_email`, `club_verification_email` | yes | No sent record, so a second copy is possible. A safety or security message that never arrives is worse, and the verification mail is the same link again |
-| `weekly_digest`, `lifecycle_drip` | **no** | Bulk mail with no sent record and nobody waiting for it: a second copy earns a complaint, a missing one costs little. Fails instead. The drip's daily sweep does not count a failed job as sent, so it may queue that mail again the next day |
+| `weekly_digest`, `lifecycle_drip` | **no** | Bulk mail with no sent record and nobody waiting for it: a second copy earns a complaint, a missing one costs little. Fails instead. The drip's daily sweep does not count a failed job as sent, so it may queue that mail again the next day. A message the mail server took without answering counts as sent, so it is not |
 
 ### Observability
 
