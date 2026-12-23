@@ -122,8 +122,7 @@ Future<void> _sendHeartRate(ApiClient api, LocalRunStore store,
           if (reason == null) continue;
           // Storage answers a withdrawn consent and an expired session with a
           // refusal too, so it counts only beside a fresh yes.
-          api.forgetHealthDataConsent();
-          final still = await healthDataConsented(api);
+          final still = await api.healthDataConsentNow();
           if (still == null) continue;
           if (api.userId != user) return;
           if (still) {

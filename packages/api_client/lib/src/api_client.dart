@@ -10781,28 +10781,35 @@ class ApiClient {
     return consented;
   }
 
-  /// Whether the server says, now, that the signed-in runner has no
-  /// health-data consent. For deleting heart rate held on this device only:
-  /// [fetchHealthDataConsented] may answer from memory, and a grant made
-  /// elsewhere since would come too late. False for anything but a profile
-  /// read for this account that records none (decisions § 3174).
-  Future<bool> confirmNoHealthDataConsent() async {
+  /// What the server says, now, about the signed-in runner's health-data
+  /// consent, past anything [fetchHealthDataConsented] remembers. Null for
+  /// anything but a profile read for this account that no grant, withdrawal
+  /// or account switch overtook (decisions § 3174).
+  Future<bool?> healthDataConsentNow() async {
     final uid = _client.auth.currentUser?.id;
-    if (uid == null) return false;
+    if (uid == null) return null;
     final epoch = _healthConsentEpoch;
     try {
       final profile = await fetchMyProfile();
-      if (profile == null || _client.auth.currentUser?.id != uid) return false;
-      // Granted or withdrawn during the read: this answer is out of date.
-      if (epoch != _healthConsentEpoch) return false;
+      if (profile == null ||
+          _client.auth.currentUser?.id != uid ||
+          epoch != _healthConsentEpoch) {
+        return null;
+      }
       final consented = profile.healthDataConsentAt != null;
       _healthConsentMemo =
           (userId: uid, consented: consented, at: DateTime.now());
-      return !consented;
+      return consented;
     } catch (_) {
-      return false;
+      return null;
     }
   }
+
+  /// Whether the server says, now, that there is no consent. For deleting
+  /// heart rate held on this device only: a remembered no would come too late
+  /// for a grant made elsewhere since.
+  Future<bool> confirmNoHealthDataConsent() async =>
+      await healthDataConsentNow() == false;
 
   /// Drop the remembered answer of [fetchHealthDataConsented], here and in
   /// [onHealthDataConsentAnswer]'s listener.

@@ -35,6 +35,7 @@ class _FakeServer extends ApiClient {
 
   /// Run while consent is read, and while a series is being attached.
   void Function()? onConsentRead;
+  void Function()? onFreshConsentRead;
   void Function()? onAttach;
   bool seriesFail = false;
 
@@ -107,12 +108,21 @@ class _FakeServer extends ApiClient {
   }
 
   @override
-  Future<bool> confirmNoHealthDataConsent() async {
+  Future<bool?> healthDataConsentNow() async {
     await Future<void>.delayed(Duration.zero);
-    if (consentUnknown || user == null) return false;
+    onFreshConsentRead?.call();
+    if (consentUnknown || user == null) return null;
     remembered = null;
-    return !consent;
+    return consent;
   }
+
+  @override
+  Future<bool> confirmNoHealthDataConsent() async =>
+      await healthDataConsentNow() == false;
+
+  @override
+  void forgetHealthDataConsent() =>
+      fail('would also drop the saved yes behind offline food logging');
 
   @override
   Future<HrSeriesAttach> attachImportedHrSeries({
@@ -855,20 +865,17 @@ void main() {
       const policy = StorageException('row-level security', statusCode: '403');
       final server = await refusing(error: SocketException('offline'));
       server.seriesError = policy;
-      var reads = 0;
-      server.onConsentRead = () => server.consentUnknown = (++reads).isEven;
+      server.onFreshConsentRead = () => server.consentUnknown = true;
       for (var i = 0; i < 5; i++) {
-        reads = 0;
         server.consentUnknown = false;
         await drainImportQueue(server, store);
       }
       expect(server.seriesAsked, 6);
       expect(store.waitingHeartRateIds, {belt});
 
-      reads = 0;
       server
         ..consentUnknown = false
-        ..onConsentRead = () => server.consent = ++reads < 2;
+        ..onFreshConsentRead = () => server.consent = false;
       await drainImportQueue(server, store);
       expect(store.hasImportedHeartRate, isFalse);
     });

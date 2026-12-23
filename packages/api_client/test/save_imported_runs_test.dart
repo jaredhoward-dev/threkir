@@ -311,6 +311,16 @@ void main() {
       expect(await api.confirmNoHealthDataConsent(), isFalse);
     });
 
+    test('a fresh yes leaves the answer kept on the phone standing', () async {
+      final kept = <bool?>[];
+      ApiClient.onHealthDataConsentAnswer = (_, c) => kept.add(c);
+      addTearDown(() => ApiClient.onHealthDataConsentAnswer = null);
+      expect(await api.healthDataConsentNow(), isTrue);
+      fake.profileFails = true;
+      expect(await api.healthDataConsentNow(), isNull);
+      expect(kept, isNot(contains(null)));
+    });
+
     test('is not an answer that consent given during the read overtook',
         () async {
       fake.consentAt = null;
