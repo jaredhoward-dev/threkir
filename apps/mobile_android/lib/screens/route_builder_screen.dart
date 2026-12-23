@@ -272,6 +272,11 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   /// rather than running on under the panel.
   double _mapHeight = double.infinity;
 
+  /// What stands under the control stack: the footer and the credit, which
+  /// both grow with the text size.
+  double _footerHeight = 0;
+  double _creditHeight = 0;
+
   Timer? _searchDebounce;
   bool _searchOpen = false;
 
@@ -1187,25 +1192,56 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     }
   }
 
-  /// The control stack, laid as one row on a phone held sideways: four
-  /// buttons over the mode selector are taller than the map there, and the
-  /// top ones ran up under the app bar.
-  List<Widget> _stack(List<Widget> buttons, {required bool flat}) => !flat
-      ? buttons
-      : [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpace.sm,
-            children: buttons,
-          ),
-        ];
+  /// One round button and its gap in the control stack.
+  static const double _stackStep = 48 + AppSpace.sm;
+
+  /// The control stack, laid [flat] as one row on a map too short for the
+  /// column, whose top buttons ran up under the app bar. [lead] shares that
+  /// row on a phone held sideways, where a second row under it would meet
+  /// the search field.
+  List<Widget> _stack(
+    List<Widget> buttons, {
+    required bool flat,
+    Widget? lead,
+  }) =>
+      !flat
+          ? buttons
+          : [
+              Row(
+                mainAxisSize: lead == null ? MainAxisSize.min : MainAxisSize.max,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: AppSpace.sm,
+                children: [
+                  if (lead != null)
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        heightFactor: 1,
+                        child: lead,
+                      ),
+                    ),
+                  ...buttons,
+                ],
+              ),
+            ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final darkBasemap = currentBasemapIsDark(context);
-    final flat = MediaQuery.sizeOf(context).height < 480;
+    final view = MediaQuery.sizeOf(context);
+    final sideways = view.height < 480 && view.width >= 600;
+    final flat = sideways ||
+        _mapHeight < 4 * _stackStep + _footerHeight + _creditHeight;
+    // The selector hides while the search field has focus: the keyboard
+    // leaves the map little height, and the results need it.
+    final modes = _searchFocused
+        ? null
+        : _ModeToggle(
+            mode: _mode,
+            onChanged: _routing || _saving ? null : _onModeChanged,
+          );
     final waypointLatLngs = [
       for (final w in _waypoints) LatLng(w.lat, w.lng),
     ];
@@ -1420,8 +1456,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                     AppInsets.gutter,
                     AppSpace.sm,
                     // Clear of the control stack, so a short map never puts
-                    // a button under the field.
-                    AppInsets.gutter + (flat ? 4 : 1) * (48 + AppSpace.sm),
+                    // a button under the field. Upright, a flat stack is
+                    // short enough to stay below it.
+                    AppInsets.gutter +
+                        _stackStep * (sideways ? 4 : flat ? 0 : 1),
                     AppSpace.sm),
                 child: _PlaceSearchBar(
                   controller: _searchCtl,
@@ -1445,31 +1483,32 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
           ),
         ),
       ],
-      // The mode selector hides while the search field has focus: the
-      // keyboard leaves the map little height, and the results need it.
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (_drawing || _artFidelity != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _DrawStatusCard(
-                drawing: _drawing,
-                fidelity: _artFidelity,
+      footer: ReportSize(
+        onSize: (size) {
+          if (!mounted || size.height == _footerHeight) return;
+          setState(() => _footerHeight = size.height);
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_drawing || _artFidelity != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _DrawStatusCard(
+                  drawing: _drawing,
+                  fidelity: _artFidelity,
+                ),
               ),
-            ),
-          if (!_searchFocused)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _ModeToggle(
-                mode: _mode,
-                onChanged: _routing || _saving ? null : _onModeChanged,
+            if (modes != null && !sideways)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: modes,
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-      controls: _stack(flat: flat, [
+      controls: _stack(flat: flat, lead: sideways ? modes : null, [
         MapRoundButton(
           key: const Key('route-builder-draw-toggle'),
           label: l10n.routeBuilderDrawShape,
@@ -1499,7 +1538,13 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
           onPressed: () => _zoomBy(-1),
         ),
       ]),
-      attribution: MapAttribution(darkBasemap: darkBasemap),
+      attribution: ReportSize(
+        onSize: (size) {
+          if (!mounted || size.height == _creditHeight) return;
+          setState(() => _creditHeight = size.height);
+        },
+        child: MapAttribution(darkBasemap: darkBasemap),
+      ),
       // Under the map, never over it: the distance and climb, the hint for
       // the next tap and a picked point's actions (rule 3, issue #1631).
       panel: Column(

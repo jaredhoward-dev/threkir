@@ -38,6 +38,7 @@ import '../lib/widgets/app_bar_actions.dart';
 import '../lib/widgets/live_run_map.dart'
     show mapDraftLine, mapLineCasing, mapLineWidth;
 import '../lib/widgets/map_attribution.dart';
+import 'app_font.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'three_button_nav_bar.dart';
@@ -583,7 +584,8 @@ void main() {
     Future<void> pumpPhone(WidgetTester tester, double textScale,
         {Size size = screen,
         FakeViewPadding inset =
-            const FakeViewPadding(top: 24, bottom: navBar)}) async {
+            const FakeViewPadding(top: 24, bottom: navBar),
+        Locale? locale}) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.view.padding = inset;
@@ -596,6 +598,8 @@ void main() {
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.light,
+          locale: locale,
           // Pushed over a root route, as in the app, so the toolbar carries
           // its back button.
           initialRoute: '/builder',
@@ -804,11 +808,14 @@ void main() {
         expect(button.top, greaterThanOrEqualTo(bar.bottom), reason: '$key');
         expect(button.overlaps(search), isFalse, reason: '$key under search');
         expect(button.overlaps(mode), isFalse, reason: '$key on the modes');
+        expect(button.size, const Size.square(48), reason: '$key');
         expect(find.byKey(key).hitTestable(), findsOneWidget, reason: '$key');
       }
       expect(search.top, greaterThanOrEqualTo(bar.bottom));
       expect(search.height, greaterThanOrEqualTo(48));
-      expect(search.overlaps(mode), isFalse);
+      expect(search.overlaps(mode), isFalse,
+          reason: 'search $search, modes $mode, credit '
+              '${tester.getRect(find.byType(MapAttribution))}');
     }
 
     for (final (name, size, inset) in const [
@@ -828,11 +835,22 @@ void main() {
         FakeViewPadding(top: 24, bottom: 24)
       ),
     ]) {
-      for (final scale in [1.0, 2.0]) {
-        testWidgets('$name, ${scale}x: the search and all four buttons are '
-            'whole and clear of each other', (tester) async {
-          await pumpPhone(tester, scale, size: size, inset: inset);
+      for (final (scale, locale) in [
+        (1.0, const Locale('en')),
+        for (final locale in AppLocalizations.supportedLocales) (2.0, locale),
+      ]) {
+        testWidgets('$name, ${scale}x, $locale: the search and all four '
+            'buttons are whole and clear of each other', (tester) async {
+          await tester.runAsync(loadAppFont);
+          await pumpPhone(tester, scale,
+              size: size, inset: inset, locale: locale);
+          // The stack is laid for the map it has once that is measured.
+          await tester.pump();
           expect(tester.takeException(), isNull);
+          final zoomOut = tester
+              .getRect(find.byKey(const ValueKey('route-builder-zoom-out')));
+          expect(size.width - inset.right - zoomOut.right,
+              closeTo(MapControlSeat.end, 0.5));
           expectStackClear(tester);
         });
       }
