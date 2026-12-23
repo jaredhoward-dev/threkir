@@ -1538,7 +1538,8 @@ reading the **stored** `set_count` + `volume_kg` columns on
   regress to an unbounded `select * from activities`. Mobile's
   `fetchActivitiesBetween` is bounded by a `[from, to)` range instead: the
   exercise add-on needs all of one day, and the newest N rows (meals
-  included) can stop short of it.
+  included) can stop short of it. The range is walked by keyset cursor, so
+  PostgREST's 1,000-row cap cannot cut it either.
 - Each base table carries the **shared spine** index `(user_id,
   started_at desc)` (`runs_user_started_at`, `gym_workouts_user`,
   `food_log_user`), so the windowed read is a per-branch ordered index

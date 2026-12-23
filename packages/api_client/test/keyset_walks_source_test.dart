@@ -66,6 +66,8 @@ void main() {
     ('Future<List<ExerciseRow>> fetchExerciseCatalogue()', '_exerciseCatalogueOrder'),
     ('Future<Set<String>> fetchOwnedRunIds()', '_runRowsOrder'),
     ('Future<Set<String>> fetchOwnedRouteIds()', '_routeRowsOrder'),
+    ('Future<List<FoodLogRow>> fetchFoodLog(', '_newestLoggedOrder'),
+    ('Future<List<ActivityRow>> fetchActivitiesBetween(', '_newestLoggedOrder'),
     (
       'Future<({List<Run> runs, DateTime? cursor})> getRunsModifiedSince(',
       '_runsModifiedOrder'

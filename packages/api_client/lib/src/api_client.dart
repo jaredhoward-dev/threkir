@@ -9517,11 +9517,23 @@ class ApiClient {
     }
   }
 
+  /// Each workout's sets in turn, in `set_index` order: the
+  /// `gym_sets_workout (workout_id, set_index)` index, with `id` making it
+  /// total.
+  static const List<KeysetKey> _gymSetOrder = [
+    KeysetKey(GymSetRow.colWorkoutId, ascending: true, nullsFirst: false),
+    KeysetKey(GymSetRow.colSetIndex, ascending: true, nullsFirst: false),
+    KeysetKey(GymSetRow.colId, ascending: true, nullsFirst: false),
+  ];
+
   /// The signed-in user's recent workouts each paired with their sets,
   /// newest-started first. Two round-trips (workouts, then every set whose
   /// `workout_id` is in that page) grouped client-side — the shape
   /// [LocalGymStore.replaceFromServer] consumes so the offline cache and
   /// the list screen's volume / PR stats hydrate in one refresh.
+  ///
+  /// The sets are walked: a hundred sessions of twenty-odd sets pass
+  /// `db.max-rows`, and a cut read cost sessions their later sets.
   Future<List<({Map<String, dynamic> workout, List<Map<String, dynamic>> sets})>>
       fetchGymWorkoutsWithSets({int limit = 50}) async {
     final uid = _client.auth.currentUser?.id;
@@ -9537,14 +9549,16 @@ class ApiClient {
     final ids = [for (final w in workouts) w[GymWorkoutRow.colId] as String];
     final ss = await readChunked(
       ids,
-      (chunk) async => _client
-          .from(GymSetRow.table)
-          .select()
-          .inFilter(GymSetRow.colWorkoutId, chunk)
-          .order(GymSetRow.colSetIndex, ascending: true),
+      (chunk) => _walk(
+        _gymSetOrder,
+        () => _client
+            .from(GymSetRow.table)
+            .select()
+            .inFilter(GymSetRow.colWorkoutId, chunk),
+      ),
     );
     final byWorkout = <String, List<Map<String, dynamic>>>{};
-    for (final raw in (ss as List).cast<Map<String, dynamic>>()) {
+    for (final raw in ss) {
       (byWorkout[raw[GymSetRow.colWorkoutId] as String] ??= []).add(raw);
     }
     return [
@@ -9742,22 +9756,25 @@ class ApiClient {
 
   /// Every logged activity in the half-open range [from, to), newest first.
   /// Bounded by the range rather than a row count: the view holds meals too,
-  /// so the newest N rows can stop short of a day not long past.
+  /// so the newest N rows can stop short of a day not long past. Walked, for
+  /// the reason [fetchFoodLog] gives.
   Future<List<ActivityRow>> fetchActivitiesBetween({
     required DateTime from,
     required DateTime to,
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
-    final data = await _client
-        .from('activities')
-        .select('id, kind, started_at, summary')
-        .eq('user_id', uid)
-        .gte('started_at', from.toUtc().toIso8601String())
-        .lt('started_at', to.toUtc().toIso8601String())
-        .order('started_at', ascending: false);
+    final rows = await _walk(
+      _newestLoggedOrder,
+      () => _client
+          .from('activities')
+          .select('id, kind, started_at, summary')
+          .eq('user_id', uid)
+          .gte('started_at', from.toUtc().toIso8601String())
+          .lt('started_at', to.toUtc().toIso8601String()),
+    );
     return [
-      for (final raw in (data as List).cast<Map<String, dynamic>>())
+      for (final raw in rows)
         ?ActivityRow.fromRow(raw),
     ];
   }
@@ -10258,23 +10275,31 @@ class ApiClient {
 
   // ─────────────────── Nutrition / food log (Phase 4) ───────────────────
 
-  /// Food entries in the half-open day range [from, to), newest first.
+  /// `food_log` and the `activities` view, newest first; `id` breaks a tie.
+  static const List<KeysetKey> _newestLoggedOrder = [
+    KeysetKey('started_at', ascending: false, nullsFirst: true),
+    KeysetKey('id', ascending: false, nullsFirst: true),
+  ];
+
+  /// Food entries in the half-open day range [from, to), newest first. Walked:
+  /// the day's calories are a sum over it, and the diary's store drops any
+  /// synced entry in the range the read did not return.
   Future<List<FoodLogRow>> fetchFoodLog({
     required DateTime from,
     required DateTime to,
   }) async {
     final uid = _client.auth.currentUser?.id;
     if (uid == null) return [];
-    final data = await _client
-        .from(FoodLogRow.table)
-        .select()
-        .eq(FoodLogRow.colUserId, uid)
-        .gte(FoodLogRow.colStartedAt, from.toUtc().toIso8601String())
-        .lt(FoodLogRow.colStartedAt, to.toUtc().toIso8601String())
-        .order(FoodLogRow.colStartedAt, ascending: false);
-    return (data as List)
-        .map((r) => FoodLogRow.fromJson(r as Map<String, dynamic>))
-        .toList();
+    final rows = await _walk(
+      _newestLoggedOrder,
+      () => _client
+          .from(FoodLogRow.table)
+          .select()
+          .eq(FoodLogRow.colUserId, uid)
+          .gte(FoodLogRow.colStartedAt, from.toUtc().toIso8601String())
+          .lt(FoodLogRow.colStartedAt, to.toUtc().toIso8601String()),
+    );
+    return rows.map(FoodLogRow.fromJson).toList();
   }
 
   /// The newest [limit] food entries, whatever day they are dated.
