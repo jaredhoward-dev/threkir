@@ -289,6 +289,7 @@ select is_empty(
                               'mcp_hidden_run_counts', 'mcp_personal_records', 'mcp_hand_entered_runs', 'mcp_run_laps', 'mcp_marked_done_workouts',
                               'mcp_water_intake',
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
+                              'mcp_log_gym_workout', 'mcp_undo_gym_workout',
                               'mcp_get_goals', 'mcp_set_goals', 'mcp_run_motion')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
