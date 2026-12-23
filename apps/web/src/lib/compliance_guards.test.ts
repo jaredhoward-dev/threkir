@@ -241,7 +241,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says plan notes reach a connected assistant, less any that mention heart rate',
 	);
 	assert.ok(
-		notice.includes('What an assistant deletes is kept for 30 days in Recently deleted') && notice.includes('If you withdraw health-data consent, we erase at once the meals held there'),
+		notice.includes('What an assistant deletes is kept for 28 days in Recently deleted') && notice.includes('If you withdraw health-data consent, we erase at once the meals held there'),
 		'/health-data-notice no longer says how long deleted items are kept and that withdrawing consent erases the health data among them',
 	);
 	assert.ok(
