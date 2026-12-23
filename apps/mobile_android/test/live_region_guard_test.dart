@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// that goes away fails until its entry is removed.
 const _registered = <String, (int, String)>{
   'lib/screens/collections_screen.dart': (1, 'the saved-place result after a save or forget'),
+  'lib/screens/download_my_data_screen.dart': (1, 'the failure notice when a request is refused, stalls or fails'),
   'lib/screens/global_segments_screen.dart': (1, 'the result count after a search or filter change'),
   'lib/screens/import_screen.dart': (1, 'the result when an import ends; off while it counts runs'),
   'lib/screens/park_course_board_screen.dart': (1, 'the board month after a previous / next month tap'),
