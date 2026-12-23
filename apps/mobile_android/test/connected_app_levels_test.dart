@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,14 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/connected_apps.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/connected_apps_section.dart';
+import 'worst_case_layout.dart';
 
 class _FakeApi implements ConnectedAppsApi {
   _FakeApi(this.access, {this.apps = const [_claude]});
 
-  List<ConnectedApp> apps;
+  List<ConnectedGrant> apps;
   Map<String, ConnectorAccess> access;
   Object? levelsError;
   Object? setError;
+  final Map<String, Object> setErrors = {};
   Completer<ConnectorLevel?>? pending;
 
   /// What the server answers, when it is not what was asked for.
@@ -22,7 +25,7 @@ class _FakeApi implements ConnectedAppsApi {
   final List<(String, ConnectorLevel)> sets = [];
 
   @override
-  Future<List<ConnectedApp>> list() async => apps;
+  Future<List<ConnectedGrant>> list() async => apps;
   @override
   Future<void> revoke(String clientId) async {}
 
@@ -37,7 +40,7 @@ class _FakeApi implements ConnectedAppsApi {
   @override
   Future<ConnectorLevel?> setLevel(String clientId, ConnectorLevel level) async {
     sets.add((clientId, level));
-    final e = setError;
+    final e = setErrors[clientId] ?? setError;
     if (e != null) throw e;
     if (pending case final p?) return p.future;
     final a = answer;
@@ -45,7 +48,7 @@ class _FakeApi implements ConnectedAppsApi {
   }
 }
 
-const _claude = ConnectedApp(clientId: 'c1', name: 'Claude', grantedAt: null);
+const _claude = ConnectedGrant(clientId: 'c1', name: 'Claude', grantedAt: null);
 const _read = {'c1': ConnectorAccess(level: ConnectorLevel.read, canEdit: true)};
 const _add = {'c1': ConnectorAccess(level: ConnectorLevel.add, canEdit: true)};
 const _edit = {'c1': ConnectorAccess(level: ConnectorLevel.edit, canEdit: true)};
@@ -117,6 +120,141 @@ void main() {
       expect(parseConnectorLevels({'error': 'x'}), isEmpty);
       expect(parseConnectorLevels([1, {'level': 'edit'}, {'client_id': ''}]), isEmpty);
     });
+  });
+
+  test('editing is offered from the consent page the database asks for', () {
+    final define = RegExp(
+        r'create (?:or replace )?function private\.connector_edit_page\(\)[\s\S]*?as \$\$([\s\S]*?)\$\$');
+    final files = Directory('../backend/supabase/migrations')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.sql'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    String? body;
+    for (final f in files) {
+      for (final m in define.allMatches(f.readAsStringSync())) {
+        body = m.group(1);
+      }
+    }
+    expect(body, isNotNull, reason: 'no migration defines private.connector_edit_page()');
+    expect(RegExp(r'^select (\d+);$').firstMatch(body!.trim())?.group(1), '$kEditLevelPage');
+  });
+
+  // The same cases as web's `consent.test.ts`.
+  test('an app row shows one level for all its connections, or none when they differ', () {
+    final levels = parseConnectorLevels([
+      for (final (id, level, page) in [('a', 'edit', 3), ('b', 'add', 3), ('old', 'add', 1)])
+        {'client_id': id, 'level': level, 'page_version': page, 'page_is_current': page == 3},
+    ]);
+    (ConnectorLevel?, bool, bool)? of(List<String> ids) {
+      final a = appLevel(levels, ids);
+      return a == null ? null : (a.level, a.canEdit, a.olderPage);
+    }
+
+    expect(of(['a']), (ConnectorLevel.edit, true, false));
+    expect(of(['a', 'b']), (null, true, false));
+    expect(of(['b', 'old']), (ConnectorLevel.add, false, true));
+    expect(of(['a', 'just connected'])?.$2, isFalse,
+        reason: 'a connection the list lacks is not guessed at');
+    expect(of(['gone']), isNull);
+  });
+
+  test('connections that differ are mixed; one level nobody knows is not', () {
+    const odd = {
+      'x': ConnectorAccess(level: null),
+      'y': ConnectorAccess(level: null),
+      'e': ConnectorAccess(level: ConnectorLevel.edit),
+    };
+    expect(appLevel(odd, ['x', 'y'])!.mixed, isFalse);
+    expect(appLevel(odd, ['e', 'x'])!.mixed, isTrue);
+    expect(appLevel(odd, ['e', 'x'])!.level, isNull);
+  });
+
+  group('one app connected from two places', () {
+    const two = [_claude, ConnectedGrant(clientId: 'c2', name: 'claude', grantedAt: null)];
+    const differ = {
+      'c1': ConnectorAccess(level: ConnectorLevel.read, canEdit: true),
+      'c2': ConnectorAccess(level: ConnectorLevel.edit, canEdit: true),
+    };
+    const bothEdit = {
+      'c1': ConnectorAccess(level: ConnectorLevel.edit, canEdit: true),
+      'c2': ConnectorAccess(level: ConnectorLevel.edit, canEdit: true),
+    };
+    const partial =
+        'Saved for some of your connections to Claude, but not all. Please try again.';
+    const mixed = 'Your connections to Claude have different settings. '
+        'Choose one to use it for all of them.';
+
+    testWidgets('different levels say so, and one choice sets both', (tester) async {
+      final api = _FakeApi(differ, apps: two);
+      await _pump(tester, api);
+      expect(find.byKey(const ValueKey('connected-app-level-c2')), findsNothing);
+      expect(_shown(mixed), findsOneWidget);
+      await _choose(tester, ConnectorLevel.read);
+      expect(api.sets, [('c1', ConnectorLevel.read), ('c2', ConnectorLevel.read)]);
+      expect(_shown('Read only'), findsOneWidget);
+      expect(find.text('Claude is now set to “Read only”.'), findsOneWidget);
+      await _settleBanner(tester);
+    });
+
+    testWidgets('one connection that could not be lowered is said, and both are read again', (tester) async {
+      final api = _FakeApi(bothEdit, apps: two)..setErrors['c1'] = Exception('down');
+      await _pump(tester, api);
+      api.levelsError = Exception('down');
+      await _choose(tester, ConnectorLevel.read);
+      expect(api.sets, hasLength(2), reason: 'the first failing does not spare the second');
+      expect(find.text(partial), findsOneWidget);
+      expect(find.textContaining('is now set to'), findsNothing);
+      expect(_shown(mixed), findsOneWidget);
+      expect(api.reads, 2);
+      await _settleBanner(tester);
+    });
+
+    testWidgets('a server that answers two levels is not called saved', (tester) async {
+      final answers = [ConnectorLevel.read, ConnectorLevel.edit];
+      final api = _FakeApi(bothEdit, apps: two)..answer = (_) => answers.removeAt(0);
+      await _pump(tester, api);
+      api.access = differ;
+      await _choose(tester, ConnectorLevel.read);
+      expect(find.text(partial), findsOneWidget);
+      expect(_shown(mixed), findsOneWidget);
+      await _settleBanner(tester);
+    });
+
+    testWidgets('editing is offered only when both were approved for it', (tester) async {
+      await _pump(tester, _FakeApi(const {
+        'c1': ConnectorAccess(level: ConnectorLevel.add, canEdit: true),
+        'c2': ConnectorAccess(level: ConnectorLevel.add, olderPage: true),
+      }, apps: two));
+      expect(find.byKey(const ValueKey('connected-app-older-page-c1')), findsOneWidget);
+      await _choose(tester, ConnectorLevel.edit);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('To choose “Add, edit and delete”, first connect it again from Claude.'),
+          findsOneWidget);
+    });
+  });
+
+  worstCaseTestWidgets('Connected apps, two differing connections', (tester, locale) async {
+    await tester.pumpWidget(worstCaseApp(
+      locale: locale,
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ConnectedAppsSection(
+            api: _FakeApi(const {
+              'c1': ConnectorAccess(level: ConnectorLevel.read, canEdit: true),
+              'c2': ConnectorAccess(level: ConnectorLevel.add, olderPage: true),
+            }, apps: const [
+              _claude,
+              ConnectedGrant(clientId: 'c2', name: 'Claude', grantedAt: null),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(_shown(l10nFor(locale).connectedAppsLevelMixed('Claude')), findsOneWidget);
+    expect(find.text(l10nFor(locale).connectedAppsConnections(2)), findsOneWidget);
   });
 
   testWidgets('switched off, the section shows nothing about levels', (tester) async {
@@ -228,6 +366,7 @@ void main() {
   testWidgets('an answer this build does not know is not shown as the choice', (tester) async {
     final api = _FakeApi(_read)..answer = (_) => null;
     await _pump(tester, api);
+    api.levelsError = Exception('offline');
     await _choose(tester, ConnectorLevel.add);
     expect(_shown('Not known. Tap to choose.'), findsOneWidget);
     await _settleBanner(tester);
@@ -332,7 +471,7 @@ void main() {
       'c2': ConnectorAccess(level: ConnectorLevel.read),
     }, apps: const [
       _claude,
-      ConnectedApp(clientId: 'c2', name: 'Other', grantedAt: null),
+      ConnectedGrant(clientId: 'c2', name: 'Other', grantedAt: null),
     ]));
     expect(
       find.textContaining('To give it the rest, connect it again from Claude.'),

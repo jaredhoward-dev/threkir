@@ -42383,6 +42383,30 @@ abstract class AppLocalizations {
   /// **'Saving…'**
   String get connectedAppsLevelSaving;
 
+  /// Connected apps row: the connections behind it have different levels; the same text as web connectedApps.levelMixed; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Your connections to {name} have different settings. Choose one to use it for all of them.'**
+  String connectedAppsLevelMixed(String name);
+
+  /// Banner when a level change reached only some of an app's connections; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Saved for some of your connections to {name}, but not all. Please try again.'**
+  String connectedAppsLevelPartial(String name);
+
+  /// Banner when removing access reached only some of an app's connections; {name} is the app
+  ///
+  /// In en, this message translates to:
+  /// **'Some of your connections to {name} still have access. Please try again.'**
+  String connectedAppsRevokePartial(String name);
+
+  /// Connected apps row, under the date: how many connections it stands for; the same text as web connectedApps.connections
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Connected from {count} place.} other{Connected from {count} places.}} Each app or computer you connect from signs in on its own; removing access disconnects all of them.'**
+  String connectedAppsConnections(int count);
+
   /// Connected apps row: the app's level is missing or not one this app version knows
   ///
   /// In en, this message translates to:

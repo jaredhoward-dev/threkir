@@ -25594,6 +25594,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connectedAppsLevelSaving => '保存中…';
 
   @override
+  String connectedAppsLevelMixed(String name) {
+    return '$nameの接続ごとに設定が異なります。すべてに使う設定を1つ選んでください。';
+  }
+
+  @override
+  String connectedAppsLevelPartial(String name) {
+    return '$nameの接続の一部にだけ保存されました。もう一度お試しください。';
+  }
+
+  @override
+  String connectedAppsRevokePartial(String name) {
+    return '$nameの接続の一部は、まだアクセスできます。もう一度お試しください。';
+  }
+
+  @override
+  String connectedAppsConnections(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countか所から接続されています。',
+    );
+    return '$_temp0接続したアプリやコンピューターごとに個別にサインインします。アクセスを削除するとすべて切断されます。';
+  }
+
+  @override
   String get connectedAppsLevelUnknown => '不明です。タップして選択してください。';
 
   @override

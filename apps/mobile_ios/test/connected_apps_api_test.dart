@@ -13,10 +13,14 @@ void main() {
   late List<String> requests;
   late bool stall;
   late (int, Object?) rpcReply;
+  late List<Object?> grants;
 
   setUp(() async {
     requests = [];
     stall = false;
+    grants = [
+      {'client': {'id': 'c1', 'name': 'Claude'}},
+    ];
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((req) async {
       if (req.uri.path.contains('/rpc/')) {
@@ -32,9 +36,7 @@ void main() {
       requests.add('${req.method} ${req.uri}');
       if (stall) return;
       req.response.headers.contentType = ContentType.json;
-      req.response.write(jsonEncode([
-        {'client': {'id': 'c1', 'name': 'Claude'}},
-      ]));
+      req.response.write(jsonEncode(grants));
       await req.response.close();
     });
     client = SupabaseClient('http://127.0.0.1:${server.port}', 'eyJ.local.test');
@@ -69,6 +71,16 @@ void main() {
       'GET /auth/v1/user/oauth/grants',
       'DELETE /auth/v1/user/oauth/grants?client_id=c1',
     ]);
+  });
+
+  test('lists the newest approval first, as web does', () async {
+    grants = [
+      {'client': {'id': 'undated', 'name': 'A'}},
+      {'client': {'id': 'old', 'name': 'B'}, 'granted_at': '2026-01-01T00:00:00Z'},
+      {'client': {'id': 'new', 'name': 'C'}, 'granted_at': '2026-12-01T00:00:00Z'},
+    ];
+    final got = await SupabaseConnectedAppsApi(client: client).list();
+    expect([for (final g in got) g.clientId], ['new', 'old', 'undated']);
   });
 
   Map<String, Object?> refusal(String code) =>
