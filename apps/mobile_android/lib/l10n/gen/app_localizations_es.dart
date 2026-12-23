@@ -26236,4 +26236,66 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta.';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'Recorrido: $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Distancia del recorrido: $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Este recorrido está cerrado ahora mismo. Consulta la página del recorrido antes de ir.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Este recorrido está en cierre de temporada. Reabre el $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Este recorrido está en cierre de temporada ahora mismo.';
+
+  @override
+  String get eventCourseTimesTitle => 'Tiempos del recorrido en esta salida';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Todavía no hay tiempos del recorrido en esta salida. Aquí aparece un tiempo cuando alguien que asiste corre el recorrido durante la salida.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'No se pudieron cargar los tiempos del recorrido.';
+
+  @override
+  String get eventCourseTimesRunner => 'Corredor';
+
+  @override
+  String get eventCourseOpenFailed =>
+      'No se pudo abrir el recorrido. Comprueba tu conexión e inténtalo de nuevo.';
+
+  @override
+  String get parkGroupRunsCourseTitle => 'Quedadas en este recorrido';
+
+  @override
+  String get parkGroupRunsParkTitle => 'Quedadas en este parque';
+
+  @override
+  String parkGroupRunsHostedBy(String name) {
+    return 'Organizado por $name';
+  }
+
+  @override
+  String parkGroupRunsPostedBy(String name) {
+    return 'Publicado por $name';
+  }
+
+  @override
+  String parkGroupRunsOnCourse(String course) {
+    return 'Recorrido: $course';
+  }
 }

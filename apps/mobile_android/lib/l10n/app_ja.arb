@@ -6941,5 +6941,20 @@
   "runRouteLapRemaining": "{lap}周目、残り {distance}",
   "runRouteLapRemainingApprox": "{lap}周目、残り 約{distance}",
   "runRouteOnHold": "保留中：GPSが弱い",
-  "runResumedRouteLost": "ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。"
+  "runResumedRouteLost": "ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。",
+  "eventCourseRuns": "コース：{course}",
+  "eventCourseDistance": "コースの距離 {distance}",
+  "eventCourseClosed": "このコースは現在閉鎖中です。出かける前にコースのページを確認してください。",
+  "eventCourseSeasonalReopens": "このコースは季節閉鎖中です。{date}に再開します。",
+  "eventCourseSeasonal": "このコースは現在、季節閉鎖中です。",
+  "eventCourseTimesTitle": "このランで出たコースタイム",
+  "eventCourseTimesEmpty": "このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。",
+  "eventCourseTimesFailed": "コースタイムを読み込めませんでした。",
+  "eventCourseTimesRunner": "ランナー",
+  "eventCourseOpenFailed": "コースを開けませんでした。接続を確認して、もう一度お試しください。",
+  "parkGroupRunsCourseTitle": "このコースのグループラン",
+  "parkGroupRunsParkTitle": "この公園のグループラン",
+  "parkGroupRunsHostedBy": "{name} が主催",
+  "parkGroupRunsPostedBy": "{name} が投稿",
+  "parkGroupRunsOnCourse": "コース：{course}"
 }

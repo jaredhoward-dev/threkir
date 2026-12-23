@@ -11,6 +11,7 @@ import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
 import 'event_category.dart';
 import 'event_host_cancel.dart';
 import 'event_occurrence.dart';
+import 'event_park_course.dart';
 import 'event_photo_window.dart';
 import 'event_gym_template.dart';
 import 'geocoding.dart';
@@ -52,6 +53,8 @@ const String _eventSelectCols =
     'category, discipline, gym_template, session_plan_id, gym_routine_id, '
     'race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, '
     'race_window_length_s, race_auto_approve';
+
+const String _eventReadCols = '$_eventSelectCols, $eventParkCourseEmbed';
 
 /// Parse the `events.recurrence_byday` jsonb array (a list of weekday
 /// short-codes like `['MO','WE']`) into a list of `Weekday`s. Returns
@@ -177,6 +180,10 @@ class EventView {
   /// cancelled occurrence.
   final bool hasLiveOccurrence;
 
+  /// The park course the event says it runs (issue #1627); null when it
+  /// names none, or the reader cannot see the course.
+  final EventParkCourse? parkCourse;
+
   const EventView({
     required this.row,
     required this.byday,
@@ -184,6 +191,7 @@ class EventView {
     required this.viewerRsvp,
     required this.nextInstanceStart,
     this.hasLiveOccurrence = true,
+    this.parkCourse,
   });
 
   RecurrenceFreq? get freq => recurrenceFromString(row.recurrenceFreq);
@@ -196,6 +204,14 @@ class EventView {
         count: row.recurrenceCount,
         timezone: row.timezone,
       );
+}
+
+class EventCourseTimeView {
+  final EventCourseTime time;
+  final String? name;
+  final String? avatarUrl;
+
+  const EventCourseTimeView({required this.time, this.name, this.avatarUrl});
 }
 
 class ClubPostView {
@@ -1764,7 +1780,7 @@ class SocialService extends ChangeNotifier {
   Future<List<EventView>> fetchUpcomingEvents(String clubId) async {
     final rows = await _c
         .from('events')
-        .select(_eventSelectCols)
+        .select(_eventReadCols)
         .eq('club_id', clubId)
         .order('starts_at', ascending: true);
     final events = await _enrichEvents(rows as List);
@@ -1776,7 +1792,7 @@ class SocialService extends ChangeNotifier {
   }
 
   Future<EventView?> fetchEventById(String eventId) async {
-    final row = await _c.from('events').select(_eventSelectCols).eq('id', eventId).maybeSingle();
+    final row = await _c.from('events').select(_eventReadCols).eq('id', eventId).maybeSingle();
     if (row == null) return null;
     final xs = await _enrichEvents([row]);
     return xs.isEmpty ? null : xs.first;
@@ -1944,7 +1960,7 @@ class SocialService extends ChangeNotifier {
     final end = now.add(window);
     final rsvps = await _c
         .from('event_attendees')
-        .select('event_id, instance_start, status, events($_eventSelectCols)')
+        .select('event_id, instance_start, status, events($_eventReadCols)')
         .eq('user_id', uid)
         .eq('status', 'going')
         .gte('instance_start', instanceStartKey(now))
@@ -1978,6 +1994,7 @@ class SocialService extends ChangeNotifier {
         attendeeCount: 0, // not needed for the card
         viewerRsvp: 'going',
         nextInstanceStart: instance,
+        parkCourse: parseEventParkCourse(event['park_course']),
       );
     }
     return null;
@@ -2060,6 +2077,7 @@ class SocialService extends ChangeNotifier {
           viewerRsvp: myRsvps[r['id']],
           nextInstanceStart: nexts[r['id']]!,
           hasLiveOccurrence: live[r['id']] ?? true,
+          parkCourse: parseEventParkCourse(r['park_course']),
         ),
     ];
   }
@@ -2505,6 +2523,53 @@ class SocialService extends ChangeNotifier {
         .eq('id', eventId)
         .maybeSingle();
     return (row?['distance_m'] as num?)?.toDouble();
+  }
+
+  /// The course's length for an event that gives no distance of its own
+  /// (`event_distance_m`); null when the event has one, or nothing was
+  /// derived. A read error throws.
+  Future<double?> fetchEventCourseLengthM(
+      String eventId, double? ownDistanceM) async {
+    if (ownDistanceM != null) return null;
+    final res = await _c
+        .rpc('event_distance_m', params: {'p_event_id': eventId}, get: true);
+    return eventCourseDistanceM(ownDistanceM, res);
+  }
+
+  /// Course times from one occurrence of a run (`event_course_times`), with
+  /// the runners' names. The server applies the window, the going list and
+  /// the reader's row security, so every row is a run the reader may open.
+  Future<List<EventCourseTimeView>> fetchEventCourseTimes(
+      String eventId, DateTime instance) async {
+    final res = await _c.rpc('event_course_times',
+        params: {
+          'p_event_id': eventId,
+          'p_instance': instanceStartKey(instance),
+        },
+        get: true);
+    final times = eventCourseTimesFromRows(res is List ? res : null);
+    if (times.isEmpty) return const [];
+    final pages = await Future.wait([
+      for (final c in chunkList([for (final t in times) t.userId]))
+        _c
+            .from('user_profiles')
+            .select('id, display_name, avatar_url')
+            .inFilter('id', c),
+    ]);
+    final byId = <String, Map>{};
+    for (final rows in pages) {
+      for (final p in (rows as List).whereType<Map>()) {
+        if (p['id'] case final String id) byId[id] = p;
+      }
+    }
+    return [
+      for (final t in times)
+        EventCourseTimeView(
+          time: t,
+          name: byId[t.userId]?['display_name'] as String?,
+          avatarUrl: byId[t.userId]?['avatar_url'] as String?,
+        ),
+    ];
   }
 
   /// The course the signed-in racer picked for one occurrence, or null.

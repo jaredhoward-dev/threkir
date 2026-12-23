@@ -40672,6 +40672,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
   String get runResumedRouteLost;
+
+  /// Event card and page (issue #1627): the park course the event runs, a link to the course. Web key eventCourse.page.runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs {course}'**
+  String eventCourseRuns(String course);
+
+  /// Event page: the course's length, shown when the event gives no distance of its own. Web key eventCourse.page.distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Course distance {distance}'**
+  String eventCourseDistance(String distance);
+
+  /// Event page: the linked park course is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed right now. Check the course page before you go.'**
+  String get eventCourseClosed;
+
+  /// Event page: the linked park course is in a seasonal closure with a known reopening day.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is in a seasonal closure. It reopens {date}.'**
+  String eventCourseSeasonalReopens(String date);
+
+  /// Event page: the linked park course is in a seasonal closure with no reopening day.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is in a seasonal closure right now.'**
+  String get eventCourseSeasonal;
+
+  /// Event page: heading of the course times set at one occurrence. Never the words results or record (decisions § 2460).
+  ///
+  /// In en, this message translates to:
+  /// **'Course times from this run'**
+  String get eventCourseTimesTitle;
+
+  /// Event page: no course times from this occurrence yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No course times from this run yet. A time shows here when someone going runs the course at the run.'**
+  String get eventCourseTimesEmpty;
+
+  /// Event page: the course times read failed; a retry button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the course times.'**
+  String get eventCourseTimesFailed;
+
+  /// Event page: name shown for a course time whose runner has no display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Runner'**
+  String get eventCourseTimesRunner;
+
+  /// Banner when the course screen could not be opened from an event.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the course. Check your connection and try again.'**
+  String get eventCourseOpenFailed;
+
+  /// Course screen: heading of the upcoming group runs on this course. Web key parks.groupRuns.courseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Group runs on this course'**
+  String get parkGroupRunsCourseTitle;
+
+  /// Park screen: heading of the upcoming group runs on the park's courses.
+  ///
+  /// In en, this message translates to:
+  /// **'Group runs in this park'**
+  String get parkGroupRunsParkTitle;
+
+  /// Group run row: the club hosting it.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosted by {name}'**
+  String parkGroupRunsHostedBy(String name);
+
+  /// Group run row: the runner who posted it.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by {name}'**
+  String parkGroupRunsPostedBy(String name);
+
+  /// Park screen group run row: the course the run is on.
+  ///
+  /// In en, this message translates to:
+  /// **'On {course}'**
+  String parkGroupRunsOnCourse(String course);
 }
 
 class _AppLocalizationsDelegate

@@ -26311,4 +26311,67 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Course reprise. Le parcours suivi n\'a pas pu être restauré : il n\'y a pas de guidage.';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'Parcours : $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Distance du parcours : $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Ce parcours est fermé en ce moment. Consultez la page du parcours avant de partir.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Ce parcours est en fermeture saisonnière. Réouverture le $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Ce parcours est en fermeture saisonnière en ce moment.';
+
+  @override
+  String get eventCourseTimesTitle =>
+      'Temps sur le parcours lors de cette sortie';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'Aucun temps sur le parcours pour cette sortie pour l\'instant. Un temps s\'affiche ici quand une personne inscrite court le parcours pendant la sortie.';
+
+  @override
+  String get eventCourseTimesFailed =>
+      'Impossible de charger les temps du parcours.';
+
+  @override
+  String get eventCourseTimesRunner => 'Coureur';
+
+  @override
+  String get eventCourseOpenFailed =>
+      'Impossible d\'ouvrir le parcours. Vérifiez votre connexion et réessayez.';
+
+  @override
+  String get parkGroupRunsCourseTitle => 'Sorties de groupe sur ce parcours';
+
+  @override
+  String get parkGroupRunsParkTitle => 'Sorties de groupe dans ce parc';
+
+  @override
+  String parkGroupRunsHostedBy(String name) {
+    return 'Organisé par $name';
+  }
+
+  @override
+  String parkGroupRunsPostedBy(String name) {
+    return 'Publié par $name';
+  }
+
+  @override
+  String parkGroupRunsOnCourse(String course) {
+    return 'Parcours : $course';
+  }
 }

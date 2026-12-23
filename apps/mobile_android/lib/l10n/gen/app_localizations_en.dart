@@ -25944,4 +25944,65 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Resumed your run. The route it was following could not be restored, so there is no route guidance.';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'Runs $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Course distance $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'This course is closed right now. Check the course page before you go.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'This course is in a seasonal closure. It reopens $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'This course is in a seasonal closure right now.';
+
+  @override
+  String get eventCourseTimesTitle => 'Course times from this run';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'No course times from this run yet. A time shows here when someone going runs the course at the run.';
+
+  @override
+  String get eventCourseTimesFailed => 'Couldn\'t load the course times.';
+
+  @override
+  String get eventCourseTimesRunner => 'Runner';
+
+  @override
+  String get eventCourseOpenFailed =>
+      'Couldn\'t open the course. Check your connection and try again.';
+
+  @override
+  String get parkGroupRunsCourseTitle => 'Group runs on this course';
+
+  @override
+  String get parkGroupRunsParkTitle => 'Group runs in this park';
+
+  @override
+  String parkGroupRunsHostedBy(String name) {
+    return 'Hosted by $name';
+  }
+
+  @override
+  String parkGroupRunsPostedBy(String name) {
+    return 'Posted by $name';
+  }
+
+  @override
+  String parkGroupRunsOnCourse(String course) {
+    return 'On $course';
+  }
 }

@@ -6941,5 +6941,20 @@
   "runRouteLapRemaining": "Runde {lap}, noch {distance}",
   "runRouteLapRemainingApprox": "Runde {lap}, noch etwa {distance}",
   "runRouteOnHold": "Angehalten: schwaches GPS",
-  "runResumedRouteLost": "Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung."
+  "runResumedRouteLost": "Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.",
+  "eventCourseRuns": "Strecke: {course}",
+  "eventCourseDistance": "Streckenlänge {distance}",
+  "eventCourseClosed": "Diese Strecke ist zurzeit gesperrt. Sieh vor dem Start auf der Streckenseite nach.",
+  "eventCourseSeasonalReopens": "Diese Strecke ist saisonal geschlossen. Wieder geöffnet ab {date}.",
+  "eventCourseSeasonal": "Diese Strecke ist zurzeit saisonal geschlossen.",
+  "eventCourseTimesTitle": "Streckenzeiten von diesem Lauf",
+  "eventCourseTimesEmpty": "Noch keine Streckenzeiten von diesem Lauf. Eine Zeit erscheint hier, sobald jemand, der zugesagt hat, die Strecke beim Lauf läuft.",
+  "eventCourseTimesFailed": "Die Streckenzeiten konnten nicht geladen werden.",
+  "eventCourseTimesRunner": "Läufer:in",
+  "eventCourseOpenFailed": "Die Strecke konnte nicht geöffnet werden. Prüfe deine Verbindung und versuch es noch einmal.",
+  "parkGroupRunsCourseTitle": "Gruppenläufe auf dieser Strecke",
+  "parkGroupRunsParkTitle": "Gruppenläufe in diesem Park",
+  "parkGroupRunsHostedBy": "Veranstaltet von {name}",
+  "parkGroupRunsPostedBy": "Eingetragen von {name}",
+  "parkGroupRunsOnCourse": "Strecke: {course}"
 }

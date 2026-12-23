@@ -24411,4 +24411,62 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'コース：$course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'コースの距離 $distance';
+  }
+
+  @override
+  String get eventCourseClosed => 'このコースは現在閉鎖中です。出かける前にコースのページを確認してください。';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'このコースは季節閉鎖中です。$dateに再開します。';
+  }
+
+  @override
+  String get eventCourseSeasonal => 'このコースは現在、季節閉鎖中です。';
+
+  @override
+  String get eventCourseTimesTitle => 'このランで出たコースタイム';
+
+  @override
+  String get eventCourseTimesEmpty =>
+      'このランのコースタイムはまだありません。参加者がランの時間にコースを走ると、ここにタイムが表示されます。';
+
+  @override
+  String get eventCourseTimesFailed => 'コースタイムを読み込めませんでした。';
+
+  @override
+  String get eventCourseTimesRunner => 'ランナー';
+
+  @override
+  String get eventCourseOpenFailed => 'コースを開けませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get parkGroupRunsCourseTitle => 'このコースのグループラン';
+
+  @override
+  String get parkGroupRunsParkTitle => 'この公園のグループラン';
+
+  @override
+  String parkGroupRunsHostedBy(String name) {
+    return '$name が主催';
+  }
+
+  @override
+  String parkGroupRunsPostedBy(String name) {
+    return '$name が投稿';
+  }
+
+  @override
+  String parkGroupRunsOnCourse(String course) {
+    return 'コース：$course';
+  }
 }

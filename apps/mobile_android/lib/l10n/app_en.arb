@@ -33750,5 +33750,95 @@
   "runResumedRouteLost": "Resumed your run. The route it was following could not be restored, so there is no route guidance.",
   "@runResumedRouteLost": {
     "description": "Banner after resuming a run from an earlier session when the route it was following is no longer on the phone"
+  },
+  "eventCourseRuns": "Runs {course}",
+  "@eventCourseRuns": {
+    "description": "Event card and page (issue #1627): the park course the event runs, a link to the course. Web key eventCourse.page.runs.",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCourseDistance": "Course distance {distance}",
+  "@eventCourseDistance": {
+    "description": "Event page: the course's length, shown when the event gives no distance of its own. Web key eventCourse.page.distance.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCourseClosed": "This course is closed right now. Check the course page before you go.",
+  "@eventCourseClosed": {
+    "description": "Event page: the linked park course is closed."
+  },
+  "eventCourseSeasonalReopens": "This course is in a seasonal closure. It reopens {date}.",
+  "@eventCourseSeasonalReopens": {
+    "description": "Event page: the linked park course is in a seasonal closure with a known reopening day.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCourseSeasonal": "This course is in a seasonal closure right now.",
+  "@eventCourseSeasonal": {
+    "description": "Event page: the linked park course is in a seasonal closure with no reopening day."
+  },
+  "eventCourseTimesTitle": "Course times from this run",
+  "@eventCourseTimesTitle": {
+    "description": "Event page: heading of the course times set at one occurrence. Never the words results or record (decisions § 2460)."
+  },
+  "eventCourseTimesEmpty": "No course times from this run yet. A time shows here when someone going runs the course at the run.",
+  "@eventCourseTimesEmpty": {
+    "description": "Event page: no course times from this occurrence yet."
+  },
+  "eventCourseTimesFailed": "Couldn't load the course times.",
+  "@eventCourseTimesFailed": {
+    "description": "Event page: the course times read failed; a retry button follows."
+  },
+  "eventCourseTimesRunner": "Runner",
+  "@eventCourseTimesRunner": {
+    "description": "Event page: name shown for a course time whose runner has no display name."
+  },
+  "eventCourseOpenFailed": "Couldn't open the course. Check your connection and try again.",
+  "@eventCourseOpenFailed": {
+    "description": "Banner when the course screen could not be opened from an event."
+  },
+  "parkGroupRunsCourseTitle": "Group runs on this course",
+  "@parkGroupRunsCourseTitle": {
+    "description": "Course screen: heading of the upcoming group runs on this course. Web key parks.groupRuns.courseTitle."
+  },
+  "parkGroupRunsParkTitle": "Group runs in this park",
+  "@parkGroupRunsParkTitle": {
+    "description": "Park screen: heading of the upcoming group runs on the park's courses."
+  },
+  "parkGroupRunsHostedBy": "Hosted by {name}",
+  "@parkGroupRunsHostedBy": {
+    "description": "Group run row: the club hosting it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "parkGroupRunsPostedBy": "Posted by {name}",
+  "@parkGroupRunsPostedBy": {
+    "description": "Group run row: the runner who posted it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "parkGroupRunsOnCourse": "On {course}",
+  "@parkGroupRunsOnCourse": {
+    "description": "Park screen group run row: the course the run is on.",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
   }
 }
