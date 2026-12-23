@@ -532,24 +532,11 @@ export async function fetchRunsWithError(
 	}
 }
 
-/// Column-narrowed, date-windowed run fetch for the dashboard (window
-/// contract + rationale in `./dashboard_runs`); the select carries exactly
-/// the columns the dashboard's consumers read (streaks, training-load,
-/// race-predictor, consistency, intensity, trend, goals, snapshot,
-/// this-week, weekly mileage chart, recent list, the no-plan recent-5K
-/// suggestion) — `metadata` stays because those consumers
-/// read `avg_bpm` / `elevation_m` / `indoor` from it. `track` is NOT set — it
-/// is a lazy Storage download rather than a column, so it is not one of the
-/// eleven and `DashboardRun` does not declare it. `fetchRuns` answers the same
-/// way for a narrowed read and sets it only for `select('*')`, whose row type
-/// is the whole of `Run`.
-/// The `started_at desc` order means the PostgREST 1000-row cap, if a
-/// very high-volume runner ever hits it inside the window, drops only
-/// the oldest rows in the window — never the recent ones any consumer
-/// reads. Lifetime headline numbers come from `fetchRunAllTimeStats`.
-/// Reports the read error: almost every card on /dashboard derives from this
-/// one set, so degrading to `[]` rendered a complete, convincing brand-new
-/// account — zero runs, no PRs, an empty week — to a runner mid-outage.
+/// Exactly the columns the dashboard's consumers read (streaks, training-load,
+/// race-predictor, consistency, intensity, trend, goals, snapshot, this-week,
+/// the mileage charts, recent list, the no-plan recent-5K suggestion).
+/// `metadata` stays because those consumers read `avg_bpm` / `elevation_m` /
+/// `indoor` from it.
 export const DASHBOARD_RUN_COLUMNS = [
 	'id',
 	'user_id',
@@ -567,42 +554,32 @@ export const DASHBOARD_RUN_COLUMNS = [
 /// What the dashboard read carries, and what `fetchRunsForDashboard` declares.
 export type DashboardRun = Pick<Run, (typeof DASHBOARD_RUN_COLUMNS)[number]>;
 
+/// Every run in the dashboard's window, newest first (window contract in
+/// `./dashboard_runs`). Read whole, however many there are: the monthly and
+/// yearly mileage bars, the windowed streak, the race predictor and the period
+/// summary all reach the oldest run in it, so a read cut at PostgREST's
+/// `db.max-rows` shortens them with nothing said. An ordinary history is one
+/// request. Lifetime headline numbers come from `fetchRunAllTimeStats`.
+///
+/// Reports the read error, a later page's included: almost every card on
+/// /dashboard derives from this one set, so degrading to `[]` rendered a
+/// complete, convincing brand-new account — zero runs, no PRs, an empty week —
+/// to a runner mid-outage.
 export async function fetchRunsForDashboard(): Promise<{
 	runs: DashboardRun[];
 	error: Error | null;
 }> {
-	const userId = auth.user?.id;
-	if (!userId) return { runs: [], error: null };
 	const windowStart = dashboardRunsWindowStart(new Date());
-	const { data, error } = await supabase
-		.from(TABLES.runs)
-		.select(
-			DASHBOARD_RUN_COLUMNS.join(SELECT_SEPARATOR) as Join<
-				typeof DASHBOARD_RUN_COLUMNS,
-				typeof SELECT_SEPARATOR
-			>,
-		)
-		.eq('user_id', userId)
-		.gte('started_at', windowStart.toISOString())
-		.order('started_at', { ascending: false });
-	if (error) return { runs: [], error: dbError(error) };
-	if (!data) return { runs: [], error: null };
-	return {
-		// All three narrowed on read, the same defence `fetchRunById` applies one
-		// row at a time. `activity_type` and `source` are CHECK-constrained
-		// `text` and `metadata` is jsonb, so the generated row types them
-		// `string` / `string` / `Json` while the client unions promise less; the
-		// widening cast this replaced meant the dashboard was the one read that
-		// applied none of them. `track` is NOT set — it is not one of the eleven
-		// columns, so `DashboardRun` does not carry it.
-		runs: data.map((r) => ({
-			...r,
-			source: parseRunSource(r.source),
-			activity_type: parseActivityType(r.activity_type),
-			metadata: parseRunMetadata(r.metadata),
-		})),
-		error: null,
-	};
+	try {
+		const runs = await fetchRuns({
+			columns: DASHBOARD_RUN_COLUMNS,
+			startedAtFrom: windowStart.toISOString(),
+			throwOnError: true,
+		});
+		return { runs, error: null };
+	} catch (e) {
+		return { runs: [], error: dbError(e) };
+	}
 }
 
 /// Cheap all-time aggregates for the dashboard's two lifetime stat cards
@@ -733,7 +710,8 @@ export type RecapRun = Pick<Run, (typeof RECAP_RUN_COLUMNS)[number]>;
 /// exactly — including a streak that crosses 31 Dec (`recap.test.ts` pins the
 /// engine's dependency, `recap_window.test.ts` pins the equivalence). Both
 /// recap routes take the whole year: the monthly card carries the year's
-/// twelve-month strip.
+/// twelve-month strip. Throws on a failed read, so the page can say so rather
+/// than publish totals and streaks counted on part of the history.
 export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 	const win = recapYearWindow(year);
 	const [windowed, allStartedAt] = await Promise.all([
@@ -741,8 +719,9 @@ export async function fetchRunsForRecap(year: number): Promise<RecapRun[]> {
 			columns: RECAP_RUN_COLUMNS,
 			startedAtFrom: win.fromIso,
 			startedAtBefore: win.beforeIso,
+			throwOnError: true,
 		}),
-		fetchRuns({ columns: ['started_at'] as const }),
+		fetchRuns({ columns: ['started_at'] as const, throwOnError: true }),
 	]);
 	return mergeRecapRuns(
 		windowed,
@@ -14649,6 +14628,9 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 	return row && hasSessionDraft(row.metadata) ? row : null;
 }
 
+/// `gym_sets` has no date of its own to sort by; the primary key is a total order.
+const GYM_SET_ORDER: readonly KeysetKey[] = [{ column: 'id', ascending: true, nullsFirst: false }];
+
 /// Sets the user has logged, joined to their workout start time. Owner-scoped.
 ///
 /// `sinceDays` bounds the read to workouts started within the last N days —
@@ -14656,6 +14638,11 @@ export async function fetchGymSessionDraft(routineId: string): Promise<GymWorkou
 /// dashboard's 90-day training-load curve + its 5 most-recent-lift cards) so a
 /// multi-year lifter's whole gym_sets history (~15k rows) isn't shipped to the
 /// browser on every load. perf-hunt follow-up 2026-06-10.
+///
+/// Walked by keyset cursor: four sessions a week of twenty-odd sets pass
+/// PostgREST's `db.max-rows` inside the dashboard's half-year, and a cut read
+/// counts some sessions part-lifted or not at all. The rows come in no useful
+/// order; every consumer groups them by workout or by day.
 ///
 /// Nothing reads this unwindowed any more. An all-time question is a server
 /// question: PostgREST caps an unbounded SELECT at 1000 rows, so the /gym PR
@@ -14669,17 +14656,24 @@ export async function fetchGymSetHistoryWithError(opts?: {
 }): Promise<{ sets: GymSetWithDate[]; error: Error | null }> {
 	const userId = auth.user?.id;
 	if (!userId) return { sets: [], error: null };
-	let query = supabase
-		.from(TABLES.gym_sets)
-		.select('workout_id, exercise_name, reps, weight_kg, rpe, duration_s, set_type, gym_workouts!inner(started_at, user_id)')
-		.eq('gym_workouts.user_id', userId);
-	if (opts?.sinceDays != null) {
-		const since = new Date(Date.now() - opts.sinceDays * 86_400_000).toISOString();
-		query = query.gte('gym_workouts.started_at', since);
+	const since =
+		opts?.sinceDays != null ? new Date(Date.now() - opts.sinceDays * 86_400_000).toISOString() : null;
+	const walk = await walkKeyset(GYM_SET_ORDER, (after, limit) => {
+		let q = supabase
+			.from(TABLES.gym_sets)
+			.select('id, workout_id, exercise_name, reps, weight_kg, rpe, duration_s, set_type, gym_workouts!inner(started_at, user_id)')
+			.eq('gym_workouts.user_id', userId);
+		if (since != null) q = q.gte('gym_workouts.started_at', since);
+		if (after) q = q.or(after);
+		for (const k of GYM_SET_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) {
+		return { sets: [], error: dbError(walk.error ?? new Error('fetchGymSetHistory: the walk ended short')) };
 	}
-	const { data, error } = await query;
-	if (error) return { sets: [], error: dbError(error) };
-	const sets = ((data ?? []) as unknown[]).map((row) => {
+	const sets = (walk.rows as unknown[]).map((row) => {
 		const r = row as {
 			workout_id: string;
 			exercise_name: string;
@@ -15572,27 +15566,42 @@ export interface FoodEntryInput {
 	is_estimate?: boolean;
 }
 
+/// Oldest first; `id` breaks a tie between items logged at one instant.
+const FOOD_LOG_ORDER: readonly KeysetKey[] = [
+	{ column: 'started_at', ascending: true, nullsFirst: false },
+	{ column: 'id', ascending: true, nullsFirst: false },
+];
+
 /// Food entries whose `started_at` falls in the half-open window
 /// [fromIso, toIso). Surfaces the error so the daily nutrition view + the
 /// per-meal-slot detail can show a "couldn't load — retry" state instead of an
 /// empty day (a real failure otherwise reads as "nothing logged", inviting the
 /// user to re-log meals they already have). Mirrors the
-/// `fetchExerciseRecordsWithError` convention.
+/// `fetchExerciseRecordsWithError` convention. Walked, because a day's calories
+/// and the week's trend are sums over it.
 export async function fetchFoodLogWithError(
 	fromIso: string,
 	toIso: string,
 ): Promise<{ entries: FoodEntry[]; error: Error | null }> {
 	const userId = auth.user?.id;
 	if (!userId) return { entries: [], error: null };
-	const { data, error } = await supabase
-		.from(TABLES.food_log)
-		.select('*')
-		.eq('user_id', userId)
-		.gte('started_at', fromIso)
-		.lt('started_at', toIso)
-		.order('started_at', { ascending: true });
-	if (error) return { entries: [], error: dbError(error) };
-	return { entries: (data ?? []) as FoodEntry[], error: null };
+	const walk = await walkKeyset(FOOD_LOG_ORDER, (after, limit) => {
+		let q = supabase
+			.from(TABLES.food_log)
+			.select('*')
+			.eq('user_id', userId)
+			.gte('started_at', fromIso)
+			.lt('started_at', toIso);
+		if (after) q = q.or(after);
+		for (const k of FOOD_LOG_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) {
+		return { entries: [], error: dbError(walk.error ?? new Error('fetchFoodLog: the walk ended short')) };
+	}
+	return { entries: walk.rows as FoodEntry[], error: null };
 }
 
 /// Food entries whose `started_at` falls in the half-open window

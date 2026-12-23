@@ -160,8 +160,8 @@
 	// one is what the other would show.
 	let { view }: { view: 'today' | 'progress' } = $props();
 
-	// Recent runs only (~2-year window, column-narrowed) — the dashboard's
-	// cards are all recency-scoped. Lifetime totals come from `allTimeStats`.
+	// Every run of the last ~2 years, column-narrowed (`dashboard_runs.ts`).
+	// Lifetime totals come from `allTimeStats`.
 	let runs = $state<DashboardRun[]>([]);
 	// All-time run count + longest run, served by a cheap aggregate so the
 	// "all sources" / "all time" stat cards stay exact for a deep history
