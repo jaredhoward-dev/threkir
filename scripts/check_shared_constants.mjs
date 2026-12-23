@@ -706,6 +706,7 @@ export const SERVER_ONLY_BUCKETS = new Map([
 	['mcp_own_edit_request_day', 'mcp_request_gym_workout_edit() refuses a connected app with its own MCPL1 message; the app\'s own edits never spend it (decisions § 3221)'],
 	['mcp_own_delete_request_day', 'mcp_request_gym_workout_delete() refuses a connected app with its own MCPL1 message; the app\'s own deletes never spend it (decisions § 3221)'],
 	['mcp_saved_route_write_day', 'mcp_rename_saved_route() and mcp_link_run_to_route() refuse a connected app with their own MCPL1 message; the app\'s own route edits never spend it (decisions § 3218)'],
+	['mcp_water_add_day', 'mcp_add_water() refuses a connected app with its own MCPL1 message; the app\'s own taps go through adjust_water_intake and never spend it (decisions § 3227)'],
 	['mcp_whole_plan_draft_day', 'mcp_draft_training_plan() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client drafts through it (decisions § 3115)'],
 	['mcp_goal_write_day', 'mcp_set_goals() refuses the Claude connector with its own MCPL1 message, worded for Claude; the app\'s own goal saves never spend it (decisions § 3119)'],
 ]);

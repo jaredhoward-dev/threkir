@@ -60,6 +60,9 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   link_run_to_route: 3,
   search_race_calendar: 3,
   draft_race_change: 3,
+  add_water: 3,
+  correct_added_water: 3,
+  set_water_total: 3,
 };
 
 const APPROVE_AGAIN =

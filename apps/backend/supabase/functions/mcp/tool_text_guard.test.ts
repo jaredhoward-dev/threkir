@@ -92,6 +92,7 @@ const GATED_DEPS: Partial<McpDeps> = {
   ownData: {} as McpDeps['ownData'],
   savedMeals: {} as McpDeps['savedMeals'],
   savedRoutes: {} as McpDeps['savedRoutes'],
+  water: {} as McpDeps['water'],
   planDrafts: {} as McpDeps['planDrafts'],
 };
 
@@ -112,6 +113,7 @@ const GATED_TOOLS = [
   'list_saved_meals',
   'log_saved_meal',
   'list_saved_routes',
+  'add_water',
   'draft_training_plan',
 ];
 

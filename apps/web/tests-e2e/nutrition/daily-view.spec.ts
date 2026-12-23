@@ -103,6 +103,21 @@ test.describe('/nutrition — daily grouping + water decrement', () => {
 		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
 	});
 
+	test('water added elsewhere shows on coming back to the tab, without a reload', async ({ page }) => {
+		const admin = getAdminClient();
+		const set = (ml: number) => admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(), ml, app_ml: 0 });
+		await set(500);
+		await page.goto('/nutrition');
+		const units = page.locator('.water-units');
+		await expect(units).toContainText('2 × 250 ml', { timeout: 10_000 });
+
+		await set(1000);
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await expect(units).toContainText('4 × 250 ml', { timeout: 10_000 });
+
+		await admin.from('water_intake').delete().eq('user_id', USER_A.id).eq('day', browserDate());
+	});
+
 	test('a water count that cannot be read says so instead of showing 0, and Try again reads it', async ({ page }) => {
 		const admin = getAdminClient();
 		await admin.from('water_intake').upsert({ user_id: USER_A.id, day: browserDate(), ml: 500 });

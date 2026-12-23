@@ -141,6 +141,7 @@ import { type OwnDataDeps, registerOwnDataTools } from './own_data_tools.ts';
 import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
 import { registerSavedMealTools, type SavedMealDeps } from './saved_meal_tools.ts';
 import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
+import { registerWaterTools, type WaterDeps } from './water_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
 import { type Restorable, RESTORE_NOTICE, restoreText } from './trash.ts';
@@ -271,6 +272,10 @@ export interface McpDeps extends RunDetailDeps {
   /// registered; log_saved_meal needs the `food_log` and `food_write` flags on
   /// as well, as its function does (decisions § 3228).
   savedMeals?: SavedMealDeps;
+  /// Absent, or the `water_write` flag off, and add_water and
+  /// correct_added_water are not registered; set_water_total also needs
+  /// `food_log`. The functions read the same flags (decisions § 3227).
+  water?: WaterDeps;
   /// The `training_write` flag: drafting a whole plan, which only the app starts (§ 3115).
   planDrafts?: PlanDraftDeps;
   now?: () => number;
@@ -602,6 +607,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.saved_meals && deps.savedMeals) {
     registerSavedMealTools(server, deps, deps.savedMeals, flags.food_log && flags.food_write ? deps.nutrition : undefined, now);
+  }
+  if (flags.water_write && deps.water) {
+    registerWaterTools(server, deps.water, flags.food_log, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.training_write && deps.planDrafts) {
     registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);

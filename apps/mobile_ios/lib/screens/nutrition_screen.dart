@@ -505,12 +505,10 @@ class _NutritionScreenState extends State<NutritionScreen>
     // A sleeping device is not obliged to have run the timer on time, so
     // resume re-arms it and catches up on whatever it missed.
     _armMidnightRoll();
-    if (_viewDate == _loadedDay) {
-      unawaited(_water.send());
-      return;
-    }
+    // Read again even on the same day: a connected app or another device may
+    // have added some since.
     _loadWater();
-    _refresh();
+    if (_viewDate != _loadedDay) _refresh();
   }
 
   DiaryWindow get _dayWindow {
@@ -1013,7 +1011,7 @@ class _NutritionScreenState extends State<NutritionScreen>
           ),
         ],
       ),
-      onRefresh: _refresh,
+      onRefresh: () => Future.wait([_loadWater(), _refresh()]),
       body: contentColumn(
         context,
         ListView(

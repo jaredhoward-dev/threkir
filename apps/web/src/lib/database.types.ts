@@ -7691,20 +7691,56 @@ export type Database = {
         }
         Relationships: []
       }
+      water_app_additions: {
+        Row: {
+          client_id: string
+          created_at: string
+          day: string
+          id: string
+          ml: number
+          request_id: string
+          requested_ml: number
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          day: string
+          id?: string
+          ml: number
+          request_id: string
+          requested_ml: number
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          day?: string
+          id?: string
+          ml?: number
+          request_id?: string
+          requested_ml?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
       water_intake: {
         Row: {
+          app_ml: number
           day: string
           ml: number
           updated_at: string
           user_id: string
         }
         Insert: {
+          app_ml?: number
           day: string
           ml: number
           updated_at?: string
           user_id: string
         }
         Update: {
+          app_ml?: number
           day?: string
           ml?: number
           updated_at?: string
@@ -10182,9 +10218,14 @@ export type Database = {
         Args: { p_from_version: string; p_run_id: string }
         Returns: undefined
       }
+      mcp_add_water: { Args: { payload: Json }; Returns: Json }
       mcp_badges_and_streaks: { Args: never; Returns: Json }
       mcp_challenges: { Args: never; Returns: Json }
       mcp_consent_page: { Args: never; Returns: number }
+      mcp_correct_added_water: {
+        Args: { p_addition_id: string; p_amount: number; p_unit: string }
+        Returns: Json
+      }
       mcp_create_gym_routine: {
         Args: { payload: Json }
         Returns: {
@@ -10467,6 +10508,16 @@ export type Database = {
         }[]
       }
       mcp_set_goals: { Args: { payload: Json }; Returns: Json }
+      mcp_set_water_total: {
+        Args: {
+          p_amount: number
+          p_current_ml: number
+          p_day: string
+          p_runner_agreed: boolean
+          p_unit: string
+        }
+        Returns: Json
+      }
       mcp_spend_tool_call: {
         Args: never
         Returns: {

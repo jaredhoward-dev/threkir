@@ -94,6 +94,8 @@ select plan(12);
 -- change_requests (20280430100000) holds what connected apps asked to change;
 -- the runner reads it through list_change_requests and answers through two more
 -- definer functions (change_requests_test.sql pins that side).
+-- water_app_additions (20280502100000) records what connected apps added; it
+-- is in public only for the data export (mcp_water_writes_test.sql pins that).
 select is(
   (select count(*)::int
      from pg_class c
@@ -104,7 +106,7 @@ select is(
                              'us_zcta_points', 'plan_calendar_feeds', 'run_track_extents',
                              'club_verification_email_challenges', 'organiser_dispute_actions',
                              'park_course_status_actions', 'park_course_nps_alerts', 'park_course_alert_closures',
-                             'park_course_line_surveys', 'run_route_coverage', 'deleted_items', 'change_requests')
+                             'park_course_line_surveys', 'run_route_coverage', 'deleted_items', 'change_requests', 'water_app_additions')
        and not has_table_privilege('authenticated', c.oid, 'SELECT')
        and not exists (
          select 1 from information_schema.role_column_grants g

@@ -1117,14 +1117,18 @@ composer is a modal sheet, matching `gear_form_sheet` / `goal_editor_sheet`.
   old count cannot overwrite web's, with a request id, so the same tap sent
   twice counts once, and a device's own pre-account counts move
   across once through `import_device_water` (the larger count wins a day both
-  hold). A tap the server has not confirmed is stored on the device with its
+  hold). `app_ml` is how much of the day connected apps added (decisions
+  § 3227): a tap that takes water off takes the runner's own first, and a
+  device's old count is compared with the runner's own part. A tap the server has not confirmed is stored on the device with its
   own request id before it is sent (`water_queue_<user>`: localStorage on web,
   SharedPreferences on the phone), so one made offline, or whose reply was
   lost, is sent again later and counted once; the card shows the saved count
   with the waiting taps on top. Web sends them when `/nutrition` loads, when
   the browser is back online, when the tab becomes visible and after a new
   tap; the phone when the diary loads, on resume, on reconnect and in the
-  background wake. A tap 60 days old is dropped. The rules are the
+  background wake. Coming back to the page or the app also reads the day
+  again, as a pull down does on the phone, so water added by a connected app
+  or another device shows without a relaunch. A tap 60 days old is dropped. The rules are the
   `water_queue` parity pair. The phone also remembers the last seven days'
   counts for a start with no signal. Signed out, the phone's count stays on
   the device as before.
