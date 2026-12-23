@@ -73,11 +73,34 @@ class AccountErasureMarkers {
     if (file.existsSync()) file.deleteSync();
   }
 
-  List<String> get pending {
+  Directory get _unconfirmedDir =>
+      Directory('${documents.path}/account_erasure_unconfirmed');
+
+  File _unconfirmedFile(String userId) =>
+      File('${_unconfirmedDir.path}/${Uri.encodeComponent(userId)}');
+
+  /// The deletion of [userId] is about to be asked for and may already have
+  /// happened when no answer comes. Erases nothing by itself: it only has the
+  /// next start ask (decisions § 3186).
+  void writeUnconfirmed(String userId) {
+    _unconfirmedDir.createSync(recursive: true);
+    _unconfirmedFile(userId).createSync();
+  }
+
+  void clearUnconfirmed(String userId) {
+    final file = _unconfirmedFile(userId);
+    if (file.existsSync()) file.deleteSync();
+  }
+
+  List<String> get unconfirmed => _named(_unconfirmedDir);
+
+  List<String> get pending => _named(_dir);
+
+  List<String> _named(Directory dir) {
     try {
-      if (!_dir.existsSync()) return const [];
+      if (!dir.existsSync()) return const [];
       return [
-        for (final f in _dir.listSync().whereType<File>())
+        for (final f in dir.listSync().whereType<File>())
           Uri.decodeComponent(f.uri.pathSegments.last),
       ];
     } catch (e) {

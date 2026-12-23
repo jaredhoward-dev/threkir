@@ -69,6 +69,7 @@ class AccountErasure {
 
   static const Duration _ownedRunsTimeout = Duration(seconds: 20);
   static const Duration _signOutTimeout = Duration(seconds: 10);
+  static const Duration _goneTimeout = Duration(seconds: 5);
 
   final Map<String, Set<String>> _ownedRuns = {};
 
@@ -76,10 +77,18 @@ class AccountErasure {
   /// carry no owner and that the account owns. A run pulled from the server is
   /// one, and afterwards nothing can say whose it was. Removes nothing, and a
   /// failure does not hold up the deletion.
+  ///
+  /// Also notes that the deletion was asked for, in case its answer is lost.
   Future<void> prepare(String userId) async {
     try {
+      markers.writeUnconfirmed(userId);
+    } catch (e) {
+      debugPrint('Account erasure: request not noted: $e');
+    }
+    try {
       final owned = await api!.fetchOwnedRunIds().timeout(_ownedRunsTimeout);
-      _ownedRuns[userId] = owned;
+      // Asked again after a lost answer, the server lists none.
+      _ownedRuns[userId] = {...?_ownedRuns[userId], ...owned};
       await runStore.claimOwned(userId, owned);
     } catch (e) {
       debugPrint('Account erasure: owned runs not read: ${safeErrorLabel(e)}');
@@ -92,6 +101,7 @@ class AccountErasure {
   Future<bool> eraseConfirmed(String userId) async {
     try {
       markers.write(userId);
+      markers.clearUnconfirmed(userId);
     } catch (e) {
       debugPrint('Account erasure: marker not written: $e');
     }
@@ -102,6 +112,28 @@ class AccountErasure {
   Future<void> resume() async {
     for (final userId in markers.pending) {
       await _erase(userId);
+    }
+    for (final userId in markers.unconfirmed) {
+      await _settleUnconfirmed(userId);
+    }
+  }
+
+  /// A deletion was asked for and the app closed without hearing the answer.
+  /// Only the account's own session can still prove it is gone, so anything
+  /// but that proof erases nothing and ends the question. Without an answer it
+  /// is asked again at the next start.
+  Future<void> _settleUnconfirmed(String userId) async {
+    final api = this.api;
+    if (api == null) return;
+    try {
+      if (api.userId == userId &&
+          await api.accountIsGone(userId).timeout(_goneTimeout)) {
+        await eraseConfirmed(userId);
+        return;
+      }
+      markers.clearUnconfirmed(userId);
+    } catch (e) {
+      debugPrint('Account erasure: deletion not settled: ${safeErrorLabel(e)}');
     }
   }
 

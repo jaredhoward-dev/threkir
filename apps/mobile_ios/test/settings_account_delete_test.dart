@@ -225,8 +225,43 @@ void main() {
         of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
     await pumpUntil(tester, () => api.deleteCalls == 1,
         describe: 'the deletion to be tried');
-    await tester.pump();
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await pumpUntil(
+        tester,
+        () => find.text(l10n.errorStateRetry).evaluate().isNotEmpty,
+        describe: 'the failure to be shown');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.settingsAccountCancel));
+    await tester.pumpAndSettle();
     expect(api.calls, ['prepare u1', 'deleteAccount']);
+  });
+
+  // Reason (#1691): the answer can be lost after the account is gone, so the
+  // failure offers the same request again, and its yes erases the phone.
+  testWidgets('trying again after a lost answer erases once confirmed',
+      (tester) async {
+    final api = _DeleteApi()..deleteFails = true;
+    await _openDialog(tester, api, erasure: _FakeErasure(api.calls));
+    await _type(tester, 'DELETE');
+    await tester.tap(find.descendant(
+        of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    await pumpUntil(
+        tester,
+        () => find.text(l10n.errorStateRetry).evaluate().isNotEmpty,
+        describe: 'the way to try again');
+    await tester.pumpAndSettle();
+    api.deleteFails = false;
+    await tester.tap(find.text(l10n.errorStateRetry));
+    await pumpUntil(tester, () => api.calls.contains('erase u1'),
+        describe: 'the erasure after the second answer');
+    expect(api.calls, [
+      'prepare u1',
+      'deleteAccount',
+      'prepare u1',
+      'deleteAccount',
+      'erase u1',
+    ]);
     await tester.pump(kTopBannerMaxDuration);
   });
 

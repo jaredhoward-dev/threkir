@@ -45,6 +45,10 @@ class _Api extends ApiClient {
   bool signOutFails = false;
   bool signOutKeepsSession = false;
   int signOuts = 0;
+
+  /// What Auth says of the account's own token; null is no answer.
+  bool? gone = false;
+  int goneAsked = 0;
   final List<String> sent = [];
 
   @override
@@ -54,6 +58,12 @@ class _Api extends ApiClient {
   Future<Set<String>> fetchOwnedRunIds() async {
     if (ownedFails) throw Exception('offline');
     return owned;
+  }
+
+  @override
+  Future<bool> accountIsGone(String userId) async {
+    goneAsked++;
+    return gone ?? (throw Exception('offline'));
   }
 
   @override
@@ -267,6 +277,83 @@ void main() {
     await erasure().resume();
     expect(runsLeft(), {'mine'});
     expect(api.signOuts, 0);
+  });
+
+  // The app closing between the request and its answer (#1691).
+  group('a deletion whose answer was lost', () {
+    Future<void> askedThenClosed() async {
+      await saveRunsAs(_gone, ['mine']);
+      await erasure().prepare(_gone);
+      expect(markers.any, isFalse, reason: 'asked for is not confirmed');
+      await open();
+    }
+
+    test('is finished at the next start once the account is known gone',
+        () async {
+      await saveRunsAs(_other, ['theirs']);
+      await askedThenClosed();
+      api.gone = true;
+      await erasure().resume();
+
+      expect(runsLeft(), {'theirs'});
+      expect(api.user, isNull);
+      expect(markers.any, isFalse);
+      expect(markers.unconfirmed, isEmpty);
+    });
+
+    test('erases nothing unless the account is proven gone, and asks once',
+        () async {
+      await askedThenClosed();
+      await erasure().resume();
+      await open();
+      api.gone = true;
+      await erasure().resume();
+
+      expect(api.goneAsked, 1);
+      expect(runsLeft(), {'mine'});
+      expect(api.signOuts, 0);
+    });
+
+    test('without an answer erases nothing and asks at the next start',
+        () async {
+      await askedThenClosed();
+      api.gone = null;
+      await erasure().resume();
+      expect(runsLeft(), {'mine'});
+
+      await open();
+      api.gone = true;
+      await erasure().resume();
+      expect(runsLeft(), isEmpty);
+    });
+
+    test('is dropped unasked when the account is no longer signed in',
+        () async {
+      for (final now in [null, _other]) {
+        api.user = _gone;
+        await askedThenClosed();
+        api
+          ..user = now
+          ..gone = true;
+        await erasure().resume();
+        expect(runsLeft(), {'mine'});
+        expect(markers.unconfirmed, isEmpty);
+      }
+      expect(api.goneAsked, 0);
+    });
+  });
+
+  test('asking again keeps what the first try learnt of the account\'s runs',
+      () async {
+    api.owned = {'pulled'};
+    final e = erasure();
+    await e.prepare(_gone);
+    await pullUntagged('pulled');
+    api.owned = {};
+    await e.prepare(_gone);
+    expect(await e.eraseConfirmed(_gone), isTrue);
+    expect(runsLeft(), isEmpty);
+    expect(markers.unconfirmed, isEmpty);
   });
 
   test('killed half way, the next start finishes', () async {

@@ -178,6 +178,8 @@ Sign-out and account deletion are different promises. Sign-out keeps an account'
 
 Confirmed means the `delete-account` function answered `{ok: true}`, which it sends last, after the auth user is gone. An error, a timeout or no connection removes nothing. A marker (`account_erasure/<user id>`, an empty file) is written first and removed last, so an erasure the app was killed in is finished at the next start, before recovery or any sync.
 
+The answer can be lost after the account is gone. Asking again is safe: a valid, unexpired token whose user Auth no longer finds is answered `{ok: true}` too, and the app offers the retry where it shows the failure. If the app is closed instead, `account_erasure_unconfirmed/<user id>` (an empty file, written before the request) has the next start ask Auth whether the account is gone. That question deletes nothing, and any answer but "no such user" for a valid token leaves everything on the phone and removes the file ([decisions § 3186](../architecture/decisions.md)). Once the token has expired, about an hour after it was issued, nothing can prove the deletion and the data stays.
+
 | On the phone | At sign-out | At a confirmed deletion |
 |---|---|---|
 | Runs with their tracks, edits waiting to be sent, blocked and refused lists, import queue | Kept, hidden from other accounts | Those tagged with the account (recorded or pulled while it was signed in), and untagged ones the server lists as its own, are removed |
