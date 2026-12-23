@@ -202,7 +202,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'nothing changes: the request waits in Threkir for 24 hours',
 		'we cannot check that it does so honestly',
 		'It leaves your lists, totals and records, and any public page, at once',
-		'For 30 days you can restore it, or delete it for good without waiting',
+		'For 28 days you can restore it, or delete it for good without waiting',
 		'Until it is erased it is in your data export, and deleting your account erases it too',
 		'If you withdraw health-data consent, we erase at once the meals held there',
 		'is not one of our sub-processors',
