@@ -137,6 +137,7 @@ import { type GoalDeps, registerGoalTools } from './goal_tools.ts';
 import { type ProgressDeps, registerProgressTools } from './progress_tools.ts';
 import { type GymLogDeps, registerGymLogTools } from './gym_log_tools.ts';
 import { type PlanUpkeepDeps, registerPlanUpkeepTools } from './plan_upkeep_tools.ts';
+import { registerSavedRouteTools, type SavedRouteDeps } from './saved_route_tools.ts';
 import { type GymReadDeps, type GymWriteDeps, registerGymTools, registerGymWriteTools } from './gym_tools.ts';
 import { type PlanDraftDeps, registerPlanTools } from './plan_tools.ts';
 import { type Restorable, RESTORE_NOTICE, restoreText } from './trash.ts';
@@ -251,6 +252,10 @@ export interface McpDeps extends RunDetailDeps {
   /// Absent, or the `plan_upkeep` flag off, and mark_planned_workout and the
   /// pause, resume, rename and end tools are not registered (decisions § 3219).
   planUpkeep?: PlanUpkeepDeps;
+  /// Absent, or the `saved_routes` flag off, and list_saved_routes,
+  /// rename_route and link_run_to_route are not registered; the functions read
+  /// the same flag (decisions § 3218).
+  savedRoutes?: SavedRouteDeps;
   /// Same flag: drafting a whole plan, which only the app starts (§ 3115).
   planDrafts?: PlanDraftDeps;
   now?: () => number;
@@ -560,6 +565,8 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   }
   if (flags.plan_upkeep && deps.planUpkeep) {
     registerPlanUpkeepTools(server, deps.planUpkeep, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
+  if (flags.saved_routes && deps.savedRoutes) {
+    registerSavedRouteTools(server, deps.savedRoutes, (auth) => connectorAuth(auth as AuthInfo | undefined).token);
   }
   if (flags.training_write && deps.planDrafts) {
     registerPlanTools(server, deps.planDrafts, (auth) => connectorAuth(auth as AuthInfo | undefined).token, now);

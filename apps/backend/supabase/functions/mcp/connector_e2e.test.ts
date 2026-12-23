@@ -75,6 +75,7 @@ const READ_TOOLS = [
   'list_gym_workouts',
   'list_personal_records',
   'list_recent_runs',
+  'list_saved_routes',
   'list_session_plans',
   'list_upcoming_races',
   'list_workout_sessions',
@@ -89,11 +90,13 @@ const WRITE_TOOLS = [
   'draft_plan_change',
   'draft_training_plan',
   'end_training_plan',
+  'link_run_to_route',
   'log_food',
   'log_gym_workout',
   'log_manual_run',
   'mark_planned_workout',
   'pause_training_plan',
+  'rename_route',
   'rename_training_plan',
   'resume_training_plan',
   'save_plan_change',
@@ -891,6 +894,36 @@ Deno.test({
       ok(await morganMcp.call('undo_gym_workout', { workout_id: logged.workout_id }), 'undo_gym_workout');
       // deno-lint-ignore no-explicit-any
       assert(!(await list()).some((w: any) => w.workout_id === logged.workout_id), 'the workout is gone');
+    });
+
+    await t.step('saved routes are listed without where they are, and no app may change one yet', async () => {
+      const app = async (path: string) => {
+        const res = await rest(alex.token, path);
+        assertEquals(res.status, 200, `first-party ${path.split('?')[0]}`);
+        return await res.json();
+      };
+      const mine = await app(`/rest/v1/routes?select=id,name,distance_m&user_id=eq.${alex.userId}&order=created_at.desc,id`);
+      assert(mine.length > 0, 'alex has seeded routes');
+      const listed = ok(await alexMcp.call('list_saved_routes', {}), 'list_saved_routes');
+      assertEquals(
+        // deno-lint-ignore no-explicit-any
+        listed.routes.map((r: any) => [r.route_id, r.name, r.distance_m]).sort(),
+        // deno-lint-ignore no-explicit-any
+        mine.map((r: any) => [r.id, r.name, Math.round(r.distance_m)]).sort(),
+        'their own routes as the app has them',
+      );
+      for (const word of ['waypoint', 'geom', 'start_point', '"lat', '"lng', 'description', 'slug']) {
+        assert(!JSON.stringify(listed).includes(word), `the saved routes reply holds no ${word}`);
+      }
+      const change = { runner_agreed: true, route_id: mine[0].id };
+      refused(await alexMcp.call('rename_route', { ...change, name: 'E2E renamed' }), 'rename_route without the edit level');
+      const [run] = await app(`/rest/v1/runs?select=id,route_id&user_id=eq.${alex.userId}&limit=1`);
+      refused(await alexMcp.call('link_run_to_route', { ...change, run_id: run.id }), 'link_run_to_route without the edit level');
+      const [after] = await app(`/rest/v1/routes?select=name&id=eq.${mine[0].id}`);
+      assertEquals(after.name, mine[0].name, 'the name is as it was');
+      const raw = await rest(alexMcp.token, '/rest/v1/routes?select=waypoints&limit=1');
+      await raw.body?.cancel();
+      assert(raw.status === 401 || raw.status === 403, `a connector token cannot read routes itself (got ${raw.status})`);
     });
 
     await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {

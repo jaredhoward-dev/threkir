@@ -32,6 +32,7 @@ import { parseConsentPage } from './consent_page.ts';
 import { type PlanCreateResult, type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodRow, foodWriteFailure } from './food_writes.ts';
 import type { GoalChangeReply, GoalsRow } from './goal_tools.ts';
+import type { RouteLinkReply, RouteRenameReply, SavedRoutesRow } from './saved_route_tools.ts';
 import type { BadgesRow, ChallengesRow, TrainingLoadRow } from './progress_tools.ts';
 import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteFailure } from './training_writes.ts';
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
@@ -490,6 +491,24 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_challenges');
       if (error) throw trainingWriteFailure(error, 'challenges_read_failed');
       return data as unknown as ChallengesRow;
+    },
+  },
+  // Off unless the `mcp_saved_routes` feature flag is on (decisions § 3218).
+  savedRoutes: {
+    list: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_list_saved_routes');
+      if (error) throw trainingWriteFailure(error, 'saved_routes_read_failed');
+      return data as unknown as SavedRoutesRow;
+    },
+    rename: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_rename_saved_route', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'saved_route_rename_failed');
+      return data as unknown as RouteRenameReply;
+    },
+    linkRun: async (token, change) => {
+      const { data, error } = await userClient(token).rpc('mcp_link_run_to_route', { payload: change as unknown as Json });
+      if (error) throw trainingWriteFailure(error, 'saved_route_link_failed');
+      return data as unknown as RouteLinkReply;
     },
   },
   // get_goals always; set_goals only while `mcp_goal_write` is on (decisions
