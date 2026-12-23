@@ -1538,6 +1538,19 @@ void main() {
           isNull);
     });
 
+    test('needs consent on the profile of the account still signed in', () {
+      bool may(Map<String, dynamic>? profile, {String? signedInAs = 'user-1'}) =>
+          BackupService.mayArchiveHeartRate(
+              profile: profile, userId: 'user-1', signedInAs: signedInAs);
+      const yes = {'health_data_consent_at': '2026-01-01T00:00:00Z'};
+      expect(may(yes), isTrue);
+      expect(may({'health_data_consent_at': null}), isFalse);
+      expect(may(const {}), isFalse);
+      expect(may(null), isFalse);
+      expect(may(yes, signedInAs: 'user-2'), isFalse);
+      expect(may(yes, signedInAs: null), isFalse);
+    });
+
     test('is this account\'s only, for a run in the archive, and not one '
         'Storage already has', () async {
       String? user = 'user-1';
