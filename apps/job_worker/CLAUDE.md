@@ -491,6 +491,11 @@ The worker reports back to the queue on every job:
   arbitrary text, and one that happens to say `i/o timeout` would otherwise
   read as a network blip worth retrying.
 
+`strava_event` is the exception in timing and in what it retries: its attempts
+wait 1 minute to 6 hours, about 32 hours in all, and any request without a
+complete answer, or missing Strava credentials, counts as transient
+(`handleStravaEvent`, decisions § 3171).
+
 The classifier lives in `isTransient` in `worker.go`. It branches on
 `HTTPError.StatusCode` first (typed error from `supabase.go`), then
 falls back to substring sniffing the message for network-layer

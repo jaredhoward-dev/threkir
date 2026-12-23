@@ -158,8 +158,8 @@ Then paste the following and press Ctrl-D (real values, no quotes):
 ```
 SUPABASE_URL=https://<ref>.supabase.co
 SUPABASE_SECRET_KEY=<sb_secret_… key; a legacy service_role JWT also works>
-STRAVA_CLIENT_ID=<optional — only for token_refresh jobs>
-STRAVA_CLIENT_SECRET=<optional — Strava OAuth rotation>
+STRAVA_CLIENT_ID=<required for strava_event and token_refresh jobs, whichever Strava receiver is registered>
+STRAVA_CLIENT_SECRET=<required with it; without the pair a strava_event job waits, and is lost after about 32 h>
 ```
 
 `SUPABASE_JWT_SECRET` is deliberately absent from that list — see below: the prod project signs ES256, so the hub verifies against the JWKS derived from `SUPABASE_URL` and the shared-secret variable only matters for a legacy HS256 project or a local stack.
@@ -235,7 +235,7 @@ The worker dispatches by `jobs.kind`. Today:
 |---|---|---|
 | `map_match` | `runs` AFTER INSERT/UPDATE trigger | Shipped. OSRM matcher behind `OSRM_URL`. |
 | `token_refresh` | pg_cron `enqueue-token-refresh` (migration `20260821_001`) | Replaces the `refresh-tokens` Edge Function. Strava OAuth rotation. Requires `STRAVA_CLIENT_ID` + `STRAVA_CLIENT_SECRET`. |
-| `strava_event` | `POST /v1/strava/webhook` on the Go service | Replaces the `strava-webhook` Edge Function. The HTTP endpoint validates URL secret + verify-token + freshness, enqueues a job, then dedupes via `webhook_events` (decisions § 3171); the worker does the activity fetch + Storage upload + runs insert async. Requires `STRAVA_CLIENT_ID` / `_SECRET` (Strava API) + `STRAVA_WEBHOOK_SECRET` / `STRAVA_VERIFY_TOKEN` (URL-side gates). |
+| `strava_event` | `POST /v1/strava/webhook` on the Go service | Replaces the `strava-webhook` Edge Function. The HTTP endpoint validates URL secret + verify-token + freshness, enqueues a job, then dedupes via `webhook_events` (decisions § 3171); the worker does the activity fetch + Storage upload + runs insert async. Up to 12 attempts, 1 minute to 6 hours apart, about 32 hours in all, and never under 15 minutes after a 429. Requires `STRAVA_CLIENT_ID` / `_SECRET` (Strava API), also while the Edge Function is the registered receiver, since it queues what it could not finish as this kind; missing credentials are retried like an outage and logged as an error. The Go endpoint itself needs `STRAVA_WEBHOOK_SECRET` / `STRAVA_VERIFY_TOKEN` (URL-side gates). |
 | `photo_process` | `run_photos` AFTER INSERT trigger (migration `20260825_001`) | Server-side EXIF strip + 512w thumbnail for uploaded run photos. Downloads from the `run-photos` bucket, re-uploads the stripped JPEG in place, uploads a `{owner}/{photo_id}_512.jpg` thumbnail, PATCHes `run_photos.thumb_512_path`. No extra env. |
 | `route_photo_process` | `route_photos` triggers (migration `20270224_001`) | The route sibling of `photo_process` — same download → strip → 512w thumbnail → PATCH, against the `route-photos` bucket + `route_photos` table. Two enqueue triggers cover the web (insert-with-path) and mobile (insert-placeholder-then-PATCH-path) upload shapes. No extra env. |
 | `club_photo_process` | `club_photos` AFTER INSERT + AFTER UPDATE OF `storage_path` triggers (migration `20270301_001`) | The `photo_process` sibling against the `club-photos` bucket + `club_photos` table. Same download → strip → thumbnail → service-role PATCH. The AFTER-UPDATE trigger catches the mobile insert-then-PATCH placeholder path. No extra env. |

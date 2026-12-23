@@ -102,7 +102,7 @@ supabase secrets set --project-ref <ref> \
 - URL: `https://<ref>.supabase.co/functions/v1/revenuecat-webhook`
 - Leave the authorization header empty, and turn on **HMAC webhook signing**. The signing secret it shows (once) is `REVENUECAT_WEBHOOK_SECRET`. The function verifies RevenueCat's `X-RevenueCat-Webhook-Signature: t=<unix>,v1=<hex>` header over `<t>.<body>`, and refuses any delivery without it.
 
-**Strava webhook URL.** Once you're issuing OAuth tokens you'll need to call `POST https://www.strava.com/api/v3/push_subscriptions` with our callback URL `https://<ref>.supabase.co/functions/v1/strava-webhook?secret=<STRAVA_WEBHOOK_SECRET>` and the `STRAVA_VERIFY_TOKEN`. Strava verifies, persists the subscription, and starts firing events.
+**Strava webhook URL.** Once you're issuing OAuth tokens you'll need to call `POST https://www.strava.com/api/v3/push_subscriptions` with our callback URL `https://<ref>.supabase.co/functions/v1/strava-webhook?secret=<STRAVA_WEBHOOK_SECRET>` and the `STRAVA_VERIFY_TOKEN`. Strava verifies, persists the subscription, and starts firing events. The function queues what it cannot finish as a `strava_event` job, so the Go worker must be running with `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` even while the function is the registered receiver ([decisions § 3171](../../docs/architecture/decisions.md)).
 
 ---
 
