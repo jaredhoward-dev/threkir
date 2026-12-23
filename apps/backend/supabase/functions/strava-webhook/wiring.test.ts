@@ -8,6 +8,7 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import { WEBHOOK_SECRET_HEADER } from '../_shared/webhook_security.ts';
 
 const SRC = await Deno.readTextFile(new URL('./index.ts', import.meta.url));
+const GATE = await Deno.readTextFile(new URL('./gate.ts', import.meta.url));
 const EVENT = await Deno.readTextFile(new URL('./event.ts', import.meta.url));
 
 /// The region before the request body is consumed. Everything that
@@ -62,8 +63,8 @@ Deno.test('the shared secret is accepted from a header, preferred over the query
 	// working until the registration is changed and the secret rotated
 	// (a pre-deploy ops item) — but the header path exists now, and any
 	// non-Strava caller of this endpoint should use it.
-	const header = SRC.indexOf(`req.headers.get(WEBHOOK_SECRET_HEADER)`);
-	const query = SRC.indexOf(`url.searchParams.get('secret')`);
+	const header = GATE.indexOf(`req.headers.get(WEBHOOK_SECRET_HEADER)`);
+	const query = GATE.indexOf(`searchParams.get('secret')`);
 	assert(header !== -1, `handler must read the secret from ${WEBHOOK_SECRET_HEADER}`);
 	assert(query !== -1, 'the ?secret= path must keep working until Strava is re-registered');
 	assert(
@@ -72,7 +73,7 @@ Deno.test('the shared secret is accepted from a header, preferred over the query
 			'that supplies a wrong header gets one judgement, not a second try at the query',
 	);
 	assert(
-		SRC.includes('const suppliedSecret = headerSecret ?? '),
+		GATE.includes('const suppliedSecret = headerSecret ?? '),
 		'the two sources must collapse to ONE value before the compare, so both paths ' +
 			'go through the same constant-time check',
 	);
@@ -83,13 +84,21 @@ Deno.test('both secret paths are compared in constant time', () => {
 	// `!==` on either path reopens the byte-by-byte latency channel that
 	// the rate limit only slows down.
 	assert(
-		SRC.includes('timingSafeEqual(suppliedSecret, webhookSecret)'),
+		GATE.includes('timingSafeEqual(suppliedSecret, webhookSecret)'),
 		'the merged secret must be compared with timingSafeEqual',
 	);
 	assert(
-		!/suppliedSecret\s*[!=]==/.test(SRC),
+		!/suppliedSecret\s*[!=]==/.test(GATE),
 		'the supplied secret must never be compared with === / !== — use timingSafeEqual',
 	);
+});
+
+Deno.test('the secret gate runs before the body is read, and only a refusal is counted', () => {
+	const gate = SRC.indexOf('await secretRefusal(req, webhookSecret, adminClient)');
+	assert(gate !== -1 && gate < SRC.indexOf("req.method === 'GET'"), 'the secret gate must come first');
+	assert(!SRC.includes('checkRateLimit('), 'index.ts must not count a delivery that carries the secret');
+	assert(SRC.includes('refuseUnread(await refuseUncredentialed(req, verifyToken, adminClient))'),
+		'a wrong verify token is counted too');
 });
 
 Deno.test('an athlete deauthorization is acted on before the activity-only filter', () => {

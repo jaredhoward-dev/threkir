@@ -96,14 +96,11 @@ type Server struct {
 
 	Log *slog.Logger
 
-	// ipLimiter throttles unauthenticated webhook requests per
-	// client IP before the secret-gate runs. Defense against an
-	// attacker grinding the URL secret at network speed — without
-	// it, `timingSafeEqual` only closes the per-byte side channel,
-	// not the offline guess rate. The EF version (`apps/backend/
-	// supabase/functions/strava-webhook/index.ts`) does the same
-	// via `checkRateLimit(ipBucketKey, 60, 3600, failClosed)`.
-	// /audit/strava May 2026 Critical #2.
+	// ipLimiter bounds the wrong guesses one client IP may send. A
+	// caller with the right secret is never counted: Strava's
+	// deliveries come from a few addresses, and a busy hour of them
+	// must not be answered 429 (decisions § 3179). The EF version is
+	// `strava-webhook/gate.ts`.
 	ipLimitOnce sync.Once
 	ipLimitImpl *ipRateLimiter
 }
@@ -179,9 +176,8 @@ func (s *Server) RegisterRoutes(mux *http.ServeMux) {
 
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	// audit/strava May 2026 Low #2 — refuse to start with a short
-	// secret. 32 chars is the floor we enforce; below that a brute-
-	// force at 60 req/h (the IP rate-limit ceiling) would clear the
-	// space in < 1 day. Empty short-circuit kept first since a
+	// secret. 32 chars is the floor we enforce, and what keeps the
+	// secret out of reach of guessing. Empty short-circuit kept first since a
 	// missing secret needs the more specific log line.
 	if s.WebhookSecret == "" {
 		s.log().Error("strava webhook: secret not configured; refusing")
@@ -193,13 +189,6 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"webhook_not_configured"}`, http.StatusServiceUnavailable)
 		return
 	}
-	// Per-IP throttle BEFORE the secret-compare. Matches the EF
-	// pattern (60/hour fail-closed). /audit/strava Critical #2.
-	if !s.ipLimiter().allow(clientIP(r), s.now()) {
-		w.Header().Set("Retry-After", "60")
-		http.Error(w, `{"error":"rate_limited"}`, http.StatusTooManyRequests)
-		return
-	}
 	// Header first, and NOT as a preference among equals: when the
 	// caller supplies it, it is the value we judge, so a wrong header
 	// gets no second try at the query param. Both collapse to one
@@ -209,7 +198,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		supplied = r.URL.Query().Get("secret")
 	}
 	if !timingSafeEqual(supplied, s.WebhookSecret) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+		s.refuseUncredentialed(w, r, supplied)
 		return
 	}
 
@@ -222,6 +211,17 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Allow", "GET, POST")
 		http.Error(w, `{"error":"method_not_allowed"}`, http.StatusMethodNotAllowed)
 	}
+}
+
+// refuseUncredentialed answers a caller that failed a credential check: 403,
+// or 429 once its address has spent the hour's allowance of wrong guesses.
+func (s *Server) refuseUncredentialed(w http.ResponseWriter, r *http.Request, guess string) {
+	if guess != "" && !s.ipLimiter().allow(clientIP(r), s.now()) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, `{"error":"rate_limited"}`, http.StatusTooManyRequests)
+		return
+	}
+	http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 }
 
 // handleHandshake responds to Strava's subscription verification
@@ -240,7 +240,7 @@ func (s *Server) handleHandshake(w http.ResponseWriter, r *http.Request) {
 	challenge := r.URL.Query().Get("hub.challenge")
 	verifyToken := r.URL.Query().Get("hub.verify_token")
 	if !timingSafeEqual(verifyToken, s.VerifyToken) {
-		http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+		s.refuseUncredentialed(w, r, verifyToken)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -447,9 +447,7 @@ func clientIP(r *http.Request) string {
 }
 
 // ipLimiter returns the lazily-initialised per-IP token bucket. 60
-// requests / hour matches the EF rate-limit (`audit/strava` Critical
-// #2). A legitimate Strava callback IP set sees << 60/hour on this
-// endpoint; an attacker grinding the secret gets throttled fast.
+// wrong guesses / hour matches the EF (`strava-webhook/gate.ts`).
 func (s *Server) now() time.Time {
 	if s.Now != nil {
 		return s.Now()
