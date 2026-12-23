@@ -14,7 +14,7 @@
 --   8. The list of child tables matches the foreign keys in the catalogue.
 --   9. Account deletion leaves nothing.
 begin;
-select plan(86);
+select plan(89);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -232,6 +232,25 @@ select ok(
   'whole or not at all: nothing half restored, and still in the trash');
 delete from gym_workouts where id = '5f000000-0000-4000-8000-000000000d02';
 
+insert into exercises (id, author_id, name) values
+  ('5f000000-0000-4000-8000-000000000c91', '5f000000-0000-4000-8000-0000000000a1', 'Trash sled drag'),
+  ('5f000000-0000-4000-8000-000000000c92', '5f000000-0000-4000-8000-0000000000a1', 'Trash sled push');
+insert into gym_workouts (id, user_id, title) values
+  ('5f000000-0000-4000-8000-000000000d03', '5f000000-0000-4000-8000-0000000000a1', 'Sleds');
+insert into gym_sets (workout_id, set_index, exercise_name, exercise_id, reps) values
+  ('5f000000-0000-4000-8000-000000000d03', 0, 'Trash sled drag', '5f000000-0000-4000-8000-000000000c91', 5),
+  ('5f000000-0000-4000-8000-000000000d03', 1, 'Trash sled push', '5f000000-0000-4000-8000-000000000c92', 5);
+set local role authenticated;
+select move_to_trash('gym_workout', '5f000000-0000-4000-8000-000000000d03');
+delete from exercises where id = '5f000000-0000-4000-8000-000000000c91';
+select is(restore_deleted_item('gym_workout', '5f000000-0000-4000-8000-000000000d03'), 'restored',
+  'a workout comes back after its own exercise was deleted');
+select is((select array_agg(exercise_name || ' ' || coalesce(right(exercise_id::text, 3), 'none') order by set_index)
+             from gym_sets where workout_id = '5f000000-0000-4000-8000-000000000d03'),
+  array['Trash sled drag none', 'Trash sled push c92'], 'by name where the exercise is gone, linked where it is not');
+reset role;
+delete from gym_workouts where id = '5f000000-0000-4000-8000-000000000d03';
+
 -- ── 3b. A club the runner no longer runs, and a disputed name ──
 set local role authenticated;
 select is(move_to_trash('session_plan', '5f000000-0000-4000-8000-000000000b01'), 'moved', 'the club plan is deleted');
@@ -316,6 +335,11 @@ select is(
   array['events.gym_routine_id', 'events.session_plan_id', 'private.mcp_gym_routine_requests.routine_id', 'private.mcp_gym_workout_requests.workout_id',
         'private.mcp_session_plan_requests.plan_id'],
   'and every other reference to one is among those a restore links again');
+
+select throws_ok(
+  $$insert into deleted_items (user_id, item_kind, item_id, name, content)
+    values ('5f000000-0000-4000-8000-0000000000a1', 'food', gen_random_uuid(), repeat('a', 201), '{}')$$,
+  '23514', null, 'a name longer than any item can hold is refused');
 
 -- ── 9. Account deletion ──
 delete from auth.users where id = '5f000000-0000-4000-8000-0000000000c3';

@@ -341,6 +341,17 @@ begin
       v_item.content := jsonb_set(v_item.content, '{gym_routines,0,is_public_template}', 'false'::jsonb);
     end if;
 
+    -- An exercise the runner has deleted since leaves the sets their name, as
+    -- its `on delete set null` does for a live set.
+    if p_kind = 'gym_workout' then
+      v_item.content := jsonb_set(v_item.content, '{gym_sets}', coalesce((
+        select jsonb_agg(case
+                 when exists (select 1 from public.exercises e where e.id = (s.value ->> 'exercise_id')::uuid) then s.value
+                 else s.value || '{"exercise_id":null}'
+               end order by s.ordinality)
+          from jsonb_array_elements(v_item.content -> 'gym_sets') with ordinality s), '[]'::jsonb));
+    end if;
+
     foreach v_table in array v_tables loop
       perform private.insert_saved_rows(v_table, v_item.content -> v_table);
     end loop;
