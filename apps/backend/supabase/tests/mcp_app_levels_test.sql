@@ -152,8 +152,8 @@ select ok(
 -- ── 3. Each level against each tool ──
 select pg_temp.act_as('a1', 'c1');
 select ok(count(*) >= 17, 'the catalogue finds the connector''s writes') from pg_temp.writes(false);
-select is(array(select w from pg_temp.writes(true) w order by w), '{mcp_end_training_plan,mcp_link_run_to_route,mcp_rename_saved_route}'::text[],
-  'at add, only ending a plan and the two writes to saved routes are refused for the level');
+select is(array(select w from pg_temp.writes(true) w order by w), '{mcp_end_training_plan,mcp_link_run_to_route,mcp_rename_saved_route,mcp_set_water_total}'::text[],
+  'at add, only ending a plan, the two writes to saved routes and setting a day''s water are refused for the level');
 select throws_ok($$ select private.mcp_require_level('edit') $$, 'MCPF1', null, 'but an edit or a delete is');
 
 select pg_temp.act_as('a1');

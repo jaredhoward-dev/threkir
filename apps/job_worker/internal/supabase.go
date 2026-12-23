@@ -2849,6 +2849,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		{name: "food_log.json", table: schema.TableFoodLog, filter: uidEq, sel: "*"},
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{name: "water_intake.json", table: schema.TableWaterIntake, filter: uidEq, sel: "*"},
+		// water_app_additions — what connected apps added to those days in the
+		// last 30 (migration 20280502100000).
+		{name: "water_app_additions.json", table: schema.TableWaterAppAdditions, filter: uidEq, sel: "*"},
 		// run_deletions — ids of the runs deleted from the account in the last
 		// year and when (migration 20280329100000).
 		{name: "run_deletions.json", table: schema.TableRunDeletions, filter: uidEq, sel: "*"},

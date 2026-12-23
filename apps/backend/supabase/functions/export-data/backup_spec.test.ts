@@ -83,8 +83,9 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// 20280318100000) added water_intake. Whole plans a
 	// connected app drafted (migration 20280312100000) added training_plan_drafts.
 	// Deleted run ids (migration 20280329100000) added run_deletions.
-	// Recently deleted (migration 20280422110000) added deleted_items.
-	assertEquals(specs.length, 99, `expected 99 specs, got ${specs.length}`);
+	// Recently deleted (migration 20280422110000) added deleted_items. Water
+	// from connected apps (migration 20280502100000) added water_app_additions.
+	assertEquals(specs.length, 100, `expected 100 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -158,6 +159,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'exercises.json',
 		'food_log.json',
 		'water_intake.json',
+		'water_app_additions.json',
 		'run_deletions.json',
 		'deleted_items.json',
 		'meal_templates.json',

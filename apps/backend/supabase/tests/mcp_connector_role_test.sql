@@ -289,7 +289,7 @@ select is_empty(
                               'mcp_undo_plan_change', 'mcp_record_tool_call', 'connector_age_state',
                               'mcp_training_plans', 'mcp_plan_workouts',
                               'mcp_hidden_run_counts', 'mcp_personal_records', 'mcp_hand_entered_runs', 'mcp_run_laps', 'mcp_marked_done_workouts',
-                              'mcp_water_intake',
+                              'mcp_water_intake', 'mcp_add_water', 'mcp_correct_added_water', 'mcp_set_water_total',
                               'mcp_gym_workouts', 'mcp_gym_routines', 'mcp_create_gym_routine', 'mcp_delete_gym_routine',
                               'mcp_log_gym_workout', 'mcp_undo_gym_workout',
                               'mcp_mark_planned_workout', 'mcp_pause_training_plan', 'mcp_resume_training_plan',

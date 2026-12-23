@@ -561,6 +561,9 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		{ entry: 'food_log.json', table: 'food_log', filter: uidEq, select: '*' },
 		// water_intake — ml drunk per local day (migration 20280318100000).
 		{ entry: 'water_intake.json', table: 'water_intake', filter: uidEq, select: '*' },
+		// water_app_additions — what connected apps added to those days in the
+		// last 30 (migration 20280502100000).
+		{ entry: 'water_app_additions.json', table: 'water_app_additions', filter: uidEq, select: '*' },
 		// run_deletions — ids of the runs deleted from the account in the last
 		// year and when (migration 20280329100000).
 		{ entry: 'run_deletions.json', table: 'run_deletions', filter: uidEq, select: '*' },
