@@ -13,15 +13,19 @@ server's account archive below, with a start page, a runs list and a GPX
 folder added, § 3082) and **A list of my runs** (the runs CSV). The older
 downloads are under **Other formats** on the same screen.
 
-On web the screen is in one of five states, decided by `downloadScreen` in
-`backup/download_screen.ts` from the latest export job and whether the last
-request was refused: idle (the choices and Download), getting ready (a count
+On web and on the phone the screen is in one of five states, decided by
+`downloadScreen` (web `backup/download_screen.ts`, phone `download_screen.dart`,
+a parity pair) from the latest export job and whether the last request was
+refused: idle (the choices and Download), getting ready (a count
 and "You can close Threkir"), ready (Save to my computer, Share, the size, the
 date it goes, what is inside, the Strava steps), failed (the reason in words
 and Try again) and expired (Make a new one). A request the service refuses
 before a job exists (the hourly limit, an expired session) is a failure that
 stays on the screen, except that it never hides a download that is building
-or ready. `downloadPrimary` names the one filled button each state has. When
+or ready; beside one of those the refusal is a toast on web and a banner on the
+phone. `downloadPrimary` names the one filled button each state has. The phone
+says Save to my phone, and a stalled build there offers Try again like any
+other failure. When
 `PUBLIC_EXPORT_HUB_URL` is unset the screen has no job to watch: Everything
 opens the deprecated Edge Function's archive in a new tab, which has no start
 page, runs list or GPX folder, and none of the four later states appear.
