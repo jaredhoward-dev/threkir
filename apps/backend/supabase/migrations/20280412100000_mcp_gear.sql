@@ -19,8 +19,8 @@
 --   * public.mcp_add_gear(payload) inserts one `gear` row: kind, name, brand,
 --     model, purchased_at, target_distance_m. Never the default flag, which
 --     tags every later run by trigger, and never notes. A repeated request_id
---     answers the first reply; replies are kept one day in
---     private.mcp_gear_writes.
+--     answers the first reply for one day; rows stay in
+--     private.mcp_gear_writes until that runner's next add.
 --
 --   * public.mcp_retire_gear(payload) sets or clears `retired_at`, the one
 --     column the app's Retire and Un-retire buttons write. Retiring uses the

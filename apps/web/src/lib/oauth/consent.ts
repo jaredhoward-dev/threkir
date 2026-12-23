@@ -204,7 +204,8 @@ export function hostNotice(clientName: string | null, host: string): HostNotice 
 /// (`mcp_goal_write`, decisions § 3119) and the gym routine writes
 /// (`mcp_gym_write`, decisions § 3118). The lines with no flag here (run notes,
 /// `canMore*`, gym workout logging, body weight, nutrition, plan upkeep and
-/// gear) are named before they are built (decisions § 3157), and
+/// gear) are named before they are switched on (decisions § 3157; shoes and
+/// bikes are built behind `mcp_gear`, decisions § 3193), and
 /// `cannotEditOwn` says this grant does not carry editing and deleting what the
 /// runner entered. A runner approves the whole of it once, so a flag switched on
 /// later reaches nothing they were not shown.
