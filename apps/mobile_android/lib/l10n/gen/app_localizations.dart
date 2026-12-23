@@ -14532,6 +14532,186 @@ abstract class AppLocalizations {
   /// **'Export everything, or just a list of your runs'**
   String get settingsAccountDownloadMyDataSubtitle;
 
+  /// Recently deleted: page title and the Settings, Account row that opens it
+  ///
+  /// In en, this message translates to:
+  /// **'Recently deleted'**
+  String get recentlyDeletedTitle;
+
+  /// Settings, Account row: what the Recently deleted page is for
+  ///
+  /// In en, this message translates to:
+  /// **'Restore an item, or delete it for good'**
+  String get recentlyDeletedSubtitle;
+
+  /// Recently deleted: line under the title
+  ///
+  /// In en, this message translates to:
+  /// **'You can restore anything here until its time runs out. After that it is deleted for good.'**
+  String get recentlyDeletedIntro;
+
+  /// Recently deleted: heading when the list is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here'**
+  String get recentlyDeletedEmptyTitle;
+
+  /// Recently deleted: text when the list is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Items you can still restore show here for 28 days after they are deleted.'**
+  String get recentlyDeletedEmptyBody;
+
+  /// Recently deleted: kind of item, one entry in the food log
+  ///
+  /// In en, this message translates to:
+  /// **'Food entry'**
+  String get recentlyDeletedKindFood;
+
+  /// Recently deleted: kind of item
+  ///
+  /// In en, this message translates to:
+  /// **'Gym workout'**
+  String get recentlyDeletedKindWorkout;
+
+  /// Recently deleted: kind of item
+  ///
+  /// In en, this message translates to:
+  /// **'Gym routine'**
+  String get recentlyDeletedKindRoutine;
+
+  /// Recently deleted: kind of item, a yoga or pilates session plan
+  ///
+  /// In en, this message translates to:
+  /// **'Session plan'**
+  String get recentlyDeletedKindSessionPlan;
+
+  /// Recently deleted: when an item was deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {date}'**
+  String recentlyDeletedOn(String date);
+
+  /// Recently deleted: whole days until an item is deleted for good; 0 in the last 24 hours
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}'**
+  String recentlyDeletedDaysLeft(int days);
+
+  /// Recently deleted: button that puts an item back
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get recentlyDeletedRestore;
+
+  /// Recently deleted: the Restore button while it works
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring…'**
+  String get recentlyDeletedRestoring;
+
+  /// Recently deleted: screen reader label of the Restore button; name is the item
+  ///
+  /// In en, this message translates to:
+  /// **'Restore {name}'**
+  String recentlyDeletedRestoreLabel(String name);
+
+  /// Recently deleted: button that removes an item permanently, and the same button in its confirmation
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get recentlyDeletedForGood;
+
+  /// Recently deleted: screen reader label of the Delete for good button; name is the item
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} for good'**
+  String recentlyDeletedForGoodLabel(String name);
+
+  /// Recently deleted: confirmation title
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name} for good?'**
+  String recentlyDeletedConfirmTitle(String name);
+
+  /// Recently deleted: confirmation text
+  ///
+  /// In en, this message translates to:
+  /// **'You can\'t get it back after this.'**
+  String get recentlyDeletedConfirmBody;
+
+  /// Recently deleted: result, the item is back
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is restored.'**
+  String recentlyDeletedRestored(String name);
+
+  /// Recently deleted: result, the item had been restored before this
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was already restored.'**
+  String recentlyDeletedAlreadyRestored(String name);
+
+  /// Recently deleted: result, the item is back on the server but this phone could not read it
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is restored in your account, but this phone couldn\'t load it. Refresh the page it belongs to.'**
+  String recentlyDeletedRestoredNotShown(String name);
+
+  /// Recently deleted: result of Restore when the item expired or was deleted for good
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can\'t be restored. It is no longer in Recently deleted.'**
+  String recentlyDeletedRestoreGone(String name);
+
+  /// Recently deleted: result of Restore when a newer item uses its place; it stays in the list
+  ///
+  /// In en, this message translates to:
+  /// **'{name} can\'t be restored, because something you added later took its place. It stays here until its time runs out.'**
+  String recentlyDeletedConflict(String name);
+
+  /// Recently deleted: result, Restore failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t restore {name}. Please try again.'**
+  String recentlyDeletedRestoreFailed(String name);
+
+  /// Recently deleted: result, the item is deleted for good
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is deleted for good.'**
+  String recentlyDeletedDeletedForGood(String name);
+
+  /// Recently deleted: result of Delete for good when the item had left the list already
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer in Recently deleted. It may have been restored or deleted on another device.'**
+  String recentlyDeletedAlreadyGone(String name);
+
+  /// Recently deleted: result, Delete for good failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete {name}. Please try again.'**
+  String recentlyDeletedDeleteFailed(String name);
+
+  /// Recently deleted: the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your recently deleted items.'**
+  String get recentlyDeletedLoadFailed;
+
+  /// Recently deleted: the next page of the list could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load more.'**
+  String get recentlyDeletedLoadMoreFailed;
+
+  /// Recently deleted: shown when the feature is switched off while the page is open
+  ///
+  /// In en, this message translates to:
+  /// **'Recently deleted isn\'t available right now.'**
+  String get recentlyDeletedOff;
+
   /// Download my data screen title
   ///
   /// In en, this message translates to:

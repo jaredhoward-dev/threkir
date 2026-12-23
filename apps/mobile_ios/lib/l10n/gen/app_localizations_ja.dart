@@ -8848,6 +8848,131 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountDownloadMyDataSubtitle => 'すべてをエクスポート、またはランの一覧だけ';
 
   @override
+  String get recentlyDeletedTitle => '最近削除した項目';
+
+  @override
+  String get recentlyDeletedSubtitle => '項目を元に戻す、または完全に削除する';
+
+  @override
+  String get recentlyDeletedIntro =>
+      'ここにある項目は、期限が切れるまで元に戻せます。期限が過ぎると完全に削除されます。';
+
+  @override
+  String get recentlyDeletedEmptyTitle => '項目はありません';
+
+  @override
+  String get recentlyDeletedEmptyBody => 'まだ元に戻せる項目が、削除後28日間ここに表示されます。';
+
+  @override
+  String get recentlyDeletedKindFood => '食事の記録';
+
+  @override
+  String get recentlyDeletedKindWorkout => 'ジムワークアウト';
+
+  @override
+  String get recentlyDeletedKindRoutine => 'ジムルーティン';
+
+  @override
+  String get recentlyDeletedKindSessionPlan => 'セッションプラン';
+
+  @override
+  String recentlyDeletedOn(String date) {
+    return '$date に削除';
+  }
+
+  @override
+  String recentlyDeletedDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '残り$days日',
+      zero: '残り1日未満',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recentlyDeletedRestore => '元に戻す';
+
+  @override
+  String get recentlyDeletedRestoring => '元に戻しています…';
+
+  @override
+  String recentlyDeletedRestoreLabel(String name) {
+    return '$name を元に戻す';
+  }
+
+  @override
+  String get recentlyDeletedForGood => '完全に削除';
+
+  @override
+  String recentlyDeletedForGoodLabel(String name) {
+    return '$name を完全に削除';
+  }
+
+  @override
+  String recentlyDeletedConfirmTitle(String name) {
+    return '$name を完全に削除しますか？';
+  }
+
+  @override
+  String get recentlyDeletedConfirmBody => 'この操作のあとは元に戻せません。';
+
+  @override
+  String recentlyDeletedRestored(String name) {
+    return '$name を元に戻しました。';
+  }
+
+  @override
+  String recentlyDeletedAlreadyRestored(String name) {
+    return '$name はすでに元に戻されています。';
+  }
+
+  @override
+  String recentlyDeletedRestoredNotShown(String name) {
+    return '$name はアカウントに戻りましたが、このスマートフォンで読み込めませんでした。該当するページを更新してください。';
+  }
+
+  @override
+  String recentlyDeletedRestoreGone(String name) {
+    return '$name は元に戻せません。「最近削除した項目」にはもうありません。';
+  }
+
+  @override
+  String recentlyDeletedConflict(String name) {
+    return 'あとから追加した項目と重なるため、$name は元に戻せません。期限が切れるまでここに残ります。';
+  }
+
+  @override
+  String recentlyDeletedRestoreFailed(String name) {
+    return '$name を元に戻せませんでした。もう一度お試しください。';
+  }
+
+  @override
+  String recentlyDeletedDeletedForGood(String name) {
+    return '$name を完全に削除しました。';
+  }
+
+  @override
+  String recentlyDeletedAlreadyGone(String name) {
+    return '$name は「最近削除した項目」にもうありません。別の端末で元に戻されたか、削除された可能性があります。';
+  }
+
+  @override
+  String recentlyDeletedDeleteFailed(String name) {
+    return '$name を削除できませんでした。もう一度お試しください。';
+  }
+
+  @override
+  String get recentlyDeletedLoadFailed => '最近削除した項目を読み込めませんでした。';
+
+  @override
+  String get recentlyDeletedLoadMoreFailed => '続きを読み込めませんでした。';
+
+  @override
+  String get recentlyDeletedOff => '「最近削除した項目」は現在利用できません。';
+
+  @override
   String get dataDownloadTitle => 'データをダウンロード';
 
   @override

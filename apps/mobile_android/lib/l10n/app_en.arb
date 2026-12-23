@@ -12392,6 +12392,196 @@
   "@settingsAccountDownloadMyDataSubtitle": {
     "description": "Subtitle of the Download my data row"
   },
+  "recentlyDeletedTitle": "Recently deleted",
+  "@recentlyDeletedTitle": {
+    "description": "Recently deleted: page title and the Settings, Account row that opens it"
+  },
+  "recentlyDeletedSubtitle": "Restore an item, or delete it for good",
+  "@recentlyDeletedSubtitle": {
+    "description": "Settings, Account row: what the Recently deleted page is for"
+  },
+  "recentlyDeletedIntro": "You can restore anything here until its time runs out. After that it is deleted for good.",
+  "@recentlyDeletedIntro": {
+    "description": "Recently deleted: line under the title"
+  },
+  "recentlyDeletedEmptyTitle": "Nothing here",
+  "@recentlyDeletedEmptyTitle": {
+    "description": "Recently deleted: heading when the list is empty"
+  },
+  "recentlyDeletedEmptyBody": "Items you can still restore show here for 28 days after they are deleted.",
+  "@recentlyDeletedEmptyBody": {
+    "description": "Recently deleted: text when the list is empty"
+  },
+  "recentlyDeletedKindFood": "Food entry",
+  "@recentlyDeletedKindFood": {
+    "description": "Recently deleted: kind of item, one entry in the food log"
+  },
+  "recentlyDeletedKindWorkout": "Gym workout",
+  "@recentlyDeletedKindWorkout": {
+    "description": "Recently deleted: kind of item"
+  },
+  "recentlyDeletedKindRoutine": "Gym routine",
+  "@recentlyDeletedKindRoutine": {
+    "description": "Recently deleted: kind of item"
+  },
+  "recentlyDeletedKindSessionPlan": "Session plan",
+  "@recentlyDeletedKindSessionPlan": {
+    "description": "Recently deleted: kind of item, a yoga or pilates session plan"
+  },
+  "recentlyDeletedOn": "Deleted {date}",
+  "@recentlyDeletedOn": {
+    "description": "Recently deleted: when an item was deleted",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedDaysLeft": "{days, plural, =0{Less than a day left} one{{days} day left} other{{days} days left}}",
+  "@recentlyDeletedDaysLeft": {
+    "description": "Recently deleted: whole days until an item is deleted for good; 0 in the last 24 hours",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "recentlyDeletedRestore": "Restore",
+  "@recentlyDeletedRestore": {
+    "description": "Recently deleted: button that puts an item back"
+  },
+  "recentlyDeletedRestoring": "Restoring…",
+  "@recentlyDeletedRestoring": {
+    "description": "Recently deleted: the Restore button while it works"
+  },
+  "recentlyDeletedRestoreLabel": "Restore {name}",
+  "@recentlyDeletedRestoreLabel": {
+    "description": "Recently deleted: screen reader label of the Restore button; name is the item",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedForGood": "Delete for good",
+  "@recentlyDeletedForGood": {
+    "description": "Recently deleted: button that removes an item permanently, and the same button in its confirmation"
+  },
+  "recentlyDeletedForGoodLabel": "Delete {name} for good",
+  "@recentlyDeletedForGoodLabel": {
+    "description": "Recently deleted: screen reader label of the Delete for good button; name is the item",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedConfirmTitle": "Delete {name} for good?",
+  "@recentlyDeletedConfirmTitle": {
+    "description": "Recently deleted: confirmation title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedConfirmBody": "You can't get it back after this.",
+  "@recentlyDeletedConfirmBody": {
+    "description": "Recently deleted: confirmation text"
+  },
+  "recentlyDeletedRestored": "{name} is restored.",
+  "@recentlyDeletedRestored": {
+    "description": "Recently deleted: result, the item is back",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedAlreadyRestored": "{name} was already restored.",
+  "@recentlyDeletedAlreadyRestored": {
+    "description": "Recently deleted: result, the item had been restored before this",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedRestoredNotShown": "{name} is restored in your account, but this phone couldn't load it. Refresh the page it belongs to.",
+  "@recentlyDeletedRestoredNotShown": {
+    "description": "Recently deleted: result, the item is back on the server but this phone could not read it",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedRestoreGone": "{name} can't be restored. It is no longer in Recently deleted.",
+  "@recentlyDeletedRestoreGone": {
+    "description": "Recently deleted: result of Restore when the item expired or was deleted for good",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedConflict": "{name} can't be restored, because something you added later took its place. It stays here until its time runs out.",
+  "@recentlyDeletedConflict": {
+    "description": "Recently deleted: result of Restore when a newer item uses its place; it stays in the list",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedRestoreFailed": "Couldn't restore {name}. Please try again.",
+  "@recentlyDeletedRestoreFailed": {
+    "description": "Recently deleted: result, Restore failed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedDeletedForGood": "{name} is deleted for good.",
+  "@recentlyDeletedDeletedForGood": {
+    "description": "Recently deleted: result, the item is deleted for good",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedAlreadyGone": "{name} is no longer in Recently deleted. It may have been restored or deleted on another device.",
+  "@recentlyDeletedAlreadyGone": {
+    "description": "Recently deleted: result of Delete for good when the item had left the list already",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedDeleteFailed": "Couldn't delete {name}. Please try again.",
+  "@recentlyDeletedDeleteFailed": {
+    "description": "Recently deleted: result, Delete for good failed",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recentlyDeletedLoadFailed": "Couldn't load your recently deleted items.",
+  "@recentlyDeletedLoadFailed": {
+    "description": "Recently deleted: the list could not be loaded"
+  },
+  "recentlyDeletedLoadMoreFailed": "Couldn't load more.",
+  "@recentlyDeletedLoadMoreFailed": {
+    "description": "Recently deleted: the next page of the list could not be loaded"
+  },
+  "recentlyDeletedOff": "Recently deleted isn't available right now.",
+  "@recentlyDeletedOff": {
+    "description": "Recently deleted: shown when the feature is switched off while the page is open"
+  },
   "dataDownloadTitle": "Download my data",
   "@dataDownloadTitle": {
     "description": "Download my data screen title"
