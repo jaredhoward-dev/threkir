@@ -3,10 +3,17 @@
 /// § 2454). pg_cron (`invoke_park_closures_sweep`, through pg_net) calls it
 /// with the CRON_SECRET bearer.
 ///
-/// It never changes a course. Each alert that may affect a course (./lib.ts)
+/// It never closes a course. Each alert that may affect a course (./lib.ts)
 /// is written by `record_park_nps_alerts` as a flag for operator review, read
 /// at /admin/park-alerts, where the operator closes the course from the admin
 /// queue if the alert really shuts it.
+///
+/// A course closed for an alert stays in the sweep (`park_alert_watch_targets`)
+/// until it reopens. After each park's read `settle_park_alert_closures`
+/// decides whether the alert is over and reopens the course, or only records
+/// that it would while the `park_course_alert_reopen` flag is off (decisions
+/// § 3207). Only a complete read counts toward an alert being over: every
+/// entry NPS said it had, each with an id, and at least one of them.
 ///
 /// Gates, fail-closed, in order:
 ///   1. the cron bearer: 503 when CRON_SECRET is unset or short, 403 on a
@@ -95,8 +102,26 @@ export function makeParkClosuresSweepHandler(
       console.error('park-closures-sweep: target list failed', { code: error.code });
       return Response.json({ error: 'targets_failed' }, { status: 500 });
     }
-    const targets = (data ?? []) as unknown as Target[];
-    const summary = { configured: true, parks: targets.length, requests: 0, alerts: 0, flagged: 0, failed_parks: 0, errors: 0 };
+    const watched = await db.rpc('park_alert_watch_targets');
+    if (watched.error) {
+      console.error('park-closures-sweep: watch list failed', { code: watched.error.code });
+      return Response.json({ error: 'targets_failed' }, { status: 500 });
+    }
+    const targets = mergeTargets(
+      (data ?? []) as unknown as Target[],
+      (watched.data ?? []) as unknown as Target[],
+    );
+    const summary = {
+      configured: true,
+      parks: targets.length,
+      requests: 0,
+      alerts: 0,
+      flagged: 0,
+      reopened: 0,
+      would_reopen: 0,
+      failed_parks: 0,
+      errors: 0,
+    };
     if (targets.length === 0) return Response.json(summary, { status: 200 });
 
     const budget = AbortSignal.timeout(deps.budgetMs ?? SWEEP_BUDGET_MS);
@@ -125,6 +150,18 @@ export function makeParkClosuresSweepHandler(
           continue;
         }
         summary.flagged += flags.length;
+        const { data: settled, error: settleError } = await db.rpc('settle_park_alert_closures', {
+          p_park_id: park.park_id,
+          p_seen_alert_ids: [...new Set(seen)],
+          p_complete: read.complete,
+        });
+        if (settleError) {
+          console.error('park-closures-sweep: settle failed', { code: settleError.code });
+          summary.errors++;
+          continue;
+        }
+        summary.reopened += settled?.[0]?.reopened ?? 0;
+        summary.would_reopen += settled?.[0]?.would_reopen ?? 0;
       }
     }
     const failed = summary.failed_parks > 0 || summary.errors > 0;
@@ -132,18 +169,33 @@ export function makeParkClosuresSweepHandler(
   };
 }
 
+/// The sweep's parks, with the closed courses still waiting on an alert added
+/// to theirs, so a second alert on a closed course is flagged like any other.
+function mergeTargets(open: Target[], watched: Target[]): Target[] {
+  const byPark = new Map(open.map((t) => [t.park_id, { ...t, courses: [...t.courses] }]));
+  for (const w of watched) {
+    const park = byPark.get(w.park_id);
+    if (park) park.courses.push(...w.courses);
+    else byPark.set(w.park_id, w);
+  }
+  return [...byPark.values()];
+}
+
 /// Every page of one chunk's alerts and the ids NPS listed, or null when any
-/// page failed.
+/// page failed. `complete` is false when NPS listed nothing, listed fewer
+/// alerts than its own total, or listed one with no id: such an answer still
+/// says which alerts are up, but not that any other is over.
 async function fetchChunk(
   deps: ParkClosuresSweepDeps,
   apiKey: string,
   codes: string[],
   budget: AbortSignal,
   summary: { requests: number },
-): Promise<{ alerts: NpsAlert[]; seen: AlertsPage['seen'] } | null> {
+): Promise<{ alerts: NpsAlert[]; seen: AlertsPage['seen']; complete: boolean } | null> {
   const out: NpsAlert[] = [];
   const seen: AlertsPage['seen'] = [];
   let start = 0;
+  let entries = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
     if (page > 0) await deps.sleep(REQUEST_GAP_MS);
     if (budget.aborted) {
@@ -179,7 +231,11 @@ async function fetchChunk(
     out.push(...parsed.alerts);
     seen.push(...parsed.seen);
     start = parsed.start + parsed.count;
-    if (parsed.count === 0 || start >= parsed.total) return { alerts: out, seen };
+    entries += parsed.count;
+    if (parsed.count === 0 || start >= parsed.total) {
+      const ids = new Set(seen.map((e) => e.id)).size;
+      return { alerts: out, seen, complete: ids > 0 && ids === entries && ids >= parsed.total };
+    }
   }
   console.error('park-closures-sweep: a chunk ran past its page cap', { parks: codes.length });
   return null;
