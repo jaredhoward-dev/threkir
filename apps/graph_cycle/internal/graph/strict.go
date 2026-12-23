@@ -357,11 +357,14 @@ func (g *Graph) searchStrict(ctx context.Context, startLat, startLng, targetM fl
 
 	candidates = g.shorterCandidates(diagnosis, src, targetM, network, candidates)
 	candidates = g.finerCandidates(diagnosis, src, targetM, network, candidates)
-	if strict, ok := g.serveStrict(candidates, targetM); ok {
-		strict.QuietNetwork = network
-		return strict
-	}
+	// A loop too long only by its mid-street turn-around fits once that is cut.
 	trimmed := g.withoutUTurns(candidates)
+	for _, found := range [][]*Loop{candidates, trimmed} {
+		if strict, ok := g.serveStrict(found, targetM); ok {
+			strict.QuietNetwork = network
+			return strict
+		}
+	}
 	fits, short := g.padLoops(diagnosis, trimmed, targetM)
 	if fits != nil {
 		fits.Loop.share = g.preferredShare(fits.Loop, PrefQuietStrict)
