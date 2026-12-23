@@ -52,6 +52,24 @@ test('a routine delete that removed no row is a failure, not a success', () => {
 	assert.match(page, /\{#if isOwner \|\| viewerRunsClub\}\s*<button[^>]*?\n[^}]*confirmingDelete = true/);
 });
 
+test('every delete the trash can take goes through deleteItem (§ 3225)', () => {
+	const direct = [
+		...data.matchAll(/\.from\((?:TABLES\.|')(food_log|gym_workouts|gym_routines|session_plans)'?\)\s*\.delete\(\)/g),
+	].map((m) => m[1]);
+	// The second session_plans one clears the empty plan a failed create left.
+	assert.deepEqual(direct.sort(), ['food_log', 'gym_routines', 'gym_workouts', 'session_plans', 'session_plans']);
+	for (const [fn, kind] of [
+		['deleteFoodEntry', 'food'],
+		['deleteGymWorkout', 'gym_workout'],
+		['deleteGymRoutine', 'gym_routine'],
+		['deleteSessionPlan', 'session_plan'],
+	]) {
+		assert.match(fnBody(data, `export async function ${fn}(`), new RegExp(`return deleteItem\\('${kind}', id, `), fn);
+	}
+	const routine = readFileSync(resolve('src/routes/gym/routines/[id]/+page.svelte'), 'utf-8');
+	assert.match(routine, /mine=\{isOwner\}/, "a club admin's trash cannot take another member's routine");
+});
+
 test('a gym routine edit is saved in one transaction, over the version the editor opened (§ 3161)', () => {
 	const update = fnBody(data, 'export async function updateGymRoutine(');
 	assert.match(update, /\.rpc\('save_gym_routine', \{/);

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LEVEL_COPY, TRAINING_READ } from './oauth/consent.ts';
 import { guide } from './help/guides/connect-claude.ts';
+import { guide as dataGuide } from './help/guides/your-data-and-privacy.ts';
 import { translatableStrings } from './help/translate.ts';
 import { SUPPORTED_LOCALES, type Locale } from './i18n/locale.ts';
 
@@ -38,7 +39,7 @@ const ABILITIES = {
 	gear: null,
 	levels: 'connected_app_levels',
 	editOwn: null,
-	trash: null,
+	trash: 'recently_deleted',
 } as const satisfies Record<string, string | null>;
 type Ability = keyof typeof ABILITIES;
 
@@ -81,6 +82,8 @@ const HELP_LINES: Record<string, Ability> = {
 	's3.b0': 'editOwn',
 	's3.b1.i0': 'levels',
 };
+
+const DATA_GUIDE_TRASH = 's3.b0';
 
 const PRIVACY_BLOCKS: Record<string, Ability> = {
 	'ai-connector-run-notes': 'runNotes',
@@ -203,6 +206,17 @@ test('the help guide says the same of each new ability, in every language', asyn
 		for (const [path, ability] of Object.entries(HELP_LINES)) {
 			if (isOff(ability)) assert.match(strings.get(path) ?? '', APP_CONDITION[locale], `${locale} ${path}`);
 		}
+	}
+});
+
+test('the data guide says Recently deleted waits for its switch, in every language', async () => {
+	for (const locale of SUPPORTED_LOCALES) {
+		const text = locale === 'en'
+			? dataGuide
+			: (await import(`./help/translations/${locale}/your-data-and-privacy.ts`)).translation;
+		const said = new Map(translatableStrings(text)).get(DATA_GUIDE_TRASH) ?? '';
+		assert.match(said, /28/, `${locale} ${DATA_GUIDE_TRASH}`);
+		if (isOff('trash')) assert.match(said, APP_CONDITION[locale], `${locale} ${DATA_GUIDE_TRASH}`);
 	}
 });
 

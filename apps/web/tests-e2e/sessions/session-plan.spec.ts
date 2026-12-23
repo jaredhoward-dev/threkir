@@ -60,31 +60,27 @@ test.describe('/sessions — session plan build, read, attach', () => {
 			timeout: 10_000
 		});
 
-		// Force the DELETE to fail.
-		await page.route('**/rest/v1/session_plans*', async (route) => {
-			if (route.request().method() === 'DELETE') {
-				await route.fulfill({
-					status: 500,
-					contentType: 'application/json',
-					body: JSON.stringify({ message: 'simulated delete failure' })
-				});
-			} else {
-				await route.continue();
-			}
-		});
+		// Force the delete, a move to the trash, to fail.
+		await page.route('**/rest/v1/rpc/move_to_trash', (route) =>
+			route.fulfill({
+				status: 500,
+				contentType: 'application/json',
+				body: JSON.stringify({ message: 'simulated delete failure' })
+			})
+		);
 
 		await page.getByTestId('session-actions-trigger').click();
 		await page.getByTestId('session-delete').click();
-		const dialog = page.locator('.modal', { hasText: 'Delete' });
+		const dialog = page.getByTestId('session-delete-dialog');
 		await expect(dialog).toBeVisible({ timeout: 10_000 });
-		await dialog.getByRole('button', { name: 'Delete' }).click();
+		await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
 
 		// Error toast surfaces; we stay on the session-detail page (not /sessions).
 		await expect(page.locator('.toast.toast-error')).toContainText("Couldn't delete", {
 			timeout: 10_000
 		});
 		await expect(page).toHaveURL(new RegExp(`/sessions/${planId}`));
-		await page.unroute('**/rest/v1/session_plans*');
+		await page.unroute('**/rest/v1/rpc/move_to_trash');
 	});
 
 	test('the list has a back link to /gym (its only nav parent)', async ({ page }) => {

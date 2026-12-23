@@ -319,6 +319,8 @@ import {
 	FEED_FOLLOWEE_CHUNK
 } from '../social/feed_merge';
 import { deleteRunsBounded } from './bulk_delete';
+import { deleteItem } from '../settings/recently_deleted_api';
+import type { DeleteChoice, DeleteOutcome } from '../settings/recently_deleted';
 import {
 	assignCompetitionRanks,
 	type SegmentAgeBand,
@@ -15102,11 +15104,17 @@ export async function setGymWorkoutPublic(id: string, isPublic: boolean): Promis
 	if (error) throw dbError(error);
 }
 
-/// Deletes the workout; gym_sets cascade via the FK (migration 20261204_001).
-export async function deleteGymWorkout(id: string): Promise<void> {
+/// Deletes the workout with its sets, to the trash when it is on (decisions
+/// § 3225).
+export async function deleteGymWorkout(
+	id: string,
+	choice: DeleteChoice = 'unasked',
+): Promise<DeleteOutcome> {
 	markListsStale('history');
-	const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
-	if (error) throw dbError(error);
+	return deleteItem('gym_workout', id, choice, async () => {
+		const { error } = await supabase.from(TABLES.gym_workouts).delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 // --- Gym routines (gym_programming.md slice P1) ---
@@ -15498,16 +15506,19 @@ export async function updateGymRoutine(
 
 /// Deletes a routine; exercises + sets cascade via FK (migration 20270101_001).
 /// Logged gym_workouts are untouched (the plan→log link is a metadata string,
-/// not an FK).
-export async function deleteGymRoutine(id: string): Promise<void> {
-	// Row security answers a delete it refuses with success and no rows.
-	const { data, error } = await supabase
-		.from(TABLES.gym_routines)
-		.delete()
-		.eq('id', id)
-		.select('id');
-	if (error) throw dbError(error);
-	if (data.length === 0) throw new Error('delete_gym_routine_refused');
+/// not an FK). Only the author's own trash can take it, so a club admin
+/// deleting another member's template passes `for_good` (decisions § 3225).
+export async function deleteGymRoutine(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	return deleteItem('gym_routine', id, choice, async () => {
+		// Row security answers a delete it refuses with success and no rows.
+		const { data, error } = await supabase
+			.from(TABLES.gym_routines)
+			.delete()
+			.eq('id', id)
+			.select('id');
+		if (error) throw dbError(error);
+		if (data.length === 0) throw new Error('delete_gym_routine_refused');
+	});
 }
 
 // --- Nutrition: food_log + body_metrics (Phase 4 multi-modal) ---
@@ -15718,10 +15729,12 @@ export async function updateFoodEntry(
 	if (data.length === 0) throw new Error('food entry not found');
 }
 
-export async function deleteFoodEntry(id: string): Promise<void> {
+export async function deleteFoodEntry(id: string): Promise<DeleteOutcome> {
 	markListsStale('history');
-	const { error } = await supabase.from(TABLES.food_log).delete().eq('id', id);
-	if (error) throw dbError(error);
+	return deleteItem('food', id, 'unasked', async () => {
+		const { error } = await supabase.from(TABLES.food_log).delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 // --- Meal templates: saved meals logged with one tap (multi_modal.md) ---
@@ -16557,9 +16570,11 @@ export async function createSessionPlan(input: SessionPlanInput): Promise<string
 	return data.id;
 }
 
-export async function deleteSessionPlan(id: string): Promise<void> {
-	const { error } = await supabase.from('session_plans').delete().eq('id', id);
-	if (error) throw dbError(error);
+export async function deleteSessionPlan(id: string, choice: DeleteChoice): Promise<DeleteOutcome> {
+	return deleteItem('session_plan', id, choice, async () => {
+		const { error } = await supabase.from('session_plans').delete().eq('id', id);
+		if (error) throw dbError(error);
+	});
 }
 
 /** Flip a session plan's public visibility (owner-only via RLS). A public plan

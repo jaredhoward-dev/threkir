@@ -30,6 +30,7 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import SessionRunner, {
 		type RunnerProgress,
@@ -209,22 +210,6 @@
 			testid: 'session-delete'
 		}
 	]);
-
-	let deleting = $state(false);
-	async function doDelete() {
-		if (deleting) return;
-		deleting = true;
-		try {
-			await deleteSessionPlan(planId);
-			confirmDelete = false;
-			await goto('/sessions');
-		} catch (e) {
-			console.error('deleteSessionPlan failed', e);
-			showToast(t('session.deleteFailed'), 'error');
-		} finally {
-			deleting = false;
-		}
-	}
 
 	function onUpdated() {
 		showEdit = false;
@@ -833,13 +818,17 @@
 	data-testid="session-share-confirm-dialog"
 />
 
-<ConfirmDialog
-	open={confirmDelete}
+<DeleteItemDialog
+	bind:open={confirmDelete}
+	kind="session_plan"
+	name={plan?.title}
 	title={t('session.delete')}
 	message={t('session.deleteConfirm')}
 	confirmLabel={t('session.delete')}
-	onconfirm={doDelete}
-	oncancel={() => (confirmDelete = false)}
+	failed={t('session.deleteFailed')}
+	remove={(choice) => deleteSessionPlan(planId, choice)}
+	ondeleted={() => goto('/sessions')}
+	data-testid="session-delete-dialog"
 />
 
 <style>

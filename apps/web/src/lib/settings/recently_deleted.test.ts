@@ -16,6 +16,8 @@ import {
 	isRecentlyDeletedOff,
 	parseRestoreResult,
 	rowAfterRemoval,
+	runDelete,
+	type DeleteChoice,
 	type DeletedItemRow,
 } from './recently_deleted';
 
@@ -106,11 +108,13 @@ test('focus goes to the row that takes the removed one’s place, else the one b
 test('the copy gives the period the database keeps', () => {
 	const days = MIGRATION.match(/deleted_item_lifetime\(\)[\s\S]*?interval '(\d+) days'/)?.[1];
 	assert.ok(days);
-	assert.match(en['recentlyDeleted.emptyBody'], new RegExp(`\\b${days} days\\b`));
+	for (const key of ['recentlyDeleted.emptyBody', 'recentlyDeleted.choice', 'recentlyDeleted.moved'] as const) {
+		assert.match(en[key], new RegExp(`\\b${days} days\\b`), key);
+	}
 	for (const key of Object.values(DELETED_ITEM_KIND_KEYS)) assert.ok(en[key]);
 });
 
-test('the only way in is the Account row, and it stays hidden until the switch is known to be on', () => {
+test('the only standing way in is the Account row, and it stays hidden until the switch is known to be on', () => {
 	const account = readFileSync(resolve('src/routes/settings/account/+page.svelte'), 'utf8');
 	assert.match(account, /let deletedEnabled = \$state\(false\);/);
 	const template = account.slice(account.lastIndexOf('</script>'));
@@ -120,4 +124,71 @@ test('the only way in is the Account row, and it stays hidden until the switch i
 	for (const file of ['src/routes/settings/+layout.svelte', 'src/lib/settings/settings_search.ts']) {
 		assert.doesNotMatch(readFileSync(resolve(file), 'utf8'), /account\/deleted/, file);
 	}
+});
+
+const OFF = { code: '0A000' };
+const BROKEN = { code: '57014' };
+
+/// Runs one delete and lists what was called, in order.
+async function deleteWith(
+	choice: DeleteChoice,
+	answers: { move?: unknown; eraseCopy?: unknown; remove?: unknown },
+): Promise<{ calls: string[]; outcome?: string; error?: unknown }> {
+	const calls: string[] = [];
+	const step = (name: 'move' | 'eraseCopy' | 'remove') => async () => {
+		calls.push(name);
+		const answer = answers[name];
+		if (typeof answer === 'object' && answer !== null) throw answer;
+		return answer as never;
+	};
+	try {
+		const outcome = await runDelete(choice, {
+			move: step('move'),
+			eraseCopy: step('eraseCopy'),
+			remove: step('remove'),
+		});
+		return { calls, outcome };
+	} catch (error) {
+		return { calls, error };
+	}
+}
+
+test('while the trash is on, a delete goes there and removes nothing itself', async () => {
+	for (const choice of ['restorable', 'unasked'] as const) {
+		assert.deepEqual(await deleteWith(choice, { move: 'moved' }), { calls: ['move'], outcome: 'trashed' });
+		assert.deepEqual(await deleteWith(choice, { move: 'not_found' }), { calls: ['move'], outcome: 'deleted' });
+	}
+});
+
+test('while it is off, a delete nobody promised a restore for is the permanent one', async () => {
+	assert.deepEqual(await deleteWith('unasked', { move: OFF }), { calls: ['move', 'remove'], outcome: 'deleted' });
+});
+
+test('a restore that was promised is never swapped for a permanent delete', async () => {
+	assert.deepEqual(await deleteWith('restorable', { move: OFF }), { calls: ['move'], error: OFF });
+});
+
+test('a move that fails, or answers something unknown, deletes nothing', async () => {
+	for (const choice of ['restorable', 'unasked'] as const) {
+		assert.deepEqual(await deleteWith(choice, { move: BROKEN }), { calls: ['move'], error: BROKEN });
+		for (const move of ['later', undefined]) {
+			const { calls, error } = await deleteWith(choice, { move });
+			assert.deepEqual(calls, ['move']);
+			assert.ok(error instanceof Error);
+		}
+	}
+});
+
+test('delete for good clears an older copy from the trash first, then the item', async () => {
+	for (const eraseCopy of [true, false, OFF]) {
+		assert.deepEqual(await deleteWith('for_good', { eraseCopy }), {
+			calls: ['eraseCopy', 'remove'],
+			outcome: 'deleted',
+		});
+	}
+	assert.deepEqual(await deleteWith('for_good', { eraseCopy: BROKEN }), { calls: ['eraseCopy'], error: BROKEN });
+	assert.deepEqual(await deleteWith('for_good', { eraseCopy: false, remove: BROKEN }), {
+		calls: ['eraseCopy', 'remove'],
+		error: BROKEN,
+	});
 });

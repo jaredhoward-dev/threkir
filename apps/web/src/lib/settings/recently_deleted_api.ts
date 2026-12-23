@@ -10,18 +10,22 @@ import {
 	deletedItemsPage,
 	isRecentlyDeletedOff,
 	parseRestoreResult,
+	runDelete,
+	type DeleteChoice,
 	type DeletedItem,
+	type DeletedItemKind,
 	type DeletedItemsPage,
+	type DeleteOutcome,
 	type RestoreResult,
 } from './recently_deleted';
 
 let known: { uid: string; on: Promise<boolean> } | null = null;
 
-/// Whether to offer Recently deleted to this runner. The switch has no reader
-/// of its own, so this asks the list for one row, which answers the question
-/// and can never disagree with what the page itself will be told. Off on any
-/// failure, and only a definite answer is kept.
-export async function recentlyDeletedEnabled(): Promise<boolean> {
+/// Whether the trash is on for this runner. The switch has no reader of its
+/// own, so this asks the list for one row, which answers the question and can
+/// never disagree with what the page itself will be told. Throws when there is
+/// no definite answer, which is not kept.
+export async function trashIsOn(): Promise<boolean> {
 	await auth.ready();
 	const uid = auth.user?.id;
 	if (!uid) return false;
@@ -29,15 +33,39 @@ export async function recentlyDeletedEnabled(): Promise<boolean> {
 	return known.on;
 }
 
+/// Whether to offer Recently deleted to this runner: off on any failure.
+export async function recentlyDeletedEnabled(): Promise<boolean> {
+	return trashIsOn().catch(() => false);
+}
+
 async function probe(): Promise<boolean> {
 	try {
 		const { error } = await supabase.rpc('list_deleted_items', { p_limit: 1 }, { get: true });
-		if (!error) return true;
-		if (!isRecentlyDeletedOff(error)) known = null;
-	} catch {
+		if (error && !isRecentlyDeletedOff(error)) throw dbError(error);
+		return !error;
+	} catch (e) {
 		known = null;
+		throw e;
 	}
-	return false;
+}
+
+/// Deletes an item the trash can keep. `remove` is the permanent delete.
+export async function deleteItem(
+	kind: DeletedItemKind,
+	id: string,
+	choice: DeleteChoice,
+	remove: () => Promise<void>,
+): Promise<DeleteOutcome> {
+	return runDelete(choice, {
+		move: async () => {
+			const { data, error } = await supabase.rpc('move_to_trash', { p_kind: kind, p_id: id });
+			if (!error) return data;
+			if (isRecentlyDeletedOff(error)) known = null;
+			throw dbError(error);
+		},
+		eraseCopy: () => deleteForGood({ kind, id }),
+		remove,
+	});
 }
 
 /// One page of the runner's deleted items, newest first.
@@ -63,7 +91,7 @@ export async function restoreDeletedItem(item: DeletedItem): Promise<RestoreResu
 }
 
 /// False when the item was no longer there to delete.
-export async function deleteForGood(item: DeletedItem): Promise<boolean> {
+export async function deleteForGood(item: Pick<DeletedItem, 'kind' | 'id'>): Promise<boolean> {
 	const { data, error } = await supabase.rpc('delete_for_good', { p_kind: item.kind, p_id: item.id });
 	if (error) throw dbError(error);
 	return data === true;

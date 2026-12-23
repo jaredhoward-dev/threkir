@@ -21,6 +21,8 @@
 	import RestTimer from './RestTimer.svelte';
 	import Modal from './Modal.svelte';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { toastMovedToTrash } from '#lib/settings/moved_to_trash_toast.ts';
+	import { showToast } from '#lib/stores/toast.svelte.ts';
 
 	interface Props {
 		routine: Pick<GymRoutineSummary, 'id' | 'title'>;
@@ -302,9 +304,10 @@
 		draftId = null;
 		if (id) {
 			try {
-				await deleteGymWorkout(id);
+				if ((await deleteGymWorkout(id)) === 'trashed') toastMovedToTrash('gym_workout', routine.title);
 			} catch (e) {
 				console.error('gym session draft discard failed', e);
+				showToast(t('gym.deleteFailed'), 'error');
 			}
 		}
 		await departTo(target);

@@ -86,7 +86,7 @@ export const guide: Guide = {
 					items: [
 						'Only once Threkir switches it on, you choose a level for each app: read only; add; or add, edit and delete. If Threkir then switches on something that a connected app\'s consent screen did not list, it stays off for that app until you connect it again or allow it.',
 						'Threkir asks you before each of these changes, in the chat or in Threkir. If you do not answer, nothing changes.',
-						'What the app deletes stays in Recently deleted for 28 days. You can restore it, or delete it for good at any time.',
+						'What the app deletes stays in **Recently deleted**, under **Account** in Settings, for 28 days. You can restore it, or delete it for good at any time. See [[guide:your-data-and-privacy|Your data and privacy]].',
 						'Activities from Apple Health, Health Connect, Strava and Garmin stay as they are. So do the distance and time of a run you recorded.',
 						'With the last level it can also change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan, units, first day of the week and default activity.',
 					],

@@ -67,6 +67,32 @@ export const translation: GuideTranslation = {
 			],
 		},
 		{
+			heading: 'Etwas Gelöschtes wiederherstellen',
+			blocks: [
+				{
+					type: 'p',
+					text: 'Erst wenn Threkir es freischaltet: Ein Ernährungseintrag, ein Gym-Workout, eine Gym-Routine oder ein Session-Plan, den du löschst, kommt unter **Zuletzt gelöscht** und bleibt dort 28 Tage. Danach wird er endgültig gelöscht. Solange es nicht freigeschaltet ist, ist alles, was du löschst, sofort endgültig weg.',
+				},
+				{
+					type: 'steps',
+					items: [
+						'Öffne im Web in den Einstellungen **Konto** und dann **Zuletzt gelöscht** unter **Deine Daten**. In der Handy-App findest du es unter **Konto** im Tab **Du**.',
+						'Wähle **Wiederherstellen**, um etwas zurückzuholen. Die Seite zeigt, wie viel Zeit jeweils noch bleibt.',
+						'Um etwas früher zu entfernen, wähle **Endgültig löschen** und bestätige. Im Web kannst du **Endgültig löschen** auch direkt wählen, wenn du ein Gym-Workout, eine Gym-Routine oder einen Session-Plan löschst.',
+					],
+				},
+				{
+					type: 'p',
+					text: 'Wenn ein Club-Kurs eine Gym-Routine oder einen Session-Plan verwendet, den du löschst, verliert der Kurs ihn sofort. Beim Wiederherstellen kommt er nur zurück in den Kurs, wenn du den Kurs noch organisierst und seitdem nichts anderes angehängt wurde.',
+				},
+				{
+					type: 'note',
+					tone: 'caution',
+					text: 'Läufe kommen noch nicht unter „Zuletzt gelöscht“. Ein Lauf, den du löschst, ist endgültig weg.',
+				},
+			],
+		},
+		{
 			heading: 'Dein Konto löschen',
 			blocks: [
 				{
@@ -111,11 +137,18 @@ export const translation: GuideTranslation = {
 		's2.b1.i1': '6e5ab8a2a6e18194',
 		's2.b1.i2': 'ae5734791b24714c',
 		's2.b1.i3': 'b4f249757f7867a1',
-		's3.heading': '7ab60595358e5d64',
-		's3.b0.i0': '1ff19ec591d3e32c',
-		's3.b0.i1': '4875a916b34863e4',
-		's3.b0.i2': '830592d994cabb71',
-		's3.b1': '681b3186030b78d0',
-		's3.b2': '4abf7820527a0449',
+		's3.heading': '5aeffd23fd4ffca9',
+		's3.b0': 'ac7c69d18fac45ac',
+		's3.b1.i0': '2ad6ac4e40c012a8',
+		's3.b1.i1': 'ee2da43722923b58',
+		's3.b1.i2': '2090bc38fc3836e6',
+		's3.b2': '744d7f36954d98c9',
+		's3.b3': 'b17cfd7bbbbdac8a',
+		's4.heading': '7ab60595358e5d64',
+		's4.b0.i0': '1ff19ec591d3e32c',
+		's4.b0.i1': '4875a916b34863e4',
+		's4.b0.i2': '830592d994cabb71',
+		's4.b1': '681b3186030b78d0',
+		's4.b2': '4abf7820527a0449',
 	},
 };

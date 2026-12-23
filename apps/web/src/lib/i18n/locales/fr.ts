@@ -2270,6 +2270,8 @@ export const messages = {
 	"recentlyDeleted.loadFailed": "Impossible de charger vos éléments supprimés récemment.",
 	"recentlyDeleted.loadMoreFailed": "Impossible d'en charger plus.",
 	"recentlyDeleted.off": "Supprimés récemment n'est pas disponible pour le moment.",
+	"recentlyDeleted.choice": "L'élément va dans Supprimés récemment, où vous pouvez le restaurer pendant 28 jours. « Supprimer définitivement » l'efface tout de suite, et vous ne pourrez plus le récupérer.",
+	"recentlyDeleted.moved": "Supprimé : {name}. Vous pouvez restaurer cet élément pendant 28 jours.",
 	"settingsAccount.dataExportHeading": "Exportation des données",
 	"settingsAccount.coachConsentHeading": "Consentement aux fonctionnalités d'IA",
 	"settingsAccount.coachConsentActive": "Vous avez consenti à ce que les fonctionnalités d'IA de Threkir utilisent vos données. Vous pouvez le retirer à tout moment — le Coach et l'assistant d'itinéraires cessent de fonctionner jusqu'à ce que vous consentiez à nouveau.",
@@ -7263,7 +7265,7 @@ export const messages = {
 	"session.menu.share": "Copiez un lien qui ouvre ce plan.",
 	"session.menu.makePublic": "Toute personne ayant le lien peut le voir.",
 	"session.menu.makePrivate": "Vous seul pouvez le voir.",
-	"session.menu.delete": "Supprimez ce plan définitivement.",
+	"session.menu.delete": "Supprimez ce plan.",
 
 	// Live guided gym session runner (gym_programming.md slice P3)
 	"gym.session.title": "Séance guidée",

@@ -2270,6 +2270,8 @@ export const messages = {
 	"recentlyDeleted.loadFailed": "Deine zuletzt gelöschten Einträge konnten nicht geladen werden.",
 	"recentlyDeleted.loadMoreFailed": "Weitere Einträge konnten nicht geladen werden.",
 	"recentlyDeleted.off": "„Zuletzt gelöscht“ ist gerade nicht verfügbar.",
+	"recentlyDeleted.choice": "Es kommt unter „Zuletzt gelöscht“, wo du es 28 Tage lang wiederherstellen kannst. „Endgültig löschen“ entfernt es sofort, und du kannst es nicht mehr zurückholen.",
+	"recentlyDeleted.moved": "{name} ist gelöscht. Du kannst es 28 Tage lang wiederherstellen.",
 	"settingsAccount.dataExportHeading": "Datenexport",
 	"settingsAccount.coachConsentHeading": "Einwilligung in KI-Funktionen",
 	"settingsAccount.coachConsentActive": "Du hast eingewilligt, dass die KI-Funktionen von Threkir deine Daten verwenden dürfen. Du kannst jederzeit widerrufen — Coach und KI-Routenassistent funktionieren dann erst wieder nach einer erneuten Einwilligung.",
@@ -7263,7 +7265,7 @@ export const messages = {
 	"session.menu.share": "Einen Link kopieren, der diesen Plan öffnet.",
 	"session.menu.makePublic": "Alle mit dem Link können ihn sehen.",
 	"session.menu.makePrivate": "Nur du kannst ihn sehen.",
-	"session.menu.delete": "Diesen Plan endgültig löschen.",
+	"session.menu.delete": "Diesen Plan löschen.",
 
 	// Live guided gym session runner (gym_programming.md slice P3)
 	"gym.session.title": "Geführte Einheit",

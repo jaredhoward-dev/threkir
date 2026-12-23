@@ -93,7 +93,7 @@
             "items": [
               "Only once Threkir switches it on, you choose a level for each app: read only; add; or add, edit and delete. If Threkir then switches on something that a connected app's consent screen did not list, it stays off for that app until you connect it again or allow it.",
               "Threkir asks you before each of these changes, in the chat or in Threkir. If you do not answer, nothing changes.",
-              "What the app deletes stays in Recently deleted for 28 days. You can restore it, or delete it for good at any time.",
+              "What the app deletes stays in **Recently deleted**, under **Account** in Settings, for 28 days. You can restore it, or delete it for good at any time. See [[guide:your-data-and-privacy|Your data and privacy]].",
               "Activities from Apple Health, Health Connect, Strava and Garmin stay as they are. So do the distance and time of a run you recorded.",
               "With the last level it can also change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan, units, first day of the week and default activity."
             ]
@@ -591,6 +591,32 @@
               "**Other formats** has the older choices: a backup made on your device, your runs as JSON on the web, and the GPX files on their own. Free accounts can ask our server for a download twice an hour, Pro accounts eight times.",
               "To bring a copy back, open **Import runs** under **Your data** and choose **Restore a copy**."
             ]
+          }
+        ]
+      },
+      {
+        "heading": "Restore something you deleted",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Only once Threkir switches it on: a food entry, gym workout, gym routine or session plan you delete goes to **Recently deleted** and stays there for 28 days. After that it is deleted for good. While it is not switched on, anything you delete is gone for good straight away."
+          },
+          {
+            "type": "steps",
+            "items": [
+              "On the web, open **Account** in Settings, then **Recently deleted** under **Your data**. In the phone app, it is under **Account** in the **You** tab.",
+              "Select **Restore** to put an item back. The page shows how long each item has left.",
+              "To remove an item sooner, select **Delete for good** and confirm. On the web, you can also choose **Delete for good** when you delete a gym workout, gym routine or session plan."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "If a club class uses a gym routine or session plan you delete, the class loses it straight away. Restoring puts it back on the class only if you still organise the class and nothing else was attached to it since."
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Runs do not go to Recently deleted yet. A run you delete is gone for good."
           }
         ]
       },

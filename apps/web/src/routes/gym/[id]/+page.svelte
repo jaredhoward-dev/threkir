@@ -37,6 +37,7 @@
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import RoutineEditor from '#lib/components/RoutineEditor.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import DeleteItemDialog from '#lib/components/DeleteItemDialog.svelte';
 	import GymWorkoutReview from '#lib/components/GymWorkoutReview.svelte';
 	import type { NextTargetHint } from '#lib/gym/gym_session_types.ts';
 	import { reviewFromMetadata } from '#lib/gym/gym_workout_review.ts';
@@ -349,18 +350,6 @@
 			shareBusy = false;
 		}
 	}
-
-	async function doDelete() {
-		confirmingDelete = false;
-		try {
-			await deleteGymWorkout(id);
-			showToast(t('gym.deleted'), 'success');
-			goto('/gym');
-		} catch (e) {
-			console.error('delete gym workout failed', e);
-			showToast(t('gym.deleteFailed'), 'error');
-		}
-	}
 </script>
 
 <svelte:head>
@@ -596,14 +585,18 @@
 	data-testid="gym-share-confirm-dialog"
 />
 
-<ConfirmDialog
-	open={confirmingDelete}
+<DeleteItemDialog
+	bind:open={confirmingDelete}
+	kind="gym_workout"
+	name={data?.workout.title}
 	title={t('gym.deleteConfirm.title')}
 	message={t('gym.deleteConfirm.body')}
 	confirmLabel={t('gym.delete')}
-	danger
-	onconfirm={doDelete}
-	oncancel={() => (confirmingDelete = false)}
+	failed={t('gym.deleteFailed')}
+	deleted={t('gym.deleted')}
+	remove={(choice) => deleteGymWorkout(id, choice)}
+	ondeleted={() => goto('/gym')}
+	data-testid="gym-delete-dialog"
 />
 
 <style>
