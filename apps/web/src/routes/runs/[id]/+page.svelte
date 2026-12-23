@@ -3435,6 +3435,7 @@
 	.not-found h1 { color: var(--color-text); margin: 0; }
 
 	.other-run {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-lg);
@@ -3813,6 +3814,8 @@
 	}
 
 	.stats-panel {
+		/* Holds the panel's hidden text: unpositioned, it lengthens the page. */
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		padding: var(--space-xl);

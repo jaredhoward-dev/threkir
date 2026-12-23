@@ -24,9 +24,10 @@ import 'worst_case_layout.dart';
 ///   exercise = round(1.036 * 70 * 10)           = 725
 ///   total    = 2560 + 725                       = 3285
 class _MetricsApi extends ApiClient {
-  _MetricsApi({this.runDistanceM = 10000});
+  _MetricsApi({this.runDistanceM = 10000, this.failActivities = false});
 
   final double runDistanceM;
+  bool failActivities;
   int profileCalls = 0;
 
   @override
@@ -53,14 +54,20 @@ class _MetricsApi extends ApiClient {
   Future<double?> fetchLatestBodyWeightKg() async => 70.0;
 
   @override
-  Future<List<ActivityRow>> fetchActivities({int limit = 100}) async => [
-        ActivityRow(
-          id: 'r1',
-          kind: ActivityRow.kindRun,
-          startedAt: DateTime.now(),
-          summary: <String, dynamic>{'distance_m': runDistanceM},
-        ),
-      ];
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    if (failActivities) throw StateError('timeline read failed');
+    return [
+      ActivityRow(
+        id: 'r1',
+        kind: ActivityRow.kindRun,
+        startedAt: DateTime.now(),
+        summary: <String, dynamic>{'distance_m': runDistanceM},
+      ),
+    ];
+  }
 
   @override
   Future<List<FoodLogRow>> fetchFoodLog({
@@ -91,7 +98,10 @@ class _ConsentWithheldApi extends ApiClient {
   Future<double?> fetchLatestBodyWeightKg() async => null;
 
   @override
-  Future<List<ActivityRow>> fetchActivities({int limit = 100}) async => const [];
+  Future<List<ActivityRow>> fetchActivitiesBetween({
+    required DateTime from,
+    required DateTime to,
+  }) async => const [];
 
   @override
   Future<List<FoodLogRow>> fetchFoodLog({
@@ -216,6 +226,39 @@ void main() {
       expect(find.text('126 g'), findsOneWidget);
       expect(find.text('110 g'), findsOneWidget);
       expect(find.text('448 g'), findsOneWidget);
+    });
+
+    worstCaseTestWidgets('Nutrition targets without workouts',
+        (tester, locale) async {
+      await tester.pumpWidget(worstCaseApp(
+        locale: locale,
+        home: NutritionTargetsScreen(
+            api: _MetricsApi(failActivities: true), settingsSync: null),
+      ));
+      await _settle(tester);
+      await walkScrollable(tester, primaryScrollable(),
+          'Nutrition targets without workouts');
+    });
+
+    testWidgets("a goal missing today's workouts says so, and Retry adds them",
+        (tester) async {
+      final api = _MetricsApi(failActivities: true);
+      await tester.pumpWidget(_app(NutritionTargetsScreen(
+        api: api,
+        settingsSync: null,
+      )));
+      await _settle(tester);
+
+      final missing = find.text("Couldn't load this day's workouts. "
+          "Your calorie and water goals don't count them.");
+      expect(missing, findsOneWidget);
+      expect(find.text('3285 kcal'), findsNothing);
+
+      api.failActivities = false;
+      await tester.tap(find.text('Retry'));
+      await _settle(tester);
+      expect(missing, findsNothing);
+      expect(find.text('3285 kcal'), findsOneWidget);
     });
 
     testWidgets('the exercise row is absent when nothing was logged today',
@@ -371,12 +414,12 @@ void main() {
     });
   });
 
-  group('the Nutrition rings card reaches Targets', () {
+  group('the Nutrition summary reaches Targets', () {
     testWidgets('with targets on file — not only from the empty state',
         (tester) async {
-      // The regression this pins: the only route off the rings card used to be
+      // The regression this pins: the only route off the summary used to be
       // the untargeted state's "Add body metrics" CTA, so the runner whose
-      // targets existed had no way to the number the rings measure against.
+      // targets existed had no way to the number the day is measured against.
       final f = await _foodStore('reachable_');
       try {
         await tester.pumpWidget(_app(NutritionScreen(
@@ -384,6 +427,8 @@ void main() {
           store: f.store,
         )));
         await _settle(tester);
+        await tester.tap(find.byKey(const Key('nutritionSummaryToggle')));
+        await tester.pump();
         expect(find.text('Add body metrics'), findsNothing);
 
         await tester.tap(find.text('Targets'));
@@ -404,6 +449,8 @@ void main() {
           store: f.store,
         )));
         await _settle(tester);
+        await tester.tap(find.byKey(const Key('nutritionSummaryToggle')));
+        await tester.pump();
         expect(find.text('Targets'), findsOneWidget);
       } finally {
         f.dir.deleteSync(recursive: true);
@@ -416,16 +463,21 @@ void main() {
         .readAsStringSync();
     final day = File('lib/screens/nutrition_screen.dart').readAsStringSync();
 
-    test('the rings card links the peer with no data gate around it', () {
-      final block = day.substring(day.indexOf('onPressed: _openTargets'));
-      expect(block.contains('nutritionTargetsLink'), isTrue);
+    test('the summary links the peer with no data gate around it', () {
+      expect(day, contains('onOpenTargets: _openTargets,'));
+      final card = File('lib/widgets/nutrition_summary_card.dart')
+          .readAsStringSync();
+      final link = card.indexOf('onPressed: onOpenTargets');
+      expect(link, isNonNegative);
+      expect(card.substring(link), contains('nutritionTargetsLink'));
       // A gate here would hide the peer from exactly the runner with no
       // targets yet — the one who needs it.
-      final entry = day.substring(
-        day.indexOf('Align(', day.indexOf('nutritionAddBodyMetrics')),
-        day.indexOf('onPressed: _openTargets'),
-      );
-      expect(entry.contains('if ('), isFalse);
+      final align = card.lastIndexOf('Align(', link);
+      expect(align, isNonNegative);
+      final before = card.substring(0, align).trimRight();
+      expect(before, endsWith('),'),
+          reason: 'the link follows a widget, not a condition');
+      expect(card.substring(align, link), isNot(contains('if (')));
     });
 
     test('the peer is not a second Art 9 entry point', () {

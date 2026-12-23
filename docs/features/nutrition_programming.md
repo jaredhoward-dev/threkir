@@ -386,7 +386,7 @@ Flutter (byte-identical twin) mirrors the web surfaces, strictly **downstream of
 
 | New / extended | Mirrors web | Notes |
 |---|---|---|
-| `screens/nutrition_screen.dart` (extend) | `/nutrition` | Add a Plans section that self-hides at zero plans; seed rings from prescribed targets when an assignment is active; show the adherence pill. |
+| `screens/nutrition_screen.dart` (extend) | `/nutrition` | Add a Plans section that self-hides at zero plans; seed the summary and the day bars from prescribed targets when an assignment is active; show the adherence pill. The page is food first (decisions § 3169), so the section goes below the meals or in the add form, never above them. |
 | `screens/nutrition_plan_detail_screen.dart` (new) | `/nutrition/plans/[id]` | Prescribed targets + optional meals; primary **Follow** (self-assign); edit/duplicate/delete behind `ConfirmDialog`. |
 | `widgets/meal_plan_editor_sheet.dart` (new) | `MealPlanEditor` | Reuse `nutrition_log_sheet.dart`'s Open-Food-Facts search for prescribed meals; target fields, goal phase, training override, progression selector. |
 | `widgets/nutrition_adherence_panel.dart` (new) | `NutritionAdherencePanel` | Per-macro met/under/over + day verdict; self-hides when no plan active. |

@@ -43,7 +43,7 @@ test.describe('/sessions — movement-name autocomplete', () => {
 
 		// The movement input is wired to the suggestions datalist, and the
 		// datalist is populated from the user's prior session_plan_items.
-		await expect(modal.getByLabel('Movement').first()).toHaveAttribute(
+		await expect(modal.getByRole('combobox', { name: 'Movement' })).toHaveAttribute(
 			'list',
 			'session-movement-suggestions'
 		);

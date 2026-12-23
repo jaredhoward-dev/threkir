@@ -18,7 +18,7 @@ import { browserDayAt, browserDayStart } from '../fixtures/dates';
  * meal stays (parallel plan, no FK).
  *
  * A unique name per run keeps assertions + cleanup from colliding in the
- * shared seed DB — but a recipe is built from EVERY entry on the diary's
+ * shared seed DB — but a recipe is built from every entry at one meal on the diary's
  * current day, so a unique name cannot scope the ingredient list. `seed.sql`
  * places four meals for this same user at `now() - 8h/-5h/-4h/-1h`, and each
  * one that lands on the browser's UTC day is another ingredient: the count is
@@ -44,7 +44,7 @@ test.describe('/nutrition — recipes', () => {
 		const itemB = `E2E Recipe Mince ${stamp}`;
 		const recipeName = `E2E Chilli ${stamp}`;
 
-		// "Save as recipe" captures ALL of today's food_log for this user, and the
+		// "Save as recipe" captures every dinner entry of today, and the
 		// assertions below are about exactly two ingredients. Clear today's
 		// entries first — the seed's own four meals, and anything a sibling spec
 		// sharing USER_A left behind.
@@ -88,7 +88,8 @@ test.describe('/nutrition — recipes', () => {
 				timeout: 10_000,
 			});
 
-			// Save today's meals as a 2-serving recipe.
+			// Save dinner as a 2-serving recipe from its own menu.
+			await page.getByTestId('meal-menu-dinner-trigger').click();
 			await page.getByTestId('save-as-recipe').click();
 			const saveModal = page.getByRole('dialog');
 			await expect(saveModal).toBeVisible();

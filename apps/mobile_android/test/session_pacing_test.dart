@@ -263,6 +263,106 @@ void main() {
     expect(s.outcomes[0], isNull);
   });
 
+  test('the next movement waits for Start however it is reached', () {
+    final steps = [_step(durationS: 5), _step(itemId: 'b')];
+    final running = tickPacing(
+        tapPacing(startPacing(steps, 0, _wait), steps, PacingTap.start, 0,
+            _wait),
+        steps,
+        4000,
+        _wait);
+    expect(running.phase, PacingPhase.running);
+    expect(tickPacing(running, steps, 8000, _wait).phase, PacingPhase.waiting);
+    for (final tap in [PacingTap.skip, PacingTap.done]) {
+      final s = tapPacing(running, steps, tap, 5000, _wait);
+      expect(s.index, 1);
+      expect(s.phase, PacingPhase.waiting, reason: tap.name);
+    }
+    final unstarted = tapPacing(
+        startPacing(steps, 0, _wait), steps, PacingTap.skip, 1000, _wait);
+    expect(unstarted.phase, PacingPhase.waiting);
+    final back = tapPacing(unstarted, steps, PacingTap.back, 3000, _wait);
+    expect(back.index, 0);
+    expect(back.phase, PacingPhase.waiting);
+  });
+
+  test('a rest starts by itself and the movement after it waits, skipped or not',
+      () {
+    final steps = [
+      _step(durationS: 5),
+      _step(kind: SessionItemKind.rest, durationS: 10, itemId: 'r'),
+      _step(itemId: 'b'),
+    ];
+    final resting = tapPacing(
+        startPacing(steps, 0, _wait), steps, PacingTap.skip, 1000, _wait);
+    expect(resting.index, 1);
+    expect(resting.phase, PacingPhase.running);
+    expect(tickPacing(resting, steps, 11000, _wait).phase, PacingPhase.waiting);
+    for (final tap in [PacingTap.skip, PacingTap.done]) {
+      final s = tapPacing(resting, steps, tap, 3000, _wait);
+      expect(s.index, 2);
+      expect(s.phase, PacingPhase.waiting, reason: tap.name);
+    }
+  });
+
+  test('skipping the left side goes to the switch pause', () {
+    final steps = [
+      _step(side: SessionSide.left),
+      _step(side: SessionSide.right),
+    ];
+    final s = tapPacing(
+        startPacing(steps, 0, _wait), steps, PacingTap.skip, 1000, _wait);
+    expect(s.index, 1);
+    expect(s.phase, PacingPhase.switching);
+  });
+
+  test('Restart leads in again without a wait', () {
+    final steps = [_step()];
+    final s = tickPacing(
+        tapPacing(startPacing(steps, 0, _wait), steps, PacingTap.start, 0,
+            _wait),
+        steps,
+        9000,
+        _wait);
+    expect(tapPacing(s, steps, PacingTap.restart, 9000, _wait).phase,
+        PacingPhase.leadIn);
+  });
+
+  test('hold 10, rest 10, repeat runs through on one Start', () {
+    final rest =
+        _step(kind: SessionItemKind.rest, durationS: 10, itemId: 'r');
+    PacingStep hold(int round) => _step(durationS: 10, round: round);
+    final steps = [hold(1), rest, hold(2), rest, hold(3), _step(itemId: 'b')];
+    var s = tapPacing(
+        startPacing(steps, 0, _wait), steps, PacingTap.start, 0, _wait);
+    s = tickPacing(s, steps, 13000, _wait);
+    expect((s.index, s.phase), (1, PacingPhase.running));
+    final early = tapPacing(s, steps, PacingTap.skip, 15000, _wait);
+    expect((early.index, early.phase), (2, PacingPhase.leadIn));
+    s = tickPacing(s, steps, 23000, _wait);
+    expect((s.index, s.phase), (2, PacingPhase.running));
+    s = tickPacing(s, steps, 53000, _wait);
+    expect((s.index, s.phase), (5, PacingPhase.waiting));
+  });
+
+  test('a per-side repeat switches sides in both directions with no wait', () {
+    PacingStep side(SessionSide which, int round) =>
+        _step(durationS: 10, side: which, round: round);
+    final steps = [
+      side(SessionSide.left, 1),
+      side(SessionSide.right, 1),
+      side(SessionSide.left, 2),
+      side(SessionSide.right, 2),
+    ];
+    var s = tapPacing(
+        startPacing(steps, 0, _wait), steps, PacingTap.start, 0, _wait);
+    s = tickPacing(s, steps, 13000, _wait);
+    expect((s.index, s.phase), (1, PacingPhase.switching));
+    s = tickPacing(s, steps, 26000, _wait);
+    expect((s.index, s.phase), (2, PacingPhase.switching));
+    expect(tickPacing(s, steps, 52000, _wait).phase, PacingPhase.done);
+  });
+
   test('an empty plan is done at once and ignores taps', () {
     final s = startPacing(const [], 0, _wait);
     expect(s.phase, PacingPhase.done);

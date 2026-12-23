@@ -6,6 +6,7 @@
 	import PlatePhotoLogger from '#lib/components/PlatePhotoLogger.svelte';
 	import { coachEnabled } from '#lib/coach/coach_flag.ts';
 	import { platePhotoEnabled } from '#lib/nutrition/plate_photo_flag.ts';
+	import type { MealSlot } from '#lib/nutrition/nutrition_totals.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import HealthConsentNotice from '#lib/components/HealthConsentNotice.svelte';
 	import { fetchHealthDataConsented } from '#lib/core/data.ts';
@@ -13,10 +14,23 @@
 	interface Props {
 		oncreated: () => void;
 		diaryDate?: string;
+		/// The meal the panel opens on.
+		initialSlot?: MealSlot;
+		/// A food was logged and the panel stays open for the next one.
+		onadded?: () => void;
 		/// Open the photo logger straight away instead of behind its button.
 		photoOpen?: boolean;
 	}
-	let { oncreated, diaryDate, photoOpen = false }: Props = $props();
+	let { oncreated, diaryDate, initialSlot, onadded, photoOpen = false }: Props = $props();
+
+	let editor = $state<FoodLogEditor>();
+
+	/// Every way out that is not a save, for the dialog this sits in: `close`
+	/// runs once nothing half-typed would be lost.
+	export function requestClose(close: () => void): void {
+		if (editor) editor.requestClose(close);
+		else close();
+	}
 
 	// It runs on the Coach's Anthropic key, so it needs both gates (decisions
 	// § 1972). Pro is checked per call; the refusal links to the upgrade.
@@ -43,7 +57,7 @@
 	{:else if consent === 'given'}
 	{#if platePhotoLive}
 		{#if photoVisible}
-			<PlatePhotoLogger {oncreated} {diaryDate} />
+			<PlatePhotoLogger {oncreated} {diaryDate} {initialSlot} />
 		{:else}
 			<button class="btn btn-outline photo-btn" type="button" onclick={() => (showPhoto = true)} data-testid="log-from-photo">
 				<span class="material-symbols" aria-hidden="true">photo_camera</span>
@@ -52,7 +66,7 @@
 			</button>
 		{/if}
 	{/if}
-	<FoodLogEditor {oncreated} {diaryDate} />
+	<FoodLogEditor bind:this={editor} {oncreated} {diaryDate} {initialSlot} {onadded} />
 	{/if}
 </div>
 
@@ -74,6 +88,6 @@
 		padding: 0.1rem 0.45rem;
 		border-radius: 9999px;
 		background: color-mix(in srgb, var(--color-primary) 14%, transparent);
-		color: var(--color-primary);
+		color: var(--color-accent-orange-text);
 	}
 </style>

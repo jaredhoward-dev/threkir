@@ -54,6 +54,7 @@ Future<bool?> showPlatePhotoScreen({
   required BuildContext context,
   required LocalFoodStore store,
   String? diaryDate,
+  VoidCallback? onGiveHealthConsent,
 }) {
   final key = GlobalKey<PlatePhotoFormState>();
   return showFullScreenForm<bool>(
@@ -62,7 +63,12 @@ Future<bool?> showPlatePhotoScreen({
     title: AppLocalizations.of(context).platePhotoTitle,
     isDirty: () => key.currentState?.isDirty ?? false,
     isBusy: () => key.currentState?.isBusy ?? false,
-    builder: (_) => PlatePhotoForm(key: key, store: store, diaryDate: diaryDate),
+    builder: (_) => PlatePhotoForm(
+      key: key,
+      store: store,
+      diaryDate: diaryDate,
+      onGiveHealthConsent: onGiveHealthConsent,
+    ),
   );
 }
 
@@ -78,6 +84,10 @@ class PlatePhotoForm extends StatefulWidget {
   final PlatePhotoEstimator? estimator;
   final PlatePhotoLostReader? lostReader;
 
+  /// Opens the consent screen when the server refuses a photo for want of
+  /// health-data consent.
+  final VoidCallback? onGiveHealthConsent;
+
   const PlatePhotoForm({
     super.key,
     required this.store,
@@ -85,6 +95,7 @@ class PlatePhotoForm extends StatefulWidget {
     this.picker,
     this.estimator,
     this.lostReader,
+    this.onGiveHealthConsent,
   });
 
   @override
@@ -253,6 +264,7 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
 
   String _errorText(AppLocalizations l10n, PlatePhotoErrorKind kind) => switch (kind) {
         PlatePhotoErrorKind.consent => l10n.platePhotoErrorConsent,
+        PlatePhotoErrorKind.healthConsent => l10n.healthConsentFoodBody,
         PlatePhotoErrorKind.proRequired => l10n.platePhotoErrorPro,
         PlatePhotoErrorKind.rateLimited => l10n.platePhotoErrorRate,
         PlatePhotoErrorKind.invalid => l10n.platePhotoErrorInvalid,
@@ -436,6 +448,16 @@ class PlatePhotoFormState extends State<PlatePhotoForm> {
                 key: const ValueKey('plate-photo-consent-link'),
                 onPressed: () => openSettings(SettingsDestination.account),
                 child: Text(l10n.settingsAccountAiConsentGrantTitle),
+              ),
+            ),
+          if (_error == PlatePhotoErrorKind.healthConsent &&
+              widget.onGiveHealthConsent != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                key: const ValueKey('plate-photo-health-consent-link'),
+                onPressed: widget.onGiveHealthConsent,
+                child: Text(l10n.healthConsentGiveAction),
               ),
             ),
         ],

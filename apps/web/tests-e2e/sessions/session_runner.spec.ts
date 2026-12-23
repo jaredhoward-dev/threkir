@@ -3,7 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * Session follow-along player (session_planner.md P2 / instructor M5) — drives
@@ -126,7 +126,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		const band = runner.getByTestId('session-execution-band');
 		await expect(band).toBeVisible();
 		await expect(band.getByTestId('session-step-name')).toHaveText('Cat Cow');
-		await expect(band.getByText('Step 1 of 2')).toBeVisible();
+		await expect(runner.getByTestId('session-movement-count')).toHaveText('Movement 1 of 2');
 	});
 
 	test('a timed step counts down and auto-advances', async ({ page }) => {
@@ -189,9 +189,11 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		const runner = await start(page, planId, data!.title as string);
 		const band = runner.getByTestId('session-execution-band');
 
-		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Left)');
+		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon');
+		await expect(band.getByTestId('session-side')).toHaveText('Left side');
 		await pressDone(runner);
-		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Right)');
+		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon');
+		await expect(band.getByTestId('session-side')).toHaveText('Right side');
 	});
 
 	test('finishing logs a gym_workout with the session adherence metadata', async ({ page }) => {
@@ -214,7 +216,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 			timeout: 10_000
 		});
 		await pressDone(runner);
-		await expect(runner).toBeHidden({ timeout: 10_000 });
+		await saveSession(runner);
 
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
@@ -242,7 +244,7 @@ test.describe('/sessions/[id] — follow-along player', () => {
 		const runner = await start(page, planId, data!.title as string);
 		const band = runner.getByTestId('session-execution-band');
 
-		await band.getByTestId('session-abandon').click();
+		await runner.getByTestId('session-abandon').click();
 		const dialog = page.getByTestId('session-abandon-dialog');
 		await expect(dialog).toBeVisible();
 		await dialog.getByRole('button', { name: 'Discard' }).click();

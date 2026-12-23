@@ -16,6 +16,7 @@ import '../lib/session_resume_store.dart';
 import '../lib/session_steps.dart';
 import '../lib/widgets/undo_bar.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart';
 
 class _NoOpWakelock extends WakelockPlusPlatformInterface {
   bool _on = false;
@@ -242,7 +243,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('Frog'), findsOneWidget);
+    expect(
+        tester.widget<Text>(find.byKey(const Key('session-step-name'))).data,
+        'Frog');
     expect(
       find.byKey(const Key('session-start-step')),
       findsOneWidget,
@@ -295,6 +298,7 @@ void main() {
       describe: 'the record to be cleared',
     );
     expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+    await pumpUntilStoreWritesSettle(tester);
   });
 
   testWidgets('an expired record offers Save as partial and Discard only', (
@@ -429,8 +433,216 @@ void main() {
         hasLength(1),
         reason: 'a retry under the same id is not a second workout',
       );
+      await pumpUntilStoreWritesSettle(tester);
     },
   );
+
+  String? shownSeconds(WidgetTester tester) => tester
+      .widget<Text>(find.byKey(const Key('session-remaining')))
+      .data;
+
+  Future<void> startPigeon(WidgetTester tester) async {
+    await open(tester);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    monotonic += 800;
+    await tester.tap(find.byKey(const Key('session-start-step')));
+    await tester.pump();
+    monotonic += 3000;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(shownSeconds(tester), '30');
+  }
+
+  testWidgets('ending early saves what was done as partial', (tester) async {
+    await startPigeon(tester);
+    monotonic += 20000;
+    await tester.tap(find.widgetWithText(FilledButton, 'Finish move'));
+    await tester.pump();
+    monotonic += 800;
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+    await tester.pump();
+    expect(find.text('Squat'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('End session'));
+    await tester.pumpAndSettle();
+    expect(find.text('End session?'), findsOneWidget);
+    expect(find.text('Keep going'), findsOneWidget);
+    expect(find.text('Discard'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-end-review')));
+    await tester.pumpAndSettle();
+    expect(gym.workouts, isEmpty, reason: 'the summary comes first');
+    expect(find.text('Stopped early'), findsOneWidget);
+    expect(find.text('20 / 30 s'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('session-summary-save')));
+    await pumpUntil(
+      tester,
+      () => gym.workouts.isNotEmpty,
+      describe: 'the partial workout to be logged',
+    );
+
+    final logged = gym.workouts.single;
+    final metadata = logged.row['metadata'] as Map;
+    expect(metadata['session_adherence'], 'partial');
+    expect(
+      [
+        for (final r in metadata['session_step_results'] as List)
+          (r['movement_name'], r['status'], r['actual_duration_s']),
+      ],
+      [('Pigeon', 'completed', 20), ('Frog', 'skipped', 0)],
+      reason: 'a step never reached has no row, a skipped one says so',
+    );
+    expect(
+      logged.sets.map((s) => s['exercise_name']),
+      ['Pigeon'],
+      reason: 'only what was completed is logged as an exercise',
+    );
+    expect(logged.row['duration_s'], 25, reason: 'the time spent');
+    await pumpUntil(
+      tester,
+      () => resume.records.isEmpty,
+      describe: 'the record to be cleared',
+    );
+    await pumpUntilStoreWritesSettle(tester);
+  });
+
+  testWidgets('with nothing completed there is nothing to save', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('End session'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('nothing to save'), findsOneWidget);
+    expect(find.byKey(const Key('session-end-review')), findsNothing);
+  });
+
+  testWidgets('the clock holds while the end dialog is open', (tester) async {
+    await startPigeon(tester);
+    monotonic += 5000;
+    await tester.tap(find.byTooltip('End session'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    monotonic += 60000;
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Pigeon'), findsOneWidget,
+        reason: 'the step must not run out behind the dialog');
+
+    await tester.tap(find.text('Keep going'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(shownSeconds(tester), '25');
+    expect(find.widgetWithText(OutlinedButton, 'Pause'), findsOneWidget,
+        reason: 'keeping going picks the clock back up');
+  });
+
+  testWidgets('a finished run left on its summary is offered back to save', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start session'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byKey(const Key('session-skip')));
+      await tester.pump();
+    }
+    monotonic += 800;
+    await tester.tap(find.byKey(const Key('session-done')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('session-summary')), findsOneWidget);
+    expect(resume.records['me']!.phase, PacingPhase.done);
+
+    // The app is closed here and the plan opened again.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await pumpUntil(
+      tester,
+      () => find
+          .byKey(const ValueKey('session-resume-finish-saving'))
+          .evaluate()
+          .isNotEmpty,
+      describe: 'the finish-saving prompt',
+    );
+    expect(find.byType(FilledButton), findsOneWidget,
+        reason: 'Finish saving is the page\'s one filled button');
+  });
+
+  for (final consented in [true, false]) {
+    testWidgets(
+      'the summary ${consented ? 'shows' : 'hides'} the check-in ${consented ? 'with' : 'without'} health-data consent',
+      (tester) async {
+        resume.records['me'] = _record(
+          checkin: const ResumeCheckin(label: 'Energy', score: 6),
+        );
+        await open(
+          tester,
+          api: _PlanApi(checkinLabel: 'Energy', consented: consented),
+        );
+        await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('session-resume'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the resume prompt',
+        );
+        await tester.tap(find.byKey(const ValueKey('session-resume')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('End session'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('session-end-review')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('6 out of 10'),
+          consented ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
+
+  testWidgets('an unfinished run with nothing completed offers no save', (
+    tester,
+  ) async {
+    const skipped = ResumeResult(
+      key: 'i0:1',
+      itemId: 'i0',
+      movementName: 'Pigeon',
+      kind: SessionItemKind.hold,
+      side: null,
+      round: 1,
+      targetDurationS: 30,
+      actualDurationS: 0,
+      status: SessionStepStatus.skipped,
+    );
+    resume.records['me'] = _record(results: const [skipped]);
+    await open(tester);
+    await pumpUntil(
+      tester,
+      () =>
+          find.byKey(const ValueKey('session-resume')).evaluate().isNotEmpty,
+      describe: 'the resume prompt',
+    );
+    expect(
+      find.byKey(const ValueKey('session-resume-save-partial')),
+      findsNothing,
+    );
+
+    resume.records['me'] = _record(
+      results: const [skipped],
+      savedAtMs: _wallNow - sessionResumeTtlMs - 1,
+    );
+    await tester.pumpWidget(const SizedBox());
+    await open(tester);
+    await pumpUntil(
+      tester,
+      () => resume.records.isEmpty,
+      describe: 'the empty expired record to be dropped',
+    );
+    expect(find.byKey(const ValueKey('session-resume-offer')), findsNothing);
+  });
 
   testWidgets('cancelling a run leaves another plan\'s unfinished record', (
     tester,
@@ -461,6 +673,8 @@ void main() {
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(
         tester,
         () => gym.workouts.isNotEmpty,
@@ -493,6 +707,7 @@ void main() {
         'label': 'How is your back?',
         'score': 7,
       });
+      await pumpUntilStoreWritesSettle(tester);
     });
 
     testWidgets('without consent: no picker and no check-in key', (
@@ -505,6 +720,7 @@ void main() {
       await runThrough(tester);
       final metadata = gym.workouts.single.row['metadata'] as Map;
       expect(metadata.containsKey('session_checkin'), isFalse);
+      await pumpUntilStoreWritesSettle(tester);
     });
   });
   // The discipline is copied onto the workout when it is logged, because the
@@ -519,6 +735,8 @@ void main() {
         await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
         await tester.pump();
       }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('session-summary-save')));
       await pumpUntil(
         tester,
         () => gym.workouts.isNotEmpty,
@@ -536,11 +754,13 @@ void main() {
       final metadata = await finish(tester, '  Yin yoga ');
       expect(metadata[MetadataKeys.sessionDiscipline], 'Yin yoga');
       expect(metadata[MetadataKeys.sessionPlanId], 'p1');
+      await pumpUntilStoreWritesSettle(tester);
     });
 
     testWidgets('a blank discipline logs no key', (tester) async {
       final metadata = await finish(tester, '   ');
       expect(metadata.containsKey(MetadataKeys.sessionDiscipline), isFalse);
+      await pumpUntilStoreWritesSettle(tester);
     });
   });
 }

@@ -163,7 +163,7 @@ String formatPaceTailUtterance(double? secondsPerKm, DistanceUnit unit,
 /// cues during a structured workout. The pace and distance honour
 /// the user's unit pref so a mi-mode runner hears "Warmup. 1 mile
 /// at 8 minutes per mile" instead of the km form.
-String _spokenDuration(int sec, AppLocalizations l10n) {
+String spokenDuration(int sec, AppLocalizations l10n) {
   final m = sec ~/ 60;
   final s = sec % 60;
   if (m == 0) return l10n.ttsDurationSeconds(s);
@@ -194,7 +194,7 @@ String formatWorkoutStepUtterance(WorkoutStep step, DistanceUnit unit,
   // Time-based steps (walk-run intervals, timed warmup/cooldown) announce
   // their duration; distance-based steps announce distance + pace.
   if (step.isDurationBased) {
-    return l10n.ttsStepDuration(intro, _spokenDuration(step.targetDurationSec!, l10n));
+    return l10n.ttsStepDuration(intro, spokenDuration(step.targetDurationSec!, l10n));
   }
   // A walk-run step has no pace target; the easy pace it carries is only the
   // plan's distance estimate (decisions § 2074).
@@ -405,6 +405,44 @@ TtsDuckingStrategy ttsDuckingStrategyFor({
 /// dropping the one being spoken.
 const int kTtsQueueAdd = 1;
 
+final _abbreviatedUnit = RegExp(
+    r"(?<![\p{L}\d./,])(\d+(?:[.,]\d+)?)(\s?)(s|secs?|mins?|hrs?|kgs?|lbs?)(?![\p{L}\d'’])",
+    unicode: true,
+    caseSensitive: false);
+
+const _unitWords = {
+  's': 'second',
+  'sec': 'second',
+  'min': 'minute',
+  'hr': 'hour',
+  'kg': 'kilogram',
+  'lb': 'pound',
+};
+
+/// [text] with a number's short unit spelled out for the voice: an engine
+/// reads "10 s" as "ten ess". For text people type (a movement's cue, a note
+/// beside a run); the text on screen stays as typed.
+///
+/// English only: another language is returned as typed, because its short
+/// forms and plurals are its own. "m" is left alone, since it is metres or
+/// minutes, and so is a decade ("1980s").
+String spokenUnits(String text, String localeTag) {
+  if (!localeTag.toLowerCase().startsWith('en')) return text;
+  return text.replaceAllMapped(_abbreviatedUnit, (m) {
+    final number = m[1]!;
+    var unit = m[3]!.toLowerCase();
+    if (unit == 's') {
+      if (m[3] != 's') return m[0]!;
+      if (m[2]!.isEmpty && RegExp(r'^(1[89]|20)\d0$').hasMatch(number)) {
+        return m[0]!;
+      }
+    } else if (unit.endsWith('s')) {
+      unit = unit.substring(0, unit.length - 1);
+    }
+    return '$number ${_unitWords[unit]}${number == '1' ? '' : 's'}';
+  });
+}
+
 /// The queue mode to push to the engine, or null when the platform has no
 /// such call.
 ///
@@ -438,7 +476,7 @@ class AudioCues {
   Future<void> _speakNow(String text) async {
     await _applyLanguage();
     final held = await _focus.hold(SpeechQueue.budgetFor(text));
-    await _tts.speak(text, focus: !held);
+    await _tts.speak(spokenUnits(text, activeLocaleTag), focus: !held);
   }
 
   Future<void> _say(String text) async => _queue.add(() => text);
@@ -660,10 +698,10 @@ class AudioCues {
     if (deltaS.abs() <= markerOnPlanBandS) {
       await _say(l10n.ttsMarkerOnPlan(label));
     } else if (deltaS > 0) {
-      await _say(l10n.ttsMarkerAheadOfPlan(label, _spokenDuration(deltaS, l10n)));
+      await _say(l10n.ttsMarkerAheadOfPlan(label, spokenDuration(deltaS, l10n)));
     } else {
       await _say(
-          l10n.ttsMarkerBehindPlan(label, _spokenDuration(-deltaS, l10n)));
+          l10n.ttsMarkerBehindPlan(label, spokenDuration(-deltaS, l10n)));
     }
   }
 
@@ -764,7 +802,35 @@ class AudioCues {
     } catch (e) {
       debugPrint('audio_cues.speakGuidedCue stop failed: $e');
     }
-    await _tts.speak(text, focus: true);
+    await _tts.speak(spokenUnits(text, activeLocaleTag), focus: true);
+  }
+
+  /// A follow-along session's line for the step it is on: replaces whatever
+  /// is being said, so a skip never leaves the old movement talking. It goes
+  /// through the queue so [countSessionStep] knows it is still being said.
+  Future<void> speakSessionStep(String text) => _sessionLine(() async {
+        if (!_queue.isEmpty) await stop();
+        _queue.add(() => text);
+      });
+
+  /// One number of a follow-along countdown. It waits for the line before it
+  /// and is dropped once the next number is due, so a count is never spoken
+  /// late and never cuts a movement's name off.
+  Future<void> countSessionStep(int seconds) => _sessionLine(() async =>
+      _queue.add(() => '$seconds',
+          keepFor: const Duration(milliseconds: 800)));
+
+  Future<void> _sessionLines = Future.value();
+
+  // One after the other: the first line sets the engine up, and the count
+  // that follows on the same tick must not get in ahead of it.
+  Future<void> _sessionLine(Future<void> Function() add) {
+    final line = _sessionLines.then((_) async {
+      await _init();
+      await add();
+    });
+    _sessionLines = line.catchError((Object _) {});
+    return line;
   }
 
   /// Speak a Drive this course note or status line

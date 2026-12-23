@@ -226,6 +226,33 @@ void main() {
       expect(store.debugStored('g1')!.row['name'], 'Pegasus revived');
     });
 
+    test('a row deleted during its own create push leaves a tombstone',
+        () async {
+      final created = await store.createLocal(kind: 'shoes', name: 'Pegasus');
+      final api = _GatedGearApi();
+      final drain = store.syncWithServer(api);
+      await api.started.future;
+      await editDuringPush(api, drain, () => store.deleteLocal(created.id));
+      expect(store.debugStored(created.id)!.syncState, SyncState.pendingDelete,
+          reason: 'the insert lands, so the next refresh would bring it back');
+      await store.syncWithServer(api);
+      expect(store.debugStored(created.id), isNull);
+    });
+
+    test('a write still queued at sign-out is refused', () async {
+      await store.replaceFromServer([_gearRow('g1', 'Pegasus')]);
+      final gate = Completer<void>();
+      final held = serialiseStoreWrite(dir.path, () => gate.future);
+      final cleared = store.clear();
+      final late = expectLater(
+          store.updateLocal('g1', {'name': 'Late'}), throwsStateError);
+      gate.complete();
+      await held;
+      await cleared;
+      await late;
+      expect(store.debugStored('g1'), isNull);
+    });
+
     test('and a row nobody touched is still marked synced', () async {
       // The negative shape. Without it the fix could be "never mark", which
       // leaves every drained row pending and re-pushes it forever.

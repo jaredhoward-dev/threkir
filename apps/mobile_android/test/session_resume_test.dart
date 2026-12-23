@@ -268,6 +268,26 @@ void main() {
         isNull);
   });
 
+  test('only a completed movement is something to save', () {
+    SessionStepResult result(SessionItemKind kind, SessionStepStatus status) =>
+        SessionStepResult(
+          itemId: 'i',
+          movementName: 'Plank',
+          kind: kind,
+          side: null,
+          round: 1,
+          targetDurationS: 30,
+          actualDurationS: 30,
+          status: status,
+        );
+    final skipped = result(SessionItemKind.hold, SessionStepStatus.skipped);
+    final rest = result(SessionItemKind.rest, SessionStepStatus.completed);
+    final done = result(SessionItemKind.hold, SessionStepStatus.completed);
+    expect(hasCompletedMovement(const []), isFalse);
+    expect(hasCompletedMovement([skipped, rest]), isFalse);
+    expect(hasCompletedMovement([skipped, rest, done]), isTrue);
+  });
+
   test('the measured duration is whole seconds of active time, null when none ran',
       () {
     expect(measuredDurationS(0), isNull);

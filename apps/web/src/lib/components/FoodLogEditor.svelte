@@ -1,15 +1,21 @@
 <script lang="ts">
+	import { onMount, tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import { searchFoodSources, scalePortion, type FoodSearchResult } from '#lib/nutrition/food_search.ts';
-	import { entryTimestampFor } from '#lib/nutrition/diary_day.ts';
-	import { createFoodEntry } from '#lib/core/data.ts';
+	import { diaryWindow, entryTimestampFor, isoDateOf } from '#lib/nutrition/diary_day.ts';
+	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import { foodKey, recentFoods } from '#lib/nutrition/food_memory.ts';
+	import { repeatEntry } from '#lib/nutrition/food_entry_edit.ts';
+	import { createFoodEntry, fetchFoodHistory, type FoodEntry } from '#lib/core/data.ts';
 	import { MEAL_SLOTS, type MealSlot } from '#lib/nutrition/nutrition_totals.ts';
 	import { m, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { PUBLIC_USDA_FDC_API_KEY } from '$app/env/public';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import ConfirmDialog from './ConfirmDialog.svelte';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import { noteModalityData } from '#lib/stores/modality_visibility.svelte.ts';
 
@@ -24,8 +30,12 @@
 		/// the current instant; a host showing an earlier diary day passes that
 		/// day so the entry lands on it instead of on today.
 		diaryDate?: string;
+		/// The meal the composer opens on; breakfast when the host names none.
+		initialSlot?: MealSlot;
+		/// A recent food was logged and the composer stays open for the next.
+		onadded?: () => void;
 	}
-	let { oncreated, diaryDate }: Props = $props();
+	let { oncreated, diaryDate, initialSlot, onadded }: Props = $props();
 
 	/// Resolved at save time, not at open time: a composer left open across
 	/// midnight would otherwise stamp the entry onto the day it was opened,
@@ -45,7 +55,7 @@
 	// the editor renders identically whether the host is a modal or a page.
 	let picked = $state<FoodSearchResult | null>(null);
 	let portionG = $state<number>(100);
-	let mealSlot = $state<MealSlot>('breakfast');
+	let mealSlot = $state<MealSlot>(untrack(() => initialSlot) ?? 'breakfast');
 	let saving = $state(false);
 
 	// Manual fallback (no DB match). The macro fields bind to <input
@@ -110,9 +120,34 @@
 		}
 	}
 
-	function pick(r: FoodSearchResult) {
+	let searchInput = $state<HTMLInputElement | null>(null);
+	let portionInput = $state<HTMLInputElement | null>(null);
+
+	const resultId = (r: FoodSearchResult) => `food-result-${r.source}-${r.code}`;
+
+	const searchStatus = $derived.by(() => {
+		if (picked || !query.trim()) return '';
+		if (searching) return m('nutrition.searching');
+		if (searchFailed) return m('nutrition.searchFailed');
+		if (!searched) return '';
+		return results.length > 0
+			? m('nutrition.searchFound', { n: results.length })
+			: m('nutrition.noResults');
+	});
+
+	async function pick(r: FoodSearchResult) {
 		picked = r;
 		portionG = 100;
+		await tick();
+		portionInput?.focus();
+	}
+
+	async function unpick() {
+		const from = picked;
+		picked = null;
+		await tick();
+		const row = from && document.getElementById(resultId(from));
+		(row || searchInput)?.focus();
 	}
 
 	const portionMacros = $derived(
@@ -148,6 +183,57 @@
 		}
 	}
 
+	const HISTORY_DAYS = 28;
+	let history = $state<FoodEntry[]>([]);
+	const recent = $derived(recentFoods(history, { slot: mealSlot }));
+	const addingRecent = new SvelteSet<string>();
+	/// What runs once the reader agrees to drop what they typed.
+	let leaving = $state.raw<(() => void) | null>(null);
+	let addedCount = $state(0);
+
+	// A shortcut beside the search, so a failed read leaves it out.
+	onMount(() => {
+		const since = diaryWindow(isoDateOf(new Date()), HISTORY_DAYS);
+		if (!since) return;
+		fetchFoodHistory(since.startIso).then(
+			(rows) => (history = rows),
+			(e) => console.warn('recent foods not read', e),
+		);
+	});
+
+	async function addRecent(entry: FoodEntry) {
+		const key = foodKey(entry.item_name);
+		if (addingRecent.has(key)) return;
+		addingRecent.add(key);
+		try {
+			await createFoodEntry({ ...repeatEntry(entry, mealSlot), started_at: startedAt() });
+			noteModalityData('nutrition');
+			addedCount++;
+			showToast(m('nutrition.foodAdded', { item: entry.item_name }), 'success');
+			onadded?.();
+		} catch (e) {
+			showToast(m('nutrition.addFailed', { error: errorCopy(e, m, 'nutrition.addFailed') }), 'error');
+		} finally {
+			addingRecent.delete(key);
+		}
+	}
+
+	/// Every way out that is not a save: Done, and the host dialog's own close
+	/// button, Escape and backdrop.
+	export function requestClose(close: () => void): void {
+		if (leaving) return;
+		if (saving) showToast(m('common.unsavedBusy'), 'info');
+		else if (dirty.isDirty()) leaving = close;
+		else close();
+	}
+
+	function discardAndLeave() {
+		const close = leaving;
+		dirty.rebaseline();
+		leaving = null;
+		close?.();
+	}
+
 	async function saveManual() {
 		const name = manualName.trim();
 		if (!name) return;
@@ -180,15 +266,27 @@
 
 <UnsavedChangesGuard isDirty={dirty.isDirty} />
 
+<ConfirmDialog
+	open={leaving !== null}
+	data-testid="log-food-discard"
+	title={m('common.unsavedTitle')}
+	message={m('common.unsavedBody')}
+	confirmLabel={m('common.discard')}
+	danger
+	onconfirm={discardAndLeave}
+	oncancel={() => (leaving = null)}
+/>
+
 <div class="food-log-editor">
+	<p class="visually-hidden" role="status" data-testid="food-search-status">{searchStatus}</p>
 	{#if picked}
 		<div class="portion" data-testid="portion-dialog">
 			<div class="portion-head">
-				<button type="button" class="back-link" onclick={() => (picked = null)}>
+				<button type="button" class="back-link" onclick={() => void unpick()}>
 					<span class="material-symbols" aria-hidden="true">arrow_back</span>
 					{m('nutrition.back')}
 				</button>
-				<span class="portion-name">{picked.name}</span>
+				<span class="portion-name" id="food-portion-name">{picked.name}</span>
 			</div>
 			<div class="field">
 				<label><span class="section-label">{m('nutrition.portionGrams')}</span>
@@ -197,8 +295,9 @@
 						min="1"
 						inputmode="numeric"
 						bind:value={portionG}
+						bind:this={portionInput}
 						data-testid="portion-grams"
-						aria-describedby="food-portion-hint"
+						aria-describedby="food-portion-name food-portion-hint"
 					/></label>
 				<span class="field-hint" id="food-portion-hint">{m('nutrition.portionGramsHint')}</span>
 			</div>
@@ -225,7 +324,7 @@
 				{/if}
 			{/if}
 			<div class="portion-actions">
-				<button class="btn btn-outline" type="button" onclick={() => (picked = null)}>{m('nutrition.cancel')}</button>
+				<button class="btn btn-outline" type="button" onclick={() => void unpick()}>{m('nutrition.cancel')}</button>
 				<button class="btn btn-primary" type="button" disabled={saving} onclick={confirmLog} data-testid="confirm-log">
 					{m('nutrition.add')}
 				</button>
@@ -236,6 +335,7 @@
 			<div class="search-field">
 				<AppSearchField
 					bind:value={query}
+					bind:input={searchInput}
 					oninput={onQueryInput}
 					label={m('nutrition.searchPlaceholder')}
 					testid="food-search"
@@ -261,18 +361,43 @@
 			</div>
 		</div>
 
-		{#if searching}
+		{#if !query.trim()}
+			{#if recent.length > 0}
+				<div class="recent">
+					<SectionHeader level={3} flush id="recent-foods-heading" label={m('nutrition.recentHeading')} />
+					<ul class="results" aria-labelledby="recent-foods-heading" data-testid="recent-foods">
+						{#each recent as r (r.id)}
+							<li>
+								<button
+									type="button"
+									class="result"
+									aria-label={m('nutrition.addUsual', { item: r.item_name, meal: m(`nutrition.slot_${mealSlot}`) })}
+									aria-describedby={r.calories === null ? undefined : `recent-kcal-${r.id}`}
+									aria-busy={addingRecent.has(foodKey(r.item_name))}
+									onclick={() => void addRecent(r)}
+								>
+									<span class="result-main"><span class="result-name">{r.item_name}</span></span>
+									{#if r.calories !== null}
+										<span class="result-kcal" id={`recent-kcal-${r.id}`}>{Math.round(r.calories)}<span class="result-kcal-unit"> kcal</span></span>
+									{/if}
+									<span class="material-symbols recent-add" aria-hidden="true">add</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
+		{:else if searching}
 			<div class="results-state" data-testid="searching">
 				{#each Array(4) as _, i (i)}
 					<SkeletonBlock height="3.5rem" radius="var(--radius-md)" />
 				{/each}
-				<span class="visually-hidden" role="status">{m('nutrition.searching')}</span>
 			</div>
 		{:else if results.length > 0}
 			<ul class="results" data-testid="food-results">
 				{#each results as r (r.code)}
 					<li>
-						<button type="button" class="result" onclick={() => pick(r)}>
+						<button type="button" id={resultId(r)} class="result" onclick={() => void pick(r)}>
 							<span class="result-main">
 								<span class="result-name">{r.name}</span>
 								<span class="result-meta">
@@ -287,7 +412,7 @@
 				{/each}
 			</ul>
 		{:else if searchFailed}
-			<div class="results-state empty" data-testid="search-failed" role="status">
+			<div class="results-state empty" data-testid="search-failed">
 				<span class="material-symbols empty-icon" aria-hidden="true">cloud_off</span>
 				<p class="muted">{m('nutrition.searchFailed')}</p>
 				<button type="button" class="btn btn-outline btn-sm" onclick={() => void runSearch()}>
@@ -400,11 +525,19 @@
 				</section>
 			{/if}
 		</div>
+
+		{#if addedCount > 0}
+			<div class="added-bar">
+				<span data-testid="added-count">{m('nutrition.addedCount', { n: addedCount })}</span>
+				<button class="btn btn-primary" type="button" onclick={() => requestClose(oncreated)} data-testid="add-done">{m('nutrition.addDone')}</button>
+			</div>
+		{/if}
 	{/if}
 </div>
 
 <style>
 	.food-log-editor {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-lg);
@@ -448,9 +581,9 @@
 		box-shadow: var(--shadow-sm);
 	}
 	.result-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2xs); }
-	.result-name { font-size: 0.95rem; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-	.result-meta { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
-	.brand { color: var(--color-text-secondary); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.result-name { font-size: 0.95rem; color: var(--color-text); overflow-wrap: anywhere; }
+	.result-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--space-xs); }
+	.brand { color: var(--color-text-secondary); font-size: 0.8rem; overflow-wrap: anywhere; }
 	.source-tag {
 		flex-shrink: 0;
 		font-size: var(--font-size-section-label);
@@ -462,7 +595,7 @@
 		background: var(--color-bg-tertiary);
 		color: var(--color-text-tertiary);
 	}
-	.source-usda { background: var(--color-primary-light); color: var(--color-primary); }
+	.source-usda { background: var(--color-primary-light); color: var(--color-accent-orange-text); }
 	.result-kcal {
 		font-size: 0.95rem;
 		font-weight: 600;
@@ -472,6 +605,39 @@
 	}
 	.result-kcal-unit { font-size: 0.75rem; font-weight: 500; color: var(--color-text-tertiary); margin-inline-start: 3px; }
 	.result-chevron { color: var(--color-text-tertiary); flex-shrink: 0; }
+
+	.recent {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+	}
+	.recent .result {
+		min-height: var(--tap-target-min);
+		padding-block: var(--space-sm);
+	}
+	.recent-add { color: var(--color-primary); flex-shrink: 0; }
+	@media (max-width: 30rem) {
+		.result {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto;
+			gap: var(--space-2xs) var(--space-md);
+		}
+		.result-kcal { grid-row: 2; }
+		.result > .material-symbols {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
+	}
+	.added-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-sm) var(--space-md);
+		padding-top: var(--space-md);
+		border-top: 1px solid var(--color-border);
+		color: var(--color-text-secondary);
+	}
 
 	.results-state {
 		display: flex;

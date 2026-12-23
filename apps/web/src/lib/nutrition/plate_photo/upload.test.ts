@@ -5,6 +5,7 @@ import { PLATE_UPLOAD_LONG_EDGE_PX, platePhotoErrorKind, uploadScale } from './u
 test('platePhotoErrorKind maps each refusal to the state the page shows', () => {
 	assert.equal(platePhotoErrorKind(401, null), 'not_authenticated');
 	assert.equal(platePhotoErrorKind(403, { code: 'ai_disclosure_required' }), 'consent');
+	assert.equal(platePhotoErrorKind(403, { code: 'health_consent_required' }), 'health_consent');
 	assert.equal(platePhotoErrorKind(403, { upgrade: true }), 'pro_required');
 	assert.equal(platePhotoErrorKind(403, null), 'unavailable');
 	assert.equal(platePhotoErrorKind(429, null), 'rate_limited');

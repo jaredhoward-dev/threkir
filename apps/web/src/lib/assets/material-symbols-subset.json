@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75752,
-		"sha256": "49daed723cb5b872c664dcb3e829b9c2bd1a0881fc0638f3a8b8ab1002d9bb0e",
-		"glyphs": 344,
-		"ligatures": 463
+		"bytes": 75764,
+		"sha256": "bd2f03900b92bdc94d88ae933129487619ec567066970a31580da3855f867529",
+		"glyphs": 346,
+		"ligatures": 465
 	},
 	"icons": [
 		"10k",
@@ -216,6 +216,8 @@
 		"monitor_heart",
 		"monitoring",
 		"more",
+		"more_horiz",
+		"more_vert",
 		"move",
 		"movie",
 		"moving",

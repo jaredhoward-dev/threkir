@@ -10,7 +10,7 @@
 /// `tsx --test` runner cannot compile.
 
 import type { MessageKey } from '../i18n/messages';
-import type { SessionStep } from './session_steps';
+import type { SessionItemKind, SessionStep } from './session_steps';
 
 export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
 
@@ -34,4 +34,30 @@ export function sessionStepLabel(t: Translate, step: SessionStep): string {
 		case 'hold':
 			return t('session.stepHold', { name, seconds });
 	}
+}
+
+/// A movement's amount beside its name on the plan page and in the plan form:
+/// "30 s", "8 reps", "30 s each side"; empty while it has none.
+export function sessionAmount(
+	t: Translate,
+	item: { kind: SessionItemKind; durationS: number | null; reps: number | null; perSide: boolean }
+): string {
+	const n = (item.kind === 'reps' ? item.reps : item.durationS) ?? 0;
+	if (n <= 0) return '';
+	const amount =
+		item.kind === 'reps' ? t('session.amountReps', { n }) : t('session.amountSeconds', { seconds: n });
+	return item.perSide && item.kind !== 'rest' ? t('session.amountEachSide', { amount }) : amount;
+}
+
+/// A block's line under its name: its rounds and whichever rests it has.
+export function sessionBlockMeta(
+	t: Translate,
+	block: { rounds: number; restBetweenS: number; restBetweenRoundsS: number }
+): string {
+	const parts = [t('session.roundCount', { n: block.rounds })];
+	if (block.restBetweenS > 0) parts.push(t('session.metaRest', { seconds: block.restBetweenS }));
+	if (block.rounds > 1 && block.restBetweenRoundsS > 0) {
+		parts.push(t('session.metaRoundRest', { seconds: block.restBetweenRoundsS }));
+	}
+	return parts.join(' · ');
 }

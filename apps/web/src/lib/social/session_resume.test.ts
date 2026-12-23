@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	hasCompletedMovement,
 	SESSION_IDLE_CAP_MS,
 	SESSION_RESUME_TTL_MS,
 	accrueActiveMs,
@@ -213,6 +214,25 @@ test('the idle interval is a wait or an untimed step running, from its phase sta
 	assert.equal(sessionIdleSinceMs({ ...base, phase: 'running' }, steps), null);
 	assert.equal(sessionIdleSinceMs({ ...base, phase: 'running', index: 1 }, steps), 100);
 	assert.equal(sessionIdleSinceMs({ ...base, phase: 'lead_in' }, steps), null);
+});
+
+test('only a completed movement is something to save', () => {
+	const result = (kind: 'hold' | 'rest', status: 'completed' | 'skipped') => ({
+		itemId: 'i',
+		movementName: 'Plank',
+		kind,
+		side: null,
+		round: 1,
+		targetDurationS: 30,
+		actualDurationS: 30,
+		status
+	});
+	const skipped = result('hold', 'skipped');
+	const rest = result('rest', 'completed');
+	const done = result('hold', 'completed');
+	assert.equal(hasCompletedMovement([]), false);
+	assert.equal(hasCompletedMovement([skipped, rest]), false);
+	assert.equal(hasCompletedMovement([skipped, rest, done]), true);
 });
 
 test('the measured duration is whole seconds of active time, null when none ran', () => {

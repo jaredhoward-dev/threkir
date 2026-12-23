@@ -1,0 +1,23 @@
+{
+ "curl-up": {
+  "svg": 5854,
+  "svg_gz": 813,
+  "webp": 383250,
+  "gif": 79174,
+  "render_s": 6.9
+ },
+ "leg-swings-front-back": {
+  "svg": 4575,
+  "svg_gz": 801,
+  "webp": 132588,
+  "gif": 95126,
+  "render_s": 1.9
+ },
+ "leg-swings-side": {
+  "svg": 5166,
+  "svg_gz": 831,
+  "webp": 126306,
+  "gif": 70339,
+  "render_s": 1.7
+ }
+}

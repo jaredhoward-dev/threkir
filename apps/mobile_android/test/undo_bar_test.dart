@@ -139,6 +139,30 @@ void main() {
     expect(committed, 0, reason: 'the cancelled timer must not fire later');
   });
 
+  testWidgets('undoing an add says what it did, not "Restored"',
+      (tester) async {
+    await tester.pumpWidget(
+      _host(
+        onDelete: (context) => deferDestructive(
+          context,
+          DeferredDestruction(
+            message: 'Porridge added',
+            undoneMessage: 'Porridge removed',
+            commit: () async {},
+            restore: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('DELETE'));
+    await tester.pump();
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(find.text('Porridge removed'), findsOneWidget);
+    expect(find.text('Restored'), findsNothing);
+    await _drain(tester);
+  });
+
   testWidgets('the dismiss button commits immediately', (tester) async {
     var committed = 0;
     await tester.pumpWidget(

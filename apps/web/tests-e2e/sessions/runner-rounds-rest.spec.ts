@@ -2,17 +2,17 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * Session follow-along player — a circuit block (issue #1654). A block with
  * two rounds and a rest between moves runs every move twice, shows which
  * round is on, shows each rest with the next move, and logs the rests
- * without counting them in adherence: skipping every rest still finishes
- * the session as `completed`.
+ * beside the moves: ending every rest early still finishes the session as
+ * `completed`.
  *
  * Reps moves only, so every advance is a tap and never a race with a timer;
- * the rests are timed, so each one is skipped.
+ * the rests are timed, so each one is ended with End rest.
  *
  * The same circuit, made public, reads on /share/session/<id> to a signed-out
  * visitor as the expanded sequence: each move once per round, with the rests
@@ -96,19 +96,19 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 			await pressDone(runner);
 
 			await expect(name).toHaveText('Rest');
-			await expect(band.getByTestId('session-next')).toContainText('Next: Lunge');
-			await band.getByTestId('session-skip').click();
+			await expect(band.getByTestId('session-next')).toContainText('Lunge');
+			await pressDone(runner);
 
 			await expect(name).toHaveText('Lunge');
 			await pressDone(runner);
 			if (!isLastRound) {
 				await expect(name).toHaveText('Rest');
-				await expect(band.getByTestId('session-next')).toContainText('Next: Squat');
-				await band.getByTestId('session-skip').click();
+				await expect(band.getByTestId('session-next')).toContainText('Squat');
+				await pressDone(runner);
 			}
 		}
 
-		await expect(runner).toBeHidden({ timeout: 10_000 });
+		await saveSession(runner);
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
 		let workout: WorkoutRow | undefined;
@@ -145,9 +145,9 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 			'reps'
 		]);
 		expect(results.map((r) => r.round)).toEqual([1, 1, 1, 1, 2, 2, 2]);
-		expect(results.filter((r) => r.kind === 'rest').every((r) => r.status === 'skipped')).toBe(
-			true
-		);
+		// Ending a rest early is finishing it, so a rest is never held against
+		// the runner as skipped.
+		expect(results.every((r) => r.status === 'completed')).toBe(true);
 	});
 
 	test('the public share page lists every round of the circuit with its rests', async ({

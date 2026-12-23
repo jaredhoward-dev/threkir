@@ -29,6 +29,47 @@ import '../lib/audio_cues.dart';
 import '../lib/preferences.dart';
 
 void main() {
+  group('spokenUnits', () {
+    String say(String text) => spokenUnits(text, 'en');
+
+    test('spells out the short units in cues people type', () {
+      expect(say('Hold 10 s, rest 10 s. Low back stays put.'),
+          'Hold 10 seconds, rest 10 seconds. Low back stays put.');
+      expect(say('Front-back for 30 s, then side to side. Hold a wall.'),
+          'Front-back for 30 seconds, then side to side. Hold a wall.');
+      expect(say('hold 10 s, switch'), 'hold 10 seconds, switch');
+      expect(say('4 s down, 1 s up'), '4 seconds down, 1 second up');
+    });
+
+    test('takes no space, singular, plural, decimals and ranges', () {
+      expect(say('30s on, 1s off'), '30 seconds on, 1 second off');
+      expect(say('45 sec, 1 min, 2mins, 1 hr'),
+          '45 seconds, 1 minute, 2 minutes, 1 hour');
+      expect(say('1.5 min at 20-24 kg or 50 lbs'),
+          '1.5 minutes at 20-24 kilograms or 50 pounds');
+      expect(say('5 KG'), '5 kilograms');
+    });
+
+    test('leaves words, full units, "m" and decades alone', () {
+      for (final text in const [
+        '10 slow reps',
+        '3 sets, 10 minutes, 5 seconds',
+        '3 minimum',
+        '20 m out, 20 m back',
+        "a 1980s song, and the runner's 2 sides",
+        '3 S-curves',
+        'U2 s',
+      ]) {
+        expect(say(text), text);
+      }
+    });
+
+    test('leaves other languages as typed', () {
+      expect(spokenUnits('10 s halten', 'de'), '10 s halten');
+      expect(spokenUnits('10 s, 1 min', 'pt-BR'), '10 s, 1 min');
+    });
+  });
+
   group('SplitPaceMode.coerce', () {
     test('known values pass through', () {
       expect(SplitPaceMode.coerce('split'), SplitPaceMode.split);
@@ -642,7 +683,7 @@ void main() {
           src.substring(start, src.indexOf('Future<void> stop()', start));
       expect(
         body.indexOf('_tts.stop()') <
-            body.indexOf('_tts.speak(text, focus: true)'),
+            body.indexOf('_tts.speak(spokenUnits('),
         isTrue,
         reason: 'the preview button must replace the cue in flight — with the '
             'engine queueing, tapping down the library list would otherwise '

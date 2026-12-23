@@ -154,7 +154,12 @@ void main() {
         await tester.tap(menu);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text(entry), findsWidgets, reason: '$label\'s menu');
+        expect(
+            find.descendant(
+                of: find.bySubtype<PopupMenuItem<dynamic>>(),
+                matching: find.text(entry)),
+            findsOneWidget,
+            reason: '$label\'s menu');
         expect(tester.takeException(), isNull,
             reason: '$label\'s menu overflowed');
         await tester.tapAt(const Offset(10, 10));

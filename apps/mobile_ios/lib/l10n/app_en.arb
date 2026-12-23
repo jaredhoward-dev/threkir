@@ -18477,10 +18477,6 @@
   "gymRoutineDeleteConfirmTitle": "Delete routine?",
   "gymRoutineDeleteConfirmBody": "This permanently removes the routine. Logged workouts are unaffected.",
   "gymRoutineDeleted": "Routine deleted",
-  "gymRoutineDeleteFailed": "Couldn’t delete this routine.",
-  "@gymRoutineDeleteFailed": {
-    "description": "Banner when the server kept a gym routine it was asked to delete"
-  },
   "gymRoutineCreated": "Routine saved",
   "gymRoutineSaveFailed": "Couldn't save routine.",
   "gymRoutineEmptyTitle": "No routines yet",
@@ -18578,13 +18574,62 @@
     }
   },
   "nutritionTitle": "Nutrition",
-  "nutritionDayNavLabel": "Diary day",
-  "nutritionDayPrevious": "Previous day",
-  "nutritionDayNext": "Next day",
   "nutritionDayToday": "Today",
-  "nutritionDayYesterday": "Yesterday",
   "nutritionDayBackfillHint": "Anything you log here is added to this day.",
-  "nutritionDayEmptyPast": "Nothing logged on this day.",
+  "nutritionDayLoadFailed": "Couldn't load this day's food.",
+  "@nutritionDayLoadFailed": {
+    "description": "Nutrition diary: shown with a Retry button in place of the meals when the viewed day's food could not be read"
+  },
+  "nutritionMealNotLoaded": "Not loaded",
+  "@nutritionMealNotLoaded": {
+    "description": "Nutrition diary: shown in a meal's card in place of its foods when the day's food could not be read"
+  },
+  "nutritionAmountHint": "1 is what you logged. 2 is twice as much.",
+  "@nutritionAmountHint": {
+    "description": "Edit food form: help under the amount field, which multiplies what was logged"
+  },
+  "nutritionAmountLess": "Less",
+  "@nutritionAmountLess": {
+    "description": "Edit food form: accessible name of the button that lowers the amount"
+  },
+  "nutritionAmountMore": "More",
+  "@nutritionAmountMore": {
+    "description": "Edit food form: accessible name of the button that raises the amount"
+  },
+  "nutritionItemNameRequired": "Enter a name for the food.",
+  "@nutritionItemNameRequired": {
+    "description": "Food forms: error under an empty food name"
+  },
+  "nutritionRecentMoreHeading": "More foods eaten recently",
+  "@nutritionRecentMoreHeading": {
+    "description": "Add food form: heading of the recent foods listed after the saved meals"
+  },
+  "nutritionSearchFound": "{n, plural, one{{n} food found} other{{n} foods found}}",
+  "@nutritionSearchFound": {
+    "description": "Add food form: screen-reader announcement of how many foods a search found",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionDayTodayDate": "Today, {date}",
+  "@nutritionDayTodayDate": {
+    "description": "Nutrition day picker: the chosen day when it is today, with its short date",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionTotalsPartial": "Totals count only the food saved on this phone.",
+  "@nutritionTotalsPartial": {
+    "description": "Nutrition diary: shown above the calorie and macro rings when the viewed day's food could not be read from the account yet, so the totals add up only the entries this phone holds"
+  },
+  "nutritionWorkoutsLoadFailed": "Couldn't load this day's workouts. Your calorie and water goals don't count them.",
+  "@nutritionWorkoutsLoadFailed": {
+    "description": "Nutrition diary and Targets page: shown with a Retry button under the calorie goal when the viewed day's runs and gym sessions could not be read, so the goals leave out what they add"
+  },
   "nutritionDayGoalBreakdown": "Goal {base} + {exercise} kcal burned that day",
   "@nutritionDayGoalBreakdown": {
     "description": "Calorie goal breakdown on a past diary day: base goal + exercise kcal burned that day",
@@ -18967,6 +19012,15 @@
       }
     }
   },
+  "nutritionCaloriesEaten": "{n} kcal eaten",
+  "@nutritionCaloriesEaten": {
+    "description": "Calories eaten so far, when no goal is set",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "nutritionOnTarget": "On target",
   "nutritionMacroOver": "{n} over target",
   "@nutritionMacroOver": {
@@ -18991,15 +19045,6 @@
     }
   },
   "nutritionWaterGoalReached": "Goal reached",
-  "nutritionWaterRemaining": "{n} L left",
-  "@nutritionWaterRemaining": {
-    "description": "Water budget chip: litres still to drink",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      }
-    }
-  },
   "nutritionWeekOnGoal": "On goal",
   "nutritionWeekUnderGoal": "{n} under goal/day",
   "@nutritionWeekUnderGoal": {
@@ -19064,8 +19109,135 @@
       }
     }
   },
-  "nutritionEmptyTitle": "No food logged today",
-  "nutritionEmptyBody": "Log a meal to track your calories and macros.",
+  "nutritionCalendarOpen": "Show the month",
+  "@nutritionCalendarOpen": {
+    "description": "Tooltip on the date above the week strip; opens the month calendar"
+  },
+  "nutritionCalendarClose": "Show the week",
+  "@nutritionCalendarClose": {
+    "description": "Tooltip on the date while the month calendar is open"
+  },
+  "nutritionCalendarKey": "The bar under a day shows how much of your goal you ate.",
+  "@nutritionCalendarKey": {
+    "description": "Line under the month calendar"
+  },
+  "nutritionCalendarDayLogged": "{date}, {n} kcal",
+  "@nutritionCalendarDayLogged": {
+    "description": "Screen-reader name of a day with food in the calendar",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionCalendarDayEmpty": "{date}, nothing logged",
+  "@nutritionCalendarDayEmpty": {
+    "description": "Screen-reader name of a day with no food in the calendar",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionMacrosToggle": "Macros",
+  "@nutritionMacrosToggle": {
+    "description": "Button that shows or hides protein, carbs and fat"
+  },
+  "nutritionAddToMeal": "Add food to {meal}",
+  "@nutritionAddToMeal": {
+    "description": "Label of the + button on a meal; meal is Breakfast, Lunch, Dinner or Snack",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionAddUsual": "Add {item} to {meal}",
+  "@nutritionAddUsual": {
+    "description": "Screen-reader label of a one-tap button for a food the runner often eats at this meal",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionFoodAdded": "{item} added",
+  "@nutritionFoodAdded": {
+    "description": "Message after a food is added in one tap; has an Undo button",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionRecentHeading": "Eaten recently",
+  "@nutritionRecentHeading": {
+    "description": "Heading over the foods logged lately, in the add-food form"
+  },
+  "nutritionSavedHeading": "Saved meals and recipes",
+  "@nutritionSavedHeading": {
+    "description": "Heading over saved meals and recipes, in the add-food form"
+  },
+  "nutritionAddDone": "Done",
+  "@nutritionAddDone": {
+    "description": "Button that closes the add-food form after adding foods"
+  },
+  "nutritionAddedCount": "{n, plural, one{{n} food added} other{{n} foods added}}",
+  "@nutritionAddedCount": {
+    "description": "Running count in the add-food form",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionEditTitle": "Edit food",
+  "@nutritionEditTitle": {
+    "description": "Title of the form that changes a logged food"
+  },
+  "nutritionEditSave": "Save",
+  "@nutritionEditSave": {
+    "description": "Button in the edit-food form"
+  },
+  "nutritionEditFailed": "Couldn't save the change. Try again.",
+  "@nutritionEditFailed": {
+    "description": "Error in the edit-food form"
+  },
+  "nutritionEditAmount": "Amount",
+  "@nutritionEditAmount": {
+    "description": "Label of the control that scales a logged food's calories and macros"
+  },
+  "nutritionMealMenu": "More for {meal}",
+  "@nutritionMealMenu": {
+    "description": "Tooltip of the menu button on a meal card",
+    "placeholders": {
+      "meal": {
+        "type": "String"
+      }
+    }
+  },
+  "nutritionMealSeeDetail": "See details",
+  "@nutritionMealSeeDetail": {
+    "description": "Menu row that opens the meal's own page"
+  },
+  "nutritionMealSaveAsMeal": "Save as a meal",
+  "@nutritionMealSaveAsMeal": {
+    "description": "Menu row that saves this meal's foods to log again in one tap"
+  },
+  "nutritionMealSaveAsRecipe": "Save as a recipe",
+  "@nutritionMealSaveAsRecipe": {
+    "description": "Menu row that turns this meal's foods into a dish with servings"
+  },
+  "nutritionMoreHeading": "Nutrients and trends",
+  "@nutritionMoreHeading": {
+    "description": "Heading of the part of the page under the meals"
+  },
   "nutritionSlotBreakfast": "Breakfast",
   "nutritionSlotLunch": "Lunch",
   "nutritionSlotDinner": "Dinner",
@@ -19171,15 +19343,6 @@
   "nutritionPortionGrams": "Portion (g)",
   "nutritionAdd": "Add",
   "nutritionCancel": "Cancel",
-  "nutritionTemplates": "Meal templates",
-  "nutritionSaveAsMeal": "Save as meal",
-  "@nutritionSaveAsMeal": {
-    "description": "AppBar action: save today’s logged meals as a reusable template"
-  },
-  "nutritionSaveAsMealDescription": "Log this day's food again in one tap",
-  "@nutritionSaveAsMealDescription": {
-    "description": "Menu row description under Save as meal on the Nutrition tab"
-  },
   "nutritionSaveAsMealTitle": "Save as a meal template",
   "nutritionTemplateName": "Template name",
   "nutritionTemplateNamePlaceholder": "e.g. Pre-run breakfast",
@@ -19188,28 +19351,6 @@
   "nutritionTemplateSaveFailed": "Couldn’t save the template: {error}",
   "@nutritionTemplateSaveFailed": {
     "description": "Banner when saving a meal template fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionLogTemplate": "Log",
-  "nutritionTemplateLogged": "Logged {n, plural, one{{n} item} other{{n} items}} from {name}.",
-  "@nutritionTemplateLogged": {
-    "description": "Banner after logging a meal template: n items from the named template",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionTemplateLogFailed": "Couldn’t log the template: {error}",
-  "@nutritionTemplateLogFailed": {
-    "description": "Banner when logging a meal template fails",
     "placeholders": {
       "error": {
         "type": "String"
@@ -19245,15 +19386,6 @@
       }
     }
   },
-  "nutritionRecipes": "Recipes",
-  "nutritionSaveAsRecipe": "Save as recipe",
-  "@nutritionSaveAsRecipe": {
-    "description": "AppBar action: save today’s logged meals as a reusable recipe (summed into one entry)"
-  },
-  "nutritionSaveAsRecipeDescription": "Turn this day's food into a dish with servings",
-  "@nutritionSaveAsRecipeDescription": {
-    "description": "Menu row description under Save as recipe on the Nutrition tab"
-  },
   "nutritionSaveAsRecipeTitle": "Save as a recipe",
   "nutritionRecipeName": "Recipe name",
   "nutritionRecipeNamePlaceholder": "e.g. Chicken & rice bowl",
@@ -19264,28 +19396,6 @@
   "nutritionRecipeSaveFailed": "Couldn’t save the recipe: {error}",
   "@nutritionRecipeSaveFailed": {
     "description": "Banner when saving a recipe fails",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionLogRecipe": "Log",
-  "nutritionRecipeLogged": "Logged {name} ({n} serving).",
-  "@nutritionRecipeLogged": {
-    "description": "Banner after logging a recipe: n servings of the named recipe",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "nutritionRecipeLogFailed": "Couldn’t log the recipe: {error}",
-  "@nutritionRecipeLogFailed": {
-    "description": "Banner when logging a recipe fails",
     "placeholders": {
       "error": {
         "type": "String"
@@ -19353,10 +19463,6 @@
   "@sessionVisibilityError": {
     "description": "Shown when toggling a session plan's public visibility fails"
   },
-  "sessionSteps": "Sequence",
-  "@sessionSteps": {
-    "description": "Heading above the expanded list of movement steps"
-  },
   "sessionStepHold": "{name} · hold {seconds}s",
   "@sessionStepHold": {
     "description": "A timed hold step in the sequence",
@@ -19411,7 +19517,7 @@
       }
     }
   },
-  "sessionEstDuration": "Est. {minutes} min",
+  "sessionEstDuration": "About {minutes} min",
   "@sessionEstDuration": {
     "description": "Estimated total duration of a session plan in minutes",
     "placeholders": {
@@ -19519,14 +19625,6 @@
   "@gymDraftResume": {
     "description": "Resume-card action restoring the guided session from its draft"
   },
-  "gymDraftRoutineChangedTitle": "This routine changed since you started",
-  "@gymDraftRoutineChangedTitle": {
-    "description": "Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed"
-  },
-  "gymDraftRoutineChangedBody": "Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.",
-  "@gymDraftRoutineChangedBody": {
-    "description": "Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave"
-  },
   "gymDraftSave": "Save as is",
   "@gymDraftSave": {
     "description": "Resume-card action keeping the draft's logged sets as a finished workout without resuming"
@@ -19626,9 +19724,13 @@
       }
     }
   },
-  "sessionRunDone": "Done",
+  "sessionRunDone": "Finish move",
   "@sessionRunDone": {
-    "description": "Button to mark the current movement complete in the session player"
+    "description": "Button that finishes the current movement and moves on; the workout goes on"
+  },
+  "sessionRunEndRest": "End rest",
+  "@sessionRunEndRest": {
+    "description": "Button that ends the rest being counted down and moves on"
   },
   "sessionRunSkip": "Skip",
   "@sessionRunSkip": {
@@ -19642,22 +19744,13 @@
   "@sessionRunResume": {
     "description": "Button to resume the paused follow-along session player"
   },
-  "sessionRunAbandon": "Abandon",
+  "sessionRunAbandon": "End session",
   "@sessionRunAbandon": {
     "description": "Button to abandon the follow-along session"
   },
-  "sessionRunFinish": "Finish",
+  "sessionRunFinish": "Finish session",
   "@sessionRunFinish": {
-    "description": "Button to finish and save the follow-along session"
-  },
-  "sessionRunRemaining": "{seconds}s",
-  "@sessionRunRemaining": {
-    "description": "Remaining seconds on the current timed movement",
-    "placeholders": {
-      "seconds": {
-        "type": "Object"
-      }
-    }
+    "description": "The same button on the last step: it finishes the whole session"
   },
   "sessionRunComplete": "Session complete",
   "@sessionRunComplete": {
@@ -19734,6 +19827,22 @@
   "@sessionRunSaveFailed": {
     "description": "Banner shown when saving a follow-along session fails"
   },
+  "sessionRunEndTitle": "End session?",
+  "@sessionRunEndTitle": {
+    "description": "Title of the dialog shown on leaving a follow-along session with at least one movement done"
+  },
+  "sessionRunEndBody": "You have done all or part of {done} of {total, plural, one{{total} movement} other{{total} movements}}. The clock is stopped.",
+  "@sessionRunEndBody": {
+    "description": "Body of that dialog; its buttons are Review and save, Keep going and Discard",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "sessionRunDiscardTitle": "Discard session?",
   "@sessionRunDiscardTitle": {
     "description": "Title of the dialog confirming abandonment of a follow-along session"
@@ -19758,18 +19867,6 @@
   "@sessionRunVerdictAbandoned": {
     "description": "Verdict label when the follow-along session was abandoned"
   },
-  "sessionRunStepCount": "Step {index} of {total}",
-  "@sessionRunStepCount": {
-    "description": "Progress counter in the follow-along session player",
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "sessionRunSwitchSides": "Switch sides",
   "@sessionRunSwitchSides": {
     "description": "Spoken cue when a per-side movement switches from left to right in the session player"
@@ -19782,11 +19879,11 @@
   "@sessionRunGetReady": {
     "description": "Label over the 3-2-1 lead-in countdown before a timed step starts"
   },
-  "sessionRunBack": "Back",
+  "sessionRunBack": "Back to the one before",
   "@sessionRunBack": {
     "description": "Button that goes back to the start of the current step, or to the previous step"
   },
-  "sessionRunRestart": "Restart step",
+  "sessionRunRestart": "Restart this movement",
   "@sessionRunRestart": {
     "description": "Button that restarts the current step from its lead-in"
   },
@@ -35058,14 +35155,6 @@
   "@connectedAppsCanRuns": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRuns"
   },
-  "connectedAppsCanRunNotes": "Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back",
-  "@connectedAppsCanRunNotes": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes"
-  },
-  "connectedAppsCanMore": "Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity",
-  "@connectedAppsCanMore": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore"
-  },
   "connectedAppsCanWeekly": "Your weekly totals",
   "@connectedAppsCanWeekly": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canWeekly"
@@ -35102,10 +35191,6 @@
   "@connectedAppsCanFoodLog": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canFoodLog"
   },
-  "connectedAppsCanMoreHealth": "Only once Threkir switches it on, and only if you've given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan",
-  "@connectedAppsCanMoreHealth": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMoreHealth"
-  },
   "connectedAppsChangeHeading": "It can change",
   "@connectedAppsChangeHeading": {
     "description": "Settings, Integrations, Connected apps access list, heading; the same text as web oauthConsent.changeHeading"
@@ -35118,37 +35203,17 @@
   "@connectedAppsChangeGymRoutines": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymRoutines"
   },
-  "connectedAppsChangeGymWorkouts": "Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven't changed it since. What it logs is private unless you share it.",
-  "@connectedAppsChangeGymWorkouts": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymWorkouts"
-  },
   "connectedAppsChangeFoodLog": "Only once Threkir switches it on, and only if you've given health-data consent: add entries to your food log (food, meal, time, calories and nutrients), and change or delete entries it added in the last 30 days.",
   "@connectedAppsChangeFoodLog": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeFoodLog"
-  },
-  "connectedAppsChangeBodyWeight": "Only once Threkir switches it on, and only if you've given health-data consent: save a body weight you tell it. The weights already on your account are not sent.",
-  "@connectedAppsChangeBodyWeight": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight"
-  },
-  "connectedAppsChangeNutrition": "Only once Threkir switches it on, and only if you've given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.",
-  "@connectedAppsChangeNutrition": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition"
   },
   "connectedAppsChangeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and change your planned workouts: move, edit, add or skip them. It can also draft a whole new plan, which starts only when you start it yourself in the app. A change can be undone until the workout is done or changed again, and a plan from your coach goes to your coach first unless you choose otherwise. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.",
   "@connectedAppsChangeTraining": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeTraining"
   },
-  "connectedAppsChangePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.",
-  "@connectedAppsChangePlanUpkeep": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep"
-  },
   "connectedAppsChangeGoals": "Only once Threkir switches it on, and only after you say yes: your weekly distance goal and your other run goals, which it can set, change or remove. Each change can be undone. Your plan's goal race and target time change only through your plan.",
   "@connectedAppsChangeGoals": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGoals"
-  },
-  "connectedAppsChangeGear": "Only once Threkir switches it on: add a shoe or a bike you tell it about.",
-  "@connectedAppsChangeGear": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear"
   },
   "connectedAppsCannotHeading": "It cannot see or do",
   "@connectedAppsCannotHeading": {
@@ -35165,10 +35230,6 @@
   "connectedAppsCannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect, except how many were left out of a week, a day or a plan check, whether one is faster than a record it shows, which planned workouts one completed, and whether one overlaps a run it tries to log",
   "@connectedAppsCannotHealth": {
     "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotHealth"
-  },
-  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.",
-  "@connectedAppsCannotEditOwn": {
-    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn"
   },
   "connectedAppsCannotChange": "Change, add or delete anything other than what is listed under “It can change”",
   "@connectedAppsCannotChange": {
@@ -35260,6 +35321,356 @@
   "runNearbyCoursesTitle": "Courses starting here",
   "@runNearbyCoursesTitle": {
     "description": "Title of the sheet listing the park courses that start where the runner stands, opened from the idle Run page's chip."
+  },
+  "sessionWaitsForStart": "Waits for Start",
+  "@sessionWaitsForStart": {
+    "description": "Chip on a session plan: each timed movement waits for the Start button"
+  },
+  "sessionRunsOn": "Runs on by itself",
+  "@sessionRunsOn": {
+    "description": "Chip on a session plan: movements follow each other without a tap"
+  },
+  "sessionCheckinFirst": "Check-in first",
+  "@sessionCheckinFirst": {
+    "description": "Chip on a session plan that asks its 0-10 check-in question before starting"
+  },
+  "sessionRoundCount": "{n, plural, one{{n} round} other{{n} rounds}}",
+  "@sessionRoundCount": {
+    "description": "How many rounds a block of a session plan runs",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionMetaRest": "{seconds} s rest between movements",
+  "@sessionMetaRest": {
+    "description": "Part of a block's summary line: the rest between two movements",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionMetaRoundRest": "{seconds} s between rounds",
+  "@sessionMetaRoundRest": {
+    "description": "Part of a block's summary line: the rest between two rounds",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionBlockNumber": "Block {n}",
+  "@sessionBlockNumber": {
+    "description": "Stands in for the name of an unnamed block of a session plan",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionAmountSeconds": "{seconds} s",
+  "@sessionAmountSeconds": {
+    "description": "How long a movement lasts, beside its name",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionAmountReps": "{n, plural, one{{n} rep} other{{n} reps}}",
+  "@sessionAmountReps": {
+    "description": "How many repetitions a movement has, beside its name",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionAmountEachSide": "{amount} each side",
+  "@sessionAmountEachSide": {
+    "description": "A movement's time or repetitions when it runs once on the left and once on the right",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRepeatBlock": "{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}, resting {seconds} s in between",
+  "@sessionRepeatBlock": {
+    "description": "Last line of a repeating block on the saved plan",
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRepeatBlockNoRest": "{rounds, plural, one{Repeat {rounds} time} other{Repeat {rounds} times}}",
+  "@sessionRepeatBlockNoRest": {
+    "description": "Last line of a repeating block with no rest between its rounds",
+    "placeholders": {
+      "rounds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionBlockMinutes": "{minutes} min",
+  "@sessionBlockMinutes": {
+    "description": "Estimated minutes one block of a session plan takes",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionPublic": "Public",
+  "@sessionPublic": {
+    "description": "Chip on a session plan anyone can open"
+  },
+  "sessionPrivate": "Private",
+  "@sessionPrivate": {
+    "description": "Chip on a session plan only its author sees"
+  },
+  "sessionRunMovementCount": "Movement {index} of {total}",
+  "@sessionRunMovementCount": {
+    "description": "Title of the session player: which movement of the plan is on now",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunProgressSemantics": "Movement {index} of {total}. {done} completed, {skipped} skipped.",
+  "@sessionRunProgressSemantics": {
+    "description": "Screen reader label for the player's progress strip",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunPartialSemantics": "{n} partly done.",
+  "@sessionRunPartialSemantics": {
+    "description": "Added to the progress strip's label while some movements have been done in one round or on one side only",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunSummarySemantics": "{done} completed, {skipped} skipped, {left} not reached.",
+  "@sessionRunSummarySemantics": {
+    "description": "Screen reader label for the progress strip on the end summary",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "left": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunReady": "Ready when you are",
+  "@sessionRunReady": {
+    "description": "Phase shown in the player while a timed movement waits for Start"
+  },
+  "sessionRunPaused": "Paused",
+  "@sessionRunPaused": {
+    "description": "Phase shown in the player while it is paused"
+  },
+  "sessionRunHold": "Hold",
+  "@sessionRunHold": {
+    "description": "Phase shown in the player while a held position is being timed"
+  },
+  "sessionRunLeftSide": "Left side",
+  "@sessionRunLeftSide": {
+    "description": "Which side the current step of a movement works"
+  },
+  "sessionRunRightSide": "Right side",
+  "@sessionRunRightSide": {
+    "description": "Which side the current step of a movement works"
+  },
+  "sessionRunThen": "Then {step}",
+  "@sessionRunThen": {
+    "description": "Under the word Rest in the player: the movement after it",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRunNextLabel": "Next",
+  "@sessionRunNextLabel": {
+    "description": "Small heading over the step that comes next in the player"
+  },
+  "sessionRunSummary": "Session summary",
+  "@sessionRunSummary": {
+    "description": "What comes after the last step in the player"
+  },
+  "sessionRunSecondsUnit": "{n, plural, one{second} other{seconds}}",
+  "@sessionRunSecondsUnit": {
+    "description": "Unit under the player's large countdown number",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRepsUnit": "{n, plural, one{rep} other{reps}}",
+  "@sessionRunRepsUnit": {
+    "description": "Unit under the player's large repetition count",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRestartHint": "Start it again from the countdown.",
+  "@sessionRunRestartHint": {
+    "description": "Description under Restart this movement in the player's menu"
+  },
+  "sessionRunBackHint": "Do the previous step again.",
+  "@sessionRunBackHint": {
+    "description": "Description under Back to the one before in the player's menu"
+  },
+  "sessionRunEndHint": "Save what you have done, or discard it.",
+  "@sessionRunEndHint": {
+    "description": "Description under End session in the player's menu"
+  },
+  "sessionRunReviewAndSave": "Review and save",
+  "@sessionRunReviewAndSave": {
+    "description": "Main choice when a session is ended early: opens its summary"
+  },
+  "sessionRunKeepGoing": "Keep going",
+  "@sessionRunKeepGoing": {
+    "description": "Choice when ending a session early: return to it"
+  },
+  "sessionRunNothingDone": "Nothing is done yet, so there is nothing to save.",
+  "@sessionRunNothingDone": {
+    "description": "Shown when a session is ended before any movement was done"
+  },
+  "sessionRunStatusDone": "Done",
+  "@sessionRunStatusDone": {
+    "description": "A movement that was completed, on the session summary"
+  },
+  "sessionRunStatusPartial": "Partly done",
+  "@sessionRunStatusPartial": {
+    "description": "A movement done in only some of its rounds or on one side, and the summary's title when the session was not finished in full"
+  },
+  "sessionRunStatusEarly": "Stopped early",
+  "@sessionRunStatusEarly": {
+    "description": "A movement marked done before its time was up, on the session summary"
+  },
+  "sessionRunStatusSkipped": "Skipped",
+  "@sessionRunStatusSkipped": {
+    "description": "A movement that was skipped, on the session summary"
+  },
+  "sessionRunStatusLeft": "Not reached",
+  "@sessionRunStatusLeft": {
+    "description": "A movement the session ended before, on the session summary"
+  },
+  "sessionRunActiveTime": "Active time",
+  "@sessionRunActiveTime": {
+    "description": "Row on the session summary: time spent, pauses left out"
+  },
+  "sessionRunOfPlanned": "{actual} of {planned} planned",
+  "@sessionRunOfPlanned": {
+    "description": "Active time against the plan's estimate, both as minutes and seconds",
+    "placeholders": {
+      "actual": {
+        "type": "String"
+      },
+      "planned": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionRunCheckinBefore": "Check-in before starting",
+  "@sessionRunCheckinBefore": {
+    "description": "Row on the session summary: the 0-10 score given before starting"
+  },
+  "sessionRunSecondsOf": "{actual} / {planned} s",
+  "@sessionRunSecondsOf": {
+    "description": "Seconds done against seconds planned for one movement",
+    "placeholders": {
+      "actual": {
+        "type": "int"
+      },
+      "planned": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunSave": "Save session",
+  "@sessionRunSave": {
+    "description": "Saves the session from its summary"
+  },
+  "gymRoutineDeleteFailed": "Couldn’t delete this routine.",
+  "@gymRoutineDeleteFailed": {
+    "description": "Banner when the server kept a gym routine it was asked to delete"
+  },
+  "gymDraftRoutineChangedTitle": "This routine changed since you started",
+  "@gymDraftRoutineChangedTitle": {
+    "description": "Title of the resume card when the routine was edited after an unfinished gym session began, so it cannot be resumed"
+  },
+  "gymDraftRoutineChangedBody": "Resuming would put those sets under the wrong exercises. Save them as they are, then start the routine again.",
+  "@gymDraftRoutineChangedBody": {
+    "description": "Resume card body under gymDraftRoutineChangedTitle; the action beside it is gymDraftSave"
+  },
+  "connectedAppsCanRunNotes": "Only once Threkir switches it on: the titles and notes of your runs. A title or note that mentions heart rate is held back",
+  "@connectedAppsCanRunNotes": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canRunNotes"
+  },
+  "connectedAppsCanMore": "Only once Threkir switches it on: your shoes and bikes, the names and distances of your saved routes (never the map), your badges, streaks and challenges, and your units, first day of the week and default activity",
+  "@connectedAppsCanMore": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMore"
+  },
+  "connectedAppsCanMoreHealth": "Only once Threkir switches it on, and only if you've given health-data consent: your readiness and training load scores (not your heart rate), and your saved meals, recipes and nutrition plan",
+  "@connectedAppsCanMoreHealth": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.canMoreHealth"
+  },
+  "connectedAppsChangeGymWorkouts": "Only once Threkir switches it on: log a gym workout you tell it you did, with its exercises, sets, reps, loads, effort and time, or a follow-along session you finished. It can remove one it logged if you haven't changed it since. What it logs is private unless you share it.",
+  "@connectedAppsChangeGymWorkouts": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGymWorkouts"
+  },
+  "connectedAppsChangeBodyWeight": "Only once Threkir switches it on, and only if you've given health-data consent: save a body weight you tell it. The weights already on your account are not sent.",
+  "@connectedAppsChangeBodyWeight": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeBodyWeight"
+  },
+  "connectedAppsChangeNutrition": "Only once Threkir switches it on, and only if you've given health-data consent: add water you tell it you drank, log one of your saved meals or recipes, and create a nutrition plan.",
+  "@connectedAppsChangeNutrition": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeNutrition"
+  },
+  "connectedAppsChangePlanUpkeep": "Only once Threkir switches it on: mark a planned workout done or not done; pause, resume, rename or end a plan; and add or change a race and its goal time. It cannot delete a plan.",
+  "@connectedAppsChangePlanUpkeep": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changePlanUpkeep"
+  },
+  "connectedAppsChangeGear": "Only once Threkir switches it on: add a shoe or a bike you tell it about.",
+  "@connectedAppsChangeGear": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.changeGear"
+  },
+  "connectedAppsCannotEditOwn": "Edit or delete the runs, gym workouts, routines, finished follow-along sessions and meals you entered yourself, or change your shoes, bikes, saved routes, water, saved meals, recipes, nutrition plan or settings. Only once Threkir switches it on, you can choose to allow this for one app at a time, when you connect it or later in Settings; no app gets it by itself. Threkir then asks you before each change, and what the app deletes can be restored for 30 days.",
+  "@connectedAppsCannotEditOwn": {
+    "description": "Settings, Integrations, Connected apps access list, one line of what a connected app can see, change or never reach; the same text as web oauthConsent.cannotEditOwn"
   },
   "runDetailDeletedElsewhereTitle": "Deleted on another device",
   "@runDetailDeletedElsewhereTitle": {

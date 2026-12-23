@@ -1116,10 +1116,11 @@
             "type": "steps",
             "items": [
               "Dale un **Título** que nombre la secuencia, como «Flujo de apertura de cadera, 45 min».",
-              "Añade una **Disciplina** (por ejemplo, yoga vinyasa) y el **Equipo** que la gente debe tener preparado, como una esterilla o un reformer.",
+              "Abre **Opciones** y añade una **Disciplina** (por ejemplo, yoga vinyasa) y el **Equipo** que la gente debe tener preparado, como una esterilla o un reformer.",
               "Si quieres, pulsa **Añadir bloque** para dividirlo en secciones como Calentamiento, De pie y Enfriamiento. Un plan sin bloques se reproduce de principio a fin.",
               "Pulsa **Añadir movimiento** para cada postura o ejercicio y escribe su nombre en **Movimiento**.",
-              "Elige su **Tipo**: **Mantener** para una postura cronometrada, **Flujo** para una secuencia de movimiento cronometrada o **Reps.** para un ejercicio por repeticiones. Luego introduce los **Segundos** o las **Repeticiones**, y el **Bloque** al que pertenece.",
+              "Elige su **Tipo**: **Mantener** para una postura cronometrada, **Flujo** para una secuencia de movimiento cronometrada o **Reps.** para un ejercicio por repeticiones. Luego introduce los **Segundos** o las **Repeticiones**.",
+              "Pulsa un movimiento de la lista para volver a abrirlo. **Subir** y **Bajar** cambian su lugar y, al pasar el borde de un bloque, lo llevan al siguiente.",
               "Marca **Por lado (izquierda y derecha)** en todo lo que se haga a cada lado. Se reproduce una vez por lado, así que dura el doble.",
               "Si quieres, añade un **Tempo** y una **Indicación**, la pauta de respiración o alineación que se muestra junto al movimiento mientras alguien lo sigue.",
               "Comprueba la duración estimada que el editor calcula por ti y pulsa **Guardar**."
@@ -1153,7 +1154,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Abre el plan y pulsa **Iniciar sesión**. Las posturas y los flujos cronometrados avanzan solos; en las repeticiones, pulsa **Hecho** al terminar. Puedes **Pausar**, **Reanudar**, **Saltar** un paso o **Abandonar**. Cuando terminas, se guarda en tu registro de gimnasio como entrenamiento."
+            "text": "Abre el plan y pulsa **Iniciar sesión**. Pulsa **Empezar** en cada movimiento cronometrado, salvo que hayas desactivado **Esperarme entre pasos**. En las repeticiones, pulsa **Completar movimiento** al terminar. Puedes **Pausar**, **Reanudar** o **Saltar** un paso. Para parar antes, pulsa **Terminar sesión** y elige **Revisar y guardar**. Eso, o terminar el último movimiento, abre un resumen de lo que has hecho y lo que has saltado. Pulsa ahí **Guardar sesión** para añadirla a tu registro de gimnasio como entrenamiento."
           },
           {
             "type": "p",
@@ -1167,7 +1168,7 @@
           {
             "type": "list",
             "items": [
-              "**Hacer pública** permite que cualquiera lo encuentre y lo siga. **Copiar enlace para compartir** hace público el plan y copia un enlace que funciona sin iniciar sesión.",
+              "Ambas opciones están en **Más acciones**. **Hacer pública** permite que cualquiera lo encuentre y lo siga. **Copiar enlace para compartir** hace público el plan y copia un enlace que funciona sin iniciar sesión.",
               "**Publicar en un club**: elige el club en **Elige un club…** y pulsa **Publicar**. Aparece en **Plantillas de sesión**, en la pestaña **Plantillas** del club, y los miembros pulsan **Adoptar** para obtener su propia copia."
             ]
           }

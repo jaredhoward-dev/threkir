@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/audio_cues.dart';
 import '../lib/ble_heart_rate.dart';
 import '../lib/ble_treadmill.dart';
+import '../lib/diary_day.dart';
 import '../lib/fitness_surface_requests.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
@@ -23,6 +24,7 @@ import '../lib/screens/home_screen.dart';
 import '../lib/screens/nutrition_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
+import '../lib/widgets/nutrition_day_picker.dart';
 
 /// Gym and Nutrition are each ONE surface reached by two entry points — the
 /// Fitness hub's sub-tab and a link from another page (Home's cards, the
@@ -154,16 +156,32 @@ void main() {
       (tester) async {
     await pumpShell(tester);
     await openFitnessTab(tester, 'Nutrition');
-    await tester.tap(find.byTooltip('Previous day'));
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    String shown() => tester
+        .widget<NutritionDayPicker>(find.byType(NutritionDayPicker))
+        .selected;
+    // Through the month: yesterday can be on the strip's previous page.
+    await tester.tap(find.byTooltip('Show the month'));
     await settle(tester);
-    expect(find.text('Yesterday'), findsOneWidget,
+    if (yesterday.month != now.month) {
+      await tester.tap(find.byTooltip('Previous month'));
+      await settle(tester);
+    }
+    await tester.tap(find
+        .descendant(
+            of: find.byType(NutritionDayPicker),
+            matching: find.text('${yesterday.day}'))
+        .hitTestable());
+    await settle(tester);
+    expect(shown(), isoDateOf(yesterday),
         reason: 'the diary did not step back a day');
 
     // Leave the surface and come back by the other door. The runner who
     // stepped back to backfill yesterday's dinner meant the day they were
     // reading, not the day a second instance was born on.
     await followLinkFromHome(tester, FitnessTab.nutrition);
-    expect(find.text('Yesterday'), findsOneWidget,
+    expect(shown(), isoDateOf(yesterday),
         reason: 'the link landed on a different day than the diary was showing');
     // The backfill hint only renders off today, so it also says the log would
     // land on the day being read rather than on the one the clock says.

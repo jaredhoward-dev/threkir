@@ -184,7 +184,7 @@ class StoredRoutine implements SyncEntry {
 ///   value, so no temp-id reconciliation), marks the routine pendingCreate,
 ///   and stores its exercises + planned sets inline.
 /// - `deleteLocal` on a synced routine writes a tombstone; on a routine that
-///   was only ever local (pendingCreate) it just drops the file.
+///   was never sent (pendingCreate) it just drops the file.
 /// - `syncWithServer(api)` drains every non-synced routine in create → delete
 ///   order. P1 has no edit path (build / save / delete only), mirroring web.
 class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
@@ -296,24 +296,18 @@ class LocalRoutineStore extends OfflineSyncStore<StoredRoutine> {
     ));
   }
 
-  /// Delete a routine. A routine that was only ever local (pendingCreate)
+  /// Delete a routine. A routine that was never sent (pendingCreate)
   /// disappears immediately; a synced routine becomes a pendingDelete
   /// tombstone so the next sync issues the server DELETE (which cascades the
   /// exercises + sets). Logged gym_workouts are untouched.
-  Future<void> deleteLocal(String id) async {
-    final existing = rowsById[id];
-    if (existing == null) return;
-    if (existing.syncState == SyncState.pendingCreate) {
-      await dropRow(id);
-      return;
-    }
-    final tombstone = StoredRoutine(
-      row: existing.row,
-      exercises: existing.exercises,
-      syncState: SyncState.pendingDelete,
-    );
-    await persist(tombstone);
-  }
+  Future<void> deleteLocal(String id) => deleteRow(
+        id,
+        (existing) => StoredRoutine(
+          row: existing.row,
+          exercises: existing.exercises,
+          syncState: SyncState.pendingDelete,
+        ),
+      );
 
   /// Install / refresh ONE routine the caller fetched by id, without touching
   /// the rest of the library. [replaceFromServer] is a COMPLETE-snapshot

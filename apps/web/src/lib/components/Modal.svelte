@@ -1,3 +1,9 @@
+<script lang="ts" module>
+	// Open modals, oldest first. Each listens on the window, so without this a
+	// key pressed in a confirm would also close the form it was asked from.
+	const openModals: symbol[] = [];
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -52,14 +58,26 @@
 		);
 	}
 
+	/// A dialog opened from inside another goes to the end of the body: the
+	/// outer one's transform makes it the containing block for anything fixed,
+	/// so an inner dialog hung from its top and its backdrop covered it alone.
+	function topLevel(node: HTMLElement) {
+		if (!node.parentElement?.closest('.modal')) return;
+		document.body.append(node);
+		return () => node.remove();
+	}
+
 	$effect(() => {
 		if (!open) return;
 		// Save focus + lock body scroll while open. Restore both on close.
+		const self = Symbol();
+		openModals.push(self);
 		prevFocus = document.activeElement as HTMLElement | null;
 		const prevOverflow = document.body.style.overflow;
 		document.body.style.overflow = 'hidden';
 
 		const onKey = (e: KeyboardEvent) => {
+			if (openModals.at(-1) !== self) return;
 			if (e.key === 'Escape') {
 				e.stopPropagation();
 				onclose();
@@ -121,6 +139,7 @@
 		queueMicrotask(() => dialogEl?.focus());
 
 		return () => {
+			openModals.splice(openModals.indexOf(self), 1);
 			window.removeEventListener('keydown', onKey);
 			document.body.style.overflow = prevOverflow;
 			if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus();
@@ -129,37 +148,45 @@
 </script>
 
 {#if open}
-	<div
-		class="modal-backdrop"
-		class:transparent={!dimBackdrop}
-		onclick={onclose}
-		role="presentation"
-	></div>
-	<div
-		class="modal"
-		class:modal-wide={wide}
-		class:modal-narrow={narrow}
-		class:modal-fullscreen={fullscreen}
-		role="dialog"
-		aria-modal="true"
-		aria-label={title}
-		bind:this={dialogEl}
-		tabindex="-1"
-		data-testid={testId}
-	>
-		<header class="modal-header">
-			<h2>{title}</h2>
-			<button
-				class="modal-close"
-				type="button"
-				aria-label={m('modal.close')}
-				onclick={onclose}
-			>
-				<span class="material-symbols">close</span>
-			</button>
-		</header>
-		<div class="modal-body {bodyClass}">
-			{@render children()}
+	<div class="modal-layer" {@attach topLevel}>
+		<div
+			class="modal-backdrop"
+			class:transparent={!dimBackdrop}
+			onclick={onclose}
+			role="presentation"
+		></div>
+		<div
+			class="modal"
+			class:modal-wide={wide}
+			class:modal-narrow={narrow}
+			class:modal-fullscreen={fullscreen}
+			role="dialog"
+			aria-modal="true"
+			aria-label={title}
+			bind:this={dialogEl}
+			tabindex="-1"
+			data-testid={testId}
+		>
+			<header class="modal-header">
+				<h2>{title}</h2>
+				<button
+					class="modal-close"
+					type="button"
+					aria-label={m('modal.close')}
+					onclick={onclose}
+				>
+					<span class="material-symbols">close</span>
+				</button>
+			</header>
+			<div class="modal-body {bodyClass}">
+				{@render children()}
+			</div>
 		</div>
 	</div>
 {/if}
+
+<style>
+	.modal-layer {
+		display: contents;
+	}
+</style>

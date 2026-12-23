@@ -1116,10 +1116,11 @@
             "type": "steps",
             "items": [
               "Gib ihm einen **Titel**, der die Abfolge benennt, etwa „Hüftöffner-Flow, 45 Min.“.",
-              "Füge eine **Disziplin** hinzu (zum Beispiel Vinyasa-Yoga) und die **Ausrüstung**, die bereitliegen sollte, etwa eine Matte oder einen Reformer.",
+              "Öffne **Optionen** und füge eine **Disziplin** hinzu (zum Beispiel Vinyasa-Yoga) und die **Ausrüstung**, die bereitliegen sollte, etwa eine Matte oder einen Reformer.",
               "Drücke optional **Block hinzufügen**, um den Plan in Abschnitte wie Aufwärmen, Stehende Haltungen und Abkühlen zu gliedern. Ein Plan ohne Blöcke läuft am Stück durch.",
               "Drücke für jede Haltung oder Übung **Bewegung hinzufügen** und tippe ihren Namen unter **Bewegung** ein.",
-              "Wähle ihre **Art**: **Halten** für eine zeitgesteuerte Haltung, **Flow** für eine zeitgesteuerte Bewegungsfolge oder **Wdh.** für eine gezählte Übung. Gib dann **Sekunden** oder **Wiederholungen** ein und den **Block**, zu dem sie gehört.",
+              "Wähle ihre **Art**: **Halten** für eine zeitgesteuerte Haltung, **Flow** für eine zeitgesteuerte Bewegungsfolge oder **Wdh.** für eine gezählte Übung. Gib dann **Sekunden** oder **Wiederholungen** ein.",
+              "Drücke in der Liste auf eine Bewegung, um sie wieder zu öffnen. **Nach oben** und **Nach unten** ändern ihren Platz und verschieben sie über den Rand eines Blocks hinaus in den nächsten.",
               "Hake **Pro Seite (links & rechts)** für alles an, was auf jeder Seite gemacht wird. Es läuft einmal in jede Richtung und dauert daher doppelt so lange.",
               "Füge optional ein **Tempo** und einen **Hinweis** hinzu – den Atem- oder Ausrichtungshinweis, der beim Mitmachen neben der Bewegung angezeigt wird.",
               "Prüfe die geschätzte Dauer, die der Editor für dich berechnet, und drücke dann **Speichern**."
@@ -1153,7 +1154,7 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Öffne den Plan und drücke **Einheit starten**. Zeitgesteuerte Haltepositionen und Flows gehen von selbst weiter; bei Wiederholungen drückst du **Fertig**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen**, einen Schritt **Überspringen** oder **Abbrechen**. Wenn du fertig bist, wird die Einheit als Training in deinem Gym-Log gespeichert."
+            "text": "Öffne den Plan und drücke **Einheit starten**. Drücke bei jeder Bewegung auf Zeit **Start**, außer du hast **Zwischen den Schritten auf mich warten** ausgeschaltet. Bei Wiederholungen drückst du **Bewegung abschließen**, wenn du fertig bist. Du kannst **Pausieren**, **Fortsetzen** oder einen Schritt **Überspringen**. Willst du früher aufhören, drücke **Einheit beenden** und wähle **Ansehen und speichern**. Dann, oder nach der letzten Bewegung, siehst du eine Übersicht, was du geschafft und übersprungen hast. Drücke dort **Einheit speichern**, um sie als Training in dein Gym-Log aufzunehmen."
           },
           {
             "type": "p",
@@ -1167,7 +1168,7 @@
           {
             "type": "list",
             "items": [
-              "**Öffentlich machen** lässt alle den Plan finden und ihm folgen. **Link zum Teilen kopieren** macht den Plan öffentlich und kopiert einen Link, der auch ohne Anmeldung funktioniert.",
+              "Beides findest du unter **Weitere Aktionen**. **Öffentlich machen** lässt alle den Plan finden und ihm folgen. **Link zum Teilen kopieren** macht den Plan öffentlich und kopiert einen Link, der auch ohne Anmeldung funktioniert.",
               "**In einem Club veröffentlichen**: Wähle den Club bei **Club auswählen…** und drücke **Veröffentlichen**. Er erscheint unter **Session-Vorlagen** im Tab **Vorlagen** des Clubs, und Mitglieder drücken **Übernehmen**, um ihre eigene Kopie zu bekommen."
             ]
           }

@@ -353,7 +353,7 @@ The receiver is the real `HomeScreen`, mounted through `test/shell_harness.dart`
 
 `decisions.md § 728` covers the *zone* half of this: a seed built with local-time `Date` getters lands on the adjacent calendar day from the one the UTC-pinned browser reads. The other half is that a row can be on the right day and still not be yours. `apps/backend/supabase/seed.sql` places rows for the shared users relative to the database's own `now()` — four `food_log` meals on USER_A's day at −8 h / −5 h / −4 h / −1 h, plus `body_metrics`, `gym_workouts`, `runs` and challenge windows — so a surface that aggregates "everything today" sees them alongside whatever the spec seeded.
 
-`nutrition/recipes.spec.ts` asserted `ingredient_count === 2` after seeding two meals. "Save as recipe" builds the recipe from **every** entry on the diary's current day, so the count was 2 only when the seed happened to run inside the 00:00–01:00 UTC hour and 6 for any seed after 08:00 UTC — measured at 17:14 UTC as `Expected: 2, Received: 6`, with the summed-macro and ingredient-name assertions moving with it.
+`nutrition/recipes.spec.ts` asserted `ingredient_count === 2` after seeding two meals. "Save as recipe" then built the recipe from **every** entry on the diary's current day, so the count was 2 only when the seed happened to run inside the 00:00–01:00 UTC hour and 6 for any seed after 08:00 UTC — measured at 17:14 UTC as `Expected: 2, Received: 6`, with the summed-macro and ingredient-name assertions moving with it.
 
 Three scopings are honest, in this order:
 

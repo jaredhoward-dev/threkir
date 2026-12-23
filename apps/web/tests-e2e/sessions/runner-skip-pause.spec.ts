@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
-import { pressDone } from '../fixtures/session-runner';
+import { pressDone, saveSession } from '../fixtures/session-runner';
 
 /**
  * Session follow-along player — the two control paths a yoga / pilates
@@ -124,7 +124,7 @@ test.describe('/sessions/[id] — follow-along skip + pause', () => {
 		await expect(band.getByTestId('session-step-name')).toHaveText('Tree');
 		await pressDone(runner);
 
-		await expect(runner).toBeHidden({ timeout: 10_000 });
+		await saveSession(runner);
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
 		await expect.poll(async () => !!(await findWorkout(planId)), { timeout: 10_000 }).toBe(true);
@@ -166,7 +166,7 @@ test.describe('/sessions/[id] — follow-along skip + pause', () => {
 		// Resume — the countdown runs out and the session logs cleanly.
 		await pause.click();
 		await expect(pause).toHaveText('Pause');
-		await expect(runner).toBeHidden({ timeout: 15_000 });
+		await saveSession(runner);
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 	});
 });

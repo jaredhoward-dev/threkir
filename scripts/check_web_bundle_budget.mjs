@@ -586,7 +586,15 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // +2.2, its edit page +1.6 (new), the Privacy Policy +2.2, the health-data
 // notice +0.7, the data chunk +0.5, the session page +0.4, the routine page
 // +0.2; the rest is spread over shared chunks. 2965 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2971;
+// Raised for food-first Nutrition and the session player (PR #1698, issues
+// #1694 and #1689). Route-level code only, no dependency change, nothing
+// duplicated; the largest chunk reads 301 KB on both sides. CI measured 2965 KB
+// across 709 files on main and 2982 across 710 on the branch (run 51194592092);
+// a local build of each reads the same. By the client manifest, 18.0 KB exact:
+// the session page and its player +5.7, /nutrition +3.7, the session plan form
+// +2.2, the Log food panel +2.1, the step labels +0.3; the rest is spread over
+// shared chunks. 2982 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2988;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

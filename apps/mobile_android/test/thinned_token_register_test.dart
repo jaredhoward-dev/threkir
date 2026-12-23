@@ -63,6 +63,13 @@ const _register = <String, int>{
   // subtitle on the page (1.274/1.334) — a wash. Not the cue: the match goes
   // w700. The subtitle type on it reads 6.286/8.056, clearing 4.5:1.
   'lib/screens/messages_screen.dart': 1,
+  // The session player's phase pill, `primary@0.18` on the page (1.276/1.337)
+  // inside a full-primary border (3.557/5.682 on the tint, 4.538/7.600 on the
+  // page). Not the cue: the phase is named beside an icon, 13.185/12.528.
+  'lib/screens/session_detail_screen.dart': 1,
+  // The current movement's segment: the same tint, page and border. Not the
+  // cue: it is the tallest segment and has the thickest border.
+  'lib/widgets/session_progress_strip.dart': 1,
   // A privacy-zone disc drawn on basemap TILES, so no ratio is computable at
   // all. The same call sets `borderColor` to full `primary` at 2 px, and a
   // full-strength cancel glyph sits at the centre — the boundary is carried by

@@ -36,6 +36,9 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 
 	let workouts = $state<GymWorkout[]>([]);
+	// A session plan ended early, or with steps skipped.
+	const isPartial = (w: GymWorkout) =>
+		(w.metadata as Record<string, unknown> | null)?.session_adherence === 'partial';
 	let summaries = $state<GymWorkoutSummary[]>([]);
 	let suggestions = $state<string[]>([]);
 	let hasWeightedRecords = $state(false);
@@ -312,7 +315,9 @@
 						class="workout-row"
 						href="/gym/{w.id}"
 						title={w.title || t('gym.untitled')}
-						subtitle={formatDate(w.started_at)}
+						subtitle={isPartial(w)
+							? `${formatDate(w.started_at)} · ${t('session.run.verdict.partial')}`
+							: formatDate(w.started_at)}
 						chevron
 					>
 						{#snippet trailing()}
