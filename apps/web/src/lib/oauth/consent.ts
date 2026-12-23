@@ -445,24 +445,24 @@ export function preselectedLevel(levels: readonly ConnectorGrantLevel[], clientI
 type SetConnectorLevel = (args: { p_client_id: string; p_level: ConnectorLevel }) => PromiseLike<{ data: unknown; error: unknown }>;
 
 /// True only when the database answers that every connection is now at `level`.
+/// Tries each one, so a failure does not leave the rest with more than chosen.
 export async function setConnectorLevels(
 	set: SetConnectorLevel,
 	clientIds: readonly string[],
 	level: ConnectorLevel,
 ): Promise<boolean> {
-	try {
-		for (const id of clientIds) {
+	let saved = true;
+	for (const id of clientIds) {
+		try {
 			const { data, error } = await set({ p_client_id: id, p_level: level });
-			if (error || data !== level) {
-				console.error('connected apps: level not saved', error);
-				return false;
-			}
+			if (!error && data === level) continue;
+			console.error('connected apps: level not saved', error);
+		} catch (e) {
+			console.error('connected apps: level not saved', e);
 		}
-		return true;
-	} catch (e) {
-		console.error('connected apps: level not saved', e);
-		return false;
+		saved = false;
 	}
+	return saved;
 }
 
 /// The apps this runner chose "Read only" for whose choice may not be saved,
@@ -618,20 +618,22 @@ export function groupConnectedApps(grants: readonly OAuthGrant[]): ConnectedApp[
 	return [...byName.values()].sort((a, b) => b.latestGrantedAt.localeCompare(a.latestGrantedAt));
 }
 
-/// Revokes every grant behind one app row. Stops at the first failure and
-/// returns the ids already removed, so the card can drop exactly those.
+/// Tries to revoke every grant behind one app row, past any that fails, and
+/// returns the ids removed, so the card can drop exactly those, with the first
+/// error.
 export async function revokeConnectedAppGroup(
 	client: OAuthServerClient,
 	clientIds: readonly string[],
 ): Promise<{ revoked: string[]; error: unknown }> {
 	const revoked: string[] = [];
+	let failure: unknown = null;
 	for (const id of clientIds) {
 		try {
 			await revokeConnectedApp(client, id);
-		} catch (error) {
-			return { revoked, error };
+			revoked.push(id);
+		} catch (e) {
+			failure ??= e;
 		}
-		revoked.push(id);
 	}
-	return { revoked, error: null };
+	return { revoked, error: failure };
 }

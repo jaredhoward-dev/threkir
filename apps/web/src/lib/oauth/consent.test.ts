@@ -481,7 +481,7 @@ test('several grants named the same app are one row: newest date, every client i
 	]);
 });
 
-test('removing an app row revokes every grant behind it and stops at the first failure', async () => {
+test('removing an app row revokes every grant behind it, past one that fails', async () => {
 	const seen: string[] = [];
 	const client = fakeClient({
 		revokeGrant: async ({ clientId }) => {
@@ -493,9 +493,9 @@ test('removing an app row revokes every grant behind it and stops at the first f
 	});
 	assert.deepEqual(await revokeConnectedAppGroup(client, ['c1', 'c2']), { revoked: ['c1', 'c2'], error: null });
 	const partial = await revokeConnectedAppGroup(client, ['c4', 'c3', 'c5']);
-	assert.deepEqual(partial.revoked, ['c4']);
+	assert.deepEqual(partial.revoked, ['c4', 'c5']);
 	assert.ok(partial.error);
-	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3']);
+	assert.deepEqual(seen, ['c1', 'c2', 'c4', 'c3', 'c5']);
 });
 
 test('the Connected apps card shows the consent screen\'s own list, not a second one', () => {
@@ -676,6 +676,15 @@ test('a level is saved for every connection, and only the database\'s own answer
 	assert.deepEqual(sent, [{ p_client_id: 'a', p_level: 'read' }, { p_client_id: 'b', p_level: 'read' }]);
 	assert.equal(await setConnectorLevels(set(() => ({ data: 'add', error: null })), ['a'], 'read'), false, 'another level in force');
 	assert.equal(await setConnectorLevels(set((id) => ({ data: 'edit', error: id === 'b' ? { code: '55000' } : null })), ['a', 'b'], 'edit'), false);
+	for (const fail of ['error', 'throw']) {
+		sent.length = 0;
+		const partly = set((id) => {
+			if (id === 'a' && fail === 'throw') throw new Error('down');
+			return { data: 'read', error: id === 'a' ? { code: '500' } : null };
+		});
+		assert.equal(await setConnectorLevels(partly, ['a', 'b', 'c'], 'read'), false, fail);
+		assert.equal(sent.length, 3, `${fail}: the rest are still lowered`);
+	}
 	assert.equal(await setConnectorLevels(async () => { throw new Error('timed out'); }, ['a'], 'read'), false);
 });
 
