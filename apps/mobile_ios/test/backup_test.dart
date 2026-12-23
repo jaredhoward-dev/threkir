@@ -598,6 +598,21 @@ void main() {
       expect(routeStore.routes.single.name, 'Route');
     });
 
+    test('a route already on the phone keeps who can see it now', () async {
+      await restoreFromBytes(buildBackupZip(routes: [
+        {...routeRow(id: 'rt-1'), 'is_public': false},
+      ]));
+      await restoreFromBytes(buildBackupZip(routes: [
+        {...routeRow(id: 'rt-1', name: 'Renamed'), 'is_public': true},
+        {...routeRow(id: 'rt-2'), 'is_public': true},
+      ]));
+
+      final byId = {for (final r in routeStore.routes) r.id: r};
+      expect(byId['rt-1']!.name, 'Renamed');
+      expect(byId['rt-1']!.isPublic, isFalse);
+      expect(byId['rt-2']!.isPublic, isTrue);
+    });
+
     test('generateNewIds replaces route ids', () async {
       final bytes = buildBackupZip(routes: [
         routeRow(id: 'orig-1'),

@@ -72,6 +72,14 @@ class _Account extends ApiClient {
             if (r['external_id'] is String)
               r['external_id'] as String: r['id'] as String,
         },
+        runEfforts: [
+          for (final r in db.owned(db.runs, uid))
+            if (r['started_at'] case final String at)
+              (
+                startedAt: DateTime.parse(at),
+                distanceMetres: (r['distance_m'] as num).toDouble(),
+              ),
+        ],
         routeIds: _ids(db.routes),
         gymWorkoutIds: _ids(db.gym),
         foodIds: _ids(db.food),
@@ -242,6 +250,124 @@ void main() {
     expect(res.runsAlreadyHere, 1);
     expect(res.runsImported, 2);
     expect(res.warnings, isEmpty);
+  });
+
+  test('a run the account did not hold is marked as brought back, one it holds '
+      'is not', () async {
+    final db = _Database();
+    await into(db, _alice);
+    Object? stamp(int n) => (db.runs[_run(n)]!['metadata'] as Map)['restored_at'];
+    expect(DateTime.parse(stamp(1)! as String).isUtc, isTrue);
+    expect(stamp(3), stamp(1));
+
+    db.runs[_run(1)]!['metadata'] = <String, dynamic>{};
+    await into(db, _alice);
+    expect(stamp(1), isNull);
+  });
+
+  test('a run the account has from another source is skipped, with its files',
+      () async {
+    final db = _Database();
+    db.runs['watch'] = {
+      'id': 'watch',
+      'user_id': _alice,
+      'started_at': '2026-06-01T06:01:00Z',
+      'distance_m': 1020,
+    };
+    final res = await into(db, _alice);
+    expect(res.runsAlreadyHere, 1);
+    expect(res.runsImported, 2);
+    expect(db.runs.keys, isNot(contains(_run(1))));
+    expect(db.files, isNot(contains('$_alice/${_run(1)}.json.gz')));
+  });
+
+  test('a run or route the account holds keeps who can see it now, and one it '
+      'does not takes the file\'s', () async {
+    const open = {
+      'is_public': true,
+      'followers_only': true,
+      'safety_audience': 'public',
+    };
+    const hidden = {
+      'is_public': false,
+      'followers_only': false,
+      'safety_audience': 'only_me',
+    };
+    final archive = Archive();
+    void add(String name, Object json) {
+      final bytes = utf8.encode(jsonEncode(json));
+      archive.addFile(ArchiveFile(name, bytes.length, bytes));
+    }
+
+    add('manifest.json', {
+      'format': 'run-app-backup',
+      'version': 1,
+      'exported_by_user_id': _alice,
+    });
+    add('runs.json', [
+      for (final n in [1, 2])
+        {
+          'id': _run(n),
+          'started_at': '2026-06-0${n}T06:00:00Z',
+          'duration_s': 600,
+          'distance_m': 1000,
+          'source': 'app',
+          'metadata': {'title': 'Archived'},
+          ...open,
+        },
+    ]);
+    add('routes.json', [
+      for (final id in [_route, '${_route}2'])
+        {
+          'id': id,
+          'name': 'Archived',
+          'waypoints': <Object>[],
+          'is_public': true,
+          'followers_only': true,
+        },
+    ]);
+    zip.writeAsBytesSync(ZipEncoder().encode(archive));
+
+    final db = _Database();
+    db.runs[_run(1)] = {'id': _run(1), 'user_id': _alice, ...hidden};
+    db.routes[_route] = {
+      'id': _route,
+      'user_id': _alice,
+      'is_public': false,
+      'followers_only': false,
+    };
+    final res = await into(db, _alice);
+    expect(res.warnings, isEmpty);
+    _Row audience(_Row row) => {for (final k in open.keys) k: row[k]};
+    expect(audience(db.runs[_run(1)]!), hidden);
+    expect((db.runs[_run(1)]!['metadata'] as Map)['title'], 'Archived');
+    expect(audience(db.runs[_run(2)]!), open);
+    expect(db.routes[_route]!['is_public'], isFalse);
+    expect(db.routes[_route]!['followers_only'], isFalse);
+    expect(db.routes[_route]!['name'], 'Archived');
+    expect(db.routes['${_route}2']!['is_public'], isTrue);
+    expect(db.routes['${_route}2']!['followers_only'], isTrue);
+  });
+
+  test('before signing in, a run is marked as brought back and one the phone '
+      'has from another source is skipped', () async {
+    final runs = LocalRunStore();
+    await runs.init(overrideDirectory: Directory('${dir.path}/r')..createSync());
+    await runs.save(cm.Run(
+      id: 'watch',
+      startedAt: DateTime.utc(2026, 6, 1, 6, 1),
+      duration: const Duration(minutes: 10),
+      distanceMetres: 1020,
+      track: const [],
+      source: cm.RunSource.watch,
+    ));
+    final res = await BackupService().restore(zipFile: zip, runStore: runs);
+    expect(res.runsAlreadyHere, 1);
+    expect(res.runsImported, 2);
+    expect(runs.hasRun(_run(1)), isFalse);
+    final back = (await runs.runById(_run(2)))!;
+    expect(cm.runIsImport(back), isTrue);
+    expect(back.metadata, contains('restored_at'));
   });
 
   test('without health-data consent the heart-rate file and food log stay out',
