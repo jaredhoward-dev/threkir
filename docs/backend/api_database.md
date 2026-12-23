@@ -1787,7 +1787,10 @@ A `pg_advisory_xact_lock` per user serialises concurrent fires. Triggers
 `training_plans_award_achievements` dispatch on the source tables; a
 `notify_achievement_earned` AFTER-INSERT trigger on `achievements` writes an
 owner notification (`kind = 'achievement'`, linked via the new
-`notifications.achievement_id` FK) for each new award. Backfill runs once in the
+`notifications.achievement_id` FK) for each new award. The trigger stays silent
+for a statement of old imports: `trigger_award_achievements_runs` sets the
+transaction-local `threkir.quiet_achievements`, which it reads (migration
+`20280410170000`, decisions § 3209). Backfill runs once in the
 migration tail over all existing users. See [features/achievements.md](../features/achievements.md)
 + [decisions.md § 164](../architecture/decisions.md).
 

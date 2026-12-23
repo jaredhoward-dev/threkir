@@ -36,6 +36,8 @@ import { loggableMessage } from '../util/loggable_message';
 import { isEntityId } from '../core/entity_id';
 import { withoutHealthConsentPrefs } from '../settings/settings_write';
 import { routeLinePoints } from '../routes/route_line_points';
+import { METADATA_KEYS } from '../core/schema';
+import { isCrossProviderDuplicate, type RunIdentity } from '../integrations/garmin_dedupe';
 
 export interface RestoreProgress {
 	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'logs' | 'done';
@@ -132,6 +134,8 @@ export interface OwnedRows {
 	runIds: ReadonlySet<string>;
 	/** `external_id` → run id, for the per-account unique index on it. */
 	runIdByExternalId: ReadonlyMap<string, string>;
+	/** Start and distance of every run, to tell one that came by another way. */
+	runIdentities: readonly RunIdentity[];
 	routeIds: ReadonlySet<string>;
 	gymWorkoutIds: ReadonlySet<string>;
 	foodIds: ReadonlySet<string>;
@@ -254,6 +258,7 @@ export interface RestoreOrchestrateOptions {
 const NOTHING_OWNED: OwnedRows = {
 	runIds: new Set(),
 	runIdByExternalId: new Map(),
+	runIdentities: [],
 	routeIds: new Set(),
 	gymWorkoutIds: new Set(),
 	foodIds: new Set()
@@ -382,6 +387,7 @@ export async function restoreOrchestrate(
 
 		let i = 0;
 		const droppedRunColumns = new Set<string>();
+		const restoredAt = new Date().toISOString();
 		for (const r of runs) {
 			onProgress?.({ stage: 'runs', current: i, total: runs.length });
 			if (!isRowObject(r)) {
@@ -393,7 +399,14 @@ export async function restoreOrchestrate(
 			const newId = await idFor(origId, owned.runIds);
 			const holder =
 				typeof r.external_id === 'string' ? owned.runIdByExternalId.get(r.external_id) : undefined;
-			if (holder !== undefined && holder !== newId) {
+			const here = owned.runIds.has(newId);
+			const cameAnotherWay =
+				!here &&
+				isCrossProviderDuplicate(
+					{ startedAtMs: Date.parse(String(r.started_at)), distanceM: Number(r.distance_m ?? 0) },
+					owned.runIdentities
+				);
+			if ((holder !== undefined && holder !== newId) || cameAnotherWay) {
 				result.runsAlreadyHere++;
 				i++;
 				continue;
@@ -429,7 +442,10 @@ export async function restoreOrchestrate(
 					? r.event_id
 					: null;
 
-			const { activity_type, metadata } = coalesceRunActivity(r);
+			const { activity_type, metadata: archived } = coalesceRunActivity(r);
+			// The database announces a run it has not seen before. Stamped, one
+			// brought back is treated as an import instead (`run_is_import`).
+			const metadata = here ? archived : { ...archived, [METADATA_KEYS.restored_at]: restoredAt };
 			const row: JsonObject = {
 				...r,
 				id: newId,

@@ -1378,6 +1378,11 @@ class ApiClient {
   /// the archive's values, and the phone's id, over a row whose title, notes
   /// and heart rate another client wrote (decisions § 3019).
   ///
+  /// So is one the server holds from another source ([isSameEffort]). The
+  /// importers compare with the runs on this phone, and another phone, the
+  /// website or the connected Strava account may have added it since the last
+  /// sync (decisions § 3209).
+  ///
   /// The rows carry no visibility, so each is born private.
   Future<RunPushOutcome> saveImportedRuns(
     List<Run> runs, {
@@ -1401,9 +1406,11 @@ class ApiClient {
       for (final row in rows)
         row[RunRow.colExternalId] as String: row[RunRow.colId] as String,
     };
+    final fresh = [for (final r in runs) if (storedAs[r.externalId] == null) r];
+    final near = await _storedEffortsOf(userId, fresh);
     // One with our own id is a push whose answer was lost: it has landed.
     final outcome = await _saveRuns(
-        [for (final r in runs) if (storedAs[r.externalId] == null) r],
+        [for (final r in fresh) if (near[r.id] == null) r],
         insertOnly: true,
         onProgress: onProgress);
     return RunPushOutcome(
@@ -1413,8 +1420,47 @@ class ApiClient {
       alreadyStored: {
         for (final r in runs)
           if (storedAs[r.externalId] case final id? when id != r.id) r.id: id,
+        ...near,
       },
     );
+  }
+
+  /// For each of [runs] the server already holds as another row, that row's
+  /// id. Reads only the stretch of history [runs] cover.
+  Future<Map<String, String>> _storedEffortsOf(
+      String userId, List<Run> runs) async {
+    if (runs.isEmpty) return const {};
+    final starts = [for (final r in runs) r.startedAt.toUtc()]..sort();
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colDistanceM}')
+          .eq(RunRow.colUserId, userId)
+          .gte(RunRow.colStartedAt,
+              starts.first.subtract(kCrossSourceTimeWindow).toIso8601String())
+          .lte(RunRow.colStartedAt,
+              starts.last.add(kCrossSourceTimeWindow).toIso8601String()),
+    );
+    final held = [
+      for (final row in rows)
+        (
+          id: row[RunRow.colId] as String,
+          startedAt: parseIsoStrictRequired(
+              row[RunRow.colStartedAt], RunRow.colStartedAt),
+          distanceMetres: (row[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+        ),
+    ];
+    final ownIds = {for (final h in held) h.id};
+    return {
+      for (final r in runs)
+        if (!ownIds.contains(r.id))
+          for (final h in held)
+            if (isSameEffort(
+                r.startedAt, r.distanceMetres, h.startedAt, h.distanceMetres))
+              r.id: h.id,
+    };
   }
 
   /// The start, distance and identity of every run the caller owns, for an
