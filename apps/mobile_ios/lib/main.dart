@@ -26,6 +26,8 @@ import 'engagement_cache.dart';
 import 'firebase_push_messaging.dart';
 import 'follow_state.dart';
 import 'foreign_row_cleanup.dart';
+import 'full_backup_job.dart';
+import 'gym_compose_draft.dart';
 import 'in_progress_recovery.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
@@ -412,6 +414,7 @@ void main() async {
   // shared device's next account neither sees nor sync-pushes the prior
   // account's local route library.
   routeStore.currentUserIdProvider = () => api?.userId;
+  GymComposeDraftStore.shared.currentUserIdProvider = () => api?.userId;
 
   // Before recovery and sync, neither of which may touch what is left of a
   // deleted account. Does nothing unless an erasure was cut short.
@@ -690,6 +693,10 @@ void main() async {
         // account keeps its own history), but the in-progress snapshot is
         // not tagged and would be adopted by whoever signs in next.
         wipeInProgressRecording(store);
+        unawaited(wipeMapPositions());
+        // A finished backup holds the account's whole history and waits in
+        // memory to be shared; its screen only drops it while it is open.
+        FullBackupJob.instance.clear();
         // Queued race finisher times are filed under whoever is signed in
         // when they replay; the departing account's go with it, as on Wear.
         clearPendingRaceResults();

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeading, TextLane;
 
 import '../lib/gym_compose_draft.dart';
+import '../lib/offline_store_wipe.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
 import '../lib/widgets/gym_compose_sheet.dart';
@@ -1366,6 +1368,52 @@ void main() {
 
         await tester.pumpWidget(const SizedBox.shrink());
         await pumpUntilStoreWritesSettle(tester);
+      } finally {
+        f.dir.deleteSync(recursive: true);
+        d.dir.deleteSync(recursive: true);
+      }
+    });
+
+    testWidgets('a form left open at sign-out never writes its draft back',
+        (tester) async {
+      final f = await _store('signout_');
+      final d = await drafts('signout_');
+      String? user = 'a';
+      d.store.currentUserIdProvider = () => user;
+      try {
+        await pumpComposer(tester, f.store, d.store);
+        await tester.enterText(find.byType(TextField).at(0), 'Leg day');
+        await tester.pump(const Duration(seconds: 11));
+        await pumpUntil(tester, d.file.existsSync,
+            describe: 'the draft to land on disk while signed in');
+
+        user = null;
+        // Awaited by pumping: the draft's write chain began on the fake zone.
+        var wiped = false;
+        unawaited(wipeScreenOwnedOfflineStores(
+          dirFor: (s) => s == GymComposeDraftStore.subdir
+              ? d.dir
+              : Directory('${f.dir.path}/$s'),
+          gymDrafts: d.store,
+        ).whenComplete(() => wiped = true));
+        await pumpUntil(tester, () => wiped,
+            describe: 'the sign-out wipe to finish');
+        expect(d.file.existsSync(), isFalse);
+
+        await tester.enterText(find.byType(TextField).at(0), 'Leg day two');
+        await tester.pump(const Duration(seconds: 11));
+        await pumpUntilStoreWritesSettle(tester);
+        expect(d.file.existsSync(), isFalse);
+
+        // The next account's draft is neither replaced by this form's timer
+        // nor removed when the form closes.
+        user = 'b';
+        d.file.writeAsStringSync('{"title":"theirs"}');
+        await tester.pump(const Duration(seconds: 11));
+        await pumpUntilStoreWritesSettle(tester);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpUntilStoreWritesSettle(tester);
+        expect(d.file.readAsStringSync(), '{"title":"theirs"}');
       } finally {
         f.dir.deleteSync(recursive: true);
         d.dir.deleteSync(recursive: true);
