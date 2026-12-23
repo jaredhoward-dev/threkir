@@ -119,6 +119,25 @@ class RunSummary {
         synced: value,
       );
 
+  /// A copy carrying [userId] as its owner tag.
+  RunSummary withOwner(String userId) => RunSummary(
+        id: id,
+        startedAt: startedAt,
+        duration: duration,
+        distanceMetres: distanceMetres,
+        source: source,
+        activityType: activityType,
+        externalId: externalId,
+        avgBpm: avgBpm,
+        elevationM: elevationM,
+        indoor: indoor,
+        routeId: routeId,
+        lastModifiedAt: lastModifiedAt,
+        createdByUserId: userId,
+        title: title,
+        synced: synced,
+      );
+
   /// A track-less [Run] rebuilt from the carried scalars, with the
   /// metadata-derived fields stuffed back into [Run.metadata]. Lets the
   /// all-time consumers (fitness, mileage, goals, gear backfill, period

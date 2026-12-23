@@ -83,7 +83,7 @@ test('the run ends at the later of start plus duration and its last fix', () => 
 });
 
 test('only a scored run drops the pending line', () => {
-	const base = { timing: 'finished' as const, read: true, times: 0, attempts: 0 };
+	const base = { timing: 'finished' as const, read: true, times: [], attempts: 0 };
 	assert.equal(courseTimeLineView(courseTimeStatus({ ...base, scored: true })), null);
 	assert.equal(courseTimeLineView(courseTimeStatus({ ...base, scored: false }))?.state, 'pending');
 });

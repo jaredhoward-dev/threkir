@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Cela supprime définitivement votre compte, vos courses, vos itinéraires, vos traces, vos adhésions à des clubs et vos préférences de nos serveurs. Sur un téléphone, les courses stockées sur l\'appareil lui-même y restent jusqu\'à ce que vous vous connectiez avec un autre compte ou que vous supprimiez l\'app.',
+					text: 'Cela supprime définitivement votre compte, vos courses, vos itinéraires, vos traces, vos adhésions à des clubs et vos préférences de nos serveurs. Si vous le supprimez dans l\'app du téléphone, vos courses et itinéraires sont aussi supprimés de ce téléphone, y compris ceux qui ne sont pas encore envoyés. Les courses qui n\'ont jamais fait partie de ce compte y restent.',
 				},
 				{
 					type: 'note',
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 		's3.b0.i0': '1ff19ec591d3e32c',
 		's3.b0.i1': '4875a916b34863e4',
 		's3.b0.i2': '830592d994cabb71',
-		's3.b1': '28c0738abf26e30b',
+		's3.b1': '681b3186030b78d0',
 		's3.b2': '4abf7820527a0449',
 	},
 };

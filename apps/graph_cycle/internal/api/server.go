@@ -197,6 +197,19 @@ type crossingJSON struct {
 	Control   string     `json:"control"`
 }
 
+// paddingJSON marks a strict loop lengthened with dead-end spurs.
+type paddingJSON struct {
+	Spurs     int     `json:"spurs"`
+	RunTwiceM float64 `json:"runTwiceM"`
+}
+
+func paddingToJSON(p *graph.Padding) *paddingJSON {
+	if p == nil {
+		return nil
+	}
+	return &paddingJSON{Spurs: p.Spurs, RunTwiceM: p.RunTwiceM}
+}
+
 func crossingsJSON(cs []graph.Crossing) []crossingJSON {
 	out := make([]crossingJSON, len(cs))
 	for i, c := range cs {
@@ -208,6 +221,18 @@ func crossingsJSON(cs []graph.Crossing) []crossingJSON {
 		}
 	}
 	return out
+}
+
+// quietOfferJSON is the longest strict loop found when none fits the length asked
+// for. It is its own object, never the served loop, and carries how far short it
+// falls, so no reader can take it for the distance asked.
+type quietOfferJSON struct {
+	loopJSON
+	ShortfallM   float64        `json:"shortfallM"`
+	Crossings    []crossingJSON `json:"crossings"`
+	RunOnceShare float64        `json:"runOnceShare"`
+	TurnArounds  int            `json:"turnArounds"`
+	Padding      *paddingJSON   `json:"padding,omitempty"`
 }
 
 func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
@@ -260,12 +285,31 @@ func (s *Server) handleCycle(w http.ResponseWriter, r *http.Request) {
 		resp["crossings"] = crossingsJSON(res.Strict.Crossings)
 		resp["runOnceShare"] = res.Strict.RunOnceShare
 		resp["turnArounds"] = res.Strict.TurnArounds
+		if p := paddingToJSON(res.Strict.Padding); p != nil {
+			resp["padding"] = p
+		}
 	}
 	// Strict is the one mode that explains itself when it is not served: the
 	// runner asked never to be sent along a busy road, and the loop above may do
 	// exactly that. Said even when no loop was found at all.
 	if res.StrictFallback != graph.StrictServed {
 		resp["strictFallbackReason"] = res.StrictFallback.String()
+	}
+	if res.QuietNetwork != nil {
+		resp["quietNetworkM"] = res.QuietNetwork.LengthM
+		if res.QuietNetwork.Capped {
+			resp["quietNetworkCapped"] = true
+		}
+	}
+	if o := res.QuietOffer; o != nil {
+		resp["largestQuietLoop"] = quietOfferJSON{
+			loopJSON:     *loopToJSON(o.Loop),
+			ShortfallM:   req.TargetDistanceM - o.Loop.DistanceM,
+			Crossings:    crossingsJSON(o.Report.Crossings),
+			RunOnceShare: o.Report.RunOnceShare,
+			TurnArounds:  o.Report.TurnArounds,
+			Padding:      paddingToJSON(o.Report.Padding),
+		}
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

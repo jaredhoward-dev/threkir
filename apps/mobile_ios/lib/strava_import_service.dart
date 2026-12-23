@@ -177,6 +177,10 @@ class StravaImportService extends ChangeNotifier {
   int _tries = 0;
   static const _maxTries = 2;
 
+  /// The import in hand belongs to an account that has been deleted: it saves
+  /// nothing more, neither runs nor its position.
+  bool _abandoned = false;
+
   /// Completes when the import in hand is over.
   @visibleForTesting
   Future<void>? get debugRunning => _running;
@@ -248,12 +252,52 @@ class StravaImportService extends ChangeNotifier {
     _running = running;
     unawaited(running.whenComplete(() {
       if (identical(_running, running)) _running = null;
+      _abandoned = false;
     }));
+  }
+
+  /// Stop [userId]'s import and remove its saved position and the archive
+  /// copy, once the server has confirmed the account deleted. Another
+  /// account's import, and one started signed out, are left alone. False when
+  /// the import did not stop in time or its position is still there.
+  Future<bool> eraseOwner(String userId) async {
+    final file = await _stateFile();
+    Object? saved;
+    try {
+      if (file.existsSync()) saved = jsonDecode(await file.readAsString());
+    } on FormatException catch (e) {
+      debugPrint('Strava import: position not readable: $e');
+    }
+    final owner = saved is Map ? saved['owner'] : null;
+    final running = _running;
+    final runningIsTheirs =
+        running != null && _store.currentUserIdProvider?.call() == userId;
+    if (owner != userId && !runningIsTheirs) return true;
+    if (running != null) {
+      _abandoned = true;
+      try {
+        await running.timeout(const Duration(seconds: 10));
+      } on TimeoutException {
+        debugPrint('Strava import: still running after its account went');
+        return false;
+      }
+    }
+    if (_path == null && saved is Map && saved['path'] is String) {
+      _path = saved['path'] as String;
+    }
+    await _deleteArchive();
+    _path = null;
+    await dismiss();
+    return !file.existsSync();
   }
 
   Future<void> _import(ApiClient? api) async {
     try {
       if (_progress.phase != StravaImportPhase.uploading) await _read(api);
+      if (_abandoned) {
+        _set(const StravaImportProgress());
+        return;
+      }
       _set(_progress.copyWith(phase: StravaImportPhase.uploading));
       await _writeState();
       await _upload(api);
@@ -303,16 +347,21 @@ class StravaImportService extends ChangeNotifier {
       await _writeState();
       while (true) {
         final batch = await archive.next();
-        if (batch == null) break;
+        if (batch == null || _abandoned) break;
         var runs = batch.runs;
+        var heartRate = batch.heartRate;
         var dropped = 0;
         // Known absent: the runs are stored without heart rate. Unknown
         // (offline): kept on this device, stripped by the upload (§ 2514).
         if (consented == false) {
-          dropped = runs.where(runHasHeartRate).length;
+          dropped = runs
+              .where((r) => runHasHeartRate(r) || heartRate.containsKey(r.id))
+              .length;
           runs = [for (final r in runs) runWithoutHeartRate(r)];
+          heartRate = const {};
         }
-        final saved = await _store.saveImportedRuns(runs);
+        final saved =
+            await _store.saveImportedRuns(runs, heartRate: heartRate);
         _extras.addAll([
           for (final x in batch.extras)
             if (saved.contains(x.runId)) x,
@@ -334,11 +383,14 @@ class StravaImportService extends ChangeNotifier {
   }
 
   Future<void> _upload(ApiClient? api) async {
-    if (api?.userId == null || toUpload == 0) return;
+    if (api?.userId == null ||
+        (toUpload == 0 && !_store.hasImportedHeartRate)) {
+      return;
+    }
     // The store notifies as each batch lands; pass it on for the count.
     _store.addListener(notifyListeners);
     try {
-      await drainImportQueue(api!, _store);
+      await drainImportQueue(api!, _store, stop: () => _abandoned);
     } finally {
       _store.removeListener(notifyListeners);
     }
@@ -371,7 +423,7 @@ class StravaImportService extends ChangeNotifier {
         debugPrint('Strava import: shoes not read: $e');
       }
     }
-    while (_extras.isNotEmpty) {
+    while (_extras.isNotEmpty && !_abandoned) {
       final chunk = _extras.take(_attachBatch).toList();
       final landed = [
         for (final x in chunk)
@@ -404,6 +456,7 @@ class StravaImportService extends ChangeNotifier {
       }
       for (final x in landed) {
         for (var i = 0; i < x.photos.length; i++) {
+          if (_abandoned) return;
           if (!await _uploadPhoto(api!, x.runId, bytes[x.photos[i]], i)) {
             missed++;
           }
@@ -459,6 +512,7 @@ class StravaImportService extends ChangeNotifier {
   // -- the saved position ---------------------------------------------------
 
   Future<void> _writeState() async {
+    if (_abandoned) return;
     final p = _progress;
     try {
       await writeJsonAtomic(await _stateFile(), {

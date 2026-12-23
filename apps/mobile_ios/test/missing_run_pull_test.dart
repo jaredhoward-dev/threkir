@@ -321,4 +321,21 @@ void main() {
       },
     );
   });
+
+  test('the reconcile tags runs an older build pulled without an owner',
+      () async {
+    final dir = Directory.systemTemp.createTempSync('pull_owner_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = LocalRunStore();
+    await store.init(overrideDirectory: dir);
+    final mine = _run('mine', DateTime.utc(2026, 3, 1));
+    await store.saveManyFromRemote(
+        [mine, _run('not-mine', DateTime.utc(2026, 3, 2))]);
+    final api = _ServerApi([mine]);
+    store.currentUserIdProvider = () => api.userId;
+    await pullMissingRuns(api, store);
+    api.session = 'someone-else';
+    expect([for (final s in store.summaries) s.id], ['not-mine']);
+    expect([for (final r in store.runs) r.id], ['not-mine']);
+  });
 }

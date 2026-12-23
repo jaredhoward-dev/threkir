@@ -28,15 +28,18 @@ export interface BoardPromptInput<T extends BoardPromptTime> {
 /**
  * The course time the prompt names, or null for no prompt. Only the owner of
  * a private run is asked, once per run, and only when every time the run
- * holds counts on a board: a time that is excluded, under review or blocked
+ * claimed counts on a board: a time that is excluded, under review or blocked
  * by the run-level rule has its own note, and making the run public would
- * not put it on a board.
+ * not put it on a board. An `unclaimed` time is ignored: it stays private
+ * until the runner adds it, so it neither blocks the question nor is named by
+ * it (§ 3172).
  */
 export function boardPromptTime<T extends BoardPromptTime>(input: BoardPromptInput<T>): T | null {
 	if (!input.owner || !input.isPrivate || input.dismissed) return null;
-	if (input.times.length === 0) return null;
-	if (!input.times.every((t) => t.state === 'ok' && t.counts_on_boards)) return null;
-	return input.times[0];
+	const claimed = input.times.filter((t) => t.state !== 'unclaimed');
+	if (claimed.length === 0) return null;
+	if (!claimed.every((t) => t.state === 'ok' && t.counts_on_boards)) return null;
+	return claimed[0];
 }
 
 /** The stored list read back: run ids only, each once, nothing else trusted. */

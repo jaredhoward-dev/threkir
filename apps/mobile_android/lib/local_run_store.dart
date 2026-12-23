@@ -19,6 +19,10 @@ import 'run_upload_signal.dart';
 /// rewritten every few seconds during a recording, so a crash mid-run can
 /// be recovered on next launch.
 class LocalRunStore extends ChangeNotifier {
+  /// The app's one live store, registered by main.dart, for a screen reached
+  /// from somewhere that does not pass it (a health-consent withdrawal).
+  static LocalRunStore? app;
+
   /// Fires when runs are marked synced or written from the server, so plan
   /// completion can be re-read without listening to every store change.
   final RunUploadSignal landed = RunUploadSignal();
@@ -145,6 +149,19 @@ class LocalRunStore extends ChangeNotifier {
   // first would make an unparked run indistinguishable from a synced one.
   static const _blockedRunsFilename = 'blocked_runs.json';
   static const _importQueueFilename = 'import_queue.json';
+
+  // Heart-rate series of imported runs whose file had no positions, one file
+  // per run, kept until the series is on the server (decisions § 3174).
+  static const _importedHeartRateDirname = 'import_heart_rate';
+  static const _importedHeartRateSuffix = '.hr.json.gz';
+  static const _heartRateRefusalsFilename = 'refused.json';
+
+  /// Refusals of a waiting heart-rate series, hours apart, before it is
+  /// parked ([noteHeartRateRefused]).
+  static const int heartRateRefusalsToPark = 3;
+
+  /// The refusal of a series whose run has no row on the server.
+  static const String heartRateRunMissing = 'no_run';
   // Sidecar of [_pendingEdits]. Absent on a store written before § 2147,
   // which reads as no pending edit.
   static const _pendingEditsFilename = 'pending_edits.json';
@@ -236,7 +253,23 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   bool _runVisible(Run r) => _ownerTagVisible(
-      r.metadata?[MetadataKeys.createdByUserId] as String?);
+      r.metadata?[MetadataKeys.createdByUserId] as String? ??
+          _indexOwners[r.id]);
+
+  /// Beside `run` in a pulled run's file: whom it was pulled for. Not in the
+  /// run's own metadata, which is the server's.
+  static const String _ownerKey = 'owner';
+
+  /// Owner tags the index holds, by run id. A pulled run's metadata carries
+  /// none (decisions § 3177).
+  final Map<String, String> _indexOwners = {};
+
+  void _noteIndexOwners() {
+    _indexOwners.clear();
+    for (final s in _summaries) {
+      if (!_untagged(s)) _indexOwners[s.id] = s.createdByUserId!;
+    }
+  }
 
   bool _summaryVisible(RunSummary s) => _ownerTagVisible(s.createdByUserId);
 
@@ -567,6 +600,7 @@ class LocalRunStore extends ChangeNotifier {
     final wasSynced = _syncedIds.remove(stamped.id);
     final wasQueued = _clearQueuedInMemory([stamped.id]);
     final wasBlocked = _clearBlockedInMemory([stamped.id]);
+    _forgetHeartRateRefusals([stamped.id]);
     // The whole-row upsert this queues carries every field, so a pending
     // field edit to the same id has nothing left to say.
     final hadPendingEdit = _clearPendingEditsInMemory([stamped.id]);
@@ -612,10 +646,33 @@ class LocalRunStore extends ChangeNotifier {
   /// Save a run that came from the backend. Marks it as already synced.
   ///
   /// The merge is [_mergeRemote]'s; no device clock decides it.
+  /// Tagged with whoever is signed in as it is called, not once the queue of
+  /// writes gets to it.
   Future<void> saveFromRemote(Run run) =>
-      _serialised(() => _saveFromRemote(run));
+      _serialisedPull([run], () => _saveFromRemote(run));
+
+  Future<void> _serialisedPull(
+    Iterable<Run> runs,
+    Future<void> Function() write,
+  ) {
+    final owner = currentUserIdProvider?.call();
+    return _serialised(() {
+      _tagInIndex(owner, runs.map((r) => r.id));
+      return write();
+    });
+  }
+
+  /// Have the summaries of [ids] written with [owner]'s tag, unless they
+  /// already carry one.
+  void _tagInIndex(String? owner, Iterable<String> ids) {
+    if (owner == null || owner.isEmpty) return;
+    for (final id in ids) {
+      _indexOwners.putIfAbsent(id, () => owner);
+    }
+  }
 
   Future<void> _saveFromRemote(Run run) async {
+    _forgetHeartRateRefusals([run.id], reason: heartRateRunMissing);
     final rebasedBefore = _pendingEdits[run.id];
     final result = await _mergeRemote(run);
     if (result == null) return;
@@ -626,6 +683,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
       'synced': true,
+      _ownerKey: ?_indexOwners[merged.id],
     };
     await writeJsonAtomic(file, data);
     _runs.removeWhere((r) => r.id == merged.id);
@@ -743,7 +801,7 @@ class LocalRunStore extends ChangeNotifier {
   /// afterwards — making it resident would load every track in the history
   /// into memory. And only one batch of hydrated runs is held at a time.
   Future<void> saveManyFromRemote(Iterable<Run> runs) =>
-      _serialised(() => _saveManyFromRemote(runs));
+      _serialisedPull(runs, () => _saveManyFromRemote(runs));
 
   /// Runs hydrated and written per batch by [saveManyFromRemote].
   static const int kRemoteWriteBatch = 50;
@@ -751,6 +809,8 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> _saveManyFromRemote(Iterable<Run> runs) async {
     if (runs.isEmpty) return;
     final all = runs.toList();
+    _forgetHeartRateRefusals([for (final r in all) r.id],
+        reason: heartRateRunMissing);
     var wrote = false;
     for (var i = 0; i < all.length; i += kRemoteWriteBatch) {
       final end = i + kRemoteWriteBatch < all.length
@@ -787,6 +847,7 @@ class LocalRunStore extends ChangeNotifier {
         kLocalStoreVersionKey: kLocalStoreSchemaVersion,
         'run': merged.toJson(),
         'synced': true,
+        _ownerKey: ?_indexOwners[merged.id],
       };
       return writeJsonAtomic(file, data);
     }));
@@ -851,6 +912,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': stored.toJson(),
       'synced': asFieldEdit,
+      _ownerKey: ?_indexOwners[stored.id],
     };
     await writeJsonAtomic(file, data);
 
@@ -870,6 +932,7 @@ class LocalRunStore extends ChangeNotifier {
     final wasBlocked =
         _blocked[stored.id] != RunPushBlockReason.deletedElsewhere &&
             _clearBlockedInMemory([stored.id]);
+    _forgetHeartRateRefusals([stored.id]);
     if (_clearQueuedInMemory([stored.id])) await _persistImportQueue();
     _upsertSummary(stored, synced: asFieldEdit);
     if (asFieldEdit) {
@@ -1050,6 +1113,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> _adoptServerRow(Run server,
       {PendingRunEdit? landed, Set<String> held = const {}}) async {
     final id = server.id;
+    _forgetHeartRateRefusals([id], reason: heartRateRunMissing);
     final current = _pendingEdits[id];
     if (landed != null && identical(current, landed)) {
       if (held.isEmpty) {
@@ -1084,6 +1148,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
       'synced': true,
+      _ownerKey: ?_indexOwners[id],
     });
     final idx = _runs.indexWhere((r) => r.id == id);
     if (idx >= 0) _runs[idx] = merged;
@@ -1181,8 +1246,10 @@ class LocalRunStore extends ChangeNotifier {
     if (file.existsSync()) {
       await file.delete();
     }
+    _deleteImportedHeartRate([runId]);
     _runs.removeWhere((r) => r.id == runId);
     _summaries.removeWhere((s) => s.id == runId);
+    _indexOwners.remove(runId);
     _syncedIds.remove(runId);
     if (_clearBlockedInMemory([runId])) await _persistBlockedRuns();
     if (_clearQueuedInMemory([runId])) await _persistImportQueue();
@@ -1218,8 +1285,10 @@ class LocalRunStore extends ChangeNotifier {
         _deleteLog.bury(id);
       }
     }
+    _deleteImportedHeartRate(ids);
     _runs.removeWhere((r) => ids.contains(r.id));
     _summaries.removeWhere((s) => ids.contains(s.id));
+    ids.forEach(_indexOwners.remove);
     _syncedIds.removeAll(ids);
     if (_clearBlockedInMemory(ids)) await _persistBlockedRuns();
     if (_clearQueuedInMemory(ids)) await _persistImportQueue();
@@ -1227,6 +1296,90 @@ class LocalRunStore extends ChangeNotifier {
     await _persistIndex();
     _deletes = _deleteLog.read();
     notifyListeners();
+  }
+
+  /// Put [userId]'s owner tag on the untagged runs among [ids], which the
+  /// server has just said the account owns: runs pulled by a build that did not
+  /// tag them, or whose index was rebuilt from files that carry no tag. Once
+  /// the account is deleted nothing is left to say whose they were.
+  ///
+  /// In the index only: the run files are not rewritten.
+  Future<void> claimOwned(String userId, Set<String> ids) =>
+      _serialised(() async {
+        var changed = false;
+        for (var i = 0; i < _summaries.length; i++) {
+          final s = _summaries[i];
+          if (!ids.contains(s.id) || !_untagged(s)) continue;
+          _summaries[i] = s.withOwner(userId);
+          _indexOwners[s.id] = userId;
+          changed = true;
+        }
+        if (changed) await _persistIndex();
+      });
+
+  static bool _untagged(RunSummary s) => (s.createdByUserId ?? '').isEmpty;
+
+  /// Remove everything here that belongs to [userId], whose account the server
+  /// has confirmed deleted: tagged runs, untagged ones in [alsoOwned] or that
+  /// the account asked to delete, their sidecar entries, waiting heart rate
+  /// and queued deletes. Any other untagged run stays: it was recorded signed
+  /// out and never reached the account.
+  ///
+  /// Each run is put down as deleted first, so a kill part way is finished by
+  /// the next [init], and the background task's own store, which may still
+  /// hold the run, does not upload it. False when a file could not be removed.
+  Future<bool> eraseOwner(String userId, {Set<String> alsoOwned = const {}}) =>
+      _serialised(() async {
+        if (userId.isEmpty) return true;
+        final log = _deleteLog;
+        final asked = {
+          for (final d in log.read().values)
+            if (d.owner == userId) d.id,
+        };
+        final ids = {
+          for (final s in _summaries)
+            if (s.createdByUserId == userId ||
+                (_untagged(s) &&
+                    (alsoOwned.contains(s.id) || asked.contains(s.id))))
+              s.id,
+        };
+        try {
+          log.buryAll(ids);
+        } catch (e) {
+          debugPrint('Account erasure: runs not put down as deleted: $e');
+        }
+        await _deleteMany(ids);
+        for (final d in log.read().values) {
+          if (d.owner == userId) log.forget(d.id);
+        }
+        _readDeletes();
+        notifyListeners();
+        final heartRateGone = await _eraseHeartRateOf(userId);
+        return heartRateGone &&
+            !_deletes.values.any(
+                (d) => d.state == RunDeleteState.done && _hasRunFile(d.id));
+      });
+
+  /// Drop [userId]'s folder of handed-over series, and any series whose run
+  /// is no longer on the phone. False when something could not be removed.
+  Future<bool> _eraseHeartRateOf(String userId) async {
+    try {
+      final handedOver = Directory('${_importedHeartRateDir.path}/$userId');
+      if (handedOver.existsSync()) handedOver.deleteSync(recursive: true);
+      final queued = await _readImportQueue();
+      final orphans = {
+        for (final id in _importedHeartRateIds())
+          if (!queued.contains(id) && !_hasRunFile(id)) id,
+      };
+      for (final id in orphans) {
+        _importedHeartRateFile(id).deleteSync();
+      }
+      _forgetHeartRateRefusals(const []);
+      return true;
+    } catch (e) {
+      debugPrint('Account erasure: heart rate not removed: $e');
+      return false;
+    }
   }
 
   /// Those of [ids] this phone holds a copy of that a delete made elsewhere
@@ -1315,6 +1468,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': run.toJson(),
       'synced': false,
+      _ownerKey: ?_indexOwners[runId],
     });
     _syncedIds.remove(runId);
     _upsertSummary(run, synced: false);
@@ -1557,11 +1711,16 @@ class LocalRunStore extends ChangeNotifier {
   /// to its file and the summary index, and waits in the import queue for
   /// `drainImportQueue`. Writes the sidecars once for the batch.
   ///
+  /// [heartRate] is the series of a run with no positions to carry it, by run
+  /// id, gzipped for upload. It waits here for `drainImportQueue` too.
+  ///
   /// Never writes over a run already here. Returns the ids it saved.
-  Future<Set<String>> saveImportedRuns(List<Run> runs) =>
-      _serialised(() => _saveImportedRuns(runs));
+  Future<Set<String>> saveImportedRuns(List<Run> runs,
+          {Map<String, Uint8List> heartRate = const {}}) =>
+      _serialised(() => _saveImportedRuns(runs, heartRate));
 
-  Future<Set<String>> _saveImportedRuns(List<Run> runs) async {
+  Future<Set<String>> _saveImportedRuns(
+      List<Run> runs, Map<String, Uint8List> heartRate) async {
     final known = knownIds;
     final now = DateTime.now();
     final ownerId = currentUserIdProvider?.call();
@@ -1582,6 +1741,13 @@ class LocalRunStore extends ChangeNotifier {
     _importQueue.addAll(ids);
     _clearedQueued.removeAll(ids);
     await _persistImportQueue(unwritten: ids);
+    // Before the runs: a kill in between reads the rows again, where a run
+    // already here would be skipped with its series lost.
+    for (final id in ids) {
+      if (heartRate[id] case final series?) {
+        await _writeImportedHeartRate(id, series);
+      }
+    }
     final encoded = await compute(_encodeRunFiles, stamped);
     await Future.wait([
       for (var i = 0; i < stamped.length; i++)
@@ -1594,6 +1760,288 @@ class LocalRunStore extends ChangeNotifier {
     await _persistIndex();
     notifyListeners();
     return ids;
+  }
+
+  Directory get _importedHeartRateDir =>
+      Directory('${_dir.path}/$_importedHeartRateDirname');
+
+  File _importedHeartRateFile(String runId) =>
+      File('${_importedHeartRateDir.path}/$runId$_importedHeartRateSuffix');
+
+  Iterable<String> _importedHeartRateIds() {
+    if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
+      return const [];
+    }
+    return _heartRateIdsIn(_importedHeartRateDir);
+  }
+
+  /// The series moved to a run the server already had ([yieldToStored]), by
+  /// that run's id. They sit in a folder named for their account: the run may
+  /// never be on this phone, so nothing else here says whose they are.
+  Map<String, ({String owner, File file})> _handedOverHeartRate() {
+    if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
+      return const {};
+    }
+    return {
+      for (final d in _importedHeartRateDir.listSync().whereType<Directory>())
+        for (final id in _heartRateIdsIn(d))
+          id: (
+            owner: d.path.split(Platform.pathSeparator).last,
+            file: File('${d.path}/$id$_importedHeartRateSuffix'),
+          ),
+    };
+  }
+
+  Iterable<String> _heartRateIdsIn(Directory dir) {
+    return dir
+        .listSync()
+        .whereType<File>()
+        .map((f) => f.uri.pathSegments.last)
+        .where((name) => name.endsWith(_importedHeartRateSuffix))
+        .map((name) =>
+            name.substring(0, name.length - _importedHeartRateSuffix.length));
+  }
+
+  /// Clear what a write cut short left behind.
+  void _sweepImportedHeartRate() {
+    if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) return;
+    sweepStoreScratchFiles(_importedHeartRateDir,
+        onError: (m) => debugPrint('local_run_store: $m'));
+  }
+
+  /// A series that cannot be kept never costs its run: false, not a throw.
+  Future<bool> _writeImportedHeartRate(String runId, Uint8List series) async {
+    try {
+      await _importedHeartRateDir.create(recursive: true);
+      final file = _importedHeartRateFile(runId);
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsBytes(series, flush: true);
+      await tmp.rename(file.path);
+      _forgetHeartRateRefusals([runId]);
+      return true;
+    } catch (e) {
+      debugPrint('Failed to keep the heart rate of import $runId: $e');
+      return false;
+    }
+  }
+
+  void _deleteImportedHeartRate(Iterable<String> runIds) {
+    var handedOver = const <String, ({String owner, File file})>{};
+    try {
+      handedOver = _handedOverHeartRate();
+    } catch (e) {
+      debugPrint('Failed to list handed-over heart rate: $e');
+    }
+    for (final id in runIds) {
+      try {
+        final file = _importedHeartRateFile(id);
+        for (final f in [
+          file,
+          File('${file.path}.tmp'),
+          ?handedOver[id]?.file,
+        ]) {
+          if (f.existsSync()) f.deleteSync();
+        }
+      } catch (e) {
+        debugPrint('Failed to drop the heart rate of import $id: $e');
+      }
+    }
+    _forgetHeartRateRefusals(runIds);
+  }
+
+  File get _heartRateRefusalsFile =>
+      File('${_importedHeartRateDir.path}/$_heartRateRefusalsFilename');
+
+  /// Read from the disk each time: the background task drains through a store
+  /// of its own.
+  Map<String, RunRefusal> _heartRateRefusals() {
+    if (_dirOrNull == null || !_heartRateRefusalsFile.existsSync()) return {};
+    try {
+      final data = jsonDecode(_heartRateRefusalsFile.readAsStringSync());
+      final raw = data is Map ? data['refused'] : null;
+      return {
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (e.key is String)
+              e.key as String: ?RunRefusal.fromJson(e.value),
+      };
+    } catch (e) {
+      debugPrint('Failed to read heart rate refusals: $e');
+      return {};
+    }
+  }
+
+  /// Keeps only the refusals of a series still waiting here.
+  void _writeHeartRateRefusals(Map<String, RunRefusal> refusals) {
+    try {
+      final waiting = {
+        ..._importedHeartRateIds(),
+        ..._handedOverHeartRate().keys,
+      };
+      refusals.removeWhere((id, _) => !waiting.contains(id));
+      final file = _heartRateRefusalsFile;
+      if (refusals.isEmpty) {
+        if (file.existsSync()) file.deleteSync();
+        return;
+      }
+      File('${file.path}.tmp')
+        ..writeAsStringSync(
+            jsonEncode({
+              kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+              'refused': {
+                for (final e in refusals.entries) e.key: e.value.toJson(),
+              },
+            }),
+            flush: true)
+        ..renameSync(file.path);
+    } catch (e) {
+      debugPrint('Failed to persist heart rate refusals: $e');
+    }
+  }
+
+  /// Have the series of [runIds] tried again: something that could change the
+  /// answer did. With [reason], only those refused for it.
+  void _forgetHeartRateRefusals(Iterable<String> runIds, {String? reason}) {
+    if (_dirOrNull == null || !_heartRateRefusalsFile.existsSync()) return;
+    final ids = runIds.toSet();
+    _writeHeartRateRefusals(_heartRateRefusals()
+      ..removeWhere((id, r) =>
+          ids.contains(id) && (reason == null || r.reason == reason)));
+  }
+
+  /// Record that the server refused the waiting series of [runId]. It is left
+  /// alone for an hour, then two, and after [heartRateRefusalsToPark] for the
+  /// same reason until its run or its file changes. The file is never deleted
+  /// for it and stays in a backup (decisions § 3185).
+  Future<void> noteHeartRateRefused(String runId, String reason) =>
+      _serialised(() async {
+        final refusals = _heartRateRefusals();
+        refusals[runId] = RunRefusal.after(refusals[runId], reason, clock());
+        _writeHeartRateRefusals(refusals);
+      });
+
+  /// Whether any imported run's heart-rate series is still on this phone only.
+  bool get hasImportedHeartRate {
+    try {
+      return _importedHeartRateIds().isNotEmpty ||
+          _handedOverHeartRate().isNotEmpty;
+    } catch (e) {
+      debugPrint('Failed to list imported heart rate: $e');
+      return false;
+    }
+  }
+
+  /// This account's runs that are on the server and whose heart-rate series
+  /// is not, without those refused too recently or too often to ask about
+  /// ([noteHeartRateRefused]). Drops the series of a run that is no longer on
+  /// the phone.
+  Future<List<String>> importedHeartRateToSend() => _serialised(() async {
+        _sweepImportedHeartRate();
+        final ids = _importedHeartRateIds().toSet();
+        final handedOver = _handedOverHeartRate();
+        if (ids.isEmpty && handedOver.isEmpty) return const <String>[];
+        // Asked of the disk: another isolate's store may have saved the run.
+        final queued = await _readImportQueue();
+        final gone = {
+          for (final id in ids)
+            if (!queued.contains(id) &&
+                !_hasRunFile(id) &&
+                !handedOver.containsKey(id))
+              id,
+        };
+        _deleteImportedHeartRate(gone);
+        final refusals = _heartRateRefusals();
+        final now = clock();
+        bool held(String id) {
+          final r = refusals[id];
+          return r != null &&
+              (r.times >= heartRateRefusalsToPark || r.holdsAt(now));
+        }
+
+        return [
+          for (final s in _summaries)
+            if (ids.contains(s.id) &&
+                !gone.contains(s.id) &&
+                !handedOver.containsKey(s.id) &&
+                _syncedIds.contains(s.id) &&
+                !_importQueue.contains(s.id) &&
+                !held(s.id) &&
+                _summaryVisible(s))
+              s.id,
+          for (final e in handedOver.entries)
+            if (!held(e.key) && _ownerTagVisible(e.value.owner)) e.key,
+        ];
+      });
+
+  Future<Uint8List?> readImportedHeartRate(String runId) async {
+    final own = _importedHeartRateFile(runId);
+    final file =
+        own.existsSync() ? own : _handedOverHeartRate()[runId]?.file;
+    return file == null ? null : await file.readAsBytes();
+  }
+
+  Future<void> dropImportedHeartRate(String runId) =>
+      _serialised(() async => _deleteImportedHeartRate([runId]));
+
+  /// Drop the phone's copies of imported runs the server already holds under
+  /// another id: [storedAs] is this phone's id to the server's, for the
+  /// account [owner]. A waiting heart-rate series goes to the server's run
+  /// instead of with the copy, which may have none. Returns the ids kept
+  /// because their series could not be moved.
+  Future<Set<String>> yieldToStored(
+    Map<String, String> storedAs, {
+    required String owner,
+  }) =>
+      _serialised(() async {
+        final kept = <String>{};
+        for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
+          try {
+            final file = _importedHeartRateFile(id);
+            if (!file.existsSync()) continue;
+            final dir = Directory('${_importedHeartRateDir.path}/$owner');
+            await dir.create();
+            await file
+                .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
+            _forgetHeartRateRefusals([storedId]);
+          } catch (e) {
+            debugPrint('Failed to hand over the heart rate of $id: $e');
+            kept.add(id);
+          }
+        }
+        await _deleteMany(storedAs.keys.where((id) => !kept.contains(id)));
+        return kept;
+      });
+
+  /// Keep the heart-rate series of a run a backup is bringing back, to go up
+  /// after the run does. False when it could not be written.
+  Future<bool> keepImportedHeartRate(String runId, Uint8List series) =>
+      _serialised(() => _writeImportedHeartRate(runId, series));
+
+  /// This account's runs whose heart-rate series is waiting on this phone,
+  /// whether or not the run itself has gone up.
+  Set<String> get waitingHeartRateIds {
+    final ids = _importedHeartRateIds().toSet();
+    return {
+      for (final s in _summaries)
+        if (ids.contains(s.id) && _summaryVisible(s)) s.id,
+      for (final e in _handedOverHeartRate().entries)
+        if (_ownerTagVisible(e.value.owner)) e.key,
+    };
+  }
+
+  /// Delete this account's waiting heart-rate series: health-data consent was
+  /// withdrawn. Another account's are left alone.
+  Future<void> dropWaitingHeartRate() {
+    final user = currentUserIdProvider?.call();
+    return _serialised(() async {
+      // The account can change while this waits for the store.
+      if (currentUserIdProvider?.call() != user) return;
+      try {
+        _deleteImportedHeartRate(waitingHeartRateIds);
+      } catch (e) {
+        debugPrint('Failed to drop waiting heart rate: $e');
+      }
+    });
   }
 
   /// How many imported runs this account still has to upload.
@@ -1644,6 +2092,7 @@ class LocalRunStore extends ChangeNotifier {
       _serialised(() => _settleImports(runIds));
 
   Future<void> _settleImports(Iterable<String> runIds) async {
+    _forgetHeartRateRefusals(runIds, reason: heartRateRunMissing);
     _askAgain(runIds);
     final ids = runIds.where(_importQueue.contains).toSet();
     if (ids.isEmpty) return;
@@ -1717,6 +2166,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> _markSynced(String runId) async {
     _askAgain([runId]);
     _syncedIds.add(runId);
+    _forgetHeartRateRefusals([runId], reason: heartRateRunMissing);
     _markSummariesSynced({runId});
     await _persistSyncedIds();
     await _forgetRefused({runId});
@@ -1757,6 +2207,7 @@ class LocalRunStore extends ChangeNotifier {
     }
     if (ids.isEmpty) return;
     _syncedIds.addAll(ids);
+    _forgetHeartRateRefusals(ids, reason: heartRateRunMissing);
     _markSummariesSynced(ids);
     await _persistSyncedIds();
     await _forgetRefused(ids);
@@ -2021,7 +2472,10 @@ class LocalRunStore extends ChangeNotifier {
   /// same reader by pushing an old run to the front.
   void _upsertSummary(Run run, {required bool synced}) {
     _summaries.removeWhere((s) => s.id == run.id);
-    final summary = RunSummary.fromRun(run, synced: synced);
+    var summary = RunSummary.fromRun(run, synced: synced);
+    final owner = _indexOwners[run.id];
+    if (_untagged(summary) && owner != null) summary = summary.withOwner(owner);
+    if (!_untagged(summary)) _indexOwners[run.id] = summary.createdByUserId!;
     var lo = 0;
     var hi = _summaries.length;
     while (lo < hi) {
@@ -2073,7 +2527,11 @@ class LocalRunStore extends ChangeNotifier {
         // them wrote. A tie goes to this process, which just wrote the file.
         if (disk == null ||
             !_lastModifiedOf(disk.toRun()).isAfter(_lastModifiedOf(s.toRun()))) {
-          merged[s.id] = s.withSynced(_syncedIds.contains(s.id));
+          var next = s.withSynced(_syncedIds.contains(s.id));
+          // The other process may have learned whose run it is since.
+          final owner = disk?.createdByUserId;
+          if (_untagged(next) && owner != null) next = next.withOwner(owner);
+          merged[s.id] = next;
         }
       }
       // The run FILE is the process-independent liveness test — pruning
@@ -2391,6 +2849,7 @@ class LocalRunStore extends ChangeNotifier {
 
     sweepStoreScratchFiles(_dir,
         onError: (m) => debugPrint('local_run_store: $m'));
+    _sweepImportedHeartRate();
 
     // listSync is intentional: the async stream form (`_dir.list()`)
     // deadlocks inside `testWidgets` because the I/O isolate's reply
@@ -2457,6 +2916,7 @@ class LocalRunStore extends ChangeNotifier {
       _summaries = [
         for (final s in index) s.withSynced(_syncedIds.contains(s.id)),
       ];
+      _noteIndexOwners();
       _sortSummaries();
       // Residency invariant: newest [kResidentWindow] by date ∪ ALL unsynced
       // (unsynced runs carry their track + must always be drainable by sync).
@@ -2508,6 +2968,10 @@ class LocalRunStore extends ChangeNotifier {
     // only copy of something that happened.
     final indexSynced =
         index == null ? null : {for (final s in index) if (s.synced) s.id};
+    final indexOwners = {
+      for (final s in index ?? const <RunSummary>[])
+        if (!_untagged(s)) s.id: s.createdByUserId!,
+    };
 
     final summaries = <RunSummary>[];
     final resident = <Run>[];
@@ -2528,8 +2992,13 @@ class LocalRunStore extends ChangeNotifier {
           // per-file flag is the only record of sync state — and a real one.
           _syncedIds.add(id);
         }
-        summaries.add(
-            RunSummary.fromRun(entry.run, synced: _syncedIds.contains(id)));
+        var summary =
+            RunSummary.fromRun(entry.run, synced: _syncedIds.contains(id));
+        final owner = entry.owner ?? indexOwners[id];
+        if (_untagged(summary) && owner != null) {
+          summary = summary.withOwner(owner);
+        }
+        summaries.add(summary);
         resident.add(entry.run);
       }
       _keepResident(resident);
@@ -2537,6 +3006,7 @@ class LocalRunStore extends ChangeNotifier {
 
     _runs = resident;
     _summaries = summaries;
+    _noteIndexOwners();
     _sortSummaries();
     // Repair the sidecar from whatever record we recovered — AFTER `_summaries`
     // exists. `_persistSyncedIds` prunes the set against `_summaries`, so
@@ -2641,7 +3111,9 @@ class LocalRunStore extends ChangeNotifier {
       }
       final run =
           _withCanonicalRoute(Run.fromJson(data['run'] as Map<String, dynamic>));
-      return _LoadedRun(run, data['synced'] == true);
+      final owner = data[_ownerKey];
+      return _LoadedRun(run, data['synced'] == true,
+          owner is String && owner.isNotEmpty ? owner : null);
     } catch (e) {
       debugPrint('Failed to load run file ${file.path}: $e');
       return null;
@@ -2701,7 +3173,8 @@ class RunRefusal {
 class _LoadedRun {
   final Run run;
   final bool synced;
-  const _LoadedRun(this.run, this.synced);
+  final String? owner;
+  const _LoadedRun(this.run, this.synced, this.owner);
 }
 
 /// The run files of [runs], encoded in a `compute()` isolate like

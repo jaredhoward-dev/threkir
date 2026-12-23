@@ -217,6 +217,59 @@ func TestBounce_WrongSecret403(t *testing.T) {
 	}
 }
 
+func TestBounce_RateLimitCountsOnlyWrongGuesses(t *testing.T) {
+	be := &fakeBackend{}
+	srv := &Server{Secret: testSecret, Backend: be}
+	mux := http.NewServeMux()
+	srv.RegisterRoutes(mux)
+
+	send := func(ip, secret, email string) *httptest.ResponseRecorder {
+		body := fmt.Sprintf(`{"type":"email.bounced","data":{"to":[%q],"bounce":{"type":"Permanent"}}}`, email)
+		r := httptest.NewRequest(http.MethodPost, "/v1/email/bounce?secret="+secret, strings.NewReader(body))
+		r.Header.Set("x-forwarded-for", ip)
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+
+	const burst = 300
+	for i := 0; i < burst; i++ {
+		if w := send("1.2.3.4", testSecret, fmt.Sprintf("dead%d@example.com", i)); w.Code != http.StatusOK {
+			t.Fatalf("bounce %d with the secret answered %d", i, w.Code)
+		}
+	}
+	if n := len(be.snapshot()); n != burst {
+		t.Fatalf("want %d suppressions, got %d", burst, n)
+	}
+
+	for i := 0; i < 200; i++ {
+		if w := send("1.2.3.4", "", "x@example.com"); w.Code != http.StatusForbidden {
+			t.Fatalf("request %d with no guess answered %d, want 403", i, w.Code)
+		}
+	}
+	for i := 0; i < 120; i++ {
+		if w := send("1.2.3.4", "wrong", "x@example.com"); w.Code != http.StatusForbidden {
+			t.Fatalf("wrong guess %d answered %d, want 403", i, w.Code)
+		}
+	}
+	w := send("1.2.3.4", "wrong", "x@example.com")
+	if w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("guess past the allowance answered %d (Retry-After %q), want 429 with it set", w.Code, w.Header().Get("Retry-After"))
+	}
+	if w := send("5.6.7.8", "wrong", "x@example.com"); w.Code != http.StatusForbidden {
+		t.Fatalf("another address's first wrong guess answered %d, want 403", w.Code)
+	}
+
+	// The guesses above could have carried the provider's address in a forged
+	// header, so a spent allowance must not refuse the provider itself.
+	if w := send("1.2.3.4", testSecret, "last@example.com"); w.Code != http.StatusOK {
+		t.Fatalf("a bounce from an address with no guesses left answered %d, want 200", w.Code)
+	}
+	if n := len(be.snapshot()); n != burst+1 {
+		t.Fatalf("want %d suppressions, got %d: only a caller with the secret may write", burst+1, n)
+	}
+}
+
 func TestBounce_GetNotAllowed(t *testing.T) {
 	base, done := newTestServer(t, &Server{Secret: testSecret, Backend: &fakeBackend{}})
 	defer done()
@@ -290,8 +343,8 @@ func TestClassify_PureBranches(t *testing.T) {
 }
 
 // TestIPRateLimiterTableStaysBounded pins the limiter table's size. clientIP
-// keys on caller-supplied forwarding headers and the throttle runs before the
-// shared-secret compare, so an unauthenticated caller could mint one permanent
+// keys on caller-supplied forwarding headers and the throttle counts callers
+// without the secret, so an unauthenticated caller could mint one permanent
 // bucket per fabricated header value and grow the table until the worker
 // process — job-drain loop included — ran out of memory.
 func TestIPRateLimiterTableStaysBounded(t *testing.T) {

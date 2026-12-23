@@ -108,7 +108,7 @@ func (w *Worker) handleLifecycleDrip(ctx context.Context, job *Job) error {
 		w.Log.Warn("lifecycle_drip: template did not render; skipping", "template", p.Template)
 		return nil
 	}
-	if err := w.Email.Send(ctx, email, msg); err != nil {
+	if err := w.sendBulk(ctx, p.UserID, email, msg); err != nil {
 		return fmt.Errorf("send: %w", err)
 	}
 	w.Log.Info("lifecycle_drip: sent", "user_id", p.UserID, "template", p.Template)

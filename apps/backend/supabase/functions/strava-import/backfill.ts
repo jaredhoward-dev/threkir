@@ -189,7 +189,10 @@ export async function backfill(
 		}
 		return q.limit(limit) as unknown as PromiseLike<{ data: ExistingRun[] | null; error: unknown }>;
 	}, { pageSize: KEYSET_WALK_PAGE_SIZE });
-	if (!walk.complete) console.warn('strava backfill: the history read ended short');
+	// A run the read did not reach would be imported a second time, so nothing
+	// is imported on a history read that failed: the sync reports itself
+	// unfinished instead (decisions § 3179).
+	if (!walk.complete) console.error('strava backfill: the history read failed; nothing imported');
 	const seen = new Map<string, ExistingRun>();
 	const existingIdentities: RunIdentity[] = [];
 	for (const r of walk.rows) {
@@ -241,7 +244,7 @@ export async function backfill(
 	let widerThanStrava = 0;
 	const outOfTime = () => now() >= deadline;
 	const gear = writer ? new StravaGearLinker(writer.client, accessToken) : null;
-	while (true) {
+	while (walk.complete) {
 		if (outOfTime()) break;
 		const beforeParam = window.before === null ? '' : `&before=${window.before}`;
 		const url =

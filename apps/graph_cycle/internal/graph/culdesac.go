@@ -122,7 +122,7 @@ func (g *Graph) findQuietStub(u int32, onLoop, claimed map[int32]struct{}) []int
 
 // spliceStubs inserts each stub as an out-and-back at its anchor, so the loop
 // leaves the anchor, reaches the dead end, and comes back to it before carrying
-// on. `stubs` must be in ascending anchor order, which is how they are chosen.
+// on. `stubs` must be in ascending anchor order; several may share an anchor.
 func spliceStubs(path []int32, stubs []culDeSacStub) []int32 {
 	extra := 0
 	for _, s := range stubs {
@@ -132,7 +132,7 @@ func spliceStubs(path []int32, stubs []culDeSacStub) []int32 {
 	next := 0
 	for i, n := range path {
 		out = append(out, n)
-		if next < len(stubs) && stubs[next].at == i {
+		for next < len(stubs) && stubs[next].at == i {
 			st := stubs[next].path
 			out = append(out, st[1:]...)
 			for k := len(st) - 2; k >= 0; k-- {

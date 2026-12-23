@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 import type { MockRoute } from '../fixtures/mock-route';
 
+import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 import { setStorageOnLoad } from '../fixtures/helpers';
 import { dateOfBirth } from '../fixtures/date-of-birth';
@@ -503,4 +504,53 @@ test.describe('/settings/account', () => {
 			}
 		});
 	});
+});
+
+// Only a literal `ok: true` means the account is gone (decisions § 3177). The
+// function is stubbed: the real round trip is cross-user/sagas/account-deletion.
+test.describe('/settings/account — the answer to a deletion', () => {
+	test.use({ storageState: { cookies: [], origins: [] } });
+
+	const DELETE_EF = /\/functions\/v1\/delete-account/;
+	let user: SagaUser;
+
+	test.beforeEach(async () => {
+		[user] = await createSagaUsers(1, { displayNames: ['Leaving Runner'] });
+	});
+	test.afterEach(async () => {
+		await deleteSagaUsers([user]);
+	});
+
+	for (const { name, body, deleted } of [
+		{ name: 'a 200 without ok leaves everything in place', body: {}, deleted: false },
+		{ name: 'ok signs out and forgets the account in this browser', body: { ok: true }, deleted: true }
+	]) {
+		test(name, async ({ browser, mockRoute }) => {
+			const context = await browser.newContext({ storageState: user.storageStatePath });
+			try {
+				const page = await context.newPage();
+				await mockRoute(page, DELETE_EF, (route) => route.fulfill({ json: body }));
+				await page.goto('/settings/account');
+				const key = `e2e_left_behind:${user.id}`;
+				await page.evaluate((k) => localStorage.setItem(k, '1'), key);
+
+				await page.getByRole('button', { name: 'Delete Account' }).click();
+				await page.getByTestId('confirm-challenge-input').fill('DELETE');
+				await page.getByRole('button', { name: /Delete my account/ }).click();
+
+				if (deleted) {
+					await expect(page).toHaveURL(/\/login/);
+				} else {
+					await expect(page.getByText(/Account deletion failed/)).toBeVisible();
+					await expect(page).toHaveURL(/\/settings\/account/);
+				}
+				expect(await page.evaluate((k) => localStorage.getItem(k), key)).toBe(deleted ? null : '1');
+
+				await page.goto('/settings/account');
+				await expect(page).toHaveURL(deleted ? /\/login/ : /\/settings\/account/);
+			} finally {
+				await context.close();
+			}
+		});
+	}
 });

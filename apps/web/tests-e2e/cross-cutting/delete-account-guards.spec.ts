@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
-import { getUserClient, loadSupabaseEnv } from '../fixtures/local-supabase';
+import { getAdminClient, getUserClient, loadSupabaseEnv } from '../fixtures/local-supabase';
+import { createSagaUsers, deleteSagaUsers } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -29,7 +30,7 @@ async function callEf(opts: {
 	body?: unknown;
 	authHeader?: string;
 	rawBody?: string;
-}): Promise<{ status: number }> {
+}): Promise<{ status: number; ok: unknown }> {
 	const { url, anonKey } = loadSupabaseEnv();
 	const headers: Record<string, string> = {
 		'content-type': 'application/json',
@@ -47,14 +48,16 @@ async function callEf(opts: {
 		headers,
 		body
 	});
-	await res.body?.cancel();
-	return { status: res.status };
+	const answer = await res.json().catch(() => null);
+	return { status: res.status, ok: answer?.ok };
 }
 
-async function freshUserToken(): Promise<string> {
+async function freshUserToken(
+	who: { email: string; password: string } = USER_A
+): Promise<string> {
 	const client = await getUserClient({
-		email: USER_A.email,
-		password: USER_A.password
+		email: who.email,
+		password: who.password
 	});
 	const { data } = await client.auth.getSession();
 	const tok = data.session?.access_token;
@@ -114,5 +117,39 @@ test.describe('delete-account — pre-side-effect guards', () => {
 			authHeader: auth
 		});
 		expect(r.status).toBe(413);
+	});
+});
+
+// Issue #1691, decisions § 3186: the first answer can be lost after the
+// account is gone, and a yes to the repeat has the phone erase its only copy.
+// The yes rests on Auth checking the token before it looks the user up, which
+// only the live stack can show.
+test.describe('delete-account — asked again', () => {
+	test('a gone account is confirmed; a forged token and a banned user are not', async () => {
+		const [gone, banned] = await createSagaUsers(2);
+		const admin = getAdminClient();
+		try {
+			const auth = await freshUserToken(gone);
+			expect(await callEf({ authHeader: auth })).toEqual({ status: 200, ok: true });
+			expect(await callEf({ authHeader: auth })).toEqual({ status: 200, ok: true });
+
+			const [head, payload, sig] = auth.split('.');
+			const forged = [head, payload, sig.split('').reverse().join('')].join('.');
+			const refused = await callEf({ authHeader: forged });
+			expect(refused.status).toBe(401);
+			expect(refused.ok).not.toBe(true);
+
+			const bannedAuth = await freshUserToken(banned);
+			const ban = await admin.auth.admin.updateUserById(banned.id, { ban_duration: '1h' });
+			expect(ban.error).toBeNull();
+			// Whether Auth refuses a banned user's live token depends on its
+			// version; this one's token names a session that is gone too.
+			await admin.auth.admin.signOut(bannedAuth.replace('Bearer ', ''), 'global');
+			const stillThere = await callEf({ authHeader: bannedAuth });
+			expect(stillThere.status).toBe(401);
+			expect((await admin.auth.admin.getUserById(banned.id)).data.user?.id).toBe(banned.id);
+		} finally {
+			await deleteSagaUsers([gone, banned]);
+		}
 	});
 });

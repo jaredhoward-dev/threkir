@@ -63,6 +63,11 @@ type CycleResult struct {
 	// StrictFallback is why a strict ask was not served.
 	Strict         *StrictReport
 	StrictFallback StrictFallback
+
+	// QuietNetwork is set on a strict ask, served or not, unless there was no
+	// time to measure it. QuietOffer is set only when strict was not served.
+	QuietNetwork *QuietNetwork
+	QuietOffer   *QuietOffer
 }
 
 // ShortestPath returns the foot-routing geometry and length between two

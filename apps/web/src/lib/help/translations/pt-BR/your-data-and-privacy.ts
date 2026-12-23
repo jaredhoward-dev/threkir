@@ -79,7 +79,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Isso remove permanentemente dos nossos servidores a sua conta, corridas, rotas, trajetos, participações em clubes e preferências. Em um celular, as corridas armazenadas no próprio dispositivo continuam lá até você entrar com outra conta ou remover o app.',
+					text: 'Isso remove permanentemente dos nossos servidores a sua conta, corridas, rotas, trajetos, participações em clubes e preferências. Se você excluir a conta no app do celular, suas corridas e rotas também são removidas desse celular, incluindo as que ainda não foram enviadas. As corridas que nunca fizeram parte desta conta continuam lá.',
 				},
 				{
 					type: 'note',
@@ -115,7 +115,7 @@ export const translation: GuideTranslation = {
 		's3.b0.i0': '1ff19ec591d3e32c',
 		's3.b0.i1': '4875a916b34863e4',
 		's3.b0.i2': '830592d994cabb71',
-		's3.b1': '28c0738abf26e30b',
+		's3.b1': '681b3186030b78d0',
 		's3.b2': '4abf7820527a0449',
 	},
 };

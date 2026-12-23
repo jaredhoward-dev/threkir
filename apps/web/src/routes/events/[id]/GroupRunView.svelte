@@ -16,6 +16,7 @@
 		fetchClubNames,
 		fetchEventById,
 		fetchEventMeetPoint,
+		isOccurrenceCalledOff,
 		rsvpEvent,
 	} from '#lib/core/data.ts';
 	import { activeFormatLocale } from '#lib/format/time.ts';
@@ -24,6 +25,7 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { describeRecurrence } from '#lib/social/recurrence.ts';
+	import { sendRsvp } from '#lib/social/rsvp_send.ts';
 	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
@@ -106,8 +108,19 @@
 		rsvpBusy = true;
 		rsvpError = null;
 		try {
-			if (going) await clearRsvp(event.id, event.next_instance_start);
-			else await rsvpEvent(event.id, 'going', event.next_instance_start);
+			const { id: eventId, next_instance_start: instance } = event;
+			if (going) await clearRsvp(eventId, instance);
+			else {
+				const sent = await sendRsvp({
+					status: 'going',
+					calledOff: event.cancellations_known ? false : null,
+					check: () => isOccurrenceCalledOff(eventId, instance),
+					send: () => rsvpEvent(eventId, 'going', instance),
+				});
+				if (sent === 'called_off') {
+					showToast(m(event.recurrence_freq ? 'clubEvent.occurrenceCancelled' : 'clubEvent.eventCancelled'), 'error');
+				}
+			}
 			const fresh = await fetchEventById(event.id);
 			if (fresh) event = fresh;
 		} catch (e) {

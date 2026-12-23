@@ -54,7 +54,10 @@ class _Social extends SocialService {
   Future<_Ref?> fetchEventClubRef(String eventId) async => ref;
 
   @override
-  Future<EventView?> fetchEventById(String eventId) async => event;
+  Future<EventView?> fetchEventById(String eventId) async =>
+      eventReadFails ? throw StateError('event unreadable') : event;
+
+  bool eventReadFails = false;
 
   /// What the read of the already-started occurrence answers.
   bool goingStarted = false;
@@ -64,6 +67,25 @@ class _Social extends SocialService {
   Future<bool> fetchViewerGoingTo(String eventId, DateTime instance) async {
     if (goingStartedFails) throw StateError('cancellations unreadable');
     return goingStarted;
+  }
+
+  /// What the check at the I'm going press answers; null makes it throw.
+  bool? calledOffAtPress = false;
+  final going = <DateTime>[];
+
+  /// What the server answers an RSVP with; null accepts it.
+  Object? rsvpRefusal;
+
+  @override
+  Future<bool> isOccurrenceCalledOff(String eventId, DateTime instance) async =>
+      calledOffAtPress ?? (throw StateError('cancellations unreadable'));
+
+  @override
+  Future<void> rsvpEvent(String eventId, String status, DateTime instance,
+      {String? courseId}) async {
+    final refusal = rsvpRefusal;
+    if (refusal != null) throw refusal;
+    going.add(instance);
   }
 
   @override
@@ -156,6 +178,7 @@ EventView _run({
   EventParkCourse? parkCourse,
   DateTime? oneOffAt,
   bool live = true,
+  bool cancellationsKnown = true,
 }) =>
     EventView(
       row: EventRow(
@@ -176,6 +199,7 @@ EventView _run({
       viewerRsvp: viewerRsvp,
       nextInstanceStart: oneOffAt ?? DateTime.utc(2026, 12, 15, 23, 30),
       hasLiveOccurrence: live,
+      cancellationsKnown: cancellationsKnown,
       parkCourse: parkCourse,
     );
 
@@ -445,6 +469,7 @@ void main() {
       String? viewerRsvp,
       Duration startsIn = const Duration(days: 2),
       bool live = true,
+      bool cancellationsKnown = true,
       bool goingStarted = false,
       bool goingStartedFails = false,
     }) async {
@@ -456,6 +481,7 @@ void main() {
           parkCourse: course(status),
           oneOffAt: DateTime.now().toUtc().add(startsIn),
           live: live,
+          cancellationsKnown: cancellationsKnown,
         );
       await tester.pumpWidget(
           _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
@@ -470,6 +496,102 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const Key('event-course-times-empty')), findsOneWidget);
       expect(find.byKey(const Key('event-park-course-run')), findsOneWidget);
+    });
+
+    testWidgets('cancellations that could not be read keep the run on the '
+        'page and leave the run action off', (tester) async {
+      await pumpRun(tester,
+          status: 'open', viewerRsvp: 'going', cancellationsKnown: false);
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-going')), findsOneWidget);
+      expect(runButton, findsNothing);
+    });
+
+    testWidgets("I'm going checks for a cancellation the page could not read "
+        'before it is sent', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(cancellationsKnown: false)
+        ..calledOffAtPress = null;
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+      final button = find.text(l10n.groupRunImGoing);
+
+      await tester.tap(button);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.textContaining("Couldn't update your RSVP"), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+
+      social.calledOffAtPress = false;
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(social.going, hasLength(1));
+    });
+
+    testWidgets("I'm going on a called-off run sends nothing and says so, over "
+        'the reloaded page', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(cancellationsKnown: false)
+        ..calledOffAtPress = true;
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.event = _run(live: false);
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.groupRunEnded), findsOneWidget);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('the server refusing a run called off since says called off '
+        '(decisions § 3176)', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run()
+        ..rsvpRefusal = const PostgrestException(
+            message: 'event_occurrence_called_off', code: 'P0001');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.event = _run(live: false);
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
+    });
+
+    testWidgets('a reload that fails does not replace the called-off banner', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final social = page(viewer: 'stranger-1')
+        ..event = _run(cancellationsKnown: false)
+        ..calledOffAtPress = true;
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      social.eventReadFails = true;
+      await tester.tap(find.text(l10n.groupRunImGoing));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(social.going, isEmpty);
+      expect(find.text(l10n.eventOccurrenceCancelled), findsOneWidget);
+      expect(find.textContaining("Couldn't update your RSVP"), findsNothing);
+      await tester.pump(const Duration(seconds: 7));
     });
 
     testWidgets('a runner who is not going sees the course without the run '
