@@ -232,10 +232,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_uid uuid := private.connector_levels_caller('set_connector_level');
+  v_uid uuid := auth.uid();
   v_granted_at timestamptz;
   v_page integer;
 begin
+  perform private.connector_levels_caller('set_connector_level');
   if p_level is null or p_level not in ('read', 'add', 'edit') then
     raise exception 'set_connector_level: the level is read, add or edit' using errcode = '22023';
   end if;
