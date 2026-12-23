@@ -25,6 +25,9 @@ class _FakeServer extends ApiClient {
   /// The consent read fails, as it does offline.
   bool consentUnknown = false;
 
+  /// An earlier answer the session still gives, whatever the server says now.
+  bool? remembered;
+
   final Map<String, Uint8List> series = {};
   int seriesWrites = 0;
   bool runGone = false;
@@ -33,6 +36,9 @@ class _FakeServer extends ApiClient {
   void Function()? onConsentRead;
   void Function()? onAttach;
   bool seriesFail = false;
+
+  /// The attach finds no consent, whatever was read before it.
+  bool attachRefused = false;
 
   /// external id to run id, as `(user_id, external_id)` holds them.
   final Map<String, String> rows = {};
@@ -88,8 +94,17 @@ class _FakeServer extends ApiClient {
   Future<bool> fetchHealthDataConsented() async {
     await Future<void>.delayed(Duration.zero);
     onConsentRead?.call();
+    if (remembered case final answer?) return answer;
     if (consentUnknown) throw const SocketException('offline');
     return consent;
+  }
+
+  @override
+  Future<bool> confirmNoHealthDataConsent() async {
+    await Future<void>.delayed(Duration.zero);
+    if (consentUnknown || user == null) return false;
+    remembered = null;
+    return !consent;
   }
 
   @override
@@ -98,6 +113,7 @@ class _FakeServer extends ApiClient {
     required Uint8List gzippedBytes,
   }) async {
     if (seriesFail) throw const SocketException('offline');
+    if (attachRefused) return HrSeriesAttach.noConsent;
     if (series.containsKey(runId)) return HrSeriesAttach.alreadyThere;
     if (!runGone) {
       seriesWrites++;
@@ -439,6 +455,181 @@ void main() {
     server.seriesFail = false;
     await drainImportQueue(server, store);
     expect(server.seriesWrites, 1);
+  });
+
+  test('a remembered no stops the upload but keeps the heart rate until the '
+      'server confirms it', () async {
+    final server = _FakeServer()..consentUnknown = true;
+    await run(treadmillArchive(), server);
+
+    server.remembered = false;
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 0);
+    expect(store.waitingHeartRateIds, {belt}, reason: 'offline');
+
+    server.consentUnknown = false;
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 0);
+    expect(store.waitingHeartRateIds, {belt}, reason: 'given on the web');
+
+    await drainImportQueue(server, store);
+    expect(server.series.keys, [belt]);
+    expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('an attach refused for consent keeps the heart rate until the server '
+      'confirms it', () async {
+    final server = _FakeServer()..attachRefused = true;
+    await run(treadmillArchive(), server);
+    expect(store.waitingHeartRateIds, {belt});
+
+    server.onConsentRead = () {
+      server.remembered = true;
+      server.consent = false;
+    };
+    await drainImportQueue(server, store);
+    expect(server.seriesWrites, 0);
+    expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('importing again sends a heart rate still waiting, with no run left to '
+      'upload', () async {
+    final server = _FakeServer()..seriesFail = true;
+    final path = treadmillArchive();
+    await run(path, server);
+    expect(store.queuedImportCount, 0);
+    expect(store.waitingHeartRateIds, {belt});
+
+    server.seriesFail = false;
+    final service = await run(path, server);
+    expect(service.progress.added, 0);
+    expect(server.seriesWrites, 1);
+    expect(store.hasImportedHeartRate, isFalse);
+  });
+
+  test('a store that has not seen another\'s import leaves its heart rate',
+      () async {
+    final server = _FakeServer();
+    final other = await openStore();
+    await other.saveImportedRuns([
+      Run(
+        id: belt,
+        startedAt: DateTime.utc(2020, 1, 1, 7),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 5000,
+        source: RunSource.strava,
+        externalId: 'strava:1',
+      ),
+    ], heartRate: {
+      belt: Uint8List.fromList([1, 2, 3]),
+    });
+
+    // Queued, its series written and its own file not yet.
+    final file = File('${dir.path}/runs/$belt.json');
+    final aside = file.renameSync('${dir.path}/aside.json');
+    await drainImportQueue(server, store);
+    expect(other.waitingHeartRateIds, {belt});
+    aside.renameSync(file.path);
+
+    // Uploaded, so off the queue.
+    await other.settleImports([belt]);
+    await drainImportQueue(server, store);
+    expect(other.waitingHeartRateIds, {belt});
+    expect(server.seriesWrites, 0);
+
+    await drainImportQueue(server, other);
+    expect(server.series.keys, [belt]);
+    expect(other.hasImportedHeartRate, isFalse);
+  });
+
+  group('a treadmill run the server holds under another id', () {
+    late _FakeServer server;
+    setUp(() {
+      server = _FakeServer()..rows['strava:1'] = 'web-1';
+      store.currentUserIdProvider = () => server.user;
+    });
+
+    test('gets the heart rate this phone read', () async {
+      await run(treadmillArchive(), server);
+      expect(server.series.keys, ['web-1']);
+      expect(jsonDecode(utf8.decode(gzip.decode(server.series['web-1']!))),
+          hasLength(2));
+      expect(store.hasRun(belt), isFalse);
+      expect(store.hasImportedHeartRate, isFalse);
+    });
+
+    test('keeps the heart rate it has', () async {
+      final own = Uint8List.fromList([9]);
+      server.series['web-1'] = own;
+      await run(treadmillArchive(), server);
+      expect(server.series['web-1'], own);
+      expect(server.seriesWrites, 0);
+      expect(store.hasImportedHeartRate, isFalse);
+    });
+
+    test('gets it later when it could not be sent, from the same account only',
+        () async {
+      server.seriesFail = true;
+      await run(treadmillArchive(), server);
+      expect(store.hasRun(belt), isFalse);
+
+      final reopened = await openStore();
+      reopened.currentUserIdProvider = () => server.user;
+      expect(reopened.waitingHeartRateIds, {'web-1'});
+      server
+        ..seriesFail = false
+        ..user = 'user-2';
+      expect(reopened.waitingHeartRateIds, isEmpty);
+      await drainImportQueue(server, reopened);
+      await reopened.dropWaitingHeartRate();
+      expect(server.seriesWrites, 0);
+
+      server.user = 'user-1';
+      await drainImportQueue(server, reopened);
+      expect(server.series.keys, ['web-1']);
+      expect(reopened.hasImportedHeartRate, isFalse);
+    });
+
+    test('takes it along when it is deleted or consent is withdrawn', () async {
+      server.seriesFail = true;
+      await run(treadmillArchive(), server);
+      expect(store.waitingHeartRateIds, {'web-1'});
+      await store.delete('web-1');
+      expect(store.hasImportedHeartRate, isFalse);
+
+      await run(treadmillArchive(), server);
+      expect(store.waitingHeartRateIds, {'web-1'});
+      await store.dropWaitingHeartRate();
+      expect(store.hasImportedHeartRate, isFalse);
+    });
+
+    test('leaves the phone\'s run in place when the series cannot be moved',
+        () async {
+      final folder = Directory('${dir.path}/runs/import_heart_rate')
+        ..createSync(recursive: true);
+      final inTheWay = File('${folder.path}/user-1')..writeAsBytesSync([1]);
+      await run(treadmillArchive(), server);
+      expect(store.queuedImportIds, [belt]);
+      expect(store.waitingHeartRateIds, {belt});
+
+      inTheWay.deleteSync();
+      await drainImportQueue(server, store);
+      expect(server.series.keys, ['web-1']);
+      expect(store.hasRun(belt), isFalse);
+    });
+  });
+
+  test('a withdrawal still waiting for the store when the account changes '
+      'drops nothing', () async {
+    final server = _FakeServer()..seriesFail = true;
+    store.currentUserIdProvider = () => server.user;
+    server.user = 'user-2';
+    await run(treadmillArchive(), server);
+    server.user = 'user-1';
+    final drop = store.dropWaitingHeartRate();
+    server.user = 'user-2';
+    await drop;
+    expect(store.waitingHeartRateIds, {belt});
   });
 
   test('deleting the run deletes the heart rate that was waiting', () async {

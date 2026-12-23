@@ -10663,6 +10663,26 @@ class ApiClient {
     return consented;
   }
 
+  /// Whether the server says, now, that the signed-in runner has no
+  /// health-data consent. For deleting heart rate held on this device only:
+  /// [fetchHealthDataConsented] may answer from memory, and a grant made
+  /// elsewhere since would come too late. False for anything but a profile
+  /// read for this account that records none (decisions § 3174).
+  Future<bool> confirmNoHealthDataConsent() async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null) return false;
+    try {
+      final profile = await fetchMyProfile();
+      if (profile == null || _client.auth.currentUser?.id != uid) return false;
+      final consented = profile.healthDataConsentAt != null;
+      _healthConsentMemo =
+          (userId: uid, consented: consented, at: DateTime.now());
+      return !consented;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Drop the remembered answer of [fetchHealthDataConsented].
   void forgetHealthDataConsent() => _healthConsentMemo = null;
 

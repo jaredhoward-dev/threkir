@@ -267,8 +267,8 @@ class BackupService {
 
     final waitingHr = await waitingHeartRate(
       runStore,
-      consented: api.userId == userId &&
-          profile?['health_data_consent_at'] != null,
+      consented: mayArchiveHeartRate(
+          profile: profile, userId: userId, signedInAs: api.userId),
       archived: {for (final r in runsOut) r['id'] as String},
       onServer: {for (final r in runsWithHrSeries) r['id'] as String},
     );
@@ -319,6 +319,17 @@ class BackupService {
     );
     return BackupOutcome(written.file, local: written);
   }
+
+  /// Whether [userId]'s backup may carry the heart rate waiting on this phone:
+  /// [profile], the row read for it, records consent, and that account is
+  /// still the one signed in.
+  @visibleForTesting
+  static bool mayArchiveHeartRate({
+    required Map<String, dynamic>? profile,
+    required String userId,
+    required String? signedInAs,
+  }) =>
+      signedInAs == userId && profile?['health_data_consent_at'] != null;
 
   /// The heart-rate series still waiting on this phone (decisions § 3174) for
   /// the runs in the archive, each read when it is written. The server holds a

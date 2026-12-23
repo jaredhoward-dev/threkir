@@ -1629,7 +1629,28 @@ class LocalRunStore extends ChangeNotifier {
     if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
       return const [];
     }
-    return _importedHeartRateDir
+    return _heartRateIdsIn(_importedHeartRateDir);
+  }
+
+  /// The series moved to a run the server already had ([yieldToStored]), by
+  /// that run's id. They sit in a folder named for their account: the run may
+  /// never be on this phone, so nothing else here says whose they are.
+  Map<String, ({String owner, File file})> _handedOverHeartRate() {
+    if (_dirOrNull == null || !_importedHeartRateDir.existsSync()) {
+      return const {};
+    }
+    return {
+      for (final d in _importedHeartRateDir.listSync().whereType<Directory>())
+        for (final id in _heartRateIdsIn(d))
+          id: (
+            owner: d.path.split(Platform.pathSeparator).last,
+            file: File('${d.path}/$id$_importedHeartRateSuffix'),
+          ),
+    };
+  }
+
+  Iterable<String> _heartRateIdsIn(Directory dir) {
+    return dir
         .listSync()
         .whereType<File>()
         .map((f) => f.uri.pathSegments.last)
@@ -1661,10 +1682,20 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   void _deleteImportedHeartRate(Iterable<String> runIds) {
+    var handedOver = const <String, ({String owner, File file})>{};
+    try {
+      handedOver = _handedOverHeartRate();
+    } catch (e) {
+      debugPrint('Failed to list handed-over heart rate: $e');
+    }
     for (final id in runIds) {
       try {
         final file = _importedHeartRateFile(id);
-        for (final f in [file, File('${file.path}.tmp')]) {
+        for (final f in [
+          file,
+          File('${file.path}.tmp'),
+          ?handedOver[id]?.file,
+        ]) {
           if (f.existsSync()) f.deleteSync();
         }
       } catch (e) {
@@ -1676,7 +1707,8 @@ class LocalRunStore extends ChangeNotifier {
   /// Whether any imported run's heart-rate series is still on this phone only.
   bool get hasImportedHeartRate {
     try {
-      return _importedHeartRateIds().isNotEmpty;
+      return _importedHeartRateIds().isNotEmpty ||
+          _handedOverHeartRate().isNotEmpty;
     } catch (e) {
       debugPrint('Failed to list imported heart rate: $e');
       return false;
@@ -1688,32 +1720,69 @@ class LocalRunStore extends ChangeNotifier {
   Future<List<String>> importedHeartRateToSend() => _serialised(() async {
         _sweepImportedHeartRate();
         final ids = _importedHeartRateIds().toSet();
-        if (ids.isEmpty) return const <String>[];
+        final handedOver = _handedOverHeartRate();
+        if (ids.isEmpty && handedOver.isEmpty) return const <String>[];
         // Asked of the disk: another isolate's store may have saved the run.
         final queued = await _readImportQueue();
         final gone = {
           for (final id in ids)
-            if (!queued.contains(id) && !_hasRunFile(id)) id,
+            if (!queued.contains(id) &&
+                !_hasRunFile(id) &&
+                !handedOver.containsKey(id))
+              id,
         };
         _deleteImportedHeartRate(gone);
         return [
           for (final s in _summaries)
             if (ids.contains(s.id) &&
                 !gone.contains(s.id) &&
+                !handedOver.containsKey(s.id) &&
                 _syncedIds.contains(s.id) &&
                 !_importQueue.contains(s.id) &&
                 _summaryVisible(s))
               s.id,
+          for (final e in handedOver.entries)
+            if (_ownerTagVisible(e.value.owner)) e.key,
         ];
       });
 
   Future<Uint8List?> readImportedHeartRate(String runId) async {
-    final file = _importedHeartRateFile(runId);
-    return file.existsSync() ? await file.readAsBytes() : null;
+    final own = _importedHeartRateFile(runId);
+    final file =
+        own.existsSync() ? own : _handedOverHeartRate()[runId]?.file;
+    return file == null ? null : await file.readAsBytes();
   }
 
   Future<void> dropImportedHeartRate(String runId) =>
       _serialised(() async => _deleteImportedHeartRate([runId]));
+
+  /// Drop the phone's copies of imported runs the server already holds under
+  /// another id: [storedAs] is this phone's id to the server's, for the
+  /// account [owner]. A waiting heart-rate series goes to the server's run
+  /// instead of with the copy, which may have none. Returns the ids kept
+  /// because their series could not be moved.
+  Future<Set<String>> yieldToStored(
+    Map<String, String> storedAs, {
+    required String owner,
+  }) =>
+      _serialised(() async {
+        final kept = <String>{};
+        for (final MapEntry(key: id, value: storedId) in storedAs.entries) {
+          try {
+            final file = _importedHeartRateFile(id);
+            if (!file.existsSync()) continue;
+            final dir = Directory('${_importedHeartRateDir.path}/$owner');
+            await dir.create();
+            await file
+                .rename('${dir.path}/$storedId$_importedHeartRateSuffix');
+          } catch (e) {
+            debugPrint('Failed to hand over the heart rate of $id: $e');
+            kept.add(id);
+          }
+        }
+        await _deleteMany(storedAs.keys.where((id) => !kept.contains(id)));
+        return kept;
+      });
 
   /// Keep the heart-rate series of a run a backup is bringing back, to go up
   /// after the run does. False when it could not be written.
@@ -1727,18 +1796,25 @@ class LocalRunStore extends ChangeNotifier {
     return {
       for (final s in _summaries)
         if (ids.contains(s.id) && _summaryVisible(s)) s.id,
+      for (final e in _handedOverHeartRate().entries)
+        if (_ownerTagVisible(e.value.owner)) e.key,
     };
   }
 
   /// Delete this account's waiting heart-rate series: health-data consent was
   /// withdrawn. Another account's are left alone.
-  Future<void> dropWaitingHeartRate() => _serialised(() async {
-        try {
-          _deleteImportedHeartRate(waitingHeartRateIds);
-        } catch (e) {
-          debugPrint('Failed to drop waiting heart rate: $e');
-        }
-      });
+  Future<void> dropWaitingHeartRate() {
+    final user = currentUserIdProvider?.call();
+    return _serialised(() async {
+      // The account can change while this waits for the store.
+      if (currentUserIdProvider?.call() != user) return;
+      try {
+        _deleteImportedHeartRate(waitingHeartRateIds);
+      } catch (e) {
+        debugPrint('Failed to drop waiting heart rate: $e');
+      }
+    });
+  }
 
   /// How many imported runs this account still has to upload.
   int get queuedImportCount => _importQueue.isEmpty
