@@ -697,7 +697,7 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `course_time_status` parity pair (web `parks/course_time_status.ts`, Dart
   `course_time_status.dart`), fed only what run detail already reads (the
   run's park course times and its attempts):
-  1. the run holds a time or an attempt card: no line, the chips and cards
+  1. the run holds a time that is not `unclaimed`, or an attempt card: no line, the chips and cards
      speak (today's behaviour), whatever the phone wrote;
   2. `not_started` and neither: "No course time for this run. The clock never
      started because you did not set off from inside the start box.";
@@ -771,8 +771,10 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `RunParkCourseAttempts` reads the server's answer, the times and the
   attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
-  when the line is no longer pending and on dispose. When a later read finds
-  the time or an attempt it tells run detail, which has the chips read again,
+  when the line is no longer pending and on dispose. An unclaimed time on
+  another course does not stop it (decisions § 3172). When a later read finds
+  a changed list of times, an unclaimed one included, or an attempt, it tells
+  run detail, which has the chips read again,
   so the time appears without reopening the screen. A failed re-read is
   logged and the next one still runs. Run detail has no pull-to-refresh.
 - **L4.** The line is additive: web renders it from derived state that falls
@@ -917,11 +919,14 @@ has its own standing: `catalogueEffortHeld` in
 of the rank pill, so it never reads as an unknown rank. The standing notes
 (`parkCourseStandingNotes`) leave an unclaimed time out, because the line
 above already says where it stands, and `pickShareCourse` leaves it off a
-share image because it does not count. Not built on the phone: two rules
-shared with web that still count an unclaimed time as a time, `boardPromptTime` (a private run with one
-counted and one unclaimed time is not asked "Show this run on the board?")
-and `courseTimeStatus` (an unclaimed time on a second course ends the pending
-line for a chosen course that has no answer yet).
+share image because it does not count.
+
+**An unclaimed time answers for no other time (decisions § 3172).** Two rules
+shared by web and the phone leave it out. `boardPromptTime` asks a private run
+"Show this run on the board?" about its counted time whether or not an
+unclaimed one sits beside it, and never names the unclaimed one.
+`courseTimeStatus` keeps "not ready yet" (or "the clock never started") for
+the chosen course while the only time written is an unclaimed one on another.
 
 **Add to board on the phone's finished-run summary.** A plain run (no chosen
 course) that covered a course shows the same line right after Stop:
@@ -1002,16 +1007,16 @@ change that.
   (`boardPromptTime`): the viewer owns the run; the run's audience is Only
   me (not public, not followers, not shared with named people, and not
   while that is still unknown); the owner has not answered Not now for it;
-  and every park course time the run holds is `ok` and
-  `counts_on_boards`. A run with a time that is excluded, under review or
+  and every park course time the run holds, `unclaimed` ones left out, is
+  `ok` and `counts_on_boards`, with at least one such time. A run with a time that is excluded, under review or
   blocked by the run-level rule (see "Seasons and boards") shows that
   time's note and no prompt: making the run public would not put it on a
   board, and the note's own fix comes first.
 - **What it says.** "Show this run on the board?", then one sentence naming
   the course and the time and saying what making the run public does (the
   run and its track are visible to anyone, privacy zones cut out), then
-  Make public and Not now. The first time the server lists is the one
-  named.
+  Make public and Not now. The first of those times the server lists is the
+  one named.
 - **Make public is the existing path.** The button opens the confirm every
   other control uses (web `requestMakePublic`, phone `_publish`), which
   reads the owner's privacy zones and says whether the track enters one,
@@ -4267,9 +4272,9 @@ These gate going live, not the code:
   skipped checkpoint, a failed read leaving the page standing, no card for a
   run with no attempt, never asked for by anyone else).
 - Board prompt (issue #1588, decisions § 2973): the `board_prompt` pair
-  (`parks/board_prompt.test.ts` ↔ `test/board_prompt_test.dart`, 9 mirrored:
+  (`parks/board_prompt.test.ts` ↔ `test/board_prompt_test.dart`, 10 mirrored:
   owner only, private only, not after Not now, no time, an off-board time of
-  any kind, the stored list's parsing and its cap; web has 1 more for the
+  any kind, an unclaimed time ignored, the stored list's parsing and its cap; web has 1 more for the
   storage key); Playwright `parks/run-board-prompt.spec.ts` (the prompt and
   its sentence, Make public through the share confirm, Cancel keeping the
   run private, Not now surviving a reload, an off-board time and a public
