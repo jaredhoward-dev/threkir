@@ -190,11 +190,11 @@ Confirmed means the `delete-account` function answered `{ok: true}`, which it se
 | Runs from a watch waiting to be sent, and rejected ones | Kept, for their owner only | Those stamped with the account are removed. One the watch delivers later, recorded before the deletion, is dropped whoever is signed in by then. The dates the phone had the account are kept without its id. One that cannot be read says no owner and stays until its 30-day sweep |
 | A Strava archive import: its position and the copy of the archive | Kept | Stopped and removed |
 | Gym, food, gear, routines, meal templates, recipes, checkpoint crossings | Removed | Removed |
-| The unfinished gym form (`gym_compose_draft`) | Kept | Removed |
+| The unfinished gym form (`gym_compose_draft`) | Removed. It names its account, so one the app was killed before removing is never offered to another | Removed |
 | Settings bags, saved plan, unsent water, message drafts, the home-screen widget, park courses on the watch | Removed | Removed |
 | Every other preference that names the account (race entries, parkrun barcode, stride calibration, closed panels) | Mostly kept, read by its owner only | Removed |
-| The last map positions | Kept | Removed |
-| The app's own temporary folder (backups and exports being shared) | Kept until the system clears it | Files from before the deletion are removed, the share sheet's copies included |
+| The last map positions | Removed | Removed |
+| The app's own temporary folder (backups and exports being shared) | A full backup made and not yet saved is removed; the rest is kept until the system clears it | Files from before the deletion are removed, the share sheet's copies included |
 | Map tiles seen on any map, language, theme | Kept, they belong to the phone | Kept |
 | Backups and exports the runner saved or shared elsewhere | Kept, they are the runner's | Kept |
 

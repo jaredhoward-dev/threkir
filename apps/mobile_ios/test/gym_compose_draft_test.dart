@@ -8,12 +8,14 @@ import '../lib/gym_compose_draft.dart';
 GymComposeDraft _draft({
   String title = 'Leg day',
   List<GymComposeDraftExercise> exercises = const [],
+  String? ownerId,
 }) =>
     GymComposeDraft(
       title: title,
       isPublic: false,
       savedAt: DateTime.utc(2026, 9, 17, 10, 30),
       exercises: exercises,
+      ownerId: ownerId,
     );
 
 void main() {
@@ -96,6 +98,62 @@ void main() {
       isTrue,
     );
     expect(_draft().hasContent, isTrue);
+  });
+
+  group('a draft belongs to the account that typed it', () {
+    String? user;
+    File file() => File('${dir.path}/draft.json');
+
+    setUp(() {
+      user = 'a';
+      store.currentUserIdProvider = () => user;
+    });
+
+    test('its own account is offered it back', () async {
+      await store.write(_draft(ownerId: 'a'));
+      expect((await store.read())?.ownerId, 'a');
+    });
+
+    test('another account is not, and it is removed', () async {
+      await store.write(_draft(ownerId: 'a'));
+      user = 'b';
+      expect(await store.read(), isNull);
+      expect(file().existsSync(), isFalse);
+    });
+
+    test('with nobody signed in it is held back, for its own account',
+        () async {
+      await store.write(_draft(ownerId: 'a'));
+      user = null;
+      expect(await store.read(), isNull);
+      user = 'a';
+      expect(await store.read(), isNotNull);
+    });
+
+    test('a write that reaches the disk after the sign-out is refused',
+        () async {
+      final late = store.write(_draft(ownerId: 'a'));
+      user = null;
+      await late;
+      expect(file().existsSync(), isFalse);
+      user = 'b';
+      await store.write(_draft(ownerId: 'a'));
+      expect(file().existsSync(), isFalse);
+    });
+
+    test('one typed signed out goes to whoever signs in', () async {
+      user = null;
+      await store.write(_draft());
+      user = 'b';
+      expect(await store.read(), isNotNull);
+    });
+  });
+
+  test('clear removes the scratch file of an interrupted write', () async {
+    await store.write(_draft());
+    File('${dir.path}/draft.json.0.tmp').writeAsStringSync('{"title":"x"}');
+    await store.clear();
+    expect(dir.listSync(), isEmpty);
   });
 
   test('an uninitialised store degrades to inert rather than throwing',

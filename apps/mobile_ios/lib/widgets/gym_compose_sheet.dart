@@ -223,6 +223,9 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   /// discarded, or superseded by this session's own first durable save).
   GymComposeDraft? _recoverable;
 
+  /// The account this form belongs to, held for as long as it is open.
+  String? _draftOwner;
+
   GymComposeDraftStore get _drafts =>
       widget.draftStore ?? GymComposeDraftStore.shared;
 
@@ -332,6 +335,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
               ]));
     _initialSnapshot = _snapshot();
     if (_draftable) {
+      _draftOwner = _drafts.currentUserId;
       _draftTimer = Timer.periodic(_draftSaveInterval, (_) => _saveDraft());
       unawaited(_loadRecoverable());
     }
@@ -351,6 +355,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
         title: _titleCtl.text,
         isPublic: _isPublic,
         savedAt: DateTime.now().toUtc(),
+        ownerId: _draftOwner,
         exercises: [
           for (final ex in _exercises)
             GymComposeDraftExercise(
@@ -375,6 +380,7 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
   /// draft with its own prefill.
   Future<void> _saveDraft() async {
     if (!_draftable || _saving || !isDirty) return;
+    _draftOwner ??= _drafts.currentUserId;
     await _drafts.write(_draftSnapshot());
     // The card would now be offering work this session has already replaced.
     if (mounted && _recoverable != null) setState(() => _recoverable = null);
@@ -508,7 +514,9 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
     // DiscardGuard. So the only thing that must survive is the one path that
     // never reaches dispose at all — the process being killed while the
     // composer is open, which is the case this whole mechanism exists for.
-    if (_draftable) unawaited(_drafts.clear());
+    if (_draftable && _drafts.accepts(_draftOwner)) {
+      unawaited(_drafts.clear());
+    }
     widget.catalogueSource?.removeListener(_onHostCatalogue);
     _pickerCatalogue.dispose();
     _titleCtl.dispose();
