@@ -3,7 +3,7 @@
 -- attempts, and a report on a row that is not running changes nothing.
 
 begin;
-select plan(27);
+select plan(30);
 
 -- Rows of the stack this runs against are not part of the count.
 delete from jobs where status in ('queued', 'running');
@@ -134,6 +134,30 @@ select ok(
   has_function_privilege('service_role', 'public.finish_job(bigint, text, text)', 'execute')
   and has_function_privilege('service_role', 'public.defer_job(bigint, integer, text)', 'execute'),
   'which stays with the worker');
+
+-- ── an export that fails here tells its owner ────────────────────────────
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+select ('7a000000-0000-4000-8000-0000000000b' || n)::uuid, 'authenticated', 'authenticated',
+       'export' || n || '@lost.local.test', '', now(), now()
+  from generate_series(1, 2) n;
+insert into data_export_jobs (id, user_id, format, status)
+select ('7a000000-0000-4000-8000-0000000000f' || n)::uuid,
+       ('7a000000-0000-4000-8000-0000000000b' || n)::uuid, 'backup', 'running'
+  from generate_series(1, 2) n;
+insert into jobs (kind, payload, status, attempts, max_attempts, locked_by, locked_at)
+values
+  ('data_export', '{"export_job_id":"7a000000-0000-4000-8000-0000000000f1"}', 'running', 2, 2, 'dead-worker', now() - interval '21 minutes'),
+  ('data_export', '{"export_job_id":"7a000000-0000-4000-8000-0000000000f2"}', 'running', 1, 2, 'dead-worker', now() - interval '25 hours'),
+  ('data_export', '{"export_job_id":"not an id"}', 'running', 2, 2, 'dead-worker', now() - interval '21 minutes');
+select is((private.requeue_lost_jobs() ->> 'failed')::int, 3, 'exports with no attempt left, or lost for a day, fail');
+select results_eq(
+  $$ select status, error_code from data_export_jobs where id::text like '7a000000-0000-4000-8000-0000000000f%' $$,
+  $$ values ('failed', 'worker_lost'), ('failed', 'worker_lost') $$,
+  'and so does what the person sees');
+select results_eq(
+  $$ select user_id::text from notifications where kind = 'data_export_failed' and user_id::text like '7a000000-%' $$,
+  $$ values ('7a000000-0000-4000-8000-0000000000b1') $$,
+  'who is told, unless it was lost days ago');
 
 select * from finish();
 rollback;

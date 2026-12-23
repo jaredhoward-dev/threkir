@@ -31,6 +31,7 @@
 --   * a kind private.job_repeatable() does not list as safe to run again;
 --   * a row lost for more than a day. Rows stranded before this migration are
 --     still in the table, and an old "runner overdue" message must not go out.
+-- An export that ends this way is also marked failed for the person who asked.
 --
 -- `on conflict do nothing`: most dedupe indexes cover queued rows only, so the
 -- same work may have been queued again since. That row does it.
@@ -95,6 +96,7 @@ declare
   r jobs%rowtype;
   v_lost text;
   v_stop text;
+  v_export uuid;
   v_requeued integer := 0;
   v_failed integer := 0;
 begin
@@ -123,6 +125,25 @@ begin
              last_error = v_lost || '; ' || v_stop
        where j.id = r.id;
       v_failed := v_failed + 1;
+
+      -- Only the worker says an export failed, and it is gone. One lost for
+      -- days is closed without a notice: its reader has long called it stalled.
+      if r.kind = 'data_export' then
+        update data_export_jobs d
+           set status = 'failed',
+               error_code = 'worker_lost',
+               finished_at = now()
+         where d.id::text = r.payload ->> 'export_job_id'
+           and d.status in ('queued', 'running')
+        returning d.id into v_export;
+        if found and r.locked_at >= now() - interval '1 day' then
+          begin
+            perform notify_data_export_failed(v_export);
+          exception when others then
+            raise warning 'requeue_lost_jobs: export % not announced: %', v_export, sqlerrm;
+          end;
+        end if;
+      end if;
       continue;
     end if;
 
