@@ -463,20 +463,24 @@ export async function fetchStravaActivityWithGrant(
 const stravaRunFilter = (stravaId: number): string =>
 	`external_id.eq.strava:${stravaId},metadata->>strava_id.eq.${stravaId}`;
 
-/// Has this user already imported this Strava activity? Both EFs use this so a
-/// webhook fired during a backfill doesn't double-insert.
+/// Has this user already imported this Strava activity? Throws when the count
+/// could not be read: "no" would import a run again that has only the older
+/// key, which no unique index covers (decisions § 3179).
 export async function isAlreadyImported(
 	supabase: DbClient,
 	userId: string,
 	stravaId: number,
 ): Promise<boolean> {
-	const { count } = await supabase
+	const { count, error } = await supabase
 		.from('runs')
 		.select('id', { count: 'exact', head: true })
 		.eq('user_id', userId)
 		.eq('source', 'strava')
 		.or(stravaRunFilter(stravaId));
-	return (count ?? 0) > 0;
+	if (error || count === null) {
+		throw new Error(`strava dedupe read failed: ${error?.code ?? 'no count'}`);
+	}
+	return count > 0;
 }
 
 /// What Strava calls an activity: the newer `sport_type`, or the older `type`.
