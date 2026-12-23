@@ -299,7 +299,7 @@ Mirror suite for the `cloud_export_helpers` ↔ `export_job.dart` parity pair: t
 
 Widget coverage of the queued Art 20 export on Download my data (moved off the Account screen, decisions § 3083), driving a scripted export service through the injected `exportClient` seam. The case they exist for is the ordinary one on a phone: the runner asks and the screen goes dark. **Resume** — an export that finished while the app was closed is simply waiting on mount, found through a status read with no POST and nothing persisted on the device. **Silence** — a subject who never asked is shown nothing about an export, and a resume read that fails is silent rather than claiming a failure. **Enqueue** — the tile POSTs to `/v1/export/jobs`, renders the building notice, and downloads nothing (the archive does not exist yet). **No silent demotion** — a refused enqueue surfaces its retry window and does NOT produce the on-device archive in its place. **Fail-closed rendering** — a `ready` job with no URL renders as a failure, a `stalled` one says so rather than claiming to still be building, and a truncated one discloses both counts. **Fresh signing** — tapping Download re-reads the status endpoint rather than reusing the URL the card was drawn with, which is signed for ten minutes from the read that produced it. Plus a copy assertion that the on-device notice names what that archive does not carry. **Download my data** — a ready Everything says its size, the day it goes and what is inside, opens the Strava steps and shares; a list of runs is made on the phone and spends no export; a failure offers Try again.
 
-### `apps/mobile_android/test/backup_test.dart` — 75 tests
+### `apps/mobile_android/test/backup_test.dart` — 76 tests
 
 Round-trip + invariant coverage for `BackupService.createBackup` + `restore`. Manifest / offline-restore / progress / api:null tests; **writeBackupZipStreaming** tests added with the streaming + parallel writer refactor in May 2026 (see `decisions.md § 66`); and a 3-test **BackupOutcome** group covering what a finished archive may claim about itself. The former **tryServerBackup** orchestration group is gone with the helper ([decisions § 724](../architecture/decisions.md)): this class no longer reaches for the server rail at all, so there is no server-first / local-fallback dance left to test — the queued rail lives on the surface and is covered by `settings_account_export_test.dart`.
 
@@ -403,7 +403,7 @@ Three scenarios: the happy-path full pipeline (GPS feed → recorder → store �
 
 Stops short of driving the full `RunScreen` UI, which would need additional mocks for Pedometer / WakelockPlus / flutter_tts / flutter_local_notifications. The data pipeline is the regression target — UI mocking is documented as a follow-up below.
 
-### `apps/mobile_android/test/sync_service_test.dart` — 66 tests
+### `apps/mobile_android/test/sync_service_test.dart` — 67 tests
 
 Covers the `_trySync` loop on `SyncService` via the new `@visibleForTesting debugTrySync` hook. A `_FakeApiClient` subclasses `ApiClient` and overrides `userId`, `saveRunsBatch`, and `deleteRunById`; `LocalRunStore` runs against a real `tempDir` (same pattern as `local_run_store_test.dart`).
 
@@ -740,7 +740,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1101 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1102 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
