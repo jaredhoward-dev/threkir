@@ -36,6 +36,7 @@ import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteF
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
+import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -354,6 +355,45 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'gym_workout_undo_failed');
       const row = data as { id: string; started_at: string };
       return { workout_id: row.id, started_at: row.started_at };
+    },
+  },
+  // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).
+  planUpkeep: {
+    markWorkout: async (token, workoutId, done, confirmed) => {
+      const { data, error } = await userClient(token).rpc('mcp_mark_planned_workout', {
+        p_workout_id: workoutId,
+        p_done: done,
+        p_confirmed: confirmed,
+      });
+      if (error) throw trainingWriteFailure(error, 'planned_workout_mark_failed');
+      return data as unknown as MarkedWorkout;
+    },
+    pause: async (token, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_pause_training_plan', { p_plan_id: planId });
+      if (error) throw trainingWriteFailure(error, 'training_plan_pause_failed');
+      return data as unknown as UpkeptPlan;
+    },
+    resume: async (token, planId, newEndDate) => {
+      const { data, error } = await userClient(token).rpc('mcp_resume_training_plan', {
+        p_plan_id: planId,
+        ...(newEndDate === null ? {} : { p_new_end_date: newEndDate }),
+      });
+      if (error) throw trainingWriteFailure(error, 'training_plan_resume_failed');
+      return data as unknown as ResumedPlan;
+    },
+    rename: async (token, planId, currentName, newName) => {
+      const { data, error } = await userClient(token).rpc('mcp_rename_training_plan', {
+        p_plan_id: planId,
+        p_current_name: currentName,
+        p_new_name: newName,
+      });
+      if (error) throw trainingWriteFailure(error, 'training_plan_rename_failed');
+      return data as unknown as RenamedPlan;
+    },
+    end: async (token, planId, endAs) => {
+      const { data, error } = await userClient(token).rpc('mcp_end_training_plan', { p_plan_id: planId, p_end_as: endAs });
+      if (error) throw trainingWriteFailure(error, 'training_plan_end_failed');
+      return data as unknown as UpkeptPlan;
     },
   },
   // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
