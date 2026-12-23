@@ -2243,7 +2243,7 @@ export const messages = {
 	"dataDownload.tryAgain": "Erneut versuchen",
 	"dataDownload.makeNew": "Einen neuen erstellen",
 	"dataDownload.otherFormats": "Andere Formate",
-	"dataDownload.otherFormatsRestore": "Nur das vollständige Backup lässt sich in Threkir wiederherstellen. Die JSON-Datei und das GPX-ZIP sind für andere Apps und Werkzeuge gedacht und lassen sich nicht zurückholen.",
+	"dataDownload.otherFormatsRestore": "Nur das vollständige Backup lässt sich in Threkir wiederherstellen. Die JSON-Datei und das GPX-ZIP sind für andere Apps und Werkzeuge gedacht, nicht zum Wiederherstellen.",
 	"settingsAccount.dataExportHeading": "Datenexport",
 	"settingsAccount.coachConsentHeading": "Einwilligung in KI-Funktionen",
 	"settingsAccount.coachConsentActive": "Du hast eingewilligt, dass die KI-Funktionen von Threkir deine Daten verwenden dürfen. Du kannst jederzeit widerrufen — Coach und KI-Routenassistent funktionieren dann erst wieder nach einer erneuten Einwilligung.",

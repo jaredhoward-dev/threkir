@@ -2243,7 +2243,7 @@ export const messages = {
 	"dataDownload.tryAgain": "Réessayer",
 	"dataDownload.makeNew": "En créer un nouveau",
 	"dataDownload.otherFormats": "Autres formats",
-	"dataDownload.otherFormatsRestore": "Seule la sauvegarde complète peut être restaurée dans Threkir. Le fichier JSON et le zip GPX sont destinés à d'autres applis et outils, et ne peuvent pas être réimportés.",
+	"dataDownload.otherFormatsRestore": "Seule la sauvegarde complète peut être restaurée dans Threkir. Le fichier JSON et le zip GPX sont destinés à d'autres applis et outils, pas à la restauration.",
 	"settingsAccount.dataExportHeading": "Exportation des données",
 	"settingsAccount.coachConsentHeading": "Consentement aux fonctionnalités d'IA",
 	"settingsAccount.coachConsentActive": "Vous avez consenti à ce que les fonctionnalités d'IA de Threkir utilisent vos données. Vous pouvez le retirer à tout moment — le Coach et l'assistant d'itinéraires cessent de fonctionner jusqu'à ce que vous consentiez à nouveau.",

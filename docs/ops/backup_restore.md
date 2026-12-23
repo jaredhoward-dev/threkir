@@ -46,8 +46,8 @@ on start second, length and time.
 The web has no CSV import, and the screen says so: the choice's own hint reads
 that the list is for reading and cannot be restored here, and names Everything
 as the copy that can. Under **Other formats** one line says that only the full
-backup can be restored, and that the JSON file and the GPX zip cannot be
-brought back in. What each download can do on the web:
+backup can be restored, and that the JSON file and the GPX zip are for other
+apps and tools. What each download can do on the web:
 
 | Download | Back into Threkir on the web |
 |---|---|
@@ -55,7 +55,14 @@ brought back in. What each download can do on the web:
 | Full backup (Other formats) | Import runs → Restore a copy |
 | A list of my runs (CSV) | No. The phone's CSV import reads it |
 | Export All Runs (JSON) | No |
-| Cloud export (GPX zip) | No. It is for other running apps |
+| Cloud export (GPX zip) | Not as a restore. It is for other running apps |
+
+The Garmin file import reads any `.gpx` inside a zip, so it will take the GPX
+zip, and the Everything zip, as runs with `source = 'garmin'`. It was not built
+for these files and is not tested on them. A run already in the account is
+skipped by its start and distance (`isImportDuplicate`), and a run without a
+map has no GPX file to read. That is not a restore and the screen does not
+offer it as one.
 
 Other formats on the web also offers **Export All Runs (JSON)** — a single
 `threkir-runs-{date}.json` file with every Run row, `user_id` stripped, in the exact

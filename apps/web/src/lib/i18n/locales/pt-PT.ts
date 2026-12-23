@@ -2242,7 +2242,7 @@ export const messages = {
 	"dataDownload.tryAgain": "Tentar novamente",
 	"dataDownload.makeNew": "Criar uma nova",
 	"dataDownload.otherFormats": "Outros formatos",
-	"dataDownload.otherFormatsRestore": "Só a cópia de segurança completa pode ser restaurada no Threkir. O ficheiro JSON e o zip GPX destinam-se a outras apps e ferramentas, e não podem ser recuperados.",
+	"dataDownload.otherFormatsRestore": "Só a cópia de segurança completa pode ser restaurada no Threkir. O ficheiro JSON e o zip GPX destinam-se a outras apps e ferramentas, não a restauro.",
 	"settingsAccount.dataExportHeading": "Exportação de dados",
 	"settingsAccount.coachConsentHeading": "Consentimento para as funcionalidades de IA",
 	"settingsAccount.coachConsentActive": "Consentiu que as funcionalidades de IA do Threkir utilizem os seus dados. Pode retirar o consentimento a qualquer momento — o Coach e o assistente de rotas com IA deixam de funcionar até consentir novamente.",

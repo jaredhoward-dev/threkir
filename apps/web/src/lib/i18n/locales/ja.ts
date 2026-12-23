@@ -2238,7 +2238,7 @@ export const messages = {
 	"dataDownload.tryAgain": "もう一度試す",
 	"dataDownload.makeNew": "新しく作成",
 	"dataDownload.otherFormats": "その他の形式",
-	"dataDownload.otherFormatsRestore": "Threkir で復元できるのは完全バックアップだけです。JSON ファイルと GPX zip はほかのアプリやツール用で、Threkir に戻すことはできません。",
+	"dataDownload.otherFormatsRestore": "Threkir で復元できるのは完全バックアップだけです。JSON ファイルと GPX zip はほかのアプリやツール用で、復元用ではありません。",
 	"settingsAccount.dataExportHeading": "データのエクスポート",
 	"settingsAccount.coachConsentHeading": "AI機能への同意",
 	"settingsAccount.coachConsentActive": "ThrekirのAI機能があなたのデータを使用することに同意済みです。いつでも撤回でき、撤回するとコーチとAIルートアシスタントは再度同意するまで利用できません。",
