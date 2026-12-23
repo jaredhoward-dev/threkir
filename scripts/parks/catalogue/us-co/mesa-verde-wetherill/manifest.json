@@ -56,6 +56,10 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/17097872,way/98499915,way/98505775,way/98624272,way/681038455,way/982375247,way/982375248,way/982375249,way/982375251,way/982375253,way/982375713,way/982375714",
+      "trail_names": [
+        "Badger House Community Trail",
+        "Long House Loop Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mesa-verde-wetherill-5k.geojson",
       "elevation_m": 53,
@@ -168,6 +172,10 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/17097872,way/98499915,way/98505775,way/98624272,way/681038455,way/982375247,way/982375248,way/982375249,way/982375251,way/982375253,way/982375713,way/982375714",
+      "trail_names": [
+        "Badger House Community Trail",
+        "Long House Loop Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mesa-verde-wetherill-10k.geojson",
       "elevation_m": 107,
@@ -322,6 +330,10 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/17097872,way/17099274,way/98499915,way/98505775,way/98506509,way/98624272,way/98624602,way/681038455,way/730036156,way/982375247,way/982375248,way/982375249,way/982375252,way/982375255,way/982375713",
+      "trail_names": [
+        "Badger House Community Trail",
+        "Long House Loop Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "mesa-verde-wetherill-half.geojson",
       "elevation_m": 233,

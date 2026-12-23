@@ -56,6 +56,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/914390403,way/914390404",
+      "trail_names": [
+        "Signal Mountain Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-signal-mountain-5k.geojson",
       "elevation_m": 116,

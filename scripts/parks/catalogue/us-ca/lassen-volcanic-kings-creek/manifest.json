@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/37406475,way/37406477,way/524799802,way/620291192,way/954400795,way/954400796,way/954400798",
+      "trail_names": [
+        "Bench Lake Trail",
+        "Kings Creek Horse Trail",
+        "Kings Creek Trail",
+        "Sifford Lakes Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "lassen-volcanic-kings-creek-5k.geojson",
       "elevation_m": 213,

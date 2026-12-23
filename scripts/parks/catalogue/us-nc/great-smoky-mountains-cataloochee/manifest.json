@@ -56,6 +56,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/167431748,way/167431795",
+      "trail_names": [
+        "Boogerman Trail",
+        "Caldwell Fork Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "great-smoky-mountains-cataloochee-half.geojson",
       "elevation_m": 700,

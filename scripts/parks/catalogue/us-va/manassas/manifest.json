@@ -55,6 +55,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/151179144,way/151179143,way/46526117,way/331331001,way/1304503572,way/482753982,way/331251623,way/482754003",
+      "trail_names": [
+        "Brawner Farm Loop Trail",
+        "Brawner Loop"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "manassas-5k.geojson",
       "elevation_m": 37,
@@ -167,6 +171,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/151179144,way/151179143,way/46526117,way/331331001,way/1304503572,way/482753982,way/331251623,way/482754003",
+      "trail_names": [
+        "Brawner Farm Loop Trail",
+        "Brawner Loop"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "manassas-10k.geojson",
       "elevation_m": 73,

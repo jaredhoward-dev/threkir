@@ -55,6 +55,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/33970468,way/650406541,way/650406545,way/650406546,way/650406548,way/909360574,way/1147814165,way/1148074831,way/1290586277,way/1290586278,way/1290586279,way/1290586281",
+      "trail_names": [
+        "Navajo Loop Trail",
+        "Queen's Garden Trail",
+        "Rim Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "bryce-canyon-amphitheater-5k.geojson",
       "elevation_m": 208,
@@ -185,6 +190,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/27127147,way/33970468,way/521954049,way/523033160,way/523033169,way/650406539,way/650406541,way/650406545,way/650406546,way/650406548,way/909360558,way/909360574,way/1148074831,way/1148074833,way/1290586277,way/1290586278,way/1290586279,way/1290586281",
+      "trail_names": [
+        "Navajo Loop Trail",
+        "Peekaboo Loop Trail",
+        "Queen's Garden Trail",
+        "Rim Trail",
+        "Tropic Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "bryce-canyon-amphitheater-10k.geojson",
       "elevation_m": 514,

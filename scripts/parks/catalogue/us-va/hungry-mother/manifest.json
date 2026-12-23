@@ -54,6 +54,11 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/181975699,way/439405002,way/564504769,way/1098420703,way/1098420704",
+      "trail_names": [
+        "C.C.C. Trail",
+        "CCC Trail",
+        "Lake Trail Loop"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "hungry-mother-5k.geojson",
       "elevation_m": 158,
@@ -184,6 +189,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/181975699,way/439405000,way/564504606,way/564504769,way/1449477140",
+      "trail_names": [
+        "C.C.C. Trail",
+        "Lake Trail Loop",
+        "Molly's Knob Trail",
+        "Ridge Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "hungry-mother-10k.geojson",
       "elevation_m": 298,
@@ -334,6 +345,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/181975699,way/439405000,way/439405002,way/564504606,way/1449477140",
+      "trail_names": [
+        "CCC Trail",
+        "Lake Trail Loop",
+        "Molly's Knob Trail",
+        "Ridge Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "hungry-mother-half.geojson",
       "elevation_m": 722,

@@ -54,6 +54,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/105407029,way/113897279,way/113897309,way/113897445,way/113897536,way/113897543,way/113897557,way/113897589,way/447342732",
+      "trail_names": [
+        "Alder Trail",
+        "Dogwood Trail",
+        "Keil Trail",
+        "Northwest Leif Erikson Drive",
+        "Wild Cherry Trail",
+        "Wildwood Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "forest-park-portland-5k.geojson",
       "elevation_m": 121,
@@ -228,6 +236,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/105407029,way/113897058,way/113897247,way/113897309,way/113897431,way/113897445,way/113897517,way/113897557,way/113897589,way/997778172,way/997778173",
+      "trail_names": [
+        "Dogwood Trail",
+        "Keil Trail",
+        "Morak Trail",
+        "Northwest Firelane 1 Road",
+        "Northwest Leif Erikson Drive",
+        "Wild Cherry Trail",
+        "Wildwood Trail"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "forest-park-portland-10k.geojson",
       "elevation_m": 215,

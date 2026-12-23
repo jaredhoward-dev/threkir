@@ -54,6 +54,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/1305855437,way/286157928,way/286157923,way/286157933,way/1338294738,way/417042618,way/661234903,way/169790056,way/25192343,way/1533142569,way/25192341,way/426061464,way/426061465,way/1533142570,way/426060507,way/1305855434,way/1305855433,way/426060514,way/886681596,way/886681597,way/426060513,way/426060517,way/426060511,way/426060510,way/58577061",
+      "trail_names": [
+        "Huckleberry Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "huckleberry-york-drive-to-merrimac-5k.geojson",
       "elevation_m": 14,
@@ -176,6 +179,10 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/886681597,way/426060513,way/426060517,way/426060511,way/426060510,way/58577061,way/886681595,way/886681594,way/58577058,way/1417409093,way/1417409094,way/1417409095,way/1417409092,way/169790053,way/265137209,way/1416723625,way/627625117,way/32865935,way/699098490,way/25706178,way/102062703,way/699098488,way/1161801611,way/1161801610,way/32865929,way/720538259,way/1429881833,way/1429881832,way/1428208780,way/1304016130,way/1304016133,way/1304171902,way/1304171901,way/1304171900,way/1422430302,way/1304169109,way/1422430303,way/1422430300,way/1312564941,way/1422430301,way/465636131,way/1422775538,way/348752938,way/698025800,way/421829600,way/520126933",
+      "trail_names": [
+        "Huckleberry Trail",
+        "Huckleberry Trail North"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "huckleberry-merrimac-to-heritage-park-10k.geojson",
       "elevation_m": 124,

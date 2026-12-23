@@ -53,6 +53,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/51990841,way/102012923,way/102014271,way/102016474,way/102016478,way/276158560,way/455706893,way/455706894,way/455706895,way/455706896,way/455706898,way/649005121,way/750232546,way/959872023,way/959872024,way/959872025,way/959907112,way/1311638297,way/1487785953,way/1487785957,way/1487785958,way/1487785959,way/1487785977",
+      "trail_names": [
+        "5k Trail",
+        "Big Butte Loop",
+        "Double Butte Loop",
+        "Elliot Ramada Loop",
+        "Little Butte Loop"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "papago-park-5k.geojson",
       "elevation_m": 76,
@@ -257,6 +264,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/51990841,way/102012923,way/102014271,way/102016474,way/102016478,way/276158560,way/455706893,way/455706894,way/455706895,way/455706896,way/455706898,way/649005121,way/750232546,way/959872023,way/959872024,way/959872025,way/959907112,way/1311638297,way/1487785953,way/1487785957,way/1487785958,way/1487785959,way/1487785977",
+      "trail_names": [
+        "5k Trail",
+        "Big Butte Loop",
+        "Double Butte Loop",
+        "Elliot Ramada Loop",
+        "Little Butte Loop"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "papago-park-10k.geojson",
       "elevation_m": 148,

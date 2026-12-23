@@ -56,6 +56,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/423640586,way/423640596,way/423640597,way/423640600,way/423640601,way/423640603,way/423640619,way/423640634,way/425789040,way/425789041,way/425789043",
+      "trail_names": [
+        "Birch Harbor Mountain Bike Path",
+        "Buck Cove Mountain Trail",
+        "Frazer Creek Bike Path",
+        "Lower Harbor Trail",
+        "Mountain Brook Bike Path",
+        "Wonsqueak Bike Path"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "acadia-schoodic-10k.geojson",
       "elevation_m": 175,
@@ -228,6 +236,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/423640586,way/423640596,way/423640600,way/423640619,way/423640634",
+      "trail_names": [
+        "Birch Harbor Mountain Bike Path",
+        "Buck Cove Mountain Trail",
+        "Frazer Creek Bike Path",
+        "Wonsqueak Bike Path"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "acadia-schoodic-half.geojson",
       "elevation_m": 335,

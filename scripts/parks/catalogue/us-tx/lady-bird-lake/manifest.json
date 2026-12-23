@@ -70,6 +70,11 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/27650353,way/28117980,way/127243901,way/127249123,way/128012150,way/131234489,way/131234491,way/169516800,way/186321560,way/194714571,way/196352166,way/206109237,way/206109238,way/206109239,way/206109257,way/206109258,way/206160749,way/206160750,way/206160754,way/206160755,way/206160756,way/206160760,way/238575801,way/255961710,way/922194707,way/971501453,way/971501454,way/1209882495,way/1209882496,way/1231262169,way/1274242596,way/1274257957,way/1423351484,way/1423351485,way/1513672085,way/1513672086,way/1516623060,way/1516623075,way/1516623076,way/1525219435,way/1525219436",
+      "trail_names": [
+        "Ann & Roy Butler Hike and Bike Trail",
+        "Pfluger Pedestrian Bridge",
+        "Roberta Crenshaw Pedestrian Walkway"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "lady-bird-lake-10k.geojson",
       "elevation_m": 41,

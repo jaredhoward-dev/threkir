@@ -45,6 +45,9 @@
       "difficulty": "easy",
       "geometry_source": "osm",
       "source_ref": "way/179679714",
+      "trail_names": [
+        "Stephanie and Fred Shuman Reservoir Running Track"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "central-park-reservoir-track.geojson",
       "distance_m": 2539,
@@ -129,6 +132,7 @@
       "difficulty": "easy",
       "geometry_source": "osm",
       "source_ref": "way/857870235,way/857870249,way/1186912080,way/1186912081,way/1366010966,way/104336107",
+      "trail_names": [],
       "source_checked_at": "2026-12-03",
       "geojson": "central-park-bridle-path-reservoir-loop.geojson",
       "distance_m": 2695,
@@ -223,6 +227,12 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/23048647,way/36185337,way/46613687,way/46613691,way/46613692,way/46613712,way/46613713,way/104336123,way/104336139,way/318476041,way/318476060,way/318476063,way/330748465,way/385446617,way/386465168,way/583505064,way/583505066,way/648888143,way/648888145,way/648888147,way/648888148,way/648888151,way/648888153,way/648888155,way/648888156,way/648888157,way/689009144,way/689009148,way/959011550,way/959011551,way/993520991,way/1080868592,way/1080868593,way/1080868595,way/1080868596,way/1080868597,way/1080868598,way/1080868599,way/1080868600,way/1080868602,way/1080868603,way/1081019373,way/1081019374,way/1081019375,way/1081021541,way/1081021542,way/1081021543,way/1081021545,way/1081021548,way/1081021551,way/1081021552,way/1081021553,way/1081021555,way/1081021557,way/1081021559,way/1081021563,way/1081021565,way/1081021566,way/1081021567,way/1081021576,way/1081021577,way/1081021581,way/1081021582,way/1081021584,way/1081028162,way/1081028170,way/1081028171,way/1081028172,way/1081028173,way/1081028177,way/1081028178,way/1081028181,way/1081028182,way/1081028183,way/1081028184,way/1081028187,way/1081028190,way/1081028197,way/1081028199,way/1081028200,way/1081028201,way/1081028204,way/1081028205,way/1081028206,way/1081028210,way/1081028213,way/1081028215,way/1081028219,way/1081028220,way/1228502676,way/1308867213,way/1384217300",
+      "trail_names": [
+        "Center Drive",
+        "East Drive",
+        "Terrace Drive",
+        "West Drive"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "central-park-drive-10k.geojson",
       "elevation_m": 75,

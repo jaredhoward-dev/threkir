@@ -54,6 +54,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19899732,way/19905100,way/272516523,way/571167965,way/571167968,way/571169124,way/725032407,way/725032420,way/725032421,way/1001518867,way/1001518868",
+      "trail_names": [
+        "Cabell Creek Connector Trail",
+        "Cabell Trail",
+        "River Trail",
+        "Running Creek Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "james-river-state-park-5k.geojson",
       "elevation_m": 115,
@@ -209,6 +215,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19899725,way/19899732,way/19902508,way/272516353,way/272516523,way/571166595,way/571166597,way/571167965,way/571167968,way/571169124,way/725032407,way/725032420,way/725032421,way/1001518867,way/1001518868",
+      "trail_names": [
+        "Branch Trail",
+        "Branch Trail Connector",
+        "Cabell Creek Connector Trail",
+        "Cabell Trail",
+        "Running Creek Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "james-river-state-park-10k.geojson",
       "elevation_m": 213,
@@ -428,6 +441,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19899725,way/19899732,way/19902508,way/19905100,way/272516353,way/272516354,way/272516523,way/571166595,way/571166597,way/571167965,way/571167968,way/571167972,way/571167975,way/571169117,way/571169119,way/725032407,way/725032421,way/1001518867,way/1001518868",
+      "trail_names": [
+        "Branch Trail",
+        "Branch Trail Connector",
+        "Cabell Creek Connector Trail",
+        "Cabell Trail",
+        "River Trail",
+        "Running Creek Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "james-river-state-park-half.geojson",
       "elevation_m": 372,
@@ -721,6 +742,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/19899725,way/19899732,way/19902508,way/19905100,way/272516353,way/272516354,way/272516523,way/571166595,way/571166597,way/571167965,way/571167968,way/571167972,way/571167975,way/571169117,way/571169119,way/725032407,way/725032421,way/1001518867,way/1001518868",
+      "trail_names": [
+        "Branch Trail",
+        "Branch Trail Connector",
+        "Cabell Creek Connector Trail",
+        "Cabell Trail",
+        "River Trail",
+        "Running Creek Trail"
+      ],
       "source_checked_at": "2026-11-20",
       "geojson": "james-river-state-park-marathon.geojson",
       "elevation_m": 749,

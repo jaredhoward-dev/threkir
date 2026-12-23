@@ -63,6 +63,14 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/12159359,way/23746729,way/23746730,way/23746732,way/121172661,way/121172663,way/121177593,way/123421288,way/298209370,way/298209371,way/298209375,way/368332208,way/546925563,way/546925699,way/547032610,way/547036536,way/547036577,way/547036717,way/795521408,way/795521409,way/795521414,way/803455236,way/1201121788,way/1207770036,way/1207770042,way/1218664870,way/1319047732,way/1545454143,way/1546781145,way/1546781146",
+      "trail_names": [
+        "Forbidden Drive",
+        "Orange Trail",
+        "Rex Avenue",
+        "Thomas Mill Drive",
+        "White Trail",
+        "Yellow Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "wissahickon-5k.geojson",
       "elevation_m": 137,
@@ -329,6 +337,15 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/12159359,way/23746729,way/23746730,way/23746732,way/121172661,way/121172663,way/121177593,way/123421288,way/298209370,way/298209371,way/298209372,way/298209373,way/298209375,way/298209380,way/298209382,way/368332208,way/546925164,way/546925469,way/546926617,way/547036536,way/547036577,way/547036717,way/629563091,way/695789639,way/695789640,way/695789643,way/696116005,way/696116006,way/696116007,way/721869372,way/795521414,way/803455233,way/803455236,way/803455237,way/803455238,way/803457321,way/803457322,way/803457323,way/803457324,way/1064306257,way/1201121788,way/1207770036,way/1207770042,way/1218664865,way/1218664870,way/1301334771,way/1301334772,way/1319047732,way/1366356558,way/1428007801,way/1428016517,way/1428016518,way/1545454143,way/1546781145,way/1546781146",
+      "trail_names": [
+        "Forbidden Drive",
+        "Lavender Trail",
+        "Orange Trail",
+        "Rex Avenue",
+        "Thomas Mill Drive",
+        "White Trail",
+        "Yellow Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "wissahickon-10k.geojson",
       "elevation_m": 226,
@@ -730,6 +747,13 @@
       "shared_use": "saturday_morning_group",
       "geometry_source": "osm",
       "source_ref": "way/12119087,way/23746737,way/23746763,way/61118206,way/117299508,way/117299519,way/169061035,way/298209383,way/298209385,way/298209386,way/425062112,way/534115844,way/534115845,way/546819778,way/546820002,way/546916751,way/591258375,way/679947458,way/679947459,way/679947461,way/679947462,way/679947469,way/679947470,way/694691689,way/694691692,way/694691693,way/746521336,way/746521337,way/795521411,way/795606877,way/795606879,way/1000036362,way/1175214911,way/1201173973,way/1201173974,way/1201173984,way/1216317622,way/1216317623,way/1216317624,way/1216317625,way/1216317627,way/1216317628,way/1216895150,way/1216895151,way/1217200504,way/1300931461,way/1300964021,way/1308807682,way/1308807683",
+      "trail_names": [
+        "Forbidden Drive",
+        "Kitchen's Lane Bridge",
+        "Orange Trail",
+        "White Trail",
+        "Yellow Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "wissahickon-half.geojson",
       "elevation_m": 347,

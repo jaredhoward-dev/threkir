@@ -53,6 +53,15 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/15482303,way/15484845,way/15486136,way/15492512,way/15494396,way/330941430,way/424181206,way/424181235,way/424181237,way/424185778,way/424185779,way/808088633,way/808088634,way/808088642,way/1038392001,way/1038392002,way/1038392003,way/1038392005,way/1038392006",
+      "trail_names": [
+        "Beartree Gap Trail",
+        "Chestnut Ridge Trail",
+        "Feather Camp Ridge Trail",
+        "Feather Camp Road",
+        "Iron Mountain Trail",
+        "Sawmill Trail",
+        "Sturgill Road"
+      ],
       "source_checked_at": "2026-12-04",
       "geojson": "mount-rogers-feathercamp-half.geojson",
       "elevation_m": 818,

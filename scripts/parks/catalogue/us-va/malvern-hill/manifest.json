@@ -56,6 +56,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/315721186,way/553520879,way/1334922139,way/1334922140,way/1335189656,way/1335189657,way/1335189658",
+      "trail_names": [
+        "Malvern Hill Trail",
+        "Marlvern Hill-Carter's Farm Trail"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "malvern-hill-5k.geojson",
       "elevation_m": 46,
@@ -191,6 +195,10 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/315721186,way/553520879,way/1334922139,way/1334922140,way/1335189656,way/1335189657,way/1335189658",
+      "trail_names": [
+        "Malvern Hill Trail",
+        "Marlvern Hill-Carter's Farm Trail"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "malvern-hill-10k.geojson",
       "elevation_m": 80,

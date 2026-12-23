@@ -61,6 +61,14 @@
       ],
       "geometry_source": "osm",
       "source_ref": "way/161797457,way/161797458,way/161797459,way/161797464,way/161799321,way/166620796,way/166620798,way/185961433,way/258914509,way/258914510,way/387275081,way/681470520,way/681470524,way/955113735,way/1123302010,way/1123396354,way/1123570908,way/1123663069",
+      "trail_names": [
+        "Boot Canyon Trail",
+        "East Rim Trail",
+        "Laguna Meadow Trail",
+        "Laguna Meadows Trail",
+        "Pinnacles Trail",
+        "South Rim Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "big-bend-chisos-basin-marathon.geojson",
       "elevation_m": 1840,

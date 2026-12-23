@@ -54,6 +54,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/303810222,way/303810225,way/303810226,way/303810227,way/303810229,way/303810231,way/303810232,way/303810236,way/517040247,way/565481361,way/565481366,way/570752216,way/570752218,way/570752689,way/1135565457",
+      "trail_names": [
+        "Powhite Park Loop Trail"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "powhite-park-5k.geojson",
       "elevation_m": 99,
@@ -286,6 +289,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/303810222,way/303810225,way/303810226,way/303810227,way/303810229,way/303810231,way/303810232,way/303810236,way/517040247,way/565481361,way/565481366,way/570752216,way/570752218,way/570752689,way/1135565457",
+      "trail_names": [
+        "Powhite Park Loop Trail"
+      ],
       "source_checked_at": "2026-11-19",
       "geojson": "powhite-park-10k.geojson",
       "elevation_m": 187,

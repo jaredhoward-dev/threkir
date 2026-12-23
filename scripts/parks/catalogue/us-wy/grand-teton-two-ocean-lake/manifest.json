@@ -56,6 +56,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/181006411,way/181006417,way/181011583,way/181013523,way/914452614,way/914452615,way/950212337,way/1050208823,way/1082001254,way/1082001255",
+      "trail_names": [
+        "Emma Matilda Lake Trail",
+        "Emma Matilda Loop Trail",
+        "Grand View Point Trail",
+        "Two Ocean Lake Trail",
+        "Two Ocean-Emma Matilda Cutoff Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-two-ocean-lake-half.geojson",
       "elevation_m": 485,
@@ -227,6 +234,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/181006411,way/181006417,way/181011583,way/181013523,way/914452614,way/914452615,way/950212337,way/1050208823,way/1082001254,way/1082001255",
+      "trail_names": [
+        "Emma Matilda Lake Trail",
+        "Emma Matilda Loop Trail",
+        "Grand View Point Trail",
+        "Two Ocean Lake Trail",
+        "Two Ocean-Emma Matilda Cutoff Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-two-ocean-lake-marathon.geojson",
       "elevation_m": 993,

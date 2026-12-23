@@ -55,6 +55,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/9853257,way/9853260,way/336023252,way/1079657937,way/1079657938,way/1371362601,way/1371362602,way/1371362603,way/1371362604,way/1371362605,way/1371362606,way/1371362613,way/1371362614,way/1371362621,way/1371362623,way/1371362624,way/1371362625,way/1371362626,way/1371362627,way/1371362628,way/1371362629,way/1371362630,way/1371362631,way/1371362632,way/1371362633,way/1371362634,way/1371362635,way/1371362636,way/1371362637,way/1371362638,way/1371769974,way/1371769975",
+      "trail_names": [
+        "Centennial Trail #89",
+        "Highland Creek Trail",
+        "Lookout Point Trail",
+        "Sanctuary Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "wind-cave-sanctuary-marathon.geojson",
       "elevation_m": 864,

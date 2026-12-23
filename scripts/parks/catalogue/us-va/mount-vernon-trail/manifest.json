@@ -62,6 +62,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/24776341,way/58673539,way/58673540,way/58673541,way/58673542,way/132581044,way/237518786,way/542285084,way/542285086,way/921778627,way/921778628,way/1022785570,way/1370448514,way/1370448517,way/1370448518,way/1544845418,way/1545154389,way/1545154390",
+      "trail_names": [
+        "Mount Vernon Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "mvt-roosevelt-island-10k.geojson",
       "elevation_m": 14,
@@ -196,6 +199,9 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/43932377,way/43932378,way/533029313,way/533029320,way/813517443,way/984055917,way/984055918,way/984055919,way/984055920",
+      "trail_names": [
+        "Mount Vernon Trail"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "mvt-belle-haven-5k.geojson",
       "elevation_m": 0,
@@ -325,6 +331,15 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/8823214,way/8823735,way/8824861,way/8835309,way/24723497,way/24723498,way/24792356,way/24792357,way/24792359,way/24792360,way/24792361,way/24792362,way/24961216,way/24961218,way/43932377,way/43932378,way/61214411,way/61214412,way/140350588,way/158106794,way/199138635,way/225984257,way/225984258,way/232403970,way/232594461,way/232594467,way/232594469,way/232594471,way/317261315,way/509055576,way/532410131,way/532410132,way/532435935,way/532435936,way/533029313,way/533029320,way/533029327,way/533029333,way/533029340,way/533029350,way/533029355,way/533029367,way/533029379,way/533029390,way/533029397,way/533029407,way/533472761,way/533472762,way/533472763,way/533472764,way/619593475,way/619593476,way/810618978,way/810618979,way/810618980,way/810618981,way/813517442,way/813517443,way/819943669,way/819943670,way/821112882,way/821112883,way/822235644,way/822235645,way/822235646,way/822235647,way/921778627,way/921778628,way/954335280,way/954335281,way/954335284,way/954335285,way/984055917,way/984055918,way/984055919,way/984055920,way/984055921,way/1022779687,way/1022779688,way/1022788243,way/1022795326,way/1022795327,way/1080649092,way/1149048650,way/1149048679,way/1370448517,way/1370448518,way/1370448519,way/1370448520,way/1420295687,way/1458424477,way/1458424478,way/1493417753,way/1545154389",
+      "trail_names": [
+        "Alexandria Avenue",
+        "Fort Hunt Road",
+        "Mount Vernon Trail",
+        "North Union Street",
+        "Northdown Road",
+        "Pendleton Street",
+        "South Union Street"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "mvt-gravelly-point-to-fort-hunt-half.geojson",
       "elevation_m": 103,
@@ -756,6 +771,14 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/8823214,way/8823735,way/8824861,way/8835309,way/24723497,way/24776341,way/24792356,way/24792357,way/24792359,way/24792360,way/24792361,way/24792362,way/24961216,way/43932377,way/43932378,way/58673539,way/58673540,way/58673541,way/58673542,way/61214411,way/61214412,way/132581044,way/140350588,way/158106794,way/199138635,way/232403970,way/237518786,way/317261315,way/509055576,way/532410131,way/532410132,way/532435935,way/532435936,way/533029313,way/533029320,way/533029327,way/533029333,way/533472761,way/533472762,way/533472763,way/533472764,way/542285084,way/542285086,way/619593475,way/619593476,way/813517442,way/813517443,way/819943669,way/819943670,way/821112882,way/821112883,way/921778627,way/921778628,way/954335280,way/954335281,way/954335284,way/954335285,way/984055917,way/984055918,way/984055919,way/984055920,way/984055921,way/1022779687,way/1022779688,way/1022785570,way/1022788243,way/1022795326,way/1022795327,way/1149048679,way/1370448514,way/1370448517,way/1370448518,way/1370448519,way/1370448520,way/1420295687,way/1458424477,way/1458424478,way/1493417753,way/1544845418,way/1545154389,way/1545154390",
+      "trail_names": [
+        "Alexandria Avenue",
+        "Mount Vernon Trail",
+        "North Union Street",
+        "Northdown Road",
+        "Pendleton Street",
+        "South Union Street"
+      ],
       "source_checked_at": "2026-11-30",
       "geojson": "mvt-roosevelt-island-marathon.geojson",
       "elevation_m": 138,

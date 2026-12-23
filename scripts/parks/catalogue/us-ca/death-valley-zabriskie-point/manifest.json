@@ -55,6 +55,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/143110841,way/28735259,way/206058289,way/205729249,way/1255887460,way/684686351,way/10377504,way/1219447859",
+      "trail_names": [
+        "Badlands Loop",
+        "Golden Canyon Parking",
+        "Golden Canyon Trail",
+        "Gower Gulch Trail",
+        "Zabriskie Point Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "death-valley-zabriskie-point-10k.geojson",
       "elevation_m": 322,

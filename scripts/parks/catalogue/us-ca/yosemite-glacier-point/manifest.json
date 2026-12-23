@@ -56,6 +56,11 @@
       "surface": "mixed",
       "geometry_source": "osm",
       "source_ref": "way/30097162,way/80231027,way/159289417,way/162384000,way/163891392,way/335698596,way/435186009,way/445749768,way/851124588,way/851124590,way/855563757,way/1509319581,way/1509319583,way/1509319584",
+      "trail_names": [
+        "Panorama Trail",
+        "Sentinel Dome Fire Road",
+        "Sentinel Dome Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "yosemite-glacier-point-half.geojson",
       "elevation_m": 845,

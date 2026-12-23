@@ -56,6 +56,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/321559663,way/321559671,way/321567643,way/321567644,way/321567645,way/602024634,way/602024638,way/602030277,way/602030278,way/602047017,way/602047022,way/1584322870,way/1584322872",
+      "trail_names": [
+        "Glenwood Dunes Trail"
+      ],
       "source_checked_at": "2026-12-02",
       "geojson": "indiana-dunes-glenwood-5k.geojson",
       "elevation_m": 17,

@@ -56,6 +56,12 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/206131894,way/914447696,way/914452615,way/914454062,way/914454363",
+      "trail_names": [
+        "Christian Pond Loop Trail",
+        "Emma Matilda Loop Trail",
+        "Lookout Rock Cutoff Trail",
+        "Oxbow Bend Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-christian-pond-5k.geojson",
       "elevation_m": 116,
@@ -194,6 +200,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/181013523,way/206131892,way/206131894,way/206131895,way/914447696,way/914452615,way/914454062,way/914454363,way/914472900,way/1049987410",
+      "trail_names": [
+        "Christian Pond Loop Trail",
+        "Christian Pond Spur Trail",
+        "Emma Matilda Loop Trail",
+        "Lookout Rock Cutoff Trail",
+        "Oxbow Bend Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "grand-teton-christian-pond-10k.geojson",
       "elevation_m": 178,

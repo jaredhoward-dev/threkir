@@ -54,6 +54,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20259582,way/20262193,way/219476824,way/331187331,way/463257934,way/543702545,way/647487079,way/647487086,way/647487090",
+      "trail_names": [
+        "Appalachain Spur Trail",
+        "Cabin Creek Trail",
+        "Horse Trail East",
+        "Horse Trail North",
+        "Massie Gap Trail",
+        "Rhododendron Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "grayson-highlands-5k.geojson",
       "elevation_m": 203,
@@ -219,6 +227,14 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20259582,way/20262193,way/219476824,way/331187331,way/463257934,way/543702545,way/647487079,way/647487086,way/647487090",
+      "trail_names": [
+        "Appalachain Spur Trail",
+        "Cabin Creek Trail",
+        "Horse Trail East",
+        "Horse Trail North",
+        "Massie Gap Trail",
+        "Rhododendron Trail"
+      ],
       "source_checked_at": "2026-11-29",
       "geojson": "grayson-highlands-10k.geojson",
       "elevation_m": 409,

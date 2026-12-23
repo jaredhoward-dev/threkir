@@ -54,6 +54,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/149307425,way/1387416550,way/1387416554,way/1387416555",
+      "trail_names": [
+        "Sycamore Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "umstead-5k.geojson",
       "elevation_m": 99,
@@ -156,6 +159,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/149768855,way/732147080,way/185992613,way/185992604,way/148530617,way/54115896,way/207741611,way/207741612,way/733095001",
+      "trail_names": [
+        "Company Mill Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "umstead-10k.geojson",
       "elevation_m": 208,
@@ -403,6 +409,9 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/732147080,way/185992613,way/185992604,way/148530617,way/54115896,way/207741611,way/207741612,way/733095001",
+      "trail_names": [
+        "Company Mill Trail"
+      ],
       "source_checked_at": "2026-12-03",
       "geojson": "umstead-half-marathon.geojson",
       "elevation_m": 435,

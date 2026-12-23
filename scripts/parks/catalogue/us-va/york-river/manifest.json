@@ -54,6 +54,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20317852,way/20318302,way/386367341,way/424562780,way/424562783,way/424562814,way/424562822,way/424562825,way/424562832,way/424562835,way/529285239,way/529285240,way/753137045,way/753137046,way/753137047,way/753137048,way/1496219267",
+      "trail_names": [
+        "Backbone Trail",
+        "Beaver Trail",
+        "Mattaponi Trail",
+        "Taskinas Creek Trail",
+        "Woodstock Path Trail"
+      ],
       "source_checked_at": "2026-12-01",
       "geojson": "york-river-5k.geojson",
       "elevation_m": 79,
@@ -234,6 +241,13 @@
       "surface": "trail",
       "geometry_source": "osm",
       "source_ref": "way/20317852,way/20318302,way/386367341,way/424562780,way/424562783,way/424562814,way/424562822,way/424562825,way/424562832,way/424562835,way/529285239,way/529285240,way/753137045,way/753137046,way/753137047,way/753137048,way/1496219267",
+      "trail_names": [
+        "Backbone Trail",
+        "Beaver Trail",
+        "Mattaponi Trail",
+        "Taskinas Creek Trail",
+        "Woodstock Path Trail"
+      ],
       "source_checked_at": "2026-12-01",
       "geojson": "york-river-10k.geojson",
       "elevation_m": 146,
