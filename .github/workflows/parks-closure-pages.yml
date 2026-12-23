@@ -1,0 +1,156 @@
+name: Park closure pages
+
+# Daily read of the closure pages of live parks whose land manager has no
+# closure feed (issue #1647, decisions § 3205). scripts/parks/
+# watch_closure_pages.mjs compares the notices on each page with the ones
+# stored in the park's closure_pages.json. When a notice changed, or a page
+# moved or began refusing, the run opens one draft pull request with the new
+# baselines and the report as its body: a person reads it, dates any closure
+# in the park's spec, and merging it is what says the notices were looked at.
+# While that pull request is open, a run that finds something else to look at
+# adds its report as a comment. No course is opened or closed here.
+#
+# Its own workflow, not a job of parks-recheck.yml: it runs daily, reads park
+# websites and no map service, and a pull request of one must not hold back
+# the other's.
+on:
+  schedule:
+    # 11:43 UTC every day: early morning in the parks' time zones, off the top
+    # of the hour when the scheduler is busiest.
+    - cron: '43 11 * * *'
+  workflow_dispatch:
+    inputs:
+      park:
+        description: Read one park only, as <region>/<slug> (for example us-va/douthat)
+        required: false
+        default: ''
+
+# Read-only by default. The job that reads the websites cannot write; only
+# `open-pr`, which runs no repository code and reads no website, may push a
+# branch and open or comment on the pull request.
+permissions:
+  contents: read
+
+# One run at a time, and a second waits: two would double the requests to
+# each site.
+concurrency:
+  group: parks-closure-pages
+  cancel-in-progress: false
+
+jobs:
+  read:
+    name: Read the closure pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      changed: ${{ steps.read.outputs.changed }}
+      digest: ${{ steps.read.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+
+      # No install step: the parks scripts import nothing outside the
+      # repository and Node's standard library.
+      - name: Compare each page with its stored notices
+        id: read
+        env:
+          ONLY_PARK: ${{ inputs.park }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/closure-pages"
+          args=(--report-json "$RUNNER_TEMP/closure-pages/report.json" --report-md "$RUNNER_TEMP/closure-pages/report.md")
+          if [ -n "$ONLY_PARK" ]; then
+            args+=(--park "$ONLY_PARK")
+          fi
+          status=0
+          node scripts/parks/watch_closure_pages.mjs "${args[@]}" || status=$?
+          if [ -f "$RUNNER_TEMP/closure-pages/report.md" ]; then
+            cat "$RUNNER_TEMP/closure-pages/report.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" -ne 0 ]; then
+            echo "::error::The closure page read stopped: the park input was refused (it must be the <region>/<slug> of a live park whose manager has no feed), a closure_pages.json is malformed (the line above names it), or not one page could be read, which points at this runner's network and not at the sites. No course was changed."
+            exit 1
+          fi
+
+      - name: Collect the changed baselines
+        if: steps.read.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          git add --all -- 'scripts/parks/catalogue/*/closure_pages.json'
+          git diff --cached --binary > "$RUNNER_TEMP/closure-pages/baselines.patch"
+
+      - name: Upload the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: closure-pages
+          path: ${{ runner.temp }}/closure-pages/
+          if-no-files-found: error
+          retention-days: 30
+
+  open-pr:
+    name: Open or update the pull request
+    needs: read
+    # A manual run from another branch reports and uploads, and opens nothing.
+    if: needs.read.outputs.changed == 'true' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the baselines branch
+      pull-requests: write # open the draft pull request, or comment on the open one
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the report and the changed baselines
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: closure-pages
+          path: ${{ runner.temp }}/closure-pages
+
+      # The report quotes other people's web pages, so it only ever travels as
+      # a file. A draft, because a pull request opened with the workflow token
+      # starts no workflow runs: marking it ready is what starts CI on it. The
+      # open one's branch is left alone, since a person may have added spec
+      # changes to it: what it does not hold is flagged again after it merges.
+      - name: Open the pull request, or tell the open one what is new
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BRANCH: parks-closure-pages/${{ github.run_id }}
+          DIGEST: ${{ needs.read.outputs.digest }}
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/closure-pages/report.md"
+          open_pr=$(gh pr list --repo "$REPO" --state open --search "head:parks-closure-pages/" --json number --jq '.[0].number // empty')
+          if [ -n "$open_pr" ]; then
+            said=$(gh pr view "$open_pr" --repo "$REPO" --json body,comments --jq '.body, .comments[].body')
+            if grep -qF "closure-pages:$DIGEST" <<< "$said"; then
+              echo "::notice::Pull request #$open_pr already lists everything this run found."
+            else
+              gh pr comment "$open_pr" --repo "$REPO" --body-file "$report"
+            fi
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git apply --index --include='scripts/parks/catalogue/*/closure_pages.json' "$RUNNER_TEMP/closure-pages/baselines.patch"
+          if git diff --cached --quiet; then
+            echo "::error::The run reported a change and its patch changes no closure_pages.json. The report is in this run's closure-pages artifact."
+            exit 1
+          fi
+          git commit --quiet --message "chore(parks): record changed closure notices"
+          gh auth setup-git
+          git push "https://github.com/$REPO.git" "$BRANCH"
+          gh pr create --repo "$REPO" --draft --base "$GITHUB_REF_NAME" --head "$BRANCH" \
+            --title "chore(parks): review changed closure notices" \
+            --body-file "$report"
