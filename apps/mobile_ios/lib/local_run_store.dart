@@ -248,8 +248,12 @@ class LocalRunStore extends ChangeNotifier {
       r.metadata?[MetadataKeys.createdByUserId] as String? ??
           _indexOwners[r.id]);
 
-  /// Owner tags the index holds, by run id. A pulled run's file carries none,
-  /// so its tag is in the index only (decisions § 3177).
+  /// Beside `run` in a pulled run's file: whom it was pulled for. Not in the
+  /// run's own metadata, which is the server's.
+  static const String _ownerKey = 'owner';
+
+  /// Owner tags the index holds, by run id. A pulled run's metadata carries
+  /// none (decisions § 3177).
   final Map<String, String> _indexOwners = {};
 
   void _noteIndexOwners() {
@@ -669,6 +673,7 @@ class LocalRunStore extends ChangeNotifier {
       kLocalStoreVersionKey: kLocalStoreSchemaVersion,
       'run': merged.toJson(),
       'synced': true,
+      _ownerKey: ?_indexOwners[merged.id],
     };
     await writeJsonAtomic(file, data);
     _runs.removeWhere((r) => r.id == merged.id);
@@ -830,6 +835,7 @@ class LocalRunStore extends ChangeNotifier {
         kLocalStoreVersionKey: kLocalStoreSchemaVersion,
         'run': merged.toJson(),
         'synced': true,
+        _ownerKey: ?_indexOwners[merged.id],
       };
       return writeJsonAtomic(file, data);
     }));
@@ -1227,6 +1233,7 @@ class LocalRunStore extends ChangeNotifier {
     _deleteImportedHeartRate([runId]);
     _runs.removeWhere((r) => r.id == runId);
     _summaries.removeWhere((s) => s.id == runId);
+    _indexOwners.remove(runId);
     _syncedIds.remove(runId);
     if (_clearBlockedInMemory([runId])) await _persistBlockedRuns();
     if (_clearQueuedInMemory([runId])) await _persistImportQueue();
@@ -1265,6 +1272,7 @@ class LocalRunStore extends ChangeNotifier {
     _deleteImportedHeartRate(ids);
     _runs.removeWhere((r) => ids.contains(r.id));
     _summaries.removeWhere((s) => ids.contains(s.id));
+    ids.forEach(_indexOwners.remove);
     _syncedIds.removeAll(ids);
     if (_clearBlockedInMemory(ids)) await _persistBlockedRuns();
     if (_clearQueuedInMemory(ids)) await _persistImportQueue();
@@ -2413,7 +2421,11 @@ class LocalRunStore extends ChangeNotifier {
         // them wrote. A tie goes to this process, which just wrote the file.
         if (disk == null ||
             !_lastModifiedOf(disk.toRun()).isAfter(_lastModifiedOf(s.toRun()))) {
-          merged[s.id] = s.withSynced(_syncedIds.contains(s.id));
+          var next = s.withSynced(_syncedIds.contains(s.id));
+          // The other process may have learned whose run it is since.
+          final owner = disk?.createdByUserId;
+          if (_untagged(next) && owner != null) next = next.withOwner(owner);
+          merged[s.id] = next;
         }
       }
       // The run FILE is the process-independent liveness test — pruning
@@ -2850,6 +2862,10 @@ class LocalRunStore extends ChangeNotifier {
     // only copy of something that happened.
     final indexSynced =
         index == null ? null : {for (final s in index) if (s.synced) s.id};
+    final indexOwners = {
+      for (final s in index ?? const <RunSummary>[])
+        if (!_untagged(s)) s.id: s.createdByUserId!,
+    };
 
     final summaries = <RunSummary>[];
     final resident = <Run>[];
@@ -2870,8 +2886,13 @@ class LocalRunStore extends ChangeNotifier {
           // per-file flag is the only record of sync state — and a real one.
           _syncedIds.add(id);
         }
-        summaries.add(
-            RunSummary.fromRun(entry.run, synced: _syncedIds.contains(id)));
+        var summary =
+            RunSummary.fromRun(entry.run, synced: _syncedIds.contains(id));
+        final owner = entry.owner ?? indexOwners[id];
+        if (_untagged(summary) && owner != null) {
+          summary = summary.withOwner(owner);
+        }
+        summaries.add(summary);
         resident.add(entry.run);
       }
       _keepResident(resident);
@@ -2984,7 +3005,9 @@ class LocalRunStore extends ChangeNotifier {
       }
       final run =
           _withCanonicalRoute(Run.fromJson(data['run'] as Map<String, dynamic>));
-      return _LoadedRun(run, data['synced'] == true);
+      final owner = data[_ownerKey];
+      return _LoadedRun(run, data['synced'] == true,
+          owner is String && owner.isNotEmpty ? owner : null);
     } catch (e) {
       debugPrint('Failed to load run file ${file.path}: $e');
       return null;
@@ -3044,7 +3067,8 @@ class RunRefusal {
 class _LoadedRun {
   final Run run;
   final bool synced;
-  const _LoadedRun(this.run, this.synced);
+  final String? owner;
+  const _LoadedRun(this.run, this.synced, this.owner);
 }
 
 /// The run files of [runs], encoded in a `compute()` isolate like

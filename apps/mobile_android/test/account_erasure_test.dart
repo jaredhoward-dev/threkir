@@ -152,6 +152,13 @@ void main() {
     api.user = signedIn;
   }
 
+  /// As a build that did not tag pulled runs left it.
+  Future<void> pullUntagged(String id) async {
+    runs.currentUserIdProvider = null;
+    await runs.saveFromRemote(_run(id));
+    runs.currentUserIdProvider = () => api.user;
+  }
+
   /// Read off the disk: the store hides a tagged run from whoever is not its
   /// owner, so an empty list there proves nothing.
   Set<String> runsLeft() => {
@@ -223,7 +230,7 @@ void main() {
   });
 
   test('untagged runs: the account\'s own go, signed-out ones stay', () async {
-    await runs.saveFromRemote(_run('pulled'));
+    await pullUntagged('pulled');
     await saveRunsAs(null, ['signed-out']);
     api.owned = {'pulled'};
 
@@ -238,7 +245,7 @@ void main() {
 
   test('a pulled run is still known for the account\'s after a kill',
       () async {
-    await runs.saveFromRemote(_run('pulled'));
+    await pullUntagged('pulled');
     api.owned = {'pulled'};
     await erasure().prepare(_gone);
     markers.write(_gone);
@@ -346,7 +353,7 @@ void main() {
 
   test('a run whose delete was asked for goes, and no record names the account',
       () async {
-    await runs.saveFromRemote(_run('asked'));
+    await pullUntagged('asked');
     await runs.markManyPendingRemoteDelete(['asked'], ownerUserId: _gone);
     expect(await erasure().eraseConfirmed(_gone), isTrue);
     expect(runFile('asked').existsSync(), isFalse);
@@ -544,5 +551,54 @@ void main() {
     expect(await erasure().eraseConfirmed(_gone), isTrue);
     expect(old.existsSync(), isFalse);
     expect(since.existsSync(), isTrue);
+  });
+
+  test('a pulled run keeps its owner when the index is rebuilt', () async {
+    await runs.saveManyFromRemote([_run('pulled')]);
+    final index = runsDir()
+        .listSync()
+        .whereType<File>()
+        .singleWhere((f) => f.path.endsWith('index.json'));
+
+    index.deleteSync();
+    api.user = _other;
+    await open();
+    expect(runs.summaries, isEmpty);
+    expect(runs.runs, isEmpty);
+  });
+
+  test('a store that never learned the owner does not strip it', () async {
+    await pullUntagged('pulled');
+    final stale = LocalRunStore();
+    await stale.init(overrideDirectory: runsDir());
+    await runs.claimOwned(_gone, {'pulled'});
+    await stale.saveFromRemote(_run('b'));
+
+    api.user = _other;
+    await open();
+    expect([for (final s in runs.summaries) s.id], ['b']);
+  });
+
+  test('a backup restored signed out after the erasure is not hidden',
+      () async {
+    await runs.saveFromRemote(_run('pulled'));
+    expect(await erasure().eraseConfirmed(_gone), isTrue);
+    await runs.save(_run('pulled'));
+    expect([for (final s in runs.summaries) s.id], ['pulled']);
+  });
+
+  test('the app builds the erasure at launch and both isolates heed it', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    final register = main.indexOf('registerActiveAccountErasure(erasure);');
+    final resume = main.indexOf('await erasure.resume();');
+    expect(main.indexOf('AccountErasureMarkers.sweepAtLaunch()'),
+        inExclusiveRange(0, main.indexOf('store.init()')));
+    expect(register, isNonNegative);
+    expect(resume, greaterThan(register));
+    expect(main.indexOf('store.loadInProgress()'), greaterThan(resume));
+
+    final background = File('lib/background_sync.dart').readAsStringSync();
+    expect(background, contains('if (erasures.any) return true;'));
+    expect(background, contains('stopped: () => erasures.any'));
   });
 }

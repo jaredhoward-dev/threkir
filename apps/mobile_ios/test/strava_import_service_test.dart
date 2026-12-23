@@ -857,6 +857,21 @@ void main() {
     expect(service.progress.photos, 3);
   });
 
+  test('deleting the account stops the uploads', () async {
+    final server = _FakeServer();
+    final service = serviceOf(store);
+    store.currentUserIdProvider = () => server.user;
+    Future<bool>? erased;
+    server.onPush = () async {
+      erased ??= service.eraseOwner('user-1');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    };
+    service.start(archive(50), api: server);
+    await service.debugRunning;
+    expect(await erased, isTrue);
+    expect(server.pushes, 1);
+  });
+
   test('deleting the account stops the photos', () async {
     const media = 'media/a.jpg|media/b.jpg|media/c.jpg';
     final csv = utf8.encode('Activity ID,Activity Date,Activity Name,'
