@@ -24,7 +24,6 @@ import 'package:ui_kit/ui_kit.dart'
         AppInsets,
         AppMenuRow,
         AppSpace;
-import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -42,6 +41,8 @@ import 'package:ui_kit/ui_kit.dart'
         StatusPill,
         ListCard,
         MapOverlayChip,
+        MapUnderPanel,
+        ReportSize,
         motionDuration;
 import 'package:uuid/uuid.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -1126,20 +1127,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   // Active-plan overview; drives the Training plans chip on idle.
   ActivePlanOverview? _planOverview;
-
-  // Measured height of the stats overlay. Insets the map (camera offset,
-  // attribution, re-centre button) and the utility stack above it, so the
-  // blue dot and the basemap credit sit above the panel, not behind it. The
-  // initial value only lasts until the panel's first layout reports in.
-  double _statsOverlayHeight = 300;
-
-  /// The laid-out height of the bottom utility column (cutoff, treadmill,
-  /// race undo) over the stats panel; the map's control stack sits above it.
-  double _utilityColumnHeight = 0;
-
-  /// Where the top band ([RunTopOverlay]) ends, from the top of the map; 0
-  /// while it draws nothing. The map's control stack starts under it.
-  double _topOverlayBottom = 0;
 
   // Replaces geolocator's "Run in progress" foreground-service notification
   // with live time / distance / pace so the lock screen is useful mid-run.
@@ -7027,271 +7014,162 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             _cutoffLegs.isNotEmpty ||
             _treadmillPaired ||
             widget.raceController != null);
-    // No setState: the lift is already 0 while the column is absent. The
-    // reset keeps a remounted column from lifting the stack by its old
-    // height for the frame before it reports its new one.
-    if (!hasUtilityColumn) _utilityColumnHeight = 0;
-    if (isCountdown) _topOverlayBottom = 0;
-    final stackLift = hasUtilityColumn ? _utilityColumnHeight : 0.0;
-    // The shell leaves the status bar over the map, so it is the top overlay
-    // when the band draws nothing.
-    final mapTop = math.max(
-        _topOverlayBottom, MediaQuery.paddingOf(context).top);
-    return LayoutBuilder(builder: (context, screen) {
-    // On a phone on its side the stats stand beside the map, not under it.
-    final side = isCountdown ? 0.0 : runSidePanelWidth(screen);
-    final foot =
-        side > 0 ? DockedFabInset.of(context) : _statsOverlayHeight;
-    // The stats panel, the top band and the bottom cards all leave the map's
-    // credit and one row of its controls on the map.
-    final mapWidth = screen.maxWidth - side;
-    final stackBase = LiveRunMap.controlStackBase(context, mapWidth);
-    return Stack(
-      children: [
-        // Always-mounted map. During countdown stats.currentPosition may
-        // be null (no snapshots until the prep stream lands a fix); fall
-        // back to _currentPosition so the camera can centre on the most
-        // recent fix _preload() captured. The two stay in sync once
-        // recording starts (_onSnapshot writes both).
-        ValueListenableBuilder<_LiveStats>(
-          valueListenable: _statsNotifier,
-          builder: (context, stats, _) => ListenableBuilder(
-            listenable: widget.preferences,
-            builder: (context, _) => LiveRunMap(
-              track: stats.track,
-              currentPosition: stats.currentPosition ?? _currentPosition,
-              plannedRoute:
-                  _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
-              routeAlongM: isCountdown ? null : stats.routeAlong,
-              routeReversed: stats.routeProgress?.direction ==
-                  cm.RouteDirection.reverse,
-              showRouteEnds: true,
-              courseMarkers: _routeMarkerPins,
-              liveCheckpoints:
-                  isCountdown ? const [] : _liveCheckpointMarks(),
-              offlinePackRouteId: _selectedRoute?.id,
-              bottomPadding: isCountdown ? 0 : foot,
-              endPadding: side,
-              activity: isCountdown ? null : _activityType,
-              ghostPosition: _computeGhostPosition(),
-              approximateLocation: !isCountdown && _preciseLocationOff,
-              indoor: _recorder?.indoor ?? false,
-              courseStartGate: _raceCourse?.startGate,
-              courseFinishGate: _raceCourse?.finishGate,
-              courseBoxes: _courseBoxes,
-              courseWalkIn: _courseWalkIn,
-              headingUp: widget.preferences.mapHeadingUp,
-              onHeadingUpChanged:
-                  isCountdown ? null : widget.preferences.setMapHeadingUp,
-              // Not under the countdown's scrim: a tap there falls to its
-              // tap-anywhere cancel, so Re-centre in the 3-2-1 would
-              // discard the start.
-              controlStack: !isCountdown,
-              controlStackLift: stackLift,
-              controlStackTop: mapTop,
-              dimTiles: shouldDimRecordingMap(
-                isCountdown: isCountdown,
-                keepScreenOn: widget.preferences.keepScreenOn,
-                dimWhileRecording: widget.preferences.dimScreenWhileRecording,
-              ),
+    // The page owns every inset and lift here, so nothing below places itself
+    // against the panel, the cards or the bars (§ DEC-RECORDING).
+    return MapUnderPanel(
+      seatBase: LiveRunMap.controlStackBase,
+      seatRoom: LiveRunMap.controlStackRoom,
+      bottomClearance: DockedFabInset.of(context),
+      // On a phone on its side the stats stand beside the map, not under it.
+      panelWidth: runSidePanelWidth,
+      // Always-mounted map. During countdown stats.currentPosition may
+      // be null (no snapshots until the prep stream lands a fix); fall
+      // back to _currentPosition so the camera can centre on the most
+      // recent fix _preload() captured. The two stay in sync once
+      // recording starts (_onSnapshot writes both).
+      map: (context, layout) => ValueListenableBuilder<_LiveStats>(
+        valueListenable: _statsNotifier,
+        builder: (context, stats, _) => ListenableBuilder(
+          listenable: widget.preferences,
+          builder: (context, _) => LiveRunMap(
+            track: stats.track,
+            currentPosition: stats.currentPosition ?? _currentPosition,
+            plannedRoute:
+                _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
+            routeAlongM: isCountdown ? null : stats.routeAlong,
+            routeReversed: stats.routeProgress?.direction ==
+                cm.RouteDirection.reverse,
+            showRouteEnds: true,
+            courseMarkers: _routeMarkerPins,
+            liveCheckpoints:
+                isCountdown ? const [] : _liveCheckpointMarks(),
+            offlinePackRouteId: _selectedRoute?.id,
+            bottomPadding: layout.foot,
+            endPadding: layout.end,
+            activity: isCountdown ? null : _activityType,
+            ghostPosition: _computeGhostPosition(),
+            approximateLocation: !isCountdown && _preciseLocationOff,
+            indoor: _recorder?.indoor ?? false,
+            courseStartGate: _raceCourse?.startGate,
+            courseFinishGate: _raceCourse?.finishGate,
+            courseBoxes: _courseBoxes,
+            courseWalkIn: _courseWalkIn,
+            headingUp: widget.preferences.mapHeadingUp,
+            onHeadingUpChanged:
+                isCountdown ? null : widget.preferences.setMapHeadingUp,
+            // Not under the countdown's scrim: a tap there falls to its
+            // tap-anywhere cancel, so Re-centre in the 3-2-1 would
+            // discard the start.
+            controlStack: !isCountdown,
+            controlStackLift: layout.lift,
+            controlStackTop: layout.top,
+            dimTiles: shouldDimRecordingMap(
+              isCountdown: isCountdown,
+              keepScreenOn: widget.preferences.keepScreenOn,
+              dimWhileRecording: widget.preferences.dimScreenWhileRecording,
             ),
           ),
         ),
-
-        // Countdown chrome — scrim + digit + cancel hint, layered on top
-        // of the same map. Tap-anywhere cancels and resets to idle.
-        if (isCountdown)
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: _discard,
-              behavior: HitTestBehavior.opaque,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  // Soft scrim — strong enough that the digit's strokes
-                  // don't fight tile contrast, light enough that the map
-                  // stays readable around the edges.
-                  Container(color: Colors.black.withValues(alpha: 0.45)),
-                  Center(
-                    // audit/accessibility (May 2026) High — WCAG
-                    // 2.3.3. AnimatedSwitcher always animates (no
-                    // null-duration accepted), so the reduced pose is
-                    // Duration.zero — it still fires the right build
-                    // callbacks but skips the transition.
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(context, AppMotion.brief),
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: Tween<double>(begin: 1.4, end: 1.0).animate(
-                          CurvedAnimation(
-                              parent: anim, curve: AppMotion.curveEmphasised),
-                        ),
-                        child: FadeTransition(opacity: anim, child: child),
+      ),
+      // Every top-anchored overlay in ONE column — see [RunTopOverlay].
+      topBand: isCountdown
+          ? null
+          : (context, layout, onBottom) => RunTopOverlay(
+                bottomClearance: layout.foot + layout.base,
+                endInset: layout.end,
+                stackClearance: LiveRunMap.controlStackRow +
+                    LiveRunMap.controlStackLifted(layout.lift),
+                pinnedHeight:
+                    _selectedRoute == null ? 0 : NextTurnPill.heightOf(context),
+                onBottom: onBottom,
+                // Structured-workout band — only mounts when the run was
+                // started from a planned workout. Reads through its own
+                // ValueListenable so the band rebuilds on transitions /
+                // progress without forcing a Stack-wide rebuild.
+                workoutBand: _workoutRunner == null
+                    ? null
+                    : WorkoutExecutionBand(
+                        state: _workoutBand,
+                        onSkip: _onSkipWorkoutStep,
+                        onRewind: _onRewindWorkoutStep,
+                        onAbandon: _onAbandonWorkout,
+                        effortTarget: _workoutEffortTarget(),
                       ),
-                      child: Text(
-                        '$_countdownValue',
-                        key: ValueKey(_countdownValue),
-                        style: TextStyle(
-                          fontSize: 200,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          shadows: [
-                            Shadow(
-                              color: Colors.black.withValues(alpha: 0.8),
-                              offset: const Offset(0, 2),
-                              blurRadius: 16,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                nextTurn: ValueListenableBuilder<_LiveStats>(
+                  valueListenable: _statsNotifier,
+                  builder: (context, stats, _) => NextTurnPill(
+                    turn: _routeVoice?.guide.next,
+                    progress: stats.routeProgress,
+                    unit: _unit,
+                    quietOffRoute: _routeOffRouteQuiet,
                   ),
-                  if (_selectedRoute case final route?)
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 24,
-                      left: 16,
-                      right: 16,
-                      child: Center(
-                        child: CountdownRouteCard(
-                          name: route.name,
-                          onDrop: () => _setFollowedRoute(null),
-                        ),
-                      ),
-                    ),
-                  // "Tap to cancel" hint — visible for every countdown
-                  // tick (the outer `if (isCountdown)` already gates
-                  // the whole overlay). Persona-hunt Round 2 finding
-                  // Casual #5: pre-fix the hint only rendered while
-                  // `_countdownValue == 3` and disappeared at the
-                  // 2-second mark, leaving a fat-finger-Start casual
-                  // user no idea they could still abort.
-                  Positioned(
-                      bottom: 48,
-                      left: 0,
-                      right: 0,
-                      // On its own backing, so its contrast does not depend
-                      // on the tile under the scrim: white at 0.7 over the
-                      // scrim over a white basemap was about 2.5:1.
-                      child: Center(
-                        child: StatusPill(
-                          key: const Key('runCountdownCancelHint'),
-                          label: l10n.runTapToCancel,
-                          foreground: Colors.white,
-                          fill: kCountdownHintBacking,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-
-        // Recording chrome — workout band, route badge, off-route /
-        // GPS / permission banners, and the stats panel. All hidden
-        // during countdown.
-        if (!isCountdown) ...[
-
-        // Every top-anchored overlay in ONE column — see [RunTopOverlay].
-        RunTopOverlay(
-          bottomClearance: foot + stackBase,
-          endInset: side,
-          stackClearance: LiveRunMap.controlStackRow +
-              LiveRunMap.controlStackLifted(stackLift),
-          pinnedHeight:
-              _selectedRoute == null ? 0 : NextTurnPill.heightOf(context),
-          onBottom: _onTopOverlayBottom,
-          // Structured-workout band — only mounts when the run was
-          // started from a planned workout. Reads through its own
-          // ValueListenable so the band rebuilds on transitions /
-          // progress without forcing a Stack-wide rebuild.
-          workoutBand: _workoutRunner == null
-              ? null
-              : WorkoutExecutionBand(
-                  state: _workoutBand,
-                  onSkip: _onSkipWorkoutStep,
-                  onRewind: _onRewindWorkoutStep,
-                  onAbandon: _onAbandonWorkout,
-                  effortTarget: _workoutEffortTarget(),
                 ),
-          nextTurn: ValueListenableBuilder<_LiveStats>(
-            valueListenable: _statsNotifier,
-            builder: (context, stats, _) => NextTurnPill(
-              turn: _routeVoice?.guide.next,
-              progress: stats.routeProgress,
-              unit: _unit,
-              quietOffRoute: _routeOffRouteQuiet,
-            ),
-          ),
-          // Persistent live-share indicator on the left while a
-          // broadcast is active (issue #613) — standing confirmation
-          // the feed is on, and the only mid-run tap target to
-          // re-share the link or stop sharing. "X to go" badge on the
-          // right when a route is selected. Each reads its own
-          // notifier so it updates at attach/detach or GPS rate
-          // without a Stack-wide rebuild.
-          badges: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ValueListenableBuilder<bool>(
-                      valueListenable: _liveShareActive,
-                      builder: (context, active, _) {
-                        if (!active) return const SizedBox.shrink();
-                        return LiveShareIndicator(
-                            onTap: _onLiveShareIndicatorTap);
-                      },
-                    ),
-                    Expanded(
-                      child: ValueListenableBuilder<_LiveStats>(
-                        valueListenable: _statsNotifier,
-                        builder: (context, stats, _) {
-                          return Align(
-                            alignment: Alignment.topRight,
-                            child: _routeChip(stats.routeProgress),
-                          );
-                        },
+                // Persistent live-share indicator on the left while a
+                // broadcast is active (issue #613) — standing confirmation
+                // the feed is on, and the only mid-run tap target to
+                // re-share the link or stop sharing. "X to go" badge on the
+                // right when a route is selected. Each reads its own
+                // notifier so it updates at attach/detach or GPS rate
+                // without a Stack-wide rebuild.
+                badges: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ValueListenableBuilder<bool>(
+                            valueListenable: _liveShareActive,
+                            builder: (context, active, _) {
+                              if (!active) return const SizedBox.shrink();
+                              return LiveShareIndicator(
+                                  onTap: _onLiveShareIndicatorTap);
+                            },
+                          ),
+                          Expanded(
+                            child: ValueListenableBuilder<_LiveStats>(
+                              valueListenable: _statsNotifier,
+                              builder: (context, stats, _) {
+                                return Align(
+                                  alignment: Alignment.topRight,
+                                  child: _routeChip(stats.routeProgress),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                // Off a timed course: above the workout band, where a tall band at
+                // large text cannot push it out of sight.
+                warnings: ValueListenableBuilder<String?>(
+                  valueListenable: _offCourseCue,
+                  builder: (context, offCourse, _) =>
+                      RunRouteWarnings(offCourseMessage: offCourse),
+                ),
+                notice: ValueListenableBuilder<String?>(
+                  valueListenable: _runNotice,
+                  builder: (context, notice, _) => notice == null
+                      ? const SizedBox.shrink()
+                      : RunNoticePill(message: notice),
+                ),
+                banners: RunTopBanners(
+                  permissionLost: _permissionLost,
+                  gpsLost: _gpsLost,
+                  weakGps: _weakGps,
+                  approximateLocation: _preciseLocationOff,
+                  onTurnOnPreciseLocation: _openPreciseLocationSettings,
+                  safetyNudgeVisible: _safetyNudgeVisible,
+                  onSafetyNudgeShare: _onSafetyNudgeShare,
+                  onSafetyNudgeDismiss: _dismissSafetyNudge,
                 ),
               ),
-          // Off a timed course: above the workout band, where a tall band at
-          // large text cannot push it out of sight.
-          warnings: ValueListenableBuilder<String?>(
-            valueListenable: _offCourseCue,
-            builder: (context, offCourse, _) =>
-                RunRouteWarnings(offCourseMessage: offCourse),
-          ),
-          notice: ValueListenableBuilder<String?>(
-            valueListenable: _runNotice,
-            builder: (context, notice, _) => notice == null
-                ? const SizedBox.shrink()
-                : RunNoticePill(message: notice),
-          ),
-          banners: RunTopBanners(
-            permissionLost: _permissionLost,
-            gpsLost: _gpsLost,
-            weakGps: _weakGps,
-            approximateLocation: _preciseLocationOff,
-            onTurnOnPreciseLocation: _openPreciseLocationSettings,
-            safetyNudgeVisible: _safetyNudgeVisible,
-            onSafetyNudgeShare: _onSafetyNudgeShare,
-            onSafetyNudgeDismiss: _dismissSafetyNudge,
-          ),
-        ),
-        // Bottom-anchored utility stack above the stats overlay: the
-        // race-strategy phase chip, the next-cutoff card (L4), and the
-        // treadmill live-mode toggle compose in one Column so their real
-        // heights stack — fixed per-widget offsets overlapped the moment a
-        // card grew (a11y text scaling, long labels).
-        if (hasUtilityColumn)
-          Positioned(
-            left: 12,
-            right: 12 + side,
-            bottom: foot + stackBase,
-            child: _LaidOutSizeReporter(
-              onSize: _onUtilityColumnSized,
-              child: Column(
+      // Bottom-anchored utility stack above the stats overlay: the
+      // race-strategy phase chip, the next-cutoff card (L4), and the
+      // treadmill live-mode toggle compose in one Column so their real
+      // heights stack — fixed per-widget offsets overlapped the moment a
+      // card grew (a11y text scaling, long labels).
+      cards: !hasUtilityColumn
+          ? null
+          : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -7390,14 +7268,92 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 if (_treadmillPaired) _buildTreadmillToggle(context, l10n),
               ],
             ),
-            ),
-          ),
-
-        // A followed park course's "Timing started" / "Finished!" (#1446).
-        if (!isCountdown)
-          Positioned.fill(
-            right: side,
-            child: IgnorePointer(
+      overlay: isCountdown
+          // Countdown chrome — scrim + digit + cancel hint, layered on top
+          // of the same map. Tap-anywhere cancels and resets to idle.
+          ? GestureDetector(
+              onTap: _discard,
+              behavior: HitTestBehavior.opaque,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  // Soft scrim — strong enough that the digit's strokes
+                  // don't fight tile contrast, light enough that the map
+                  // stays readable around the edges.
+                  Container(color: Colors.black.withValues(alpha: 0.45)),
+                  Center(
+                    // audit/accessibility (May 2026) High — WCAG
+                    // 2.3.3. AnimatedSwitcher always animates (no
+                    // null-duration accepted), so the reduced pose is
+                    // Duration.zero — it still fires the right build
+                    // callbacks but skips the transition.
+                    child: AnimatedSwitcher(
+                      duration: motionDuration(context, AppMotion.brief),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: Tween<double>(begin: 1.4, end: 1.0).animate(
+                          CurvedAnimation(
+                              parent: anim, curve: AppMotion.curveEmphasised),
+                        ),
+                        child: FadeTransition(opacity: anim, child: child),
+                      ),
+                      child: Text(
+                        '$_countdownValue',
+                        key: ValueKey(_countdownValue),
+                        style: TextStyle(
+                          fontSize: 200,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withValues(alpha: 0.8),
+                              offset: const Offset(0, 2),
+                              blurRadius: 16,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_selectedRoute case final route?)
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 24,
+                      left: 16,
+                      right: 16,
+                      child: Center(
+                        child: CountdownRouteCard(
+                          name: route.name,
+                          onDrop: () => _setFollowedRoute(null),
+                        ),
+                      ),
+                    ),
+                  // "Tap to cancel" hint — visible for every countdown
+                  // tick (the outer `if (isCountdown)` already gates
+                  // the whole overlay). Persona-hunt Round 2 finding
+                  // Casual #5: pre-fix the hint only rendered while
+                  // `_countdownValue == 3` and disappeared at the
+                  // 2-second mark, leaving a fat-finger-Start casual
+                  // user no idea they could still abort.
+                  Positioned(
+                      bottom: 48,
+                      left: 0,
+                      right: 0,
+                      // On its own backing, so its contrast does not depend
+                      // on the tile under the scrim: white at 0.7 over the
+                      // scrim over a white basemap was about 2.5:1.
+                      child: Center(
+                        child: StatusPill(
+                          key: const Key('runCountdownCancelHint'),
+                          label: l10n.runTapToCancel,
+                          foreground: Colors.white,
+                          fill: kCountdownHintBacking,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          // A followed park course's "Timing started" / "Finished!" (#1446).
+          : IgnorePointer(
               child: ValueListenableBuilder<String?>(
                 valueListenable: _courseCue,
                 builder: (context, message, _) => message == null
@@ -7411,25 +7367,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       ),
               ),
             ),
-          ),
-        // Top banner is rendered via the Overlay-based `showTopBanner`
-        // helper (lib/widgets/top_banner.dart) — no inline pill needed
-        // in the recording Stack.
-        // Bounded so a short page (a phone in landscape) keeps one row of
-        // the map's controls above the panel; the stats scroll instead.
-        Positioned(
-          left: side > 0 ? mapWidth : 0,
-          right: 0,
-          bottom: 0,
-          top: side > 0
-              ? MediaQuery.paddingOf(context).top
-              : LiveRunMap.controlStackRoom(context, mapWidth,
-                  MediaQuery.paddingOf(context).top),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: _LaidOutSizeReporter(
-            onSize: _onStatsOverlaySized,
-            child: CollapsiblePanel(
+      // Top banner is rendered via the Overlay-based `showTopBanner`
+      // helper (lib/widgets/top_banner.dart) — no inline pill needed
+      // over the recording map.
+      panel: isCountdown
+          ? null
+          : CollapsiblePanel(
               // The collapsed bar only shows elapsed time; listen to the
               // notifier so the clock ticks without rebuilding the
               // enclosing Stack.
@@ -7490,46 +7433,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
-          ),
-          ),
-        ),
-        ],
-      ],
     );
-    });
-  }
-
-  /// Adopts the stats panel's laid-out height. Fires from inside layout, so
-  /// a direct `setState` would assert "Build scheduled during frame"; the
-  /// change lands in a post-frame callback instead.
-  void _onStatsOverlaySized(Size size) {
-    // Includes the transparent strip above the panel that is the stats
-    // handle's touch target (`CollapsiblePanel.handleOverhang`), so the map
-    // credit and the floating cards stay clear of it rather than under it.
-    final h = size.height;
-    if ((h - _statsOverlayHeight).abs() <= 1) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _statsOverlayHeight = h);
-    });
-  }
-
-  /// Adopts the utility column's laid-out height, post-frame for the same
-  /// reason as [_onStatsOverlaySized].
-  void _onUtilityColumnSized(Size size) {
-    final h = size.height;
-    if ((h - _utilityColumnHeight).abs() <= 1) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _utilityColumnHeight = h);
-    });
-  }
-
-  /// Adopts the top band's bottom edge, post-frame for the same reason as
-  /// [_onStatsOverlaySized].
-  void _onTopOverlayBottom(double bottom) {
-    if ((bottom - _topOverlayBottom).abs() <= 1) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _topOverlayBottom = bottom);
-    });
   }
 
   /// The treadmill live-mode toggle card shown over the recording view.
@@ -8561,7 +8465,7 @@ class RunTopOverlay extends StatelessWidget {
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: height),
-                child: _LaidOutSizeReporter(
+                child: ReportSize(
                   // The gap alone is a band with nothing in it.
                   onSize: (size) => onBottom
                       ?.call(size.height <= _badgeGap ? 0 : top + size.height),
@@ -8997,42 +8901,6 @@ class _LiveStats {
     routeAlong: null,
     routeProgress: null,
   );
-}
-
-/// Reports its child's size after every layout that changes it, the FIRST
-/// layout included. `SizeChangedLayoutNotifier` skips the first, and the
-/// stats panel usually never changes size after it, so a run was left with
-/// a guessed inset that hid the map credit behind the panel.
-class _LaidOutSizeReporter extends SingleChildRenderObjectWidget {
-  const _LaidOutSizeReporter({required this.onSize, required super.child});
-
-  final ValueChanged<Size> onSize;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderLaidOutSizeReporter(onSize);
-
-  @override
-  void updateRenderObject(
-      BuildContext context, _RenderLaidOutSizeReporter renderObject) {
-    renderObject.onSize = onSize;
-  }
-}
-
-class _RenderLaidOutSizeReporter extends RenderProxyBox {
-  _RenderLaidOutSizeReporter(this.onSize);
-
-  ValueChanged<Size> onSize;
-  Size? _reported;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    if (size != _reported) {
-      _reported = size;
-      onSize(size);
-    }
-  }
 }
 
 /// Minimal stats bar shown when the overlay is collapsed. Keeps time visible

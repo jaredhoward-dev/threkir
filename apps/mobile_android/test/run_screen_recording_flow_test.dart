@@ -41,6 +41,7 @@ import '../lib/widgets/race_stop_sheet.dart';
 import 'pump_until.dart';
 import 'pre_run_dialogs.dart';
 import 'supabase_test_init.dart';
+import 'three_button_nav_bar.dart';
 
 /// Drives the full RunScreen UI flow: tap START → countdown → recording.
 ///
@@ -4056,6 +4057,98 @@ void main() {
           }
         }
         expect(overflows, isEmpty);
+      });
+    }
+
+    // The page's foot under a system bar, with a card between the panel and
+    // the map's controls: what MapUnderPanel measures and places.
+    for (final (screen, scale, bar) in const [
+      (Size(360, 800), 1.0, kThreeButtonNavBar),
+      (Size(360, 800), 1.0, 24.0),
+      (Size(320, 640), 2.0, kThreeButtonNavBar),
+      (Size(800, 400), 1.0, kThreeButtonNavBar),
+      (Size(800, 400), 2.0, kThreeButtonNavBar),
+    ]) {
+      recordingWidgetTest(
+          'on ${screen.width.toInt()} x ${screen.height.toInt()} at ${scale}x '
+          'text over a ${bar.toInt()} dp system bar, the stats panel open then '
+          'collapsed, the controls, the card and the credit stand on the foot '
+          'of the map and Stop clears the bar', (tester) async {
+        await pumpWithPairedBelt(tester);
+        await reachRecording(tester);
+        geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+        await tester.pump(const Duration(seconds: 1));
+        tester.takeException();
+        final insets = FakeViewPadding(bottom: bar);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = screen;
+        tester.view.viewPadding = insets;
+        tester.view.padding = insets;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        Future<void> settle() async {
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 250));
+          }
+          expect(tester.takeException(), isNull);
+        }
+
+        void expectFoot(String when) {
+          final panel = tester.getRect(find.byType(CollapsiblePanel));
+          final beside = panel.left > 0;
+          expect(beside, screen.width > screen.height, reason: when);
+          final mapEnd = beside ? panel.left : screen.width;
+          final foot = beside ? screen.height - bar : panel.top;
+          final base = LiveRunMap.controlStackBase(
+              tester.element(find.byType(LiveRunMap)), mapEnd);
+
+          final stack = tester.getRect(
+              find.byKey(const ValueKey('live-run-map-control-stack')));
+          expect(stack.right, closeTo(mapEnd - MapControlSeat.end, 0.5),
+              reason: when);
+          expect(stack.bottom, lessThanOrEqualTo(foot - base + 0.5),
+              reason: '$when: never under the credit or the panel');
+
+          final card = tester
+              .getRect(find.byKey(const ValueKey('map-under-panel-cards')));
+          expect(card.bottom, closeTo(foot - base, 0.5), reason: when);
+          expect(card.right, lessThanOrEqualTo(mapEnd), reason: when);
+
+          final credits = find.descendant(
+              of: find.byType(MapAttribution), matching: find.byType(Text));
+          expect(credits, findsWidgets, reason: when);
+          for (final element in credits.evaluate()) {
+            expect(tester.getRect(find.byWidget(element.widget)).bottom,
+                lessThanOrEqualTo(foot),
+                reason: '$when: the credit is off the bar and the panel');
+          }
+
+          for (final key in const [
+            'live-run-map-zoom-in',
+            'live-run-map-zoom-out',
+          ]) {
+            expect(tester.getSize(find.byKey(ValueKey(key))),
+                const Size(48, 48),
+                reason: '$when: $key');
+          }
+
+          final stop = find.byType(HoldToStopButton).hitTestable();
+          expect(stop, findsOneWidget, reason: '$when: Stop takes a hold');
+          expect(tester.getRect(stop).bottom,
+              lessThanOrEqualTo(screen.height - bar),
+              reason: '$when: Stop is off the system bar');
+        }
+
+        await settle();
+        final open = tester.getSize(find.byType(CollapsiblePanel)).height;
+        expectFoot('open');
+        await tester.tap(find.bySemanticsLabel('Collapse stats panel'));
+        await settle();
+        expect(tester.getSize(find.byType(CollapsiblePanel)).height,
+            lessThan(open));
+        expectFoot('collapsed');
       });
     }
   });
