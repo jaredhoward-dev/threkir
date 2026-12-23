@@ -42,6 +42,9 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
 
   log_gym_workout: 3,
   undo_gym_workout: 3,
+  request_gym_workout_edit: 3,
+  request_gym_workout_delete: 3,
+  list_waiting_changes: 3,
   mark_planned_workout: 3,
   pause_training_plan: 3,
   resume_training_plan: 3,

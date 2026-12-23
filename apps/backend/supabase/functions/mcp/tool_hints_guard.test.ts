@@ -72,6 +72,8 @@ const ARGUMENTS: Readonly<Record<string, Record<string, unknown>>> = {
   delete_gym_routine: { routine_id: ID },
   delete_session_plan: { plan_id: ID },
   undo_gym_workout: { workout_id: ID },
+  request_gym_workout_edit: { request_id: REQUEST, workout_id: ID, title: 'Legs' },
+  request_gym_workout_delete: { request_id: REQUEST, workout_id: ID },
   discard_training_plan_draft: { draft_id: ID },
 };
 
@@ -150,6 +152,7 @@ const READS: Readonly<Record<string, unknown>> = {
     activities_left_out: false,
   },
   'progress.challenges': { time_zone: null, challenges: [] },
+  'ownData.waitingChanges': [],
   'savedRoutes.list': { routes: [], truncated: false },
   'goals.read': { weekly_goal_m: null, run_goals: {}, week_start_day: null, time_zone: null, plans: [] },
 };
@@ -335,7 +338,7 @@ Deno.test('what each tool is entered as doing is what the SQL functions it reach
       problems.push(`${tool.name} must tell the runner whether it can be restored only when it is entered as restorable`);
     }
     if (effect.does === 'add' && effect.repeatable) {
-      const sql = functions.flatMap((f) => reached.get(`public.${f}`) ?? []).some(({ text }) => /'request_id'/.test(text));
+      const sql = functions.flatMap((f) => reached.get(`public.${f}`) ?? []).some(({ text }) => /'request_id'|\bp_request_id\b/.test(text));
       if (!tool.inputSchema.properties?.request_id || !sql) {
         problems.push(`${tool.name} is entered as repeatable, but nothing tells a repeat from a second add`);
       }

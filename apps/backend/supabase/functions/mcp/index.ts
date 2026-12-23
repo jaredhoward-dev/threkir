@@ -38,6 +38,7 @@ import { type ManualRunResult, runVisibility, TrainingWriteError, trainingWriteF
 import type { DraftReply, SaveReply, UndoReply } from './plan_change_tools.ts';
 import { type GymRoutineRow, type GymWorkoutRow, gymWriteFailure } from './gym_tools.ts';
 import type { WholePlanDraftReply } from './plan_tools.ts';
+import type { AskedChange, WaitingChange } from './own_data_tools.ts';
 import type { MarkedWorkout, RenamedPlan, ResumedPlan, UpkeptPlan } from './plan_upkeep_tools.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
@@ -357,6 +358,26 @@ const handler = makeMcpHandler({
       if (error) throw gymWriteFailure(error, 'gym_workout_undo_failed');
       const row = data as { id: string; started_at: string };
       return { workout_id: row.id, started_at: row.started_at, ...restorableOf(data) };
+    },
+  },
+  // Off unless the `mcp_own_data_write` feature flag is on (decisions § 3221).
+  ownData: {
+    requestWorkoutEdit: async (token, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_workout_edit', { payload: payload as unknown as Json });
+      if (error) throw gymWriteFailure(error, 'gym_workout_edit_request_failed');
+      return data as unknown as AskedChange;
+    },
+    requestWorkoutDelete: async (token, workoutId, requestId) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_request_gym_workout_delete', { p_workout_id: workoutId, p_request_id: requestId });
+      if (error) throw gymWriteFailure(error, 'gym_workout_delete_request_failed');
+      return data as unknown as AskedChange;
+    },
+    waitingChanges: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_waiting_changes');
+      if (error) throw gymWriteFailure(error, 'waiting_changes_read_failed');
+      return data as unknown as WaitingChange[];
     },
   },
   // Off unless the `mcp_plan_upkeep` feature flag is on (decisions § 3219).

@@ -37,7 +37,7 @@ const ABILITIES = {
 	planUpkeep: 'mcp_plan_upkeep',
 	gear: null,
 	levels: 'connected_app_levels',
-	editOwn: null,
+	editOwn: 'mcp_own_data_write',
 	trash: null,
 } as const satisfies Record<string, string | null>;
 type Ability = keyof typeof ABILITIES;

@@ -12,7 +12,7 @@ import { makeMcpHandler } from './handler.ts';
 import { TEST_RESOURCE, testDeps } from './test_deps.ts';
 import { NO_TOOL_FLAGS, type ToolFlags } from './tool_flags.ts';
 
-const MIGRATION = new URL('../../migrations/20280422105000_mcp_gym_log.sql', import.meta.url);
+const MIGRATION = new URL('../../migrations/20280430100000_change_requests.sql', import.meta.url);
 const WORKOUT_ID = '3b200000-0000-4000-8000-0000000000f1';
 const ROUTINE_ID = '3b200000-0000-4000-8000-0000000000e1';
 
