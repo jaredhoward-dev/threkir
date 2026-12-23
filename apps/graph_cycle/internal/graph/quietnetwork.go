@@ -15,10 +15,10 @@ const quietNetworkCapM = 200_000.0
 const (
 	// shorterAimStep and shorterAims set the searches for a loop shorter than
 	// the ask. Each aims at 0.7 of the length before it, so covers about half
-	// the area: where streets fill the radius, the four together cost less than
-	// the search that missed.
+	// the area: where streets fill the radius, all of them together cost less
+	// than the search that missed. Eight reach down to 6% of the ask.
 	shorterAimStep = 0.7
-	shorterAims    = 4
+	shorterAims    = 8
 )
 
 // QuietNetwork is the quiet street and path a strict loop from the start can use.

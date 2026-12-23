@@ -188,16 +188,15 @@ func TestStrictOfferKeepsEveryRule(t *testing.T) {
 }
 
 func TestStrictOfferFindsALoopTheLongSearchOverlooks(t *testing.T) {
-	// A 1200 m ring with a 2 km dead-end street running out from every corner.
-	// A search aimed at 6 km samples the far ends of those, whose loops are
-	// out-and-backs with a square in the middle at best.
-	pts := [][2]float64{{0, 0}, {300, 0}, {300, 300}, {0, 300}}
-	m := newMetreGraph(append(pts, [][2]float64{{-1400, -1400}, {1700, -1400}, {1700, 1700}, {-1400, 1700}}...)...).
-		seg(classResidential, 0, 1, 2, 3, 0)
-	for i := int64(0); i < 4; i++ {
-		m.seg(classResidential, i, i+4)
-	}
-	g := m.b.finalize()
+	// A 1200 m ring from the start, with a 2 km dead-end street running on from
+	// each of its other corners. In every direction the node nearest the length
+	// a 6 km search wants is a dead end, and there and back round the ring is
+	// too thin to be a loop.
+	g := newMetreGraph([2]float64{0, 0}, [2]float64{300, 0}, [2]float64{300, 300}, [2]float64{0, 300},
+		[2]float64{2300, 0}, [2]float64{1714, 1714}, [2]float64{0, 2300}).
+		seg(classResidential, 0, 1, 2, 3, 0).
+		seg(classResidential, 1, 4).seg(classResidential, 2, 5).seg(classResidential, 3, 6).
+		b.finalize()
 
 	const target = 6000.0
 	out, back := searchRadii(target)
