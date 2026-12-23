@@ -277,6 +277,10 @@ class _ShellApi extends _Api {
       const [];
 
   @override
+  Future<List<cm.Run>> getRunsWithTrack({required int limit}) async =>
+      const [];
+
+  @override
   Future<List<cm.FoodLogRow>> fetchRecentFoodLog({required int limit}) async =>
       const [];
 }

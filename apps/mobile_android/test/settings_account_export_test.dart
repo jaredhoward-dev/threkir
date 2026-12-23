@@ -251,6 +251,67 @@ void main() {
     expect(service.downloads, 0);
   });
 
+  testWidgets('a refused request stays on the screen with Try again',
+      (tester) async {
+    final service = _FakeExportService(
+      latest: [<String, dynamic>{'status': 'none'}],
+      enqueueError: const BackupServerError('rate limited',
+          statusCode: 429, retryAfterSeconds: 900),
+    );
+    await _pump(tester, service);
+
+    await tester.tap(find.byKey(const Key('download-my-data-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Past a banner's life: the reason is the screen's, not a banner's.
+    await tester.pump(const Duration(seconds: 10));
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('account-export-refused')),
+        matching: find.textContaining('15 minutes'),
+      ),
+      findsOneWidget,
+    );
+
+    service.enqueueError = null;
+    await tester.tap(find.byKey(const Key('account-export-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(service.bodies.last, {'format': 'backup', 'fresh': true});
+    expect(find.byKey(const Key('account-export-refused')), findsNothing);
+    expect(find.byKey(const Key('account-export-building')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a refusal beside a ready download keeps the download',
+      (tester) async {
+    final service = _FakeExportService(
+      latest: [
+        <String, dynamic>{
+          'job_id': 'exp-9',
+          'status': 'ready',
+          'format': 'backup',
+          'url': 'https://signed.example/a',
+        },
+      ],
+      enqueueError: const BackupServerError('rate limited',
+          statusCode: 429, retryAfterSeconds: 900),
+    );
+    await _pump(tester, service);
+
+    await tester.tap(find.byKey(const Key('account-export-fresh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(find.textContaining('15 minutes'), findsOneWidget);
+    expect(find.byKey(const Key('account-export-refused')), findsNothing);
+    expect(find.byKey(const Key('account-export-download')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   testWidgets('a ready job that arrived with no URL is a failure, not a dead button',
       (tester) async {
     final service = _FakeExportService(latest: [
@@ -271,6 +332,12 @@ void main() {
 
     expect(find.byKey(const Key('account-export-stalled')), findsOneWidget);
     expect(find.byKey(const Key('account-export-building')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('account-export-retry')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.bodies.last, {'format': 'backup', 'fresh': true});
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('a truncated export discloses both counts under the tile',
@@ -577,6 +644,13 @@ void main() {
     expect(find.byKey(const Key('account-export-expired')), findsOneWidget);
     expect(find.byKey(const Key('account-export-download')), findsNothing);
     expect(find.byKey(const Key('account-export-building')), findsNothing);
+    expect(find.byKey(const Key('account-export-retry')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('account-export-fresh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.bodies.last, {'format': 'backup', 'fresh': true});
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('undrained runs are disclosed rather than switching archives',

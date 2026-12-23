@@ -247,6 +247,11 @@ function isRowObject(r: unknown): r is JsonObject {
 	return typeof r === 'object' && r !== null && !Array.isArray(r);
 }
 
+/// Who may see a row. A run or route the account still holds keeps the
+/// audience it has now: an old file must not show again what its owner has
+/// hidden since (decisions § 3193). A row the restore adds takes the file's.
+const AUDIENCE_COLUMNS = ['is_public', 'followers_only', 'safety_audience'] as const;
+
 export interface RestoreOrchestrateOptions {
 	onProgress?: (p: RestoreProgress) => void;
 }
@@ -351,6 +356,7 @@ export async function restoreOrchestrate(
 			const newId = await idFor(origId, owned.routeIds);
 			const row: JsonObject = { ...r, id: newId, user_id: userId };
 			if (newId !== origId) for (const key of ROUTE_COPY_LEFT_BEHIND) delete row[key];
+			if (owned.routeIds.has(newId)) for (const key of AUDIENCE_COLUMNS) delete row[key];
 			const known = keepKnownColumns(row, ROUTE_RESTORE_COLUMNS);
 			for (const name of known.dropped) droppedRouteColumns.add(name);
 			if (Array.isArray(known.row.waypoints)) known.row.waypoints = routeLinePoints(known.row.waypoints);
@@ -453,6 +459,7 @@ export async function restoreOrchestrate(
 			else delete row.track_url;
 			if (hrSeriesUrl !== undefined) row.hr_series_url = hrSeriesUrl;
 			else delete row.hr_series_url;
+			if (owned.runIds.has(newId)) for (const key of AUDIENCE_COLUMNS) delete row[key];
 			const route = typeof r.route_id === 'string' ? routeIds.get(r.route_id) : undefined;
 			if (route !== undefined) row.route_id = route;
 

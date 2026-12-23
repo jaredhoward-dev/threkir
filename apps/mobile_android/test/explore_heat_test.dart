@@ -90,7 +90,7 @@ class _Api extends ApiClient {
       events;
 
   @override
-  Future<List<cm.Run>> getRuns({int limit = 50, DateTime? before}) async {
+  Future<List<cm.Run>> getRunsWithTrack({required int limit}) async {
     runReads++;
     if (failRuns) throw StateError('offline');
     return runs;

@@ -1,0 +1,21 @@
+-- Count the stored Strava runs the indoor rule would now mark (issue #1638,
+-- decisions § 3197): a virtual run, or one Strava's trainer flag was set on,
+-- saved before imports wrote `metadata.indoor`. WRITES NOTHING: it calls
+-- private.mark_stored_strava_runs_indoor in its default dry run, so the
+-- release's step summary and private.ops_task_runs carry the numbers the owner
+-- reads before deciding.
+--
+-- The live run is NOT a task in this tree. It lowers no total, but it takes
+-- those runs out of each runner's fitness estimate, so it lands as a separate
+-- task, with the sign-off linked in its PR (ops/tasks/README.md "A task gated
+-- on a sign-off"):
+--
+--   select private.set_ops_task_result(private.mark_stored_strava_runs_indoor(true));
+--
+-- It marks at most 500 runs a call. When its result says `remaining` is above
+-- zero, a new task with the same body carries on; one that finds nothing left
+-- changes nothing.
+--
+-- It reads the function migration 20280421100000 creates, so on a database
+-- that migration has not reached the task fails, rolls back and stays pending.
+select private.set_ops_task_result(private.mark_stored_strava_runs_indoor());
