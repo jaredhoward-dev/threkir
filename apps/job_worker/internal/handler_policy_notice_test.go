@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/textproto"
 	"os"
 	"strings"
@@ -252,5 +254,43 @@ func TestSMTPSender_TellsARefusalFromAnUnknownAnswer(t *testing.T) {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// The database tests and the fake backend both pass if the worker spells a
+// parameter wrong, so the request itself is pinned.
+func TestPolicyNoticeRPCsNameTheDatabaseParameters(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		// Marshalling a map sorts its keys.
+		b, _ := json.Marshal(body)
+		got = append(got, r.URL.Path+" "+string(b))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"send":true,"email":"r@example.com","locale":"de"}`))
+	}))
+	defer srv.Close()
+
+	c := NewSupabaseClient(srv.URL, "service")
+	claim, err := c.ClaimPolicyNoticeEmail(context.Background(), "connector_changes", "u1")
+	if err != nil || claim != (PolicyNoticeClaim{Send: true, Email: "r@example.com", Locale: "de"}) {
+		t.Fatalf("claim = %+v, %v", claim, err)
+	}
+	if err := c.FinishPolicyNoticeEmail(context.Background(), "connector_changes", "u1", "sent", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.FinishPolicyNoticeEmail(context.Background(), "connector_changes", "u1", "refused", "smtp_550"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`/rest/v1/rpc/claim_policy_notice_email {"p_notice_key":"connector_changes","p_user_id":"u1"}`,
+		`/rest/v1/rpc/finish_policy_notice_email {"p_notice_key":"connector_changes","p_outcome":"sent","p_user_id":"u1"}`,
+		`/rest/v1/rpc/finish_policy_notice_email {"p_error":"smtp_550","p_notice_key":"connector_changes","p_outcome":"refused","p_user_id":"u1"}`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("requests:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
