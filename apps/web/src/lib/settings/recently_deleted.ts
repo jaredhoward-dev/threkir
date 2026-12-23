@@ -4,7 +4,7 @@
 /// has gone. The reads and writes are in `recently_deleted_api.ts`.
 import type { MessageKey } from '../i18n/messages';
 
-export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan';
+export type DeletedItemKind = 'food' | 'gym_workout' | 'gym_routine' | 'session_plan' | 'run';
 
 export function parseDeletedItemKind(value: string): DeletedItemKind | null {
 	switch (value) {
@@ -12,6 +12,7 @@ export function parseDeletedItemKind(value: string): DeletedItemKind | null {
 		case 'gym_workout':
 		case 'gym_routine':
 		case 'session_plan':
+		case 'run':
 			return value;
 		default:
 			return null;
@@ -76,6 +77,7 @@ export const DELETED_ITEM_KIND_KEYS = {
 	gym_workout: 'recentlyDeleted.kindWorkout',
 	gym_routine: 'recentlyDeleted.kindRoutine',
 	session_plan: 'recentlyDeleted.kindSessionPlan',
+	run: 'recentlyDeleted.kindRun',
 } as const satisfies Record<DeletedItemKind, MessageKey>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;

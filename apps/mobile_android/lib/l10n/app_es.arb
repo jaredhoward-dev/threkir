@@ -2506,6 +2506,7 @@
   "recentlyDeletedKindWorkout": "Entrenamiento de gimnasio",
   "recentlyDeletedKindRoutine": "Rutina de gimnasio",
   "recentlyDeletedKindSessionPlan": "Plan de sesión",
+  "recentlyDeletedKindRun": "Carrera",
   "recentlyDeletedOn": "Eliminado el {date}",
   "recentlyDeletedDaysLeft": "{days, plural, =0{Queda menos de un día} one{Queda {days} día} other{Quedan {days} días}}",
   "recentlyDeletedRestore": "Restaurar",

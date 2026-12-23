@@ -27,6 +27,7 @@
     "mcp_water_write": { "enabled": false },
     "connected_app_levels": { "enabled": false },
     "recently_deleted": { "enabled": false },
+    "recently_deleted_runs": { "enabled": false },
     "data_export_expired_notice": { "enabled": false }
   },
   "function_env": {

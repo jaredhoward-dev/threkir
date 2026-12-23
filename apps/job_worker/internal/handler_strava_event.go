@@ -328,6 +328,11 @@ func (w *Worker) processStravaEvent(ctx context.Context, p *StravaEventPayload) 
 				"activity_id", p.ObjectID, "user_id", userID)
 			return nil
 		}
+		if errors.Is(err, ErrStravaRunNotKept) {
+			w.Log.Info("strava_event: the database keeps no run for this activity; not imported",
+				"activity_id", p.ObjectID, "user_id", userID)
+			return nil
+		}
 		return fmt.Errorf("strava_event: insert run: %w", err)
 	}
 	p.ImportedRunID = info.ID
@@ -372,6 +377,11 @@ func stravaRefreshFailureForNow(refreshErr error) error {
 	}
 	return &HTTPError{StatusCode: status, Body: "strava token refresh failed for now; activity read refused"}
 }
+
+// ErrStravaRunNotKept is an insert the database took and kept no row for: the
+// runner has the run in Recently deleted, or the activity is held (decisions
+// § 3224). Trying again would answer the same.
+var ErrStravaRunNotKept = errors.New("strava run insert: no row returned")
 
 // narrowRunToStrava applies AudienceAfterStravaUpdate to a run and records
 // the Strava audience it saw. The write lands only on the row as it was read:

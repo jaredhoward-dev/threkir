@@ -12432,6 +12432,10 @@
   "@recentlyDeletedKindSessionPlan": {
     "description": "Recently deleted: kind of item, a yoga or pilates session plan"
   },
+  "recentlyDeletedKindRun": "Run",
+  "@recentlyDeletedKindRun": {
+    "description": "Recently deleted: kind of item, one recorded run"
+  },
   "recentlyDeletedOn": "Deleted {date}",
   "@recentlyDeletedOn": {
     "description": "Recently deleted: when an item was deleted",

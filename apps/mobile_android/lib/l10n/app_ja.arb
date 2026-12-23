@@ -2506,6 +2506,7 @@
   "recentlyDeletedKindWorkout": "ジムワークアウト",
   "recentlyDeletedKindRoutine": "ジムルーティン",
   "recentlyDeletedKindSessionPlan": "セッションプラン",
+  "recentlyDeletedKindRun": "ラン",
   "recentlyDeletedOn": "{date} に削除",
   "recentlyDeletedDaysLeft": "{days, plural, =0{残り1日未満} other{残り{days}日}}",
   "recentlyDeletedRestore": "元に戻す",

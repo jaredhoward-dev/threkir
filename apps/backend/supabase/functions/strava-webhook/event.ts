@@ -15,6 +15,7 @@ import type { DbClient } from '../_shared/database.ts';
 import {
 	fetchStravaActivityWithGrant,
 	ingestActivity,
+	ActivityNotKept,
 	isAlreadyImported,
 	isStravaRunFamily,
 	narrowRunOnStravaUpdate,
@@ -227,14 +228,21 @@ async function processEvent(
 
 	// Capped to who can see the activity on Strava inside ingestActivity.
 	const audience = await resolveImportAudience(supabase, userId);
-	const { runId, track } = await ingestActivity(
-		supabase,
-		userId,
-		accessToken,
-		activity,
-		audience.isPublic,
-		audience.followersOnly,
-	);
+	let ingested;
+	try {
+		ingested = await ingestActivity(
+			supabase,
+			userId,
+			accessToken,
+			activity,
+			audience.isPublic,
+			audience.followersOnly,
+		);
+	} catch (e) {
+		if (e instanceof ActivityNotKept) return true;
+		throw e;
+	}
+	const { runId, track } = ingested;
 	imported.runId = runId;
 	await new StravaGearLinker(supabase, accessToken).link(runId, activity.gear_id);
 	// The run is marked as owed its track; the worker finds it and fetches that.

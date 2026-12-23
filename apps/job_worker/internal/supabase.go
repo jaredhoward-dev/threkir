@@ -1309,7 +1309,7 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		return nil, err
 	}
 	if len(rows) == 0 {
-		return nil, errors.New("strava run insert: no row returned")
+		return nil, ErrStravaRunNotKept
 	}
 	return &rows[0], nil
 }
@@ -2856,8 +2856,10 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// year and when (migration 20280329100000).
 		{name: "run_deletions.json", table: schema.TableRunDeletions, filter: uidEq, sel: "*"},
 		// deleted_items — what is in Recently deleted, whole, for the 28 days it
-		// is kept (migration 20280422110000).
-		{name: "deleted_items.json", table: schema.TableDeletedItems, filter: uidEq, sel: "*"},
+		// is kept (migration 20280422110000). Not `internal`: a trashed run's rows
+		// that are other people's or the server's own (decisions § 3224).
+		{name: "deleted_items.json", table: schema.TableDeletedItems, filter: uidEq,
+			sel: "user_id,item_kind,item_id,name,item_date,content,links,deleted_at"},
 		// change_requests — what connected apps asked to change, with the values
 		// before and after, until answered, undone or expired (migration
 		// 20280430100000).
@@ -3615,6 +3617,16 @@ func (c *SupabaseClient) EnqueueWeeklyDigests(ctx context.Context, userIDs []str
 	req.Header.Set("Prefer", "return=minimal")
 	_, err = c.do(ctx, req)
 	return err
+}
+
+// RunFilesToErase calls `run_file_erase_paths`, the service-role worklist of
+// files whose run is gone for good (decisions § 3224).
+func (c *SupabaseClient) RunFilesToErase(ctx context.Context, limit int) ([]RunFileToErase, error) {
+	var out []RunFileToErase
+	if err := c.rpc(ctx, "run_file_erase_paths", map[string]any{"p_limit": limit}, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // ClubLogoOrphanPaths calls `club_logo_orphan_paths`, the service-role

@@ -409,6 +409,30 @@ func TestStravaEvent_DuplicateInsertRaceFinishesDone(t *testing.T) {
 	}
 }
 
+// The runner has the run in Recently deleted, so the database keeps no second
+// one. Every sync would meet it again, so it is finished rather than failed.
+func TestStravaEvent_RunInTheTrashFinishesDone(t *testing.T) {
+	be := newFakeBackend()
+	be.integrationByAthlete[200] = "user-A"
+	be.tokensByUser["user-A"] = TokenPair{AccessToken: "at-A", RefreshToken: "rt-A"}
+	be.insertStravaRunErr = ErrStravaRunNotKept
+	st := &fakeStrava{byActivity: map[int64]StravaActivityResult{
+		100: {Status: StravaFetchOK, Activity: &StravaActivity{
+			ID: 100, Name: "Morning Run", Distance: 5000, MovingTime: 1500,
+			StartDate: "2026-05-11T10:00:00Z", Type: "Run", SportType: "Run",
+		}},
+	}}
+	job := &Job{ID: 1, Kind: "strava_event", Payload: stravaEventPayload(t, StravaEventPayload{
+		ObjectType: "activity", AspectType: "create", ObjectID: 100, OwnerID: 200, EventTime: time.Now().Unix(),
+	})}
+	if err := newStravaWorker(be, st).dispatch(context.Background(), job); err != nil {
+		t.Fatalf("dispatch: %v", err)
+	}
+	if len(be.insertedStravaRuns) != 0 {
+		t.Fatalf("inserted %v", be.insertedStravaRuns)
+	}
+}
+
 func TestStravaEvent_ProactiveRefreshOnExpiringToken(t *testing.T) {
 	be := newFakeBackend()
 	be.integrationByAthlete[200] = "user-A"

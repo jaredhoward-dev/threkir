@@ -9626,6 +9626,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get recentlyDeletedKindSessionPlan => 'Plano de sessão';
 
   @override
+  String get recentlyDeletedKindRun => 'Corrida';
+
+  @override
   String recentlyDeletedOn(String date) {
     return 'Eliminado em $date';
   }
@@ -37924,6 +37927,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get recentlyDeletedKindSessionPlan => 'Plano de sessão';
+
+  @override
+  String get recentlyDeletedKindRun => 'Corrida';
 
   @override
   String recentlyDeletedOn(String date) {

@@ -513,6 +513,16 @@ export function assertServiceWriteForCaller(runUserId: string, callerId: string)
 	}
 }
 
+/// The database took the insert and kept no row: the runner has this run in
+/// Recently deleted, or the activity is held (decisions § 3224). Not a
+/// failure, so callers count it as already dealt with.
+export class ActivityNotKept extends Error {
+	constructor() {
+		super('the activity was not kept as a run');
+		this.name = 'ActivityNotKept';
+	}
+}
+
 /// What became of a run's track: stored; Strava has none; Strava throttled the
 /// request; or anything else went wrong. The last two leave the run marked
 /// `metadata.strava_track = 'owed'`, which a later sync reads and fills.
@@ -633,9 +643,10 @@ export async function ingestActivity(
 			metadata,
 		})
 		.select('id')
-		.single();
+		.maybeSingle();
 
-	if (error || !inserted) throw error ?? new Error('Insert failed');
+	if (error) throw error;
+	if (!inserted) throw new ActivityNotKept();
 
 	const runId = inserted.id as string;
 

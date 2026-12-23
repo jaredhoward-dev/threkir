@@ -14592,6 +14592,12 @@ abstract class AppLocalizations {
   /// **'Session plan'**
   String get recentlyDeletedKindSessionPlan;
 
+  /// Recently deleted: kind of item, one recorded run
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get recentlyDeletedKindRun;
+
   /// Recently deleted: when an item was deleted
   ///
   /// In en, this message translates to:
