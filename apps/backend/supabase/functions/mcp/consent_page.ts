@@ -50,6 +50,8 @@ export const TOOL_PAGES: Readonly<Record<string, number>> = {
   get_training_load: 3,
   list_badges_and_streaks: 3,
   list_challenges: 3,
+  list_saved_meals: 3,
+  log_saved_meal: 3,
   list_saved_routes: 3,
   rename_route: 3,
   link_run_to_route: 3,
