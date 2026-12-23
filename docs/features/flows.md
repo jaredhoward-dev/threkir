@@ -80,6 +80,7 @@ User → SignInScreen                  apps/mobile_android/lib/screens/sign_in_s
 - The `ApiClient` is a **static singleton** after `ApiClient.initialize(url: ..., anonKey: ...)` runs in `main.dart`. Do not instantiate `ApiClient()` and pass it around — all screens read the same global session via `Supabase.instance.client`.
 - **Email sign-up asks for consent once.** `ApiClient.signUp` sends the 16+ and Terms stamps in the GoTrue `data`; with email confirmation on there is no session, and the `auth.users` confirmation trigger stamps `user_profiles` from that metadata (#1229), so the first sign-in after confirming does not push `ConfirmAgeScreen`. Apple / Google from the sign-in screen still meet it, since they carry no sign-up metadata.
 - When the user signs out, `ApiClient.signOut()` just calls `supabase.auth.signOut()`. It does **not** clear the local `LocalRunStore` — offline data survives sign-out by design.
+- Deleting the account is the exception: once the server confirms, `AccountErasure` signs out and removes that account's runs, routes and everything else sign-out keeps, and finishes at the next start if the app is killed (decisions § 3177; the list is in [retention.md](../compliance/retention.md#on-the-runners-own-devices)).
 
 ---
 

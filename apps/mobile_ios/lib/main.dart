@@ -11,6 +11,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'account_erasure.dart';
+import 'account_erasure_markers.dart';
 import 'active_plan_cache.dart';
 import 'apple_watch_route_bridge.dart';
 import 'audio_cues.dart';
@@ -274,6 +276,9 @@ void main() async {
   // channels (`getApplicationDocumentsDirectory`, `getApplicationCacheDirectory`,
   // `SharedPreferences.getInstance`, etc.) multiplex fine.
   launchTrace.mark('env');
+  // Before any store reads its folder: what a deleted account left in the
+  // folders that carry no owner, when the app was killed while erasing it.
+  final erasures = await AccountErasureMarkers.sweepAtLaunch();
   await Future.wait([
     launchTrace.time('tiles', () => TileCache.init()),
     launchTrace.time('runs', () => store.init()),
@@ -407,6 +412,27 @@ void main() async {
   // shared device's next account neither sees nor sync-pushes the prior
   // account's local route library.
   routeStore.currentUserIdProvider = () => api?.userId;
+
+  // Before recovery and sync, neither of which may touch what is left of a
+  // deleted account. Does nothing unless an erasure was cut short.
+  if (erasures != null) {
+    final erasure = AccountErasure(
+      markers: erasures,
+      api: api,
+      runStore: store,
+      routeStore: routeStore,
+      watchQueue: watchQueue,
+      stravaImport: StravaImportService.of(store),
+      deviceWide: deviceWideErasureSteps(
+        api: api,
+        settingsSync: settingsSync,
+        runStore: store,
+        singletonStores: [gearStore, gymStore, foodStore],
+      ),
+    );
+    registerActiveAccountErasure(erasure);
+    await erasure.resume();
+  }
 
   // Recovery runs AFTER the owner-tag providers are wired, not before:
   // `store.save` only stamps `created_by_user_id` when the provider is
