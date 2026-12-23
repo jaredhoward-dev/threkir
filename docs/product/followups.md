@@ -2375,7 +2375,7 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 - [ ] Run detail on a wide phone layout (840 dp and up): the map-match status under the map pane is not measured by a test.
 - [ ] `eventCourseRunAfter` (2 hours) on the phone copies `private.event_course_times_after()`; change both together. A page left open past the window keeps Run this course until it rebuilds.
 - [ ] The phone's group run form does not open its pin map on the view Explore was left at, as web's does.
-- [ ] #1647: owner to decide on the closure-feed order proposed in `docs/features/park_closure_feeds.md` (decisions § 3144); the NPS key and schedule entry are the first step.
+- [ ] #1647: owner to decide on the closure-feed order proposed in `docs/features/park_closure_feeds.md` (decisions § 3144, order of work in § 3194); the NPS key and schedule entry are the first step.
 
 ## Group run course on the Run page, map seats, translations, Strava (2026-12-22, decisions § 3145 to § 3149)
 
